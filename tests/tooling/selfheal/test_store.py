@@ -7,8 +7,19 @@ import asyncpg
 import pytest_asyncio
 
 from tooling.selfheal.db.migrate import run_selfheal_migrations
-from tooling.selfheal.model import FoundBy, Kind, RepairStatus, World
-from tooling.selfheal.store import ArtifactSeed, RepairSeed, SelfhealStore
+from tooling.selfheal.model import (
+    CloseLabel,
+    FoundBy,
+    Kind,
+    RepairStatus,
+    World,
+)
+from tooling.selfheal.store import (
+    ArtifactSeed,
+    AttemptResult,
+    RepairSeed,
+    SelfhealStore,
+)
 
 
 @pytest_asyncio.fixture
@@ -265,3 +276,159 @@ async def test_meta_string_values_pass_choke_point(
         "SELECT meta FROM repairs WHERE meta ->> 'seed_key' = 'k-meta-dirty'"
     )
     assert meta["target"] == "call [PHONE] now"
+
+
+async def test_record_attempt_result_never_overwrites_the_prescription(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    """`action` is the queue-entry prescription; the fixer gets its own column."""
+    await store.upsert_artifact(_artifact(".claude/rules/presc.md"))
+    repair_id = await store.insert_repair_seed(
+        RepairSeed(
+            seed_key="presc-1",
+            found_by=FoundBy.CHECKER,
+            repair_class="rule_text_stale",
+            red_evidence="evidence long enough to be self-contained " * 2,
+            status=RepairStatus.OPEN,
+            artifact_path=".claude/rules/presc.md",
+            probe="cmd: true",
+            action="do X",
+        )
+    )
+    assert repair_id is not None
+    run_id = await store.insert_run(run_type="test", triggered_by="test")
+
+    await store.record_attempt_result(
+        repair_id,
+        AttemptResult(
+            attempts=1,
+            status="fixed",
+            run_id=run_id,
+            tokens=10,
+            cost_usd=0.1,
+            verdict="green",
+            result_summary="I did Y",
+        ),
+    )
+
+    row = await selfheal_pool.fetchrow(
+        "SELECT action, result_summary FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None
+    assert row["action"] == "do X"
+    assert row["result_summary"] == "I did Y"
+
+
+async def test_close_repair_requires_label_and_reason(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    repair_id = await store.insert_repair_seed(_repair("close-1"))
+    assert repair_id is not None
+
+    await store.close_repair(
+        repair_id, label=CloseLabel.OBSOLETE, reason="proved gone at abc123"
+    )
+
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, close_label, close_reason FROM repairs WHERE id = $1",
+        repair_id,
+    )
+    assert row is not None
+    assert row["status"] == "closed"
+    assert row["close_label"] == "obsolete"
+    assert row["close_reason"] == "proved gone at abc123"
+
+
+async def test_equip_repair_promotes_a_ripe_proposal(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    """Equipping a row that already has 3 distinct-day hits opens it (§4.4)."""
+    await store.upsert_artifact(_artifact(".claude/rules/ripe.md"))
+    repair_id = await store.insert_repair_seed(
+        RepairSeed(
+            seed_key="ripe-1",
+            found_by=FoundBy.COLLISION,
+            repair_class="friction",
+            red_evidence="evidence long enough to be self-contained " * 2,
+            status=RepairStatus.PROPOSAL,
+            artifact_path=".claude/rules/ripe.md",
+            meta={"hits": 3},
+        )
+    )
+    assert repair_id is not None
+
+    moved = await store.equip_repair(
+        repair_id, action="repoint the citation", probe="cmd: true"
+    )
+
+    assert moved is True
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, action, probe FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None
+    assert row["status"] == "open"
+    assert row["action"] == "repoint the citation"
+    assert row["probe"] == "cmd: true"
+
+
+async def test_equip_repair_leaves_an_unripe_proposal_alone(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    await store.upsert_artifact(_artifact(".claude/rules/unripe.md"))
+    repair_id = await store.insert_repair_seed(
+        RepairSeed(
+            seed_key="unripe-1",
+            found_by=FoundBy.COLLISION,
+            repair_class="friction",
+            red_evidence="evidence long enough to be self-contained " * 2,
+            status=RepairStatus.PROPOSAL,
+            artifact_path=".claude/rules/unripe.md",
+            meta={"hits": 1},
+        )
+    )
+    assert repair_id is not None
+
+    moved = await store.equip_repair(repair_id, action="a", probe="cmd: true")
+
+    assert moved is True
+    status = await selfheal_pool.fetchval(
+        "SELECT status FROM repairs WHERE id = $1", repair_id
+    )
+    assert status == "proposal"
+
+
+async def test_mark_report_shown_stamps_and_clears_atomically(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    run_id = await store.insert_run(run_type="test", triggered_by="test")
+    await store.set_state(
+        "report_pending_run",
+        str(run_id),
+        reason="run finished",
+        changed_by="conductor",
+    )
+    for key in ("rep-1", "rep-2"):
+        repair_id = await store.insert_repair_seed(_repair(key))
+        assert repair_id is not None
+        await selfheal_pool.execute(
+            "UPDATE repairs SET status = 'fixed', run_id = $2 WHERE id = $1",
+            repair_id,
+            run_id,
+        )
+
+    stamped = await store.mark_report_shown(run_id)
+
+    assert stamped == 2
+    unstamped = await selfheal_pool.fetchval(
+        "SELECT count(*) FROM repairs WHERE run_id = $1 "
+        "AND meta ->> 'reported_at' IS NULL",
+        run_id,
+    )
+    assert unstamped == 0
+    metrics = await selfheal_pool.fetchval(
+        "SELECT count(*) FROM metrics WHERE name = 'report_shown' "
+        "AND meta ->> 'run_id' = $1",
+        str(run_id),
+    )
+    assert metrics == 1
+    assert await store.get_state("report_pending_run") is None

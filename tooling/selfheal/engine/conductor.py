@@ -613,7 +613,7 @@ async def _verify_and_land(
                 cost_usd=verifier.cost_usd,
                 verdict="red",
                 verifier_model=VERIFIER_MODEL,
-                action=action,
+                result_summary=action,
             ),
         )
         logger.info("repair_verdict_red", repair_id=repair.repair_id, attempt=attempt)
@@ -635,7 +635,7 @@ async def _verify_and_land(
             verifier_model=VERIFIER_MODEL,
             green_tier=spec.tier,
             commit_sha=commit_sha,
-            action=action,
+            result_summary=action,
             provisional_until_uses=(
                 _PROVISIONAL_USES if spec.tier == "model_opinion" else None
             ),

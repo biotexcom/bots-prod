@@ -15,6 +15,7 @@ from typing import Literal
 import asyncpg
 
 from tooling.selfheal.model import (
+    CloseLabel,
     FoundBy,
     Importance,
     Kind,
@@ -56,6 +57,10 @@ class RepairSeed:
     provenance: Provenance = Provenance.OWN_SESSION
     artifact_path: str | None = None
     probe: str | None = None
+    #: The PRESCRIPTION — what to do about it, written when the row is
+    #: queued and never overwritten by an attempt (migration 003 CHECKs it
+    #: for `open` rows).
+    action: str | None = None
     meta: dict[str, object] = field(default_factory=dict)
 
 
@@ -65,7 +70,7 @@ class RepairSeed:
 # ever records a FINISHED run.
 RunRowStatus = Literal["completed", "failed", "timeout", "budget_stop"]
 LimitHit = Literal["time", "budget", "attempts"]
-AttemptStatus = Literal["open", "fixed", "owner_reviewed", "reverted", "waiting"]
+AttemptStatus = Literal["open", "fixed", "reverted", "waiting"]
 Verdict = Literal["green", "red"]
 GreenTier = Literal["fact", "model_opinion"]
 Outcome = Literal["holding", "recurred"]
@@ -103,7 +108,9 @@ class AttemptResult:
     verifier_model: str | None = None
     green_tier: GreenTier | None = None
     commit_sha: str | None = None
-    action: str | None = None
+    #: The fixer's after-the-fact summary. It used to be written into
+    #: `action`, destroying the prescription on the first green fix (f5a).
+    result_summary: str | None = None
     provisional_until_uses: int | None = None
 
     def __post_init__(self) -> None:
@@ -148,8 +155,25 @@ RETURNING id
 _INSERT_REPAIR = """\
 INSERT INTO repairs (
     artifact_id, found_by, repair_class, provenance, red_evidence, status,
-    probe, meta
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    probe, meta, action
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+RETURNING id
+"""
+
+#: Equipping a row that is ALREADY ripe (3 distinct-day hits, §4.4) and has an
+#: artifact promotes it in the same statement — one round trip, no race window.
+_EQUIP_REPAIR = """\
+UPDATE repairs SET
+    action = $2,
+    probe = $3,
+    status = CASE
+        WHEN status = 'proposal'
+         AND artifact_id IS NOT NULL
+         AND coalesce((meta ->> 'hits')::int, 0) >= $4 THEN 'open'
+        ELSE status
+    END,
+    updated_at = now()
+WHERE id = $1
 RETURNING id
 """
 
@@ -205,6 +229,7 @@ class SelfhealStore:
                 seed.status.value,
                 _clean(seed.probe),
                 _clean_meta(meta),
+                _clean(seed.action),
             )
         except asyncpg.UniqueViolationError:
             return None
@@ -331,7 +356,7 @@ class SelfhealStore:
         await self._pool.execute(
             "UPDATE repairs SET attempts = $2, status = $3, verdict = $4, "
             "verifier_model = $5, green_tier = $6, commit_sha = $7, "
-            "action = $8, tokens = $9, cost_usd = $10, run_id = $11, "
+            "result_summary = $8, tokens = $9, cost_usd = $10, run_id = $11, "
             "provisional_until_uses = $12, updated_at = now() WHERE id = $1",
             repair_id,
             result.attempts,
@@ -340,12 +365,72 @@ class SelfhealStore:
             _clean(result.verifier_model),
             _clean(result.green_tier),
             _clean(result.commit_sha),
-            _clean(result.action),
+            _clean(result.result_summary),
             result.tokens,
             result.cost_usd,
             result.run_id,
             result.provisional_until_uses,
         )
+
+    async def close_repair(
+        self, repair_id: int, *, label: CloseLabel, reason: str
+    ) -> None:
+        """Retire a row TERMINALLY, with the why on the row itself.
+
+        Both the label and a non-empty reason are mandatory (migration 003
+        CHECKs them): a bare label repeats the `owner_reviewed` graveyard in
+        miniature — these rows have no browsing UI, so the row IS the record.
+        """
+        await self._pool.execute(
+            "UPDATE repairs SET status = 'closed', close_label = $2, "
+            "close_reason = $3, updated_at = now() WHERE id = $1",
+            repair_id,
+            label.value,
+            sanitize_for_db(reason),
+        )
+
+    async def equip_repair(
+        self, repair_id: int, *, action: str, probe: str, ripe_hits: int = 3
+    ) -> bool:
+        """Give a row its prescription + probe; True when the row existed.
+
+        A `proposal` that is already RIPE (>= `ripe_hits` distinct-day hits)
+        and carries an artifact is promoted to `open` in the same statement —
+        equipping a ripe row IS its promotion (§4.4).
+        """
+        row_id: int | None = await self._pool.fetchval(
+            _EQUIP_REPAIR,
+            repair_id,
+            sanitize_for_db(action),
+            sanitize_for_db(probe),
+            ripe_hits,
+        )
+        return row_id is not None
+
+    async def mark_report_shown(self, run_id: int) -> int:
+        """Stamp a run's rows as reported, record the metric, clear the flag.
+
+        ONE transaction, because clearing IS the stamp (design G4): a crash
+        between the two halves must never leave "cleared but never shown".
+        Returns how many repair rows were stamped.
+        """
+        async with self._pool.acquire() as conn, conn.transaction():
+            stamped: int = await conn.fetchval(
+                "WITH touched AS ("
+                "  UPDATE repairs SET meta = meta || "
+                "    jsonb_build_object('reported_at', now()::text) "
+                "  WHERE run_id = $1 RETURNING id"
+                ") SELECT count(*) FROM touched",
+                run_id,
+            )
+            await conn.execute(
+                "INSERT INTO metrics (recorded_at, scope, name, value, meta) "
+                "VALUES (now(), 'estate', 'report_shown', $1, $2)",
+                float(stamped),
+                {"run_id": str(run_id)},
+            )
+            await conn.execute("DELETE FROM state WHERE key = 'report_pending_run'")
+        return stamped
 
     async def stamp_outcome(self, repair_id: int, outcome: Outcome) -> None:
         """Record whether a fixed repair held or came back (D20-6)."""

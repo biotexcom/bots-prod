@@ -72,7 +72,7 @@ async def test_repair_seed_probe_column_and_attempt_result(
             verifier_model="claude-sonnet-5",
             green_tier="fact",
             commit_sha="deadbeef",
-            action="stub fix",
+            result_summary="stub fix",
             tokens=10,
             cost_usd=0.01,
             run_id=run_id,
