@@ -103,8 +103,7 @@ async def test_words_travelling_out_pass_once_the_relay_call_was_made() -> None:
     await _tool(guard, "mcp__doctor__propose_relay")  # namespaced, as the SDK sends
     out = await _stop(
         guard,
-        "[[SILENT: proposal posted]]\n"
-        '[[SELF: {"rests_on": [], "travels_out": [801]}]]',
+        '[[SILENT: proposal posted]]\n[[SELF: {"rests_on": [], "travels_out": [801]}]]',
     )
     assert out == {}
 
@@ -142,3 +141,67 @@ async def test_the_self_line_never_reaches_a_human() -> None:
     assert "rests_on" not in parsed.body
     assert parsed.is_confirm is True
     assert parsed.self_report == '{"rests_on": [712601], "travels_out": []}'
+
+
+# ── the LAB variant: the confirm IS the outgoing message ──────────────────────
+# The lab has no relay tool — «the confirm you show for an outgoing message IS
+# your proposal; there are no other proposal markers on this surface». So a
+# `travels_out` id is discharged by RAISING a confirm, not by calling anything.
+
+_LAB = SelfReportCheck(
+    relay_by_confirm=True,
+    missing_retry_reason="no self line",
+    anchor_retry_reason="you said #{mid} alone but did not anchor",
+    relay_retry_reason="you said {ids} must leave the room but stayed silent",
+    alert_event="lab_self_report_unbacked",
+)
+
+
+def _lab_guard() -> ClaimGuard:
+    return ClaimGuard((), surface="lab", self_check=_LAB)
+
+
+async def test_lab_words_leaving_the_room_via_a_silent_pass_are_sent_back() -> None:
+    # C13/F2-49, the lab's proven disease: an answer meant for the manager read
+    # as staff chatter and dropped. Its own report now contradicts the silence.
+    out = await _stop(
+        _lab_guard(),
+        "[[SILENT: xodimlar o'zaro gaplashmoqda]]\n"
+        '[[SELF: {"rests_on": [9202], "travels_out": [9202]}]]',
+    )
+    assert out["decision"] == "block"
+    assert out["reason"] == "you said #9202 must leave the room but stayed silent"
+
+
+async def test_lab_words_leaving_the_room_pass_when_a_confirm_is_raised() -> None:
+    out = await _stop(
+        _lab_guard(),
+        "Yo'q, qayta topshirish shart emas.\n"
+        '[[FACTS: {"text_ru": "Нет, пересдавать не нужно."}]]\n'
+        '[[SELF: {"rests_on": [9202], "travels_out": [9202]}]]\n'
+        "[[REPLY: #9202]]\n[[CONFIRM]]",
+    )
+    assert out == {}
+
+
+async def test_lab_genuine_chatter_stays_silent_without_complaint() -> None:
+    # The opposite half: real staff-to-staff talk reports nothing travelling
+    # out, and the belt must leave the silent pass alone.
+    out = await _stop(
+        _lab_guard(),
+        "[[SILENT: xodimlar o'zaro gaplashmoqda]]\n"
+        '[[SELF: {"rests_on": [], "travels_out": []}]]',
+    )
+    assert out == {}
+
+
+async def test_lab_never_demands_a_tool_call_it_does_not_have() -> None:
+    # A confirm discharges even though ZERO tools were called — the lab surface
+    # has no relay tool, and demanding one would deadlock every outgoing message.
+    guard = _lab_guard()
+    out = await _stop(
+        guard,
+        'Ertaga soat 14:00 gacha.\n[[SELF: {"rests_on": [], "travels_out": [9210]}]]\n'
+        "[[CONFIRM]]",
+    )
+    assert out == {}

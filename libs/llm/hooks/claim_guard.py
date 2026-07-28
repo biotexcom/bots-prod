@@ -78,7 +78,12 @@ class SelfReportCheck:
     at it — never a leading question.
     """
 
-    relay_tools: frozenset[str]
+    # How a `travels_out` id is DISCHARGED. The doctor raises a relay by CALLING
+    # a tool, so his set names it. The lab has no such call — there the confirm
+    # screen IS the outgoing message ("no other proposal markers on this
+    # surface"), so it discharges by raising a confirm instead of a silent pass.
+    relay_tools: frozenset[str] = frozenset()
+    relay_by_confirm: bool = False
     missing_retry_reason: str
     anchor_retry_reason: str
     relay_retry_reason: str
@@ -112,7 +117,12 @@ def _self_report_violation(
         return None
     import json
 
-    from libs.flows.brain_markers import REPLY_PREFIX, split_self_line
+    from libs.flows.brain_markers import (
+        REPLY_PREFIX,
+        SILENT_PREFIX,
+        parse_reply_markers,
+        split_self_line,
+    )
 
     _, raw = split_self_line(text)
     if raw is None:
@@ -140,14 +150,24 @@ def _self_report_violation(
         )
     rests_on = _ids(report.get("rests_on"))
     travels_out = _ids(report.get("travels_out"))
-    if len(rests_on) == 1 and REPLY_PREFIX not in text:
+    # A silent pass POSTS nothing, so there is no message to hang an anchor on —
+    # demanding one there would be a duty the surface cannot discharge. (Caught
+    # by its own unit test, not by reasoning.) The relay check below still runs:
+    # words that must leave the room are exactly what a silent pass drops.
+    silent = SILENT_PREFIX in text
+    if not silent and len(rests_on) == 1 and REPLY_PREFIX not in text:
         return (
             check.anchor_retry_reason.format(mid=rests_on[0]),
             check.alert_event,
             f"rests_on=#{rests_on[0]} without an anchor",
             None,
         )
-    if travels_out and not _satisfied(check.relay_tools, calls):
+    discharged = (
+        parse_reply_markers(text).is_confirm
+        if check.relay_by_confirm
+        else _satisfied(check.relay_tools, calls)
+    )
+    if travels_out and not discharged:
         return (
             check.relay_retry_reason.format(
                 ids=", ".join(f"#{i}" for i in travels_out)

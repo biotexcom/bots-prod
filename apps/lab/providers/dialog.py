@@ -18,12 +18,51 @@ from libs.llm.engine.claude_pool import LabOperatorPool
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.llm.engine.normalizer_surface import build_lab_operator_config
 from libs.llm.engine.redis_session_store import RedisSessionStore
+from libs.llm.hooks.claim_guard import ClaimGuard, SelfReportCheck
 from libs.models.enums import Surface
 
 
 class LabDialogProcessManager(ClaudeProcessManager):
     """Distinct Dishka key for the composer (DI §15 — one subclass per
     surface manager; the intake operator manager stays untouched)."""
+
+
+def lab_self_report_guard() -> ClaimGuard:
+    """The lab room's ONLY seatbelt (owner 2026-07-28) — it had none at all.
+
+    C13/F2-49 is the proven disease here: an answer meant for the manager is
+    read as staff chatter and dies as a silent pass. The lab raises an outgoing
+    message by SHOWING THE CONFIRM (there is no relay tool on this surface), so
+    a `travels_out` id is discharged by a confirm, not by a call.
+    """
+    return ClaimGuard(
+        (),
+        surface="lab",
+        self_check=SelfReportCheck(
+            relay_by_confirm=True,
+            missing_retry_reason=(
+                "Your reply has no [[SELF: …]] line. Every reply ends with one,"
+                " as the last marker line before [[CONFIRM]] when there is one:"
+                ' [[SELF: {"rests_on": [<the #ids from THIS INPUT your reply is'
+                ' about>], "travels_out": [<the #ids whose words must leave this'
+                " room>]}]]. Answer from the INPUT, not from what you have"
+                " written. Use an empty list when there are none."
+            ),
+            anchor_retry_reason=(
+                "You reported that your reply is about #{mid} alone, and a reply"
+                " about one message is anchored to it — but this reply carries no"
+                " [[REPLY: #{mid}]] line. Either add that anchor, or correct your"
+                " [[SELF:]] report if the reply really covers several messages."
+            ),
+            relay_retry_reason=(
+                "You reported that the words of {ids} must leave this room, yet"
+                " this reply is a silent pass — so they reach nobody. Show the"
+                " confirm with the outgoing text instead. If you misread and the"
+                " words stay between staff, correct your [[SELF:]] report."
+            ),
+            alert_event="lab_self_report_unbacked",
+        ),
+    )
 
 
 class LabDialogProvider(Provider):
@@ -64,4 +103,8 @@ class LabDialogProvider(Provider):
             pool=cfg.pool,
             recorder=recorder,
             surface=Surface.LAB_OPERATOR,
+            hooks=lab_self_report_guard().hooks(),
+            # The one-retry loop replays the reply INSIDE the turn; the manager
+            # default of 3 can cut a cured answer short (doctor precedent).
+            max_turns=5,
         )
