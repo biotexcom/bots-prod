@@ -33,7 +33,7 @@ _K_REMAINDER: tuple[RepairSeed, ...] = (
         found_by=FoundBy.CHECKER,
         repair_class="rule_text_stale",
         artifact_path=".claude/rules/handlers.md",
-        status=RepairStatus.OPEN,
+        status=RepairStatus.PROPOSAL,
         red_evidence=(
             "handlers.md §8 says FSMStrategy.USER_IN_TOPIC; reality is "
             "CHAT_TOPIC (main.py:146, asserted by "
@@ -47,7 +47,7 @@ _K_REMAINDER: tuple[RepairSeed, ...] = (
         found_by=FoundBy.CHECKER,
         repair_class="rule_describes_absent_code",
         artifact_path=".claude/rules/security.md",
-        status=RepairStatus.OPEN,
+        status=RepairStatus.PROPOSAL,
         red_evidence=(
             "security.md CRITICAL 1 (CSV sanitization) describes code that "
             "does not exist: grep -rln 'import csv|to_csv|\\.csv' apps libs → "
@@ -91,7 +91,7 @@ _K_REMAINDER: tuple[RepairSeed, ...] = (
         found_by=FoundBy.CHECKER,
         repair_class="naked_promise",
         artifact_path=".claude/rules/logging.md",
-        status=RepairStatus.OPEN,
+        status=RepairStatus.PROPOSAL,
         red_evidence=(
             "logging.md §13 promises a PER-PROJECT flow-enumeration drift-lock, "
             "but only lab has one (tests/apps/lab/test_logging_events.py). "
@@ -105,7 +105,7 @@ _K_REMAINDER: tuple[RepairSeed, ...] = (
         found_by=FoundBy.CHECKER,
         repair_class="naked_promise",
         artifact_path=".claude/rules/database.md",
-        status=RepairStatus.OPEN,
+        status=RepairStatus.PROPOSAL,
         red_evidence=(
             "database.md §18 «never edit an applied migration» has no guard: "
             "checking it needs the applied-set from a LIVE database, which no "
@@ -118,7 +118,7 @@ _K_REMAINDER: tuple[RepairSeed, ...] = (
         found_by=FoundBy.CHECKER,
         repair_class="naked_promise",
         artifact_path=".claude/rules/dev-setup.md",
-        status=RepairStatus.OPEN,
+        status=RepairStatus.PROPOSAL,
         red_evidence=(
             "dev-setup.md promises TG_BOT_API_DIR == LAB__BOT_API_WORK_DIR "
             "(«the two dir vars MUST match — else every intake parks»), but "
@@ -147,7 +147,7 @@ _K_REMAINDER: tuple[RepairSeed, ...] = (
         found_by=FoundBy.CHECKER,
         repair_class="naked_promise",
         artifact_path=".claude/rules/middleware.md",
-        status=RepairStatus.OPEN,
+        status=RepairStatus.PROPOSAL,
         red_evidence=(
             "middleware.md §16 promises RedisStorage state_ttl/data_ttl of 7 "
             "days, unasserted against the production provider. Feasible via a "
@@ -160,7 +160,7 @@ _K_REMAINDER: tuple[RepairSeed, ...] = (
         found_by=FoundBy.CHECKER,
         repair_class="naked_promise",
         artifact_path=".claude/rules/handlers-potential.md",
-        status=RepairStatus.OPEN,
+        status=RepairStatus.PROPOSAL,
         red_evidence=(
             "handlers-potential.md's except*-unwrap path (TaskGroup errors "
             "arrive wrapped in ExceptionGroup, so a plain except misses them) "
@@ -172,7 +172,7 @@ _K_REMAINDER: tuple[RepairSeed, ...] = (
         seed_key="k-unpaired-log-events",
         found_by=FoundBy.CHECKER,
         repair_class="grandfathered_debt",
-        status=RepairStatus.OPEN,
+        status=RepairStatus.PROPOSAL,
         meta={"target": "tests/test_rule_guards_drift.py"},
         red_evidence=(
             "25 logger-emitted *_started / *_completed event names ship "
@@ -187,7 +187,7 @@ _K_REMAINDER: tuple[RepairSeed, ...] = (
         seed_key="k-uz-test-missing-templates",
         found_by=FoundBy.CHECKER,
         repair_class="grandfathered_debt",
-        status=RepairStatus.OPEN,
+        status=RepairStatus.PROPOSAL,
         meta={
             "target": (
                 "apps/call_bot trainee archive.py; apps/lab dialog/templates.py; "
@@ -207,7 +207,7 @@ _K_REMAINDER: tuple[RepairSeed, ...] = (
         seed_key="k-board-service-message-import",
         found_by=FoundBy.CHECKER,
         repair_class="grandfathered_debt",
-        status=RepairStatus.OPEN,
+        status=RepairStatus.PROPOSAL,
         meta={"target": "apps/doctor/services/board_service.py"},
         red_evidence=(
             "apps/doctor/services/board_service.py imports aiogram's Message "
@@ -221,7 +221,7 @@ _K_REMAINDER: tuple[RepairSeed, ...] = (
         seed_key="k-lab-intake-container-get",
         found_by=FoundBy.CHECKER,
         repair_class="grandfathered_debt",
-        status=RepairStatus.OPEN,
+        status=RepairStatus.PROPOSAL,
         meta={"target": "apps/lab/services/lab_intake_service.py"},
         red_evidence=(
             "apps/lab/services/lab_intake_service.py calls "
@@ -240,7 +240,7 @@ _RETRO_PROPOSALS: tuple[RepairSeed, ...] = (
         found_by=FoundBy.CHECKER,
         repair_class="process_skill_edit",
         artifact_path=".claude/skills/dev-plan",
-        status=RepairStatus.OPEN,
+        status=RepairStatus.PROPOSAL,
         meta={"also": "dev-system-spec, dev-hand-off"},
         red_evidence=(
             "Retro 2026-07-18 §2 «Settled != verified»: a claim about HOW THE "
@@ -262,7 +262,7 @@ _RETRO_PROPOSALS: tuple[RepairSeed, ...] = (
         found_by=FoundBy.CHECKER,
         repair_class="guard_addition",
         artifact_path=".claude/rules/testing.md",
-        status=RepairStatus.OPEN,
+        status=RepairStatus.PROPOSAL,
         red_evidence=(
             "Retro 2026-07-18 §3: /lint is git-diff-scoped and ruff-first, and "
             "tests/ carries ~71 pre-existing mypy errors, so new test-file type "
@@ -279,7 +279,7 @@ _RETRO_PROPOSALS: tuple[RepairSeed, ...] = (
         found_by=FoundBy.CHECKER,
         repair_class="process_skill_edit",
         artifact_path=".claude/skills/dev-plan",
-        status=RepairStatus.OPEN,
+        status=RepairStatus.PROPOSAL,
         meta={"also": ".claude/rules/dependency-injection.md §6, dev-execute"},
         red_evidence=(
             "Retro 2026-07-18 §4: Dishka validates the WHOLE container graph at "
@@ -299,7 +299,7 @@ _RETRO_PROPOSALS: tuple[RepairSeed, ...] = (
         found_by=FoundBy.CHECKER,
         repair_class="process_skill_edit",
         artifact_path=".claude/skills/dev-plan",
-        status=RepairStatus.OPEN,
+        status=RepairStatus.PROPOSAL,
         meta={"also": "dev-design §6 sibling bullet"},
         red_evidence=(
             "Retro 2026-07-18 §5: dev-plan self-verify compares SECTIONS, so a "
@@ -319,7 +319,7 @@ _RETRO_PROPOSALS: tuple[RepairSeed, ...] = (
         found_by=FoundBy.CHECKER,
         repair_class="gate_timing",
         artifact_path=".claude/skills/dry",
-        status=RepairStatus.OPEN,
+        status=RepairStatus.PROPOSAL,
         meta={"also": "dev-execute per-task DoD"},
         red_evidence=(
             "Retro 2026-07-18 §6: check.sh runs once at Post-work and is partly "
@@ -338,7 +338,7 @@ _RETRO_PROPOSALS: tuple[RepairSeed, ...] = (
         found_by=FoundBy.CHECKER,
         repair_class="hook_false_fire",
         artifact_path=".claude/hooks/require-selfverify.sh",
-        status=RepairStatus.OPEN,
+        status=RepairStatus.PROPOSAL,
         red_evidence=(
             "Retro 2026-07-18 §7: the bypass guard greps the WHOLE command text "
             "for git add/commit, so a heredoc or echo payload merely QUOTING "
@@ -356,7 +356,7 @@ _RETRO_PROPOSALS: tuple[RepairSeed, ...] = (
         found_by=FoundBy.CHECKER,
         repair_class="hook_addition",
         artifact_path=".claude/hooks/session-start.sh",
-        status=RepairStatus.OPEN,
+        status=RepairStatus.PROPOSAL,
         red_evidence=(
             "Retro 2026-07-18 §8 (rework of retro-P1): nothing tells a NEW "
             "ad-hoc session, started mid-someone-else's Execute, that it is "
@@ -376,7 +376,7 @@ _RETRO_PROPOSALS: tuple[RepairSeed, ...] = (
         repair_class="guard_addition",
         # was dev-ai-brain, dissolved into harden (selfheal f2)
         artifact_path=".claude/skills/harden-skill",
-        status=RepairStatus.OPEN,
+        status=RepairStatus.PROPOSAL,
         meta={"also": "/test-quality oracle note"},
         red_evidence=(
             "Retro 2026-07-18 §9: absolute brain promises («zero Cyrillic, "
@@ -396,7 +396,7 @@ _RETRO_PROPOSALS: tuple[RepairSeed, ...] = (
         found_by=FoundBy.CHECKER,
         repair_class="gate_gap",
         artifact_path=".claude/skills/dry",
-        status=RepairStatus.OPEN,
+        status=RepairStatus.PROPOSAL,
         meta={"also": "dev-execute lint gate"},
         red_evidence=(
             "Retro 2026-07-18 §10: the SIZE ratchet counts '# noqa: C901/"
@@ -415,7 +415,7 @@ _RETRO_PROPOSALS: tuple[RepairSeed, ...] = (
         found_by=FoundBy.CHECKER,
         repair_class="naked_promise",
         artifact_path=".claude/rules/testing.md",
-        status=RepairStatus.OPEN,
+        status=RepairStatus.PROPOSAL,
         red_evidence=(
             "Retro 2026-07-18 §11: testing.md §19 mandates pytestmark = [..., "
             "pytest.mark.timeout(30)] on every E2E module but nothing enforced "
@@ -433,7 +433,7 @@ _RETRO_PROPOSALS: tuple[RepairSeed, ...] = (
         found_by=FoundBy.CHECKER,
         repair_class="process_skill_edit",
         artifact_path=".claude/skills/dev-plan",
-        status=RepairStatus.OPEN,
+        status=RepairStatus.PROPOSAL,
         meta={"also": "dev-execute"},
         red_evidence=(
             "Retro 2026-07-18 §12: unit tests mock the substrate, so a "

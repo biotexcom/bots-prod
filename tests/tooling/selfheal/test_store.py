@@ -54,6 +54,8 @@ def _repair(
         red_evidence=red_evidence,
         status=RepairStatus.OPEN,
         artifact_path=artifact_path,
+        probe="cmd: true",
+        action="fix the thing",
         meta=meta or {},
     )
 

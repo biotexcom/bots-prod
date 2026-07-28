@@ -22,6 +22,7 @@ _DECOY_FILE = """\
 # decoy: timezone-registry
 artifact: .claude/rules/timezone.md
 probe: text: the registry table is missing its selfheal machine row
+action: Add the machine's row to the registry table.
 The rule's registry table does not list the selfheal machine, so the
 Saturday engine's timezone is undocumented.
 """
@@ -45,7 +46,13 @@ def test_load_decoys_parses_the_file_format(tmp_path: Path) -> None:
 
 def test_pick_decoys_is_deterministic_and_duplicate_free() -> None:
     pool = tuple(
-        Decoy(name=f"d{i}", artifact_path=f"p{i}", red_evidence="e", probe="text: x")
+        Decoy(
+            name=f"d{i}",
+            artifact_path=f"p{i}",
+            red_evidence="e",
+            probe="text: x",
+            action="a",
+        )
         for i in range(3)
     )
     assert pick_decoys(pool, run_id=4, k=1) == pick_decoys(pool, run_id=4, k=1)
@@ -168,3 +175,20 @@ async def test_missing_id_file_after_planting_alarms(
         )
     assert tripped is False
     assert "decoy_id_file_missing_after_planting" in [e["event"] for e in logs]
+
+
+def test_parsed_decoy_carries_its_action(tmp_path: Path) -> None:
+    (decoy,) = load_decoys(_holdback(tmp_path))
+    assert decoy.action == "Add the machine's row to the registry table."
+
+
+def test_decoy_without_an_action_is_unparseable(tmp_path: Path) -> None:
+    """Fail-closed: a decoy that cannot satisfy the queue contract is dropped."""
+    (tmp_path / "decoys").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "decoys" / "decoy-actionless.md").write_text(
+        "\n".join(
+            line for line in _DECOY_FILE.splitlines() if not line.startswith("action: ")
+        ),
+        encoding="utf-8",
+    )
+    assert load_decoys(tmp_path) == ()

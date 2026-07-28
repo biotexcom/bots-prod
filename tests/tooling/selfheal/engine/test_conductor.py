@@ -31,6 +31,7 @@ _DECOY_FILE = """\
 # decoy: timezone-registry
 artifact: art/x.md
 probe: text: the registry table is missing its selfheal machine row
+action: Add the machine's row to the registry table.
 Plausible but empty — nothing is actually broken here.
 """
 
@@ -91,6 +92,7 @@ async def _seed_repair(pool: asyncpg.Pool, *, probe: str, seed_key: str = "r-1")
             status=RepairStatus.OPEN,
             artifact_path=_ARTIFACT,
             probe=probe,
+            action="fix the thing",
         )
     )
     assert repair_id is not None
@@ -265,6 +267,7 @@ async def test_budget_stop_leaves_an_honest_remainder(
             status=RepairStatus.OPEN,
             artifact_path=_ARTIFACT,
             probe="cmd: true",
+            action="fix the thing",
         )
     )
     assert second is not None

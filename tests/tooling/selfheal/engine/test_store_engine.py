@@ -5,8 +5,9 @@ from __future__ import annotations
 import asyncpg
 
 from tooling.selfheal.db.migrate import run_selfheal_migrations
-from tooling.selfheal.model import FoundBy, RepairStatus
+from tooling.selfheal.model import FoundBy, Kind, RepairStatus, World
 from tooling.selfheal.store import (
+    ArtifactSeed,
     AttemptResult,
     RepairSeed,
     RunResult,
@@ -16,7 +17,13 @@ from tooling.selfheal.store import (
 
 async def _store(pool: asyncpg.Pool) -> SelfhealStore:
     await run_selfheal_migrations(pool)
-    return SelfhealStore(pool)
+    store = SelfhealStore(pool)
+    # The queue contract (migration 003) binds an `open` row to a REAL
+    # artifact row, so the seeds below need one to point at.
+    await store.upsert_artifact(
+        ArtifactSeed(path="x.md", world=World.DEV, kind=Kind.RULE)
+    )
+    return store
 
 
 async def test_insert_and_finish_run_records_honest_remainder(
@@ -56,7 +63,9 @@ async def test_repair_seed_probe_column_and_attempt_result(
             repair_class="test",
             red_evidence="e",
             status=RepairStatus.OPEN,
+            artifact_path="x.md",
             probe="cmd: true",
+            action="fix the thing",
         )
     )
     assert rid is not None
@@ -94,7 +103,9 @@ async def test_stamp_decoy_merges_meta(selfheal_pool: asyncpg.Pool) -> None:
             repair_class="decoy",
             red_evidence="e",
             status=RepairStatus.OPEN,
+            artifact_path="x.md",
             probe="text: fake",
+            action="fix the thing",
         )
     )
     assert rid is not None

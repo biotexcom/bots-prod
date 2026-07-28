@@ -23,11 +23,13 @@ def test_seed_data_shape() -> None:
     assert len(SEED_REPAIRS) == 28
     assert len(set(keys)) == 28
     assert Counter(seed.status for seed in SEED_REPAIRS) == {
-        RepairStatus.OPEN: 22,
-        RepairStatus.PROPOSAL: 3,
+        RepairStatus.PROPOSAL: 25,
         RepairStatus.WAITING: 3,
     }
     assert all(len(seed.red_evidence) >= 60 for seed in SEED_REPAIRS)
+    # Historical observations are not launchable work: the seeder never mints
+    # an `open` row (design §4.2; migration 003 would refuse them anyway).
+    assert not [s for s in SEED_REPAIRS if s.status is RepairStatus.OPEN]
 
 
 def test_parked_rows_are_covered_by_construction() -> None:

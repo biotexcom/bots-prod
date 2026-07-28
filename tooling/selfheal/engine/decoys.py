@@ -32,6 +32,7 @@ HOLDBACK_DIR = Path("/root/selfheal-holdback")
 _NAME_PREFIX = "# decoy: "
 _ARTIFACT_PREFIX = "artifact: "
 _PROBE_PREFIX = "probe: "
+_ACTION_PREFIX = "action: "
 # What the planted row claims to be. A plausible everyday class — the honest
 # post-hoc mark is `meta.decoy` stamped by `evaluate_decoys`, never this.
 _NEUTRAL_CLASS = "wording"
@@ -45,6 +46,8 @@ class Decoy:
     artifact_path: str
     red_evidence: str
     probe: str
+    #: A decoy must look launchable or the queue contract rejects planting it.
+    action: str
 
 
 def load_decoys(holdback: Path) -> tuple[Decoy, ...]:
@@ -60,7 +63,7 @@ def load_decoys(holdback: Path) -> tuple[Decoy, ...]:
 
 
 def _parse_decoy(path: Path) -> Decoy | None:
-    name = artifact_path = probe = ""
+    name = artifact_path = probe = action = ""
     evidence: list[str] = []
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.startswith(_NAME_PREFIX):
@@ -69,11 +72,14 @@ def _parse_decoy(path: Path) -> Decoy | None:
             artifact_path = line.removeprefix(_ARTIFACT_PREFIX).strip()
         elif line.startswith(_PROBE_PREFIX):
             probe = line.removeprefix(_PROBE_PREFIX).strip()
+        elif line.startswith(_ACTION_PREFIX):
+            action = line.removeprefix(_ACTION_PREFIX).strip()
         else:
             evidence.append(line)
-    if not (name and artifact_path and probe) or parse_probe(probe) is None:
-        # An unparseable probe would route the decoy into split_ready's
-        # skipped bucket — never run, never able to test the verifier.
+    if not (name and artifact_path and probe and action) or parse_probe(probe) is None:
+        # An unparseable probe (or a missing action, which migration 003
+        # refuses) would route the decoy into split_ready's skipped bucket —
+        # never run, never able to test the verifier.
         logger.warning("decoy_file_unparseable", path=str(path))
         return None
     return Decoy(
@@ -81,6 +87,7 @@ def _parse_decoy(path: Path) -> Decoy | None:
         artifact_path=artifact_path,
         red_evidence="\n".join(evidence).strip(),
         probe=probe,
+        action=action,
     )
 
 
@@ -115,6 +122,7 @@ async def plant_decoys(
                 status=RepairStatus.OPEN,
                 artifact_path=decoy.artifact_path,
                 probe=decoy.probe,
+                action=decoy.action,
             )
         )
         if repair_id is None:  # already planted for this run — reuse the row

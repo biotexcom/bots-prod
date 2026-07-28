@@ -245,6 +245,8 @@ async def test_run_checker_skips_leased_artifacts(
             red_evidence="someone is already fixing this artifact",
             status=RepairStatus.OPEN,
             artifact_path=".claude/rules/a.md",
+            probe="cmd: true",
+            action="fix the thing",
         )
     )
     await _age_artifacts(selfheal_pool)
@@ -333,3 +335,19 @@ def test_grace_window_boundary(tmp_path: Path) -> None:
         )
         == ()
     )
+
+
+def test_every_rot_finding_carries_an_action() -> None:
+    """A queued row without a prescription is unlaunchable (migration 003)."""
+    row = ArtifactRow(
+        artifact_id=1,
+        path=".claude/rules/x.md",
+        rot_speed="fast",
+        rot_ttl_days=30,
+        verified_at=datetime(2020, 1, 1, tzinfo=UTC),
+        valid_from=datetime(2020, 1, 1, tzinfo=UTC),
+    )
+    findings = scan_artifact(row, Path("/nonexistent-repo-root"), TODAY)
+
+    assert findings
+    assert all(f.action.strip() for f in findings)

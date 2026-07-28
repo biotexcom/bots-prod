@@ -91,6 +91,7 @@ async def test_fetch_open_repairs_orders_by_priority(
             status=RepairStatus.OPEN,
             artifact_path="x.md",
             probe="cmd: true",
+            action="fix the thing",
         )
     )
     r_urgent = await store.insert_repair_seed(
@@ -102,6 +103,7 @@ async def test_fetch_open_repairs_orders_by_priority(
             status=RepairStatus.OPEN,
             artifact_path="x.md",
             probe="cmd: true",
+            action="fix the thing",
             meta={"priority": "urgent", "hard": "true"},
         )
     )

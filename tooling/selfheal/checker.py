@@ -83,6 +83,8 @@ class RotFinding:
     reason: Literal["ttl_expired", "symbol_drift"]
     detail: str
     probe: str
+    #: The PRESCRIPTION the queued row carries — what to DO about the rot.
+    action: str
     seed_key: str
 
 
@@ -155,6 +157,10 @@ def scan_artifact(
                     probe=(
                         f"cmd: test -e '{cited}' || ! grep -qF '{cited}' '{row.path}'"
                     ),
+                    action=(
+                        f"Repoint or drop the stale citation `{cited}` in "
+                        f"{row.path}; if the target moved, cite its new path."
+                    ),
                     seed_key=f"checker-drift-{row.path}-{digest}",
                 )
             )
@@ -178,6 +184,10 @@ def scan_artifact(
                         f"{verified.isoformat()}, ttl {ttl}d): re-verify against "
                         f"its truth sources and restamp verified_version/"
                         f"verified_at"
+                    ),
+                    action=(
+                        f"Re-verify {row.path} against its truth sources, then "
+                        f"restamp verified_version/verified_at."
                     ),
                     seed_key=f"checker-ttl-{row.path}-{verified.isoformat()}",
                 )
@@ -239,6 +249,7 @@ async def run_checker(
                     status=RepairStatus.OPEN,
                     artifact_path=finding.path,
                     probe=finding.probe,
+                    action=finding.action,
                     meta={"run_id": run_id, "reason": finding.reason},
                 )
             )
