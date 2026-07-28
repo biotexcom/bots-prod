@@ -7,8 +7,9 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(git -C "$here" rev-parse --show-toplevel)"
-SNAP_HOOK="$root/.claude/hooks/pre_compact_snapshot.sh"
-RESTORE_HOOK="$root/.claude/hooks/session_start_compact_restore.sh"
+HOOKS_DIR="${HOOKS_DIR:-$root/.claude/hooks}"
+SNAP_HOOK="$HOOKS_DIR/pre_compact_snapshot.sh"
+RESTORE_HOOK="$HOOKS_DIR/session_start_compact_restore.sh"
 fails=0
 
 check() { # check <name> <condition-result>

@@ -183,9 +183,16 @@ if psql -d selfheal -tAc 'select 1' >/dev/null 2>&1; then
   ART_ID=$(psql -d selfheal -tA -c \
     "INSERT INTO artifacts (path, world, kind) VALUES
      ('$TEMP_PATH', 'dev', 'hook') RETURNING id" | head -1)
+  # action + probe are MANDATORY for an `open` row since f5a migration 003
+  # (chk_open_launchable). Without them the INSERT is refused, REP_ID comes
+  # back EMPTY, and every scenario below degrades silently: the write-gate
+  # exits 0 on an empty SELFHEAL_REPAIR_ID, so the want-0 scenarios pass
+  # VACUOUSLY and the want-2 ones fail. Found exactly that way on 2026-07-28.
   REP_ID=$(psql -d selfheal -tA -c \
-    "INSERT INTO repairs (found_by, artifact_id, status) VALUES
-     ('checker', $ART_ID, 'open') RETURNING id" | head -1)
+    "INSERT INTO repairs (found_by, artifact_id, status, action, probe) VALUES
+     ('checker', $ART_ID, 'open', 'battery-c fixture row',
+      'cmd: true') RETURNING id" | head -1)
+  [ -n "$REP_ID" ] || { echo "FAIL  write-gate fixture: could not insert the lease row (does it satisfy chk_open_launchable?)"; fails=$((fails + 1)); }
   cleanup_db() {
     psql -d selfheal -c "DELETE FROM repairs WHERE id=$REP_ID" >/dev/null 2>&1
     psql -d selfheal -c "DELETE FROM artifacts WHERE id=$ART_ID" >/dev/null 2>&1
@@ -273,7 +280,7 @@ w15="$sandbox/wm15"; mkdir -p "$w15/.claude/hooks"; git init -q "$w15"
 printf '{"a":1}\n' > "$w15/.claude/settings.json"
 printf '{"b":2}\n' > "$w15/.claude/settings.local.json"
 printf '#!/bin/bash\nexit 0\n' > "$w15/.claude/hooks/some-hook.sh"
-cp "$root/.claude/hooks/lib-config-sha.sh" "$w15/.claude/hooks/lib-config-sha.sh"
+cp "$HOOKS_DIR/lib-config-sha.sh" "$w15/.claude/hooks/lib-config-sha.sh"
 CLAUDE_PROJECT_DIR="$w15" bash "$w15/.claude/hooks/lib-config-sha.sh" \
   > "$w15/.claude/approved-config.sha256"
 rc_ok=$(printf '{"source":"project_settings"}' \

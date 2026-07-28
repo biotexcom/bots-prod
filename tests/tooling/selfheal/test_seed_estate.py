@@ -99,15 +99,18 @@ def test_battery_flag_comes_from_the_manifest(tmp_path: Path) -> None:
     repo, home = _fixture_tree(tmp_path)
     _write(repo / ".claude/hooks/require-harden-marker.sh")
     _write(repo / ".claude/hooks/rules-gate.sh")
-    _write(repo / ".claude/hooks/skill-eval.sh")
+    # A hook the manifest does NOT list — every real one is covered now, so
+    # the uncovered case needs a name that is not in it.
+    _write(repo / ".claude/hooks/brand-new-unjudged.sh")
 
     by_path = {s.path: s for s in enumerate_estate(repo, home)}
 
     assert by_path[".claude/hooks/rules-gate.sh"].has_battery is True
     assert by_path[".claude/hooks/session-start.sh"].has_battery is True
     assert by_path[".claude/hooks/require-harden-marker.sh"].has_battery is True
-    # still uncovered => flagged false => its door is mechanically shut
-    assert by_path[".claude/hooks/skill-eval.sh"].has_battery is False
+    # unlisted => flagged false => that hook's door is mechanically shut,
+    # which is what makes a newly wired hook unrepairable until it has a judge
+    assert by_path[".claude/hooks/brand-new-unjudged.sh"].has_battery is False
 
 
 async def test_seed_estate_idempotent_and_seeds_doors(

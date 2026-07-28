@@ -254,6 +254,13 @@ def test_every_wired_hook_has_a_battery_or_is_allowlisted() -> None:
         "battery, or add it to manifest.json's `uncovered` (which is "
         "shrink-only):\n" + "\n".join(missing)
     )
+    # SHRINK-ONLY, and it has reached zero: every wired hook now has a
+    # battery, so the allowlist can never grow again (T12).
+    assert sorted(uncovered) == [], (
+        "every wired hook has a battery — `uncovered` is shrink-only and is "
+        "now EMPTY; a new hook gets a battery, not an allowlist row:\n"
+        + "\n".join(sorted(uncovered))
+    )
     # The allowlist may never name something outside the coverage universe:
     # a stale row would hide a hook that has since been unwired or renamed.
     stale = sorted(uncovered - universe)
