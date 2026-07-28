@@ -810,11 +810,13 @@ def _posted(facts: str | None) -> ReplyPosted:
     return ReplyPosted(body="x", is_confirm=True, facts_raw=facts, msg_ids=(1,))
 
 
-def test_donor_answer_kind_is_classified() -> None:
-    # F2-06 live fact 2026-07-21: the donor confirm filed as kind=verdict.
+def test_a_retired_donor_answer_kind_files_as_clarify_unsure() -> None:
+    # fix-6 T5b (owner 2026-07-28): the kind LEFT the engine vocabulary, so a
+    # stray `donor_answer` FACTS is now just an unknown kind — and the unknown
+    # default is the safe one: CLARIFY/unsure, never a confident VERDICT.
     kind, conf = _classify_reply(_posted('{"kind": "donor_answer", "answer": "no"}'))
-    assert kind is ObserverProposalKind.DONOR_ANSWER
-    assert conf is ProposalConfidence.CONFIDENT
+    assert kind is ObserverProposalKind.CLARIFY
+    assert conf is ProposalConfidence.UNSURE
 
 
 def test_unknown_kind_defaults_to_clarify_unsure() -> None:
@@ -825,5 +827,7 @@ def test_unknown_kind_defaults_to_clarify_unsure() -> None:
     assert conf is ProposalConfidence.UNSURE
 
 
-def test_donor_answer_is_a_decision_hook_kind() -> None:
-    assert ObserverProposalKind.DONOR_ANSWER in _DECISION_HOOK_KINDS
+def test_no_retired_kind_lingers_in_the_decision_hook_set() -> None:
+    # fix-6 T5b: the hook set follows the vocabulary — nothing named
+    # `donor_answer` survives anywhere in it.
+    assert "donor_answer" not in {k.value for k in _DECISION_HOOK_KINDS}

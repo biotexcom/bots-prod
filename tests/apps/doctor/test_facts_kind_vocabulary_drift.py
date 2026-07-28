@@ -30,7 +30,7 @@ def test_pre_entry_is_a_decision_hook_kind() -> None:
     assert ObserverProposalKind.PRE_ENTRY in _DECISION_HOOK_KINDS
 
 
-def test_donor_answer_is_a_decision_hook_kind() -> None:
-    from libs.flows.observer_proposals import _DECISION_HOOK_KINDS
-
-    assert ObserverProposalKind.DONOR_ANSWER in _DECISION_HOOK_KINDS
+# fix-6 T5b (owner 2026-07-28): `test_donor_answer_is_a_decision_hook_kind`
+# is DELETED with the kind itself — the after-a-reject donor question retired
+# at fix-5 and its vocabulary left the engine here. The surviving guard lives
+# in tests/apps/potential/services/test_role_separation.py.

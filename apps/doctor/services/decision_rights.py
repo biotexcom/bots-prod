@@ -37,9 +37,8 @@ class DecisionKind(StrEnum):
     # f9 §4.5: doctor + chief decide in group 1 (the nurse branch below stays
     # repeat-entry-only, so no matrix change is needed for this member).
     PRE_ENTRY = "pre_entry"
-    # F2-06: the after-a-reject donor ruling — the press finger stays the duty
-    # doctor (resolve_press_actor is kind-blind), so no matrix branch is added.
-    DONOR_ANSWER = "donor_answer"
+    # fix-6 T5b: `donor_answer` (F2-06) is GONE — its tool retired at fix-5 and
+    # role separation is absolute, so no donor ruling is spoken in this room.
 
 
 def resolve_press_actor(

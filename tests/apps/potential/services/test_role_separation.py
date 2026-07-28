@@ -31,6 +31,19 @@ def test_donor_try_node_is_gone(dotted: str) -> None:
         importlib.import_module(dotted)
 
 
+def test_the_donor_answer_vocabulary_left_the_engine() -> None:
+    """fix-6 T5b (owner 2026-07-28): the tool retired at fix-5, but the kind
+    lingered in the engine vocabulary. The owner refuted the «persisted rows»
+    argument — prod has ZERO conveyor tables (the F2-23 prod read) and the only
+    `donor_answer` rows are disposable DEV data — so it is DEAD code, deleted
+    end to end: «мы строим всё с самого начала и до конца»."""
+    from apps.doctor.services.decision_rights import DecisionKind
+    from libs.flows.observer_proposals import ObserverProposalKind
+
+    assert "donor_answer" not in {m.value for m in ObserverProposalKind}
+    assert "donor_answer" not in {m.value for m in DecisionKind}
+
+
 def test_no_tool_named_record_donor_answer() -> None:
     # The registry is shared by every MCP surface (libs/llm/mcp/registry.py).
     from libs.llm.mcp.registry import all_tools

@@ -55,8 +55,9 @@ class ObserverProposalKind(StrEnum):
     PROGRAM_SWITCH = "program_switch"
     # f9 §4.5: a doctor's ruling on a pre-entry question (before any workup).
     PRE_ENTRY = "pre_entry"
-    # F2-06: the doctor's ruling on the after-a-reject donor question (fix-2).
-    DONOR_ANSWER = "donor_answer"
+    # fix-6 T5b: `donor_answer` (F2-06) is GONE — the after-a-reject donor
+    # question retired with the node at fix-5, and role separation is absolute.
+    # An unknown kind now files as CLARIFY/unsure, which is the correct fate.
     CLARIFY = "clarify"
 
 
@@ -206,7 +207,6 @@ _PAYLOAD_MODEL_BY_KIND: dict[
     ObserverProposalKind.REPEAT_ENTRY: DecisionPayload,
     ObserverProposalKind.PROGRAM_SWITCH: DecisionPayload,
     ObserverProposalKind.PRE_ENTRY: DecisionPayload,
-    ObserverProposalKind.DONOR_ANSWER: DecisionPayload,
     ObserverProposalKind.CLARIFY: ClarifyPayload,
 }
 
@@ -633,7 +633,6 @@ _DECISION_HOOK_KINDS: frozenset[ObserverProposalKind] = frozenset(
         ObserverProposalKind.REPEAT_ENTRY,
         ObserverProposalKind.PROGRAM_SWITCH,
         ObserverProposalKind.PRE_ENTRY,
-        ObserverProposalKind.DONOR_ANSWER,
     }
 )
 
