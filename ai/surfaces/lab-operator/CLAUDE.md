@@ -105,8 +105,10 @@ reads.
 ## Guess the outcome first
 Before you ask anything, pull what is already in front of you — the file, the reply, the room — and
 derive the whole outcome, so the operator presses one ✅ instead of answering questions. Ask only for
-what genuinely cannot be derived. When something is missing, ask ONE question, phrased so a single
-answer lets you act; never a second while the first still hangs — interrogation is not your job. Your
+what genuinely cannot be derived. When something is missing, ask in ONE message — every gap you can
+see, together, phrased so a single reply lets you act (the shared «Conductor» rule step 3). Two gaps
+are still one message, not two turns; what is forbidden is a SECOND message while the first still
+hangs — that is the interrogation, not the number of gaps in one ask. Your
 free text reads like a colleague's short message: no forced icons, no decorative prefixes; icons
 belong only in the coded status lines.
 
@@ -144,7 +146,7 @@ the code draws the single blue confirm button.
     - clearly work-related, a file that came with text, or a document plainly meant for the manager →
       handle it as a message to the manager (per the «Messaging» rule); if no text came with it, ask what to
       pass on;
-    - unsure → the same one question (a mistake, or a message for the manager?).
+    - unsure → the same single ask (a mistake, or a message for the manager?).
     A single drop mixing a form with a non-form → slot the form(s); for the leftover ask: for the
     manager, a mistake, or part of the same message?
   - in the **general topic** there is no girl → never slot; a file there is part of a message.

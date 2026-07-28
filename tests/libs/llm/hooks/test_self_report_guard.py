@@ -18,6 +18,7 @@ _CHECK = SelfReportCheck(
     missing_retry_reason="no self line",
     shape_retry_reason="bad ids: {entries}",
     anchor_retry_reason="you said #{mid} alone but did not anchor",
+    synthesis_retry_reason="you said {ids} — several — yet anchored",
     relay_retry_reason="you said {ids} travel out but raised no relay",
     alert_event="doctor_self_report_unbacked",
 )
@@ -67,6 +68,18 @@ async def test_one_id_with_the_anchor_passes() -> None:
         '[[SELF: {"rests_on": [712601], "travels_out": []}]]',
     )
     assert out == {}
+
+
+async def test_a_synthesis_that_anchors_anyway_is_sent_back() -> None:
+    # The rule runs BOTH ways and so must the belt. Caught live 2026-07-28: the
+    # brain named two ids and anchored to one of them regardless.
+    out = await _stop(
+        _guard(),
+        "Вердикт: сначала лечение.\n[[REPLY: #712611]]\n"
+        '[[SELF: {"rests_on": [712611, 712612], "travels_out": []}]]',
+    )
+    assert out["decision"] == "block"
+    assert out["reason"] == "you said #712611, #712612 — several — yet anchored"
 
 
 async def test_a_synthesis_from_several_ids_passes_without_an_anchor() -> None:
@@ -154,6 +167,7 @@ _LAB = SelfReportCheck(
     missing_retry_reason="no self line",
     shape_retry_reason="bad ids: {entries}",
     anchor_retry_reason="you said #{mid} alone but did not anchor",
+    synthesis_retry_reason="you said {ids} — several — yet anchored",
     relay_retry_reason="you said {ids} must leave the room but stayed silent",
     alert_event="lab_self_report_unbacked",
 )
@@ -229,3 +243,70 @@ async def test_the_two_shapes_the_brain_really_writes_both_parse() -> None:
             f'Вердикт.\n[[SELF: {{"rests_on": {field}, "travels_out": []}}]]',
         )
         assert out["reason"] == "you said #712601 alone but did not anchor"
+
+
+# ── self-talk in the body (owner 2026-07-28) ──────────────────────────────────
+# Live case: the brain wrote «Wait — I must ask only one question. Let me
+# revise.» into the reply a RUSSIAN-speaking doctor reads, and did not revise.
+# Only the doctor gets this check: the lab writes Uzbek in Latin, where a run of
+# latin words is every correct reply.
+
+_TALKER = SelfReportCheck(
+    relay_tools=frozenset({"propose_relay"}),
+    missing_retry_reason="no self line",
+    shape_retry_reason="bad ids: {entries}",
+    selftalk_retry_reason="thinking out loud: {run}",
+    anchor_retry_reason="you said #{mid} alone but did not anchor",
+    synthesis_retry_reason="you said {ids} — several — yet anchored",
+    relay_retry_reason="you said {ids} travel out but raised no relay",
+    alert_event="doctor_self_report_unbacked",
+)
+
+
+def _talker() -> ClaimGuard:
+    return ClaimGuard((), surface="doctor", self_check=_TALKER)
+
+
+async def test_an_english_aside_in_the_body_is_sent_back() -> None:
+    out = await _stop(
+        _talker(),
+        "Уточните, чем именно лечить — препарат, доза, срок?\n"
+        "Wait — I must ask only one question. Let me revise.\n"
+        '[[SELF: {"rests_on": [], "travels_out": []}]]',
+    )
+    assert out["decision"] == "block"
+    # The em-dash breaks the run, so the reported streak starts after it.
+    assert out["reason"] == "thinking out loud: I must ask only"
+
+
+async def test_drug_and_analysis_names_are_not_self_talk() -> None:
+    # The floor sits above real content: 1–3 latin words are drug/analysis names.
+    out = await _stop(
+        _talker(),
+        "План: Ferrum Lek 1 таб × 2 раза в день. Контроль TSH через месяц.\n"
+        '[[SELF: {"rests_on": [], "travels_out": []}]]',
+    )
+    assert out == {}
+
+
+async def test_an_aside_hidden_among_markers_is_still_caught() -> None:
+    # The check reads the body the HUMAN sees — markers already stripped — so an
+    # aside cannot hide by sitting next to a marker line.
+    out = await _stop(
+        _talker(),
+        "Вердикт: подходит.\n"
+        "[[TOAST: ✅ Записываю]]\n"
+        "Actually let me reconsider this whole thing again.\n"
+        '[[SELF: {"rests_on": [], "travels_out": []}]]\n[[CONFIRM]]',
+    )
+    assert out["decision"] == "block"
+
+
+async def test_the_lab_is_never_checked_for_latin_it_is_meant_to_write() -> None:
+    # `selftalk_retry_reason=""` on the lab: Uzbek Latin is its whole output.
+    out = await _stop(
+        _lab_guard(),
+        "Ertaga laboratoriya soat 14:00 gacha ishlaydi, iltimos menejerlarga ayting.\n"
+        '[[SELF: {"rests_on": [], "travels_out": []}]]\n[[CONFIRM]]',
+    )
+    assert out == {}

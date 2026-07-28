@@ -67,6 +67,13 @@ def lab_self_report_guard() -> ClaimGuard:
                 " id (f19) is not a message id; a file belongs in the report only"
                 " through the message that carried it. Fix the line and finish."
             ),
+            synthesis_retry_reason=(
+                "You reported that your reply draws on {ids} — several messages"
+                " — yet you anchored it to one of them. A reply built from"
+                " several goes out PLAIN, with no anchor, so nobody reads it as"
+                " being about that one line. Drop the anchor, or correct your"
+                " [[SELF:]] report if it really rests on a single message."
+            ),
             alert_event="lab_self_report_unbacked",
         ),
     )

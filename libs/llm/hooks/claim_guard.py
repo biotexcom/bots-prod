@@ -30,6 +30,7 @@ this guard only compares — no judgment at Stop time.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -84,9 +85,14 @@ class SelfReportCheck:
     # surface"), so it discharges by raising a confirm instead of a silent pass.
     relay_tools: frozenset[str] = frozenset()
     relay_by_confirm: bool = False
+    # Only for a surface whose OUTPUT language is not latin-scripted (the doctor
+    # answers in Russian). The lab writes Uzbek in Latin — there this check
+    # cannot exist, and asking for it would red every correct reply.
+    selftalk_retry_reason: str = ""
     missing_retry_reason: str
     shape_retry_reason: str
     anchor_retry_reason: str
+    synthesis_retry_reason: str
     relay_retry_reason: str
     alert_event: str
 
@@ -110,26 +116,17 @@ def _ids(value: object) -> tuple[tuple[int, ...], tuple[str, ...]]:
     return tuple(good), tuple(bad)
 
 
-def _self_report_violation(
-    check: SelfReportCheck | None, text: str, calls: set[str]
-) -> _Violation | None:
-    """Compare the brain's stated facts with what the reply did.
+def _read_self_report(
+    check: SelfReportCheck, text: str
+) -> tuple[tuple[int, ...], tuple[int, ...]] | _Violation:
+    """The two reported id lists, or the violation that stopped us reading them.
 
-    Three shapes, all mechanical: the report is MISSING · it names exactly one
-    id its answer rests on yet carries no `[[REPLY:]]` anchor · it names ids
-    travelling outside the room yet the turn called no relay tool (the collapse
-    form the tool-call belt cannot see).
+    Everything here is about the REPORT itself — missing, unparseable, or naming
+    something that is not a message id. Nothing about what the reply did.
     """
-    if check is None:
-        return None
     import json
 
-    from libs.flows.brain_markers import (
-        REPLY_PREFIX,
-        SILENT_PREFIX,
-        parse_reply_markers,
-        split_self_line,
-    )
+    from libs.flows.brain_markers import split_self_line
 
     _, raw = split_self_line(text)
     if raw is None:
@@ -165,18 +162,83 @@ def _self_report_violation(
             f"[[SELF:]] unparseable ids {entries}",
             None,
         )
-    # A silent pass POSTS nothing, so there is no message to hang an anchor on —
-    # demanding one there would be a duty the surface cannot discharge. (Caught
-    # by its own unit test, not by reasoning.) The relay check below still runs:
-    # words that must leave the room are exactly what a silent pass drops.
-    silent = SILENT_PREFIX in text
-    if not silent and len(rests_on) == 1 and REPLY_PREFIX not in text:
+    return rests_on, travels_out
+
+
+def _anchor_violation(
+    check: SelfReportCheck, text: str, rests_on: tuple[int, ...]
+) -> _Violation | None:
+    """The anchor duty, BOTH ways — the rule forbids a missing anchor on one id
+    and an anchor on a synthesis, so the belt checks both (the second direction
+    slipped through live on 2026-07-28).
+
+    A silent pass POSTS nothing, so no anchor can hang on it; demanding one
+    there would be a duty the surface cannot discharge (caught by its own unit
+    test, not by reasoning).
+    """
+    from libs.flows.brain_markers import REPLY_PREFIX, SILENT_PREFIX
+
+    if SILENT_PREFIX in text:
+        return None
+    anchored = REPLY_PREFIX in text
+    if len(rests_on) > 1 and anchored:
+        return (
+            check.synthesis_retry_reason.format(
+                ids=", ".join(f"#{i}" for i in rests_on)
+            ),
+            check.alert_event,
+            f"rests_on={rests_on} WITH an anchor",
+            None,
+        )
+    if len(rests_on) == 1 and not anchored:
         return (
             check.anchor_retry_reason.format(mid=rests_on[0]),
             check.alert_event,
             f"rests_on=#{rests_on[0]} without an anchor",
             None,
         )
+    return None
+
+
+def _selftalk_violation(check: SelfReportCheck, text: str) -> _Violation | None:
+    """Deliberation reaching a human line. Only for a surface whose output is
+    not latin-scripted — see `SelfReportCheck.selftalk_retry_reason`."""
+    from libs.flows.brain_markers import parse_reply_markers
+
+    if not check.selftalk_retry_reason:
+        return None
+    run = _selftalk_run(parse_reply_markers(text).body)
+    if not run:
+        return None
+    return (
+        check.selftalk_retry_reason.format(run=run),
+        check.alert_event,
+        f"self-talk in the body: «{run}…»",
+        None,
+    )
+
+
+def _self_report_violation(
+    check: SelfReportCheck | None, text: str, calls: set[str]
+) -> _Violation | None:
+    """Compare the brain's stated facts with what the reply actually did.
+
+    Read the report, then hold each duty against it: deliberation in the body ·
+    the anchor, both ways · words the reply itself says must leave the room but
+    that no relay carried (the collapse form the tool-call belt cannot see).
+    """
+    if check is None:
+        return None
+    facts = _read_self_report(check, text)
+    if not isinstance(facts[0], tuple):  # a _Violation, not the two id lists
+        return facts
+    rests_on, travels_out = facts
+    if (talk := _selftalk_violation(check, text)) is not None:
+        return talk
+    if (anchor := _anchor_violation(check, text, rests_on)) is not None:
+        return anchor
+    from libs.flows.brain_markers import parse_reply_markers
+
     discharged = (
         parse_reply_markers(text).is_confirm
         if check.relay_by_confirm
@@ -192,6 +254,29 @@ def _self_report_violation(
             tuple(sorted(check.relay_tools)),
         )
     return None
+
+
+# A run of this many latin words in a row inside a RUSSIAN-output body is
+# self-talk, not content. Live case 2026-07-28: «Wait — I must ask only one
+# question. Let me revise.» reached the doctor's chat. Drug and analysis names
+# ride 1–3 latin words («Ferrum Lek 1 таб», «TSH»), so the floor sits above them.
+_SELFTALK_RUN = 4
+_LATIN_WORD = re.compile(r"[A-Za-z][A-Za-z'’-]*")
+
+
+def _selftalk_run(body: str) -> str:
+    """The first run of >= `_SELFTALK_RUN` latin words in a row, or ""."""
+    for line in body.splitlines():
+        run: list[str] = []
+        for token in line.split():
+            word = _LATIN_WORD.fullmatch(token.strip(".,;:!?()«»\"'"))
+            if word:
+                run.append(word.group())
+                if len(run) >= _SELFTALK_RUN:
+                    return " ".join(run)
+            else:
+                run = []
+    return ""
 
 
 def _satisfied(required: frozenset[str], called: set[str]) -> bool:

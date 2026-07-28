@@ -805,3 +805,45 @@ latency) — fix-6 applied the CURE, never the measurement.
   correctly and every fix-6 oracle passes — only the companion relay is still
   dropped. Per the run-proof protocol no wording was ground against these
   probes: incidence belongs to the polygon.
+
+---
+
+## C31 — an ambiguous rule makes the brain reason OUT LOUD to a human (2026-07-28)
+
+Found live while proving the reply anchor on a question (probe_19 arm C, Opus 5).
+The doctor named no drug, dose or term, so the brain had to ask. It asked well —
+both gaps in ONE message, which is exactly what the shared «Conductor» rule
+step 3 prescribes — and then wrote, in the body a Russian-speaking doctor reads:
+
+> Wait — I must ask only one question. Let me revise.
+
+…and did not revise.
+
+**The behaviour was RIGHT** (the owner's call: two gaps in one message is one
+ask). What was wrong is the WORDING it tripped over. Both operator brains
+carried, byte-identical, «ask ONE question … never a second while the first
+still hangs», against the shared rule's «collect every gap into ONE message».
+The intents never conflicted — one counts MESSAGES, the other forbids drip-feed —
+but the words read as a contradiction, and the model resolved it out loud.
+
+TWO distinct lessons, and they need different tools:
+
+1. **The wording.** Fixed at once in both brains (doctor `1-observer.md`, lab
+   `CLAUDE.md` + its «unsure → the same one question» tail): «ask in ONE message
+   — every gap you can see, together … what is forbidden is a SECOND message
+   while the first still hangs — that is the interrogation, not the number of
+   gaps in one ask.» This one was mechanically findable and should have been
+   caught by the fix-6 R2 sweep; it was not, because that sweep chased the
+   contradictions the plan listed rather than re-reading each surface rule
+   against the SHARED rule it loads. A sweep that only checks its own list is
+   not a sweep.
+2. **The self-talk itself.** Deliberation must never reach a human line, whatever
+   the rule that caused it. On the DOCTOR this is now mechanically caught: his
+   output language is Russian, so a run of 4+ latin words in the body is
+   self-talk (drug and analysis names ride 1–3 — «Ferrum Lek 1 таб», «TSH»), and
+   the Stop-time belt sends it back once. On the LAB no such check can exist —
+   it writes Uzbek in Latin, where a latin run is every correct reply. That half
+   stays polygon material, and this entry is the record of why.
+
+Polygon duty: measure how often ANY surface deliberates in the body, and whether
+the reworded rule stops the doctor tripping on it.
