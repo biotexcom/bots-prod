@@ -1,0 +1,145 @@
+"""The battery contract — the hooks door's judge (design §4.6).
+
+A battery is a scenario script that asserts a gate still blocks what it must
+block and passes what it must pass. Three rules make it a JUDGE rather than a
+witness:
+
+- the battery FILE always comes from the main checkout (master), while the
+  hooks UNDER TEST are pointed at by `HOOKS_DIR` — the change under test must
+  not control its own judge (the SLSA build/attestation split);
+- `manifest.json` is the coverage ground truth, because coverage is
+  many-to-one (battery-c alone covers seven hooks) and no filename convention
+  can express that;
+- "couldn't run" is its OWN verdict. A crash, a timeout or a missing file is
+  `error`, never `green` (which would wave a change through) and never `red`
+  (which would blame it). Fail-closed is the house law.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
+
+import structlog
+
+logger = structlog.get_logger(__name__)
+
+#: Repo-relative, so the manifest is readable from any checkout or worktree.
+MANIFEST_PATH = Path("tooling/selfheal/batteries/manifest.json")
+BATTERIES_DIR = Path("tooling/selfheal/batteries")
+#: Batteries are seconds-scale bash; ten minutes is a hang, not slowness.
+BATTERY_TIMEOUT_S = 600
+#: Enough of the tail to diagnose a red from the row and the log.
+_OUTPUT_TAIL_CHARS = 4000
+
+BatteryStatus = Literal["green", "red", "error"]
+
+
+@dataclass(frozen=True, slots=True)
+class BatteryEntry:
+    """One hook's coverage: which battery proves it, and how thoroughly."""
+
+    hook_path: str
+    battery: str
+    scenarios: int
+
+
+@dataclass(frozen=True, slots=True)
+class BatteryResult:
+    """One battery run: its verdict, its exit code, and what it printed."""
+
+    status: BatteryStatus
+    exit_code: int | None
+    output: str
+
+
+def load_manifest(repo_root: Path) -> dict[str, BatteryEntry]:
+    """Read the coverage ground truth: hook path -> its battery."""
+    raw = json.loads((repo_root / MANIFEST_PATH).read_text(encoding="utf-8"))
+    return {
+        path: BatteryEntry(
+            hook_path=path,
+            battery=str(entry["battery"]),
+            scenarios=int(entry["scenarios"]),
+        )
+        for path, entry in raw["batteries"].items()
+    }
+
+
+def load_uncovered(repo_root: Path) -> tuple[str, ...]:
+    """Wired hooks that still have no battery — a SHRINK-ONLY allowlist."""
+    raw = json.loads((repo_root / MANIFEST_PATH).read_text(encoding="utf-8"))
+    return tuple(raw["uncovered"])
+
+
+def battery_for_hook(
+    manifest: Mapping[str, BatteryEntry], artifact_path: str | None
+) -> BatteryEntry | None:
+    """The battery that judges this hook; None when nothing covers it."""
+    if artifact_path is None:
+        return None
+    return manifest.get(artifact_path)
+
+
+def run_battery(
+    *, repo_root: Path, entry: BatteryEntry, hooks_dir: Path
+) -> BatteryResult:
+    """Run MASTER's battery file against the hooks in `hooks_dir`.
+
+    exit 0 -> green · exit 1 -> red · anything else, a timeout or a missing
+    file -> error. The battery is invoked from `repo_root` so its own
+    `git rev-parse --show-toplevel` resolves there, never inside the worktree
+    whose hooks are on trial.
+    """
+    script = repo_root / BATTERIES_DIR / entry.battery
+    if not script.is_file():
+        logger.warning(
+            "battery_infra_red", battery=entry.battery, reason="missing_file"
+        )
+        return BatteryResult(
+            status="error",
+            exit_code=None,
+            output=f"battery file not found: {script}",
+        )
+    try:
+        completed = subprocess.run(
+            ["bash", str(script)],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+            timeout=BATTERY_TIMEOUT_S,
+            env={**_base_env(), "HOOKS_DIR": str(hooks_dir)},
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return BatteryResult(
+            status="error",
+            exit_code=None,
+            output=f"battery timed out after {BATTERY_TIMEOUT_S}s: {entry.battery}",
+        )
+    except OSError as exc:
+        return BatteryResult(
+            status="error", exit_code=None, output=f"battery could not run: {exc}"
+        )
+
+    output = (completed.stdout + completed.stderr)[-_OUTPUT_TAIL_CHARS:]
+    if completed.returncode == 0:
+        status: BatteryStatus = "green"
+    elif completed.returncode == 1:
+        status = "red"
+    else:
+        status = "error"
+    return BatteryResult(status=status, exit_code=completed.returncode, output=output)
+
+
+def _base_env() -> dict[str, str]:
+    """The environment a battery needs, minus anything it must not inherit."""
+    env = dict(os.environ)
+    # A caller's HOOKS_DIR must never leak past the explicit one below.
+    env.pop("HOOKS_DIR", None)
+    return env

@@ -8,6 +8,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from tests.boundary_helpers import _REPO_ROOT, iter_repo_files
+from tooling.selfheal.engine.batteries import load_manifest, load_uncovered
 from tooling.selfheal.sanitize import find_invisible
 
 
@@ -206,3 +207,56 @@ def test_breaker_scope_is_stated() -> None:
     )
     # The two doors that stay shut forever must still be named as READ-ONLY.
     assert "`.claude/settings.json` and `.claude/hooks/*` are READ-ONLY" in process
+
+
+def _battery_coverage_universe() -> set[str]:
+    """Wired(settings.json) UNION delegated(referenced by another hook).
+
+    The SAME two-part definition test_hook_wiring_drift.py already uses for
+    "wired": a shared `lib-*.sh` is never registered in settings.json, but it
+    is reached from a hook that is, so a defect in it is just as live.
+    """
+    from tests.test_hook_wiring_drift import _registered_hook_names
+
+    universe = {f".claude/hooks/{name}" for name in _registered_hook_names()}
+    hook_files = list(iter_repo_files(suffix=".sh", under=".claude/hooks"))
+    corpus = [
+        p
+        for p in iter_repo_files(under=".claude")
+        if p.suffix in {".sh", ".md", ".json"}
+    ]
+    for hook in hook_files:
+        referenced = any(
+            hook.name in p.read_text(encoding="utf-8", errors="ignore")
+            for p in corpus
+            if p != hook
+        )
+        if referenced:
+            universe.add(f".claude/hooks/{hook.name}")
+    return universe
+
+
+def test_every_wired_hook_has_a_battery_or_is_allowlisted() -> None:
+    """A hook the machine may repair needs a judge, or its door stays shut.
+
+    Coverage is many-to-one (battery-c alone covers seven hooks), so the
+    manifest — not a filename convention — is the ground truth. A NEWLY wired
+    hook with no battery goes red HERE, at the next test run, instead of
+    quietly becoming unrepairable and unguarded (design G8).
+    """
+    manifest = load_manifest(_REPO_ROOT)
+    uncovered = set(load_uncovered(_REPO_ROOT))
+    universe = _battery_coverage_universe()
+
+    missing = sorted(universe - set(manifest) - uncovered)
+    assert missing == [], (
+        "a wired hook has neither a battery nor an allowlist row — give it a "
+        "battery, or add it to manifest.json's `uncovered` (which is "
+        "shrink-only):\n" + "\n".join(missing)
+    )
+    # The allowlist may never name something outside the coverage universe:
+    # a stale row would hide a hook that has since been unwired or renamed.
+    stale = sorted(uncovered - universe)
+    assert stale == [], (
+        "manifest.json `uncovered` names a hook that is not wired:\n" + "\n".join(stale)
+    )

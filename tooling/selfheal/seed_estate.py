@@ -20,6 +20,7 @@ import structlog
 from libs.core.logging_config import setup_logging
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.db.pool import open_selfheal_pool
+from tooling.selfheal.engine.batteries import load_manifest
 from tooling.selfheal.engine.interlocks import DEFAULT_DOORS
 from tooling.selfheal.model import Kind, RotSpeed, World
 from tooling.selfheal.store import ArtifactSeed, SelfhealStore
@@ -65,16 +66,6 @@ _PASSPORT_VERSION = "PG 18.4 / asyncpg 0.31"
 _PASSPORT_AT = datetime(2026, 7, 18, tzinfo=UTC)
 # Methodology skills — knowledge is not their subject (audit §1 last row).
 _UTILITY_GLOBAL_SKILLS = frozenset({"pre-mortem", "tighten-types", "try-except"})
-# Hooks with a recorded scenario battery (audit §5 "YES" rows).
-_BATTERY: frozenset[str] = frozenset(
-    {
-        "require-harden-marker.sh",
-        "require-selfcheck-stamp.sh",
-        "require-agent-model-tag.sh",
-        "block-commit-on-reviewer-worktrees.sh",
-        "commit-ledger-gate.sh",
-    }
-)
 
 
 def _project_skill_category(name: str) -> str:
@@ -105,6 +96,11 @@ def _repo_seed(
 def enumerate_estate(repo_root: Path, home: Path) -> tuple[ArtifactSeed, ...]:
     """Walk the instruction estate and build one passport seed per artifact."""
     seeds: list[ArtifactSeed] = []
+    # Coverage comes from the battery manifest, never a hand-transcribed list:
+    # the old frozenset was copied from an audit's "scenario recorded" note and
+    # had drifted from the runnable files (rules-gate.sh had real battery-c
+    # coverage yet was flagged has_battery=false — design E9).
+    covered = set(load_manifest(repo_root))
 
     for rule in sorted(repo_root.glob(".claude/rules/*.md")):
         seeds.append(_repo_seed(repo_root, rule, world=World.DEV, kind=Kind.RULE))
@@ -117,7 +113,7 @@ def enumerate_estate(repo_root: Path, home: Path) -> tuple[ArtifactSeed, ...]:
                 hook,
                 world=World.DEV,
                 kind=Kind.HOOK,
-                has_battery=hook.name in _BATTERY,
+                has_battery=hook.relative_to(repo_root).as_posix() in covered,
             )
         )
     for skill in sorted(repo_root.glob(".claude/skills/*/SKILL.md")):

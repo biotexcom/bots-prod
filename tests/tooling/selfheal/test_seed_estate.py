@@ -10,6 +10,8 @@ from tooling.selfheal.model import Kind, RotSpeed, World
 from tooling.selfheal.seed_estate import enumerate_estate, seed_estate
 from tooling.selfheal.store import SelfhealStore
 
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+
 
 def _write(path: Path, text: str = "x\n") -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -31,6 +33,16 @@ def _fixture_tree(tmp_path: Path) -> tuple[Path, Path]:
     _write(repo / "ai/surfaces/qa-assistant/call/skills/s1/SKILL.md")
     _write(home / "skills/good/SKILL.md")
     (home / "skills/bad-workspace").mkdir(parents=True)
+    # has_battery is read from the REAL manifest — the fixture models a repo,
+    # and copying it keeps the flags honest instead of re-typing them here.
+    manifest = repo / "tooling/selfheal/batteries/manifest.json"
+    manifest.parent.mkdir(parents=True, exist_ok=True)
+    manifest.write_text(
+        (_REPO_ROOT / "tooling/selfheal/batteries/manifest.json").read_text(
+            encoding="utf-8"
+        ),
+        encoding="utf-8",
+    )
     return repo, home
 
 
@@ -77,14 +89,25 @@ def test_rot_overrides_applied(tmp_path: Path) -> None:
     assert passported.verified_at is not None
 
 
-def test_battery_flag_applied(tmp_path: Path) -> None:
+def test_battery_flag_comes_from_the_manifest(tmp_path: Path) -> None:
+    """The corrupt hand-typed registry is gone (design E9).
+
+    rules-gate.sh has had real battery-c coverage all along and was still
+    flagged has_battery=false, because the old frozenset was transcribed from
+    an audit note rather than read from the runnable files.
+    """
     repo, home = _fixture_tree(tmp_path)
     _write(repo / ".claude/hooks/require-harden-marker.sh")
+    _write(repo / ".claude/hooks/rules-gate.sh")
+    _write(repo / ".claude/hooks/skill-eval.sh")
 
     by_path = {s.path: s for s in enumerate_estate(repo, home)}
 
+    assert by_path[".claude/hooks/rules-gate.sh"].has_battery is True
+    assert by_path[".claude/hooks/session-start.sh"].has_battery is True
     assert by_path[".claude/hooks/require-harden-marker.sh"].has_battery is True
-    assert by_path[".claude/hooks/session-start.sh"].has_battery is False
+    # still uncovered => flagged false => its door is mechanically shut
+    assert by_path[".claude/hooks/skill-eval.sh"].has_battery is False
 
 
 async def test_seed_estate_idempotent_and_seeds_doors(
@@ -148,8 +171,9 @@ async def test_the_eight_per_kind_doors_are_seeded_once(
     await run_selfheal_migrations(selfheal_pool)
     store = SelfhealStore(selfheal_pool)
     await store.set_state("door_hook", "closed", reason="owner", changed_by="owner")
+    repo, home = _fixture_tree(tmp_path)
 
-    await seed_estate(selfheal_pool, repo_root=tmp_path, home=tmp_path)
+    await seed_estate(selfheal_pool, repo_root=repo, home=home)
 
     for key, default in DEFAULT_DOORS.items():
         value = await store.get_state(key)
