@@ -5,6 +5,7 @@ from pathlib import Path
 import asyncpg
 
 from tooling.selfheal.db.migrate import run_selfheal_migrations
+from tooling.selfheal.engine.interlocks import DEFAULT_DOORS
 from tooling.selfheal.model import Kind, RotSpeed, World
 from tooling.selfheal.seed_estate import enumerate_estate, seed_estate
 from tooling.selfheal.store import SelfhealStore
@@ -138,3 +139,19 @@ def test_enumeration_covers_every_installed_hook_and_rule(tmp_path: Path) -> Non
         for p in repo_root.glob(".claude/rules/*.md")
     }
     assert hooks <= seeds and rules <= seeds
+
+
+async def test_the_eight_per_kind_doors_are_seeded_once(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    """Seeded when absent, NEVER overwritten — the conductor re-seeds weekly."""
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    await store.set_state("door_hook", "closed", reason="owner", changed_by="owner")
+
+    await seed_estate(selfheal_pool, repo_root=tmp_path, home=tmp_path)
+
+    for key, default in DEFAULT_DOORS.items():
+        value = await store.get_state(key)
+        assert value is not None, f"{key} was never seeded"
+        assert value == ("closed" if key == "door_hook" else default)

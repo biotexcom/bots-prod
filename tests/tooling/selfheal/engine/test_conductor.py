@@ -793,3 +793,27 @@ async def test_close_out_failure_never_rewrites_the_run_row(
         "SELECT status FROM runs WHERE id = $1", summary.run_id
     )
     assert row == "completed"
+
+
+async def test_a_closed_kind_door_skips_the_row_with_a_named_reason(
+    selfheal_pool: asyncpg.Pool,
+    sandbox: Path,
+    claude_shim: Path,
+    tmp_path: Path,
+) -> None:
+    """Per-kind doors are an ADDITIONAL gate, and every skip states why."""
+    await _seed_repair(selfheal_pool, probe="cmd: true")
+    await _open_doors(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    await store.set_state("door_rule", "closed", reason="test", changed_by="test")
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, limits=_TEST_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    assert (summary.planned, summary.skipped) == (0, 1)
+    meta = await selfheal_pool.fetchval(
+        "SELECT meta FROM runs WHERE id = $1", summary.run_id
+    )
+    assert meta["skipped_door_closed"] == 1

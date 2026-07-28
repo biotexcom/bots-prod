@@ -10,8 +10,12 @@ import pytest
 
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.engine.interlocks import (
+    DEFAULT_DOORS,
+    DOOR_KEYS,
     RunLockHeldError,
+    door_key_for,
     doors_open,
+    load_door_map,
     owner_claim_state,
     run_lock,
 )
@@ -53,3 +57,54 @@ def test_owner_claim_state_is_unknown_without_the_lib(tmp_path: Path) -> None:
 def test_owner_claim_state_against_the_real_checkout_never_raises() -> None:
     state = owner_claim_state(Path(__file__).resolve().parents[4])
     assert state in _CLAIM_STATES
+
+
+@pytest.mark.parametrize(
+    ("kind", "world", "expected"),
+    [
+        ("brain", "prod", "door_brain"),
+        ("rule", "prod", "door_brain"),  # prod bundle, NOT door_rule
+        ("skill", "prod", "door_brain"),
+        ("brain", "dev", "door_claude_md"),  # the dev brain IS root CLAUDE.md
+        ("rule", "dev", "door_rule"),
+        ("skill", "dev", "door_skill"),
+        ("command", "dev", "door_command"),
+        ("hook", "dev", "door_hook"),
+        ("package", "dev", "door_package"),
+        ("memory", "dev", "door_memory"),
+    ],
+)
+def test_door_key_for_maps_kind_and_world(kind: str, world: str, expected: str) -> None:
+    assert door_key_for(kind, world) == expected
+
+
+def test_every_door_key_the_mapper_can_emit_is_declared() -> None:
+    """DOOR_KEYS is the closed set the doors table mirrors (T20 locks it)."""
+    emitted = {
+        door_key_for(kind, world)
+        for kind in ("brain", "rule", "skill", "command", "hook", "package", "memory")
+        for world in ("dev", "prod")
+    }
+    assert emitted <= set(DOOR_KEYS)
+    assert set(DEFAULT_DOORS) == set(DOOR_KEYS)
+
+
+def test_an_unknown_kind_has_no_door() -> None:
+    """No door key => fail-closed at the queue, never a silent pass."""
+    assert door_key_for(None, "dev") is None
+    assert door_key_for("settings", "dev") is None
+
+
+async def test_load_door_map_falls_back_to_the_defaults(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    await store.set_state("door_hook", "closed", reason="t", changed_by="t")
+
+    doors = await load_door_map(store)
+
+    assert doors["door_hook"] == "closed"
+    # prod brains are closed by default and no row was written for them
+    assert doors["door_brain"] == "closed"
+    assert doors["door_rule"] == "open"

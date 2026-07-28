@@ -13,6 +13,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from tooling.selfheal.engine.claude_proc import _parse_outcome, sum_model_usage_tokens
+from tooling.selfheal.engine.interlocks import DOOR_KEYS
 from tooling.selfheal.engine.launchers import parse_json_result
 from tooling.selfheal.engine.repair_queue import (
     QueuedRepair,
@@ -59,7 +60,13 @@ _JSON_OBJECTS = st.dictionaries(
 )
 
 
-def _repair(repair_id: int, path: str | None, probe: str | None) -> QueuedRepair:
+def _repair(
+    repair_id: int,
+    path: str | None,
+    probe: str | None,
+    kind: str,
+    has_battery: bool,
+) -> QueuedRepair:
     return QueuedRepair(
         repair_id=repair_id,
         artifact_id=None,
@@ -70,6 +77,9 @@ def _repair(repair_id: int, path: str | None, probe: str | None) -> QueuedRepair
         attempts=0,
         hard=False,
         priority_rank=2,
+        kind=kind,
+        world="dev",
+        has_battery=has_battery,
     )
 
 
@@ -79,6 +89,8 @@ _REPAIRS = st.lists(
         repair_id=st.integers(min_value=1, max_value=10_000),
         path=_PATHS | st.none(),
         probe=st.sampled_from(["cmd: true", "text: opinion", "junk", None]),
+        kind=st.sampled_from(["rule", "skill", "hook", "command"]),
+        has_battery=st.booleans(),
     ),
     max_size=12,
 )
@@ -92,14 +104,16 @@ def test_overlaps_is_symmetric_and_reflexive(a: str, b: str) -> None:
 
 @given(repairs=_REPAIRS)
 def test_split_ready_is_an_exact_partition(repairs: list[QueuedRepair]) -> None:
-    ready, skipped = split_ready(tuple(repairs))
-    assert sorted(r.repair_id for r in ready + skipped) == sorted(
-        r.repair_id for r in repairs
-    )
+    """Every row lands in exactly one bucket, and every skip states why."""
+    doors = dict.fromkeys(DOOR_KEYS, "open")
+    ready, skipped = split_ready(tuple(repairs), doors=doors)
+    assert sorted(
+        [r.repair_id for r in ready] + [s.repair.repair_id for s in skipped]
+    ) == sorted(r.repair_id for r in repairs)
     assert all(
         r.artifact_path is not None and parse_probe(r.probe) is not None for r in ready
     )
-    assert all(r.artifact_path is None or parse_probe(r.probe) is None for r in skipped)
+    assert all(s.reason for s in skipped)
 
 
 @given(repairs=_REPAIRS, max_parallel=st.integers(min_value=1, max_value=4))

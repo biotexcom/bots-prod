@@ -56,9 +56,65 @@ def run_lock(lock_path: Path = DEFAULT_LOCK_PATH) -> Iterator[None]:
         handle.close()
 
 
+#: One `state` key per artifact class. The GLOBAL `doors` breaker is not
+#: here: it is the master switch that short-circuits all of these, and
+#: reopening it stays the owner's alone.
+DOOR_KEYS: tuple[str, ...] = (
+    "door_brain",
+    "door_claude_md",
+    "door_rule",
+    "door_skill",
+    "door_command",
+    "door_hook",
+    "door_package",
+    "door_memory",
+)
+
+#: Seeded once when a key is absent; the owner edits values by hand
+#: afterwards. Prod brains and memory stay shut (design §4.5).
+DEFAULT_DOORS: dict[str, str] = {
+    "door_brain": "closed",
+    "door_memory": "closed",
+    "door_claude_md": "open",
+    "door_rule": "open",
+    "door_skill": "open",
+    "door_command": "open",
+    "door_hook": "open",
+    "door_package": "open",
+}
+
+
 async def doors_open(store: SelfhealStore) -> bool:
     """True only when `state.doors` is explicitly 'open' (fail-closed)."""
     return await store.get_state("doors") == "open"
+
+
+def door_key_for(kind: str | None, world: str | None) -> str | None:
+    """The state key gating one artifact class; None when there is no door.
+
+    Keyed on (kind, world), never kind alone (plan C3): the estate seeds PROD
+    rules and PROD skills under the DEV kinds, so a kind-only map would open
+    the prod brain bundle through `door_rule`/`door_skill` — the exact thing
+    the design forbids. No key => fail-closed at the queue.
+    """
+    if kind is None:
+        return None
+    if world == "prod":
+        return "door_brain"  # the whole prod bundle — closed until D16 probe banks
+    if kind == "brain":
+        return "door_claude_md"  # the dev brain IS root CLAUDE.md
+    key = f"door_{kind}"
+    return key if key in DOOR_KEYS else None
+
+
+async def load_door_map(store: SelfhealStore) -> dict[str, str]:
+    """Read every per-kind door, defaulting an unset key to its seed value."""
+    doors = dict(DEFAULT_DOORS)
+    for key in DOOR_KEYS:
+        value = await store.get_state(key)
+        if value is not None:
+            doors[key] = value
+    return doors
 
 
 def owner_claim_state(repo_root: Path) -> ClaimState:

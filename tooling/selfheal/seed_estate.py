@@ -20,6 +20,7 @@ import structlog
 from libs.core.logging_config import setup_logging
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.db.pool import open_selfheal_pool
+from tooling.selfheal.engine.interlocks import DEFAULT_DOORS
 from tooling.selfheal.model import Kind, RotSpeed, World
 from tooling.selfheal.store import ArtifactSeed, SelfhealStore
 
@@ -196,8 +197,26 @@ async def seed_estate(
             "after trial)",
             changed_by="f1-seed",
         )
+    await _seed_missing_doors(store)
     logger.info("estate_seed_completed", run_label="f1-provision", rows=len(seeds))
     return len(seeds)
+
+
+async def _seed_missing_doors(store: SelfhealStore) -> None:
+    """Write each per-kind door ONCE; never overwrite an existing value.
+
+    Same reasoning that keeps the estate refresh off the global `doors`
+    breaker: the conductor re-seeds at every run start, and overwriting would
+    silently erase a door the owner had shut.
+    """
+    for key, value in DEFAULT_DOORS.items():
+        if await store.get_state(key) is None:
+            await store.set_state(
+                key,
+                value,
+                reason="f5a seed — per-kind door (design §4.5)",
+                changed_by="f5a-seed",
+            )
 
 
 async def _main() -> None:

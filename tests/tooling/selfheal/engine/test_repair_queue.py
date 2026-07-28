@@ -6,6 +6,7 @@ import asyncpg
 import pytest
 
 from tooling.selfheal.db.migrate import run_selfheal_migrations
+from tooling.selfheal.engine.interlocks import DOOR_KEYS
 from tooling.selfheal.engine.repair_queue import (
     QueuedRepair,
     batch_by_nonoverlap,
@@ -16,6 +17,8 @@ from tooling.selfheal.engine.repair_queue import (
 )
 from tooling.selfheal.model import FoundBy, Kind, RepairStatus, World
 from tooling.selfheal.store import ArtifactSeed, RepairSeed, SelfhealStore
+
+_ALL_OPEN = dict.fromkeys(DOOR_KEYS, "open")
 
 
 def _qr(i: int, path: str | None, probe: str | None = "cmd: true") -> QueuedRepair:
@@ -29,6 +32,8 @@ def _qr(i: int, path: str | None, probe: str | None = "cmd: true") -> QueuedRepa
         attempts=0,
         hard=False,
         priority_rank=2,
+        kind="rule",
+        world="dev",
     )
 
 
@@ -56,10 +61,11 @@ def test_overlaps(a: str, b: str, want: bool) -> None:
 
 def test_split_ready_skips_unparseable_and_pathless() -> None:
     ready, skipped = split_ready(
-        (_qr(1, "a.md"), _qr(2, None), _qr(3, "b.md", probe="prose"))
+        (_qr(1, "a.md"), _qr(2, None), _qr(3, "b.md", probe="prose")),
+        doors=_ALL_OPEN,
     )
     assert [r.repair_id for r in ready] == [1]
-    assert [r.repair_id for r in skipped] == [2, 3]
+    assert [s.repair.repair_id for s in skipped] == [2, 3]
 
 
 def test_batch_by_nonoverlap_splits_same_artifact() -> None:
@@ -116,3 +122,98 @@ async def test_fetch_open_repairs_orders_by_priority(
     assert urgent.artifact_path == "x.md"
     plain = next(r for r in out if r.repair_id == r_plain)
     assert plain.hard is False and plain.priority_rank == 2
+
+
+def _queued(
+    repair_id: int,
+    *,
+    kind: str | None = "rule",
+    world: str = "dev",
+    has_battery: bool = False,
+    probe: str = "cmd: true",
+) -> QueuedRepair:
+    return QueuedRepair(
+        repair_id=repair_id,
+        artifact_id=1,
+        artifact_path="x.md",
+        repair_class="t",
+        probe=probe,
+        red_evidence="e",
+        attempts=0,
+        hard=False,
+        priority_rank=2,
+        kind=kind,
+        world=world,
+        has_battery=has_battery,
+    )
+
+
+def test_hook_without_a_battery_is_skipped() -> None:
+    """No battery => no judge => the hook's door is mechanically shut."""
+    ready, skipped = split_ready(
+        (_queued(1, kind="hook", has_battery=False),), doors=_ALL_OPEN
+    )
+
+    assert ready == ()
+    assert [s.reason for s in skipped] == ["no_battery"]
+
+
+def test_hook_with_a_battery_is_launchable() -> None:
+    ready, skipped = split_ready(
+        (_queued(1, kind="hook", has_battery=True),), doors=_ALL_OPEN
+    )
+
+    assert [r.repair_id for r in ready] == [1]
+    assert skipped == ()
+
+
+def test_closed_kind_door_skips_the_row() -> None:
+    doors = _ALL_OPEN | {"door_rule": "closed"}
+
+    ready, skipped = split_ready((_queued(1, kind="rule"),), doors=doors)
+
+    assert ready == ()
+    assert [s.reason for s in skipped] == ["door_closed"]
+
+
+def test_prod_world_uses_the_brain_door() -> None:
+    """A prod RULE rides the prod-brain door, not door_rule (plan C3)."""
+    doors = _ALL_OPEN | {"door_brain": "closed"}
+
+    ready, skipped = split_ready((_queued(1, kind="rule", world="prod"),), doors=doors)
+
+    assert ready == ()
+    assert [s.reason for s in skipped] == ["door_closed"]
+
+
+def test_an_unknown_door_reads_as_closed() -> None:
+    ready, skipped = split_ready((_queued(1, kind="rule"),), doors={})
+
+    assert ready == ()
+    assert [s.reason for s in skipped] == ["door_closed"]
+
+
+def test_shape_failures_keep_their_own_reasons() -> None:
+    ready, skipped = split_ready(
+        (
+            _queued(1, probe="nonsense"),
+            QueuedRepair(
+                repair_id=2,
+                artifact_id=None,
+                artifact_path=None,
+                repair_class="t",
+                probe="cmd: true",
+                red_evidence="e",
+                attempts=0,
+                hard=False,
+                priority_rank=2,
+                kind="rule",
+                world="dev",
+                has_battery=False,
+            ),
+        ),
+        doors=_ALL_OPEN,
+    )
+
+    assert ready == ()
+    assert sorted(s.reason for s in skipped) == ["no_artifact", "unparseable_probe"]

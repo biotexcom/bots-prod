@@ -19,6 +19,7 @@ import json
 import shutil
 import subprocess
 import tempfile
+from collections import Counter
 from contextlib import ExitStack
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -52,6 +53,7 @@ from tooling.selfheal.engine.decoys import (
 from tooling.selfheal.engine.interlocks import (
     DEFAULT_LOCK_PATH,
     RunLockHeldError,
+    load_door_map,
     owner_claim_state,
 )
 from tooling.selfheal.engine.interlocks import run_lock as acquire_run_lock
@@ -474,14 +476,23 @@ async def _run_repair_loop(
     decoy_ids: frozenset[int],
 ) -> None:
     queued = await fetch_open_repairs(pool, limit=config.limits.repairs_per_run)
-    ready, skipped = split_ready(queued)
+    doors = await load_door_map(store)
+    ready, skipped = split_ready(queued, doors=doors)
     tally.planned = len(ready)
     tally.skipped = len(skipped)
-    for repair in skipped:
+    # One line PER REASON, never lumped: run 3 reported all twelve of its
+    # skips as "unparseable probe" and two of them were something else.
+    counts = Counter(s.reason for s in skipped)
+    for skip in skipped:
         logger.info(
-            "repair_skipped_unparseable_probe",
-            repair_id=repair.repair_id,
-            artifact_path=repair.artifact_path,
+            f"repair_skipped_{skip.reason}",
+            repair_id=skip.repair.repair_id,
+            artifact_path=skip.repair.artifact_path,
+            kind=skip.repair.kind,
+        )
+    if skipped:
+        await store.merge_run_meta(
+            run_id, {f"skipped_{reason}": n for reason, n in counts.items()}
         )
     context = _RunContext(
         config=config,

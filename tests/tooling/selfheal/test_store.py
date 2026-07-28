@@ -484,11 +484,9 @@ async def test_bump_friction_hit_increments_within_the_window(
 
 
 async def test_bump_friction_hit_ignores_a_row_older_than_the_window(
-    store: SelfhealStore
+    store: SelfhealStore,
 ) -> None:
-    await _friction_row(
-        store, ".claude/rules/f2.md", key="f-2", found_at_days_ago=90
-    )
+    await _friction_row(store, ".claude/rules/f2.md", key="f-2", found_at_days_ago=90)
 
     bumped = await store.bump_friction_hit(
         artifact_path=".claude/rules/f2.md",

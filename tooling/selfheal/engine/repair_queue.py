@@ -7,16 +7,20 @@ SelfhealStore (the sanitize choke point, D29-C2).
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
 import asyncpg
 
+from tooling.selfheal.engine.interlocks import door_key_for
+
 _PRIORITY_RANK = {"urgent": 0, "quick": 1}
 
 _FETCH_OPEN = """\
 SELECT r.id, r.artifact_id, a.path AS artifact_path, r.repair_class,
-       r.probe, r.red_evidence, r.attempts, r.meta
+       r.probe, r.red_evidence, r.attempts, r.meta,
+       a.kind, a.world, a.has_battery
 FROM repairs r LEFT JOIN artifacts a ON a.id = r.artifact_id
 WHERE r.status = 'open'
 ORDER BY CASE r.meta ->> 'priority' WHEN 'urgent' THEN 0
@@ -38,6 +42,25 @@ class QueuedRepair:
     attempts: int
     hard: bool
     priority_rank: int
+    #: The artifact's class and world decide WHICH door gates this row, and
+    #: a hook with no battery has no judge, so it is not launchable at all.
+    kind: str | None = None
+    world: str | None = None
+    has_battery: bool = False
+
+
+#: Why a queued row was passed over. Counted and logged PER REASON — run 3's
+#: twelve skips were all reported as "unparseable probe" and two of them
+#: were not.
+SkipReason = Literal["no_artifact", "unparseable_probe", "door_closed", "no_battery"]
+
+
+@dataclass(frozen=True, slots=True)
+class SkippedRepair:
+    """One row the run did not launch, and the named reason it did not."""
+
+    repair: QueuedRepair
+    reason: SkipReason
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,23 +108,48 @@ async def fetch_open_repairs(
                 priority_rank=(
                     _PRIORITY_RANK.get(priority, 2) if isinstance(priority, str) else 2
                 ),
+                kind=row["kind"],
+                world=row["world"],
+                has_battery=bool(row["has_battery"]),
             )
         )
     return tuple(out)
 
 
 def split_ready(
-    repairs: tuple[QueuedRepair, ...],
-) -> tuple[tuple[QueuedRepair, ...], tuple[QueuedRepair, ...]]:
-    """Split into (launchable, skipped) — skipped is the honest remainder."""
+    repairs: tuple[QueuedRepair, ...], *, doors: Mapping[str, str]
+) -> tuple[tuple[QueuedRepair, ...], tuple[SkippedRepair, ...]]:
+    """Split into (launchable, skipped) — skipped carries WHY, per row.
+
+    Launchable = shape (artifact + parseable probe) AND its kind-door open
+    AND, for a hook, a battery to judge it by. The per-kind doors are an
+    ADDITIONAL, narrower gate: the global `doors` breaker still
+    short-circuits the whole loop before this is ever called.
+    """
     ready: list[QueuedRepair] = []
-    skipped: list[QueuedRepair] = []
+    skipped: list[SkippedRepair] = []
     for repair in repairs:
-        launchable = (
-            repair.artifact_path is not None and parse_probe(repair.probe) is not None
-        )
-        (ready if launchable else skipped).append(repair)
+        reason = _skip_reason(repair, doors)
+        if reason is None:
+            ready.append(repair)
+        else:
+            skipped.append(SkippedRepair(repair=repair, reason=reason))
     return tuple(ready), tuple(skipped)
+
+
+def _skip_reason(repair: QueuedRepair, doors: Mapping[str, str]) -> SkipReason | None:
+    """The FIRST reason this row cannot launch; None when it can."""
+    if repair.artifact_path is None:
+        return "no_artifact"
+    if parse_probe(repair.probe) is None:
+        return "unparseable_probe"
+    key = door_key_for(repair.kind, repair.world)
+    # An unknown/missing key reads as CLOSED — fail-closed, never a pass.
+    if key is None or doors.get(key) != "open":
+        return "door_closed"
+    if repair.kind == "hook" and not repair.has_battery:
+        return "no_battery"
+    return None
 
 
 def overlaps(a: str, b: str) -> bool:
