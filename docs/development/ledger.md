@@ -1,130 +1,15 @@
-# Ledger — conveyor-2-fix-5 · Post-work session (2026-07-27, Fable 5)
+# Ledger — conveyor-2-fix-6 · Plan session (2026-07-28, Fable 5)
 
-Stage: Post-work for fix-5 «manager card & four cases» (`dev-post-work`). Ran in the MAIN
-checkout on `master`. Phase range reviewed: `8c831d23..HEAD` (Execute's 36 commits + this
-session's own). This file REPLACES the Execute session's ledger (per-session artefact; the
-Execute copy lives in `git log` at `ac22966d`~).
-
-Post-work commits: btn_edit cleanup `3230fa2b` · gate fixes `4b4c074f` · reviewer fan-out
-fixes `2cd88ff4` · close-out = this commit.
+Stage: Plan for fix-6 «brain repair, conveyors 1+2» (`dev-plan`). Main checkout on `master`.
+This file REPLACES the fix-5 Post-work ledger (per-session artefact; that copy lives in
+`git log` at `4bb654ee`).
 
 ## Step ledger
-
-- [x] Step 0: DONE — `superpowers:verification-before-completion` invoked; full
-  `.venv/bin/pytest tests/` → `8082 passed, 4 skipped, 1 xfailed` (exit 0, baseline match).
-  Anti-reward-hacking read over the range's test diffs: the two DELETED test modules died
-  with their production code (T14; replaced by the `test_role_separation.py` drift-lock);
-  every inversion (T6b writable card, T11 one-action ladder, T15 ANY-verdict sweep)
-  carries its owner ruling in the docstring with assertions strengthened in the new
-  direction. Also executed the owner-ruled dead-`btn_edit` cleanup before the gates
-  (`3230fa2b`: exactly the 11 enumerated symbols; the 3 live look-alikes re-verified by
-  fresh grep; suite 8081 = −1 deleted test).
-  look-back: re-checked the one aliased look-alike (`AdIntakeTemplates.btn_edit` called as
-  `T.btn_edit()`) before deleting anything — the trap the hand-off named; nothing missed.
-- [x] Step 1: DONE — `/lint` over ALL 124 changed files at once (not per-file): mypy caught
-  the `_HasVerdict` Protocol declaring a settable member frozen dataclasses cannot satisfy
-  (4 call-site errors) → read-only `@property`; 3 E501 + 4 reformat + 1 unused type:ignore,
-  all phase-authored. Final: ruff 0 · format 0 · mypy 0 on 124 files.
-  look-back: per-file Execute lint could never see the Protocol/call-site interaction —
-  whole-set mypy is the step's real value; nothing else surfaced on re-run.
-- [x] Step 2: DONE — all five triggers evaluated, none skipped silently. `/db-audit`
-  (SQL strings in `doctor_dispatch.py`): no issues — T15's filter removal keeps the
-  `event_type` anchor; T13's `payload ? 'send_id'` rides `idx_events_contact_created_desc`
-  (verified `001_init.sql:27`), GIN explicitly NOT warranted (C6). `/mock-sync`: the diff's
-  only API surface is `deleteMessages` — 2 call sites are T1's consolidation of 13; routed
-  in the mock since its founding (`9094a472`); no new update types; missing DEDICATED mock
-  test journaled (repair 190). `/e2e`: changed flows all sit inside live e2e_bot journeys
-  (13 potential scenario files + lab board), phase added dense per-hop tests; the cross-app
-  lab-question seam routed to pr-test-analyzer. `/perf`: phase hot paths clean; 2
-  pre-existing PERF401 (filter_view.py:109, main_card.py:183 — s22b/s26-era) recorded, not
-  fixed. Doc-template gates (spec+user; brain N/A per §4.5b): REAL findings — the
-  normalizer lifecycle spec still taught retired `[✏️][◀]` keyboards (T17's enumerated
-  sweep missed the `normalizer/` subdir; repair 189), dead `FlowPrompts.edit_label()`
-  (zero callers) + its 2 tests deleted, 3 T6b guards converted to literal probes, an
-  assert-outside-loop test bug fixed, 4 stale prod comments rewritten.
-  look-back: the doc gate's yield came from grepping ✏️ REPO-WIDE instead of trusting the
-  synced-file list — the exact scope lesson journaled as repair 189.
-- [x] Step 3: DONE — `bash tooling/dry/check.sh` → `== dry gate: GREEN ==`, 61 pairs
-  (healed 1 vs the hand-off's 62), 0 new, hatches 0 (+0), size ratchet OK. delta read:
-  0 new symbols, 0 card candidates. Probe cross-check: 0 new radar pairs vs the phase's
-  probe report → `kpi record hit` (now 52 runs · 13 hits · 1 miss, last miss 2026-07-15).
-  Do-or-drop sweep: both `### dry` rows are 0-3 days old — nothing due.
-  look-back: checked `git status` after the gate (the staging trap from the hand-off) —
-  only expected artifacts staged.
-- [x] Step 4: DONE — `/test-quality`: 4 targeted manual mutations on the two cores Execute
-  had NOT mutation-checked (T10b fold, T11 ladder). 3 SURVIVED the full potential+doctor
-  tree and were killed with red-green-proven tests (queen-question routing → D1; top-level
-  view max→min; the D2-seniority rung «если второй врач по иерархии старше»); 1 already
-  covered (`_closure_flags` supersede). +1 hypothesis property (by_performer map
-  well-formedness) beside the existing order-independence property. Production code was
-  CORRECT in all three — only guards were missing.
-  look-back: the 3 survivors all sat in code paths whose example tests used single-actor
-  fixtures — the same blind spot each time; the property + the two-actor fixtures are the
-  structural answer, not just the three pins.
-- [x] Step 5: DONE — `/audit`: radon avg A(2.82) over 748 blocks (all C+ under the green,
-  shrinking size ratchet); vulture hits all false positives (side-effect registration
-  imports; Protocol signature params); bandit -ll clean; `uv run pip-audit` — no known
-  vulnerabilities; gitleaks over `8c831d23^..HEAD` (36 commits) — no leaks. tighten-types +
-  try-except already run by Execute's self-audit (`34a98570`); post-work added no try
-  blocks. Pre-mortem notes recorded (lab-question close seam counts on `reply_to_event_id`
-  stamping — visible day-counter + watchman as belts; `_open_actions_at` must learn any
-  future verdict-lifecycle event type).
-  look-back: verified the vulture hits by reading the sites, not by class — the
-  `operator.py` "unused imports" are the tool-registration side-effect pattern T14
-  shortened by one line.
-- [x] Step 6: DONE — 6 orthogonal reviewers dispatched concurrently on the sha range, all
-  `model: sonnet`; simplifier + pr-test-analyzer in isolated worktrees with PG_TEST_NS;
-  4 read-only in the shared tree; NO tree mutation until the last reader finished.
-  Findings processed via `superpowers:receiving-code-review` — each verified against the
-  code before acting. Yield: 4 LIVE bugs fixed RED-first (TRANSFER full-stop door,
-  triple-confirmed + one live repro; cancel_question wrong-performer targeting, executed
-  proof; LAB hole in `build_b_winner_line`'s owns/stage maps; closed-lab-question idle
-  icon) · 2 convergence fixes (`verdict_label_for` treatment_needed → APPROVED_TREATMENT —
-  reasoned DIVERGENCE from the reviewer's CURE_FIRST, the flow writes approval+treatment
-  in one batch; doctor_sink reject-exclusion dropped — its justification died with T14,
-  T15 had already widened the sweep; sink test INVERTED with citation) · 1 guard
-  (`extend_action_payload` reserved-key ValueError) · 5 new tests the analyzers proved
-  missing (sweep in-flight-window boundary; age-pin PRODUCTION wiring w/ negative control;
-  cross-app lab-question chain on real DB shapes; cancel-then-reask pin; + the literal-probe
-  conversions) · the simplifier's `_open_actions_at` CSE harvested from its worktree ·
-  11-item comment-rot sweep (incl. the LLM-facing ask_doctor tool description contradicting
-  T13) · the per-performer question RENDER scope cut given a tracked home (backlog row +
-  call-site marker; the plan's norm-7 cut was untracked). Deferred with reasons:
-  QuestionState `__post_init__` + CalendarHandoff assert (reviewer-acknowledged optional
-  polish; property test covers the real producer), TA-9/10/12/13 (low; recorded),
-  `_banner_keyboard` if-collapse (cross-file canonical split — simplifier's own judgment).
-  Worktrees removed the moment findings were harvested; a stray pytest-cache husk
-  (`agent-a777382…`) inspected file-by-file before deletion; 0 agent copies at step 7.
-  Journaled: repairs 189 (sweep scope), 190 (deleteMessages mock test), 191 (door
-  drift-lock idea). Commits: `4b4c074f` (steps 1-5) + `2cd88ff4` (step 6).
-  look-back: the fan-out repeated fix-4's lesson at larger scale — reviewer yield
-  concentrated in gating/rendering completeness, not exception handling; the two files
-  that must mirror each other (priority.py ↔ track_b_stage_view.py) diverged over ONE enum
-  member exactly as the maps predict, which is what repair 191 proposes to drift-lock.
-- [x] Step 7: DONE — final verify on FRESH evidence: `build_symbols` (signature change),
-  full `.venv/bin/pytest tests/` → `8094 passed, 4 skipped, 1 xfailed` (exit 0; +12 vs
-  baseline); clock-freeze ratchet SHRUNK by one (test_card_service.py now frozen — the
-  ratchet demanded its own allowlist cleanup); ruff + format + mypy clean on all 26
-  step-6/7 files; dry gate re-run GREEN (61 pairs, 0 new, hatches 0).
-  look-back: the one full-suite red between runs was the ratchet doing its job on MY
-  addition, not a regression — fixed by shrinking the allowlist, never by unfreezing.
-- [x] Step 8: DONE — `/commit` invoked; fixes committed as `4b4c074f` + `2cd88ff4`
-  (Execute's code was already committed task-by-task; only post-work repairs here). The
-  owner's uncommitted `scripts/claude-account/README.md` left strictly untouched in the
-  tree.
-  look-back: staging by explicit exclusion of the owner's file checked before both
-  commits; nothing swept.
-- [x] Step 9: DONE — citation-sweep: 2 files → 2 hits, both inside artifacts this step
-  rewrites/deletes (ledger.md:4, backlog.md fix-5 row); zero external repoints needed.
-  Deleted the plan (`2026-07-24-conveyor-2-fix-5-plan.md`) + hand-off
-  (`conveyor-2-fix-5.md`) + the fix-5 backlog row; the DESIGN survives (fix-6 uses §4.5b).
-  No feature retired → no spec deletion. Orphan sweep over plans/ + handoff/: 0 orphans.
-  Worktree-branch sweep: `worktree-agent-ad67c5e8…` (fully merged, no commits) deleted;
-  no others. Seeded `docs/development/handoff/conveyor-2-fix-6.md` (NEXT: Plan; Design
-  ticked with the shared `4890f272`; R1 owner-approval gate + proof duties + fix-5 code
-  truths carried). Backlog fix-6 row → NEXT: Plan. This ledger written + staged.
-  Journaled this session: 3 observations (repairs 189, 190, 191) — stated per
-  `dev-hand-off`.
-  look-back: verified the seed ticks NOTHING beyond the grounded Design commit and that
-  the deleted row's decision text contains no reversed decisions that would survive
-  elsewhere; the memory file update accompanies this commit.
+- [x] Step 1 (read everything): DONE — hand-off + design (whole file incl. §4.5b/§4.6/§4.7/§4.8) + case bank (742 lines, whole) + F2 ledger (1922 lines, whole in 3 chunks) + all four brain bundles (1695 lines) + `ai/common/rules` (7 files) + specs (doctor verdict/questions/observer/core, producer-dialog, normalizer 4 files, lab intake targeted sections) + fix-5 commit messages (11 full) + tool sources (`apps/doctor/mcp_tools*`, `apps/lab/mcp_tools.py` whole, `mcp_producer_tools` schemas, `action_payload.py`, `text_input_cli.py` core) + probe harness (PLAYBOOK + observer `probe_lib.py` whole). look-back: I initially assumed the normalizer specs described current behaviour — re-checking against fix-5 code exposed two stale specs (model rows, program-switch rule) that became T7 rows; nothing else surfaced on re-scan.
+- [x] Step 2 (skill audit): DONE — read IN FULL: `python-idioms`, `error-handling-patterns`, `structured-logging`, `python-testing-strategies`, harden-skill `brain-template.md` + `brains.md`, `dry` SKILL.md + all 7 card shards, `superpowers:writing-plans`. Skipped with stated proof (plan §Skill audit trail): layered-architecture, design-patterns, telegram-features, postgres/redis/fastapi-patterns, test-quality, performance, docker-*, async-python-patterns, context7, mock-telegram-server/mock-sync. look-back: re-checked the skip list against the actual code delta (no new module/abstraction/SQL/bot-method) — no skip hides a real topic; the mock-sync skip is safe because T5 adds no `bot.<method>` call.
+- [x] Step 3 (best solution + reuse): DONE — External-API ledger N/A (no new external surface; the only external is the already-shipped Claude CLI manager, cited `probe_lib.py:194-205`); catalog: 7 card shards + `dry-registry.md` + targeted symbols-shard greps (`extend_action_payload`/`reason_is_important`/`parse_reply_markers` all indexed — grep hits recorded); reuse decisions in plan §Reuse-catalog; no dep probe owed (no new dependency). look-back: the `important` carrier nearly got a hand-rolled regex — the `brain_markers` card stopped it (one grammar, reused); that was the closest call.
+- [x] Step 4 (design re-review): DONE — the plan's Case→brain→probe MAP dispositions every bank entry (S1–S11, C1–C30) + every per-phase duty; NO genuine decision hole (two Plan-level mechanics resolved in the Clarify log: importance carrier, ❓ protocol); three entries proven already-resolved (selfheal 78 via `c3dd49d1`; F2-14 dies with the donor-try deletion; seed-8 fork answered by the reject-evidence code invariant). look-back: I almost routed the seed-8 fork to the owner as a question — the tool invariant answers it; flagged veto-able in the report instead (Plan asks nothing).
+- [x] Step 5 (write the plan): DONE — `docs/development/plans/2026-07-24-conveyor-2-fix-6-plan.md`: context brief, audit trails, ledger-delta sweep (zero F2 entries newer than 2026-07-24, grep-proven), MAP, needle tables, clarify log (8 closed), task graph T0–T7, per-task TDD steps with VERBATIM §TEXTS blocks (rider R1), run-proof protocol, spec-coverage map. look-back: a §TEXTS-T3 numbering gap (1→3) slipped in while writing in chunks — caught and renumbered at the gate; watch list numbering when authoring long documents incrementally.
+- [x] Step 6 (self-verify gate): DONE — all 16 items PASS/N/A in the plan's `## Self-verify (gate — Plan)`; the RED fixture was actually RUN (`extend_action_payload(important=…)` → `TypeError: unexpected keyword argument 'important'`, in-session); path pins verified by ls/grep (incl. `tests/apps/potential/common/test_action_payload.py` EXISTS → extend, not create); cross-refs re-checked after the renumbering. look-back: the fix pass surfaced 6 concrete defects (numbering, a guessed `libs/flows/text_input_llm.py` in T5's files — `CliSaveContext` lives only in `text_input_cli.py:133`, exists-vs-create on a test file, a stash pathspec, a bullet-count wording, a cross-file §3b citation that must use the section TITLE) — all fixed before commit.
+- [x] Step 7 (test scope): DONE — the canonical command pinned in the plan's constraints (`.venv/bin/pytest tests/`; the PATH trap named). look-back: no enumerated subset anywhere in the plan.
+- [x] Step 8 (finish): DONE — this ledger; hand-off ticked with the work-commit hash (work committed FIRST, hash read, then the hand-off commit); backlog row synced to the new NEXT (Execute behind the R1 owner-approval gate). Journaled selfheal observations this session: 0 (honest zero — the two residue findings ride the owner report instead: the `donor_answer` enum residue fix-5 left per the superseded case-bank line; the spec model-rot which T7 fixes in-phase). look-back: the hash rule held; nothing ticked before its commit existed; the owner's uncommitted `scripts/claude-account/README.md` left strictly untouched.
