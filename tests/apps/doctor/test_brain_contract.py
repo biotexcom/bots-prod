@@ -73,12 +73,10 @@ def test_tool_name_matches_the_registered_tool() -> None:
 
 
 # fix-1 F2-59: the composed-summary args ship with their BELT (the tool refuses
-# a bare approved verdict without them) while the brain text that teaches them
-# lands at the Conveyor-5 polygon — brains change ONLY there (CLAUDE.md standing
-# rule), and this phase's carrier is the case-bank entry
-# `docs/development/conveyor-5-brain-case-bank.md` («fix-1 composed-text belt»).
-# SHRINK-ONLY: each name leaves this set the moment the polygon teaches it.
-_BRAIN_PENDING_ARGS: frozenset[str] = frozenset({"composed_ru", "composed_uz"})
+# a bare approved verdict without them); the brain text teaching them landed at
+# fix-6 (§TEXTS-T1 `record_response`), so the set is EMPTY and every schema
+# argument is bound. SHRINK-ONLY: a name never returns to this set.
+_BRAIN_PENDING_ARGS: frozenset[str] = frozenset()
 
 
 @pytest.mark.parametrize("arg", sorted(_RESPONSE_SCHEMA["properties"]))
@@ -194,11 +192,10 @@ def test_output_language_label_matches_the_injected_directive() -> None:
     assert "OUTPUT-LANGUAGE" in _brain_text()
 
 
-# fix-4 F2-67: the engine gained `preliminary_approved`, but the doctor brain
-# is taught it only at the Conveyor-5 polygon (design §4.8 — brains change ONLY
-# there; the case bank carries the duty). Shrink-only: when the polygon lands
-# the wording, this set empties and the pin binds the kind automatically.
-_VERDICT_KIND_PENDING: frozenset[str] = frozenset({"preliminary_approved"})
+# fix-4 F2-67: the engine gained `preliminary_approved`; the doctor brain was
+# taught it at fix-6 (§TEXTS-T1 «The four verdict kinds»), so the set is EMPTY
+# and every DoctorVerdictKind is bound. Shrink-only: a kind never returns here.
+_VERDICT_KIND_PENDING: frozenset[str] = frozenset()
 
 
 def test_every_verdict_kind_is_named_or_pending_at_the_polygon() -> None:
