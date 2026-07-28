@@ -23,6 +23,7 @@ import structlog
 logger = structlog.get_logger(__name__)
 
 _WORKTREE_ROOT = ".claude/worktrees"
+_SHA_TIMEOUT_S = 60
 _GOVERNED_PREFIX = ".claude/"
 
 
@@ -182,3 +183,75 @@ def remove_fixer_worktree(repo_root: Path, worktree: Path, branch: str) -> None:
                 command=" ".join(args),
                 stderr=result.stderr[:300],
             )
+
+
+def revert_commit(repo_root: Path, sha: str) -> bool:
+    """Undo a landed commit with a NEW commit; False when git refused.
+
+    `git revert`, never a reset: the original commit and its undo both stay in
+    the history, so a wrongful auto-revert is auditable rather than invisible.
+    Wrongful auto-ejects are documented normal ops in every system that does
+    this, so the trail is the point.
+    """
+    result = _git(repo_root, "revert", "--no-edit", sha, check=False)
+    if result.returncode != 0:
+        logger.warning("revert_failed", sha=sha, stderr=result.stderr[:300])
+        _git(repo_root, "revert", "--abort", check=False)
+        return False
+    logger.info("revert_completed", sha=sha)
+    return True
+
+
+def restamp_config_manifest(repo_root: Path, repair_id: int) -> str | None:
+    """Re-stamp `.claude/approved-config.sha256`; None when already current.
+
+    The owner-config sha covers `settings*.json` AND every `.claude/hooks/**/*.sh`,
+    so with the hooks door open a landed hook repair would leave both
+    `test_settings_and_hooks_match_owner_approved_sha` and battery-b §3b red,
+    and would false-block the owner's next config change (plan C2).
+
+    This CANNOT launder anything: `settings.json` is not an artifact kind, so
+    no repair can declare it, and `validate_diff_scope` refuses to land
+    anything outside {declared, tests/**}. The fixer cannot reach this file at
+    all — the conductor re-stamps, in its own commit, only after the
+    post-merge battery came back green.
+    """
+    lib = repo_root / ".claude/hooks/lib-config-sha.sh"
+    manifest = repo_root / ".claude/approved-config.sha256"
+    if not lib.is_file():
+        logger.warning("restamp_skipped_no_sha_lib", path=str(lib))
+        return None
+    computed = _git_env_sha(repo_root, lib)
+    if computed is None:
+        return None
+    if manifest.is_file() and manifest.read_text(encoding="utf-8").strip() == computed:
+        return None  # nothing changed — never make an empty commit
+    manifest.write_text(computed + "\n", encoding="utf-8")
+    _git(repo_root, "add", str(manifest.relative_to(repo_root)), check=False)
+    committed = _git(
+        repo_root,
+        "commit",
+        "-m",
+        f"chore(selfheal): re-stamp approved config after repair {repair_id}",
+        check=False,
+    )
+    if committed.returncode != 0:
+        logger.warning("restamp_commit_failed", stderr=committed.stderr[:300])
+        return None
+    return _git(repo_root, "rev-parse", "HEAD").stdout.strip()
+
+
+def _git_env_sha(repo_root: Path, lib: Path) -> str | None:
+    """Run the sha lib — the ONE implementation, never a second one here."""
+    result = subprocess.run(
+        ["bash", str(lib)],
+        cwd=repo_root,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=_SHA_TIMEOUT_S,
+    )
+    if result.returncode != 0:
+        logger.warning("restamp_sha_failed", stderr=result.stderr[:300])
+        return None
+    return result.stdout.strip()

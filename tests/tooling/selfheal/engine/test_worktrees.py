@@ -16,6 +16,8 @@ from tooling.selfheal.engine.worktrees import (
     commits_ahead,
     create_fixer_worktree,
     remove_fixer_worktree,
+    restamp_config_manifest,
+    revert_commit,
     validate_diff_scope,
 )
 
@@ -211,3 +213,74 @@ def test_cherry_pick_still_lands_an_in_scope_branch(sandbox_repo: Path) -> None:
 
     assert landed is not None
     assert _git(sandbox_repo, "rev-parse", "HEAD") != before
+
+
+def _config_repo(repo: Path) -> None:
+    """Give a sandbox repo the governed-config shape lib-config-sha.sh reads."""
+    hooks = repo / ".claude/hooks"
+    hooks.mkdir(parents=True, exist_ok=True)
+    (repo / ".claude/settings.json").write_text('{"hooks": {}}\n', encoding="utf-8")
+    (hooks / "a.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+    real_lib = Path(__file__).resolve().parents[4] / ".claude/hooks/lib-config-sha.sh"
+    (hooks / "lib-config-sha.sh").write_text(
+        real_lib.read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    (repo / ".claude/approved-config.sha256").write_text(
+        "stale0000000000000000000000000000000000000000000000000000000000\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "config")
+
+
+def test_revert_commit_undoes_the_landed_change(sandbox_repo: Path) -> None:
+    (sandbox_repo / "art" / "x.md").write_text("landed\n", encoding="utf-8")
+    _git(sandbox_repo, "add", "-A")
+    _git(sandbox_repo, "commit", "-qm", "landed")
+    sha = _git(sandbox_repo, "rev-parse", "HEAD")
+
+    assert revert_commit(sandbox_repo, sha) is True
+    assert (sandbox_repo / "art" / "x.md").read_text(encoding="utf-8") == "original\n"
+    # a revert is a NEW commit, never a rewrite — the audit trail survives
+    assert _git(sandbox_repo, "rev-parse", "HEAD") != sha
+    assert sha in _git(sandbox_repo, "log", "--format=%H")
+
+
+def test_revert_commit_reports_failure_instead_of_raising(
+    sandbox_repo: Path,
+) -> None:
+    missing = "0000000000000000000000000000000000000000"
+    assert revert_commit(sandbox_repo, missing) is False
+
+
+def test_restamp_writes_the_current_sha_and_commits(sandbox_repo: Path) -> None:
+    _config_repo(sandbox_repo)
+    before = _git(sandbox_repo, "rev-parse", "HEAD")
+
+    sha = restamp_config_manifest(sandbox_repo, repair_id=42)
+
+    assert sha is not None
+    stamped = (
+        (sandbox_repo / ".claude/approved-config.sha256")
+        .read_text(encoding="utf-8")
+        .strip()
+    )
+    expected = subprocess.run(
+        ["bash", ".claude/hooks/lib-config-sha.sh"],
+        cwd=sandbox_repo,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    assert stamped == expected
+    assert _git(sandbox_repo, "rev-parse", "HEAD") != before
+    assert "42" in _git(sandbox_repo, "log", "-1", "--format=%s")
+
+
+def test_restamp_is_a_no_op_when_already_current(sandbox_repo: Path) -> None:
+    _config_repo(sandbox_repo)
+    restamp_config_manifest(sandbox_repo, repair_id=1)
+    head = _git(sandbox_repo, "rev-parse", "HEAD")
+
+    assert restamp_config_manifest(sandbox_repo, repair_id=2) is None
+    assert _git(sandbox_repo, "rev-parse", "HEAD") == head  # no empty commit

@@ -915,3 +915,99 @@ async def test_a_green_battery_lets_a_hook_repair_through(
 
     assert summary.planned == 1
     assert summary.done == 1
+
+
+def _sandbox_config_files(sandbox: Path) -> None:
+    """The governed-config shape the re-stamp reads (settings + hooks + lib)."""
+    hooks = sandbox / ".claude/hooks"
+    hooks.mkdir(parents=True, exist_ok=True)
+    (sandbox / ".claude/settings.json").write_text('{"hooks": {}}\n', encoding="utf-8")
+    real_lib = Path(__file__).resolve().parents[4] / ".claude/hooks/lib-config-sha.sh"
+    (hooks / "lib-config-sha.sh").write_text(
+        real_lib.read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    (sandbox / ".claude/approved-config.sha256").write_text(
+        "stale\n", encoding="utf-8"
+    )
+    _git(sandbox, "add", "-A")
+    _git(sandbox, "commit", "-qm", "config")
+
+
+async def test_a_post_merge_red_battery_reverts_and_records_why(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Green before the merge, red after it => the landed commit is undone."""
+    repair_id = await _seed_hook_repair(selfheal_pool, sandbox, "flip.sh")
+    # green on the first three invocations (pre-merge judge), red afterwards
+    # (the post-merge run against the installed set).
+    counter = tmp_path / "flip-count"
+    counter.write_text("0", encoding="utf-8")
+    (sandbox / "tooling/selfheal/batteries/flip.sh").write_text(
+        "#!/usr/bin/env bash\n"
+        f'N=$(cat "{counter}")\n'
+        f'echo $((N + 1)) > "{counter}"\n'
+        '[ "$N" -ge 1 ] && exit 1\nexit 0\n',
+        encoding="utf-8",
+    )
+    await _open_doors(selfheal_pool)
+    monkeypatch.setenv("CLAUDE_SHIM_COMMIT", "1")
+    master_before = _git(sandbox, "rev-parse", "HEAD")
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, limits=_TEST_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    assert summary.done == 0
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, meta FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None
+    assert row["status"] == "reverted"
+    assert row["meta"]["revert_reason"] == "battery_red"
+    # a revert is a NEW commit, so HEAD moved on — but the TREE is back
+    assert _git(sandbox, "rev-parse", "HEAD") != master_before
+    assert (
+        _git(sandbox, "rev-parse", "HEAD^{tree}")
+        == _git(sandbox, "rev-parse", f"{master_before}^{{tree}}")
+    )
+
+
+async def test_a_landed_hook_repair_restamps_the_config_manifest(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The sha lock never goes stale behind the machine (plan C2)."""
+    await _seed_hook_repair(selfheal_pool, sandbox, "green.sh")
+    (sandbox / "tooling/selfheal/batteries/green.sh").write_text(
+        "#!/usr/bin/env bash\nexit 0\n", encoding="utf-8"
+    )
+    _sandbox_config_files(sandbox)
+    await _open_doors(selfheal_pool)
+    monkeypatch.setenv("CLAUDE_SHIM_COMMIT", "1")
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, limits=_TEST_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    assert summary.done == 1
+    stamped = (sandbox / ".claude/approved-config.sha256").read_text(
+        encoding="utf-8"
+    ).strip()
+    expected = subprocess.run(
+        ["bash", ".claude/hooks/lib-config-sha.sh"],
+        cwd=sandbox,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    assert stamped == expected
+    assert "re-stamp approved config" in _git(sandbox, "log", "--format=%s")
