@@ -5,7 +5,7 @@
 **Plan:** — not written yet
 
 ## Checklist
-- [x] Design · commit `861d99207`
+- [x] Design · commit `861d99207` · owner-approved 2026-07-28 in-chat («ок» to the report presentation)
 - [ ] Plan · commit ``
 - [ ] Execute · commit ``
 - [ ] Post-work · commit ``
@@ -36,14 +36,12 @@ Zero-context TDD plan over design §3's 10 changes (§4 detail per change): migr
 - Batteries: run from MASTER's battery files with `HOOKS_DIR=<worktree>/.claude/hooks`; fixtures NEVER under the gate's own scratch exemptions (`/tmp` — the checkout-claim battery false-failure lesson); `battery_error` (couldn't run) ≠ `battery_red` (ran, failed).
 - The checkout-claim 9 scenarios exist ONLY as prose in the 2026-07-28 session record — re-author them as a battery file; nothing to copy from disk.
 - `state` currently holds ONE row (`doors`) — seeding the `door_<kind>` keys + `trial_runs_left` is part of change 5/7, and the doors drift-lock parses the selfheal.md table against them.
-- The 2026-08-01 timer fires before ф5а can plausibly ship — the owner's click-now decision (close doors / let it run to master / disable timer) is pending; whichever he picks changes the interim only, nothing in the design.
+- The 2026-08-01 interim is RESOLVED — owner «ок» 2026-07-28 → `state.doors=closed` (19:18 UTC; the state row carries reason + changed_by). Saturday runs its works legs (checker/miner/retro/packages, ~$4–5) but repairs nothing until the owner reopens after ф5а ships. The breaker-scope carve-out applies: ф5а's own cycle deliverables ship normally despite doors=closed (`selfheal.md` §Circuit breaker → SCOPE).
 - This design was written in worktree `worktree-f5a-design`: the main checkout was claim-held by live parallel session `cf50f90c` (claim log 15:56; enforce mode day-one). Merge to master pending — see NOT DONE. The stage-vs-auxiliary claim-priority conflict is journaled as repair 193.
 - The Argo attribution for error≠red did NOT verify at primary docs — the doc's provenance note (§6) lists what was self-verified; do not re-cite Argo for it.
 
 ## NOT DONE / residual
-- Owner approval of the design is PENDING — the stage ran to completion on «делай до конца»; the owner reads the chat report and vetoes/edits post-hoc. Plan must not start before his word on the design (🟡 in the session report).
-- Merge `worktree-f5a-design` → master NOT done: main checkout claim was `foreign-live` at 16:03 (live parallel session). When that session ends: `git -C /root/clinic-bot merge worktree-f5a-design` (fast-forward expected), then `git worktree remove` + `prune`. Until merged, the design/hand-off/backlog edits exist only on the worktree branch.
-- The 2026-08-01 interim decision is the owner's — deliberately NOT made in the design (§4.7).
+- Merge `worktree-f5a-design` → master: NOT yet done at this commit (the hand-off itself rides the merge); the claim went `stale` at 19:18, so this session performs the merge immediately after this commit — the merge commit in `git log master` is the evidence. Fallback if interrupted: `git -C /root/clinic-bot merge worktree-f5a-design`, then `git worktree remove .claude/worktrees/f5a-design && git -C /root/clinic-bot worktree prune`.
 - §2.2 citations k8s failureThreshold · CloudWatch M-of-N · PagerDuty ack law · motd mechanics · stale-bot two-stage · self-healing-CI cap-2 are agent-reported color, not self-verified (the 5 load-bearing ones were — design §6 provenance).
 - Journaled selfheal observations this session: 1 (repair 193 — checkout-claim stage-priority conflict).
 
@@ -53,7 +51,7 @@ Zero-context TDD plan over design §3's 10 changes (§4 detail per change): migr
 - TIME leak: the blocked Write → claim inspection → EnterWorktree detour cost ~10 minutes mid-stage; unavoidable under enforce-day-one, journaled as repair 193 so the rule/mechanism mismatch gets a real fix.
 
 ## NEXT
-Plan — invoke `dev-plan` → `docs/development/plans/2026-07-28-selfheal-f5a-plan.md`. (Gated on the owner's design approval — see NOT DONE.)
+Plan — invoke `dev-plan` → `docs/development/plans/2026-07-28-selfheal-f5a-plan.md`. (Approval received 2026-07-28 — ungated. Plan-session note: `state.doors=closed` until ф5а ships; the breaker-scope carve-out lets the cycle ship its own deliverables.)
 
 ## OUT of scope
 Design §7 verbatim: prod brains door · `others/` autonomous deletion · any outside delivery · settings.json + new-hook wiring · resolving the ~23 owner-class findings · the retro's LLM half beyond the contract rewrite · ф6–ф9 · miner/packages/decoy-holdback/limits numbers · battery mutation-testing (future lane).
