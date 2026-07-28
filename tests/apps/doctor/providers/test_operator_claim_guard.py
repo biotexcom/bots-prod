@@ -30,6 +30,18 @@ def test_claim_matches_relay_tool() -> None:
     assert claim.alert_event == "doctor_claim_without_tool_call"
 
 
+def test_the_guard_carries_a_live_self_check() -> None:
+    # fix-6 Post-work (test-coverage review): the whole self-report belt was
+    # deletable from the PRODUCTION factory with zero reds — the dedicated
+    # guard tests build their own check and never touch this wiring.
+    check = doctor_claim_guard()._self_check
+    assert check is not None
+    assert check.relay_tools == frozenset({"propose_relay"})
+    assert check.relay_by_confirm is False
+    assert check.selftalk_retry_reason  # RU surface — the check exists
+    assert check.alert_event == "doctor_self_report_unbacked"
+
+
 def test_claim_substring_pinned_to_brain_contract() -> None:
     # If the brain marker wording ever changes, the guard must change WITH it
     # — otherwise the seatbelt is silently disarmed.

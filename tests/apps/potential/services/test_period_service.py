@@ -116,6 +116,26 @@ async def test_reschedule_waiting(
     }
 
 
+async def test_reschedule_waiting_carries_the_brains_importance_override(
+    service: PeriodService,
+    writer: AsyncMock,
+) -> None:
+    # fix-6 Post-work (test-coverage review): the `important=` passthrough was
+    # unverified — hardcoding it to None inside the service left every test
+    # green. False + words present is the shape only an explicit brain call
+    # produces (the legacy derivation would say True here).
+    await service.reschedule_waiting(
+        contact_id=42,
+        telegram_id=99,
+        previous_event_id=7,
+        new_expected_date=date(2026, 4, 28),
+        full_ru="перенос",
+        full_uz="ko'chirish",
+        important=False,
+    )
+    assert writer.append.await_args.kwargs["payload"]["important"] is False
+
+
 async def test_cancel_waiting_period(
     service: PeriodService,
     writer: AsyncMock,

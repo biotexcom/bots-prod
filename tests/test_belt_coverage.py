@@ -151,9 +151,9 @@ BELT_ROWS: tuple[BeltRow, ...] = (
     ),
     BeltRow(
         # owner 2026-07-28. THE relay collapse (S1/S2 · C13/F2-49) — the form
-        # `claim_guard`'s own docstring calls polygon material, because folding
-        # a hand-off into another action tells no lie. The brain now names the
-        # ids whose words must leave the room, and silence contradicts that.
+        # the tool-call belt could never see, because folding a hand-off into
+        # another action tells no lie. The brain now names the ids whose words
+        # must leave the room, and silence contradicts that.
         "raise the relay for words the reply itself says must leave the room",
         "doctor+lab",
         "self_report",

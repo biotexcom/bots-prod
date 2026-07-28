@@ -311,7 +311,6 @@ All confirm-gated and girl-from-context:
 - `cancel_doctor_question` (`::_run_cancel_doctor_question`) — withdraws an
   UNANSWERED question with a mandatory bilingual reason; once the doctor
   answered, the ruling is recorded and the tool refuses.
-
 - `ask_lab` (`::_run_ask_lab`, fix-5 T12) — the LAB's mirror: a question that
   needs an ANSWER, tracked on the card until the lab replies. `general=true` +
   a `lab_id` sends it to the lab's General topic, where it writes no event and

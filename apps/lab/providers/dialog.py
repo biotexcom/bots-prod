@@ -68,11 +68,12 @@ def lab_self_report_guard() -> ClaimGuard:
                 " through the message that carried it. Fix the line and finish."
             ),
             synthesis_retry_reason=(
-                "You reported that your reply draws on {ids} — several messages"
-                " — yet you anchored it to one of them. A reply built from"
-                " several goes out PLAIN, with no anchor, so nobody reads it as"
-                " being about that one line. Drop the anchor, or correct your"
-                " [[SELF:]] report if it really rests on a single message."
+                "You anchored this reply with [[REPLY:]], yet your [[SELF:]]"
+                " report says it is about {ids} — not about that one line"
+                " alone. An anchored reply is ABOUT one message, and rests_on"
+                " names exactly it; anything else goes out PLAIN, with no"
+                " anchor. Drop the anchor, or correct your [[SELF:]] report if"
+                " the reply really is about that single message."
             ),
             alert_event="lab_self_report_unbacked",
         ),

@@ -13,7 +13,10 @@ guard wires that check INTO the turn via SDK hooks:
 - a repeat violation is let through LOUDLY — `logger.error` with the
   surface's own alert event, so the error topic pages a developer instead
   of a silent drop;
-- the CLI's `stop_hook_active` flag caps the loop at exactly one retry.
+- THIS GUARD reads the CLI's `stop_hook_active` flag to cap the loop at
+  exactly one retry — the flag itself is informational; the CLI never stops
+  the loop on its own (a hook that always blocks would loop until
+  `max_turns`).
 
 The guard is surface-agnostic: each surface's provider supplies its own
 `ToolClaim` map and passes `guard.hooks()` to its `ClaudeProcessManager`.
@@ -30,12 +33,19 @@ this guard only compares — no judgment at Stop time.
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 import structlog
 from claude_agent_sdk import HookMatcher
+
+from libs.flows.brain_markers import (
+    SILENT_PREFIX,
+    parse_reply_markers,
+    split_self_line,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -96,6 +106,28 @@ class SelfReportCheck:
     relay_retry_reason: str
     alert_event: str
 
+    def __post_init__(self) -> None:
+        # The two discharge mechanics are ALTERNATIVES, never a pair — a third
+        # surface setting both would silently have `relay_by_confirm` win and
+        # its `relay_tools` ignored. The config backstop lives in the type
+        # (the `DoctorVerdictRecord.__post_init__` precedent).
+        if self.relay_tools and self.relay_by_confirm:
+            raise ValueError(
+                "SelfReportCheck: relay_tools and relay_by_confirm are "
+                "mutually exclusive — a surface discharges travels_out ONE way"
+            )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Violation:
+    """One matched violation. `required_tools` is None when nothing was
+    required of the turn — an excuse, or any self-report violation."""
+
+    retry_reason: str
+    alert_event: str
+    claim_label: str
+    required_tools: tuple[str, ...] | None = None
+
 
 def _ids(value: object) -> tuple[tuple[int, ...], tuple[str, ...]]:
     """Split a self-report field into (parsed ids, unparseable entries).
@@ -105,7 +137,10 @@ def _ids(value: object) -> tuple[tuple[int, ...], tuple[str, ...]]:
     silently dropped: swallowing it would quietly disarm the duty it feeds.
     """
     if not isinstance(value, list):
-        return (), ()
+        # A wrong-shaped FIELD (`"rests_on": 712601`, null, prose) is rejected
+        # like a bad entry — reading it as empty would be the same silent
+        # disarm one level up.
+        return (), (str(value),)
     good: list[int] = []
     bad: list[str] = []
     for item in value:
@@ -124,78 +159,69 @@ def _read_self_report(
     Everything here is about the REPORT itself — missing, unparseable, or naming
     something that is not a message id. Nothing about what the reply did.
     """
-    import json
 
-    from libs.flows.brain_markers import split_self_line
+    def _bad_shape(shown: str, detail: str) -> _Violation:
+        # The line EXISTS but its value is the wrong shape — the SHAPE reason,
+        # not `missing_…`: telling the model «no [[SELF:]] line» when the line
+        # is there steers the retry toward ADDING a second one.
+        return _Violation(
+            retry_reason=check.shape_retry_reason.format(entries=shown),
+            alert_event=check.alert_event,
+            claim_label=detail,
+        )
 
     _, raw = split_self_line(text)
     if raw is None:
-        return (
-            check.missing_retry_reason,
-            check.alert_event,
-            "[[SELF:]] missing",
-            None,
+        return _Violation(
+            retry_reason=check.missing_retry_reason,
+            alert_event=check.alert_event,
+            claim_label="[[SELF:]] missing",
         )
     try:
         report = json.loads(raw)
     except ValueError:
-        return (
-            check.missing_retry_reason,
-            check.alert_event,
-            "[[SELF:]] bad json",
-            None,
-        )
+        return _bad_shape(f"«{raw}»", "[[SELF:]] bad json")
     if not isinstance(report, dict):
-        return (
-            check.missing_retry_reason,
-            check.alert_event,
-            "[[SELF:]] bad shape",
-            None,
-        )
+        return _bad_shape(f"«{raw}»", "[[SELF:]] bad shape")
     rests_on, bad_rests = _ids(report.get("rests_on"))
     travels_out, bad_travels = _ids(report.get("travels_out"))
     if bad_rests or bad_travels:
         entries = ", ".join(f"«{b}»" for b in (*bad_rests, *bad_travels))
-        return (
-            check.shape_retry_reason.format(entries=entries),
-            check.alert_event,
-            f"[[SELF:]] unparseable ids {entries}",
-            None,
-        )
+        return _bad_shape(entries, f"[[SELF:]] unparseable ids {entries}")
     return rests_on, travels_out
 
 
 def _anchor_violation(
     check: SelfReportCheck, text: str, rests_on: tuple[int, ...]
 ) -> _Violation | None:
-    """The anchor duty, BOTH ways — the rule forbids a missing anchor on one id
-    and an anchor on a synthesis, so the belt checks both (the second direction
-    slipped through live on 2026-07-28).
+    """The anchor duty, BOTH ways — exactly one reported id demands the
+    MATCHING anchor; any other report (zero or several) forbids one. The
+    second direction slipped through live on 2026-07-28, and a substring
+    check once counted malformed and wrong-id `[[REPLY:]]` lines as anchors.
 
     A silent pass POSTS nothing, so no anchor can hang on it; demanding one
     there would be a duty the surface cannot discharge (caught by its own unit
     test, not by reasoning).
     """
-    from libs.flows.brain_markers import REPLY_PREFIX, SILENT_PREFIX
-
     if SILENT_PREFIX in text:
         return None
-    anchored = REPLY_PREFIX in text
-    if len(rests_on) > 1 and anchored:
-        return (
-            check.synthesis_retry_reason.format(
-                ids=", ".join(f"#{i}" for i in rests_on)
-            ),
-            check.alert_event,
-            f"rests_on={rests_on} WITH an anchor",
-            None,
+    # The PARSED anchor: a malformed / non-numeric `[[REPLY:]]` value posts
+    # UN-anchored (`split_reply_line`'s contract), so it must not count as one.
+    anchor = parse_reply_markers(text).reply_to_id
+    if len(rests_on) == 1:
+        if anchor == rests_on[0]:
+            return None
+        return _Violation(
+            retry_reason=check.anchor_retry_reason.format(mid=rests_on[0]),
+            alert_event=check.alert_event,
+            claim_label=f"rests_on=#{rests_on[0]} anchored={anchor}",
         )
-    if len(rests_on) == 1 and not anchored:
-        return (
-            check.anchor_retry_reason.format(mid=rests_on[0]),
-            check.alert_event,
-            f"rests_on=#{rests_on[0]} without an anchor",
-            None,
+    if anchor is not None:
+        ids = ", ".join(f"#{i}" for i in rests_on) or "no particular line"
+        return _Violation(
+            retry_reason=check.synthesis_retry_reason.format(ids=ids),
+            alert_event=check.alert_event,
+            claim_label=f"rests_on={rests_on} WITH an anchor",
         )
     return None
 
@@ -203,18 +229,15 @@ def _anchor_violation(
 def _selftalk_violation(check: SelfReportCheck, text: str) -> _Violation | None:
     """Deliberation reaching a human line. Only for a surface whose output is
     not latin-scripted — see `SelfReportCheck.selftalk_retry_reason`."""
-    from libs.flows.brain_markers import parse_reply_markers
-
     if not check.selftalk_retry_reason:
         return None
     run = _selftalk_run(parse_reply_markers(text).body)
     if not run:
         return None
-    return (
-        check.selftalk_retry_reason.format(run=run),
-        check.alert_event,
-        f"self-talk in the body: «{run}…»",
-        None,
+    return _Violation(
+        retry_reason=check.selftalk_retry_reason.format(run=run),
+        alert_event=check.alert_event,
+        claim_label=f"self-talk in the body: «{run}…»",
     )
 
 
@@ -230,28 +253,26 @@ def _self_report_violation(
     if check is None:
         return None
     facts = _read_self_report(check, text)
-    if not isinstance(facts[0], tuple):  # a _Violation, not the two id lists
+    if isinstance(facts, _Violation):
         return facts
     rests_on, travels_out = facts
     if (talk := _selftalk_violation(check, text)) is not None:
         return talk
     if (anchor := _anchor_violation(check, text, rests_on)) is not None:
         return anchor
-    from libs.flows.brain_markers import parse_reply_markers
-
     discharged = (
         parse_reply_markers(text).is_confirm
         if check.relay_by_confirm
         else _satisfied(check.relay_tools, calls)
     )
     if travels_out and not discharged:
-        return (
-            check.relay_retry_reason.format(
+        return _Violation(
+            retry_reason=check.relay_retry_reason.format(
                 ids=", ".join(f"#{i}" for i in travels_out)
             ),
-            check.alert_event,
-            f"travels_out={travels_out} without a relay call",
-            tuple(sorted(check.relay_tools)),
+            alert_event=check.alert_event,
+            claim_label=f"travels_out={travels_out} without a relay call",
+            required_tools=tuple(sorted(check.relay_tools)),
         )
     return None
 
@@ -287,11 +308,6 @@ def _satisfied(required: frozenset[str], called: set[str]) -> bool:
     )
 
 
-#: One matched violation: (retry_reason, alert_event, claim_label,
-#: required_tools) — the last is None for an excuse (nothing was required).
-type _Violation = tuple[str, str, str, tuple[str, ...] | None]
-
-
 def _violated_claim(
     claims: Sequence[ToolClaim], text: str, calls: set[str]
 ) -> _Violation | None:
@@ -307,11 +323,11 @@ def _violated_claim(
     )
     if claim is None:
         return None
-    return (
-        claim.retry_reason,
-        claim.alert_event,
-        claim.claim_substring,
-        tuple(sorted(claim.required_tools)),
+    return _Violation(
+        retry_reason=claim.retry_reason,
+        alert_event=claim.alert_event,
+        claim_label=claim.claim_substring,
+        required_tools=tuple(sorted(claim.required_tools)),
     )
 
 
@@ -329,7 +345,11 @@ def _invented_excuse(
     )
     if excuse is None:
         return None
-    return excuse.retry_reason, excuse.alert_event, " + ".join(excuse.substrings), None
+    return _Violation(
+        retry_reason=excuse.retry_reason,
+        alert_event=excuse.alert_event,
+        claim_label=" + ".join(excuse.substrings),
+    )
 
 
 class ClaimGuard:
@@ -389,9 +409,10 @@ class ClaimGuard:
         session = str(input_data.get("session_id", ""))
         text = input_data.get("last_assistant_message")
         if text is None:
-            # CLI 2.1.216 sends the field; if a CLI upgrade drops it the guard
-            # is silently disarmed — warn so the drift is visible in logs.
-            logger.warning(
+            # CLI 2.1.216 sends the field; if a CLI upgrade drops it, EVERY
+            # belt on this surface is dark from that moment — ERROR so the
+            # error topic pages a developer (a WARNING never reaches it).
+            logger.error(
                 "claim_guard_no_final_text",
                 surface=self._surface,
                 session_id=session,
@@ -407,16 +428,15 @@ class ClaimGuard:
         if match is None:
             self._called.pop(session, None)
             return {}
-        reason, alert, claim_label, required_tools = match
         if input_data.get("stop_hook_active"):
             # Already retried once and the claim is still unbacked — let the
             # turn end but page the developer (no silent drop, ever).
             logger.error(
-                alert,
+                match.alert_event,
                 surface=self._surface,
                 session_id=session,
-                claim=claim_label,
-                required_tools=required_tools,
+                claim=match.claim_label,
+                required_tools=match.required_tools,
                 tools_called=sorted(calls),
                 final_text=text,
             )
@@ -426,7 +446,7 @@ class ClaimGuard:
             "claim_guard_retry",
             surface=self._surface,
             session_id=session,
-            claim=claim_label,
+            claim=match.claim_label,
             tools_called=sorted(calls),
         )
-        return {"decision": "block", "reason": reason}
+        return {"decision": "block", "reason": match.retry_reason}

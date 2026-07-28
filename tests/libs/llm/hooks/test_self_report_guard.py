@@ -70,6 +70,42 @@ async def test_one_id_with_the_anchor_passes() -> None:
     assert out == {}
 
 
+async def test_an_anchor_to_a_DIFFERENT_message_is_a_violation() -> None:
+    # A substring check once passed this: the reply claims to rest on #712601
+    # yet anchors #999999 — the belt now compares the PARSED id.
+    out = await _stop(
+        _guard(),
+        "Вердикт: подходит.\n[[REPLY: #999999]]\n"
+        '[[SELF: {"rests_on": [712601], "travels_out": []}]]',
+    )
+    assert out["decision"] == "block"
+    assert out["reason"] == "you said #712601 alone but did not anchor"
+
+
+async def test_a_malformed_anchor_value_does_not_count_as_anchored() -> None:
+    # `split_reply_line`'s contract: a non-numeric value posts UN-anchored —
+    # so a present-but-broken [[REPLY:]] line must not satisfy the duty.
+    out = await _stop(
+        _guard(),
+        "Вердикт: подходит.\n[[REPLY: id712601]]\n"
+        '[[SELF: {"rests_on": [712601], "travels_out": []}]]',
+    )
+    assert out["decision"] == "block"
+    assert out["reason"] == "you said #712601 alone but did not anchor"
+
+
+async def test_zero_ids_with_an_anchor_is_a_violation() -> None:
+    # The rule's third arm: a whole-picture reply (empty rests_on) goes out
+    # PLAIN — an anchor on it claims an aboutness the report denies.
+    out = await _stop(
+        _guard(),
+        "Свод по картине.\n[[REPLY: #712601]]\n"
+        '[[SELF: {"rests_on": [], "travels_out": []}]]',
+    )
+    assert out["decision"] == "block"
+    assert out["reason"] == "you said no particular line — several — yet anchored"
+
+
 async def test_a_synthesis_that_anchors_anyway_is_sent_back() -> None:
     # The rule runs BOTH ways and so must the belt. Caught live 2026-07-28: the
     # brain named two ids and anchored to one of them regardless.
@@ -133,15 +169,79 @@ async def test_a_second_violation_pages_instead_of_looping() -> None:
 
 
 async def test_a_malformed_self_line_is_sent_back_not_silently_ignored() -> None:
+    # The line EXISTS but is unreadable — the SHAPE reason, not «no self
+    # line» (that wording would steer the retry toward adding a SECOND line).
     out = await _stop(_guard(), "Вердикт.\n[[SELF: {not json}]]")
     assert out["decision"] == "block"
-    assert out["reason"] == "no self line"
+    assert out["reason"] == "bad ids: «{not json}»"
+
+
+async def test_a_non_dict_self_report_bounces_instead_of_crashing() -> None:
+    # Valid JSON, wrong shape — `[1, 2, 3]` has no .get; without the dict
+    # guard this would raise INSIDE the Stop hook instead of bouncing.
+    out = await _stop(_guard(), "Вердикт.\n[[SELF: [1, 2, 3]]]")
+    assert out["decision"] == "block"
+    assert out["reason"] == "bad ids: «[1, 2, 3]»"
+
+
+async def test_a_non_list_field_bounces_as_bad_shape() -> None:
+    # `"rests_on": 712601` (a bare number where a list belongs) once read as
+    # EMPTY — silently disarming the very duty the report feeds.
+    out = await _stop(
+        _guard(), 'Вердикт.\n[[SELF: {"rests_on": 712601, "travels_out": []}]]'
+    )
+    assert out["decision"] == "block"
+    assert out["reason"] == "bad ids: «712601»"
+
+
+async def test_a_null_field_bounces_as_bad_shape() -> None:
+    out = await _stop(
+        _guard(), 'Вердикт.\n[[SELF: {"rests_on": null, "travels_out": []}]]'
+    )
+    assert out["decision"] == "block"
+    assert out["reason"] == "bad ids: «None»"
 
 
 async def test_a_surface_without_the_duty_is_untouched() -> None:
     # `self_check=None` — a surface whose replies carry no room ids owes nothing.
     guard = ClaimGuard((), surface="lab")
     assert await _stop(guard, "anything at all") == {}
+
+
+def test_relay_tools_and_relay_by_confirm_are_mutually_exclusive() -> None:
+    # Both set → `relay_by_confirm` would silently win and the tools be
+    # ignored; the type refuses the config instead (fix-6 Post-work).
+    import pytest
+
+    with pytest.raises(ValueError, match="mutually exclusive"):
+        SelfReportCheck(
+            relay_tools=frozenset({"propose_relay"}),
+            relay_by_confirm=True,
+            missing_retry_reason="x",
+            shape_retry_reason="{entries}",
+            anchor_retry_reason="{mid}",
+            synthesis_retry_reason="{ids}",
+            relay_retry_reason="{ids}",
+            alert_event="e",
+        )
+
+
+async def test_the_paged_alert_uses_the_checks_own_event_name() -> None:
+    # The escape hatch itself: on the repeat pass the page must carry the
+    # check's OWN alert event at ERROR — a typo'd name would page under the
+    # wrong identifier and nobody would find it.
+    import structlog
+
+    with structlog.testing.capture_logs() as logs:
+        out = await _stop(
+            _guard(),
+            'Вердикт.\n[[SELF: {"rests_on": [712601], "travels_out": []}]]',
+            retried=True,
+        )
+    assert out == {}
+    hits = [e for e in logs if e["event"] == "doctor_self_report_unbacked"]
+    assert len(hits) == 1
+    assert hits[0]["log_level"] == "error"
 
 
 async def test_the_self_line_never_reaches_a_human() -> None:

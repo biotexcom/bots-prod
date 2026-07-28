@@ -103,15 +103,21 @@ class BoardDoctorDispatcher:
         self._sender = sender
         self._delivered = delivered
 
-    async def doctor_names(self) -> dict[str, str]:
-        """fix-6 T5c: `{duty value: primary holder's full name}` off the
-        registry. A duty with no seeded primary is omitted, so an unseeded dev
-        stand yields `{}` and the caller simply renders no line."""
-        out: dict[str, str] = {}
-        for duty in DoctorDutyKind:
+    async def doctor_names(self) -> dict[DoctorLinkDuty, str]:
+        """fix-6 T5c: `{duty: primary holder's full name}` off the registry.
+        A duty with no seeded primary is omitted, so an unseeded dev stand
+        yields `{}` and the caller simply renders no line. Only the two
+        DoctorLinkDuty kinds — `VERDICT_OVERRIDE` is a routing duty, not a
+        producer-facing doctor (Post-work: the wider loop leaked its key)."""
+        pairs: tuple[tuple[DoctorDutyKind, DoctorLinkDuty], ...] = (
+            (DoctorDutyKind.SURROGATE_VERDICT, "surrogate_verdict"),
+            (DoctorDutyKind.DONOR_VERDICT, "donor_verdict"),
+        )
+        out: dict[DoctorLinkDuty, str] = {}
+        for duty, key in pairs:
             holder = self._registry.primary_for(duty)
             if holder is not None and holder.doctor_full_name:
-                out[duty.value] = holder.doctor_full_name
+                out[key] = holder.doctor_full_name
         return out
 
     async def dispatch_case(

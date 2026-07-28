@@ -109,7 +109,9 @@ class PeriodReschedule(Protocol):
         new_expected_date: date,
         full_ru: str = "",
         full_uz: str = "",
-        important: bool | None = None,  # fix-6 T5: the brain's materiality flag
+        important: bool | None = None,  # fix-6 T5: True/False = the brain's
+        # materiality call; None = brain silent -> the reader
+        # (reason_flags.py::reason_is_important) falls back to bool(full_ru).
     ) -> int: ...
 
 
@@ -184,7 +186,9 @@ class DoctorRescheduler(Protocol):
         stage: Literal["doctor_1st", "doctor_2nd"],
         full_ru: str = "",
         full_uz: str = "",
-        important: bool | None = None,  # fix-6 T5: the brain's materiality flag
+        important: bool | None = None,  # fix-6 T5: True/False = the brain's
+        # materiality call; None = brain silent -> the reader
+        # (reason_flags.py::reason_is_important) falls back to bool(full_ru).
     ) -> int: ...
 
 
@@ -423,7 +427,9 @@ class OtherRescheduler(Protocol):
         new_end_date: date,
         full_ru: str = "",
         full_uz: str = "",
-        important: bool | None = None,  # fix-6 T5: the brain's materiality flag
+        important: bool | None = None,  # fix-6 T5: True/False = the brain's
+        # materiality call; None = brain silent -> the reader
+        # (reason_flags.py::reason_is_important) falls back to bool(full_ru).
     ) -> int: ...
 
 

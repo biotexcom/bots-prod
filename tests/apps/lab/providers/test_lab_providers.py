@@ -312,3 +312,20 @@ async def test_lab_send_watchman_page_state_survives_across_sweeps(
         assert first is second  # page-once state lives across ticks
     finally:
         await container.close()
+
+
+def test_the_lab_guard_carries_a_live_self_check() -> None:
+    # fix-6 Post-work (test-coverage review): the lab's ONLY seatbelt was
+    # deletable from the production factory with zero reds — nothing asserted
+    # the wiring, only the guard's own behaviour on hand-built checks.
+    from apps.lab.providers.dialog import lab_self_report_guard
+
+    check = lab_self_report_guard()._self_check
+    assert check is not None
+    assert check.relay_by_confirm is True
+    assert check.relay_tools == frozenset()
+    assert not check.selftalk_retry_reason  # Uzbek Latin — no such check
+    assert check.alert_event == "lab_self_report_unbacked"
+    # And the manager actually mounts these hooks (the operator.py precedent).
+    src = Path("apps/lab/providers/dialog.py").read_text()
+    assert "hooks=lab_self_report_guard().hooks()" in src

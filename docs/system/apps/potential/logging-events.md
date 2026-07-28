@@ -32,6 +32,7 @@
 | `normalizer_process_killed` | INFO | `libs.llm.engine.claude_process_manager` | `tid`, `model` (`sonnet` \| `opus`), `reason` (`cancel` — the only deliberate kill left; process-per-question reaps the rest) |
 | `normalizer_cancel_kill` | INFO | `potential.middleware.normalizer_kill` | `tid` (a `fls:cancel` reaps any in-flight process AND clears the session memory) |
 | `normalizer_claude_response` | INFO | `potential.flows.text_input_cli` | `tid`, `contact_id`, `response_text`, `is_clarification` |
+| `reason_importance_judged` | INFO | `potential.flows.text_input_cli` | `tid`, `contact_id`, `important` (bool) — emitted only when the brain's FACTS carried a materiality call (fix-6 T5); silence = legacy fallback, no event |
 | `normalizer_claude_error` | ERROR | `potential.flows.text_input_cli` | `tid`, `error`, `category` (#1–#6) — EVERY category → ERROR → error topic (severity routing removed, design §2.5) |
 | `normalizer_translation_error` | ERROR | `potential.flows.text_input_cli` | `tid`, `contact_id`, `error`, `category` (#1–#6) — same all-errors-to-topic routing |
 | `normalizer_task_failed` | ERROR | `potential.flows.text_input_cli` | `tid`, `contact_id` — last-resort guard around the normalization task: busy window left, generic recoverable banner shown |

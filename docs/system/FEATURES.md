@@ -1,6 +1,6 @@
 # FEATURES — generated, do not edit
 <!-- regenerate: uv run python -m tooling.dry.features.build_feature_index -->
-<!-- generated: 63b0c02d2 -->
+<!-- generated: 353405f37 -->
 features: 84 · specs without a description: 15 ⚠️
 
 ## ad_telegram
@@ -37,7 +37,7 @@ features: 84 · specs without a description: 15 ⚠️
 | [doctor conduit (conveyor-2-core, ф4)](apps/doctor/core.md) | Technical twin of the doctor conveyor: when a girl's lab work reads «собрано», a deterministic path delivers her card + personal topic + full file set into the right doctor's Telegram group and turns the manager card blue. Source of truth: `apps/doctor/` + `apps/potential/services/doctor_dispatch.py`. | 2026-07-27 |
 | [doctor verdict (conveyor-2-verdict, ф5 + group engine ф5а + observer f7)](apps/doctor/verdict.md) | Technical twin of the verdict flow: the doctor pronounces IN WORDS in the girl's topic — the silent-observer brain classifies the batch (no kind buttons since f7), raises a confirm proposal, the ✅ press is matrix-gated per decision kind + code-verified cited author, `record_response` enforces the kind-dependent invariants (policy B), the `doctor_verdict` event carries motivation + evidence, the normalized verdict posts as an ordinary topic message (never pinned since fix-4), and the manager card closes its blue line. Source of truth: `apps/doctor/` + `apps/potential/services/track_state/compute_doctor_{1st,2nd}.py`. | 2026-07-28 |
 | [logging events (ф4 conveyor-2-core)](apps/doctor/logging-events.md) | The `module` tag for every doctor logger is `doctor` | 2026-07-27 |
-| [observer proposals (conveyor-2-messaging, f7)](apps/doctor/observer.md) | Technical twin of the silent-observer layer over BOTH group surfaces (doctor + lab): the brain stops leading dialogs and raises PROPOSALS — every raise persists a fate row in `call_bot.observer_proposals`, ✅ commits what is on screen, relays execute as pure code from the row payload, and the manager gets a per-girl inbox of doctor messages. Source of truth: `libs/flows/observer_proposals.py` + `apps/doctor/` + `apps/lab/features/dialog/` + `apps/potential/`. | 2026-07-27 |
+| [observer proposals (conveyor-2-messaging, f7)](apps/doctor/observer.md) | Technical twin of the silent-observer layer over BOTH group surfaces (doctor + lab): the brain stops leading dialogs and raises PROPOSALS — every raise persists a fate row in `call_bot.observer_proposals`, ✅ commits what is on screen, relays execute as pure code from the row payload, and the manager gets a per-girl inbox of doctor messages. Source of truth: `libs/flows/observer_proposals.py` + `apps/doctor/` + `apps/lab/features/dialog/` + `apps/potential/`. | 2026-07-28 |
 | [pre-entry doctor questions (conveyor-2-questions, f9)](apps/doctor/questions.md) | Technical twin of the manager's doctor-bound question BEFORE any lab workup: the first question births the girl's doctor case + topic (❓), the doctor answers in words, the observer raises a `pre_entry` decision proposal, the duty doctor presses ✅, and the ruling lands as a candidate event that feeds her card gates. Source of truth: `apps/potential/mcp_producer_tools.py` + `apps/doctor/adapters/doctor_link.py` + `apps/doctor/services/board_service.py` + `apps/potential/services/track_state/question_state.py`. | 2026-07-27 |
 
 ## lab
@@ -46,7 +46,7 @@ features: 84 · specs without a description: 15 ⚠️
 |---|---|---|
 | [General board (system reference)](apps/lab/general-board.md) | Living technical twin of `ai/surfaces/qa-assistant/lab/skills/lab-general-board/SKILL.md`. The lab side of the medical | 2026-07-25 |
 | [Logging Event Registry](apps/lab/logging-events.md) | > `module=lab`. Analytics keys — renaming any `event` breaks dashboards; add, never rename. | 2026-07-25 |
-| [intake (photo/PDF) — SYSTEM spec](apps/lab/intake.md) | Technical twin of `ai/surfaces/qa-assistant/lab/skills/lab-intake/SKILL.md`. The living reference for the post-arrival | 2026-07-25 |
+| [intake (photo/PDF) — SYSTEM spec](apps/lab/intake.md) | Technical twin of `ai/surfaces/qa-assistant/lab/skills/lab-intake/SKILL.md`. The living reference for the post-arrival | 2026-07-28 |
 | [the DB registry + operator whitelist (1c §4.9)](apps/lab/lab-partners.md) | Lab identity left `.env` and the `laboratory` manager role: a lab is a ROW in | 2026-07-08 |
 
 ## libs
@@ -61,10 +61,10 @@ features: 84 · specs without a description: 15 ⚠️
 | [libs/flows/topic_turns (per-topic queue + conductor)](libs/flows/topic-turns.md) | Shared many-writers engine for group brain dialogs (ф5а D2): a Redis LIST buffers every human line restart-safely; a process-local conductor debounces a burst into ONE batched runner call per topic, FIFO, with rebuild-before-send and startup recovery. Consumed by the doctor and lab dialog adapters. Source of truth: `libs/flows/topic_turns.py`. | 2026-07-24 |
 | [per-pool Claude concurrency (MED0 D1)](libs/llm/engine/pool.md) | System reference for the injected concurrency primitive that caps the Claude CLI | 2026-07-04 |
 | [role + surface (MED0 D4)](libs/llm/mcp/surface-gate.md) | System reference for the second visibility axis added to the assistant MCP | 2026-07-04 |
-| [surface = data (MED0 D2)](libs/llm/engine/surfaces.md) | System reference for the `Surface` enum + `SurfaceConfig` registry that lets a new | 2026-07-24 |
+| [surface = data (MED0 D2)](libs/llm/engine/surfaces.md) | System reference for the `Surface` enum + `SurfaceConfig` registry that lets a new | 2026-07-28 |
 | [the ONLY potential→lab seam (foundation §17)](libs/lab-link.md) | `apps/potential` may never import `apps.lab`; the producer dispatches a girl | 2026-07-25 |
-| [the one shared vision adapter (MED0 D3)](libs/llm/mcp/tools/read-file-service.md) | System reference for the single document-reading port every surface uses (manager | 2026-07-08 |
-| [vision + capture + storage (conduit-1a foundation)](libs/vision/vision-capture.md) | Technical twin of the conduit vision foundation. Source of truth: | 2026-07-09 |
+| [the one shared vision adapter (MED0 D3)](libs/llm/mcp/tools/read-file-service.md) | System reference for the single document-reading port every surface uses (manager | 2026-07-28 |
+| [vision + capture + storage (conduit-1a foundation)](libs/vision/vision-capture.md) | Technical twin of the conduit vision foundation. Source of truth: | 2026-07-28 |
 
 ## potential
 
@@ -75,7 +75,7 @@ features: 84 · specs without a description: 15 ⚠️
 | [Model per Flow, Process Lifecycle & Error Matrix](apps/potential/normalizer/potential-normalizer-lifecycle.md) | Technical reference for the CLI-normalization process lifecycle, model routing, | 2026-07-28 |
 | [Redis keys (Потенциальные)](apps/potential/redis-keys.md) | Technical reference for the Redis state the Потенциальные tab uses. Source of | 2026-06-30 |
 | [Track A (period + coke)](apps/potential/track-a.md) | Technical twin of `potential-track-a`. Source of truth: `potential/` code. | 2026-06-30 |
-| [Track B (analyses, doctor 1st, treatment, doctor 2nd)](apps/potential/track-b.md) | Technical twin of the `potential-track-b` skill. Source of truth: `potential/` | 2026-07-27 |
+| [Track B (analyses, doctor 1st, treatment, doctor 2nd)](apps/potential/track-b.md) | Technical twin of the `potential-track-b` skill. Source of truth: `potential/` | 2026-07-28 |
 | [Track C (Другое)](apps/potential/track-c.md) | Technical twin of `potential-track-c`. Source of truth: `potential/` code. | 2026-06-30 |
 | [Track D (DIF + flight)](apps/potential/track-d.md) | Technical twin of `potential-track-d`. Source of truth: `potential/` code. | 2026-06-30 |
 | [candidate_events catalog](apps/potential/events-catalog.md) | The single source for every `candidate_events.event_type` and its payload keys. | 2026-07-27 |
@@ -88,7 +88,7 @@ features: 84 · specs without a description: 15 ⚠️
 | [potential candidate list](apps/potential/list.md) | Technical twin of the `potential-list`, `potential-list-sorting`, and | 2026-07-27 |
 | [required analyses per program](apps/potential/normalizer/program-panels.md) | Knowledge for `program.md`. The normalizer reads this to know what each program requires | 2026-06-30 |
 | [terminal flows (archive, return-to-queue, flight finale)](apps/potential/terminal.md) | Technical twin of the `potential-terminal` skill. Source of truth: `potential/` | 2026-06-30 |
-| [text normalization (reason notes)](apps/potential/llm-normalization.md) | Technical twin of `potential-llm-normalization`. Source of truth: `potential/` + | 2026-07-12 |
+| [text normalization (reason notes)](apps/potential/llm-normalization.md) | Technical twin of `potential-llm-normalization`. Source of truth: `potential/` + | 2026-07-28 |
 | [the buttonless brain-conducted 🧪 surface (1c)](apps/potential/producer-dialog.md) | The manager sends a girl to a lab through a FREE-TEXT dialog with the | 2026-07-28 |
 | [the candidate main card](apps/potential/main-card.md) | Technical twin of `potential-main-card`, `potential-main-card-buttons`, and | 2026-07-27 |
 | [transfer (Передать)](apps/potential/transfer.md) | Technical twin of `potential-transfer`. Source of truth: `potential/` code. | 2026-06-30 |

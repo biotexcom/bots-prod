@@ -111,14 +111,17 @@ async def test_no_claim_allows() -> None:
     assert out == {}
 
 
-async def test_missing_final_text_allows_with_warning() -> None:
+async def test_missing_final_text_allows_but_pages_at_error() -> None:
+    # The guard's own kill-switch: without the CLI field EVERY belt on the
+    # surface is dark, so this must reach the error topic (ERROR, not a
+    # WARNING nobody sees — fix-6 Post-work, silent-failure review).
     guard = make_guard()
     with structlog.testing.capture_logs() as logs:
         out = await guard.on_stop(stop_input(None), None, _CTX)
     assert out == {}
-    warnings = [e for e in logs if e["event"] == "claim_guard_no_final_text"]
-    assert len(warnings) == 1
-    assert warnings[0]["log_level"] == "warning"
+    pages = [e for e in logs if e["event"] == "claim_guard_no_final_text"]
+    assert len(pages) == 1
+    assert pages[0]["log_level"] == "error"
 
 
 async def test_sessions_are_isolated() -> None:
@@ -257,9 +260,7 @@ async def test_excuse_repeat_pages_and_passes() -> None:
             _CTX,
         )
     assert out == {}
-    assert any(
-        e["event"] == "test_excuse" and e["log_level"] == "error" for e in logs
-    )
+    assert any(e["event"] == "test_excuse" and e["log_level"] == "error" for e in logs)
 
 
 async def test_honest_reply_with_zero_calls_passes() -> None:

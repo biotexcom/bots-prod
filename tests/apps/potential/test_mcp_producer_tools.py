@@ -1035,6 +1035,21 @@ async def test_reschedule_refuses_a_reasonless_call(
     mocks.events.append.assert_not_awaited()
 
 
+async def test_reschedule_refuses_a_one_language_reason(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # fix-6 Post-work (test-coverage review): `all(...)` over BOTH languages —
+    # an `any` regression passed every existing test because the only refusal
+    # fixture had both fields blank. The reason is a PAIR or it is missing.
+    mocks.fetcher.fetch_card.return_value = _active_card()
+    out = await tools["reschedule_send"].run(
+        {"new_date": "2026-07-15", "full_ru": "перенос", "full_uz": ""},
+        _ctx(container),
+    )
+    assert "reason_required" in out["content"][0]["text"]
+    mocks.dispatcher.cancel_send.assert_not_awaited()
+
+
 async def test_reschedule_refuses_when_not_active(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:

@@ -161,11 +161,12 @@ def doctor_claim_guard() -> ClaimGuard:
                 " Rewrite it without the aside, in Russian."
             ),
             synthesis_retry_reason=(
-                "You reported that your reply draws on {ids} — several messages"
-                " — yet you anchored it to one of them. A reply built from"
-                " several goes out PLAIN, with no anchor, so nobody reads it as"
-                " being about that one line. Drop the anchor, or correct your"
-                " [[SELF:]] report if it really rests on a single message."
+                "You anchored this reply with [[REPLY:]], yet your [[SELF:]]"
+                " report says it rests on {ids} — not on that one line alone."
+                " An anchored reply is ABOUT one message, and rests_on names"
+                " exactly it; anything else goes out PLAIN, with no anchor."
+                " Drop the anchor, or correct your [[SELF:]] report if the"
+                " answer really rests on that single message."
             ),
             alert_event="doctor_self_report_unbacked",
         ),

@@ -127,13 +127,15 @@ class DoctorDispatcher(Protocol):
         Raises `DoctorCaseNotFoundError` when she has no case for that duty."""
         ...
 
-    async def doctor_names(self) -> Mapping[str, str]:
+    async def doctor_names(self) -> Mapping[DoctorLinkDuty, str]:
         """fix-6 T5c: the clinic's doctors per duty, by name, straight from the
-        registry — `{duty value: primary holder's full name}`.
+        registry — `{duty: primary holder's full name}`.
 
         The manager's producer dialog speaks of doctors BY NAME instead of
         «doctor 1» / «doctor 2», and the names stay DATA: nothing is hardcoded
-        in a brain file. An unseeded duty is simply omitted.
+        in a brain file. An unseeded duty is simply omitted. Keyed by
+        `DoctorLinkDuty` (Post-work: a bare `str` let the adapter leak a
+        `verdict_override` key no consumer would ever look up).
         """
         ...
 

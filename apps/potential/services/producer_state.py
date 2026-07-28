@@ -12,23 +12,19 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import structlog
-
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from apps.potential.repositories.lab_partners_reader import LabPartnersReader
-    from libs.doctor_link import DoctorDispatcher
+    from libs.doctor_link import DoctorDispatcher, DoctorLinkDuty
 
-logger = structlog.get_logger(__name__)
-
-_DOCTOR_LINE_LABELS: tuple[tuple[str, str], ...] = (
+_DOCTOR_LINE_LABELS: tuple[tuple[DoctorLinkDuty, str], ...] = (
     ("surrogate_verdict", "surrogate"),
     ("donor_verdict", "donor"),
 )
 
 
-def compose_doctors_line(names: Mapping[str, str]) -> str:
+def compose_doctors_line(names: Mapping[DoctorLinkDuty, str]) -> str:
     """The `doctors:` STATE line — the clinic's doctors per program, by name.
 
     Empty mapping → empty string, and the caller omits the line entirely: an
@@ -65,11 +61,12 @@ class ProducerStateSource:
     async def doctors_line(self) -> str:
         """The `doctors:` line, or "" when the registry has nothing seeded.
 
-        A registry hiccup degrades to no line and a DEBUG note: a cosmetic STATE
-        line must never kill a live dialog.
+        Deliberately UNguarded (fix-6 Post-work, three reviewers concurring):
+        `doctor_names()` is a pure read of the boot-time registry snapshot —
+        no I/O, nothing transient to degrade from — so the only thing a catch
+        here could swallow is a real bug, which must propagate loudly instead
+        (`error-handling.md` §5: never bare `except Exception` for
+        degradation; the old catch also logged at DEBUG, a level prod never
+        emits).
         """
-        try:
-            return compose_doctors_line(await self._doctors.doctor_names())
-        except Exception:  # cosmetic STATE line — never fatal
-            logger.debug("producer_doctor_names_unavailable")
-            return ""
+        return compose_doctors_line(await self._doctors.doctor_names())

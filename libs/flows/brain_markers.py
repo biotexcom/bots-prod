@@ -93,8 +93,9 @@ def split_toast_line(text: str) -> tuple[str, str | None]:
 
 def split_self_line(text: str) -> tuple[str, str | None]:
     """Strip the FIRST whole `[[SELF: {json}]]` line; return (text, raw json).
-    Parsed by the Stop-time guard, never by the display path — a self-report is
-    machine-only and must never reach a human."""
+    The VALUE is read only by the Stop-time guard; the display path also calls
+    this (via `parse_reply_markers`) but only to strip the line out of what a
+    human sees — a self-report is machine-only."""
     return _split_marker_line(text, SELF_PREFIX)
 
 
@@ -148,7 +149,7 @@ class ParsedReply:
 
 def parse_reply_markers(final_text: str) -> ParsedReply:
     """Parse whole-line markers FIRST, in ANY order (F2-16 + F2-46): strip
-    TOAST/FACTS/PHOTO, THEN check the CONFIRM sentinel — a confirm followed
+    every value marker, THEN check the CONFIRM sentinel — a confirm followed
     only by other marker lines is a legal confirm (three live losses on
     2026-07-21/22 were exactly this ordering whim)."""
     body, toast = split_toast_line(final_text)

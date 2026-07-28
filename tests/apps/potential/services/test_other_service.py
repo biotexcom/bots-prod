@@ -106,6 +106,23 @@ async def test_reschedule_other(service: OtherService, writer: AsyncMock) -> Non
     }
 
 
+async def test_reschedule_other_carries_the_brains_importance_override(
+    service: OtherService, writer: AsyncMock
+) -> None:
+    # fix-6 Post-work (test-coverage review): same as the period sibling — the
+    # explicit override must reach the payload, not be re-derived from text.
+    await service.reschedule_other(
+        contact_id=42,
+        telegram_id=99,
+        previous_event_id=7,
+        new_end_date=date(2026, 5, 15),
+        full_ru="перенос",
+        full_uz="ko'chirish",
+        important=False,
+    )
+    assert writer.append.await_args.kwargs["payload"]["important"] is False
+
+
 async def test_cancel_other(service: OtherService, writer: AsyncMock) -> None:
     eid = await service.cancel_other(
         contact_id=42,

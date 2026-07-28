@@ -116,9 +116,9 @@ def test_no_sentence_is_copied_between_brain_bundles() -> None:
     for i, left in enumerate(bundles):
         for right in bundles[i + 1 :]:
             for a, a_path in by_bundle[left]:
+                if _inherited(a):
+                    continue
                 for b, b_path in by_bundle[right]:
-                    if _inherited(a):
-                        continue
                     if _near(a, b):
                         dupes.append(
                             f"«{a[:80]}…»\n    {a_path.relative_to(_REPO)}\n"
