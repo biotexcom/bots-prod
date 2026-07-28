@@ -27,9 +27,13 @@ producer · lab-operator · potential-normalizer — plus the two code carriers 
 require (the F2-33 `important` transport, the F2-37 ❓ display strip) and the knowledge-sync.
 
 ## LOCKED decisions (inherited + Plan-added — never re-litigate)
-- Rider R1: the brain texts are the plan's §TEXTS blocks — **the OWNER approves them BEFORE
-  Execute applies** (`ai/**` stays his button). Execute's FIRST action: confirm the approval is
-  on record (chat); without it, stop.
+- Rider R1: **APPROVED on record 2026-07-28** — the owner delegated the read («да я ничего не
+  буду смотреть, ты говоришь хорошо?») and the session vouched with the stated split: the
+  texts carry his recorded decisions verbatim and match shipped code; the BEHAVIOUR proof is
+  the probe runs. Standing conditions of that approval: any Execute-time wording change beyond
+  typo-fixing goes back to his chat; any probe red on a §TEXTS block is shown to him with the
+  transcript, never silently reworded. The neutral lab glyph default (🧾, T2b) stands as the
+  session's choice unless he names another.
 - PROOF DUTIES (owner 2026-07-26, design §4.5b): whole-brain contradiction sweep per edited
   brain (R2, Step 1 of every brain task) · EVERY edit proven by real probe RUNS, 2–3 per case,
   judged on BEHAVIOUR — text without a green run = NOT DONE · reuse formulations that worked
@@ -103,9 +107,8 @@ verbatim → pin-test RED→GREEN → probes 2–3 runs → brain-template self-
 
 ## NOT DONE / residual (mandatory)
 - Execute has NOT started; no brain file, test or carrier is edited yet — the plan is the only
-  artifact. The R1 owner approval of the §TEXTS blocks is PENDING (he ordered a fresh-eyes
-  re-check — done, `2ace5e94` — but has not yet said «утверждаю»; offer stands to paste the
-  §TEXTS into chat block-by-block, since he reads only chat).
+  artifact. The R1 approval IS on record (2026-07-28, delegated — see LOCKED) with its two
+  standing conditions.
 - Probe scripts 18–22 / 30–33 do not exist yet (created at Execute per the plan's specs);
   probes 30/31 carry partly transcript-judged oracles — recorded honestly in the plan.
 - Journaled selfheal observations this session: 0 (honest zero — residue findings became plan
@@ -124,9 +127,9 @@ verbatim → pin-test RED→GREEN → probes 2–3 runs → brain-template self-
   BEFORE the deep code reads so their patterns shape the carrier design from the start.
 
 ## NEXT
-Execute — invoke `dev-execute` → apply the plan T0–T7. **GATE: the owner's word approving the
-plan's §TEXTS blocks (R1) must be on record BEFORE any `ai/**` edit; without it, Execute stops
-at T0.**
+Execute — invoke `dev-execute` → apply the plan T0–T7 (12 tasks; order in SCOPE). The R1 gate
+is SATISFIED (approval on record 2026-07-28, see LOCKED — honour its two standing conditions:
+wording changes re-approve in chat; §TEXTS probe reds are shown with transcripts).
 
 ## OUT of scope
 Any code change beyond the plan's T0/T5/T5b + pin-test edits · the «досдача»/re-take MECHANICS
