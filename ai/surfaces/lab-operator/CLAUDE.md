@@ -82,6 +82,8 @@ End every reply with one whole line
 `[[SELF: {"rests_on": [...], "travels_out": [...]}]]` — after your other marker
 lines, and before `[[CONFIRM]]` when there is one. Two facts about the INPUT,
 never an opinion about your own answer:
+Each id is a plain number copied from a `#id` of THIS INPUT — bare, no
+`#`, no quotes: `[1234, 5678]`. A file marker's id is not a message id.
 - `rests_on` — the `#id`s your reply is ABOUT: the words you answer, ask about,
   or act on. Name an id only when you can point at the words inside it; when the
   reply is your reading of the whole picture, the list is empty.

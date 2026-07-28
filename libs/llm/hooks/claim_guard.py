@@ -85,22 +85,29 @@ class SelfReportCheck:
     relay_tools: frozenset[str] = frozenset()
     relay_by_confirm: bool = False
     missing_retry_reason: str
+    shape_retry_reason: str
     anchor_retry_reason: str
     relay_retry_reason: str
     alert_event: str
 
 
-def _ids(value: object) -> tuple[int, ...]:
-    """The int ids in a self-report field; anything unparseable → empty."""
+def _ids(value: object) -> tuple[tuple[int, ...], tuple[str, ...]]:
+    """Split a self-report field into (parsed ids, unparseable entries).
+
+    `123` and `"#123"` both parse — the brain writes both shapes live. Anything
+    else (a FILE id like `"f19"`, prose) is returned as REJECTED rather than
+    silently dropped: swallowing it would quietly disarm the duty it feeds.
+    """
     if not isinstance(value, list):
-        return ()
-    out: list[int] = []
+        return (), ()
+    good: list[int] = []
+    bad: list[str] = []
     for item in value:
         try:
-            out.append(int(str(item).lstrip("#")))
+            good.append(int(str(item).lstrip("#")))
         except (TypeError, ValueError):
-            continue
-    return tuple(out)
+            bad.append(str(item))
+    return tuple(good), tuple(bad)
 
 
 def _self_report_violation(
@@ -148,8 +155,16 @@ def _self_report_violation(
             "[[SELF:]] bad shape",
             None,
         )
-    rests_on = _ids(report.get("rests_on"))
-    travels_out = _ids(report.get("travels_out"))
+    rests_on, bad_rests = _ids(report.get("rests_on"))
+    travels_out, bad_travels = _ids(report.get("travels_out"))
+    if bad_rests or bad_travels:
+        entries = ", ".join(f"«{b}»" for b in (*bad_rests, *bad_travels))
+        return (
+            check.shape_retry_reason.format(entries=entries),
+            check.alert_event,
+            f"[[SELF:]] unparseable ids {entries}",
+            None,
+        )
     # A silent pass POSTS nothing, so there is no message to hang an anchor on —
     # demanding one there would be a duty the surface cannot discharge. (Caught
     # by its own unit test, not by reasoning.) The relay check below still runs:

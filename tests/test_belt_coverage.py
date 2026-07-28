@@ -8,9 +8,21 @@ changes a mandatory brain duty updates BELT_ROWS in the SAME commit.
 Tiers (design §4.1-12): tool_boundary — the tool refuses incomplete input
 (strongest, args visible) · outcome_seatbelt — the ✅ press verifies the
 DB outcome (`outcome_ok`) · claim_guard — the Stop-hook said-vs-done belt ·
-polygon_only — the code cannot SEE the failure (collapse into another
-action, misclassification — no said-vs-done contradiction exists;
-`libs/llm/hooks/claim_guard.py` docstring).
+self_report — the brain states a FACT about the INPUT up front and the duty
+follows from that fact by rule, so Stop time is a plain comparison (owner
+2026-07-28; it exists to MANUFACTURE a said-vs-done half where there was
+none) · polygon_only — the code cannot SEE the failure (misclassification,
+a judgment with no factual trigger).
+
+WHEN A NEW DUTY GETS A HOOK (the rule, owner 2026-07-28). Both must hold:
+  1. the duty turns on a FACT about the input, not on taste. «Which ids does
+     this reply answer» is a fact; «is this reason material enough» is taste,
+     and a self-report on taste is just the same judgment asked twice.
+  2. the duty DEMONSTRABLY breaks — a red probe or a case-bank entry. Do not
+     instrument what is not failing: every field costs tokens on every reply
+     and adds a second way to be wrong (act wrong AND report wrong).
+Two or three reported facts per surface is the ceiling. Past that the brain
+fills a form instead of working (brain-template: bloat lowers recall).
 
 Escalation contract on every belt: one free in-turn retry, then exactly
 ONE error-topic page — never a stream (owner «верно», 2026-07-24).
@@ -19,7 +31,15 @@ ONE error-topic page — never a stream (owner «верно», 2026-07-24).
 from dataclasses import dataclass
 from pathlib import Path
 
-_TIERS = frozenset({"tool_boundary", "outcome_seatbelt", "claim_guard", "polygon_only"})
+_TIERS = frozenset(
+    {
+        "tool_boundary",
+        "outcome_seatbelt",
+        "claim_guard",
+        "self_report",
+        "polygon_only",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -119,6 +139,28 @@ BELT_ROWS: tuple[BeltRow, ...] = (
         "",
     ),
     BeltRow(
+        # owner 2026-07-28. Was polygon_only until this phase: the anchor duty
+        # had no «said» half, so nothing could be compared. The self-report
+        # supplies one — the brain names the ids its reply is about, and one id
+        # means one anchor.
+        "anchor the reply to the message it is ABOUT (F2-12)",
+        "doctor+lab",
+        "self_report",
+        "libs/llm/hooks/claim_guard.py",
+        "rests_on",
+    ),
+    BeltRow(
+        # owner 2026-07-28. THE relay collapse (S1/S2 · C13/F2-49) — the form
+        # `claim_guard`'s own docstring calls polygon material, because folding
+        # a hand-off into another action tells no lie. The brain now names the
+        # ids whose words must leave the room, and silence contradicts that.
+        "raise the relay for words the reply itself says must leave the room",
+        "doctor+lab",
+        "self_report",
+        "libs/llm/hooks/claim_guard.py",
+        "travels_out",
+    ),
+    BeltRow(
         "deep-read a file before ANY verdict about it (F2-52)",
         "lab",
         "polygon_only",
@@ -126,6 +168,10 @@ BELT_ROWS: tuple[BeltRow, ...] = (
         "",
     ),
     BeltRow(
+        # PARTLY covered by the self_report rows above since 2026-07-28 — but
+        # only when the brain reports the fact correctly. It stays polygon_only
+        # because an UNDER-report still drops the words silently, and that
+        # residual is measured, not enforced.
         "deliver answers/asks to the manager — no silent pass (F2-49)",
         "lab",
         "polygon_only",
@@ -133,15 +179,11 @@ BELT_ROWS: tuple[BeltRow, ...] = (
         "",
     ),
     BeltRow(
+        # Same partial cover, same residual: the doctor's live run on 2026-07-28
+        # reported `travels_out: []` for a complaint that should travel, so the
+        # collapse survives an honest belt. Incidence stays the polygon's.
         "relay collapse into another action (F2-PRE1 family)",
         "doctor",
-        "polygon_only",
-        "",
-        "",
-    ),
-    BeltRow(
-        "anchor a reply when answering ONE concrete message (F2-12 smart reply)",
-        "doctor+lab",
         "polygon_only",
         "",
         "",

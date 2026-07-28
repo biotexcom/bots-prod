@@ -147,6 +147,13 @@ def doctor_claim_guard() -> ClaimGuard:
                 " produced. If you misread and nothing travels outside, correct"
                 " your [[SELF:]] report instead."
             ),
+            shape_retry_reason=(
+                "Your [[SELF:]] report carries {entries} where a MESSAGE id is"
+                " expected. Each id is a plain number from a `[HH:MM #id]` line of"
+                " THIS INPUT — bare, no `#`, no quotes: [1234, 5678]. A FILE marker"
+                " id (f19) is not a message id; a file belongs in the report only"
+                " through the message that carried it. Fix the line and finish."
+            ),
             alert_event="doctor_self_report_unbacked",
         ),
     )

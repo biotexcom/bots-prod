@@ -16,6 +16,7 @@ from libs.llm.hooks.claim_guard import ClaimGuard, SelfReportCheck
 _CHECK = SelfReportCheck(
     relay_tools=frozenset({"propose_relay"}),
     missing_retry_reason="no self line",
+    shape_retry_reason="bad ids: {entries}",
     anchor_retry_reason="you said #{mid} alone but did not anchor",
     relay_retry_reason="you said {ids} travel out but raised no relay",
     alert_event="doctor_self_report_unbacked",
@@ -151,6 +152,7 @@ async def test_the_self_line_never_reaches_a_human() -> None:
 _LAB = SelfReportCheck(
     relay_by_confirm=True,
     missing_retry_reason="no self line",
+    shape_retry_reason="bad ids: {entries}",
     anchor_retry_reason="you said #{mid} alone but did not anchor",
     relay_retry_reason="you said {ids} must leave the room but stayed silent",
     alert_event="lab_self_report_unbacked",
@@ -205,3 +207,25 @@ async def test_lab_never_demands_a_tool_call_it_does_not_have() -> None:
         "[[CONFIRM]]",
     )
     assert out == {}
+
+
+async def test_a_file_id_where_a_message_id_belongs_bounces() -> None:
+    # Observed live 2026-07-28: the lab reported `"rests_on": ["f19"]` — a FILE
+    # marker id, not a message id. Swallowing it silently would disarm the duty
+    # it feeds, so the report comes back with the exact shape instead.
+    out = await _stop(
+        _guard(), 'Nima yozay?\n[[SELF: {"rests_on": ["f19"], "travels_out": []}]]'
+    )
+    assert out["decision"] == "block"
+    assert out["reason"] == "bad ids: «f19»"
+
+
+async def test_the_two_shapes_the_brain_really_writes_both_parse() -> None:
+    # Live runs produced BOTH `9202` and `"#9202"` for the same fact — neither
+    # is an error, so neither may bounce.
+    for field in ("[712601]", '["#712601"]'):
+        out = await _stop(
+            _guard(),
+            f'Вердикт.\n[[SELF: {{"rests_on": {field}, "travels_out": []}}]]',
+        )
+        assert out["reason"] == "you said #712601 alone but did not anchor"

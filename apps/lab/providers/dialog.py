@@ -60,6 +60,13 @@ def lab_self_report_guard() -> ClaimGuard:
                 " confirm with the outgoing text instead. If you misread and the"
                 " words stay between staff, correct your [[SELF:]] report."
             ),
+            shape_retry_reason=(
+                "Your [[SELF:]] report carries {entries} where a MESSAGE id is"
+                " expected. Each id is a plain number from a `[HH:MM #id]` line of"
+                " THIS INPUT — bare, no `#`, no quotes: [1234, 5678]. A FILE marker"
+                " id (f19) is not a message id; a file belongs in the report only"
+                " through the message that carried it. Fix the line and finish."
+            ),
             alert_event="lab_self_report_unbacked",
         ),
     )
