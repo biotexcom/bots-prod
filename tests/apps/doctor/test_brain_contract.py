@@ -96,6 +96,15 @@ def test_new_tool_names_and_args_are_spelled(tool: str, arg: str) -> None:
     assert arg in text, f"the brain never names `{tool}`'s `{arg}` argument"
 
 
+def test_the_self_report_line_is_taught() -> None:
+    # owner 2026-07-28: the self-report belt. The brain must NAME the marker and
+    # both fields — the Stop-time guard parses exactly these keys, so a rename
+    # on either side silently disarms the belt.
+    text = _brain_text()
+    for token in ("[[SELF:", '"rests_on"', '"travels_out"'):
+        assert token in text, f"the brain never names `{token}`"
+
+
 def test_press_class_vocabulary_pinned() -> None:
     # f8a §4.1: the relay press-class vocabulary is the PressClass enum
     # (English values) — the brain names each byte-identically.

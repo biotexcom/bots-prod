@@ -28,7 +28,12 @@ from libs.llm.engine.normalizer_surface import (
     register_surface,
 )
 from libs.llm.engine.redis_session_store import RedisSessionStore
-from libs.llm.hooks.claim_guard import ClaimGuard, ExcuseClaim, ToolClaim
+from libs.llm.hooks.claim_guard import (
+    ClaimGuard,
+    ExcuseClaim,
+    SelfReportCheck,
+    ToolClaim,
+)
 from libs.models.enums import Surface
 
 
@@ -112,6 +117,37 @@ def doctor_claim_guard() -> ClaimGuard:
                 retry_reason=_EXCUSE_RETRY,
                 alert_event="doctor_tool_excuse_without_attempt",
             ),
+        ),
+        # owner 2026-07-28: the self-report belt. The brain states two FACTS
+        # about the INPUT on every reply; the duty follows from the fact by
+        # rule, so this is a plain comparison — no Stop-time judgment.
+        self_check=SelfReportCheck(
+            relay_tools=frozenset({"propose_relay"}),
+            missing_retry_reason=(
+                "Your reply has no [[SELF: …]] line. Every reply ends with one,"
+                " as the last marker line before [[CONFIRM]] when there is one:"
+                ' [[SELF: {"rests_on": [<the #ids from THIS INPUT whose words'
+                ' your answer is built on>], "travels_out": [<the #ids whose'
+                " content is addressed to someone outside this room>]}]]."
+                " Answer from the INPUT, not from what you have written. Use"
+                " an empty list when there are none. Add the line and finish."
+            ),
+            anchor_retry_reason=(
+                "You reported that your answer rests on #{mid} alone, and on a"
+                " single line the reply is anchored to it — but this reply"
+                " carries no [[REPLY: #{mid}]] line. Either add that anchor, or"
+                " correct your [[SELF:]] report if the answer really draws on"
+                " several messages (then it goes out plain, with no anchor)."
+            ),
+            relay_retry_reason=(
+                "You reported that the content of {ids} is addressed to someone"
+                " OUTSIDE this room, yet this turn made no propose_relay call —"
+                " so those words reach nobody. Raise the relay now with the"
+                " exact outgoing text, beside whatever else this turn"
+                " produced. If you misread and nothing travels outside, correct"
+                " your [[SELF:]] report instead."
+            ),
+            alert_event="doctor_self_report_unbacked",
         ),
     )
 

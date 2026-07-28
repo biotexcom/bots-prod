@@ -46,6 +46,16 @@ SILENT_PREFIX = "[[SILENT:"
 # earlier message; the engine validates the id against the topic's known ids and
 # sets reply_parameters. Tolerant value forms: optional '#', optional spaces.
 REPLY_PREFIX = "[[REPLY:"
+# [[SELF: {json}]] — the brain's own SELF-REPORT of the two facts its duties
+# hang on, stated BEFORE it can know anyone will check:
+#   {"rests_on": [<#ids this reply is built on>], "travels_out": [<#ids whose
+#    content is addressed outside this room>]}
+# It exists to CREATE the missing said-vs-done half. Asking a model afterwards
+# «should you have anchored?» invites a defence («I judged it unnecessary»);
+# asking it up front for a FACT, and deriving the duty from that fact by rule,
+# leaves nothing to rationalise — `libs/llm/hooks/claim_guard.py` then does a
+# plain mechanical comparison, exactly like the tool-call belt.
+SELF_PREFIX = "[[SELF:"
 
 
 def split_confirm_sentinel(text: str) -> tuple[str, bool]:
@@ -79,6 +89,13 @@ def _split_marker_line(text: str, prefix: str) -> tuple[str, str | None]:
 def split_toast_line(text: str) -> tuple[str, str | None]:
     """Strip the FIRST whole `[[TOAST: …]]` line; return (text, toast|None)."""
     return _split_marker_line(text, TOAST_PREFIX)
+
+
+def split_self_line(text: str) -> tuple[str, str | None]:
+    """Strip the FIRST whole `[[SELF: {json}]]` line; return (text, raw json).
+    Parsed by the Stop-time guard, never by the display path — a self-report is
+    machine-only and must never reach a human."""
+    return _split_marker_line(text, SELF_PREFIX)
 
 
 def split_facts_line(text: str) -> tuple[str, str | None]:
@@ -125,6 +142,7 @@ class ParsedReply:
     facts: str | None
     photo_id: str | None
     reply_to_id: int | None
+    self_report: str | None
     is_confirm: bool
 
 
@@ -137,6 +155,7 @@ def parse_reply_markers(final_text: str) -> ParsedReply:
     body, facts = split_facts_line(body)
     body, photo_id = split_photo_line(body)
     body, reply_to_id = split_reply_line(body)
+    body, self_report = split_self_line(body)
     body, is_confirm = split_confirm_sentinel(body)
     return ParsedReply(
         body=body,
@@ -144,6 +163,7 @@ def parse_reply_markers(final_text: str) -> ParsedReply:
         facts=facts,
         photo_id=photo_id,
         reply_to_id=reply_to_id,
+        self_report=self_report,
         is_confirm=is_confirm,
     )
 
@@ -185,6 +205,7 @@ __all__ = [
     "MARKER_LINE_RE",
     "PHOTO_PREFIX",
     "REPLY_PREFIX",
+    "SELF_PREFIX",
     "SILENT_PREFIX",
     "TOAST_PREFIX",
     "TOAST_SUFFIX",
@@ -195,6 +216,7 @@ __all__ = [
     "split_facts_line",
     "split_photo_line",
     "split_reply_line",
+    "split_self_line",
     "split_silent_line",
     "split_toast_line",
 ]

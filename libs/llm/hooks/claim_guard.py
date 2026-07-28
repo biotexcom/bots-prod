@@ -17,9 +17,15 @@ guard wires that check INTO the turn via SDK hooks:
 
 The guard is surface-agnostic: each surface's provider supplies its own
 `ToolClaim` map and passes `guard.hooks()` to its `ClaudeProcessManager`.
-It can NOT catch the rarer collapse form (the brain calls a DIFFERENT tool
-and folds the relay into it) — there is no said-vs-done contradiction there;
-that form stays polygon material.
+The SELF-REPORT check (owner 2026-07-28) extends the same idea to duties that
+had NO said half at all — the reply anchor and the relay COLLAPSE form. The
+brain states two facts up front on every reply, in a `[[SELF: {…}]]` line:
+which INPUT ids its answer is built on, and which ids carry content addressed
+outside the room. Both are facts about the INPUT, not opinions about its own
+work — asking a model afterwards «should you have anchored?» invites a defence
+(«I judged it unnecessary»), while a fact stated before anyone could check
+leaves nothing to rationalise. The duty then follows from the fact by RULE, so
+this guard only compares — no judgment at Stop time.
 """
 
 from __future__ import annotations
@@ -61,6 +67,96 @@ class ExcuseClaim:
     substrings: tuple[str, ...]
     retry_reason: str
     alert_event: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SelfReportCheck:
+    """The brain's own `[[SELF: …]]` facts vs what its reply actually did.
+
+    `relay_tools` are the calls that DISCHARGE a `travels_out` id (the surface's
+    relay/deliver tools). Each retry reason quotes the brain's OWN report back
+    at it — never a leading question.
+    """
+
+    relay_tools: frozenset[str]
+    missing_retry_reason: str
+    anchor_retry_reason: str
+    relay_retry_reason: str
+    alert_event: str
+
+
+def _ids(value: object) -> tuple[int, ...]:
+    """The int ids in a self-report field; anything unparseable → empty."""
+    if not isinstance(value, list):
+        return ()
+    out: list[int] = []
+    for item in value:
+        try:
+            out.append(int(str(item).lstrip("#")))
+        except (TypeError, ValueError):
+            continue
+    return tuple(out)
+
+
+def _self_report_violation(
+    check: SelfReportCheck | None, text: str, calls: set[str]
+) -> _Violation | None:
+    """Compare the brain's stated facts with what the reply did.
+
+    Three shapes, all mechanical: the report is MISSING · it names exactly one
+    id its answer rests on yet carries no `[[REPLY:]]` anchor · it names ids
+    travelling outside the room yet the turn called no relay tool (the collapse
+    form the tool-call belt cannot see).
+    """
+    if check is None:
+        return None
+    import json
+
+    from libs.flows.brain_markers import REPLY_PREFIX, split_self_line
+
+    _, raw = split_self_line(text)
+    if raw is None:
+        return (
+            check.missing_retry_reason,
+            check.alert_event,
+            "[[SELF:]] missing",
+            None,
+        )
+    try:
+        report = json.loads(raw)
+    except ValueError:
+        return (
+            check.missing_retry_reason,
+            check.alert_event,
+            "[[SELF:]] bad json",
+            None,
+        )
+    if not isinstance(report, dict):
+        return (
+            check.missing_retry_reason,
+            check.alert_event,
+            "[[SELF:]] bad shape",
+            None,
+        )
+    rests_on = _ids(report.get("rests_on"))
+    travels_out = _ids(report.get("travels_out"))
+    if len(rests_on) == 1 and REPLY_PREFIX not in text:
+        return (
+            check.anchor_retry_reason.format(mid=rests_on[0]),
+            check.alert_event,
+            f"rests_on=#{rests_on[0]} without an anchor",
+            None,
+        )
+    if travels_out and not _satisfied(check.relay_tools, calls):
+        return (
+            check.relay_retry_reason.format(
+                ids=", ".join(f"#{i}" for i in travels_out)
+            ),
+            check.alert_event,
+            f"travels_out={travels_out} without a relay call",
+            tuple(sorted(check.relay_tools)),
+        )
+    return None
 
 
 def _satisfied(required: frozenset[str], called: set[str]) -> bool:
@@ -119,7 +215,7 @@ def _invented_excuse(
 class ClaimGuard:
     """Builds the SDK hook pair enforcing claim ↔ tool-call consistency."""
 
-    __slots__ = ("_called", "_claims", "_excuses", "_surface")
+    __slots__ = ("_called", "_claims", "_excuses", "_self_check", "_surface")
 
     def __init__(
         self,
@@ -127,10 +223,14 @@ class ClaimGuard:
         *,
         surface: str,
         excuse_claims: Sequence[ExcuseClaim] = (),
+        self_check: SelfReportCheck | None = None,
     ) -> None:
         self._claims = tuple(claims)
         self._excuses = tuple(excuse_claims)
         self._surface = surface
+        # owner 2026-07-28: None = the surface has no self-report duty (its
+        # replies carry no room ids), so nothing is demanded of it.
+        self._self_check = self_check
         self._called: dict[str, set[str]] = {}
 
     def hooks(self) -> dict[HookEvent, list[HookMatcher]]:
@@ -179,8 +279,10 @@ class ClaimGuard:
             self._called.pop(session, None)
             return {}
         calls = self._called.get(session, set())
-        match = _violated_claim(self._claims, text, calls) or _invented_excuse(
-            self._excuses, text, calls
+        match = (
+            _violated_claim(self._claims, text, calls)
+            or _invented_excuse(self._excuses, text, calls)
+            or _self_report_violation(self._self_check, text, calls)
         )
         if match is None:
             self._called.pop(session, None)

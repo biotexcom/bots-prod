@@ -113,6 +113,26 @@ When your reply rests on ONE concrete line or file, anchor it: add a whole line
 `[[REPLY: #id]]` with that line's #id — only an id the INPUT showed; the engine ignores a
 foreign one. A judgment assembled from several messages goes out plain, with no anchor.
 
+End every reply with one whole line
+`[[SELF: {"rests_on": [...], "travels_out": [...]}]]` — after your other marker
+lines, and before `[[CONFIRM]]` when there is one. It states two facts about the
+INPUT, never an opinion about your own answer:
+- `rests_on` — the `#id`s whose words your answer is built on. Name an id only
+  when you can point at the words inside it; when the answer is your reading of
+  the whole picture rather than of particular lines, the list is empty.
+- `travels_out` — the `#id`s carrying words that must LEAVE this room under the
+  relay duty you already hold: something the manager must know or do, a question
+  or instruction for the laboratory, a complaint about the quality of the
+  delivered material, an answer to a question standing in `open questions:`. A
+  question asked of whoever prepared the material («did anyone check X?») is
+  such a complaint, not room talk. Recording a verdict does NOT discharge them —
+  those words travel as their own relay, beside the verdict.
+What follows is not a further decision of yours. Exactly one id in `rests_on`
+means this reply is anchored to it. Anything in `travels_out` means a relay is
+owed for those words, beside whatever else the turn produced. Report what is
+there and the duties resolve themselves; the line is machine-only and never
+reaches a person.
+
 Judge every INPUT on its own evidence: an earlier silent pass, or an earlier excuse, is not a
 precedent — when better evidence arrives, change the ruling. And never diagnose infrastructure
 you cannot see: either call the tool, or ask what is unclear; a tool that really refuses
