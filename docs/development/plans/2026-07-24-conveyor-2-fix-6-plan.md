@@ -122,14 +122,20 @@ Design §4.5b per-phase case-bank duties named for earlier phases (CONFIRM-order
 6. **Seed 8 policy fork** → resolved by code invariant (map S8); owner can veto by word.
 7. **`donor_answer` residue in code** → REVERSED by the owner 2026-07-28: my «persisted rows» argument was refuted — prod has ZERO conveyor tables (the F2-23 prod read), the only `donor_answer` rows are disposable DEV data, and «мы строим всё с самого начала и до конца». The residue is DELETED in this phase: new task T5b.
 8. **F2-36 reason belt** → BUILT, owner 2026-07-28 («добавь»): `reschedule_send` refuses an empty/missing reason at the tool boundary (the `composed_summary_required` refusal shape — one free in-turn retry), + the R3 belt-map row. Lands in T5 Step 4b; the CLI flows get an honest «no belt (no tool boundary — the brain's ❓ gate + the reason-quality bar enforce)» map row.
+9. **Lab privacy (owner 2026-07-28)** → the program is stripped from every lab-facing surface (T2b — three leak sites pinned by evidence); the panel stays (need-to-know); the wider service-info audit lists every other girl-field for the owner's word, stripped only on it.
+10. **Brain language + example policy (owner 2026-07-28)** → all brain PROSE is English (T3b; exemptions are data, not prose: the glossary output-vocabulary table, the uzbek-latin transliteration pairs); examples policy — phrase-templates deleted, structure-teachers kept (the F2-15/F2-20 evidence, flagged for his veto); the pure-English drift-lock extends to the normalizer bundle + common rules so the order is hook-enforced.
+11. **Doctor names** → injected as registry DATA via the `libs/doctor_link` port into a `doctors:` STATE line (T5c); brain files still hardcode nothing (clarify 3 stands).
 
 ## Task graph
 
 - T0 probe-harness re-pin `[P with nothing — first]`
 - T1 doctor-operator bundle (texts + pin-test shrink + probes) — after T0
 - T2 lab-operator bundle (texts + probes) — after T0; independent of T1 `[P with T1]`
+- T2b lab privacy: the program never reaches the lab (owner 2026-07-28) — after T2 (shared file)
 - T3 potential-normalizer bundle (texts + pin-test extension + probes) — after T0 `[P with T1/T2]`
-- T4 shared `ai/common/rules` (dialog-output + messaging) — after T1–T3 drafts exist (the sweep must see the final per-brain texts)
+- T5c doctor names into the producer STATE (owner 2026-07-28) — after T3 (shared `8-producer.md`)
+- T3b English + principles sweep, bundle + common (owner 2026-07-28) — after T3 + T5c (same files)
+- T4 shared `ai/common/rules` (dialog-output + messaging) — after T1–T3b (the sweep must see the final per-brain texts)
 - T5 code carriers (`important` + ❓ strip + the F2-36 reason belt + pin updates) — TDD; independent of T4 `[P with T4]`
 - T5b `donor_answer` residue deletion (owner 2026-07-28) — after T1 (shared test file), `[P with T4/T5]`
 - T6 whole-estate green: full suite + full probe sweep re-run — after T1–T5b
@@ -386,6 +392,57 @@ Bot:      Ertaga laboratoriya soat 14:00 gacha ishlaydi.
 
 ---
 
+### Task T2b — lab privacy: the girl's PROGRAM never reaches the lab (owner 2026-07-28)
+
+Owner: «лаборатория должна знать только что за анализы; программа и служебная информация про
+девушку туда попадать не должна». Evidence — three live leak sites, read this session:
+the lab dialog PLACE line (`apps/lab/features/dialog/runner.py:360` — `f"{passport_name} ·
+{send.program}"`), the intake context prompt (`apps/lab/services/lab_intake_service.py:1619` —
+`- program: {snapshot.program.value}`), and the program glyphs on lab surfaces
+(`apps/lab/features/board/render.py:93` — `PROGRAM_EMOJI[program]` on card headers;
+`apps/lab/services/board_service.py:235` — `PROGRAM_TOPIC_ICON[send.program]` on topic icons).
+The PANEL (which analyses) is legitimate need-to-know and STAYS; the program only keeps
+deriving the panel INTERNALLY (`panels.py` — code-side, never displayed). Runs AFTER T2
+(shares `ai/surfaces/lab-operator/CLAUDE.md`).
+
+**Files:** Modify the three code sites above + `apps/lab/features/board/intake_render.py`
+(header composer — verify by grep which of the two render layers holds the emoji call) ·
+Modify `ai/surfaces/lab-operator/CLAUDE.md` (the STATE description line «her program and its
+required panel» → «her required panel»; + §TEXTS-T2b below) · Tests: the lab render/prompt
+unit tests updated + NEW guard `tests/apps/lab/test_lab_surfaces_carry_no_program.py` ·
+probes: the T2 lab set re-run once.
+
+- [ ] Step 1 — AUDIT (the owner's wider «служебная информация»): enumerate EVERY girl-field
+  each lab-facing surface carries (prompt PLACE/STATE, card captions, topic titles, relays):
+  program · owning manager · passport name · dates · anything else — one ledger list; STRIP
+  the program now (the explicit order); the REST is reported to the owner with a
+  keep/strip recommendation each, stripped only on his word.
+- [ ] Step 2 — RED: the new guard test builds the lab first-turn prompt head + a card caption
+  on a full fixture girl and asserts no `surrogate`/`donor`/`surrogate_donor` token and no
+  program emoji — FAIL today.
+- [ ] Step 3 — strip: PLACE = the girl's name alone; the `- program:` prompt line deleted;
+  card header emoji + topic icon → ONE neutral lab constant (proposal: 🧾 for the card header,
+  the group's default topic icon for topics — the owner may name another glyph at approval);
+  doctor-side surfaces are UNTOUCHED (his groups legitimately see the program). Run the guard
+  → PASS; update the render fixtures.
+- [ ] Step 4 — apply §TEXTS-T2b; re-run the T2 lab probes once (2 runs) — oracles unchanged.
+- [ ] Step 5 — full suite + commit `fix-6 T2b: the lab never learns the program (owner
+  2026-07-28)`.
+
+**§TEXTS-T2b (verbatim — appended to the lab CLAUDE.md «Output discipline»):**
+```
+Her panel is your whole knowledge of her case. You never name her program — not in replies,
+not in relays, not when staff ask: the analyses list IS the answer. Anything that reaches you
+beyond the panel is routing data for the machine — it never travels into anything a human
+reads.
+```
+
+**DoD:** guard test green; grep of composed lab surfaces shows no program token; audit list in
+the Execute ledger; suite + probes green. **Risk:** a missed render site → the guard test +
+the audit grep are the net; rollback = revert.
+
+---
+
 ### Task T3 — potential-normalizer bundle: reason-always + important, per-performer questions, transition gates, history accuracy, grounding
 
 **Files:** Modify `ai/surfaces/potential-normalizer/CLAUDE.md` · `.claude/rules/1-formatting.md` (no change expected — sweep only) · `.claude/rules/5-reason-quality.md` · `.claude/rules/7-treatment.md` · `.claude/rules/8-producer.md` · Modify `tests/apps/potential/providers/test_normalizer_brain.py` (extend pins).
@@ -423,9 +480,9 @@ Bot:      Ertaga laboratoriya soat 14:00 gacha ishlaydi.
 - **Accuracy.** A fact you cite from HISTORY is tied to ITS OWN event. An event with no recorded
   reason has none — never substitute the nearest other one.
 - **Relevance.** Bring an old reason up when it connects to or contradicts the new situation, and
-  notice strangeness the way a person would: a grave reason last week and «всё хорошо» today is a
-  contradiction worth one gentle question. The instinct «это ещё продолжается, или другая причина?»
-  is right — only the attribution must be exact.
+  notice strangeness the way a person would: a grave reason last week and an "all is fine" today
+  is a contradiction worth one gentle question — ask, in the dialog's language, whether the old
+  trouble still stands or this is something new. Only the attribution must be exact.
 - **Voice.** Say it as a live colleague would — no clerk-speak, no canned template phrases.
 
 ## 3b. Importance — your judgment, one flag
@@ -461,20 +518,21 @@ and add a new subsection directly after «A question for the DOCTOR…»:
 ```
 ## A question for the LAB that needs an answer
 `deliver_to_topic` posts a message and forgets it. When the manager's message is a QUESTION the
-card should track until the lab answers — «когда будут готовы анализы?», «можно ли пересдать у
-вас …?» — use `ask_lab` instead: `text_ru` (the card mirror), `text_uz` (what the lab reads).
-The card shows the open question until the lab's reply arrives and closes it. A question not
-about the open girl goes out with `general: true` + the `lab_id` — it lands in the lab's general
-topic and touches no card. One open lab question per girl: a second lab ask is answered «вопрос
-уже задан», but an open lab question never blocks a doctor ask, nor the other way around.
+card should track until the lab answers — when the results will be ready, whether a re-take can
+be done there — use `ask_lab` instead: `text_ru` (the card mirror), `text_uz` (what the lab
+reads). The card shows the open question until the lab's reply arrives and closes it. A question
+not about the open girl goes out with `general: true` + the `lab_id` — it lands in the lab's
+general topic and touches no card. One open lab question per girl: a second lab ask is answered
+with the already-asked notice, in the dialog's language; an open lab question never blocks a
+doctor ask, nor the other way around.
 ```
 6. `8-producer.md` «A pre-entry question to the doctor» — replace the sentence «Refuse a blocked ask EARLY, … One question per girl at a time: while one is open, the answer is «вопрос уже задан», not a second ask.» with:
 ```
 Refuse a blocked ask EARLY, in words, from the `age/program blocks:` line — donor over 31, over
 40, a program the doctor already closed pre-entry. One open question per PERFORMER: the first
-doctor, the donor doctor and the laboratory each hold at most one at a time — a second ask to the
-SAME performer is answered «вопрос уже задан»; an ask to a different performer is never blocked
-by it.
+doctor, the donor doctor and the laboratory each hold at most one at a time — a second ask to
+the SAME performer is answered with the already-asked notice, in the dialog's language; an ask
+to a different performer is never blocked by it.
 ```
 and append to the same section:
 ```
@@ -486,16 +544,16 @@ travels with the question.
 7. `8-producer.md` — insert a new subsection after «Age & program blocks»:
 ```
 ## A program transition — the manager's word, your gates
-«Хочет донором» / «хочет сурмамой» / «хочет и то и то» starts a transition. The recorded doors
+A wish to switch — to donor, to surrogate, or to both — starts a transition. The recorded doors
 gate it first — a refusal of the target program in HISTORY, or the `age/program blocks:` line —
 and you refuse early, in words, as the blocks section teaches. Both doors open and she did not
-say which → ONE clarify: ещё и донором (объединить), или полный переход? One door → confirm the
-switch plainly (`set_switch_program`, her reason attached). After a confirmed switch the manager
-usually asks the NEW program's doctor «можно/нельзя» — that is `ask_doctor`, and the code carries
-her whole package with it; you never chain the ask yourself — the manager decides each step. The
-girl's name in ANY outgoing message comes ONLY from the card: a manager's typo is silently
-normalized to the card name — no comments, no questions; a genuine doubt that he means a
-DIFFERENT person is an identity question, not a spelling fix.
+say which → ONE clarify, in the dialog's language: combine both programs, or a full switch? One
+door → confirm the switch plainly (`set_switch_program`, her reason attached). After a confirmed
+switch the manager usually asks the NEW program's doctor whether she can enter — that is
+`ask_doctor`, and the code carries her whole package with it; you never chain the ask yourself —
+the manager decides each step. The girl's name in ANY outgoing message comes ONLY from the card:
+a manager's typo is silently normalized to the card name — no comments, no questions; a genuine
+doubt that he means a DIFFERENT person is an identity question, not a spelling fix.
 ```
 8. `8-producer.md` «An active send» — append to the «что там у неё?» bullet:
 ```
@@ -505,6 +563,45 @@ DIFFERENT person is an identity question, not a spelling fix.
 ```
 
 **DoD:** pin test green with the new needles; probes green (2–3 runs; importance VALUES recorded for the owner); suite green. **Risk:** probe 30/31 oracles are partly transcript-judged — recorded honestly in artifacts, the polygon owns the statistical pass; rollback = revert.
+
+---
+
+### Task T3b — English + principles sweep across the normalizer bundle and common rules (owner 2026-07-28)
+
+Owner: «в мозгах не будет русского текста; мозги состоят из принципов, как надо действовать, а
+не тупых примеров». Inventory (grep `[Ѐ-ӿ]`, this session): Cyrillic PROSE lives in
+`8-producer.md` (19 lines) · `9-responsibility-map.md` (5) · `1-formatting.md` (2) ·
+`ai/common/rules/dialog-output.md` (5). TWO deliberate exemptions, each data-not-prose:
+`2-glossary.md` (the locked RU/UZ OUTPUT vocabulary table — brain-template Hard rule 1: DNT
+terms pass verbatim from the locked table) and `ai/common/rules/uzbek-latin.md` (Cyrillic INPUT
+is the transliteration subject itself). The doctor + lab bundles are already pure
+(drift-locked); `3-examples.md`/`4-actions.md`/`5-reason-quality.md`/`6-pipeline`/`7-treatment`/
+CLAUDE.md carry zero Cyrillic today. Runs AFTER T3 and T5c (same files).
+
+- [ ] Step 1 — rewrite the 31 Cyrillic prose lines to English: UI notices become descriptions
+  («answer with the already-asked notice, in the dialog's language»); manager-input samples are
+  described in English (the doctor-bundle precedent: «All examples are shown in English; your
+  actual replies follow OUTPUT-LANGUAGE»); verbatim OUTPUT vocabulary stays only in the exempt
+  glossary table.
+- [ ] Step 2 — the PRINCIPLES sweep (the owner's second half): every `<example>`/worked sample
+  in the bundle + the two common files is judged against ONE bar — does it teach STRUCTURE
+  (marker order, list-vs-prose transformation, decision flow), or does it dictate a PHRASE the
+  brain would parrot? Phrase-templates are DELETED (the F2-31/F2-59 doctrine: principles, no
+  canned wordings); structure-teachers stay, in English. Honest flag for the owner: the
+  campaign proved TWICE that structural worked examples anchor behaviour harder than prose
+  (F2-15/F2-20) — deleting those too would knowingly regress the exact failures this phase
+  repairs, so they stay unless he says otherwise.
+- [ ] Step 3 — extend the drift-lock (`tests/apps/doctor/test_brain_contract.py::
+  test_operator_brains_are_pure_english`): the bundle loop gains `potential-normalizer` with a
+  per-file exemption `frozenset({"2-glossary.md"})`, plus a second sweep over
+  `ai/common/rules/*.md` with exemption `frozenset({"uzbek-latin.md"})`. RED first (31 lines
+  today), GREEN after Step 1. From then on the owner's order is hook-enforced, not remembered.
+- [ ] Step 4 — re-run the T3 probe set (2 runs) — behaviour oracles unchanged; full suite;
+  commit `fix-6 T3b: brains speak English and teach principles (owner 2026-07-28)`.
+
+**DoD:** extended drift-lock green; zero Cyrillic outside the two exempt data files; every
+surviving example is a structure-teacher; suite + probes green. **Risk:** rewriting the
+producer's RU snippets could shift behaviour → the probe re-run + T6 sweep are the net.
 
 ---
 
@@ -598,6 +695,48 @@ the vocabulary member fix-5 left behind is DEAD code, not a legacy reader. Runs 
 
 ---
 
+### Task T5c — doctor names from the registry into the producer's STATE (owner 2026-07-28)
+
+Owner: «может добавить менеджеру в потенциальных, чтобы с базы имена врачей подставлялись?» —
+yes: the names stay DATA (clarify 3 unchanged — nothing hardcoded in brain files); the code
+injects them. The only legal potential→doctor crossing is the `libs/doctor_link` port
+(architecture boundary, drift-locked by `tests/libs/doctor_link/test_port_boundary.py`).
+Runs BEFORE T3b (T3b sweeps the same `8-producer.md` afterwards).
+
+**Files:** Modify `libs/doctor_link/__init__.py` (the `DoctorDispatcher` Protocol gains
+`async def doctor_names(self) -> Mapping[str, str]` — duty value → the primary doctor's
+`full_name`) · `apps/doctor/adapters/doctor_link.py` (implement from
+`DoctorRegistry.primary_for` for both duties; a missing/unseeded duty is simply omitted) ·
+`apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py`
+(`_first_turn_prompt` gains one STATE line — `doctors: surrogate — {name} · donor — {name}` —
+omitted entirely when the mapping is empty; resolve the port beside the existing deps, respect
+the handler dep cap) · `ai/surfaces/potential-normalizer/.claude/rules/8-producer.md`
+(§TEXTS-T5c) · Tests: port-boundary drift-lock update · adapter unit (seeded/unseeded) ·
+prompt unit (line present/absent) · the producer pin test gains the `doctors:` needle.
+
+- [ ] Step 1 — RED: prompt unit test asserts the `doctors:` line on a seeded registry fixture
+  → FAIL (no such line).
+- [ ] Step 2 — port + adapter + prompt line; degrade: empty mapping → no line, DEBUG log only
+  (an unseeded dev stand must not crash a dialog). Run → PASS; port-boundary lock updated in
+  the same commit.
+- [ ] Step 3 — apply §TEXTS-T5c; extend the producer pin test with `doctors:`; RED→GREEN.
+- [ ] Step 4 — probes: re-run probe_32/33 (2 runs) — the transcripts now carry real names when
+  the stand registry is seeded (artifact note for the owner).
+- [ ] Step 5 — full suite + `build_symbols` + commit `fix-6 T5c: the producer knows the
+  doctors' names — registry data, never brain text (owner 2026-07-28)`.
+
+**§TEXTS-T5c (verbatim — appended to `8-producer.md` «A question for the DOCTOR…»):**
+```
+STATE may carry a `doctors:` line — the clinic's doctors per program, by name, straight from
+the registry. Speak of them by these names, in the manager's language; never a numbered
+label. Without the line, say the program's doctor in the manager's own words.
+```
+
+**DoD:** pin + boundary locks green; the line renders on seeded stands and vanishes on
+unseeded; suite green. **Risk:** none beyond an extra STATE token; rollback = revert.
+
+---
+
 ### Task T6 — whole-estate green: suite, lint, full probe sweep
 
 **Files:** none (verification only; fixes ride micro-commits if red).
@@ -657,6 +796,9 @@ the vocabulary member fix-5 left behind is DEAD code, not a legacy reader. Runs 
 | knowledge-sync gate | T7 |
 | F2-36 reason belt (owner «добавь», 2026-07-28) | T5 Step 4b + the two R3 belt-map rows |
 | `donor_answer` residue deletion (owner clean-slate ruling, 2026-07-28) | T5b |
+| lab never learns the program / service-info audit (owner 2026-07-28) | T2b (3 leak sites pinned + audit ledger) |
+| brains: English prose, principles not phrase-templates (owner 2026-07-28) | T3b (31 Cyrillic lines + example policy + extended drift-lock) |
+| doctor names from the registry into producer STATE (owner 2026-07-28) | T5c (port + adapter + STATE line + §TEXTS-T5c) |
 | no code beyond what texts + the owner's 2026-07-28 words require | T0 (harness, gitignored) + T5/T5b + pin-test edits inside T1–T3 — each grounded above |
 
 No orphan requirement; no orphan task (T6 serves the proof duty; T4 serves C10/C15/C24 shared halves).
@@ -665,7 +807,7 @@ No orphan requirement; no orphan task (T6 serves the proof duty; T4 serves C10/C
 
 - [x] CONSISTENCY: PASS — every design-§4.5b decision maps to a task (spec-coverage map); terminology matches the design + code (kind/tool/marker names copied from schemas and engine constants, cited file:line at each use).
 - [x] COMPLETENESS: PASS — the Case→brain→probe MAP dispositions EVERY bank entry (S1–S11, C1–C30) + every per-phase case-bank duty; superseded/polygon/already-fixed rows carry their citation; Clarify log ends with nothing open.
-- [x] GRANULARITY: PASS — 9 tasks, each independently testable and rejectable (per-brain bundles, shared rules, carriers, residue deletion, sweep, sync); no placeholder text (grep for TBD/TODO/etc. clean; every §TEXTS block is full verbatim wording).
+- [x] GRANULARITY: PASS — 12 tasks, each independently testable and rejectable (per-brain bundles, privacy strip, language sweep, shared rules, carriers, names port, residue deletion, sweep, sync); no placeholder text (grep for TBD/TODO/etc. clean; every §TEXTS block is full verbatim wording).
 - [x] DEPENDENCY: PASS — T0 first; T1–T3 `[P]`-independent after T0 (different files, different probe sets); T4 after the per-brain drafts (its sweep reads them); T5 `[P]` with T4 (no shared file); T5b after T1 (both edit `test_brain_contract.py`), `[P]` with T4/T5; T6 after all; T7 last. No migration, so no two-deploy split owed.
 - [x] TESTABILITY: PASS — every task names its exact tests/probes, run commands (`.venv/bin/pytest …`, `ENV=test uv run python …`) and expected outcomes; brain edits are graded by drift-locks + behavioural probe oracles (2–3 runs).
 - [x] SAFETY: PASS — every task is a plain git revert (brain files & additive JSONB key); the R1 owner gate stands BETWEEN this plan and Execute (irreversible-ish `ai/**` edits flagged for the human checkpoint by design).
@@ -680,6 +822,7 @@ No orphan requirement; no orphan task (T6 serves the proof duty; T4 serves C10/C
 - [x] BLAST-GREP: PASS — no DI/container change (no provider touched; no `container.get` added); no migration (additive JSONB key only — fresh-DB count untouched); ratchets respected (no new noqa; `important` params stay under arg caps: `extend_action_payload` goes 4→5 kw-only args, below PLR0913=8); boundary guards enumerated per task (brain-contract needles table in §Norms; lab/normalizer pin tests extended IN the same tasks; `test_brain_dialog` marker pin + fragment-content needles run in T4 Step 3; ast-grep `use-extend-action-payload` re-run in T5 Step 5; `4-actions.md` untouched so `test_advisor_wiring_drift` unaffected).
 - [x] REUSE-CATALOG: PASS — ledger in §Reuse-catalog: all 7 card shards read + registry + targeted symbols-shard greps (hits confirmed for `extend_action_payload`/`reason_is_important`/`parse_reply_markers`); nearest components named with the reuse decision each; no new component invented.
 - [x] AMENDMENT RE-CHECK (2026-07-28, second pass — owner-ordered fresh-eyes read + three owner words): fresh-eyes findings fixed (the «Собдать» typo; C20's accordion-voice attribution moved to T3; the broken line inside §TEXTS-T3 item 4 rejoined); owner words folded in as T5 Step 4b (reason belt, refusal shape cited `apps/lab/mcp_tools.py:309-317`), T5b (`donor_answer` deletion — five code sites + four test files enumerated with line pins read this session), and the names decision recorded closed (clarify 3). Task count, graph, coverage map, needle note and DEPENDENCY updated together — cross-refs re-checked after the insertion.
+- [x] AMENDMENT RE-CHECK 2 (2026-07-28, third owner message): (1) my §TEXTS-T3 blocks purged of Russian (5 blocks rewritten English — the approval artifact itself now obeys the order); (2) T2b lab-privacy task added on three live-proven leak sites (`runner.py:360`, `lab_intake_service.py:1619`, `render.py:93`+`board_service.py:235` — grep-read this session) with the wider service-info audit step; (3) T3b English+principles sweep added on the exact Cyrillic inventory (31 prose lines in 4 files; 2 data exemptions) + the drift-lock extension so the order is enforced, not remembered; (4) T5c names-from-registry task added through the one legal `doctor_link` crossing (port-boundary drift-lock named). Graph (12 tasks), coverage (+3 rows), clarify log (9–11) updated together.
 
 
 
