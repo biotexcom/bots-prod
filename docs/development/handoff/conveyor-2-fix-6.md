@@ -10,11 +10,13 @@ T0–T7 with the R1 verbatim §TEXTS blocks, the case→brain→probe MAP, the r
 ## Checklist
 - [x] Design · commit `4890f272` — the shared conveyor-2-fix design; §4.5b (this phase)
   added by owner order 2026-07-26 in the same doc.
-- [x] Plan · commits `01043ba8` + `2ace5e94` (amendment: owner-ordered fresh-eyes re-check —
-  3 defects fixed — plus his three 2026-07-28 words: T5 Step 4b reason belt, T5b
-  `donor_answer` deletion, clarify-3 names closed); self-verify gate all-PASS + the
-  amendment re-check line; RED fixture run in-session (`extend_action_payload(important=…)`
-  → TypeError).
+- [x] Plan · commits `01043ba8` + `2ace5e94` + `579cc67e` (amendments: owner-ordered
+  fresh-eyes re-check — 3 defects fixed — then SIX owner words of 2026-07-28: reason belt
+  (T5-4b) · `donor_answer` deletion (T5b) · no hardcoded names (clarify 3) · lab never
+  learns the program (T2b, 3 evidence-pinned leak sites) · brains English + principles
+  (T3b, drift-lock extended) · doctor names from the registry into producer STATE (T5c));
+  self-verify gate all-PASS + two amendment re-check lines; RED fixture run in-session
+  (`extend_action_payload(important=…)` → TypeError).
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
@@ -41,7 +43,15 @@ require (the F2-33 `important` transport, the F2-37 ❓ display strip) and the k
 - The F2-36 reason belt SHIPS (owner 2026-07-28 «добавь»): `reschedule_send` refuses a
   reasonless call at the tool boundary (T5 Step 4b) + two R3 belt-map rows.
 - No hardcoded doctor names in brain files (owner 2026-07-28 «правильно не надо») — the
-  principle-based rule stands (plan clarify 3).
+  principle-based rule stands (plan clarify 3); the names arrive as REGISTRY DATA via the
+  `libs/doctor_link` port into a `doctors:` STATE line (T5c).
+- The lab NEVER learns the girl's program (owner 2026-07-28): T2b strips it from the lab
+  PLACE line, the intake prompt and the program glyphs on lab cards/topics; the panel stays
+  (need-to-know); the wider service-info audit reports every other girl-field for his word.
+- Brain PROSE is English everywhere; examples teach STRUCTURE, never canned phrases (owner
+  2026-07-28): T3b sweeps the 31 Cyrillic prose lines (glossary table + uzbek-latin pairs
+  exempt as data) and EXTENDS the pure-English drift-lock to the normalizer bundle + common
+  rules.
 - Plan-level resolutions (clarify log, closed): the `important` carrier = a `[[FACTS:
   {"important": …}]]` line on CLI reschedule normalizations (parsed by `parse_reply_markers`,
   threaded via `CliSaveContext` → `extend_action_payload(important=…)`) + an optional
@@ -56,10 +66,11 @@ require (the F2-33 `important` transport, the F2-37 ❓ display strip) and the k
 
 ## SCOPE of next step (Execute)
 Per `dev-execute` + the plan: T0 (harness re-pin, `others/` — no commit) → T1 doctor bundle →
-T2 lab bundle → T3 normalizer bundle (T1–T3 any order) → T4 shared `ai/common/rules` → T5
-code carriers incl. the reason belt (TDD; `[P]` with T4) → T5b `donor_answer` deletion
-(after T1) → T6 whole-estate green (suite + lint + dry gate + FULL probe sweep) → T7
-knowledge-sync (spec/skill/bank). Every brain task: R2 sweep → apply §TEXTS
+T2 lab bundle → T2b lab privacy (after T2) → T3 normalizer bundle → T5c doctor names (after
+T3) → T3b English+principles sweep (after T3+T5c) → T4 shared `ai/common/rules` → T5 code
+carriers incl. the reason belt (TDD; `[P]` with T4) → T5b `donor_answer` deletion (after T1)
+→ T6 whole-estate green (suite + lint + dry gate + FULL probe sweep) → T7 knowledge-sync
+(spec/skill/bank). Every brain task: R2 sweep → apply §TEXTS
 verbatim → pin-test RED→GREEN → probes 2–3 runs → brain-template self-review → own commit.
 
 ## READ-FIRST
