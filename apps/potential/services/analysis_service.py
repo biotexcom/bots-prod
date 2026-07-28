@@ -313,41 +313,6 @@ class AnalysisService:
         )
         return eid
 
-    async def reschedule_treatment(
-        self,
-        *,
-        contact_id: int,
-        telegram_id: int,
-        previous_event_id: int,
-        new_end_date: date,
-        full_ru: str = "",
-        full_uz: str = "",
-    ) -> int:
-        # fix-6 T5 deliberately did NOT add `important` here: this method has no
-        # caller anywhere (verified by grep over apps/ libs/ tests/), so a
-        # brain judgment could never reach it — YAGNI. Whoever wires it adds the
-        # keyword then. Its dead-code status is reported to the owner.
-        eid = await self._writer.append(
-            contact_id=contact_id,
-            event_type=EventType.ACTION_EXTENDED,
-            payload=extend_action_payload(
-                previous_event_id=previous_event_id,
-                full_ru=full_ru,
-                full_uz=full_uz,
-                extra={
-                    "new_end_date": new_end_date.isoformat(),
-                },
-            ),
-            created_by=telegram_id,
-        )
-        logger.info(
-            "treatment_rescheduled",
-            contact_id=contact_id,
-            telegram_id=telegram_id,
-            event_id=eid,
-        )
-        return eid
-
     async def cancel_treatment_not_treated(
         self,
         *,

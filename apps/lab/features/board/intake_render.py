@@ -15,9 +15,9 @@ from typing import TYPE_CHECKING, Literal
 
 from apps.lab.features.board.panels import panel_items
 from apps.lab.features.board.render import (
-    LAB_CARD_GLYPH,
     base_caption,
     force_uz,
+    program_emoji,
     short_name,
 )
 from apps.lab.features.board.templates import BoardTemplates
@@ -75,7 +75,7 @@ def header_state(snapshot: LabSnapshot) -> str:
 
 def header_caption(send: LabSend, snapshot: LabSnapshot) -> str:
     """The `🤰 · <state> N/M` line shared by the board card and the topic header."""
-    return BoardTemplates.card_line(LAB_CARD_GLYPH, header_state(snapshot))
+    return BoardTemplates.card_line(program_emoji(send.program), header_state(snapshot))
 
 
 def _utf16_len(s: str) -> int:

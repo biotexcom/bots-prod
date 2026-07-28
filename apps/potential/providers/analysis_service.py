@@ -21,7 +21,6 @@ from apps.potential.services.protocols import (
     TreatmentCanceller,
     TreatmentCompleter,
     TreatmentProlonger,
-    TreatmentRescheduler,
 )
 
 
@@ -37,7 +36,6 @@ class AnalysisServiceProvider(Provider):
         AnalysisVerdictRecorder,
         TreatmentCompleter,
         TreatmentProlonger,
-        TreatmentRescheduler,
         TreatmentCanceller,
         Doctor1stScheduler,
         Doctor2ndScheduler,

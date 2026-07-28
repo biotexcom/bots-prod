@@ -31,6 +31,7 @@ from apps.lab.config import LabConfig
 from apps.lab.features.board.card_ops import post_card_photo
 from apps.lab.features.board.intake_render import card_caption
 from apps.lab.features.board.render import (
+    PROGRAM_TOPIC_ICON,
     card_keyboard,
     force_uz,
     jump_url_for,
@@ -231,8 +232,7 @@ class BoardService:
                     manager=manager,
                     collected=snapshot.collected,
                 ),
-                # fix-6 T2b: no program icon — the lab never learns her program,
-                # so her topic wears the group's default icon.
+                icon_custom_emoji_id=PROGRAM_TOPIC_ICON[send.program],
             )
             if send.topic_thread_id == thread_id:
                 # Already live and known — no re-post, just keep it warm.

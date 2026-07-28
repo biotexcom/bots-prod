@@ -194,12 +194,10 @@ def test_jump_link(registry: dict[int, LabConfig]) -> None:
     assert svc.jump_link(GROUP_ID, 55) == "https://t.me/c/1234567890/55"
 
 
-async def test_create_passes_no_program_icon(
+async def test_create_passes_program_icon(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
-    # fix-6 T2b (owner 2026-07-28): the lab never learns her program, so her
-    # topic is created WITHOUT a program custom emoji — the group's default icon
-    # stands. (Design §4.12's per-program icon is retired on this surface.)
+    # A DONOR send's topic is created with the 👶 program icon (design §4.12).
     repo = AsyncMock(spec=LabRepository)
     repo.get.return_value = make_lab_send(
         send_id=5,
@@ -219,7 +217,7 @@ async def test_create_passes_no_program_icon(
     svc = _service(registry, repo, bot, topics)
     await svc.open_topic(5, operator_id=1)
     kwargs = topics.ensure_personal_topic.await_args.kwargs
-    assert "icon_custom_emoji_id" not in kwargs
+    assert kwargs["icon_custom_emoji_id"] == "5377675010259297233"  # 👶
 
 
 async def test_refresh_board_keyboard_blue_after_sweep(

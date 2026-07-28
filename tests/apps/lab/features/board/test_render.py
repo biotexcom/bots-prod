@@ -9,11 +9,11 @@ from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
 from apps.lab.features.board.intake_render import card_caption
 from apps.lab.features.board.panels import panel_items
 from apps.lab.features.board.render import (
-    LAB_CARD_GLYPH,
     base_caption,
     card_keyboard,
     confirm_keyboard,
     jump_link,
+    program_emoji,
     short_name,
     status_glyph,
     topic_title,
@@ -39,7 +39,7 @@ def test_panel_counts() -> None:
 
 def test_base_caption_states(make_lab_send: Callable[..., LabSend]) -> None:
     waiting = base_caption(make_lab_send(status="announced"))
-    assert waiting.startswith(LAB_CARD_GLYPH)  # fix-6 T2b: neutral, never 🤰/👑/👶
+    assert waiting.startswith("🤰")
     arrived = base_caption(make_lab_send(status="arrived"))
     assert "✅" in arrived
     no_show = base_caption(make_lab_send(status="no_show"))
@@ -255,26 +255,32 @@ def test_topic_title_clamps_128_and_survives_missing_parts(
     assert dated.startswith("🔵 ") and "(" not in dated  # date fallback, no "()"
 
 
-@pytest.mark.parametrize("program", list(LabProgram))
-def test_every_lab_card_wears_the_same_neutral_glyph(
-    program: LabProgram, make_lab_send: Callable[..., LabSend]
-) -> None:
-    # fix-6 T2b (owner 2026-07-28): the lab never learns her program, so the
-    # per-program glyph is RETIRED on this surface — one neutral mark for all
-    # three. The shared PROGRAM_EMOJI / PROGRAM_TOPIC_ICON maps live on for the
-    # DOCTOR's boards and are covered by tests/libs/telegram/test_board_card.py.
-    caption = base_caption(make_lab_send(program=program))
-    assert LAB_CARD_GLYPH in caption
-    for glyph in ("🤰", "👑", "👶"):
-        assert glyph not in caption
+@pytest.mark.parametrize(
+    ("program", "expected"),
+    [
+        (LabProgram.DONOR, "👶"),
+        (LabProgram.SURROGATE_DONOR, "👑"),
+        (LabProgram.SURROGATE, "🤰"),
+    ],
+)
+def test_program_emoji_is_baby_not_egg(program: LabProgram, expected: str) -> None:
+    # Positive counterpart to the 🥚-absent drift-lock: a regression mapping DONOR
+    # to the wrong glyph would pass test_no_egg_emoji but not this.
+    # (fix-6 T2b briefly retired the per-program glyph here; the owner asked for
+    # it BACK on 2026-07-28 — the prompt-side program strip stands.)
+    assert program_emoji(program) == expected
 
 
 def test_glyph_maps_cover_every_enum_member() -> None:
     # Exhaustiveness drift-lock (type-review #5): status_glyph is total over
-    # LabSendStatus (assert_never on a new member) — every member resolves, no
-    # runtime miss. The program maps left this surface at fix-6 T2b.
+    # LabSendStatus (assert_never on a new member) and PROGRAM_TOPIC_ICON /
+    # program_emoji stay total too — every member resolves, no runtime miss.
+    from apps.lab.features.board.render import PROGRAM_TOPIC_ICON
+
     assert all(status_glyph(s, collected=False) for s in LabSendStatus)
     assert all(status_glyph(s, collected=True) for s in LabSendStatus)
+    assert set(PROGRAM_TOPIC_ICON) == set(LabProgram)
+    assert all(program_emoji(p) for p in LabProgram)
 
 
 def test_card_caption_appends_note_line_when_set(
