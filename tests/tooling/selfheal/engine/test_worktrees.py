@@ -12,10 +12,14 @@ from pathlib import Path
 import pytest
 
 from tooling.selfheal.engine.worktrees import (
+    branch_for_trial,
+    cherry_pick_into,
     cherry_pick_into_master,
     commits_ahead,
     create_fixer_worktree,
+    create_trial_worktree,
     remove_fixer_worktree,
+    remove_trial_worktree,
     restamp_config_manifest,
     revert_commit,
     validate_diff_scope,
@@ -284,3 +288,56 @@ def test_restamp_is_a_no_op_when_already_current(sandbox_repo: Path) -> None:
 
     assert restamp_config_manifest(sandbox_repo, repair_id=2) is None
     assert _git(sandbox_repo, "rev-parse", "HEAD") == head  # no empty commit
+
+
+def test_trial_branch_is_named_for_the_run() -> None:
+    assert branch_for_trial(7) == "selfheal/trial-run-7"
+
+
+def test_trial_worktree_removal_keeps_the_branch(sandbox_repo: Path) -> None:
+    """The branch IS the deliverable — the report names it for review."""
+    worktree = create_trial_worktree(sandbox_repo, run_id=3)
+    assert worktree.is_dir()
+    branches = _git(sandbox_repo, "branch", "--list", "selfheal/*")
+    assert "selfheal/trial-run-3" in branches
+
+    remove_trial_worktree(sandbox_repo, worktree)
+
+    assert not worktree.exists()
+    branches = _git(sandbox_repo, "branch", "--list", "selfheal/*")
+    assert "selfheal/trial-run-3" in branches
+
+
+def test_trial_worktree_branches_from_current_master(sandbox_repo: Path) -> None:
+    """Never a week-old branch: G7's conflict-then-empty-diff failure."""
+    (sandbox_repo / "art" / "x.md").write_text("moved on\n", encoding="utf-8")
+    _git(sandbox_repo, "add", "-A")
+    _git(sandbox_repo, "commit", "-qm", "master moved")
+    head = _git(sandbox_repo, "rev-parse", "HEAD")
+
+    create_trial_worktree(sandbox_repo, run_id=9)
+
+    assert _git(sandbox_repo, "rev-parse", "selfheal/trial-run-9") == head
+
+
+def test_cherry_pick_into_lands_on_a_named_target(sandbox_repo: Path) -> None:
+    """The trial target takes the same diff-scope check master does."""
+    _branch_with(sandbox_repo, "work", {"art/x.md": "fix\n"})
+    shas = commits_ahead(sandbox_repo, "work")
+    trial = create_trial_worktree(sandbox_repo, run_id=11)
+    master_before = _git(sandbox_repo, "rev-parse", "HEAD")
+
+    landed = cherry_pick_into(trial, shas, "art/x.md", source_root=sandbox_repo)
+
+    assert landed is not None
+    assert _git(sandbox_repo, "rev-parse", "HEAD") == master_before  # master untouched
+    assert (trial / "art" / "x.md").read_text(encoding="utf-8") == "fix\n"
+
+
+def test_cherry_pick_into_refuses_an_out_of_scope_branch(sandbox_repo: Path) -> None:
+    _branch_with(sandbox_repo, "bad", {"art/x.md": "fix\n", "libs/oops.py": "x = 1\n"})
+    shas = commits_ahead(sandbox_repo, "bad")
+    trial = create_trial_worktree(sandbox_repo, run_id=12)
+
+    landed = cherry_pick_into(trial, shas, "art/x.md", source_root=sandbox_repo)
+    assert landed is None

@@ -121,16 +121,33 @@ def validate_diff_scope(
 def cherry_pick_into_master(
     repo_root: Path, shas: tuple[str, ...], declared_path: str
 ) -> str | None:
-    """Land a GREEN repair on master; None when it must not be landed.
+    """Land a GREEN repair on master — the normal, non-trial target."""
+    return cherry_pick_into(repo_root, shas, declared_path)
 
-    Refuses outright when the main checkout has uncommitted work under the
-    declared path — foreign work is never clobbered (M2) — or when the branch
-    touched anything outside its lease. A conflict aborts the pick and counts
-    as a failed attempt.
+
+def cherry_pick_into(
+    target_root: Path,
+    shas: tuple[str, ...],
+    declared_path: str,
+    *,
+    source_root: Path | None = None,
+) -> str | None:
+    """Land a GREEN repair on `target_root`; None when it must not be landed.
+
+    `source_root` is where the fixer's commits live when the target is a
+    separate worktree (trial mode): the diff-scope check must read the branch
+    from the checkout that HAS it, while the pick happens in the target.
+
+    Refuses outright when the target has uncommitted work under the declared
+    path — foreign work is never clobbered (M2) — or when the branch touched
+    anything outside its lease. A conflict aborts the pick and counts as a
+    failed attempt.
     """
     if not shas:
         return None
-    outside = validate_diff_scope(repo_root, shas[-1], declared_path)
+    repo_root = target_root
+    scope_root = source_root or target_root
+    outside = validate_diff_scope(scope_root, shas[-1], declared_path)
     if outside:
         logger.warning(
             "diff_scope_rejected",
@@ -255,3 +272,44 @@ def _git_env_sha(repo_root: Path, lib: Path) -> str | None:
         logger.warning("restamp_sha_failed", stderr=result.stderr[:300])
         return None
     return result.stdout.strip()
+
+
+def branch_for_trial(run_id: int) -> str:
+    """The one branch a TRIAL run lands on — `master` stays untouched."""
+    return f"selfheal/trial-run-{run_id}"
+
+
+def create_trial_worktree(repo_root: Path, *, run_id: int) -> Path:
+    """A trial worktree branched from the CURRENT master.
+
+    From CURRENT master every time, never a reused week-old branch: G7's
+    failure is a run 2 that cherry-picks onto a stale trial branch, conflicts,
+    and reports "trial complete" over an empty diff.
+    """
+    branch = branch_for_trial(run_id)
+    worktree = repo_root / f"{_WORKTREE_ROOT}/selfheal-trial-{run_id}"
+    _git(repo_root, "worktree", "add", "-q", "-b", branch, str(worktree), "master")
+    env_test = repo_root / ".env.test"
+    if env_test.exists():
+        (worktree / ".env.test").write_bytes(env_test.read_bytes())
+    logger.info("trial_worktree_created", run_id=run_id, branch=branch)
+    return worktree
+
+
+def remove_trial_worktree(repo_root: Path, worktree: Path) -> None:
+    """Remove the WORKTREE and KEEP the branch — the report names it.
+
+    Deliberately NOT `remove_fixer_worktree`, which deletes the branch with
+    `git branch -D`: the branch is the whole deliverable of a trial run.
+    """
+    for args in (
+        ("worktree", "remove", "--force", str(worktree)),
+        ("worktree", "prune"),
+    ):
+        result = _git(repo_root, *args, check=False)
+        if result.returncode != 0:
+            logger.warning(
+                "trial_worktree_cleanup_failed",
+                command=" ".join(args),
+                stderr=result.stderr[:300],
+            )

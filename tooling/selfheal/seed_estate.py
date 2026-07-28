@@ -21,7 +21,11 @@ from libs.core.logging_config import setup_logging
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.db.pool import open_selfheal_pool
 from tooling.selfheal.engine.batteries import load_manifest
-from tooling.selfheal.engine.interlocks import DEFAULT_DOORS
+from tooling.selfheal.engine.interlocks import (
+    DEFAULT_DOORS,
+    TRIAL_RUNS,
+    TRIAL_RUNS_LEFT_KEY,
+)
 from tooling.selfheal.model import Kind, RotSpeed, World
 from tooling.selfheal.store import ArtifactSeed, SelfhealStore
 
@@ -213,6 +217,15 @@ async def _seed_missing_doors(store: SelfhealStore) -> None:
                 reason="f5a seed — per-kind door (design §4.5)",
                 changed_by="f5a-seed",
             )
+    # The trial counter is seeded ONCE too: the owner spends it by saying ok
+    # (set_state to 0), and a weekly re-seed must never hand it back.
+    if await store.get_state(TRIAL_RUNS_LEFT_KEY) is None:
+        await store.set_state(
+            TRIAL_RUNS_LEFT_KEY,
+            str(TRIAL_RUNS),
+            reason="f5a seed — the first two runs land on a trial branch (D27.2)",
+            changed_by="f5a-seed",
+        )
 
 
 async def _main() -> None:

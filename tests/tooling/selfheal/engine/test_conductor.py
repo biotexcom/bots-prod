@@ -1011,3 +1011,87 @@ async def test_a_landed_hook_repair_restamps_the_config_manifest(
     ).stdout.strip()
     assert stamped == expected
     assert "re-stamp approved config" in _git(sandbox, "log", "--format=%s")
+
+
+async def _set_trial(pool: asyncpg.Pool, runs: int) -> None:
+    await SelfhealStore(pool).set_state(
+        "trial_runs_left", str(runs), reason="test", changed_by="test"
+    )
+
+
+async def test_trial_run_lands_on_the_trial_branch_not_master(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D27.2: while the counter is up, master never moves."""
+    await _seed_repair(selfheal_pool, probe="cmd: true")
+    await _open_doors(selfheal_pool)
+    await _set_trial(selfheal_pool, 2)
+    monkeypatch.setenv("CLAUDE_SHIM_COMMIT", "1")
+    master_before = _git(sandbox, "rev-parse", "HEAD")
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, limits=_TEST_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    assert summary.done == 1
+    assert _git(sandbox, "rev-parse", "HEAD") == master_before  # master UNTOUCHED
+    branch = f"selfheal/trial-run-{summary.run_id}"
+    assert branch in _git(sandbox, "branch", "--list", "selfheal/*")
+    assert _git(sandbox, "rev-parse", branch) != master_before  # one commit ahead
+    # the counter was spent, and the run row names the branch for review
+    left = await SelfhealStore(selfheal_pool).get_state("trial_runs_left")
+    assert left == "1"
+    meta = await selfheal_pool.fetchval(
+        "SELECT meta FROM runs WHERE id = $1", summary.run_id
+    )
+    assert meta["trial"] is True
+    assert meta["trial_branch"] == branch
+
+
+async def test_trial_counter_does_not_decrement_on_an_empty_run(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+) -> None:
+    """An empty Saturday must not burn one of the owner's two review runs."""
+    await run_selfheal_migrations(selfheal_pool)
+    await _open_doors(selfheal_pool)
+    await _set_trial(selfheal_pool, 2)
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, limits=_TEST_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    assert summary.planned == 0
+    assert await SelfhealStore(selfheal_pool).get_state("trial_runs_left") == "2"
+
+
+async def test_zero_trial_runs_left_lands_on_master(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """After the owner's ok the machine resumes straight-to-master landing."""
+    await _seed_repair(selfheal_pool, probe="cmd: true")
+    await _open_doors(selfheal_pool)
+    await _set_trial(selfheal_pool, 0)
+    monkeypatch.setenv("CLAUDE_SHIM_COMMIT", "1")
+    master_before = _git(sandbox, "rev-parse", "HEAD")
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, limits=_TEST_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    assert summary.done == 1
+    assert _git(sandbox, "rev-parse", "HEAD") != master_before  # landed on master
+    assert _git(sandbox, "branch", "--list", "selfheal/trial-*") == ""

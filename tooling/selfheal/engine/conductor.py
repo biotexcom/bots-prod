@@ -53,6 +53,7 @@ from tooling.selfheal.engine.decoys import (
 from tooling.selfheal.engine.hook_repair import battery_admits, settle_landed_hook
 from tooling.selfheal.engine.interlocks import (
     DEFAULT_LOCK_PATH,
+    TRIAL_RUNS_LEFT_KEY,
     RunLockHeldError,
     load_door_map,
     owner_claim_state,
@@ -75,10 +76,14 @@ from tooling.selfheal.engine.repair_queue import (
 from tooling.selfheal.engine.works import run_works
 from tooling.selfheal.engine.worktrees import (
     branch_for_fixer,
+    branch_for_trial,
+    cherry_pick_into,
     cherry_pick_into_master,
     commits_ahead,
     create_fixer_worktree,
+    create_trial_worktree,
     remove_fixer_worktree,
+    remove_trial_worktree,
 )
 from tooling.selfheal.miner import mine_window
 from tooling.selfheal.packages import propose_updates, refresh_package_registry
@@ -172,6 +177,10 @@ class _Tally:
     limit_hit: LimitHit | None = None
     breaker_tripped: bool = False
     doors: str = "closed"
+    #: Set while `state.trial_runs_left > 0`: green repairs land HERE and
+    #: master is never touched (D27.2).
+    trial_root: Path | None = None
+    trial_branch: str | None = None
 
     def charge(self, *, cost_usd: float, tokens: int) -> None:
         self.cost_usd += cost_usd
@@ -284,6 +293,10 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
                 logger.warning("breaker_tripped", run_id=run_id)
         except Exception:
             logger.exception("decoy_evaluation_failed")
+        try:
+            await _close_trial(config, store, run_id, tally)
+        except Exception:
+            logger.exception("trial_close_failed")
         status = _final_status(status, tally.limit_hit)
         await store.finish_run(
             run_id,
@@ -298,6 +311,11 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
                 tokens=tally.total_tokens,
                 cost_usd=tally.total_cost_usd,
                 meta={
+                    **(
+                        {"trial": True, "trial_branch": tally.trial_branch}
+                        if tally.trial_branch
+                        else {}
+                    ),
                     "doors": tally.doors,
                     "breaker_tripped": tally.breaker_tripped,
                     "works_cost_usd": tally.works_cost_usd,
@@ -450,6 +468,10 @@ async def _run_workload(
     if claim == "foreign-live":
         logger.info("repair_loop_skipped_owner_live", claim=claim)
         return
+
+    tally.trial_root, tally.trial_branch = await _open_trial_if_owed(
+        config, store, run_id
+    )
 
     planted = await plant_decoys(
         store,
@@ -705,7 +727,19 @@ async def _land_if_not_decoy(
     if repair.repair_id in context.decoy_ids:
         logger.info("decoy_verdict_recorded_not_merged", repair_id=repair.repair_id)
         return None
+    trial_root = context.tally.trial_root
     async with context.merge_lock:  # merge-one-at-a-time (M2)
+        if trial_root is not None:
+            # TRIAL run: the fixer's commits live in the main checkout, so the
+            # scope check reads from there while the pick happens in the trial
+            # worktree. Master is not touched at all.
+            return await asyncio.to_thread(
+                cherry_pick_into,
+                trial_root,
+                shas,
+                repair.artifact_path or "",
+                source_root=context.config.repo_root,
+            )
         return await asyncio.to_thread(
             cherry_pick_into_master,
             context.config.repo_root,
@@ -850,3 +884,59 @@ async def _main() -> None:
 
 if __name__ == "__main__":
     asyncio.run(_main())
+
+
+async def _open_trial_if_owed(
+    config: ConductorConfig, store: SelfhealStore, run_id: int
+) -> tuple[Path | None, str | None]:
+    """Create this run's trial worktree while `trial_runs_left > 0` (D27.2).
+
+    From CURRENT master every run, never a reused branch: a week-old trial
+    branch conflicts and reports "trial complete" over an empty diff (G7).
+    """
+    left = _trial_runs_left(await store.get_state(TRIAL_RUNS_LEFT_KEY))
+    if left <= 0:
+        return None, None
+    logger.info("trial_landing_started", run_id=run_id, trial_runs_left=left)
+    worktree = await asyncio.to_thread(
+        create_trial_worktree, config.repo_root, run_id=run_id
+    )
+    return worktree, branch_for_trial(run_id)
+
+
+async def _close_trial(
+    config: ConductorConfig, store: SelfhealStore, run_id: int, tally: _Tally
+) -> None:
+    """Remove the worktree, KEEP the branch, and spend one trial run.
+
+    The counter is spent only when the run actually ATTEMPTED something — an
+    empty Saturday must not burn one of the owner's two review runs.
+    """
+    if tally.trial_root is None:
+        return
+    await asyncio.to_thread(remove_trial_worktree, config.repo_root, tally.trial_root)
+    if tally.planned > 0:
+        left = _trial_runs_left(await store.get_state(TRIAL_RUNS_LEFT_KEY))
+        await store.set_state(
+            TRIAL_RUNS_LEFT_KEY,
+            str(max(0, left - 1)),
+            reason=f"trial run {run_id} attempted {tally.planned} repair(s)",
+            changed_by=f"run-{run_id}",
+        )
+    logger.info(
+        "trial_landing_completed",
+        run_id=run_id,
+        trial_branch=tally.trial_branch,
+        planned=tally.planned,
+    )
+
+
+def _trial_runs_left(raw: str | None) -> int:
+    """Read the counter defensively — an unset or junk value means NO trial."""
+    if raw is None:
+        return 0
+    try:
+        return int(raw)
+    except ValueError:
+        logger.warning("trial_counter_unparseable", value=raw[:40])
+        return 0

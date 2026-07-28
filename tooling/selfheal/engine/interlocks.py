@@ -56,6 +56,11 @@ def run_lock(lock_path: Path = DEFAULT_LOCK_PATH) -> Iterator[None]:
         handle.close()
 
 
+#: `state` key holding how many runs still land on a trial branch, and its
+#: seed value — the owner spends it by saying ok (D27.2).
+TRIAL_RUNS_LEFT_KEY = "trial_runs_left"
+TRIAL_RUNS = 2
+
 #: One `state` key per artifact class. The GLOBAL `doors` breaker is not
 #: here: it is the master switch that short-circuits all of these, and
 #: reopening it stays the owner's alone.
