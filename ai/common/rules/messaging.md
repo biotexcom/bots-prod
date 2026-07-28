@@ -19,8 +19,10 @@ below is the same on all surfaces.
   sees what it refers to.
 - **Answer vs new message:** an open question (or a swipe-reply to one) → an **answer**, delivered as a
   reply to that question; otherwise a **new message**. Where it goes = your surface's routing.
-- **Confirm** every message with the three standard buttons **[✅ confirm] [✏️ edit] [◀ cancel]** before it
-  leaves; deliver it via deliver-to-topic, prefixed with the **sender's name**.
+- **Confirm** every message before it leaves — the code draws the buttons for your surface: in a
+  partner GROUP, the single blue confirm; in the manager's chat, ✅ confirm + ◀ cancel, with typed
+  text always open — writing IS the correction. Deliver via deliver-to-topic; the code prefixes
+  the speaker line (role icon + bold real name) — you compose only the words.
 - **Cleanup:** the draft input + the confirm card are transient — deleted after ✅; only the clean final
   message stays (a reply in the topic). The DB stores **only the final message + its file ids**, never the
   drafts.

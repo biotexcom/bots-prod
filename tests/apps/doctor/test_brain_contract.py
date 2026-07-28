@@ -240,22 +240,54 @@ def test_speaker_role_vocabulary_is_pinned_to_the_enum() -> None:
         assert f"`{role.value}`" in text, f"brain never names the `{role.value}` role"
 
 
-def test_operator_brains_are_pure_english() -> None:
-    # Owner 2026-07-16 (tightened live at f7 T13): zero Cyrillic in the
-    # operator brain bundles — instructions, examples and fixed wordings alike.
-    # Bilingual manager skills and the shared `ai/common/rules/*` fragments are
-    # outside this pin (owner-governed separately).
+# fix-6 T3b (owner 2026-07-28): «в мозгах не будет русского текста». The pin now
+# covers EVERY brain bundle plus the shared fragments, so the order is
+# hook-enforced rather than remembered. Three exemptions, each DATA not prose:
+_ENGLISH_EXEMPT_FILES: dict[str, frozenset[str]] = {
+    # the locked RU/UZ OUTPUT vocabulary table (brain-template Hard rule 1 —
+    # DNT terms pass verbatim from the locked table)
+    "potential-normalizer": frozenset({"2-glossary.md"}),
+    "doctor-operator": frozenset(),
+    "lab-operator": frozenset(),
+}
+# Cyrillic INPUT is the transliteration subject itself.
+_COMMON_EXEMPT_FILES = frozenset({"uzbek-latin.md"})
+# Markers the CODE injects verbatim: interface tokens, not prose. A brain line
+# quoting one is a contract with its injector (`producer_dialog.py:344`), so it
+# keeps its exact bytes — the brain-template's code-matched-token exception.
+_INJECTED_MARKERS = ("[файл получен:",)
+
+
+def _cyrillic_prose_lines(path: Path) -> list[tuple[int, str]]:
     import re
 
-    cyrillic = re.compile(r"[\u0400-\u04FF]")
-    for surface in ("doctor-operator", "lab-operator"):
+    cyrillic = re.compile(r"[Ѐ-ӿ]")
+    return [
+        (n, line)
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1)
+        if cyrillic.search(line)
+        and not any(marker in line for marker in _INJECTED_MARKERS)
+    ]
+
+
+def test_operator_brains_are_pure_english() -> None:
+    # Owner 2026-07-16 (tightened live at f7 T13), widened to every bundle at
+    # fix-6 T3b: zero Cyrillic PROSE — instructions, examples and fixed wordings
+    # alike. Bilingual manager SKILLS stay outside this pin (owner-governed
+    # separately) — they are user-facing surfaces, not brains.
+    for surface, exempt in _ENGLISH_EXEMPT_FILES.items():
         bundle = _REPO / "ai" / "surfaces" / surface
         for path in sorted(bundle.rglob("*.md")):
-            hits = [
-                (n, line)
-                for n, line in enumerate(
-                    path.read_text(encoding="utf-8").splitlines(), start=1
-                )
-                if cyrillic.search(line)
-            ]
+            if path.name in exempt:
+                continue
+            hits = _cyrillic_prose_lines(path)
             assert not hits, f"Cyrillic in {path}: {hits[:3]}"
+
+
+def test_shared_brain_rules_are_pure_english() -> None:
+    # fix-6 T3b: the same order on the fragments EVERY surface loads.
+    for path in sorted((_REPO / "ai" / "common" / "rules").glob("*.md")):
+        if path.name in _COMMON_EXEMPT_FILES:
+            continue
+        hits = _cyrillic_prose_lines(path)
+        assert not hits, f"Cyrillic in {path}: {hits[:3]}"

@@ -4,7 +4,7 @@ How the finished text looks. What it must contain — never add, never lose, eve
 for word — is the shared «Never add, never lose» rule; it applies to every text on this surface.
 
 ## 1. Completeness, on the formatting side
-Trim only filler: greetings, small talk, «в общем», «короче». Fix grammar, spelling and punctuation,
+Trim only filler: greetings, small talk, verbal padding. Fix grammar, spelling and punctuation,
 and reorder for clarity. Everything else the manager wrote stays — you are re-shaping her sentence,
 not deciding what matters in it.
 
@@ -41,7 +41,7 @@ treatment, analyses, money. Structured like the confirm screen:
   header, the analyses/re-take header (in the manager's language);
 - then the status / details (human prose, every medical detail verbatim);
 - then a final **bold line of what the manager must still do or collect next**
-  (e.g. «**Нужно: фото карты с паспортом и скрин перевода от бухгалтера**»);
+  (a **Needed:** header followed by the exact items still missing);
 - plain human words, understood on the first read. No internal labels — those never appear in
   anything a human reads (the shared «Voice» rule); a surface that owns such names keeps them
   inside its own rule.
