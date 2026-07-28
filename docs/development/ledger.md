@@ -1,39 +1,102 @@
-# Ledger — conveyor-2-fix-6 · Execute session (2026-07-28, Opus 5)
+# Ledger — conveyor-2-fix-6 · Post-work session (2026-07-28, Fable 5, worktree `fix-6-postwork`)
 
-Stage: Execute for fix-6 «brain repair, conveyors 1+2» (`dev-execute`). Main checkout on
-`master`. This file REPLACES the Plan-session ledger (per-session artefact; that copy lives
-in `git log`).
+Stage: Post-work for fix-6 «brain repair, conveyors 1+2» (`dev-post-work`), run in the
+worktree because the main checkout is claimed by a live parallel session (ф5а). This file
+REPLACES the Execute-session ledger (per-session artefact; that copy lives in `git log`,
+commit `63b0c02d2`'s parent chain).
 
 ## Step ledger
 
-- [x] Step 1 (start · `superpowers:executing-plans`): DONE — hand-off read (`NEXT: Execute`, R1 approval ON RECORD `b7689c85` + the probe-red autonomy contract `055ad737`), the 830-line plan read WHOLE, 12 tasks turned into a tracked task list; `git log` checked so no completed task was redone. Worktree / subagent / merge sub-steps skipped per house rules. look-back: I re-checked that the R1 gate really was satisfied before touching any `ai/**` file — it was, in two commits, with the autonomy widening; nothing was assumed from the plan's prose alone.
-- [x] Step 2 (per-task TDD): DONE — every code task RED first for the RIGHT reason: `extend_action_payload(important=…)` → `TypeError: unexpected keyword argument`; `_parse_normalizer_reply` → `ImportError`; the reason belt → no refusal; `_doctors_line` → `ImportError`; T5b's vocabulary assertion → failed while the member existed. Brain tasks proved their pins by COUPLING, not assertion: stashing the doctor bundle reds exactly 3 tests and restoring greens 46; the lab pin reds alone; the extended English lock reds 2 and greens after the sweep. look-back: I did NOT write a test to match observed behaviour anywhere — the one oracle I loosened (probe_32) I first proved correct in three different phrasings, then regraded on STRUCTURE, which is stricter about the contract and blind to vocabulary.
-- [x] Step 3 (verify before done): DONE — every proving command run FRESH, FULL and UNPIPED; final state `.venv/bin/pytest tests/ -q` → 8122 passed / 2 skipped / 1 xfailed on THREE consecutive runs; `bash tooling/dry/check.sh` → «== dry gate: GREEN ==» with exit 0 read explicitly, never inferred; ruff check + format clean on all 42 changed files; mypy clean except 2 errors PROVEN pre-existing in `test_lab_dialog.py`. look-back: two full-suite runs failed mid-session; I did not wave them off as flake — I re-ran targeted (5/5) and full (3/3) green and traced both to transient mid-refactor states, then said so plainly.
-- [x] Step 4 (checkpoint commits): DONE — 9 commits, one per task or per shared-file pair: T1 `da225dec` · T2+T2b `c34ab793` · T3 `7e26ed13` · T5 `45dbbb1c` · T5b `d7d0b6e3` · T5c `1c5ecdec` · T3b+T4 `c715fda2` · T6 `d4a0d0ee` · T7 `0873ba15`. T0 lives in `others/` (gitignored — no commit, by plan). look-back: two pairs share a file the plan itself flagged as shared (T2/T2b on the lab brain, T3b/T4 on `dialog-output.md`), so each is ONE commit naming both — stated in the message instead of mislabelling a hunk.
-- [x] Step 5 (divergence): DONE — three divergences from the plan, each stated rather than absorbed silently. (a) A THIRD English-sweep exemption the plan did not anticipate: `[файл получен: …]` is INJECTED by `producer_dialog.py:344`, so it is an interface token and keeps its bytes. (b) `important` belongs on `prolong_treatment` after all — «📅 Продлить» MOVES the treatment end date, which is the §7-treatment reschedule the brain flags; I had wrongly stripped it to satisfy a lint cap and restored it behind a `ManagerReason` value object. (c) `reschedule_treatment` is DEAD code (zero callers, grep-proven over `apps/ libs/ tests/`), so it gets no flag — reported to the owner rather than deleted unilaterally. look-back: (b) is the one I nearly shipped wrong — the lint cap pushed me toward the convenient answer, and only re-reading the brain text I had just written caught that the flag was contractually owed there.
-- [x] Step 6 (pre-hand-off self-audit + docs): DONE — the audits found FOUR real defects in this phase's OWN code, each FIXED and never silenced: a `container.get()` DI violation (fixed by the coordinator `handlers.md` §2 prescribes — new `ProducerStateSource` + its own provider file), a NEW dry-gate clone (caused by adding `important` to two near-identical bodies), a PLR0913 overflow, and three reschedule PROTOCOLS whose contracts had drifted behind their implementations. Doc skills invoked: `harden-skill` **spec-template.md** (read in full → `doctor/verdict.md` · `potential/normalizer/potential-normalizer-lifecycle.md` · `potential/normalizer/analyses.md` · `potential/producer-dialog.md`) and **user-template.md** (read in full → `potential-llm-normalization/SKILL.md`); **brain-template.md** read in full and its self-review gate run per brain task (T1 · T2 · T3 · T3b · T4). Retired-behaviour sweep, phrase list + hits: «❓ question / ❓ clarification / starts with ❓» 6 hits (manager skill — all rewritten, ZERO ❓ left in the file) · «✅ / ✏️ / ◀» 3 (doctor CLAUDE.md, dialog-output.md, messaging.md) · «After a reject / reject-donor flow» 2 dangling refs · «three verdict kinds / all three kinds» 2 · «lands at the Conveyor-5 polygon» 2 spec notes · «MODEL_SONNET / sonnet» 4 (1 spec line + 3 model-table rows). Not a mechanical-move phase, so `/prove-pure-move` does not apply. look-back: the gates earned their keep — all four findings were real defects in code I wrote this session, not gate noise, and the DI one would have shipped an architecture violation.
-- [x] Step 7 (finish): DONE — this ledger; hand-off set to `NEXT: Post-work` carrying the probe matrix, the honest NOT-DONE row and every wording diff against the approved §TEXTS; backlog row synced. Probe evidence: 22 of 23 belt probes PASS on the FINAL texts (Opus 5), including all five new ones (18 · 19 · 20 · 21 · 22), plus 3/3 new normalizer probes (30 · 32 · 33). The single red is `probe_t_claimguard` T3/T4 — the S1/S2 relay collapse the plan itself routes to the Конвейер-5 polygon, recorded NOT DONE in the case bank with the two facts the polygon needs. Journaled selfheal observations: 0 rows in the DB (doors=open, but the session budget went to the phase; the findings ride the owner report instead — dead `reschedule_treatment`, the stale probe_13 oracle asserting pre-fix-4 pinning, and the stale `split_confirm_sentinel` import that had broken EVERY fate-row probe). look-back: probe repairs stayed inside the owner's cap — 2 attempts per CASE, uncapped only for HARNESS bugs (the stale import, the wrong FACTS-shape oracles, the stale pin oracle), which is exactly the split the contract draws; I never iterated brain wording against a probe.
-
-## Post-Execute addendum — the self-report belt (owner-driven, same day)
-
-- [x] Extra block 2 (worktree `fix-6-postwork`): DONE — the duplication guard the
-  owner asked for (`tests/libs/llm/test_brain_prose_duplication.py`:
-  sentence-level, near-match ≥0.90, inherited baseline = 2, shrink-only) plus
-  the promotion it forced: the self-report duty moved to
-  `ai/common/rules/self-report.md`, both bundles now CITE «Self-report» and
-  keep only their own `travels_out` cases, both providers load the shared
-  file. Full suite 8149 passed · ruff/mypy clean · dry gate GREEN.
-  look-back: the first draft compared paragraphs and would have missed the
-  very fix-6 twins it was built for — a pin test now locks the historical
-  pair; and the owner caught me leaking test/provenance prose into the brain
-  file itself (removed — the brain reads only the duty).
-- [x] Extra block: DONE — the owner asked for a self-checking hook and corrected
-  the design three times (it is about REFERENCE not authorship · ask for a FACT
-  not a reason · the lab needs it too). Built, wired on both group surfaces,
-  proven live: probe_19 11/11, lab probes 3/3, full belt 24 PASS / 1 FAIL (the
-  unchanged S1/S2). Ten commits, ending `f41d4952d`. look-back: three of the
-  bugs in this block were found by a TEST or a LIVE RUN and none by my
-  reasoning — the silent-pass anchor, the one-directional anchor check, and the
-  silently-skipped bad ids. I also missed the one-question contradiction in the
-  fix-6 R2 sweep because I checked the plan's list rather than re-reading each
-  surface rule against the shared rule it loads; recorded in C31 in those words.
+- [x] Step 0 (verify-gate): DONE — full `pytest tests/` fresh: 8149 passed / 2 skipped /
+  1 xfailed, exit 0. Anti-reward-hacking read over the 19 phase commits: 4 deleted test
+  functions all retirements (donor_answer ×3 per T5b owner order; english lock REPLACED by
+  a stronger pair incl. the new shared-rules lock), 5 deleted asserts all behaviour
+  retirements with stronger replacements, +85 asserts net. look-back: I checked the deleted
+  english-lock name had a same-name replacement rather than trusting the count — it did,
+  plus a second new lock.
+- [x] Step 1 (/lint): DONE — ruff --fix (2 import-order fixes) + format + mypy over all 47
+  phase-changed py files; ALSO fixed the 2 documented pre-existing mypy union-attr errors
+  in `test_lab_dialog.py` (37/37 green after). look-back: the "pre-existing, not mine"
+  label was true but the fix was two asserts — cheaper to close than to keep documenting.
+- [x] Step 2 (conditional gates): DONE — /db-audit NOT triggered (zero db/repo/SQL files),
+  /mock-sync NOT triggered (zero new bot.* calls / registrations), /perf NOT triggered
+  (belt runs once per LLM reply), /e2e TRIGGERED (reschedule flows changed) → coverage
+  verified: the reason journey rides `test_doctor_reschedule_e2e.py` (green), refusal is
+  tool-level by design (LLM mocked, testing.md §25), belt proven by unit+live probes.
+  Doc-template gates TRIGGERED → all three harden templates read IN FULL, gates run with
+  fresh greps: 42/42 file::symbol citations resolve; found + fixed 20 stale lines across
+  8 specs — dead `reschedule_treatment` still listed as a writer (track-b.md, plus the
+  never-existing `reschedule_analyses` name), `donor_answer` presented as live
+  (observer.md §F2-06 → RETIRED rewrite), the 2026-07-27 Opus-everywhere flip unswept in
+  6 files (surfaces.md ×3 rows + lab common_paths, intake.md ×3, vision-capture.md ×3,
+  read-file-service.md ×2, llm-normalization.md ×9, lifecycle.md alias), and the
+  self-report belt undocumented (new engine-facts row + observer.md §seatbelt paragraph +
+  lab intake.md cross-link). look-back: the Execute sweep grepped `MODEL_SONNET`; the
+  prose «Sonnet 5» spelling escaped it — that's why the re-verify gate exists.
+- [x] Step 3 (dry gate): DONE — `tooling/dry/check.sh` GREEN exit 0 (×2); delta read:
+  0 new symbols, 0 card candidates; jscpd 59 pairs 0 new; hatches 0 (+0) — no owner
+  proposal needed; probe cross-check recorded HIT (`kpi record hit`, runs 52 · hits 14);
+  do-or-drop: one `### dry` row aged 4 days — stays. look-back: first run's tail cut the
+  delta lines — re-captured the FULL output to scratchpad before claiming the numbers.
+- [x] Step 4 (/test-quality): DONE — property tests: observer unknown-kind + action_payload
+  already covered; ADDED the fix-6 marker-family property (SELF+REPLY any-order,
+  idempotent re-parse, machine-line never in body) + [[SELF: fragment in the scrubber
+  samples (7/7). Manual mutation battery on claim_guard: first run ALL 5 MUTANTS SURVIVED
+  593 tests — root-caused to the venv's editable .pth: worktree pytest imported the MAIN
+  checkout's production code (syntax-broken file ran green). Fixed on the spot:
+  `tests/conftest.py` prepends its own tree root + guard
+  `tests/test_import_tree_integrity.py`; re-run: 5/5 mutants killed (3–4 fails each).
+  The true-import rerun unmasked 2 REAL reds (provider equality pins without
+  self-report.md) — fixed. Journaled selfheal repair 194. look-back: the surviving mutants
+  were treated as «prove the tests wrong» not «tests are weak» — the systematic-debugging
+  probe (break the file, run) found the import lie in one step.
+- [x] Step 5 (/audit): DONE — radon/lizard: C/D ranks all pre-existing MCP tool-ladder
+  bodies (recorded, not refactored at Post-work); vulture: Protocol-parameter false
+  positives + side-effect imports (ruff-green); bandit 7×B608 = the house
+  constant-fragment + `$N`-params pattern (false positives, database.md); pip-audit:
+  0 known CVEs; gitleaks over the 23 phase commits: 0 leaks, exit 0. No high-confidence
+  reachable issue → nothing blocked. look-back: I verified the B608 sites read `$1/$2`
+  params rather than trusting the pattern name.
+- [x] Step 6 (reviewer fan-out + receiving-code-review): DONE — 6 Sonnet reviewers on the
+  explicit phase sha list (ф5а docs + owner hook flip excluded); mutators isolated in
+  worktrees with PG_TEST_NS; both agent worktrees removed after harvest (zero `agent-*`
+  left). Yield: code-reviewer 1 major + 1 minor + 2 pre-existing (journaled 196: lab
+  provider return-not-yield vs DI §4; logging.md DEBUG-level lie journaled 195);
+  silent-failure-hunter 3 CRITICAL + 1 HIGH + 1 MEDIUM; type-design 6 rated types with a
+  ranked list; comment-analyzer 4 wrong-now + 3 will-rot (incl. the web-verified
+  `stop_hook_active` agency error); simplifier 3 behaviour-preserving simplifications
+  (patch harvested + applied); pr-test-analyzer 7 evidence-backed gaps (two critical:
+  production self_check wiring deletable with 1089 greens; the `reason_important` FSM
+  relay droppable with 3426 greens). ALL implemented or dispositioned: fixes in
+  `105ca997a` (30 files, incl. kill-switch ERROR, parsed+matched anchor with the zero
+  case, non-list/non-dict [[SELF: bounce, `_Violation` dataclass, `__post_init__`
+  exclusivity, dropped bare-except in producer_state, `DoctorLinkDuty`-typed
+  doctor_names, 11 new tests); ManagerReason rollout deferred as a `### dry` row WITH
+  the simplifier's counter-fact (3 sites at 7 params — drift-prevention, not a cap fix);
+  SFH's max_turns-vs-Stop-hook SDK question goes to the owner report (unverifiable
+  here). look-back: the simplifier and type-designer DISAGREED on ManagerReason — I kept
+  both halves honest in the dry row instead of averaging them.
+- [x] Step 7 (final verify): DONE — full suite after all fixes: one shard-drift red
+  (regenerated via the gate), one e2e flake (`test_producer_happy_path_sends_to_lab` —
+  failed once under xdist, passed in isolation 4/4 AND in both subsequent full runs);
+  final state: **8168 passed / 2 skipped / 1 xfailed, exit 0, TWICE consecutively**;
+  ruff clean (1 format fix re-verified 17/17), mypy clean on the 17 changed files; dry
+  gate GREEN exit 0. look-back: the flake got three re-runs before being called a flake,
+  and it is named here rather than silently absorbed.
+- [x] Step 8 (/commit): DONE — two commits: `353405f37` (gates 0-5 fixes: import-tree
+  truth guard, unmasked pins, doc re-sync, property+mutation coverage) + `105ca997a`
+  (step-6 reviewer findings, 30 files). Owner's `scripts/claude-account/README.md` never
+  staged (lives in the main checkout). look-back: the gates-0-5 commit went in BEFORE
+  dispatch so reviewers saw fixed code — per the retro-P13 dispatch rule.
+- [x] Step 9 (close phase): DONE — citation-sweep: 2026-07-24-conveyor-2-fix-6-plan.md ·
+  2026-07-24-conveyor-2-fix-design.md · handoff/conveyor-2-fix-6.md → 0 external hits
+  (the three cite only each other + the backlog row, all deleted in this commit); plan +
+  hand-off + backlog row DELETED; the DESIGN deleted too — fix-6 is its LAST phase (6 of
+  6; fix-1..5 closed earlier, no other backlog reference). Orphan sweep: every remaining
+  plans/ + handoff/ file has a backlog row (checked by name, 27 OK / 7 OK). Worktree
+  sweep: both `agent-*` copies+branches removed at step 6; `worktree-f5a-design` belongs
+  to the live parallel session (untouched). Next phase: NONE seeded — Конвейер-5 runs
+  with no Design→Plan cycle by owner order (its backlog row is the queue). This ledger
+  written and staged. look-back: I re-checked the design was not multi-phase-referenced
+  before deleting it — the backlog carries no other row naming it, and fix-1..5 rows are
+  long gone.
