@@ -770,8 +770,20 @@ one journal row · one metrics row. Nothing enters git.
    - machine-doable → `open` WITH an `action` and a parseable `probe` written by this pass.
 4. The 41 `open` rows: write an `action` for each (38 have none); the 2 without an artifact and
    the 2 without a parseable probe get equipped, or demoted to `proposal` when they cannot be.
-5. The 22 `fixed` rows: `result_summary := action`; `action` := a one-line reconstructed
-   prescription where the evidence supports one, else NULL (the CHECK binds `open` only).
+5. ~~The 22 `fixed` rows: `result_summary := action`; `action` := a one-line reconstructed
+   prescription where the evidence supports one, else NULL (the CHECK binds `open` only).~~
+   **AMENDED at Execute 2026-07-28 — this step MOVED to migration 003 (Task 6).** The step as
+   written is self-contradictory: it prescribes a column-to-column move for which no store
+   method exists, while §T5.6 forbids raw SQL ("the sanitize choke point owns every text
+   value"). Adding a permanent store method for a one-time migration would leave dead code
+   forever. Resolution: 003 does it, in the same defensive-normalization block as its other
+   `UPDATE`s — (a) it is schema-era data normalization, which is exactly what
+   expand → migrate → contract calls for; (b) it is idempotent
+   (`WHERE status='fixed' AND action IS NOT NULL AND result_summary IS NULL`); (c) it makes a
+   restored pre-f5a dump correct WITHOUT re-running the pass — the same argument 003 already
+   uses for its other normalizations; (d) no NEW text enters the DB, so the choke point is not
+   in play at all. `action` is left NULL afterwards: the CHECK binds `open` only, and inventing
+   a "reconstructed prescription" for a row that is already fixed would be fabricated evidence.
 6. Record every decision in `decisions.json` as
    `{"id": N, "to": "closed|open|proposal", "label": "...", "reason": "...", "action": "...", "probe": "..."}`,
    then apply with `apply.py`, which calls `store.close_repair` / `store.equip_repair` /
@@ -844,6 +856,12 @@ UPDATE repairs
        close_reason = coalesce(nullif(close_reason, ''),
                                'auto-migrated by 003: no reason recorded')
  WHERE status = 'closed';
+
+-- Moved here from Task 5 step 5 (amended at Execute): `action` is the
+-- prescription, so a fixed row's old fixer summary belongs in result_summary.
+UPDATE repairs
+   SET result_summary = action, action = NULL
+ WHERE status = 'fixed' AND action IS NOT NULL AND result_summary IS NULL;
 
 ALTER TABLE repairs DROP CONSTRAINT chk_repairs_status;
 ALTER TABLE repairs ADD CONSTRAINT chk_repairs_status CHECK (status IN
