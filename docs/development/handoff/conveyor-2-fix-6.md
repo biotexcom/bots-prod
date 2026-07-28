@@ -10,8 +10,11 @@ T0–T7 with the R1 verbatim §TEXTS blocks, the case→brain→probe MAP, the r
 ## Checklist
 - [x] Design · commit `4890f272` — the shared conveyor-2-fix design; §4.5b (this phase)
   added by owner order 2026-07-26 in the same doc.
-- [x] Plan · commit `01043ba8` — full plan + step ledger; self-verify gate all-PASS; RED
-  fixture run in-session (`extend_action_payload(important=…)` → TypeError).
+- [x] Plan · commits `01043ba8` + `2ace5e94` (amendment: owner-ordered fresh-eyes re-check —
+  3 defects fixed — plus his three 2026-07-28 words: T5 Step 4b reason belt, T5b
+  `donor_answer` deletion, clarify-3 names closed); self-verify gate all-PASS + the
+  amendment re-check line; RED fixture run in-session (`extend_action_payload(important=…)`
+  → TypeError).
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
@@ -32,8 +35,13 @@ require (the F2-33 `important` transport, the F2-37 ❓ display strip) and the k
 - Probes run **Opus 5** (`77a5e772`); the harness still pins `MODEL_SONNET` — plan T0 re-pins
   it BEFORE any probe run, and gives `ask_lab` a session store + fresh tid (the T2 re-judge
   probe needs real session carry-over).
-- `donor_answer` is NEVER taught to the doctor brain (owner 2026-07-26 supersession) — the
-  enum member stays in code for persisted rows only; the test comment refresh rides T1.
+- `donor_answer` is NEVER taught to the doctor brain (owner 2026-07-26 supersession), and the
+  engine residue is DELETED at T5b (owner 2026-07-28: prod is clean-slate — zero conveyor
+  tables; dev rows are disposable; «строим с начала и до конца»).
+- The F2-36 reason belt SHIPS (owner 2026-07-28 «добавь»): `reschedule_send` refuses a
+  reasonless call at the tool boundary (T5 Step 4b) + two R3 belt-map rows.
+- No hardcoded doctor names in brain files (owner 2026-07-28 «правильно не надо») — the
+  principle-based rule stands (plan clarify 3).
 - Plan-level resolutions (clarify log, closed): the `important` carrier = a `[[FACTS:
   {"important": …}]]` line on CLI reschedule normalizations (parsed by `parse_reply_markers`,
   threaded via `CliSaveContext` → `extend_action_payload(important=…)`) + an optional
@@ -49,8 +57,9 @@ require (the F2-33 `important` transport, the F2-37 ❓ display strip) and the k
 ## SCOPE of next step (Execute)
 Per `dev-execute` + the plan: T0 (harness re-pin, `others/` — no commit) → T1 doctor bundle →
 T2 lab bundle → T3 normalizer bundle (T1–T3 any order) → T4 shared `ai/common/rules` → T5
-code carriers (TDD; `[P]` with T4) → T6 whole-estate green (suite + lint + dry gate + FULL
-probe sweep) → T7 knowledge-sync (spec/skill/bank). Every brain task: R2 sweep → apply §TEXTS
+code carriers incl. the reason belt (TDD; `[P]` with T4) → T5b `donor_answer` deletion
+(after T1) → T6 whole-estate green (suite + lint + dry gate + FULL probe sweep) → T7
+knowledge-sync (spec/skill/bank). Every brain task: R2 sweep → apply §TEXTS
 verbatim → pin-test RED→GREEN → probes 2–3 runs → brain-template self-review → own commit.
 
 ## READ-FIRST
@@ -83,15 +92,13 @@ verbatim → pin-test RED→GREEN → probes 2–3 runs → brain-template self-
 
 ## NOT DONE / residual (mandatory)
 - Execute has NOT started; no brain file, test or carrier is edited yet — the plan is the only
-  artifact. The R1 owner approval of the §TEXTS blocks is PENDING (asked in the Plan session's
-  final report).
-- The `donor_answer` engine residue (enum member + `_DECISION_HOOK_KINDS` + press mapping —
-  fix-5 left it despite the bank's «the kind and its drift-lock leave together» line) is NOT
-  repaired here (out of §7 scope; persisted-rows precedent applies) — surfaced to the owner.
+  artifact. The R1 owner approval of the §TEXTS blocks is PENDING (he ordered a fresh-eyes
+  re-check — done, `2ace5e94` — but has not yet said «утверждаю»; offer stands to paste the
+  §TEXTS into chat block-by-block, since he reads only chat).
 - Probe scripts 18–22 / 30–33 do not exist yet (created at Execute per the plan's specs);
   probes 30/31 carry partly transcript-judged oracles — recorded honestly in the plan.
-- Journaled selfheal observations this session: 0 (honest zero — residue findings ride the
-  owner report; see the ledger Step 8 line).
+- Journaled selfheal observations this session: 0 (honest zero — residue findings became plan
+  tasks T5b/T5-4b or owner-report rows; see the ledger Step 8 line).
 
 ## Self-review (mandatory)
 - MISSED almost: the §TEXTS-T3 numbering gap and a guessed file (`libs/flows/text_input_llm.py`)
@@ -111,7 +118,7 @@ plan's §TEXTS blocks (R1) must be on record BEFORE any `ai/**` edit; without it
 at T0.**
 
 ## OUT of scope
-Any code change beyond the plan's T0/T5 + pin-test edits · the «досдача»/re-take MECHANICS
+Any code change beyond the plan's T0/T5/T5b + pin-test edits · the «досдача»/re-take MECHANICS
 (Conveyors 3–4) · Конвейер-5 polygon work (incidence statistics, bake-off, latency
-instrumentation) · the per-performer question RENDER row (own backlog row) · the `donor_answer`
-engine residue · any deploy or merge to `main`.
+instrumentation) · the per-performer question RENDER row (own backlog row) · any deploy or
+merge to `main`.
