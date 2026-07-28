@@ -2,7 +2,7 @@
 
 **Goal:** apply the ENTIRE case bank (`docs/development/conveyor-5-brain-case-bank.md`) to the four brains it names — doctor-operator · lab-operator · producer · potential-normalizer — as VERBATIM texts (rider R1), each edit proven by real probe RUNS, with whole-brain contradiction sweeps (R2) and the tiny code carriers those texts strictly require.
 
-**Architecture:** brain-text phase. The deliverable is edited `ai/**` markdown (owner's door — the owner approves this plan's §TEXTS before Execute applies them) + four small code carriers (`important` flag transport, ❓ display strip, drift-lock pin updates) + a run-proof probe protocol on the existing `others/acceptance/conveyor-2/` harnesses re-pinned to Opus 5.
+**Architecture:** brain-text phase. The deliverable is edited `ai/**` markdown (owner's door — the owner approves this plan's §TEXTS before Execute applies them) + the small code pieces the texts and the owner's 2026-07-28 words require (`important` flag transport, ❓ display strip, the F2-36 reason belt, the `donor_answer` residue deletion, drift-lock pin updates) + a run-proof probe protocol on the existing `others/acceptance/conveyor-2/` harnesses re-pinned to Opus 5.
 
 **Tech stack:** no new libraries. Claude Code CLI subprocess brains (`ClaudeProcessManager`), existing probe harnesses (`observer/probes/probe_lib.py` precedent), pytest drift-locks.
 
@@ -82,12 +82,12 @@ Every case-bank entry + every per-phase «case-bank duty» the design names, dis
 | C17 | Live summary texts + seatbelt (F2-59) | doctor+lab | T1+T2: teach `composed_ru`/`composed_uz` on `record_response` / `mark_collected` + creativity boundary; shrink `_BRAIN_PENDING_ARGS` (T1) |
 | C18 | Program state machine (F2-65) | producer | T3 transition-gate knowledge (code gates shipped fix-5; age pin = code) |
 | C19 | Resurrected rejected case (F2-67) | doctor | T1: rejected-is-final + answer-vs-verdict + never-execute-case-fate lines (tool gating already enforces — T14 proof: the four doctor tools cannot dispatch) |
-| C20 | F2-68 four cases | doctor+producer | T1 (case-1/2/3 doctor side, preliminary + Досдать composition, question-in-accordion voice) + T3 (case-3 manager side) |
+| C20 | F2-68 four cases | doctor+producer | T1 (case-1/2/3 doctor side, preliminary + Досдать composition) + T3 (case-3 manager side + the question-accordion STATE knowledge) |
 | C21 | fix-1 engine contract — marker-order tolerance | all | T4 insurance line + T2 example; already partly present |
 | C22 | fix-1 composed-text belt (wording duties) | doctor+lab | = C17 (T1/T2) |
 | C23 | fix-2 engine contract — group single-confirm | doctor+lab | = C15 (T1/T2) |
 | C24 | fix-2 engine contract — `[[REPLY: #id]]` + smart reply | doctor+lab | T1+T2 teach the marker + the ДОП-3 judgment rule; extends the marker family in T4 |
-| C25 | fix-2 engine contract — donor-answer kind | doctor | SUPERSEDED (owner 2026-07-26): do NOT teach `donor_answer`; the After-a-reject block deletes at T1. Enum member + `_DECISION_HOOK_KINDS` row stay in code for PERSISTED rows (precedent: `kind_chosen`, verdict.md §State) — recorded in T1's test-comment refresh; fix-5's miss of the «kind leaves too» half is reported to the owner (session report), not repaired here (out of §7 scope) |
+| C25 | fix-2 engine contract — donor-answer kind | doctor | SUPERSEDED (owner 2026-07-26): do NOT teach `donor_answer`; the After-a-reject block deletes at T1. The engine residue (enum member + hook/press mappings + drift-lock asserts) is DELETED at T5b — owner ruling 2026-07-28: prod is clean-slate (zero conveyor tables, F2-23 prod read), dev rows are disposable, «строим с начала и до конца» |
 | C26 | Normalizer numbered-list self-contradiction (selfheal 78) | normalizer | ALREADY FIXED — commit `c3dd49d1` (2026-07-13) removed the CLAUDE.md §Style threshold; today CLAUDE.md defers to «List vs prose» and `1-formatting.md` §2 holds the one rule. T7 appends the resolution note to the bank; the selfheal DB row goes to the owner report (Saturday closes it with this evidence) |
 | C27 | fix-3 engine amendment — full read outranks the router (F2-51) | lab | T2 glance-marker section rewrite |
 | C28 | fix-3 engine contract — collection-gate voice (F2-56) | lab | T2 `uzi_video` slot teach (the CLAUDE.md per-zone video line is now WRONG — contradiction resolved in T2) |
@@ -101,7 +101,7 @@ Design §4.5b per-phase case-bank duties named for earlier phases (CONFIRM-order
 ## Norms & safeguards
 
 - **Needles that MUST survive every brain edit** (drift-locks, `.venv/bin/pytest tests/` is the judge):
-  - doctor bundle (`tests/apps/doctor/test_brain_contract.py`): `record_response` + every `_RESPONSE_SCHEMA` property name; `propose_relay`/`read_case_file`/`record_decision` + every schema property; PressClass values `` `qa` ``/`` `instruction` ``; DecisionKind values in backticks (`verdict` · `repeat_entry` · `program_switch` · `pre_entry`; `donor_answer` stays EXCLUDED); STATE labels `pending proposal:` / `open questions:` / `recent relays:`; `answers_ref` + `[p` + `[m`; `[voice transcript]`; `[[SILENT:` / `[[CONFIRM]]` / `[[TOAST:`; «Guess the outcome first»; `(reply to: file ` + `[file` + `captured_file_id` + `evidence_file_nos`; `OUTPUT-LANGUAGE`; `REBUILD:`; `#id`; SpeakerRole values in backticks (`doctor` · `chief_doctor` · `nurse` · `manager` · `owner`); DoctorVerdictKind values (`approved` · `cure_first` · `rejected`, + `preliminary_approved` taught by T1); zero Cyrillic.
+  - doctor bundle (`tests/apps/doctor/test_brain_contract.py`): `record_response` + every `_RESPONSE_SCHEMA` property name; `propose_relay`/`read_case_file`/`record_decision` + every schema property; PressClass values `` `qa` ``/`` `instruction` ``; DecisionKind values in backticks (`verdict` · `repeat_entry` · `program_switch` · `pre_entry`; `donor_answer` is DELETED by T5b — the brain never names it); STATE labels `pending proposal:` / `open questions:` / `recent relays:`; `answers_ref` + `[p` + `[m`; `[voice transcript]`; `[[SILENT:` / `[[CONFIRM]]` / `[[TOAST:`; «Guess the outcome first»; `(reply to: file ` + `[file` + `captured_file_id` + `evidence_file_nos`; `OUTPUT-LANGUAGE`; `REBUILD:`; `#id`; SpeakerRole values in backticks (`doctor` · `chief_doctor` · `nurse` · `manager` · `owner`); DoctorVerdictKind values (`approved` · `cure_first` · `rejected`, + `preliminary_approved` taught by T1); zero Cyrillic.
   - doctor bundle (`tests/apps/doctor/test_facts_kind_vocabulary_drift.py`): every `"kind": "…"` string in the bundle must be an `ObserverProposalKind` member.
   - lab bundle (`tests/apps/lab/test_lab_operator_brain_drift.py`): «record it as seen» BEFORE «act on intent»; «Guess the outcome first»; tokens `record-analysis`, `read-file`; `[file`, `"kind": "relay_out"`, `"recipient"`, `"text_ru"`, `"manager"`, `"doctor"`; zero Cyrillic.
   - normalizer bundle (`tests/apps/potential/providers/test_normalizer_brain.py`): `8-producer.md` needles `reschedule_send`/`close_send`/`deliver_to_topic`/`deliver_to_doctor`/`` `text_ru` ``/`` `doctor` ``/`mark_messages_seen`/`record_identity_answer`/`[[FACTS:`/`[[PHOTO:`/`fact-sheet`; question tools + args list; «responsibility map» anchors; brain H1 starts with `#`.
@@ -116,12 +116,12 @@ Design §4.5b per-phase case-bank duties named for earlier phases (CONFIRM-order
 
 1. **`important` carrier mechanics** → RESOLVED (T5): the normalizer emits one whole-line `[[FACTS: {"important": true|false}]]` on reason-bearing reschedule normalizations; `text_input_cli` parses it with the shared `parse_reply_markers`, strips it from the stored/shown text, threads it through `CliSaveContext` into `extend_action_payload(important=…)`; the producer-side twin is a new optional `important` arg on `reschedule_send` threaded into its `SENT_TO_LAB` payload. Legacy fallback (`bool(full_ru.strip())`) stays for None. Grounding: `apps/potential/common/action_payload.py` (docstring: «fix-6 gives the brain the say»), fix-5 T7 commit `ebade8a9`, `reason_flags.py::reason_is_important`.
 2. **❓-icon removal (F2-37 п.5) vs code detection** → RESOLVED (T3+T5): `text_input_cli.py:369` DETECTS clarifications by the leading ❓ — the icon stays the CLI surface's machine protocol (brain keeps emitting it on ACTION flows), and the DISPLAY strips it before the manager sees the question. The producer dialog (`ROLE: producer`) has no code keyed on ❓ (grep: only `text_input_cli.py` matches) → the brain simply stops using it there; groups likewise (F2-53 п.1). `dialog-output.md` question-markers section is rewritten accordingly (T4).
-3. **Doctor names in producer speech (F2-66/F2-68 «врачи по именам»)** → RESOLVED conservatively (T3): the producer's context carries no doctor names, so the rule taught is «name people the way your context names them; never a numbered label like "doctor 1" — when no name is on hand, say the program's doctor in the manager's words». Hardcoding the clinic's personal names into a brain file is NOT done (names are registry data); flagged 🟡 in the session report for the owner to override. The doctor-operator side reads real names off the `[HH:MM #id] Name (role)` prefixes — taught to use them.
+3. **Doctor names in producer speech (F2-66/F2-68 «врачи по именам»)** → RESOLVED, owner-confirmed 2026-07-28 («правильно не надо»): no hardcoded personal names in brain files; the rule taught is «name people the way your context names them; never a numbered label like "doctor 1" — when no name is on hand, say the program's doctor in the manager's words». The doctor-operator side reads real names off the `[HH:MM #id] Name (role)` prefixes — taught to use them.
 4. **How «предварительно подходит» is RECORDED on a question vs a case** → RESOLVED from code (T1 teach): an open QUESTION (scout/transition ask, round-less case) → `record_decision` `kind="pre_entry"`, the preliminary wording + collect list in `full_ru`/`full_uz`; a real ROUND with an incomplete panel → `record_response` `kind="preliminary_approved"`, refused without ≥1 `step="analyses"` plan step (`apps/doctor/mcp_tools.py` invariant 4b; verdict.md §invariants; questions.md §Flows).
-5. **Собдать-list proposal when the doctor named nothing** → the doctor brain proposes from what the delivered package + STATE checklist show missing and asks the doctor to confirm; it never invents panel knowledge it was not given (its STATE carries her collected panel, not the target program's full panel). F2-68 case-3 §7 satisfied in its own words.
+5. **Досдать-list proposal when the doctor named nothing** → the doctor brain proposes from what the delivered package + STATE checklist show missing and asks the doctor to confirm; it never invents panel knowledge it was not given (its STATE carries her collected panel, not the target program's full panel). F2-68 case-3 §7 satisfied in its own words.
 6. **Seed 8 policy fork** → resolved by code invariant (map S8); owner can veto by word.
-7. **`donor_answer` residue in code** → out of scope here (map C25); reported.
-8. **F2-36 reason belt (make the tool refuse an empty reason)?** → NOT built: the owner's ruling was brain-side («полигон»); the schema stays optional (`_RESCHEDULE_SCHEMA` requires only `new_date`, `apps/potential/mcp_producer_tools.py:170-179`). Proposed as a belt-map candidate in the session report (R3), never silently.
+7. **`donor_answer` residue in code** → REVERSED by the owner 2026-07-28: my «persisted rows» argument was refuted — prod has ZERO conveyor tables (the F2-23 prod read), the only `donor_answer` rows are disposable DEV data, and «мы строим всё с самого начала и до конца». The residue is DELETED in this phase: new task T5b.
+8. **F2-36 reason belt** → BUILT, owner 2026-07-28 («добавь»): `reschedule_send` refuses an empty/missing reason at the tool boundary (the `composed_summary_required` refusal shape — one free in-turn retry), + the R3 belt-map row. Lands in T5 Step 4b; the CLI flows get an honest «no belt (no tool boundary — the brain's ❓ gate + the reason-quality bar enforce)» map row.
 
 ## Task graph
 
@@ -130,8 +130,9 @@ Design §4.5b per-phase case-bank duties named for earlier phases (CONFIRM-order
 - T2 lab-operator bundle (texts + probes) — after T0; independent of T1 `[P with T1]`
 - T3 potential-normalizer bundle (texts + pin-test extension + probes) — after T0 `[P with T1/T2]`
 - T4 shared `ai/common/rules` (dialog-output + messaging) — after T1–T3 drafts exist (the sweep must see the final per-brain texts)
-- T5 code carriers (`important` + ❓ strip + pin updates) — TDD; independent of T4 `[P with T4]`
-- T6 whole-estate green: full suite + full probe sweep re-run — after T1–T5
+- T5 code carriers (`important` + ❓ strip + the F2-36 reason belt + pin updates) — TDD; independent of T4 `[P with T4]`
+- T5b `donor_answer` residue deletion (owner 2026-07-28) — after T1 (shared test file), `[P with T4/T5]`
+- T6 whole-estate green: full suite + full probe sweep re-run — after T1–T5b
 - T7 knowledge-sync + case-bank resolutions — after T6
 Order rationale: harness first (a Sonnet probe proves nothing), per-brain tasks in any order, shared files after per-brain drafts (R2 sweep needs the final neighbours), carriers parallel, one closing sweep.
 
@@ -157,7 +158,7 @@ Order rationale: harness first (a Sonnet probe proves nothing), per-brain tasks 
 
 - [ ] **Step 1 — R2 sweep (before editing):** re-read the WHOLE bundle + its loaded common fragments (`messaging.md`, `conductor.md`, `dialog-output.md`, `refusal-tone.md` — verdict.md §The LLM surface lists them; note: NO `uzbek-latin.md` here by design). Known contradictions this task must leave RESOLVED: (a) `✏️ / ◀` claims vs the fix-2 single-blue world (CLAUDE.md:63-64, 86-87); (b) the donor-try block vs role separation (1-observer.md:141-149, 73-74); (c) three-kinds claim vs the 4-kind tool (CLAUDE.md:41-43, 1-observer.md:62-65); (d) «Reply the confirm proposal…» naked promise vs the shipped `[[REPLY:]]` machinery (1-observer.md:184-185); (e) file-number-toward-humans examples vs the words-not-numbers ruling (1-observer.md:77-81, 287-296). Any FURTHER contradiction found → fix in the same edit or stop and record.
 - [ ] **Step 2 — apply §TEXTS-T1 below verbatim** (owner-approved wording; typo-level deviations only).
-- [ ] **Step 3 — RED→GREEN pin tests:** edit `tests/apps/doctor/test_brain_contract.py`: `_BRAIN_PENDING_ARGS: frozenset[str] = frozenset()` and `_VERDICT_KIND_PENDING: frozenset[str] = frozenset()`; refresh the two stale comments (the F2-59 carrier comment now reads «taught at fix-6»; the `DecisionKind.DONOR_ANSWER` exclusion comment now cites the 2026-07-26 supersession — the kind is NEVER taught, the enum stays for persisted rows). Run `.venv/bin/pytest tests/apps/doctor/test_brain_contract.py -q` → expect PASS only because Step 2 added `composed_ru`/`composed_uz`/`preliminary_approved` to the brain; prove the coupling by running the same file with Step 2 stashed (`git stash push -- ai/surfaces/doctor-operator` → FAIL → `git stash pop`).
+- [ ] **Step 3 — RED→GREEN pin tests:** edit `tests/apps/doctor/test_brain_contract.py`: `_BRAIN_PENDING_ARGS: frozenset[str] = frozenset()` and `_VERDICT_KIND_PENDING: frozenset[str] = frozenset()`; refresh the stale F2-59 carrier comment («taught at fix-6»). The `DecisionKind.DONOR_ANSWER` exclusion is NOT touched here — T5b deletes the member and the exclusion together. Run `.venv/bin/pytest tests/apps/doctor/test_brain_contract.py -q` → expect PASS only because Step 2 added `composed_ru`/`composed_uz`/`preliminary_approved` to the brain; prove the coupling by running the same file with Step 2 stashed (`git stash push -- ai/surfaces/doctor-operator` → FAIL → `git stash pop`).
 - [ ] **Step 4 — probes (2–3 runs each, behaviour oracles):**
   - `run_all.py` full observer belt (17 probes) — expect 17/17 (probe_08/anchors now honestly graded by the engine splitter);
   - `probe_t_claimguard.py` T1/T2/T4 — belts still catch the lie shapes;
@@ -446,10 +447,10 @@ shift with no story is not. The code strips the line and keeps your words either
 ```
 - **Move the date** → `reschedule_send` with the new date (resolve relative dates against the
   CALENDAR strip), the reason in both languages and `important` (your «Reason Quality» §3b
-  judgment). The reason is
-  always required: not given → ask ONE short question, once; the answer is held to the «Reason
-  Quality» bar. The old topic closes and a new one opens — she does not need to know that
-  mechanics, just confirm the new date.
+  judgment). The reason is always required: not given → ask ONE short question, once; the
+  answer is held to the «Reason Quality» bar. The tool refuses a reasonless call the same way
+  it refuses any incomplete input — ask, then call again. The old topic closes and a new one
+  opens — she does not need to know that mechanics, just confirm the new date.
 ```
 5. `8-producer.md` — in «A question for the lab» (the deliver bullet), append:
 ```
@@ -570,10 +571,30 @@ sentence.
 - [ ] Step 2 — implement the keyword (`"important": bool(full_ru.strip()) if important is None else important`); run → PASS.
 - [ ] Step 3 — failing tests for the CLI parse: a final text `"Clean text\n[[FACTS: {\"important\": false}]]"` → stored/shown text `"Clean text"`, parsed importance `False`; a clarification `"❓ Why?"` → detection still True AND the DISPLAYED text starts `"Why?"` (icon stripped at display, detection reads the RAW reply first — pin the precedence explicitly); garbage FACTS json → importance `None` + `WARNING` log `normalizer_important_facts_invalid`, text kept whole. Implement in `text_input_cli.py` via `parse_reply_markers(final_text)` (body already marker-stripped; `facts` json read once; narrow `except (ValueError, TypeError)` on the json — never a bare except); thread `important` through `CliSaveContext` (new field, default `None`) and every SAVE call into its service's `extend_action_payload(important=…)`. New INFO event `reason_importance_judged` (tid, contact_id, important) beside the existing result logging. The ❓ detection site is `text_input_cli.py:369` — keep it FIRST, strip only for display/storage.
 - [ ] Step 4 — failing test for `reschedule_send`: call with `important=False` → the written `SENT_TO_LAB` payload carries `"important": False`; call without → key ABSENT (legacy fallback in `reason_is_important` applies). Implement: `_RESCHEDULE_SCHEMA` gains `"important": {"type": "boolean", "description": "show the reason on the card? (the record keeps it either way)"}`; `_run_reschedule_send` threads `bool(args["important"])` when present. Run → PASS.
+- [ ] Step 4b — **the F2-36 reason belt (owner 2026-07-28 «добавь»):** failing test — `reschedule_send` with empty/missing `full_ru` or `full_uz` → refusal text `reason_required` (no `SENT_TO_LAB` write, no cancel of the old send); with both reasons → proceeds. Implement in `_run_reschedule_send` BEFORE any side effect, mirroring the `composed_summary_required` refusal shape (`apps/lab/mcp_tools.py:309-317`): `return _text("refused: reason_required — every reschedule carries the manager's reason; ask her one short question and call reschedule_send again with full_ru and full_uz")`. Then the R3 belt-map duty: locate the fix-1 belt-coverage map (`grep -rn "belt-coverage\|belt map" docs/ tests/`) and add TWO rows in the same commit — «reschedule reason: tool-boundary refusal (tier a)» and the honest CLI row «reschedule reason on ACTION flows: no belt (no tool boundary) — brain ❓ gate + reason-quality bar»; keep the map's drift test green.
 - [ ] Step 5 — BLAST-GREP sweep (gate `BLAST-GREP`): `grep -rn "CliSaveContext(" apps/ libs/` — every construction site gains the field (default keeps old sites compiling); `grep -rn "extend_action_payload(" apps/potential` — every caller threads `important=…` from its save context; the ast-grep rule `use-extend-action-payload` still passes (`bash tooling/dry/check.sh`); ratchets: no new `# noqa`, no `container.get` added.
 - [ ] Step 6 — full suite + `build_symbols` (public signature changed) + commit `fix-6 T5: the importance flag has an author — FACTS carrier + reschedule_send arg + ❓ display strip`.
 
 **DoD:** all new tests green; `reason_is_important` unchanged (reader already shipped); suite + dry gate green. **Risk:** the CLI reply path double-handles markers → mitigated by reusing `parse_reply_markers` exactly once; rollback = revert (payload key additive, database.md §20).
+
+---
+
+### Task T5b — delete the `donor_answer` engine residue (owner 2026-07-28)
+
+Owner ruling: prod is clean-slate (ZERO conveyor tables — the F2-23 prod read), the only
+`donor_answer` rows are disposable DEV data, «мы строим всё с самого начала и до конца» — so
+the vocabulary member fix-5 left behind is DEAD code, not a legacy reader. Runs AFTER T1
+(both edit `tests/apps/doctor/test_brain_contract.py`).
+
+**Files:** Modify `libs/flows/observer_proposals.py` (`ObserverProposalKind.DONOR_ANSWER` :59 · `_PAYLOAD_MODEL_BY_KIND` row :209 · `_DECISION_HOOK_KINDS` member :636) · `apps/doctor/features/dialog/handlers.py` (`_DECISION_KINDS` row :87) · `apps/doctor/services/decision_rights.py` (`DecisionKind.DONOR_ANSWER` :42) · Tests: `tests/apps/doctor/test_facts_kind_vocabulary_drift.py` (delete `test_donor_answer_is_a_decision_hook_kind`) · `tests/libs/flows/test_observer_proposals.py:816,829` (the classify test INVERTS: a `"kind": "donor_answer"` FACTS now files CLARIFY/unsure via the unknown-kind default — assert that, citing this ruling) · `tests/apps/doctor/test_brain_contract.py` (drop the `DONOR_ANSWER` exclusion — `named_kinds = set(DecisionKind)`) · `tests/apps/potential/services/test_role_separation.py` (extend).
+
+- [ ] Step 1 — RED first: extend `test_role_separation.py` with `assert "donor_answer" not in {m.value for m in ObserverProposalKind}` → FAIL while the member exists.
+- [ ] Step 2 — delete the five code sites above; run the failing test → PASS.
+- [ ] Step 3 — sweep the tests listed above (delete / invert with the ruling cited in the docstring); `grep -rn "donor_answer\|DONOR_ANSWER" apps/ libs/ tests/` → the only allowed survivors are comments explaining the retirement (the `test_role_separation.py` precedent) and this plan/bank prose.
+- [ ] Step 4 — dev-DB hygiene: `SELECT count(*) FROM call_bot.observer_proposals WHERE kind='donor_answer'` on the dev DB; rows found → DELETE them (disposable dev data; a pending one would otherwise crash the kind parse after the member is gone). Record the count in the Execute ledger.
+- [ ] Step 5 — full suite + commit `fix-6 T5b: the donor_answer vocabulary leaves the engine (owner 2026-07-28 — clean-slate build)`.
+
+**DoD:** grep-zero (modulo retirement comments); suite green; dev DB carries no `donor_answer` row. **Risk:** none on prod (tables don't exist there); rollback = revert.
 
 ---
 
@@ -634,7 +655,9 @@ sentence.
 | texts land for the OWNER before Execute (R1) | §TEXTS blocks + the hand-off gate line |
 | case→brain→probe map | §Case→brain→probe MAP |
 | knowledge-sync gate | T7 |
-| no code beyond what texts require | T0 (harness, gitignored) + T5 (carriers) + pin-test edits inside T1–T3 — each grounded above |
+| F2-36 reason belt (owner «добавь», 2026-07-28) | T5 Step 4b + the two R3 belt-map rows |
+| `donor_answer` residue deletion (owner clean-slate ruling, 2026-07-28) | T5b |
+| no code beyond what texts + the owner's 2026-07-28 words require | T0 (harness, gitignored) + T5/T5b + pin-test edits inside T1–T3 — each grounded above |
 
 No orphan requirement; no orphan task (T6 serves the proof duty; T4 serves C10/C15/C24 shared halves).
 
@@ -642,8 +665,8 @@ No orphan requirement; no orphan task (T6 serves the proof duty; T4 serves C10/C
 
 - [x] CONSISTENCY: PASS — every design-§4.5b decision maps to a task (spec-coverage map); terminology matches the design + code (kind/tool/marker names copied from schemas and engine constants, cited file:line at each use).
 - [x] COMPLETENESS: PASS — the Case→brain→probe MAP dispositions EVERY bank entry (S1–S11, C1–C30) + every per-phase case-bank duty; superseded/polygon/already-fixed rows carry their citation; Clarify log ends with nothing open.
-- [x] GRANULARITY: PASS — 8 tasks, each independently testable and rejectable (per-brain bundles, shared rules, carriers, sweep, sync); no placeholder text (grep for TBD/TODO/etc. clean; every §TEXTS block is full verbatim wording).
-- [x] DEPENDENCY: PASS — T0 first; T1–T3 `[P]`-independent after T0 (different files, different probe sets); T4 after the per-brain drafts (its sweep reads them); T5 `[P]` with T4 (no shared file); T6 after all; T7 last. No migration, so no two-deploy split owed.
+- [x] GRANULARITY: PASS — 9 tasks, each independently testable and rejectable (per-brain bundles, shared rules, carriers, residue deletion, sweep, sync); no placeholder text (grep for TBD/TODO/etc. clean; every §TEXTS block is full verbatim wording).
+- [x] DEPENDENCY: PASS — T0 first; T1–T3 `[P]`-independent after T0 (different files, different probe sets); T4 after the per-brain drafts (its sweep reads them); T5 `[P]` with T4 (no shared file); T5b after T1 (both edit `test_brain_contract.py`), `[P]` with T4/T5; T6 after all; T7 last. No migration, so no two-deploy split owed.
 - [x] TESTABILITY: PASS — every task names its exact tests/probes, run commands (`.venv/bin/pytest …`, `ENV=test uv run python …`) and expected outcomes; brain edits are graded by drift-locks + behavioural probe oracles (2–3 runs).
 - [x] SAFETY: PASS — every task is a plain git revert (brain files & additive JSONB key); the R1 owner gate stands BETWEEN this plan and Execute (irreversible-ish `ai/**` edits flagged for the human checkpoint by design).
 - [x] FRESH-EXECUTOR: PASS — a zero-context executor gets exact old→new text pairs, file:line anchors, grep commands, run commands, oracles; the only judgment left is typo-level.
@@ -656,6 +679,7 @@ No orphan requirement; no orphan task (T6 serves the proof duty; T4 serves C10/C
 - [x] PATH-PIN: PASS — every cited path verified this session (`ls`/`grep`): brain bundles, probe files (probe_01…17, probe_t_claimguard, t3_rebuilt, anchors, f9_probes, sweep/tools listings), specs, tests (`tests/apps/potential/flows/` exists; `tests/apps/potential/common/test_action_payload.py` EXISTS → extend); created-by-task paths are explicitly marked (probes 18–22/30–33, `test_text_input_cli_important.py`, `others/acceptance/conveyor-2/normalizer/`).
 - [x] BLAST-GREP: PASS — no DI/container change (no provider touched; no `container.get` added); no migration (additive JSONB key only — fresh-DB count untouched); ratchets respected (no new noqa; `important` params stay under arg caps: `extend_action_payload` goes 4→5 kw-only args, below PLR0913=8); boundary guards enumerated per task (brain-contract needles table in §Norms; lab/normalizer pin tests extended IN the same tasks; `test_brain_dialog` marker pin + fragment-content needles run in T4 Step 3; ast-grep `use-extend-action-payload` re-run in T5 Step 5; `4-actions.md` untouched so `test_advisor_wiring_drift` unaffected).
 - [x] REUSE-CATALOG: PASS — ledger in §Reuse-catalog: all 7 card shards read + registry + targeted symbols-shard greps (hits confirmed for `extend_action_payload`/`reason_is_important`/`parse_reply_markers`); nearest components named with the reuse decision each; no new component invented.
+- [x] AMENDMENT RE-CHECK (2026-07-28, second pass — owner-ordered fresh-eyes read + three owner words): fresh-eyes findings fixed (the «Собдать» typo; C20's accordion-voice attribution moved to T3; the broken line inside §TEXTS-T3 item 4 rejoined); owner words folded in as T5 Step 4b (reason belt, refusal shape cited `apps/lab/mcp_tools.py:309-317`), T5b (`donor_answer` deletion — five code sites + four test files enumerated with line pins read this session), and the names decision recorded closed (clarify 3). Task count, graph, coverage map, needle note and DEPENDENCY updated together — cross-refs re-checked after the insertion.
 
 
 
