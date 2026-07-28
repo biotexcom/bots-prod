@@ -12,9 +12,10 @@ no calendar — e.g. "starts June 1, waiting for her to buy the meds") → treat
 the treatment **end** date; the start / details live in the ▸.
 
 ## Manage (all via `✍️`; reuse the «Reason Quality» rules)
-- **reschedule** — the date moves (from text). A plain date shift → move the date and **show no reason**;
-  something material (nausea from the pills, a doctor's pause) → move the date and record the note in the ▸.
-  (Same trivial-vs-material rule as the analyses reschedule.)
+- **reschedule** — the date moves (from text). Ask the reason once when she gave none; the reason is
+  always recorded, and your importance flag decides whether the ▸ shows it — a plain date shift is
+  not important, a material story (nausea from the pills, a doctor's pause) is. (Same rule as the
+  analyses reschedule — «Reason Quality» §3b.)
 - **cancel / not-treated** — she dropped it: ask the explicit reason; **terminal — the reason overrides
   everything in the ▸**.
 - **done** — completed.
