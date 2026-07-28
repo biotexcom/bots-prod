@@ -980,6 +980,61 @@ async def test_reschedule_cancels_and_recreates(
     assert event_payload["is_retake"] is True  # carried, not recomputed
 
 
+async def test_reschedule_carries_the_brains_importance_flag(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # fix-6 T5 (F2-33): the brain judges whether the card SHOWS the reason; the
+    # record keeps the words either way.
+    mocks.fetcher.fetch_card.return_value = _active_card()
+    mocks.dispatcher.create_send.return_value = 12
+    out = await tools["reschedule_send"].run(
+        {
+            "new_date": "2026-07-15",
+            "full_ru": "перенесла на 15-е",
+            "full_uz": "15-ga ko'chirdi",
+            "important": False,
+        },
+        _ctx(container),
+    )
+    assert "is_error" not in out, out
+    assert mocks.events.append.await_args.kwargs["payload"]["important"] is False
+
+
+async def test_reschedule_without_the_flag_leaves_the_key_absent(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # No flag → no key: `reason_is_important` keeps its legacy fallback for the
+    # events written before the brain had a say.
+    mocks.fetcher.fetch_card.return_value = _active_card()
+    mocks.dispatcher.create_send.return_value = 12
+    await tools["reschedule_send"].run(
+        {
+            "new_date": "2026-07-15",
+            "full_ru": "перенесла на 15-е",
+            "full_uz": "15-ga ko'chirdi",
+        },
+        _ctx(container),
+    )
+    assert "important" not in mocks.events.append.await_args.kwargs["payload"]
+
+
+async def test_reschedule_refuses_a_reasonless_call(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # fix-6 T5 Step 4b — the F2-36 belt (owner 2026-07-28 «добавь»): every
+    # reschedule carries the manager's reason. The refusal IS the one free
+    # in-turn retry, and it fires BEFORE any side effect.
+    mocks.fetcher.fetch_card.return_value = _active_card()
+    out = await tools["reschedule_send"].run(
+        {"new_date": "2026-07-15", "full_ru": "  ", "full_uz": ""},
+        _ctx(container),
+    )
+    assert "reason_required" in out["content"][0]["text"]
+    mocks.dispatcher.cancel_send.assert_not_awaited()
+    mocks.dispatcher.create_send.assert_not_awaited()
+    mocks.events.append.assert_not_awaited()
+
+
 async def test_reschedule_refuses_when_not_active(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:

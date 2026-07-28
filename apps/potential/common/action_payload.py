@@ -23,13 +23,15 @@ def extend_action_payload(
     full_ru: str,
     full_uz: str,
     extra: Mapping[str, Any],
+    important: bool | None = None,
 ) -> dict[str, Any]:
     """Build the `ACTION_EXTENDED` payload.
 
     F2-33: the manager's words are ALWAYS stored; `important` alone decides
     whether the card shows them. Code can only judge «he typed something» —
-    fix-6 gives the brain the say, and the reader's legacy fallback keeps old
-    events (which carry no flag) rendering exactly as before.
+    fix-6 gives the brain the say via the `important` argument, and `None`
+    keeps the legacy derivation so old events (which carry no flag) and
+    callers with no brain judgment render exactly as before.
     """
     overlap = {"previous_event_id", "full_ru", "full_uz", "important"} & extra.keys()
     if overlap:
@@ -41,6 +43,6 @@ def extend_action_payload(
         "previous_event_id": previous_event_id,
         "full_ru": full_ru,
         "full_uz": full_uz,
-        "important": bool(full_ru.strip()),
+        "important": bool(full_ru.strip()) if important is None else important,
         **extra,
     }

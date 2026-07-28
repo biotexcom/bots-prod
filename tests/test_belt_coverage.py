@@ -99,6 +99,26 @@ BELT_ROWS: tuple[BeltRow, ...] = (
         "empty motivation",
     ),
     BeltRow(
+        # fix-6 T5 Step 4b (owner 2026-07-28 «добавь»): the producer's
+        # reschedule now refuses a reasonless call at the tool boundary.
+        "carry the manager's reason on every reschedule (F2-36)",
+        "producer",
+        "tool_boundary",
+        "apps/potential/mcp_producer_tools.py",
+        "reason_required",
+    ),
+    BeltRow(
+        # The CLI reschedule flows have NO tool boundary to refuse at — the
+        # brain's ❓ gate plus the «Reason Quality» bar are the whole
+        # enforcement, and the polygon owns their incidence. Recorded honestly
+        # rather than left off the map (rider R3).
+        "carry the manager's reason on a CLI reschedule (F2-36)",
+        "normalizer-cli",
+        "polygon_only",
+        "",
+        "",
+    ),
+    BeltRow(
         "deep-read a file before ANY verdict about it (F2-52)",
         "lab",
         "polygon_only",

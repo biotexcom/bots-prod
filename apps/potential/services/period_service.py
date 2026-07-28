@@ -122,6 +122,7 @@ class PeriodService:
         new_expected_date: date,
         full_ru: str = "",
         full_uz: str = "",
+        important: bool | None = None,
     ) -> int:
         eid = await self._writer.append(
             contact_id=contact_id,
@@ -130,6 +131,7 @@ class PeriodService:
                 previous_event_id=previous_event_id,
                 full_ru=full_ru,
                 full_uz=full_uz,
+                important=important,
                 extra={
                     "new_expected_date": new_expected_date.isoformat(),
                 },

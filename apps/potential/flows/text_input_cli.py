@@ -10,6 +10,7 @@ resume-fallback guard.
 from __future__ import annotations
 
 import contextlib
+import json
 import re
 import time
 from dataclasses import dataclass
@@ -38,6 +39,7 @@ from apps.potential.common.calendar_strip import calendar_strip
 from apps.potential.flows.normalizer_templates import NormalizerBannerTemplates
 from apps.potential.services.protocols import AdvisorContextSource
 from libs.core.i18n import current_lang
+from libs.flows.brain_markers import parse_reply_markers
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.llm.engine.claude_runner import (
@@ -139,6 +141,61 @@ class CliSaveContext:
     cli_msg_ids: list[int]
     correction_count: int
     duration_sec: float
+    # fix-6 T5: the brain's materiality judgment for this reason. `None` = it
+    # made none, and `extend_action_payload` keeps its legacy derivation.
+    important: bool | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class _NormalizerReply:
+    """One model reply, split into what is stored, what the manager sees, and
+    the brain's importance judgment (fix-6 T5)."""
+
+    is_clarification: bool
+    stored_text: str
+    display_text: str
+    important: bool | None
+
+
+def _important_from_facts(facts_raw: str | None) -> bool | None:
+    """Read `important` off the reply's `[[FACTS: …]]` json.
+
+    A malformed marker degrades to `None` (the shipped legacy derivation) and
+    logs — the flag is cosmetic, and a bad json must never cost the manager her
+    note. The catch is narrow on purpose: json shape errors only.
+    """
+    if not facts_raw:
+        return None
+    try:
+        value = json.loads(facts_raw).get("important")
+    except (ValueError, TypeError, AttributeError):
+        logger.warning("normalizer_important_facts_invalid", facts=facts_raw)
+        return None
+    return None if value is None else bool(value)
+
+
+def _parse_normalizer_reply(final_text: str) -> _NormalizerReply:
+    """Split the model's raw reply for storage, display and the flag.
+
+    Precedence is FIXED and pinned by tests: the ❓ clarification detection
+    reads the RAW reply first — the icon is this surface's machine protocol
+    (`text_input_cli` keys the review flow off it) — and only the DISPLAY drops
+    it (F2-37 п.5). Marker lines go through the ONE shared grammar
+    (`parse_reply_markers`), never a second regex.
+    """
+    is_clarification = final_text.lstrip().startswith("❓")
+    parsed = parse_reply_markers(final_text)
+    body = parsed.body
+    stored = body if is_clarification else strip_confirm_line(body)
+    display = (
+        body.lstrip().removeprefix("❓").lstrip() if is_clarification else stored
+    )
+    return _NormalizerReply(
+        is_clarification=is_clarification,
+        stored_text=stored,
+        display_text=display,
+        important=_important_from_facts(parsed.facts),
+    )
 
 
 async def start_cli_normalization(
@@ -366,25 +423,26 @@ async def _normalization_task_body(
         await state.update_data(cli_msg_ids=cli_msg_ids)
         return
 
-    is_clarification = final_text.lstrip().startswith("❓")
-    # display_text = what the manager sees. Non-clarification: `normalized` is the
-    # pure stored DATA (confirm line stripped); the clarification «❓…» is stored
-    # verbatim (it is a question, not a normalized note).
-    normalized = final_text if is_clarification else strip_confirm_line(final_text)
+    # fix-6 T5: ONE split for storage, display and the brain's importance flag.
+    # `display_text` is what the manager sees — marker lines and the ❓ machine
+    # icon are already gone; `normalized` is the pure stored DATA.
+    reply = _parse_normalizer_reply(final_text)
+    is_clarification = reply.is_clarification
+    normalized = reply.stored_text
 
     if is_clarification:
         # fix-5 T6b: the ❓ screen carries [◀ Отмена] only — the manager answers
         # by WRITING (waiting_llm_review accepts text); the ❓ turn itself is in
         # session memory.
         reply_markup = _banner_keyboard(None)
-        display_text = final_text  # a question — show as-is
+        display_text = reply.display_text  # the icon is machine-only (F2-37 п.5)
     else:
         confirm_btn = _step_btn(FlowStepAction.CONFIRM, FlowPrompts.confirm_label())
         reply_markup = InlineKeyboardMarkup(
             # fix-5 T6b: ✅ + ◀ only — the manager corrects by writing.
             inline_keyboard=[[confirm_btn], [_cancel_btn()]],
         )
-        display_text = f"{normalized}\n\n{FlowPrompts.confirm_question()}"
+        display_text = f"{reply.display_text}\n\n{FlowPrompts.confirm_question()}"
 
     # Bug 8 (+ C1): leave the busy window BEFORE sending the card. BOTH a
     # clarification «❓…» and a normalized result land in waiting_llm_review
@@ -403,10 +461,18 @@ async def _normalization_task_body(
         response_text=final_text,
         is_clarification=is_clarification,
     )
+    if reply.important is not None:
+        logger.info(
+            "reason_importance_judged",
+            tid=tid,
+            contact_id=entity_id,
+            important=reply.important,
+        )
 
     await state.update_data(
         cli_msg_ids=cli_msg_ids,
         last_normalized_text=normalized,
+        reason_important=reply.important,
     )
 
 
@@ -625,6 +691,7 @@ async def _confirm_callback_body(
         logger.exception("normalizer_confirm_memory_clear_failed", tid=tid)
 
     entry_msg_id = int(data.get("entry_msg_id", 0))
+    important = data.get("reason_important")
     return CliSaveContext(
         telegram_id=tid,
         entity_id=entity_id,
@@ -634,6 +701,9 @@ async def _confirm_callback_body(
         cli_msg_ids=cli_msg_ids,
         correction_count=correction_count,
         duration_sec=round(duration, 1),
+        # fix-6 T5: the brain judged materiality on the normalization turn; the
+        # flag rides the save context to the ONE payload builder.
+        important=None if important is None else bool(important),
     )
 
 

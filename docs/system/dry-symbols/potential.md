@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 4b4c074f · symbols 1006 · documented 231 · undocumented 775 -->
+<!-- generated: 055ad737 · symbols 1006 · documented 231 · undocumented 775 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -25,7 +25,7 @@
 
 ## apply
 `apply(contact_id, surname, given_name, patronymic, dob, passport_no, doc_type, mrz, telegram_file_id, file_row_id, created_by) -> tuple[int, bool | None]` — INSERT passport row; UPDATE contacts SET name=«Фамилия Имя · `apps/potential/services/passport_service.py:43`
-`apply_donor_ok_program(contact_id, telegram_id) -> None` — B5 persisted side: a 🥼🥼 approval keeps a pure 'donor' a 'donor'; · `apps/potential/services/analysis_service.py:646`
+`apply_donor_ok_program(contact_id, telegram_id) -> None` — B5 persisted side: a 🥼🥼 approval keeps a pure 'donor' a 'donor'; · `apps/potential/services/analysis_service.py:652`
 `apply_donor_ok_program(contact_id, telegram_id) -> None` — B5: a 🥼🥼 approval keeps a pure 'donor', else writes · `apps/potential/services/protocols.py:338`
 
 ## archive
@@ -223,11 +223,11 @@
 `calendar_title(description) -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:161`
 
 ## cancel
-`cancel_other(contact_id, telegram_id, previous_event_id, original_lang, normalized_by_llm, cancel_date, full_ru, full_uz) -> int` · `apps/potential/services/other_service.py:128`
+`cancel_other(contact_id, telegram_id, previous_event_id, original_lang, normalized_by_llm, cancel_date, full_ru, full_uz) -> int` · `apps/potential/services/other_service.py:130`
 `cancel_other(contact_id, telegram_id, previous_event_id, original_lang, normalized_by_llm, cancel_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:442`
-`cancel_treatment_not_treated(contact_id, telegram_id, previous_event_id, cancel_date, original_lang, normalized_by_llm, full_ru, full_uz) -> int` · `apps/potential/services/analysis_service.py:339`
+`cancel_treatment_not_treated(contact_id, telegram_id, previous_event_id, cancel_date, original_lang, normalized_by_llm, full_ru, full_uz) -> int` · `apps/potential/services/analysis_service.py:343`
 `cancel_treatment_not_treated(contact_id, telegram_id, previous_event_id, cancel_date, original_lang, normalized_by_llm, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:288`
-`cancel_waiting_period(contact_id, telegram_id, previous_event_id, original_lang, normalized_by_llm, cancel_date, full_ru, full_uz) -> int` · `apps/potential/services/period_service.py:147`
+`cancel_waiting_period(contact_id, telegram_id, previous_event_id, original_lang, normalized_by_llm, cancel_date, full_ru, full_uz) -> int` · `apps/potential/services/period_service.py:149`
 `cancel_waiting_period(contact_id, telegram_id, previous_event_id, original_lang, normalized_by_llm, cancel_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:115`
 
 ## coke
@@ -363,8 +363,8 @@
 
 ## extend
 `extend(event_id) -> None` · `apps/potential/services/track_state/analysis.py:31`
-`extend_action_payload(previous_event_id, full_ru, full_uz, extra) -> dict[str, Any]` — Build the `ACTION_EXTENDED` payload. · `apps/potential/common/action_payload.py:20`
-`extend_coke(contact_id, telegram_id, previous_event_id, new_start_date, full_ru, full_uz) -> int` · `apps/potential/services/period_service.py:240`
+`extend_action_payload(previous_event_id, full_ru, full_uz, extra, important) -> dict[str, Any]` — Build the `ACTION_EXTENDED` payload. · `apps/potential/common/action_payload.py:20`
+`extend_coke(contact_id, telegram_id, previous_event_id, new_start_date, full_ru, full_uz) -> int` · `apps/potential/services/period_service.py:242`
 `extend_coke(contact_id, telegram_id, previous_event_id, new_start_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:157`
 
 ## fetch
@@ -374,7 +374,7 @@
 `fetch_page(telegram_id, filter_, page, search_query, sub_filter, counts) -> ListPageData` · `apps/potential/services/protocols.py:18`
 
 ## finish
-`finish_coke(contact_id, telegram_id, previous_event_id, end_date) -> int` · `apps/potential/services/period_service.py:183`
+`finish_coke(contact_id, telegram_id, previous_event_id, end_date) -> int` · `apps/potential/services/period_service.py:185`
 `finish_coke(contact_id, telegram_id, previous_event_id, end_date) -> int` · `apps/potential/services/protocols.py:131`
 
 ## fire
@@ -444,12 +444,12 @@
 `get_ui_state(tid) -> PotentialUIState` · `apps/potential/repositories/redis_potential_session.py:81`
 
 ## global
-`global_stop_on_doctor_rejection(contact_id, telegram_id, rejection_date, full_ru, full_uz, doctor_event_id, card) -> list[int]` · `apps/potential/services/analysis_service.py:496`
+`global_stop_on_doctor_rejection(contact_id, telegram_id, rejection_date, full_ru, full_uz, doctor_event_id, card) -> list[int]` · `apps/potential/services/analysis_service.py:502`
 `global_stop_on_doctor_rejection(contact_id, telegram_id, rejection_date, full_ru, full_uz, doctor_event_id, card) -> list[int]` · `apps/potential/services/protocols.py:383`
 
 ## handle
-`handle_confirm_callback(cb, state, bot, process_manager) -> CliSaveContext | None` · `apps/potential/flows/text_input_cli.py:462`
-`handle_edit_callback(cb, state) -> None` · `apps/potential/flows/text_input_cli.py:427`
+`handle_confirm_callback(cb, state, bot, process_manager) -> CliSaveContext | None` · `apps/potential/flows/text_input_cli.py:528`
+`handle_edit_callback(cb, state) -> None` · `apps/potential/flows/text_input_cli.py:493`
 
 ## has
 `has(events, etype) -> bool` · `apps/potential/services/report/event_query.py:64`
@@ -665,8 +665,8 @@
 `program_token(program_type) -> str` · `apps/potential/services/report/templates/detail.py:24`
 
 ## prolong
-`prolong_treatment(contact_id, telegram_id, previous_event_id, original_lang, normalized_by_llm, new_end_date, full_ru, full_uz) -> int` · `apps/potential/services/analysis_service.py:273`
 `prolong_treatment(contact_id, telegram_id, previous_event_id, original_lang, normalized_by_llm, new_end_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:258`
+`prolong_treatment(contact_id, telegram_id, previous_event_id, original_lang, normalized_by_llm, new_end_date, full_ru, full_uz, important) -> int` · `apps/potential/services/analysis_service.py:273`
 
 ## prompt
 `prompt() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:136`
@@ -707,7 +707,7 @@
 ## record
 `record_conveyor_treatment(contact_id, telegram_id, verdict_event_id, plan_step, original_lang, normalized_by_llm, treatment_end_date, full_ru, full_uz) -> int` — ф6 GRILL-9: a conveyor cure-first treatment — ONE ACTION_SCHEDULED · `apps/potential/services/analysis_service.py:176`
 `record_conveyor_treatment(contact_id, telegram_id, verdict_event_id, plan_step, original_lang, normalized_by_llm, treatment_end_date, full_ru, full_uz) -> int` — ф6: record a conveyor cure-first treatment (one ACTION_SCHEDULED). · `apps/potential/services/protocols.py:227`
-`record_donor_verdict(contact_id, telegram_id, previous_event_id, verdict, donor_expected_at, original_lang, normalized_by_llm, full_ru, full_uz) -> int` · `apps/potential/services/analysis_service.py:373`
+`record_donor_verdict(contact_id, telegram_id, previous_event_id, verdict, donor_expected_at, original_lang, normalized_by_llm, full_ru, full_uz) -> int` · `apps/potential/services/analysis_service.py:377`
 `record_donor_verdict(contact_id, telegram_id, previous_event_id, verdict, donor_expected_at, original_lang, normalized_by_llm, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:307`
 `record_verdict_ok(contact_id, telegram_id, previous_event_id, verdict_date) -> int` · `apps/potential/services/analysis_service.py:94`
 `record_verdict_ok(contact_id, telegram_id, previous_event_id, verdict_date) -> int` · `apps/potential/services/protocols.py:205`
@@ -717,7 +717,7 @@
 `record_verdict_treatment(contact_id, telegram_id, previous_analysis_event_id, original_lang, normalized_by_llm, treatment_end_date, full_ru, full_uz) -> tuple[int, int]` · `apps/potential/services/protocols.py:214`
 
 ## register
-`register() -> None` · `apps/potential/mcp_producer_tools.py:2001`
+`register() -> None` · `apps/potential/mcp_producer_tools.py:2031`
 `register() -> None` · `apps/potential/mcp_tools.py:181`
 
 ## render
@@ -748,17 +748,17 @@
 ## reschedule
 `reschedule_dif(contact_id, telegram_id, new_date, full_ru, full_uz) -> int` · `apps/potential/services/dif_service.py:70`
 `reschedule_dif(contact_id, telegram_id, new_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:561`
-`reschedule_doctor(contact_id, telegram_id, previous_event_id, new_scheduled_date, stage, full_ru, full_uz) -> int` · `apps/potential/services/analysis_service.py:461`
 `reschedule_doctor(contact_id, telegram_id, previous_event_id, new_scheduled_date, stage, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:174`
+`reschedule_doctor(contact_id, telegram_id, previous_event_id, new_scheduled_date, stage, full_ru, full_uz, important) -> int` · `apps/potential/services/analysis_service.py:465`
 `reschedule_flight(contact_id, telegram_id, new_date, full_ru, full_uz) -> int` · `apps/potential/services/dif_service.py:131`
 `reschedule_flight(contact_id, telegram_id, new_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:600`
-`reschedule_other(contact_id, telegram_id, previous_event_id, new_end_date, full_ru, full_uz) -> int` · `apps/potential/services/other_service.py:97`
 `reschedule_other(contact_id, telegram_id, previous_event_id, new_end_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:428`
+`reschedule_other(contact_id, telegram_id, previous_event_id, new_end_date, full_ru, full_uz, important) -> int` · `apps/potential/services/other_service.py:97`
 `reschedule_title() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:47`
-`reschedule_treatment(contact_id, telegram_id, previous_event_id, new_end_date, full_ru, full_uz) -> int` · `apps/potential/services/analysis_service.py:308`
 `reschedule_treatment(contact_id, telegram_id, previous_event_id, new_end_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:274`
-`reschedule_waiting(contact_id, telegram_id, previous_event_id, new_expected_date, full_ru, full_uz) -> int` · `apps/potential/services/period_service.py:116`
+`reschedule_treatment(contact_id, telegram_id, previous_event_id, new_end_date, full_ru, full_uz, important) -> int` · `apps/potential/services/analysis_service.py:310`
 `reschedule_waiting(contact_id, telegram_id, previous_event_id, new_expected_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:101`
+`reschedule_waiting(contact_id, telegram_id, previous_event_id, new_expected_date, full_ru, full_uz, important) -> int` · `apps/potential/services/period_service.py:116`
 
 ## rescheduled
 `rescheduled(new_send_id) -> str` · `apps/potential/mcp_producer_messages.py:118`
@@ -770,9 +770,9 @@
 `return_to_queue(contact_id, telegram_id, reason_code, original_lang, normalized_by_llm, previous_event_id, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:486`
 
 ## save
-`save_doctor_1st_appointment(contact_id, telegram_id, scheduled_date) -> int` · `apps/potential/services/analysis_service.py:413`
+`save_doctor_1st_appointment(contact_id, telegram_id, scheduled_date) -> int` · `apps/potential/services/analysis_service.py:417`
 `save_doctor_1st_appointment(contact_id, telegram_id, scheduled_date) -> int` · `apps/potential/services/protocols.py:353`
-`save_doctor_2nd_appointment(contact_id, telegram_id, scheduled_date) -> int` · `apps/potential/services/analysis_service.py:437`
+`save_doctor_2nd_appointment(contact_id, telegram_id, scheduled_date) -> int` · `apps/potential/services/analysis_service.py:441`
 `save_doctor_2nd_appointment(contact_id, telegram_id, scheduled_date) -> int` · `apps/potential/services/protocols.py:366`
 `save_main_msg_id(tid, msg_id) -> None` — Write THE main message id into the trainee key shared by both tabs. · `apps/potential/repositories/redis_potential_session.py:101`
 `save_ui_state(tid, page, filter_key, opened_contact_id, search_query, sub_filter, current_screen) -> None` · `apps/potential/repositories/redis_potential_session.py:43`
@@ -796,7 +796,7 @@
 `set_current_screen(tid, screen) -> None` · `apps/potential/repositories/redis_potential_session.py:120`
 `set_program_type(contact_id, program_type) -> bool` — Upsert — overwrites whenever the value differs (B7: latest choice · `apps/potential/repositories/contact_potential_repo.py:108`
 `set_program_type(contact_id, program_type) -> bool` · `apps/potential/repositories/protocols.py:136`
-`set_program_type(contact_id, telegram_id, program_type) -> bool` — Upsert program_type. Returns True if the column changed, False if · `apps/potential/services/analysis_service.py:620`
+`set_program_type(contact_id, telegram_id, program_type) -> bool` — Upsert program_type. Returns True if the column changed, False if · `apps/potential/services/analysis_service.py:626`
 `set_program_type(contact_id, telegram_id, program_type) -> bool` · `apps/potential/services/protocols.py:330`
 
 ## source
@@ -805,12 +805,12 @@
 
 ## start
 `start(event_id) -> None` · `apps/potential/services/track_state/analysis.py:28`
-`start_cli_normalization(msg, state, bot, process_manager, event_context, advisor, existing_text) -> None` · `apps/potential/flows/text_input_cli.py:144`
+`start_cli_normalization(msg, state, bot, process_manager, event_context, advisor, existing_text) -> None` · `apps/potential/flows/text_input_cli.py:201`
 `start_coke(contact_id, telegram_id, start_date) -> int` · `apps/potential/services/period_service.py:92`
 `start_coke(contact_id, telegram_id, start_date) -> int` · `apps/potential/services/protocols.py:90`
 
 ## stop
-`stop_coke(contact_id, telegram_id, previous_event_id, stop_date, full_ru, full_uz) -> int` · `apps/potential/services/period_service.py:210`
+`stop_coke(contact_id, telegram_id, previous_event_id, stop_date, full_ru, full_uz) -> int` · `apps/potential/services/period_service.py:212`
 `stop_coke(contact_id, telegram_id, previous_event_id, stop_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:143`
 
 ## subrow
@@ -885,7 +885,7 @@
 `conv_col() -> str` · `apps/potential/services/report/templates/summary.py:101`
 `could_not_process() -> str` · `apps/potential/flows/normalizer_templates.py:10`
 `days_word(n) -> str` · `apps/potential/features/potential_pipeline/render/relative_date.py:8`
-`delete_cli_messages(bot, chat_id, cli_msg_ids) -> None` · `apps/potential/flows/text_input_cli.py:640`
+`delete_cli_messages(bot, chat_id, cli_msg_ids) -> None` · `apps/potential/flows/text_input_cli.py:710`
 `delivered(message_id) -> str` · `apps/potential/mcp_producer_messages.py:155`
 `deviation_line(d) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:640`
 `dispatch_one(contact_id, send_id) -> bool` — True = SENT_TO_DOCTOR now exists (dispatched or already there). · `apps/potential/services/doctor_dispatch.py:242`
@@ -939,7 +939,7 @@
 `sort_report_items(items, now, folded) -> list[_Item]` · `apps/potential/services/report/girl_sort.py:183`
 `sources_sheet_title() -> str` · `apps/potential/services/report/templates/summary.py:81`
 `status_circle(expected, today, prev_close) -> str` · `apps/potential/features/potential_pipeline/render/track_line.py:99`
-`strip_confirm_line(text) -> str` — Safety net: the normalizer prompt no longer appends a confirmation line, · `apps/potential/flows/text_input_cli.py:92`
+`strip_confirm_line(text) -> str` — Safety net: the normalizer prompt no longer appends a confirmation line, · `apps/potential/flows/text_input_cli.py:94`
 `sub_icon(sub) -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:52`
 `success(name) -> str` · `apps/potential/features/potential_pipeline/templates/transfer.py:30`
 `surrogate_age_blocked(age) -> str` · `apps/potential/mcp_producer_messages.py:230`
@@ -964,7 +964,7 @@
 `ArchiveConfirmAction` · `apps/potential/features/potential_pipeline/handlers/archive/archive_flow.py:140`
 `ArchiveFlowTemplates` — All trainee-facing texts for the [🗑 В архив] flow. · `apps/potential/features/potential_pipeline/templates/archive_flow.py:20`
 `ArchiveReason` · `apps/potential/features/potential_pipeline/handlers/archive/archive_flow.py:127`
-`CalendarHandoff` — Where stage 1 stashes its text and which calendar screen follows it (§37). · `apps/potential/features/potential_pipeline/handlers/confirm_flow.py:184`
+`CalendarHandoff` — Where stage 1 stashes its text and which calendar screen follows it (§37). · `apps/potential/features/potential_pipeline/handlers/confirm_flow.py:194`
 `CallbackFlowTemplates` — All trainee-facing texts for the [↩️ В обзвон] flow. · `apps/potential/features/potential_pipeline/templates/callback_flow.py:19`
 `CandidateEvent` — Shallow-immutable projection of one event row. · `apps/potential/models/candidate_event.py:12`
 `CandidateListView` · `apps/potential/features/potential_pipeline/render/formatting.py:57`
@@ -972,7 +972,7 @@
 `CardAction` · `apps/potential/features/potential_pipeline/callbacks.py:129`
 `CardFetcher` · `apps/potential/services/protocols.py:38`
 `CardMode` · `apps/potential/models/enums.py:153`
-`CliSaveContext` · `apps/potential/flows/text_input_cli.py:132`
+`CliSaveContext` · `apps/potential/flows/text_input_cli.py:134`
 `CokeActiveTemplates` · `apps/potential/features/potential_pipeline/templates/period_templates.py:85`
 `CokeExtender` · `apps/potential/services/protocols.py:155`
 `CokeFinisher` · `apps/potential/services/protocols.py:129`
@@ -998,7 +998,7 @@
 `Doctor1stState` · `apps/potential/models/doctor_1st_state.py:11`
 `Doctor2ndScheduler` — Schedule a second doctor visit — returns the event ID. · `apps/potential/services/protocols.py:362`
 `Doctor2ndState` · `apps/potential/models/doctor_2nd_state.py:11`
-`DoctorRescheduleConfig` · `apps/potential/features/potential_pipeline/handlers/track_b/doctor_reschedule_flow.py:93`
+`DoctorRescheduleConfig` · `apps/potential/features/potential_pipeline/handlers/track_b/doctor_reschedule_flow.py:94`
 `DoctorRescheduler` · `apps/potential/services/protocols.py:172`
 `DonorVerdictOkTemplates` — [✅ Подходит] → DatePicker flow strings. · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:707`
 `DonorVerdictRecorder` · `apps/potential/services/protocols.py:305`
@@ -1176,8 +1176,8 @@
 `COLUMN_COUNT = HeaderTemplates.COLUMN_COUNT` · `apps/potential/services/report/display_tokens.py:50`
 `DASH = '—'` · `apps/potential/services/report/templates/detail.py:19`
 `DEAD_END_POPUP = {0: ListTemplates.popup_already_first_page, -1: ListTemplate…` · `apps/potential/features/potential_pipeline/render/keyboard_parts.py:21`
-`DOCTOR_1ST_RESCHEDULE_CONFIG = DoctorRescheduleConfig(stage='doctor_1st', states=Doctor1stR…` · `apps/potential/features/potential_pipeline/handlers/track_b/doctor_reschedule_flow.py:109`
-`DOCTOR_2ND_RESCHEDULE_CONFIG = DoctorRescheduleConfig(stage='doctor_2nd', states=Doctor2ndR…` · `apps/potential/features/potential_pipeline/handlers/track_b/doctor_reschedule_flow.py:122`
+`DOCTOR_1ST_RESCHEDULE_CONFIG = DoctorRescheduleConfig(stage='doctor_1st', states=Doctor1stR…` · `apps/potential/features/potential_pipeline/handlers/track_b/doctor_reschedule_flow.py:110`
+`DOCTOR_2ND_RESCHEDULE_CONFIG = DoctorRescheduleConfig(stage='doctor_2nd', states=Doctor2ndR…` · `apps/potential/features/potential_pipeline/handlers/track_b/doctor_reschedule_flow.py:123`
 `DOC_TYPES = frozenset(get_args(PassportDocType.__value__))` · `apps/potential/repositories/passport_repo.py:19`
 `DONOR_AGE_MAX_INCLUSIVE = 31` · `apps/potential/common/constants.py:8`
 `FLEW_RU = '🛫 улетели'` · `apps/potential/services/report/templates/summary.py:19`

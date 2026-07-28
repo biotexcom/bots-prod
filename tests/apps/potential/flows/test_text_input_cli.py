@@ -394,10 +394,12 @@ class TestNormalizationTaskStoresPureText:
     async def test_clarification_stored_verbatim_no_confirm(self) -> None:
         state, bot = await self._run("❓ Уточните дозировку")
 
+        # fix-6 T5 (F2-37 п.5): the ❓ is this surface's MACHINE protocol —
+        # detection and storage keep it, the manager never sees it.
         stored = state.update_data.await_args.kwargs["last_normalized_text"]
         assert stored == "❓ Уточните дозировку"
         shown = bot.send_message.await_args.kwargs["text"]
-        assert shown == "❓ Уточните дозировку"
+        assert shown == "Уточните дозировку"
         # fix-5 T6b: the ❓ screen lands in waiting_llm_review, which ACCEPTS
         # typed text — the manager answers the question by writing.
         state.set_state.assert_awaited_once_with("OtherFlowSG:waiting_llm_review")

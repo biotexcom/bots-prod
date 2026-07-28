@@ -181,6 +181,16 @@ async def cancel_stage2_to_subcard(
     render(bot, telegram_id, card=card, msg_id=entry_msg_id)
 
 
+def stashed_importance(data: Mapping[str, Any]) -> bool | None:
+    """The brain's materiality judgment stashed at stage 1 (fix-6 T5).
+
+    `None` = the brain judged nothing (an older flow, a manual entry), and
+    `extend_action_payload` keeps its legacy «he typed something» derivation.
+    """
+    value = data.get("reason_important")
+    return None if value is None else bool(value)
+
+
 @dataclass(frozen=True, slots=True)
 class CalendarHandoff:
     """Where stage 1 stashes its text and which calendar screen follows it (§37)."""
@@ -210,6 +220,9 @@ async def confirm_stage1_to_calendar(
     stash: dict[str, Any] = {
         handoff.stash_ru_key: ctx.full_ru,
         handoff.stash_uz_key: ctx.full_uz,
+        # fix-6 T5: the brain's materiality judgment travels WITH its words —
+        # one key for every compound flow, read again at the stage-2 save.
+        "reason_important": ctx.important,
     }
     if handoff.extra_stash:
         stash.update(handoff.extra_stash)

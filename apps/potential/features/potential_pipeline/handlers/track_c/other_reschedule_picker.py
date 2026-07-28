@@ -24,6 +24,7 @@ from apps.potential.features.potential_pipeline.handlers.confirm_flow import (
     cancel_stage2_to_subcard,
     confirm_stage1_to_calendar,
     render_sub_other,
+    stashed_importance,
 )
 from apps.potential.features.potential_pipeline.render.flow_screen import (
     make_flow_screen_builder,
@@ -200,6 +201,7 @@ def create_other_reschedule_router() -> Router:
             new_end_date=chosen.date(),
             full_ru=full_ru,
             full_uz=full_uz,
+            important=stashed_importance(data),
         )
         card2 = await card_fetcher.fetch_card(
             contact_id=entity_id,

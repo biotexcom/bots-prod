@@ -174,8 +174,14 @@ _RESCHEDULE_SCHEMA: dict[str, Any] = {
             "type": "string",
             "description": "the NEW lab visit date, ISO YYYY-MM-DD",
         },
-        "full_ru": {"type": "string"},
-        "full_uz": {"type": "string"},
+        "full_ru": {"type": "string", "description": "the reason, Russian"},
+        "full_uz": {"type": "string", "description": "the reason, Uzbek"},
+        "important": {
+            "type": "boolean",
+            "description": (
+                "show the reason on the card? (the record keeps it either way)"
+            ),
+        },
     },
     "required": ["new_date"],
 }
@@ -946,6 +952,24 @@ async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolRe
         if age_block is not None:
             # §D-4.13 names reschedule_send explicitly — it re-dispatches.
             return _refuse(ctx, "reschedule_send", contact_id, age_block)
+        # fix-6 T5 Step 4b — the F2-36 reason belt (owner 2026-07-28 «добавь»).
+        # LAST gate before the first side effect (`cancel_send`), so a refusal
+        # leaves the live send untouched; the refusal IS the one free in-turn
+        # retry (the `composed_summary_required` shape).
+        if not str(args.get("full_ru", "") or "").strip() or not str(
+            args.get("full_uz", "") or ""
+        ).strip():
+            return _refuse(
+                ctx,
+                "reschedule_send",
+                contact_id,
+                "reason_required",
+                reply=(
+                    "refused: reason_required — every reschedule carries the "
+                    "manager's reason; ask her one short question and call "
+                    "reschedule_send again with full_ru and full_uz"
+                ),
+            )
         dispatcher = await req.get(LabDispatcher)
         await dispatcher.cancel_send(state.send_id, reason="rescheduled")
         try:
@@ -966,26 +990,32 @@ async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolRe
                 lab_id=lab_id,
             )
             return _text(ProducerMsg.lab_not_loaded(lab_id))
+        payload: dict[str, Any] = {
+            "dialog_id": ctx.signals.dialog_id,  # ф2 two-way link
+            "send_id": new_send_id,
+            "lab_id": lab_id,
+            "program": program,
+            "appointment_date": new_date.isoformat(),
+            # A reschedule keeps the CURRENT round (C16) — is_retake
+            # is carried from state, never recomputed.
+            "is_retake": state.is_retake,
+            "passport_id": passport_id,
+            "full_ru": str(args.get("full_ru", "") or ""),
+            "full_uz": str(args.get("full_uz", "") or ""),
+            "note_uz": "",
+            "supersedes_send_id": state.send_id,
+        }
+        # fix-6 T5: the brain's materiality judgment, only when it made one —
+        # an absent key keeps `reason_is_important`'s legacy fallback for every
+        # event written before the brain had a say (database.md §20).
+        if "important" in args:
+            payload["important"] = bool(args["important"])
         try:
             events = await req.get(EventWriter)
             await events.append(
                 contact_id=contact_id,
                 event_type=EventType.SENT_TO_LAB,
-                payload={
-                    "dialog_id": ctx.signals.dialog_id,  # ф2 two-way link
-                    "send_id": new_send_id,
-                    "lab_id": lab_id,
-                    "program": program,
-                    "appointment_date": new_date.isoformat(),
-                    # A reschedule keeps the CURRENT round (C16) — is_retake
-                    # is carried from state, never recomputed.
-                    "is_retake": state.is_retake,
-                    "passport_id": passport_id,
-                    "full_ru": str(args.get("full_ru", "") or ""),
-                    "full_uz": str(args.get("full_uz", "") or ""),
-                    "note_uz": "",
-                    "supersedes_send_id": state.send_id,
-                },
+                payload=payload,
                 created_by=ctx.telegram_id,
             )
         except Exception:

@@ -20,6 +20,7 @@ from apps.potential.features.potential_pipeline.handlers.confirm_flow import (
     cancel_stage1_to_subcard,
     cancel_stage2_to_subcard,
     confirm_stage1_to_calendar,
+    stashed_importance,
 )
 from apps.potential.features.potential_pipeline.render.flow_screen import (
     make_flow_screen_builder,
@@ -224,6 +225,7 @@ def create_treatment_prolong_flow_router() -> Router:
             new_end_date=chosen.date(),
             full_ru=addition_full_ru,
             full_uz=addition_full_uz,
+            important=stashed_importance(data),
         )
         card2 = await card_fetcher.fetch_card(
             contact_id=entity_id,

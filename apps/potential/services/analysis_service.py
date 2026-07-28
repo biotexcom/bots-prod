@@ -281,6 +281,7 @@ class AnalysisService:
         new_end_date: date,
         full_ru: str = "",
         full_uz: str = "",
+        important: bool | None = None,
     ) -> int:
         eid = await self._writer.append(
             contact_id=contact_id,
@@ -289,6 +290,7 @@ class AnalysisService:
                 previous_event_id=previous_event_id,
                 full_ru=full_ru,
                 full_uz=full_uz,
+                important=important,
                 extra={
                     "new_end_date": new_end_date.isoformat(),
                     "original_lang": original_lang,
@@ -314,6 +316,7 @@ class AnalysisService:
         new_end_date: date,
         full_ru: str = "",
         full_uz: str = "",
+        important: bool | None = None,
     ) -> int:
         eid = await self._writer.append(
             contact_id=contact_id,
@@ -322,6 +325,7 @@ class AnalysisService:
                 previous_event_id=previous_event_id,
                 full_ru=full_ru,
                 full_uz=full_uz,
+                important=important,
                 extra={
                     "new_end_date": new_end_date.isoformat(),
                 },
@@ -468,6 +472,7 @@ class AnalysisService:
         stage: Literal["doctor_1st", "doctor_2nd"],
         full_ru: str = "",
         full_uz: str = "",
+        important: bool | None = None,
     ) -> int:
         # Payload carries NO stage — the matching fold chains by
         # previous_event_id alone (the shared `extend_action_payload` contract).
@@ -478,6 +483,7 @@ class AnalysisService:
                 previous_event_id=previous_event_id,
                 full_ru=full_ru,
                 full_uz=full_uz,
+                important=important,
                 extra={
                     "new_scheduled_date": new_scheduled_date.isoformat(),
                 },
