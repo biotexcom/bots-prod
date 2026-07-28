@@ -102,7 +102,12 @@ done
 case "${CLAUDE_SHIM_MODE:-ok}" in
   ok)
     if [ "${CLAUDE_SHIM_COMMIT:-0}" = "1" ]; then
-      touch marker-added-by-shim
+      # A real fixer writes inside its LEASE: the declared artifact, or a
+      # guard test under tests/**. Anything else is refused at the landing
+      # choke point by validate_diff_scope (f5a T13), so a root-level marker
+      # would model behaviour no real fixer is allowed to have.
+      mkdir -p tests
+      touch tests/marker-added-by-shim
       git add -A >/dev/null 2>&1
       git commit -qm "fix(selfheal repair stub)" >/dev/null 2>&1
     fi

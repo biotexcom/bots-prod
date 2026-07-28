@@ -22,6 +22,7 @@ from tooling.selfheal.engine.repair_queue import (
     parse_probe,
     split_ready,
 )
+from tooling.selfheal.engine.worktrees import _in_scope
 
 _SEGMENT = st.text(
     alphabet=st.characters(codec="ascii", exclude_characters="/\x00"),
@@ -182,3 +183,35 @@ def test_parse_json_result_never_raises_on_arbitrary_text(text: str) -> None:
 
     assert isinstance(result, list)
     assert all(isinstance(item, dict) for item in result)
+
+
+_SCOPE_PATHS = st.sampled_from(
+    [
+        "art/x.md",
+        "art/x.md.bak",
+        "art/nested/deep.md",
+        "tests/test_a.py",
+        "tests/deep/test_b.py",
+        "libs/other.py",
+        ".claude/settings.json",
+        "art",
+    ]
+)
+
+
+@given(paths=st.lists(_SCOPE_PATHS, max_size=8), declared=_SCOPE_PATHS)
+def test_diff_scope_output_is_a_subset_that_excludes_everything_in_scope(
+    paths: list[str], declared: str
+) -> None:
+    """The rejection list only ever contains genuinely out-of-scope inputs."""
+    outside = tuple(p for p in paths if not _in_scope(p, declared))
+
+    assert set(outside) <= set(paths)
+    for path in outside:
+        assert path != declared
+        assert not path.startswith(declared.rstrip("/") + "/")
+        assert not path.startswith("tests/")
+    # and nothing in scope was dropped from the accepted remainder
+    for path in paths:
+        if path == declared or path.startswith("tests/"):
+            assert path not in outside

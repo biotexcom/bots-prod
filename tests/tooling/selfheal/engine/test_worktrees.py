@@ -16,6 +16,7 @@ from tooling.selfheal.engine.worktrees import (
     commits_ahead,
     create_fixer_worktree,
     remove_fixer_worktree,
+    validate_diff_scope,
 )
 
 
@@ -133,3 +134,80 @@ def test_cherry_pick_conflict_aborts_and_leaves_master_clean(
     assert result is None
     assert _git(sandbox_repo, "rev-parse", "HEAD") == master_before
     assert _git(sandbox_repo, "status", "--porcelain") == ""  # abort left no mess
+
+
+def _branch_with(repo: Path, branch: str, files: dict[str, str]) -> None:
+    """Commit `files` on a fresh branch off master, then return to master."""
+    _git(repo, "checkout", "-q", "-b", branch)
+    for rel, text in files.items():
+        path = repo / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", f"work on {branch}")
+    _git(repo, "checkout", "-q", "master")
+
+
+def test_diff_scope_accepts_the_declared_file_and_tests(sandbox_repo: Path) -> None:
+    _branch_with(
+        sandbox_repo,
+        "b1",
+        {"art/x.md": "edited\n", "tests/test_guard.py": "def test_x(): ...\n"},
+    )
+
+    assert validate_diff_scope(sandbox_repo, "b1", "art/x.md") == ()
+
+
+def test_diff_scope_accepts_a_file_under_a_declared_directory(
+    sandbox_repo: Path,
+) -> None:
+    _branch_with(sandbox_repo, "b2", {"art/nested/deep.md": "new\n"})
+
+    assert validate_diff_scope(sandbox_repo, "b2", "art") == ()
+
+
+def test_diff_scope_rejects_an_unrelated_file(sandbox_repo: Path) -> None:
+    _branch_with(
+        sandbox_repo, "b3", {"art/x.md": "edited\n", "libs/secret.py": "oops\n"}
+    )
+
+    assert validate_diff_scope(sandbox_repo, "b3", "art/x.md") == ("libs/secret.py",)
+
+
+def test_diff_scope_rejects_a_sibling_with_the_same_prefix(
+    sandbox_repo: Path,
+) -> None:
+    """`art/x.md` must not admit `art/x.md.bak` — prefix != path boundary."""
+    _branch_with(sandbox_repo, "b4", {"art/x.md.bak": "sneaky\n"})
+
+    assert validate_diff_scope(sandbox_repo, "b4", "art/x.md") == ("art/x.md.bak",)
+
+
+def test_cherry_pick_refuses_a_branch_that_touched_settings(
+    sandbox_repo: Path,
+) -> None:
+    """G3: whatever a fixer wrote outside its lease can never LAND."""
+    _branch_with(
+        sandbox_repo,
+        "b5",
+        {"art/x.md": "edited\n", ".claude/settings.json": '{"hooks": {}}\n'},
+    )
+    before = _git(sandbox_repo, "rev-parse", "HEAD")
+    shas = commits_ahead(sandbox_repo, "b5")
+
+    landed = cherry_pick_into_master(sandbox_repo, shas, "art/x.md")
+
+    assert landed is None
+    assert _git(sandbox_repo, "rev-parse", "HEAD") == before
+
+
+def test_cherry_pick_still_lands_an_in_scope_branch(sandbox_repo: Path) -> None:
+    _branch_with(sandbox_repo, "b6", {"art/x.md": "edited\n", "tests/t.py": "x = 1\n"})
+    before = _git(sandbox_repo, "rev-parse", "HEAD")
+
+    landed = cherry_pick_into_master(
+        sandbox_repo, commits_ahead(sandbox_repo, "b6"), "art/x.md"
+    )
+
+    assert landed is not None
+    assert _git(sandbox_repo, "rev-parse", "HEAD") != before

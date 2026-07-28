@@ -82,16 +82,56 @@ def commits_ahead(repo_root: Path, branch: str) -> tuple[str, ...]:
     return tuple(result.stdout.split())
 
 
+def _in_scope(path: str, declared_path: str) -> bool:
+    """True when `path` is the declared artifact, inside it, or a test."""
+    declared = declared_path.rstrip("/")
+    return (
+        path == declared or path.startswith(declared + "/") or path.startswith("tests/")
+    )
+
+
+def validate_diff_scope(
+    repo_root: Path, branch: str, declared_path: str
+) -> tuple[str, ...]:
+    """Paths in `master..branch` outside {declared_path, tests/**}; () = OK.
+
+    The write-gate documents its own hole — it gates the Edit/Write TOOLS, so
+    a bash redirect slips past it — and a fixer editing hooks in its worktree
+    could in principle neuter the in-worktree copy of that gate. This check
+    runs at the LANDING choke point on master, where neither is possible, so
+    whatever a fixer wrote outside its lease simply never lands (G3).
+    """
+    listed = _git(repo_root, "diff", "--name-only", f"master...{branch}", check=False)
+    if listed.returncode != 0:  # unreadable diff -> nothing may land
+        logger.warning(
+            "diff_scope_unreadable", branch=branch, stderr=listed.stderr[:300]
+        )
+        return ("<diff unreadable>",)
+    return tuple(
+        path for path in listed.stdout.split() if not _in_scope(path, declared_path)
+    )
+
+
 def cherry_pick_into_master(
     repo_root: Path, shas: tuple[str, ...], declared_path: str
 ) -> str | None:
     """Land a GREEN repair on master; None when it must not be landed.
 
     Refuses outright when the main checkout has uncommitted work under the
-    declared path — foreign work is never clobbered (M2). A conflict aborts
-    the pick and counts as a failed attempt.
+    declared path — foreign work is never clobbered (M2) — or when the branch
+    touched anything outside its lease. A conflict aborts the pick and counts
+    as a failed attempt.
     """
     if not shas:
+        return None
+    outside = validate_diff_scope(repo_root, shas[-1], declared_path)
+    if outside:
+        logger.warning(
+            "diff_scope_rejected",
+            declared_path=declared_path,
+            outside=list(outside),
+            reason="the branch touched paths outside {declared, tests/**}",
+        )
         return None
     if _has_dirty_path(repo_root, declared_path):
         logger.warning(

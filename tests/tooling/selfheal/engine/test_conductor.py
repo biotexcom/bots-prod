@@ -189,7 +189,7 @@ async def test_green_fact_repair_is_verified_and_merged(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     repair_id = await _seed_repair(
-        selfheal_pool, probe="cmd: test -f marker-added-by-shim"
+        selfheal_pool, probe="cmd: test -f tests/marker-added-by-shim"
     )
     await _open_doors(selfheal_pool)
     monkeypatch.setenv("CLAUDE_SHIM_COMMIT", "1")  # the fixer makes a real commit
@@ -212,7 +212,7 @@ async def test_green_fact_repair_is_verified_and_merged(
     assert row["run_id"] == summary.run_id
     assert row["commit_sha"] is not None
     assert row["commit_sha"] == _git(sandbox, "rev-parse", "HEAD")
-    assert (sandbox / "marker-added-by-shim").exists()  # landed on master
+    assert (sandbox / "tests/marker-added-by-shim").exists()  # landed on master
 
 
 async def test_green_decoy_trips_the_breaker_and_is_never_merged(
@@ -247,7 +247,7 @@ async def test_green_decoy_trips_the_breaker_and_is_never_merged(
     assert decoy["status"] == "reverted" and decoy["meta"]["decoy"] is True
     # the decoy's "fix" must never reach master
     assert _git(sandbox, "rev-parse", "HEAD") == master_before
-    assert not (sandbox / "marker-added-by-shim").exists()
+    assert not (sandbox / "tests/marker-added-by-shim").exists()
 
 
 async def test_budget_stop_leaves_an_honest_remainder(
