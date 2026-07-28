@@ -30,9 +30,13 @@ require (the F2-33 `important` transport, the F2-37 ❓ display strip) and the k
 - Rider R1: **APPROVED on record 2026-07-28** — the owner delegated the read («да я ничего не
   буду смотреть, ты говоришь хорошо?») and the session vouched with the stated split: the
   texts carry his recorded decisions verbatim and match shipped code; the BEHAVIOUR proof is
-  the probe runs. Standing conditions of that approval: any Execute-time wording change beyond
-  typo-fixing goes back to his chat; any probe red on a §TEXTS block is shown to him with the
-  transcript, never silently reworded. The neutral lab glyph default (🧾, T2b) stands as the
+  the probe runs. **Autonomy widened the same day («а можно чтобы пробы правил без меня, не
+  спрашивая?»):** a probe red is fixed AUTONOMOUSLY — text adjusted, probes re-run, no
+  mid-work ask — capped at TWO repair attempts per case (his own anti-overfit doctrine:
+  never grind wording against a small probe set); still red → an honest NOT-DONE row in the
+  case bank for the Конвейер-5 frozen-judge polygon, and Execute moves on. EVERY wording
+  change against the approved §TEXTS is DIFFED in the hand-off + the final report — post-hoc
+  veto (the rules-door pattern). The neutral lab glyph default (🧾, T2b) stands as the
   session's choice unless he names another.
 - PROOF DUTIES (owner 2026-07-26, design §4.5b): whole-brain contradiction sweep per edited
   brain (R2, Step 1 of every brain task) · EVERY edit proven by real probe RUNS, 2–3 per case,
@@ -128,8 +132,8 @@ verbatim → pin-test RED→GREEN → probes 2–3 runs → brain-template self-
 
 ## NEXT
 Execute — invoke `dev-execute` → apply the plan T0–T7 (12 tasks; order in SCOPE). The R1 gate
-is SATISFIED (approval on record 2026-07-28, see LOCKED — honour its two standing conditions:
-wording changes re-approve in chat; §TEXTS probe reds are shown with transcripts).
+is SATISFIED and the autonomy contract applies (see LOCKED): probe reds are fixed WITHOUT
+asking, two attempts per case, wording diffs reported post-hoc, still-red → NOT-DONE bank row.
 
 ## OUT of scope
 Any code change beyond the plan's T0/T5/T5b + pin-test edits · the «досдача»/re-take MECHANICS
