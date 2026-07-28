@@ -359,6 +359,7 @@ async def test_compose_prompt_tags_every_line_with_message_id(
         MemoryStorage(),
         (_line(31, "Qon tahlili tayyor"), _line(32, "Ertaga keladi")),
     )
+    assert rtt.await_args is not None
     prompt = rtt.await_args.kwargs["prompt"]
     assert "[#31] Qon tahlili tayyor" in prompt
     assert "[#32] Ertaga keladi" in prompt
@@ -375,6 +376,7 @@ async def test_lab_reply_targets_accumulate_across_batches(
     storage = MemoryStorage()
     await _run_batch(mocks, storage, (_line(31, "birinchi"),))
     rtt = await _run_batch(mocks, storage, (_line(32, "ikkinchi"),))
+    assert rtt.await_args is not None
     seam = rtt.await_args.args[0].observer_seam
     assert seam is not None
     assert {31, 32} <= seam.reply_targets

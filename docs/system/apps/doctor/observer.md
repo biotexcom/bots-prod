@@ -58,7 +58,25 @@ Repository: `libs/flows/observer_proposals.py::ObserverProposalsRepo` (REQUEST s
 
 ## Relay claim seatbelt (`libs/llm/hooks/claim_guard.py`)
 
-The observer brain historically claimed `[[SILENT: proposal posted]]` WITHOUT calling `propose_relay` (the f8b relay silent-drop — probes 06/15/16a red; the hand-off then vanished silently). `doctor_claim_guard()` (`apps/doctor/providers/operator.py`) wires SDK hooks into the operator manager: PostToolUse records the turn's tool calls; Stop compares the final text against the claim map — a `[[SILENT: proposal posted` claim with no `propose_relay` call this turn BLOCKS the stop once with a corrective reason (the brain finishes the SAME turn and normally makes the call, `claim_guard_retry` at INFO); a repeat violation passes but pages the error topic (`doctor_claim_without_tool_call` at ERROR — never a silent drop). The CLI's `stop_hook_active` caps the loop at one retry; a missing `last_assistant_message` field (CLI drift) logs `claim_guard_no_final_text` at WARNING. The guard can NOT catch the collapse form (the brain folds the relay into a different tool call — no said-vs-done contradiction); that form remains polygon material. Claim wording is drift-locked to the brain contract in `tests/apps/doctor/providers/test_operator_claim_guard.py`.
+The observer brain historically claimed `[[SILENT: proposal posted]]` WITHOUT calling `propose_relay` (the f8b relay silent-drop — probes 06/15/16a red; the hand-off then vanished silently). `doctor_claim_guard()` (`apps/doctor/providers/operator.py`) wires SDK hooks into the operator manager: PostToolUse records the turn's tool calls; Stop compares the final text against the claim map — a `[[SILENT: proposal posted` claim with no `propose_relay` call this turn BLOCKS the stop once with a corrective reason (the brain finishes the SAME turn and normally makes the call, `claim_guard_retry` at INFO); a repeat violation passes but pages the error topic (`doctor_claim_without_tool_call` at ERROR — never a silent drop). The CLI's `stop_hook_active` caps the loop at one retry; a missing `last_assistant_message` field (CLI drift) logs `claim_guard_no_final_text` at WARNING. The guard alone can NOT catch the collapse form (the brain folds the relay into a different tool call — no said-vs-done contradiction); the fix-6 self-report belt below manufactures the missing half, and the residual stays polygon material. Claim wording is drift-locked to the brain contract in `tests/apps/doctor/providers/test_operator_claim_guard.py`.
+
+Since fix-6 post-Execute (owner 2026-07-28) the same Stop hook also runs the
+SELF-REPORT belt (`claim_guard.py::SelfReportCheck`; the duty is taught in
+`ai/common/rules/self-report.md`, loaded by both GROUP surfaces): every reply ends
+with `[[SELF: {"rests_on": […], "travels_out": […]}]]` — two FACTS about the
+INPUT, parsed off by `brain_markers.py::split_self_line`, never shown to a person.
+The comparison is mechanical, both directions: exactly ONE id in `rests_on` ⇒ the
+reply must anchor `[[REPLY: #that-id]]`; zero or several ⇒ it must NOT anchor
+(SILENT passes skip the anchor duty); a non-empty `travels_out` ⇒ a
+`propose_relay` call this turn (on the lab surface the confirm IS the send —
+`relay_by_confirm`). Asking for a FACT, not a reason, is the point: «I judged the
+relay unnecessary» is uncheckable, «this reply is about #4471» is checkable
+against the input. Only an HONEST mis-match is caught — an UNDER-report
+(`travels_out: []` for words that should leave) still passes, so collapse
+INCIDENCE stays with the polygon (`tests/test_belt_coverage.py` `self_report`
+rows). Same escalation contract: one free in-turn retry, then exactly ONE
+error-topic page. Wiring + parsing drift-locked in
+`tests/libs/llm/hooks/test_self_report_guard.py`.
 
 ## Manager side
 
@@ -128,24 +146,23 @@ raise), and mapped to `DecisionKind.PRE_ENTRY` in
 The pairing is drift-locked by
 `tests/apps/doctor/test_facts_kind_vocabulary_drift.py`, and the enum-driven
 `test_brain_contract.py::test_decision_kind_vocabulary_pinned` forces the brain to
-name every member (fix-2 F2-06 scopes `DONOR_ANSWER` out until the polygon teaches
-it).
+name every member (the fix-2 F2-06 `DONOR_ANSWER` scope-out died with the kind at
+fix-6 T5b).
 
-### fix-2 F2-06 — `donor_answer` kind + the CLARIFY default
+### fix-2 F2-06 — the CLARIFY default (the `donor_answer` kind itself is RETIRED)
 
-`ObserverProposalKind.DONOR_ANSWER = "donor_answer"` joins the FACTS vocabulary as
-a fifth decision kind (the doctor's ruling on the after-a-reject donor question):
-mapped to `DecisionPayload`, a member of `_DECISION_HOOK_KINDS`, and mapped to
-`DecisionKind.DONOR_ANSWER` in `_DECISION_KINDS`. `_classify_reply`'s default
-FLIPPED — an ABSENT `[[FACTS:]]` kind still reads a confident `VERDICT` (the legacy
-lenient default, so a bare doctor confirm stays a verdict), but a PRESENT yet
-UNRECOGNIZED kind now files `CLARIFY`/unsure — the next forgotten kind can no longer
-masquerade as a confident verdict (the 2026-07-21 donor-answer row-17 lie). Pinned
-by `test_observer_proposals_properties.py` (the two-way contract) +
+fix-2 added `ObserverProposalKind.DONOR_ANSWER` as a fifth decision kind; fix-6
+T5b DELETED it end to end (owner clean-slate ruling — the donor-try node died at
+fix-5 T14 and the brain never named the kind), so a stray `donor_answer` FACTS is
+now just an unknown kind. What SURVIVES is fix-2's default flip in
+`_classify_reply`: an ABSENT `[[FACTS:]]` kind still reads a confident `VERDICT`
+(the legacy lenient default, so a bare doctor confirm stays a verdict), but a
+PRESENT yet UNRECOGNIZED kind files `CLARIFY`/unsure — a forgotten (or deleted)
+kind can never masquerade as a confident verdict (the 2026-07-21 donor-answer
+row-17 lie). Rights code never branched on the kind (`resolve_voiced_actor` gates
+only the nurse path), so the deletion touched no rights logic
+(`apps/doctor/services/decision_rights.py`). Pinned by
+`test_observer_proposals_properties.py` (the two-way contract) +
 `test_facts_kind_vocabulary_drift.py`.
-
-Rights: `resolve_voiced_actor` needs NO branch for the new kind — its `kind`
-argument gates only the nurse path, so doctor + chief already pass in group 1 and
-the nurse stays repeat-entry-only (`apps/doctor/services/decision_rights.py`).
 
 The full flow lives in `system/apps/doctor/questions.md`.

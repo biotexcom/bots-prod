@@ -250,12 +250,15 @@ async def test_lab_dialog_manager_distinct_key_lab_namespace(
         assert mgr._disallowed == DENY_ALL_FS
         # ф1 Post-work: equality — dropping messaging.md / conductor.md from THIS
         # tuple used to leave the whole suite green (measured); the composer needs
-        # both (it cleans and translates lab↔manager messages).
+        # both (it cleans and translates lab↔manager messages). fix-6 post-Execute:
+        # + self-report.md — the DIALOG surface wears the self-report belt (the
+        # intake operator above stays at four).
         assert [Path(c).name for c in mgr._common] == [
             "messaging.md",
             "conductor.md",
             "dialog-output.md",
             "uzbek-latin.md",
+            "self-report.md",
         ]
         svc = await container.get(LabIntakeService)
         assert svc._operator is not mgr  # distinct instances

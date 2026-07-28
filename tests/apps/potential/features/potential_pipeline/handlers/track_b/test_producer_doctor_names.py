@@ -59,8 +59,7 @@ def test_the_prompt_omits_the_line_entirely_when_empty() -> None:
 async def test_the_adapter_reads_the_names_off_the_registry() -> None:
     from apps.doctor.adapters.doctor_link import BoardDoctorDispatcher
     from apps.doctor.config import DoctorGroupConfig, DoctorRegistry, DutyRow
-    from apps.doctor.models.enums import DoctorGroupLabel
-    from apps.doctor.models.enums import DoctorDutyKind
+    from apps.doctor.models.enums import DoctorDutyKind, DoctorGroupLabel
 
     registry = DoctorRegistry(
         groups=(

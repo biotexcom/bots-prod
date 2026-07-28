@@ -15,7 +15,7 @@ Frozen: `doc_type: str`, `fields: dict[str, str]`, `structured: dict` (the full
 parsed object — forms need nested `analyses[]`), `parse_ok: bool`, `raw: str`.
 
 ## Defensive parse (`parse_document_reply`)
-Neither eye (Sonnet 5 Claude / Gemini) guarantees clean JSON, so the parser is
+Neither eye (Opus 5 Claude / Gemini) guarantees clean JSON, so the parser is
 defensive: strip a ```json … ```
 (or bare ```) fence, take the outermost `{...}` span, `json.loads`. On ANY failure
 (empty, non-JSON, broken, a non-object like `[]`/`null`) it returns a structured
@@ -29,7 +29,7 @@ never crashes and never returns a silent empty success. A present-but-non-dict
 now threaded unchanged from `read_file` through the service to the reader
 adapters). fix-2b §4.2: the service picks the reader ORDER per file via
 `route_vision_read(mime, category, surface)` (mime → known label → surface) — a
-passport on the manager surface reads Claude (Sonnet 5) first; a bulk form / video
+passport on the manager surface reads Claude (Opus 5, owner 2026-07-27) first; a bulk form / video
 reads Gemini first — the OTHER eye is the fallback on `unreadable`. The Claude eye
 streams the DOCUMENT_READER manager with `remember=False` (memory-less one-shot —
 each file read in a FRESH isolated session, so no cross-file value mix-ups),

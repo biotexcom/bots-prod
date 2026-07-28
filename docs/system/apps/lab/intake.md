@@ -46,17 +46,22 @@ the queue/retry, and the invariants. English-only; never shipped as a skill.
 
 ## 2. AI / code / vision split (reuse §5 determinism)
 
-- **AI — lab-operator (Sonnet 5, fix-2b §4.1, `Surface.LAB_OPERATOR`, memory-less):** name-match,
+- **AI — lab-operator (Opus 5 — owner 2026-07-27, Opus 5 everywhere; `Surface.LAB_OPERATOR`, memory-less):** name-match,
   is-form, analysis→panel-slot mapping, the UZ "what I saw" line, the final
   «collected» check. Its hands are the MCP tools `read_file` + `record_analysis`
   (+ `mark_collected`); `tools=""` (no SDK built-ins). STATE/HISTORY are rebuilt
   from the DB snapshot each call (no SDK resume — the $200/mo budget).
+  Since fix-6 post-Execute the lab DIALOG surface wears the SELF-REPORT belt —
+  its first seatbelt (`apps/lab/providers/dialog.py` wires
+  `SelfReportCheck(relay_by_confirm=True)`; duty text `ai/common/rules/
+  self-report.md`; mechanics documented once in
+  `docs/system/apps/doctor/observer.md` §Relay claim seatbelt).
 - **VISION — `DocumentReaderService` behind a `VisionReader` port (conduit-1a):**
   `read_file` resolves the file from `ctx.file_id` (a `files`-row lookup, NOT a
   scratch path in the prompt) and reads it via a per-read route (fix-2b §4.2:
   mime → known label → surface): `GeminiVisionReader` (reads the `gs://` archive
-  natively) OR `ClaudeVisionReader` (the Sonnet 5 document-reader manager + the
-  ffmpeg montage) — bulk lab forms / video read Gemini first, the other eye is the
+  natively) OR `ClaudeVisionReader` (the Opus 5 document-reader manager — owner
+  2026-07-27 — + the ffmpeg montage) — bulk lab forms / video read Gemini first, the other eye is the
   fallback on `unreadable`. Never judges/slots. For an
   ultrasound video it reports the **region(s)** shown (pelvis · abdomen · kidneys +
   bladder · thyroid · breast) or "ultrasound, region unclear" — informational only
@@ -75,10 +80,10 @@ the queue/retry, and the invariants. English-only; never shipped as a skill.
 reader pool: the operator holds an operator slot then acquires a *separate* reader
 slot inside `read_file`; one shared semaphore deadlocks when both operator slots are
 held. `ClaudePoolProvider` provides all three; `DocumentReaderProvider` injects
-`LabPool`. `SurfaceConfig.model` → `MODEL_SONNET` for both the reader and the
-operator (fix-2b §4.1, owner 2026-07-07 — Sonnet 5 on every Claude reasoning
-surface; QA alone stays Opus; escape hatch = revert one builder line to
-`MODEL_OPUS`).
+`LabPool`. `SurfaceConfig.model` → `MODEL_OPUS` for both the reader and the
+operator (owner 2026-07-27 — Opus 5 everywhere, superseding the fix-2b §4.1
+Sonnet split; the model is one builder line per surface in
+`libs/llm/engine/normalizer_surface.py`).
 
 ## 3. Orchestration — `lab/services/lab_intake_service.py`
 
@@ -418,7 +423,7 @@ ultrasound sweep is continuous) + a ≥1 s `select` cadence + `scale` (long edge
 exit / timeout / empty output → `VideoExtractError`. `FRAME_COUNT=6` is a default
 constant, owner-tuned by probing real УЗИ clips at the acceptance test. ONE montage
 (not N frame files) keeps the video «just an image» so the whole downstream pipeline
-is reused unchanged and the draw on the $200/mo pool is one Sonnet 5 vision read.
+is reused unchanged and the draw on the $200/mo pool is one Opus 5 vision read.
 
 ### 9b. УЗИ gate (deterministic), file_kind threading, mandatory video slot (LAB2d, fix-3 F2-56)
 

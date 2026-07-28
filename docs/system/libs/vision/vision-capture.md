@@ -13,7 +13,7 @@ A hexagonal (ports & adapters) vision backend + a total file-capture layer:
   per file (fix-2b §4.2, `libs/vision/route.py::route_vision_read`: mime → known
   label → surface): it holds two `VisionReader` adapters — `GeminiVisionReader`
   (reads a `gs://` object natively on Vertex) and `ClaudeVisionReader` (the
-  Sonnet 5 document-reader manager + an ffmpeg video montage). Whichever the route
+  Opus 5 document-reader manager (owner 2026-07-27) + an ffmpeg video montage). Whichever the route
   does not pick is the fallback.
 - A code-driven `FileCaptureService` writes exactly one `call_bot.files` row + one
   GCS blob per inbound file, unconditionally and BEFORE the model runs.
@@ -28,7 +28,7 @@ No user-facing surface (invisible foundation). Key symbols:
 | Vision port + handle | `libs/vision/reader.py::VisionReader`, `::FileRef` |
 | Per-read route (pure) | `libs/vision/route.py::route_vision_read`, `::VisionRoute`, `::RouteRule` |
 | Gemini adapter (`gemini=`) | `libs/vision/gemini_reader.py::GeminiVisionReader` |
-| Claude adapter (`claude=`, Sonnet 5) | `libs/vision/claude_reader.py::ClaudeVisionReader` |
+| Claude adapter (`claude=`, Opus 5) | `libs/vision/claude_reader.py::ClaudeVisionReader` |
 | ffmpeg montage (moved from lab) | `libs/vision/frames.py::extract_montage` |
 | Service (port owner) | `libs/llm/engine/document_reader.py::DocumentReaderService` |
 | FileRef resolution seam | `libs/llm/mcp/registry.py::ToolContext.file_id`, `libs/llm/mcp/tools/read_file.py::_run` |
@@ -126,7 +126,7 @@ path, then `unreadable`. Concurrency: module `GEMINI_VISION_SEMAPHORE
 (fix-4 §4.5а — was the Gemini-local `_NEUTRAL_PROMPT`; both eyes now import the one constant;
 DRAFT — tuned on real LAB samples at acceptance).
 
-## ClaudeVisionReader (the Claude eye, Sonnet 5) branches
+## ClaudeVisionReader (the Claude eye, Opus 5 — owner 2026-07-27) branches
 Local path = `ref.local_path` or (download `ref.gs_uri` to a scratch temp; both None
 → `vision_claude_no_source` → `unreadable`). A `video/*` mime → `vision_montage_started`
 → `extract_montage` → `vision_montage_completed` (the montage lives ONLY here now, and

@@ -156,6 +156,9 @@ async def test_surface_row_is_equality_pinned(settings: Settings) -> None:
             str(ai / "common/rules/conductor.md"),
             str(ai / "common/rules/dialog-output.md"),
             str(ai / "common/rules/refusal-tone.md"),
+            # fix-6 post-Execute: the self-report belt's duty text — shared by
+            # both GROUP surfaces, one home (owner 2026-07-28).
+            str(ai / "common/rules/self-report.md"),
         )
         assert cfg.output_language == "ru"
         assert cfg.model == MODEL_OPUS

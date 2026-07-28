@@ -33,20 +33,25 @@ duplicate; `surface_config(s)` raises `KeyError` for an unregistered surface.
 
 ## Registered surfaces
 - `DOCUMENT_READER` — `build_document_reader_config(brain_dir, lab_pool)`:
-  Sonnet 5 (`MODEL_SONNET`, fix-2b §4.1 — frontier vision for passports/MRZ),
+  Opus 5 (`MODEL_OPUS`, owner 2026-07-27 — Opus 5 everywhere, superseding the
+  fix-2b §4.1 Sonnet split; frontier vision for passports/MRZ),
   `output_language=None`, `tools="default"` (SDK built-in vision so the reader
   brain reads the image/PDF directly), `pool=lab_pool`, `memory=False` (one-shot
   per file). Registered inside `VisionProvider` (idempotent guard).
 - `LAB_OPERATOR` — `build_lab_operator_config(brain_dir, operator_pool,
-  common_paths)`: Sonnet 5 (`MODEL_SONNET`, fix-2b §4.1), `output_language="uz"`,
+  common_paths)`: Opus 5 (`MODEL_OPUS`, owner 2026-07-27 — Opus 5 everywhere),
+  `output_language="uz"`,
   `tools=""`, `memory=False`, `DENY_ALL_FS`. `common_paths` = (`messaging.md`,
-  `conductor.md`, `dialog-output.md`, `uzbek-latin.md`) — the shared
+  `conductor.md`, `dialog-output.md`, `uzbek-latin.md`; the DIALOG provider
+  `apps/lab/providers/dialog.py` adds `self-report.md` — fix-6 post-Execute, the
+  self-report duty's one home; the intake provider keeps the four) — the shared
   `ai/common/rules/*` fragments (1c §4.11; `uzbek-latin.md` added by Conveyor-2 ф1
   §4.23-B1 — the Latin-script rule's ONE home, wired into `apps/lab/providers/
   intake.py` AND `apps/lab/providers/dialog.py`).
 - `MANAGER_ANALYSES` + `TREATMENT` (**Conveyor-1b**) — BOTH built by
   `build_normalizer_config(surface, brain_dir, claude_pool, common)`: one brain, two
-  surfaces; Sonnet 5 (`MODEL_SONNET`, fix-2b §4.1 — QA alone stays Opus),
+  surfaces; Opus 5 (`MODEL_OPUS`, owner 2026-07-27 — Opus 5 everywhere; the
+  fix-2b §4.1 Sonnet-with-QA-on-Opus split is superseded),
   `output_language=None` (per UI language),
   `tools=""`, `DENY_ALL_FS`, `memory=True` with `memory_namespace="norm"` (one
   memory per manager-person). Registered idempotently inside `NormalizerProvider`
@@ -118,6 +123,7 @@ claude_runner.py`, changed in fix-1 and true for doctor, lab and producer alike.
 |---|---|---|
 | Whole-line markers parse FIRST, `[[CONFIRM]]` is checked LAST | `libs/flows/brain_markers.py::parse_reply_markers` | F2-16/F2-46 — a confirm sitting ABOVE `[[TOAST:]]`/`[[FACTS:]]` is still a confirm; three live confirms were lost to the old CONFIRM-first order |
 | ANY residual `[[NAME…]]` line is stripped from the human text | `brain_markers.py::scrub_marker_fragments` keyed on `MARKER_LINE_RE` (`[[UPPERCASE` + `:` or `]]`) | F2-46 — unknown markers leaked too; a human line opening `[[«quote»` does NOT match (over-strip guard) |
+| `[[SELF: {"rests_on": […], "travels_out": […]}]]` is split off every reply and never reaches a person | `brain_markers.py::split_self_line` → `ParsedReply.self_report`; the duty is taught in `ai/common/rules/self-report.md` | fix-6 post-Execute (owner 2026-07-28) — the brain states two FACTS about its INPUT; the Stop-time belt `libs/llm/hooks/claim_guard.py::SelfReportCheck` compares them with what the turn actually did. Wired by the two GROUP surfaces (doctor + lab); the producer is not |
 | A GROUP turn posts NO thinking placeholder | `claude_runner.py::_open_placeholder` returns `(None, None)` for `chat_id < 0` | F2-47 «в группе… думает тихо под капотом» — the group turn's ONLY messages are the engine's replies |
 | GROUP replies/photos/banners ride the flood-aware gateway | `BrainTurnDeps.group_sender` → `brain_dialog._send_reply`/`_send_photo`/`_send_plain` and `libs/telegram/llm_message.py::send_llm_text(sender=…)` | F2-21 — no raw `bot.send_*` into a forum group. DM surfaces leave it `None` and are byte-identical |
 | The inbound path never blocks and never goes silent | `brain_dialog.feed_input` wraps `_feed_input_body`; the keyboard strip counts failures (`brain_dialog_keyboard_strip_failed`), a total failure shows `FlowPrompts.brain_input_failed()` + ◀ and logs `brain_dialog_input_failed` | F2-38 — a connection reset on a COSMETIC edit killed a whole intake live |

@@ -8,9 +8,20 @@ Provides:
 """
 
 import os
+import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
+
+# Worktree truth guard (fix-6 Post-work, 2026-07-28). The venv's editable
+# install (`_editable_impl_call_bot.pth`) puts the MAIN checkout on sys.path,
+# so pytest inside a worktree silently imports PRODUCTION code from the OTHER
+# tree — proven live: a syntax-broken worktree file still ran green. Prepend
+# THIS tree's root so tests always test the tree they live in; guard:
+# tests/test_import_tree_integrity.py.
+_REPO_ROOT = str(Path(__file__).resolve().parent.parent)
+if sys.path[0] != _REPO_ROOT:
+    sys.path.insert(0, _REPO_ROOT)
 
 # Load .env.test BEFORE any call_bot imports (sets ENV=test)
 _env_test_path = Path(__file__).parent.parent / ".env.test"

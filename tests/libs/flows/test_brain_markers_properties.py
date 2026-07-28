@@ -83,6 +83,7 @@ def test_parse_recovers_markers_in_any_order(
                 "continuation]]",
                 "[[SILENT: unknown-to-parser]]",
                 "[[NEWMARKER: future]]",
+                '[[SELF: {"rests_on": [1]}]]',  # fix-6 — machine-only line
                 CONFIRM_SENTINEL,
             ]
         ),
@@ -122,3 +123,35 @@ def test_reply_marker_roundtrip(mid: int) -> None:
     parsed = parse_reply_markers(f"body\n[[REPLY: #{mid}]]\n[[CONFIRM]]")
     assert parsed.reply_to_id == mid
     assert parsed.is_confirm
+
+
+@given(
+    body=_body,
+    facts=_value,
+    self_json=_value,
+    reply_id=st.integers(min_value=1, max_value=10**9),
+    order=st.permutations(range(4)),
+)
+@settings(max_examples=100)
+def test_parse_recovers_the_fix6_marker_family_in_any_order(
+    body: str, facts: str, self_json: str, reply_id: int, order: list[int]
+) -> None:
+    """fix-6: `[[REPLY:]]` + `[[SELF:]]` joined the family under the same F2-16
+    law — value markers strip in ANY order, the sentinel stays a confirm, and
+    the machine-only self-report NEVER survives into the display body."""
+    markers = [
+        f"[[SELF: {self_json}]]",
+        f"[[FACTS: {facts}]]",
+        f"[[REPLY: #{reply_id}]]",
+        CONFIRM_SENTINEL,
+    ]
+    text = "\n".join([body, *(markers[i] for i in order)])
+    parsed = parse_reply_markers(text)
+    assert parsed.self_report == self_json.strip()
+    assert parsed.facts == facts.strip()
+    assert parsed.reply_to_id == reply_id
+    assert parsed.is_confirm is True
+    assert parsed.body.strip() == body.strip()
+    assert "[[SELF" not in parsed.body
+    # Stripping is idempotent: a second parse finds no residual self-report.
+    assert parse_reply_markers(parsed.body).self_report is None

@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from dishka import Provider, Scope, provide
 
-from apps.potential.services.producer_state import ProducerStateSource
 from apps.potential.repositories.lab_partners_reader import LabPartnersReader
+from apps.potential.services.producer_state import ProducerStateSource
 from libs.doctor_link import DoctorDispatcher
 
 

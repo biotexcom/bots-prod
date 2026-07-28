@@ -23,8 +23,9 @@ runs Opus 5; the Конвейер-5 bake-off is the final pre-prod check** — t
 via `build_normalizer_config` (surfaces `MANAGER_ANALYSES` / `TREATMENT`,
 registered idempotently on resolve); the two Dishka keys and the shared `"norm"`
 memory namespace are UNCHANGED — only the construction path moved onto the
-registry (fix-2b flipped the model Opus→Sonnet 5 inside the builder). The alias
-is `sonnet` (always latest Sonnet 5, not pinned to a dated id); model selection
+registry (fix-2b flipped the model Opus→Sonnet 5 inside the builder;
+2026-07-27 flipped it back — the builder passes `MODEL_OPUS`). The alias is
+`opus` (always the latest Opus, not pinned to a dated id); model selection
 is a constructor arg on
 `ClaudeProcessManager` mapped onto `ClaudeAgentOptions.model`. **Only the DI
 key differs** — cwd, rules, prompt, supplement-vs-overwrite merge logic,
