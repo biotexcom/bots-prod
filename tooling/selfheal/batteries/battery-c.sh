@@ -389,22 +389,42 @@ check "22 ledger-gate: brain file + brain-sync exit=$rc (want 0)" "$([ "$rc" = 0
 # ================================ session-start ================================
 SS="$HOOKS_DIR/session-start.sh"
 
-# --- 23. stub psql printing '|5|2' -> doors=? open=5 unreviewed-fixed=2 -----
+# --- 23. stub psql -> doors=? open=5 unreported-fixed=2, no pending line ----
+# The hook now makes MORE than one query, so the stub answers by CONTENT:
+# a stub that replied identically to every call would make the pending-run
+# lookup return the numbers tuple and fake a pending report.
 stubPath="$sandbox/stub-psql-bin"; mkdir -p "$stubPath"
 for b in bash date; do p=$(command -v "$b" 2>/dev/null) && ln -sf "$p" "$stubPath/$b"; done
 cat > "$stubPath/psql" <<'STUB'
 #!/bin/bash
-printf '|5|2\n'
+q="$*"
+case "$q" in
+  *report_pending_run*) printf '%s\n' "${STUB_PENDING:-}" ;;
+  *"run_id="*)          printf '3|1|1|4\n' ;;
+  *)                    printf '|5|2\n' ;;
+esac
 STUB
 chmod +x "$stubPath/psql"
 out=$(PATH="$stubPath" bash "$SS" 2>/dev/null)
-grep -qx 'selfheal: doors=? open=5 unreviewed-fixed=2' <<<"$out"
-check "23 session-start: NULL-doors tuple parses correctly [$(grep '^selfheal:' <<<"$out")]" $?
+grep -qx 'selfheal: doors=? open=5 unreported-fixed=2' <<<"$out" \
+  && ! grep -q 'report pending' <<<"$out"
+check "23 session-start: NULL-doors tuple parses, no pending line [$(grep '^selfheal:' <<<"$out" | head -1)]" $?
+
+# --- 23b. the pending flag NAGS with numbers only (f5a §4.8) ----------------
+out=$(PATH="$stubPath" STUB_PENDING=7 bash "$SS" 2>/dev/null)
+grep -qx 'selfheal: run 7 report pending — done 3 failed 1 reverted 1 skipped 4' <<<"$out"
+check "23b session-start: pending line [$(grep 'report pending' <<<"$out")]" $?
+
+# --- 23c. the pending line carries NO free text (D27.3 injection law) -------
+out=$(PATH="$stubPath" STUB_PENDING=7 bash "$SS" 2>/dev/null)
+! grep -qE '^selfheal:.*[a-z]{4,} [a-z]{4,} [a-z]{4,} [a-z]{4,} [a-z]{4,}' \
+  <<<"$(grep 'report pending' <<<"$out")"
+check "23c session-start: pending line is numbers+enums only" $?
 
 # --- 24. live DB parity (battery-b §2) --------------------------------------
 if psql -d selfheal -tAc 'select 1' >/dev/null 2>&1; then
   out=$(bash "$SS" 2>/dev/null)
-  grep -qE '^selfheal: doors=[a-z]+ open=[0-9]+ unreviewed-fixed=[0-9]+$' <<<"$out"
+  grep -qE '^selfheal: doors=[a-z]+ open=[0-9]+ unreported-fixed=[0-9]+$' <<<"$out"
   check "24 session-start: live DB numbers line [$(grep '^selfheal:' <<<"$out")]" $?
 else
   echo "SKIP  24 live selfheal DB absent"

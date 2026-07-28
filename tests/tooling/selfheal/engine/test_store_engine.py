@@ -116,3 +116,49 @@ async def test_stamp_decoy_merges_meta(selfheal_pool: asyncpg.Pool) -> None:
     assert row is not None
     assert row["meta"]["decoy"] is True and row["meta"]["seed_key"] == "t-decoy-1"
     assert row["status"] == "reverted"  # a decoy fix is never kept
+
+
+async def test_finish_run_raises_the_report_flag(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    """A run that DID something owes the owner a report (design §4.8)."""
+    store = await _store(selfheal_pool)
+    run_id = await store.insert_run(run_type="saturday", triggered_by="timer")
+
+    await store.finish_run(
+        run_id,
+        RunResult(
+            status="completed",
+            planned=1,
+            done=1,
+            skipped=0,
+            limit_hit=None,
+            tokens=10,
+            cost_usd=0.1,
+            report_pending=True,
+        ),
+    )
+
+    assert await store.get_state("report_pending_run") == str(run_id)
+
+
+async def test_finish_run_leaves_the_flag_down_for_an_empty_run(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    store = await _store(selfheal_pool)
+    run_id = await store.insert_run(run_type="saturday", triggered_by="timer")
+
+    await store.finish_run(
+        run_id,
+        RunResult(
+            status="completed",
+            planned=0,
+            done=0,
+            skipped=0,
+            limit_hit=None,
+            tokens=0,
+            cost_usd=0.0,
+        ),
+    )
+
+    assert await store.get_state("report_pending_run") is None

@@ -30,7 +30,7 @@ check "1 no psql: date line only, no selfheal line" $?
 # --- 2. session-start against the LIVE selfheal DB ---------------------------
 if psql -d selfheal -tAc 'select 1' >/dev/null 2>&1; then
   out=$(bash "$HOOKS_DIR/session-start.sh" 2>/dev/null)
-  grep -qE '^selfheal: doors=[a-z]+ open=[0-9]+ unreviewed-fixed=[0-9]+$' <<<"$out"
+  grep -qE '^selfheal: doors=[a-z]+ open=[0-9]+ unreported-fixed=[0-9]+$' <<<"$out"
   check "2 live DB: numbers line printed [$(grep '^selfheal:' <<<"$out")]" $?
 else
   echo "SKIP  2 live selfheal DB absent"

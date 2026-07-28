@@ -7,10 +7,24 @@ if command -v psql >/dev/null 2>&1; then
   LINE=$(psql -d selfheal -tA -F'|' 2>/dev/null -c "SELECT
     (SELECT value FROM state WHERE key='doors'),
     (SELECT count(*) FROM repairs WHERE status='open'),
-    (SELECT count(*) FROM repairs WHERE status='fixed')")
+    (SELECT count(*) FROM repairs WHERE status='fixed'
+       AND meta->>'reported_at' IS NULL)")
   if [ -n "$LINE" ]; then
     IFS='|' read -r DOORS OPEN FIXED <<< "$LINE"
-    echo "selfheal: doors=${DOORS:-?} open=${OPEN:-0} unreviewed-fixed=${FIXED:-0}"
+    echo "selfheal: doors=${DOORS:-?} open=${OPEN:-0} unreported-fixed=${FIXED:-0}"
+  fi
+  # A run whose report nobody rendered NAGS at every session start until it is
+  # shown (design §4.8). Numbers only, from one extra query.
+  PENDING=$(psql -d selfheal -tA 2>/dev/null \
+    -c "SELECT value FROM state WHERE key='report_pending_run'")
+  if [ -n "$PENDING" ]; then
+    NUMS=$(psql -d selfheal -tA -F'|' 2>/dev/null -c "SELECT
+      (SELECT count(*) FROM repairs WHERE run_id=${PENDING} AND status='fixed'),
+      (SELECT count(*) FROM repairs WHERE run_id=${PENDING} AND status='waiting'),
+      (SELECT count(*) FROM repairs WHERE run_id=${PENDING} AND status='reverted'),
+      (SELECT skipped FROM runs WHERE id=${PENDING})")
+    IFS='|' read -r DONE FAILED REVERTED SKIPPED <<< "$NUMS"
+    echo "selfheal: run ${PENDING} report pending — done ${DONE:-0} failed ${FAILED:-0} reverted ${REVERTED:-0} skipped ${SKIPPED:-0}"
   fi
 fi
 exit 0

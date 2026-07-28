@@ -79,9 +79,21 @@ by a FRESH zero-context verifier that never was the fixer → journal row in the
   → the trend confirms it, or it is reverted.
 
 ## The session-start line
-`selfheal: doors=… open=… unreviewed-fixed=…` carries NUMBERS AND ENUM VALUES ONLY. DB free
+`selfheal: doors=… open=… unreported-fixed=…` carries NUMBERS AND ENUM VALUES ONLY. DB free
 text (a finding's evidence, a reason) is never injected into a prompt — it comes from session
 records and foreign files and would be an injection channel. Read finding text only by opening
 the row deliberately.
+
+## The report — the owner's only channel
+A second line, `selfheal: run N report pending …`, means a run's outcome has not reached the
+owner. The FIRST session that sees it renders the report in chat BEFORE its main work, from one
+SELECT over that run's rows: repaired (id · path · one-line `result_summary`) · failed ·
+reverted + `revert_reason` · the parked `waiting` backlog · ripe-but-unequipped observations ·
+`others/` deletion candidates (REPORT-ONLY — the machine never deletes there). For a TRIAL run the
+report also names the branch to review. Then call `mark_report_shown(<run_id>)` ONCE: it stamps the rows,
+records the `report_shown` metric and clears the flag in ONE transaction, so "cleared but never
+shown" cannot happen (guard: `tests/tooling/selfheal/test_store.py::test_mark_report_shown_stamps_and_clears_atomically`).
+A run left unreported for 7 days becomes a repair the machine queues against itself
+(guard: `tests/tooling/selfheal/test_checker.py::test_a_run_unreported_for_seven_days_becomes_a_finding`).
 
 This ruler is itself an artifact with a registry row — improve it through the same pipeline.

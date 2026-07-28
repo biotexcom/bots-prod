@@ -74,6 +74,9 @@ class RepairSeed:
 # ever records a FINISHED run.
 RunRowStatus = Literal["completed", "failed", "timeout", "budget_stop"]
 LimitHit = Literal["time", "budget", "attempts"]
+#: `state` key naming the run whose report the owner has not seen yet.
+REPORT_PENDING_KEY = "report_pending_run"
+
 AttemptStatus = Literal["open", "fixed", "reverted", "waiting"]
 Verdict = Literal["green", "red"]
 GreenTier = Literal["fact", "model_opinion"]
@@ -93,6 +96,9 @@ class RunResult:
     tokens: int
     cost_usd: float
     meta: dict[str, object] = field(default_factory=dict)
+    #: True when the run DID something (planned/skipped/demoted/sweep) and
+    #: therefore owes the owner a chat report (design §4.8).
+    report_pending: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -337,7 +343,18 @@ class SelfhealStore:
         return run_id
 
     async def finish_run(self, run_id: int, result: RunResult) -> None:
-        """Close a run with its honest remainder (D22: planned/done/skipped)."""
+        """Close a run with its honest remainder (D22: planned/done/skipped).
+
+        Raising the report flag is part of CLOSING the run, in the same call:
+        a run cannot finish and then forget to ask for its report.
+        """
+        if result.report_pending:
+            await self.set_state(
+                REPORT_PENDING_KEY,
+                str(run_id),
+                reason="the run attempted work; its report has not been shown",
+                changed_by=f"run-{run_id}",
+            )
         await self._pool.execute(
             "UPDATE runs SET finished_at = now(), status = $2, planned = $3, "
             "done = $4, skipped = $5, limit_hit = $6, tokens = $7, "
@@ -473,7 +490,7 @@ class SelfhealStore:
                 float(stamped),
                 {"run_id": str(run_id)},
             )
-            await conn.execute("DELETE FROM state WHERE key = 'report_pending_run'")
+            await conn.execute("DELETE FROM state WHERE key = $1", REPORT_PENDING_KEY)
         return stamped
 
     async def stamp_outcome(self, repair_id: int, outcome: Outcome) -> None:

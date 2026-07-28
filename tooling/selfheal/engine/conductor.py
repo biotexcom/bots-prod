@@ -54,7 +54,6 @@ from tooling.selfheal.engine.decoys import (
 from tooling.selfheal.engine.hook_repair import battery_admits, settle_landed_hook
 from tooling.selfheal.engine.interlocks import (
     DEFAULT_LOCK_PATH,
-    TRIAL_RUNS_LEFT_KEY,
     RunLockHeldError,
     load_door_map,
     owner_claim_state,
@@ -74,17 +73,15 @@ from tooling.selfheal.engine.repair_queue import (
     parse_probe,
     split_ready,
 )
+from tooling.selfheal.engine.trial import close_trial, open_trial_if_owed
 from tooling.selfheal.engine.works import run_works
 from tooling.selfheal.engine.worktrees import (
     branch_for_fixer,
-    branch_for_trial,
     cherry_pick_into,
     cherry_pick_into_master,
     commits_ahead,
     create_fixer_worktree,
-    create_trial_worktree,
     remove_fixer_worktree,
-    remove_trial_worktree,
 )
 from tooling.selfheal.miner import mine_window
 from tooling.selfheal.packages import propose_updates, refresh_package_registry
@@ -298,7 +295,7 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
         except Exception:
             logger.exception("decoy_evaluation_failed")
         try:
-            await _close_trial(config, store, run_id, tally)
+            await close_trial(config, store, run_id, tally)
         except Exception:
             logger.exception("trial_close_failed")
         status = _final_status(status, tally.limit_hit)
@@ -314,6 +311,12 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
                 # meta.works_cost_usd shows how much of it was the works.
                 tokens=tally.total_tokens,
                 cost_usd=tally.total_cost_usd,
+                # "the run did something" — anything that produced a row the
+                # owner should see. A literally empty Saturday raises nothing.
+                report_pending=(
+                    tally.planned + tally.skipped + tally.demoted + tally.sweep_findings
+                )
+                > 0,
                 meta={
                     **(
                         {"trial": True, "trial_branch": tally.trial_branch}
@@ -482,7 +485,7 @@ async def _run_workload(
         logger.info("repair_loop_skipped_owner_live", claim=claim)
         return
 
-    tally.trial_root, tally.trial_branch = await _open_trial_if_owed(
+    tally.trial_root, tally.trial_branch = await open_trial_if_owed(
         config, store, run_id
     )
 
@@ -897,59 +900,3 @@ async def _main() -> None:
 
 if __name__ == "__main__":
     asyncio.run(_main())
-
-
-async def _open_trial_if_owed(
-    config: ConductorConfig, store: SelfhealStore, run_id: int
-) -> tuple[Path | None, str | None]:
-    """Create this run's trial worktree while `trial_runs_left > 0` (D27.2).
-
-    From CURRENT master every run, never a reused branch: a week-old trial
-    branch conflicts and reports "trial complete" over an empty diff (G7).
-    """
-    left = _trial_runs_left(await store.get_state(TRIAL_RUNS_LEFT_KEY))
-    if left <= 0:
-        return None, None
-    logger.info("trial_landing_started", run_id=run_id, trial_runs_left=left)
-    worktree = await asyncio.to_thread(
-        create_trial_worktree, config.repo_root, run_id=run_id
-    )
-    return worktree, branch_for_trial(run_id)
-
-
-async def _close_trial(
-    config: ConductorConfig, store: SelfhealStore, run_id: int, tally: _Tally
-) -> None:
-    """Remove the worktree, KEEP the branch, and spend one trial run.
-
-    The counter is spent only when the run actually ATTEMPTED something — an
-    empty Saturday must not burn one of the owner's two review runs.
-    """
-    if tally.trial_root is None:
-        return
-    await asyncio.to_thread(remove_trial_worktree, config.repo_root, tally.trial_root)
-    if tally.planned > 0:
-        left = _trial_runs_left(await store.get_state(TRIAL_RUNS_LEFT_KEY))
-        await store.set_state(
-            TRIAL_RUNS_LEFT_KEY,
-            str(max(0, left - 1)),
-            reason=f"trial run {run_id} attempted {tally.planned} repair(s)",
-            changed_by=f"run-{run_id}",
-        )
-    logger.info(
-        "trial_landing_completed",
-        run_id=run_id,
-        trial_branch=tally.trial_branch,
-        planned=tally.planned,
-    )
-
-
-def _trial_runs_left(raw: str | None) -> int:
-    """Read the counter defensively — an unset or junk value means NO trial."""
-    if raw is None:
-        return 0
-    try:
-        return int(raw)
-    except ValueError:
-        logger.warning("trial_counter_unparseable", value=raw[:40])
-        return 0
