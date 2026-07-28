@@ -7,10 +7,14 @@
 # undocumented "hook parent is the claude process" detail: if the recorded pair no longer
 # matches, we fall back to the TTL).
 #
-# MODE: "advisory" (rollout week, owner 2026-07-20 — warn + journal, never block) or
-# "enforce" (exit 2 on foreign-claim writes). Flip the DEFAULT below only on the owner's go;
-# CHECKOUT_CLAIM_MODE env overrides for the scenario battery.
-CHECKOUT_CLAIM_MODE="${CHECKOUT_CLAIM_MODE:-advisory}"
+# MODE: "advisory" (warn + journal, never block) or "enforce" (exit 2 on foreign-claim
+# writes). ENFORCE since 2026-07-28 on the owner's go — the rollout week (owner 2026-07-20)
+# ended, and three separate findings (repairs 21/103/112) recorded live index sweeps that
+# advisory mode warned about and let through. Battery before the flip: 9/9 — blocks a
+# foreign Edit and a foreign `git commit`, passes the claim holder, and leaves the scratch
+# exemptions (others/, worktrees, /tmp) and read-only tools untouched.
+# CHECKOUT_CLAIM_MODE env still overrides, for the scenario battery.
+CHECKOUT_CLAIM_MODE="${CHECKOUT_CLAIM_MODE:-enforce}"
 # TTL bounds EVERY claim, even with a live PID (review #2: one claude process hosts many
 # sessions across /clear, so process-liveness alone can wedge a checkout for days). An
 # active session refreshes the claim on every write; 2h idle = released.
