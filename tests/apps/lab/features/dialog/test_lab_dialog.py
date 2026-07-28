@@ -1289,13 +1289,18 @@ async def test_lab_success_restrips_keyboard_under_the_lock(mocks: _Mocks) -> No
 
 
 async def test_lab_runner_lifts_then_restores_on_silent_outcome(
-    mocks: _Mocks,
+    mocks: _Mocks, make_lab_send: Callable[..., LabSend]
 ) -> None:
     # F2-53 §4 wiring on the LAB runner (post-work 2026-07-25 — a reviewer
     # mutation removed run_turn_with_confirm_lift here and NOTHING went red):
     # lift before the turn; SILENT → the button returns.
     from libs.flows.group_confirm import group_confirm_keyboard
 
+    # A REAL send: the runner composes PLACE off `send.snapshot`, and a bare
+    # AsyncMock made that a coroutine (fix-6 T2b surfaced it).
+    mocks.repo.by_thread.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=THREAD
+    )
     mocks.proposals.pending_for_topic.return_value = [_prow(3)]
     runner = build_lab_batch_runner(_runner_container(mocks, MemoryStorage()))  # type: ignore[arg-type]
     with patch(
@@ -1311,11 +1316,14 @@ async def test_lab_runner_lifts_then_restores_on_silent_outcome(
 
 
 async def test_lab_runner_keeps_buttons_lifted_on_failed_outcome(
-    mocks: _Mocks,
+    mocks: _Mocks, make_lab_send: Callable[..., LabSend]
 ) -> None:
     # Clarify 5 twin: FAILED → the retry turn owns the restore.
     from libs.flows.group_confirm import group_confirm_keyboard
 
+    mocks.repo.by_thread.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=THREAD
+    )
     mocks.proposals.pending_for_topic.return_value = [_prow(3)]
     runner = build_lab_batch_runner(_runner_container(mocks, MemoryStorage()))  # type: ignore[arg-type]
     with patch(

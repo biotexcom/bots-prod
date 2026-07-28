@@ -356,8 +356,9 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                     )
                     return TurnOutcome.DROPPED
                 dialog_key = send.id
-                passport_name = send.snapshot.get("passport_name") or "—"
-                place = f"{passport_name} · {send.program}"
+                # fix-6 T2b (owner 2026-07-28): her NAME alone — the lab never
+                # learns her program; the panel is its whole knowledge of her.
+                place = send.snapshot.get("passport_name") or "—"
             force_uz()
             state = FSMContext(
                 storage=storage,

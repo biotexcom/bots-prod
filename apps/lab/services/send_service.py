@@ -33,9 +33,9 @@ from apps.lab.features.board.card_ops import (
     post_card_photo,
 )
 from apps.lab.features.board.render import (
+    LAB_CARD_GLYPH,
     force_uz,
     jump_link,
-    program_emoji,
     topic_title,
 )
 from apps.lab.features.board.templates import BoardTemplates
@@ -369,7 +369,7 @@ class SendService:
             else send.created_at.astimezone(TASHKENT).date()
         )
         body = BoardTemplates.card_line(
-            program_emoji(send.program),
+            LAB_CARD_GLYPH,
             word,
             format_day_month(close_date),
         )

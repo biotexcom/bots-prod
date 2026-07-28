@@ -1616,7 +1616,8 @@ def _build_prompt(
         f"- send_id: {send.id}",
         f"- passport_name: {snapshot.passport_name or 'unknown'}",
         f"- today: {business_today().isoformat()}",
-        f"- program: {snapshot.program.value}",
+        # fix-6 T2b: her program never reaches the lab — the PANEL below is the
+        # whole answer; the program only derives it internally (`panels.py`).
         "- arrival: confirmed (file routed only after the ✅ arrival button)",
         f"- collected ({len(filled)}/{len(snapshot.slots)}): "
         f"{', '.join(filled) or '—'}",

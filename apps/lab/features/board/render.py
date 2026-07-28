@@ -14,14 +14,12 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
 from apps.lab.features.board.templates import BoardTemplates
-from apps.lab.models.enums import LabProgram, LabSendStatus
+from apps.lab.models.enums import LabSendStatus
 from apps.lab.models.send import LabSend
 from libs.core.date_format import format_day_month
 from libs.core.i18n import _lang_var
 from libs.core.timezone import TASHKENT
 from libs.telegram.board_card import (
-    PROGRAM_EMOJI,
-    PROGRAM_TOPIC_ICON,
     TITLE_MAX,
     card_button_rows,
     compose_topic_title,
@@ -32,7 +30,6 @@ from libs.telegram.board_card import (
 from libs.telegram.colored_button import ButtonStyle, styled_button
 
 __all__ = [  # names other modules resolve off this render (re-exported from core)
-    "PROGRAM_TOPIC_ICON",
     "TITLE_MAX",
     "jump_link",
     "short_name",
@@ -87,15 +84,16 @@ def topic_title(
     return compose_topic_title(glyph, name, manager)
 
 
-def program_emoji(program: LabProgram) -> str:
-    # 🤰 carrying mother · 👶 donor · 👑 both (ф4 — сурмама+донор = the crown).
-    # Total over the lab enum (no unknown fallback — the doctor's is 🩺).
-    return PROGRAM_EMOJI[program]
+# fix-6 T2b (owner 2026-07-28): the lab never learns her program, so every lab
+# card wears ONE neutral glyph. The program still derives her panel INTERNALLY
+# (`panels.py`) — code the lab never sees. The doctor's boards keep their own
+# program emoji (his groups legitimately know it).
+LAB_CARD_GLYPH = "🧾"
 
 
 def base_caption(send: LabSend) -> str:
     force_uz()
-    emoji = program_emoji(send.program)
+    emoji = LAB_CARD_GLYPH
     if send.status is LabSendStatus.ARRIVED:
         return BoardTemplates.card_line(emoji, BoardTemplates.arrived_waiting_results())
     if send.status is LabSendStatus.NO_SHOW:

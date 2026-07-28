@@ -33,3 +33,20 @@ def test_general_relay_interface_tokens_are_pinned() -> None:
     # the two legal recipients on the lab surface
     for recipient in ('"manager"', '"doctor"'):
         assert recipient in brain, f"the lab brain dropped recipient {recipient}"
+
+
+def test_fix6_interface_tokens_are_pinned() -> None:
+    # fix-6 T2: the `mark_collected` approval + its composed-summary args
+    # (the tool refuses without them), the ONE mandatory УЗИ video slot, and the
+    # fix-2 room interface (`[#id]` lines + the `[[REPLY:]]` anchor) are all
+    # contracts with shipped code — byte-identical or the model misses them.
+    brain = Path("ai/surfaces/lab-operator/CLAUDE.md").read_text()
+    for token in (
+        "mark_collected",
+        "composed_ru",
+        "composed_uz",
+        "uzi_video",
+        "[[REPLY:",
+        "[#",
+    ):
+        assert token in brain, f"the lab brain dropped the `{token}` token"
