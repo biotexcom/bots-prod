@@ -19,6 +19,7 @@ import pytest
 
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.model import (
+    CloseLabel,
     FoundBy,
     Importance,
     Kind,
@@ -39,7 +40,13 @@ async def _check_values(pool: asyncpg.Pool, table: str, column: str) -> set[str]
         column,
     )
     assert definition is not None, f"no CHECK list for {table}.{column}"
-    return set(re.findall(r"'([a-z_]+)'", definition))
+    # Read ONLY the ARRAY this column is compared against. A constraint may
+    # also carry a guard clause naming other literals — chk_closed_reasoned
+    # opens with `status <> 'closed' OR ...` — and a whole-definition scrape
+    # would swallow those as if they were members of this enum.
+    array = re.search(rf"{column} = ANY \(ARRAY\[(.*?)\]\)", definition, re.DOTALL)
+    assert array is not None, f"no `{column} = ANY (ARRAY[...])` in: {definition}"
+    return set(re.findall(r"'([a-z_]+)'", array.group(1)))
 
 
 @pytest.mark.parametrize(
@@ -52,6 +59,7 @@ async def _check_values(pool: asyncpg.Pool, table: str, column: str) -> set[str]
         (FoundBy, "repairs", "found_by"),
         (Provenance, "repairs", "provenance"),
         (RepairStatus, "repairs", "status"),
+        (CloseLabel, "repairs", "close_label"),
     ],
 )
 async def test_enum_matches_sql_check(

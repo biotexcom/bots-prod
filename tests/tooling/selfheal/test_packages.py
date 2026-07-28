@@ -775,8 +775,10 @@ async def test_refresh_repair_seed_never_touches_a_retired_row(
         )
     )
     assert inserted is not None
-    await store._pool.execute(
-        "UPDATE repairs SET status = 'owner_reviewed' WHERE id = $1", inserted
+    from tooling.selfheal.model import CloseLabel
+
+    await store.close_repair(
+        inserted, label=CloseLabel.REJECTED, reason="not worth chasing this week"
     )
 
     refreshed = await store.refresh_repair_seed(
@@ -785,7 +787,7 @@ async def test_refresh_repair_seed_never_touches_a_retired_row(
 
     assert refreshed is False
     row = await store._pool.fetchrow("SELECT status, red_evidence FROM repairs")
-    assert row["status"] == "owner_reviewed"  # retired stays as the owner left it
+    assert row["status"] == "closed"  # a terminal row stays terminal
     assert row["red_evidence"] == "x@m is 3 commit(s) behind"
 
 

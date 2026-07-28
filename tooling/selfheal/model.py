@@ -36,7 +36,6 @@ class FoundBy(StrEnum):
 class RepairStatus(StrEnum):
     OPEN = "open"
     FIXED = "fixed"
-    OWNER_REVIEWED = "owner_reviewed"  # removed in 003 (f5a contract step)
     REVERTED = "reverted"
     WAITING = "waiting"
     PROPOSAL = "proposal"

@@ -35,11 +35,22 @@ async def _repair(
         if transcript is not None
         else {"session_id": session_id}
     )
+    # The queue contract binds an `open` row to a real artifact + a
+    # prescription + a parseable probe, so the fixture supplies all three.
+    artifact_id = await pool.fetchval(
+        "INSERT INTO artifacts (path, world, kind) "
+        "VALUES ('art/archive-' || $1 || '.md', 'dev', 'rule') "
+        "ON CONFLICT DO NOTHING RETURNING id",
+        session_id,
+    )
     repair_id: int = await pool.fetchval(
         "INSERT INTO repairs (found_by, repair_class, red_evidence, status, "
-        "source_session) VALUES ('checker', 'x', 'evidence', $1, $2) RETURNING id",
+        "source_session, artifact_id, action, probe) "
+        "VALUES ('checker', 'x', 'evidence', $1, $2, $3, 'fix the thing', "
+        "'cmd: true') RETURNING id",
         status,
         source,
+        artifact_id,
     )
     return repair_id
 

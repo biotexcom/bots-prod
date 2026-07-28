@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import asyncpg
 import pytest
 
+from tooling.selfheal.db import migrate as migrate_mod
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 
 _TABLES = (
@@ -19,7 +22,7 @@ async def test_fresh_migrate_creates_six_tables(
     selfheal_pool: asyncpg.Pool,
 ) -> None:
     applied = await run_selfheal_migrations(selfheal_pool)
-    assert applied == 2
+    assert applied == 3
     for table in _TABLES:
         exists = await selfheal_pool.fetchval(
             "SELECT EXISTS(SELECT 1 FROM information_schema.tables "
@@ -30,7 +33,7 @@ async def test_fresh_migrate_creates_six_tables(
 
 
 async def test_migrate_is_idempotent(selfheal_pool: asyncpg.Pool) -> None:
-    assert await run_selfheal_migrations(selfheal_pool) == 2
+    assert await run_selfheal_migrations(selfheal_pool) == 3
     assert await run_selfheal_migrations(selfheal_pool) == 0
 
 
@@ -47,12 +50,14 @@ async def test_repairs_status_check_rejects_unknown(
         )
 
 
-async def test_closed_status_is_accepted_after_002(
+async def test_a_reasoned_closed_row_is_accepted(
     selfheal_pool: asyncpg.Pool,
 ) -> None:
+    """The positive half of the close contract — a labelled, reasoned close."""
     await run_selfheal_migrations(selfheal_pool)
     rid = await selfheal_pool.fetchval(
-        "INSERT INTO repairs (found_by, status) VALUES ('checker', 'closed') "
+        "INSERT INTO repairs (found_by, status, close_label, close_reason) "
+        "VALUES ('checker', 'closed', 'obsolete', 'proved gone at abc123') "
         "RETURNING id"
     )
     assert rid is not None
@@ -70,3 +75,91 @@ async def test_002_adds_the_three_lifecycle_columns(
         )
     }
     assert {"result_summary", "close_label", "close_reason"} <= columns
+
+
+async def test_unlaunchable_open_row_is_refused(selfheal_pool: asyncpg.Pool) -> None:
+    """S1: the DB itself refuses run-3's failure shape (design §1.4)."""
+    await run_selfheal_migrations(selfheal_pool)
+    with pytest.raises(asyncpg.CheckViolationError):
+        await selfheal_pool.execute(
+            "INSERT INTO repairs (found_by, status, red_evidence) "
+            "VALUES ('checker', 'open', 'e')"
+        )
+
+
+async def test_closed_row_without_a_reason_is_refused(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    await run_selfheal_migrations(selfheal_pool)
+    with pytest.raises(asyncpg.CheckViolationError):
+        await selfheal_pool.execute(
+            "INSERT INTO repairs (found_by, status, close_label) "
+            "VALUES ('checker', 'closed', 'obsolete')"
+        )
+
+
+async def test_closed_row_with_an_unknown_label_is_refused(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    await run_selfheal_migrations(selfheal_pool)
+    with pytest.raises(asyncpg.CheckViolationError):
+        await selfheal_pool.execute(
+            "INSERT INTO repairs (found_by, status, close_label, close_reason) "
+            "VALUES ('checker', 'closed', 'because-i-said-so', 'why')"
+        )
+
+
+async def test_owner_reviewed_is_no_longer_a_status(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    await run_selfheal_migrations(selfheal_pool)
+    with pytest.raises(asyncpg.CheckViolationError):
+        await selfheal_pool.execute(
+            "INSERT INTO repairs (found_by, status) "
+            "VALUES ('checker', 'owner_reviewed')"
+        )
+
+
+async def test_003_normalizes_a_pre_existing_owner_reviewed_row(
+    selfheal_pool: asyncpg.Pool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """003 is safe on a restored dump that never saw the f5a re-sort pass."""
+    real_dir = Path(migrate_mod.__file__).parent / "migrations"
+    staged = tmp_path / "migrations"
+    staged.mkdir()
+    for name in ("001_init.sql", "002_f5a_expand.sql"):
+        (staged / name).write_text((real_dir / name).read_text(), encoding="utf-8")
+    monkeypatch.setattr(migrate_mod, "_MIGRATIONS_DIR", staged)
+
+    assert await run_selfheal_migrations(selfheal_pool) == 2
+    rid = await selfheal_pool.fetchval(
+        "INSERT INTO repairs (found_by, status, red_evidence) "
+        "VALUES ('checker', 'owner_reviewed', 'consumed by a retro') RETURNING id"
+    )
+    # A pre-f5a `fixed` row whose fixer summary still sits in `action`.
+    fixed_id = await selfheal_pool.fetchval(
+        "INSERT INTO repairs (found_by, status, action) "
+        "VALUES ('checker', 'fixed', 'I did Y') RETURNING id"
+    )
+
+    (staged / "003_f5a_contract.sql").write_text(
+        (real_dir / "003_f5a_contract.sql").read_text(), encoding="utf-8"
+    )
+    assert await run_selfheal_migrations(selfheal_pool) == 1
+
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, close_label, close_reason FROM repairs WHERE id = $1", rid
+    )
+    assert row is not None
+    assert row["status"] == "closed"
+    assert row["close_label"] == "obsolete"
+    assert row["close_reason"]
+
+    moved = await selfheal_pool.fetchrow(
+        "SELECT action, result_summary FROM repairs WHERE id = $1", fixed_id
+    )
+    assert moved is not None
+    assert moved["action"] is None
+    assert moved["result_summary"] == "I did Y"

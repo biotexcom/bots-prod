@@ -36,8 +36,9 @@ async def _repair(
 ) -> int:
     repair_id: int = await pool.fetchval(
         "INSERT INTO repairs (artifact_id, found_by, repair_class, red_evidence, "
-        "status, outcome, updated_at, found_at) "
-        "VALUES ($1, 'checker', $2, 'evidence', $3, $4, $5, $6) RETURNING id",
+        "status, outcome, updated_at, found_at, action, probe) "
+        "VALUES ($1, 'checker', $2, 'evidence', $3, $4, $5, $6, "
+        "'fix the thing', 'cmd: true') RETURNING id",
         artifact_id,
         repair_class,
         status,

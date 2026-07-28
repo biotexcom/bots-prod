@@ -46,13 +46,16 @@ def _repair(
     artifact_path: str | None = None,
     red_evidence: str = "evidence long enough to be self-contained " * 2,
     meta: dict[str, object] | None = None,
+    status: RepairStatus = RepairStatus.PROPOSAL,
 ) -> RepairSeed:
+    # PROPOSAL by default: most callers pass no artifact, and the queue
+    # contract (migration 003) binds an `open` row to a real artifact row.
     return RepairSeed(
         seed_key=seed_key,
         found_by=FoundBy.CHECKER,
         repair_class="rule_text_stale",
         red_evidence=red_evidence,
-        status=RepairStatus.OPEN,
+        status=status,
         artifact_path=artifact_path,
         probe="cmd: true",
         action="fix the thing",

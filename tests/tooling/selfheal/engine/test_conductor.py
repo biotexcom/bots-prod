@@ -740,10 +740,16 @@ async def test_close_out_archives_and_dumps_even_when_the_workload_crashes(
     await store.set_state("doors", "closed", reason="test", changed_by="test")
     transcript = tmp_path / "t1.jsonl"
     transcript.write_text('{"type":"assistant"}\n', encoding="utf-8")
+    artifact_id = await selfheal_pool.fetchval(
+        "INSERT INTO artifacts (path, world, kind) "
+        "VALUES ('art/closeout.md', 'dev', 'rule') RETURNING id"
+    )
     await selfheal_pool.execute(
         "INSERT INTO repairs (found_by, repair_class, red_evidence, status, "
-        "source_session) VALUES ('checker', 'x', 'e', 'open', $1)",
+        "source_session, artifact_id, action, probe) "
+        "VALUES ('checker', 'x', 'e', 'open', $1, $2, 'fix it', 'cmd: true')",
         {"transcript_path": str(transcript), "session_id": "t1"},
+        artifact_id,
     )
 
     summary = await run_conductor(
