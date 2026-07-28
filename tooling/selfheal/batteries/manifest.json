@@ -1,26 +1,71 @@
 {
   "version": 1,
   "batteries": {
-    ".claude/hooks/rules-gate.sh": {"battery": "battery-c.sh", "scenarios": 14},
-    ".claude/hooks/selfheal-write-gate.sh": {"battery": "battery-c.sh", "scenarios": 8},
-    ".claude/hooks/config-change-watchman.sh": {"battery": "battery-c.sh", "scenarios": 3},
-    ".claude/hooks/require-harden-marker.sh": {"battery": "battery-c.sh", "scenarios": 1},
-    ".claude/hooks/dev-ledger-gate.sh": {"battery": "battery-c.sh", "scenarios": 8},
-    ".claude/hooks/commit-ledger-gate.sh": {"battery": "battery-c.sh", "scenarios": 1},
-    ".claude/hooks/session-start.sh": {"battery": "battery-c.sh", "scenarios": 2},
-    ".claude/hooks/lib-config-sha.sh": {"battery": "battery-b.sh", "scenarios": 2},
-    ".claude/hooks/lib-git-classify.sh": {"battery": "battery-c.sh", "scenarios": 2},
-    ".claude/hooks/pre_compact_snapshot.sh": {"battery": "battery-compaction.sh", "scenarios": 3},
-    ".claude/hooks/session_start_compact_restore.sh": {"battery": "battery-compaction.sh", "scenarios": 2}
+    ".claude/hooks/checkout-claim-guard.sh": {
+      "battery": "battery-checkout-claim.sh",
+      "scenarios": 7
+    },
+    ".claude/hooks/checkout-claim-session-end.sh": {
+      "battery": "battery-checkout-claim.sh",
+      "scenarios": 1
+    },
+    ".claude/hooks/checkout-claim-session-start.sh": {
+      "battery": "battery-checkout-claim.sh",
+      "scenarios": 1
+    },
+    ".claude/hooks/commit-ledger-gate.sh": {
+      "battery": "battery-c.sh",
+      "scenarios": 1
+    },
+    ".claude/hooks/config-change-watchman.sh": {
+      "battery": "battery-c.sh",
+      "scenarios": 3
+    },
+    ".claude/hooks/dev-ledger-gate.sh": {
+      "battery": "battery-c.sh",
+      "scenarios": 8
+    },
+    ".claude/hooks/lib-checkout-claim.sh": {
+      "battery": "battery-checkout-claim.sh",
+      "scenarios": 9
+    },
+    ".claude/hooks/lib-config-sha.sh": {
+      "battery": "battery-b.sh",
+      "scenarios": 2
+    },
+    ".claude/hooks/lib-git-classify.sh": {
+      "battery": "battery-c.sh",
+      "scenarios": 2
+    },
+    ".claude/hooks/pre_compact_snapshot.sh": {
+      "battery": "battery-compaction.sh",
+      "scenarios": 3
+    },
+    ".claude/hooks/require-harden-marker.sh": {
+      "battery": "battery-c.sh",
+      "scenarios": 1
+    },
+    ".claude/hooks/rules-gate.sh": {
+      "battery": "battery-c.sh",
+      "scenarios": 14
+    },
+    ".claude/hooks/selfheal-write-gate.sh": {
+      "battery": "battery-c.sh",
+      "scenarios": 8
+    },
+    ".claude/hooks/session-start.sh": {
+      "battery": "battery-c.sh",
+      "scenarios": 2
+    },
+    ".claude/hooks/session_start_compact_restore.sh": {
+      "battery": "battery-compaction.sh",
+      "scenarios": 2
+    }
   },
   "uncovered": [
     ".claude/hooks/block-commit-on-reviewer-worktrees.sh",
     ".claude/hooks/block-dangerous-git.sh",
     ".claude/hooks/block-git-push.sh",
-    ".claude/hooks/checkout-claim-guard.sh",
-    ".claude/hooks/checkout-claim-session-end.sh",
-    ".claude/hooks/checkout-claim-session-start.sh",
-    ".claude/hooks/lib-checkout-claim.sh",
     ".claude/hooks/require-agent-model-tag.sh",
     ".claude/hooks/require-selfcheck-stamp.sh",
     ".claude/hooks/require-selfverify.sh",

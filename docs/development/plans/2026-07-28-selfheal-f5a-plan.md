@@ -1270,8 +1270,15 @@ a `check()` helper printing one `PASS`/`FAIL` line per scenario; a `mktemp -d` s
 
 **Fixture rule (the lesson that cost a false failure):** the sandbox repo must NOT live under
 `/tmp` — that is one of the gate's own scratch exemptions and every scenario reports a false
-PASS/FAIL there. Create the fixture repos under `"$root/others/battery-fixtures-$$"` and remove
-them in the `trap`. `others/` is gitignored, so nothing leaks into git.
+PASS/FAIL there. ~~Create the fixture repos under `"$root/others/battery-fixtures-$$"`~~
+**AMENDED at Execute 2026-07-28 — `others/` is WRONG for the same reason.** The guard's
+exemption list is `/tmp/*|*/others/*|*/.claude/worktrees/*`
+(`checkout-claim-guard.sh:25-27`), so a fixture under `others/` is exempt too and 7 of the 9
+scenarios reported a false FAIL on the first run (the guard exits 0 before ever reading the
+claim). Fixtures go under **`/var/tmp/battery-checkout-claim-$$`** — matched by NO exemption
+glob, outside git, removed by the `trap`. The generalized lesson, now written into the battery
+itself: a path-scoped gate's fixture must live where the gate actually LOOKS, and scenario 1
+proves it by asserting the claim file was really created — which is what caught this.
 
 **TDD steps**
 1. Write the battery; run `bash tooling/selfheal/batteries/battery-checkout-claim.sh` against the

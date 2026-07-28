@@ -33,6 +33,7 @@ class ExpirySummary:
     obsoleted: int
     rejected: int
 
+
 #: A fix nobody reverted for this long is holding (D20-6).
 HOLDING_DAYS = 30
 
