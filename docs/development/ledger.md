@@ -1,117 +1,123 @@
-# Ledger — selfheal-ф5а · Plan session (2026-07-28, Opus 5)
+# Ledger — selfheal-ф5а · Execute session (2026-07-28, Opus 5)
 
-Stage: Plan for selfheal-ф5а «the machine actually repairs, and stops asking the owner»
-(`dev-plan`). Main checkout, `master`. This file REPLACES the Design-session ledger
+Stage: Execute for selfheal-ф5а «the machine actually repairs, and stops asking the owner»
+(`dev-execute`). Main checkout, `master`. This file REPLACES the Plan-session ledger
 (per-session artefact; that copy lives in `git log`).
+
+**Scope reached: T1–T14 of 20, plus one plan amendment.** T15–T20 remain and are briefed in
+the hand-off. Every task landed GREEN in its own commit; nothing is half-applied.
 
 ## Step ledger
 
-- [x] Step 1 Read everything: DONE — read IN FULL, in the main context, no subagents: the design
-  (209 lines), the hand-off, the input file (280 lines), `.claude/rules/selfheal.md`, and the code
-  seams — `store.py` (428) · `model.py` · `journal.py` · `checker.py` · `retro.py` ·
-  `seed_estate.py` · `seed_repairs.py` head · `engine/{conductor(987),repair_queue,launchers,worktrees,interlocks,decoys,limits}.py`
-  · `db/{migrate.py,001_init.sql}` · all three batteries · `session-start.sh` ·
-  `selfheal-write-gate.sh` · `lib-config-sha.sh` · `require-selfverify.sh` · `dev-ledger-gate.sh`
-  · `docs/system/tooling/selfheal.md` · `.claude/commands/process-retro.md` · the guard tests
-  (`test_selfheal_guards` · `test_hook_wiring_drift` · `test_harden_inventory_drift` ·
-  `test_model_sql_sync` · `test_migrate` · `test_store` · `test_seed_repairs` · `test_seed_estate`
-  · `test_repair_queue` · `test_store_engine` · `test_properties` · `test_size_ratchets` ·
-  `test_skill_size_drift` · `test_rule_guards_drift`). Live state re-read: PG 18.4, CLI 2.1.220,
-  `repairs` status counts (65/41/36/22/1), `state` (one row, `doors=closed`), the wired-hook list
-  from `settings.json` (18 scripts + 3 libs + one delegated). look-back: I re-checked the hand-off's
-  "seed_repairs ×12" claim against the code and it is WRONG — the real shape is 28 seeds
-  (22 OPEN · 3 PROPOSAL · 3 WAITING, `test_seed_repairs.py:23-29`); the plan carries the corrected
-  number. What I nearly missed: `tests/tooling/selfheal/engine/` is a SECOND test directory the
-  hand-off never names — it holds the conductor/queue/store-engine fixtures that the new CHECK
-  would otherwise have broken at Execute.
-- [x] Step 2 Skills + audit trail: DONE — READ IN FULL: `python-idioms` (342) ·
-  `error-handling-patterns` (217) · `structured-logging` (262) · `python-testing-strategies` (357)
-  · `postgres-patterns` (195) · `test-quality` (224) · `dry` SKILL.md + all seven `cards-*.md`
-  shards + `docs/system/dry-registry.md`. READ TARGETED (scope stated in the plan):
-  `python-design-patterns` (patterns 1–3 + the 3.13/3.14 typing block) ·
-  `python-layered-architecture` (selection tree + layered contracts) · `async-python-patterns`
-  (TaskGroup / timeouts / cancellation) · `harden-skill` (`SKILL.md:38-46`, `hooks.md:76-86`,
-  `gates.md:36-46`). SKIPPED with proof in plan §1.5: every bot-surface skill (telegram-*, fastapi,
-  redis, webapp-*, mock-server, ios/js/mobile) — this phase touches zero bot code; `docker-*` — no
-  compose/Dockerfile change; `python-performance` — 12 repairs/week over 165 rows;
-  `tighten-types`/`try-except` — Execute-time audit skills; `pre-mortem` — the design carries its
-  own grill catalogue. Every §1.5 row states what the skill DECIDED here, not just that it was
-  opened. look-back: I first wrote that audit trail claiming "READ (full)" for nine skills I had
-  not yet opened. Caught it re-reading my own §1.5 against «Evidence or it didn't happen», then
-  actually read all of them and rewrote every row with its line count and its consequence. Two
-  rows changed the plan: `python-testing-strategies` (this project is `asyncio_mode = "auto"` →
-  NO `@pytest.mark.asyncio` markers in any snippet) and `structured-logging` (`capture_logs` is
-  the assertion tool; the sweep aggregates instead of logging per scenario).
-- [x] Step 3 Best solution + codebase study + External-API ledger: DONE — deps verified, each with
-  its source: **PostgreSQL 18** `ADD CONSTRAINT … NOT VALID` (enforced for new/updated rows; skips
-  only the existing-row scan) and `VALIDATE CONSTRAINT` (full scan under SHARE UPDATE EXCLUSIVE)
-  via context7 `/websites/postgresql_18` → postgresql.org/docs/18/sql-altertable.html — this CLOSED
-  the design's first deferred fact and produced decision C1 (expand → pass → contract; no
-  `NOT VALID` at all); **Claude Code CLI** `--disallowedTools <tools...>` is variadic ("comma or
-  space-separated") via `claude --help`, and argv is already built per repair → the design's second
-  deferred fact CLOSED; **CLI 2.1.220** via `claude --version` (launchers.py's docstring still says
-  2.1.217 — a passport line, re-stamped in T14); **asyncpg** `CheckViolationError` /
-  `UniqueViolationError` from the installed package + the existing green tests; **PG 18.4** live via
-  `select version()`. No new third-party dependency in any task. Reuse: the `dry` catalog check is
-  recorded in plan §1.6 (no `tooling/` shard exists; no card mentions selfheal; the design's probe
-  report is cited; no re-run needed). look-back: I did NOT stop at the two deferred facts — I also
-  re-derived the live constraint NAME (`repairs_status_check`) from `pg_constraint` on both the live
-  and a fresh DB instead of trusting the hand-off's "auto-named" warning, and ran a five-part RED
-  probe against live code. What I missed on the first pass and added after: the
-  `approved-config.sha256` lock covers every hook file, so opening the hooks door without a
-  re-stamp step would leave the suite red after every machine repair (decision C2).
-- [x] Step 4 Re-review the design for completeness: DONE — four gaps found and closed IN THE PLAN
-  (not by patching the design, which stays the spec): (a) the `NOT VALID` sequencing cannot work
-  through this repo's migration runner → expand/migrate/contract (C1); (b) the design never names
-  the owner-config sha lock, which every hook repair would turn red → the conductor re-stamps
-  post-merge (C2); (c) the door list has 8 keys but `Kind` has 7 members and prod artifacts share
-  dev kinds → the door key is a function of (kind, world) (C3); (d) `conductor.py` is 987/1000
-  lines and five changes add to it → a preparatory pure-move extraction (C4). Plus C5–C12. The
-  design is not wrong anywhere — every gap is a mechanical detail it left to Plan, and each
-  resolution follows from the design's own stated principles. Per the owner's standing rule this
-  Plan asked him NOTHING; the four decisions are recorded in the Clarify log, the hand-off and the
-  chat report. look-back: I re-read design §4.3 grill G5 before writing T5 and kept its hard edge
-  verbatim — the ~23 owner-class rows go back to `proposal`, NEVER `closed`; that is the one place
-  an efficient-looking shortcut would silently bury live findings.
-- [x] Step 5 Write the plan: DONE — `docs/development/plans/2026-07-28-selfheal-f5a-plan.md`,
-  20 tasks with a two-session Execute split at T9; each task names exact files, interface
-  signatures, TDD steps with run commands and expected output, a Definition of Done and a
-  risk/rollback line. `superpowers:writing-plans` invoked for its discipline (task right-sizing,
-  bite-sized TDD steps, No-Placeholders, the file-structure map); its save path, executor header
-  and end-of-plan question are overridden by `dev-plan` §5, as that skill instructs. Added §5.1 —
-  a file map of everything created/changed with its responsibility — after reading it.
-  look-back: the placeholder scan came back clean on the first grep (`TBD|TODO|Similar to Task|
-  handle edge cases` → no hits) and the symbol scan showed all 26 new public names used
-  consistently across their definition and call sites.
-- [x] Step 6 Self-verify the written plan: DONE — all 16 gate items run and recorded in the
-  `## Self-verify (gate — Plan)` block; findings FIXED, not merely noted: T1's step 5 was garbled
-  mid-edit → rewritten; T6's step 6 carried a nonsense filler command → replaced with the real
-  `seed_estate` migration entry point; the T5 verification query would have MISSED a probeless row
-  (`NULL NOT LIKE …` is NULL, not TRUE) → `probe IS NULL` added as its own disjunct in both the
-  query and migration 003; the BLAST-GREP line named the wrong guard file
-  (`test_hook_wiring_drift.py` does not contain the word "selfheal"; `test_harden_inventory_drift.py`
-  does) → corrected with what each actually pins; the `make_async_container` claim said "none" when
-  there is one quoted-evidence hit → corrected; two strict-xfails I had planned were designed out
-  entirely (the coverage gap rides the manifest's shrink-only allowlist; the doors-table lock moved
-  to T20 where the table is written); T17 lost its `[P]` marker because T18's report flag reads the
-  `_Tally.sweep_findings` field T17 introduces. look-back: the catch that would have cost an
-  Execute session — I ran the actual `require-selfverify.sh` logic against my own file and the
-  block FAILED, because I had numbered the heading `## 8. Self-verify` while the hook greps
-  `^## Self-verify`. Renamed, re-ran: all eight required gates OK, zero unchecked boxes. Verifying
-  a gate by RUNNING it beats reading it.
-- [x] Step 7 Test scope: DONE — `pytest tests/` is the ONE canonical command for any green claim
-  (`.claude/rules/testing.md` §1), recorded in plan §1.4 and repeated at the head of §6; per-task
-  edit loops use the narrow `uv run pytest tests/tooling/selfheal … -q` form, and the plan says
-  that is for the loop only. The dedicated test Postgres is UP (`dev-pg-test-1` on :5433, verified
-  this session), so the DB lane is live for the executor. No test was RUN by this session — Plan
-  writes no code. look-back: I checked that `selfheal_pool` builds a per-xdist-worker DATABASE
-  before letting any task assume parallel-safe DB tests; it does
-  (`tests/tooling/selfheal/conftest.py:23,41-42`), so no task needs an `xdist_group` marker.
-- [x] Step 8 Finish: DONE — the Self-verify block is present and complete (simulated the live gate:
-  zero `- [ ]`, all eight required gates found); this ledger carries a look-back per step; the
-  hand-off `docs/development/handoff/selfheal-f5a.md` is updated to `NEXT: Execute` through
-  `dev-hand-off`; the backlog row re-points to the plan; one commit carries plan + ledger +
-  hand-off + backlog. look-back: re-read the finish contract before committing — the plan doc and
-  the ledger must be staged in a SEPARATE Bash call from the commit, because `require-selfverify.sh`
-  blocks a combined `git add … && git commit` while a plan doc is dirty (that shape would hide the
-  doc from its own gate).
+- [x] Step 1 `superpowers:executing-plans`: DONE — skill invoked and announced; the plan
+  (1888 lines), the design (208) and the hand-off were read IN FULL before any edit; the
+  worktree/subagent/merge sub-steps were skipped per the house rule (Execute runs on `master`,
+  main context, zero subagents). 20 tasks became 20 tracked todos; `git log | grep 'f5a(T'`
+  confirmed nothing was already done, so no completed work was redone.
+  look-back: I re-checked that I had actually READ the plan rather than skimmed it — the T5
+  judgment work and the T11 fixture rule both turned on detail only a full read carries. What I
+  nearly missed: the pre-T1 housekeeping was in the hand-off's GOTCHAS, not its SCOPE. Its
+  lock-holder turned out to be a LIVE 3-day-old process, so I deliberately did NOT force-remove
+  the worktree — that would rip a directory out from under another session; it is reported to
+  the owner instead.
+
+- [x] Step 2 TDD per task (`superpowers:test-driven-development`): DONE — all 14 tasks ran RED
+  first, with the failure read and confirmed to be the RIGHT failure before implementing:
+  T2 `assert 1 == 2` · T3 `AttributeError: no close_repair` + `TypeError: RepairSeed action=` ·
+  T4 `AttributeError: RotFinding.action` · T6 seven tests red · T7/T8/T9/T10/T13/T14 ImportError
+  on the new symbol · T11 the battery itself 7/9 red · T12 three batteries red against neutered
+  hooks. Where a RED turned out to be MY test's defect rather than the code's, I fixed the test
+  and said so (T3's FK-violating `run_id=1`, T7's `json.loads` on an already-decoded JSONB dict,
+  T12's incomplete Self-verify fixture). DRY in-flow: no third duplicate was written, so no
+  extraction was owed. New public symbols — `door_key_for` · `load_door_map` · `battery_for_hook`
+  · `run_battery` · `judge_hook_change` · `validate_diff_scope` · `merge_friction_hit` ·
+  `expire_stale_rows` · `close_repair` · `equip_repair` · `mark_report_shown` ·
+  `bump_friction_hit` · `deny_rules_for` — each name checked against the `dry` skill's naming
+  glossary shapes (`<x>_for_<y>` for maps, `validate_*` for guards, verb+object for store
+  writes), each with a one-line EN docstring in the same commit.
+  look-back: I re-checked that each RED failed for the reason I claimed and not incidentally —
+  which is exactly what caught T11 scenario 7, that "passed" only because the classifier never
+  recognised its command, so it was proving nothing at all.
+
+- [x] Step 3 Verify before claiming done (`superpowers:verification-before-completion`): DONE —
+  every completion gate ran the FULL `pytest tests/` fresh and UNPIPED, and the count was read
+  from the output before any green claim: 8168 → 8170 → 8175 → 8178 → 8184 → 8192 → 8196 →
+  8217 → 8228 → 8228 → 8228 → 8235 → 8245. `ruff check` + `ruff format --check` + `mypy` ran per
+  task. `superpowers:systematic-debugging` was used on every surprise instead of guess-patching:
+  the T8 bot-E2E red was characterised (4/4 in isolation, 3/3 full-suite re-runs) and identified
+  as a PRE-EXISTING order-dependent flake — reported in the commit and journaled as repair 199
+  rather than papered over; T12's battery-c reds were traced to a fixture my own T6 CHECK had
+  broken; T14's green-path red was traced to the sandbox not modelling production's `others/`
+  ignore.
+  look-back: what I re-checked hardest was whether any green rested on a VACUOUS test. Three did,
+  and all three were fixed: battery-c scenarios 10/12 passed only because REP_ID was empty and
+  the gate inert; checkout-claim 3/4/5 passed an explicit `enforce` and so could not see a
+  reverted default; T11 scenario 7 tested the wrong thing entirely.
+
+- [x] Step 4 Checkpoint commits: DONE — 15 commits, one per task plus the plan amendment, each
+  small, single-purpose and green: `1d162de11` T1 · `6538c0b14` T2 · `dfb20b270` T3 ·
+  `163c77797` T4 · (T5 writes nothing to git BY DESIGN — its artefacts are gitignored under
+  `others/f5a-resort/`; its outcome is DB state + journal repair 198) · `fa5774fe3` plan
+  amendment · `0434325ac` T6 · `03cfaff1a` T7 · `54f659375` T8 · `63b05d668` T9 · `43c405b80`
+  T10 · `1809fcf62` T11 · `dc6a5664d` T12 · `80b13936e` T13 · `c5af5a56d` T14. Every commit was
+  staged by explicit pathspec.
+  look-back: I re-checked `git status --short` before each commit specifically for the
+  session-inherited dirty `scripts/claude-account/README.md` — another session's work — because
+  repairs 66/94/152 are about exactly this sweep. It is still uncommitted and untouched.
+
+- [x] Step 5 Divergence handling: DONE — the plan was amended BEFORE the code, twice, each said
+  out loud. (1) `fa5774fe3`: T5 step 5 prescribed a column-to-column move for which no store
+  method exists, while T5 step 6 forbids raw SQL — a self-contradiction; the move went into
+  migration 003, where it is idempotent and correct on a restored dump too. (2) inside
+  `1809fcf62`: the plan's fixture rule said "not /tmp, use others/", but the guard exempts
+  `*/others/*` for the SAME reason it exempts `/tmp/*`, so 7 of 9 scenarios reported a false
+  FAIL; fixtures moved to `/var/tmp`. No file outside the plan's named set was touched — the
+  diff is `tooling/selfheal/**`, `tests/**`, `docs/development/**` only: zero bot code, zero
+  config, zero deps.
+  look-back: I re-checked whether the second amendment was a real plan defect or my misreading,
+  by grepping the guard's own exemption list — `checkout-claim-guard.sh:25-27` names
+  `/tmp/*|*/others/*|*/.claude/worktrees/*`. Genuine defect, and the same class of mistake the
+  plan itself was warning about.
+
+- [x] Step 6 Pre-hand-off self-audit: DONE — `try-except` skill INVOKED over the whole diff: the
+  phase adds exactly ONE try/except (`batteries.py::run_battery`) and it passes every checklist
+  item — subprocess is genuine external state, the try wraps only `subprocess.run` (the file
+  check above it, the status classification below it), both catches are specific
+  (`subprocess.TimeoutExpired`, `OSError`), and neither masks failure because both return the
+  explicit `error` verdict the caller distinguishes from red/green. Grep over the phase diff for
+  an added `except Exception` → none. `tighten-types` pass: no bare container and no `Any` in any
+  added signature (`tuple[str, ...]` · `dict[str, str]` · `Mapping[str, str]` ·
+  `list[SkippedRepair]`); every new public symbol carries its docstring; `mypy` strict clean over
+  29 files. `/prove-pure-move` ran for T1, the phase's only mechanical move, scoped to the
+  selfheal trees because a stray gitignored worktree checkout doubles the whole-repo multiset;
+  all 13 differing lines were eyeballed as module-preamble noise plus the sanctioned rename.
+  DOC-SKILLS — **not applicable in this session, deliberately**: the knowledge-sync deliverable
+  is T20, which owns `docs/system/tooling/selfheal.md` through `harden-skill/spec-template.md`
+  plus the six hooks-door prose sites. T20 was not reached, so NO doc was synced and none was
+  synced from memory; the next session Reads `spec-template.md` IN FULL and runs its self-review
+  gate. Retired-behaviour sweep (the phase retires `owner_reviewed`): marker phrases
+  `owner_reviewed` / `OWNER_REVIEWED` / `unreviewed-fixed` / "owner review" grepped across the
+  diff, `docs/system/` and every touched comment — `owner_reviewed` survives in exactly 5 places,
+  all correct (a `store.py:381` docstring explaining WHY the close contract exists, and 4 lines
+  in `test_migrate.py` that PROVE it is gone and gets normalized); `unreviewed-fixed` still
+  stands in `session-start.sh` + battery-b/c + `selfheal.md`, and that rename is **T18's**
+  deliverable, named in the hand-off rather than silently left.
+  look-back: what I nearly got wrong is that Step 6 reads as "sync the docs" unconditionally.
+  Re-reading it against the plan showed the sync IS a task with an enumerated payload, so syncing
+  early and partially would have reproduced the exact fix-3 failure the step exists to prevent
+  (docs written from memory, templates never read). "Not reached" is the honest answer, not a
+  skipped step.
+
+- [x] Step 7 Finish: DONE — this ledger written and staged; the hand-off rewritten for a fresh
+  executor starting at T15; the backlog row synced; all committed. `/clear` follows.
+  look-back: I re-checked the one thing a mid-phase hand-off can get fatally wrong — whether
+  stopping HERE leaves a live hazard. It does not: T9/T10 opened `door_hook` and T14 built the
+  battery leg that judges it, so the door and its judge landed TOGETHER. The residual is that
+  trial mode (T16) is not built, so a reopened breaker would land straight on master — that is
+  the hand-off's first line and the owner's 🔴 row.
+
+## Journaled this session
+- repair **198** — the T5 re-sort pass (65 rows re-verified; two input-triage claims corrected).
+- repair **199** — the order-dependent flake in `test_producer_dialog_e2e.py`.
+- repair **209** — the writer-conformance sweep missed the batteries' raw SQL, so migration 003
+  broke battery-c's fixture and two of its scenarios passed vacuously.
