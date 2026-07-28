@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import asyncpg
 import pytest_asyncio
@@ -437,3 +437,88 @@ async def test_mark_report_shown_stamps_and_clears_atomically(
     )
     assert metrics == 1
     assert await store.get_state("report_pending_run") is None
+
+
+async def _friction_row(
+    store: SelfhealStore, path: str, *, key: str, found_at_days_ago: int = 0
+) -> int:
+    await store.upsert_artifact(_artifact(path))
+    repair_id = await store.insert_repair_seed(
+        RepairSeed(
+            seed_key=key,
+            found_by=FoundBy.SELF_REVIEW,
+            repair_class="gate-friction",
+            red_evidence="evidence long enough to be self-contained " * 2,
+            status=RepairStatus.PROPOSAL,
+            artifact_path=path,
+        )
+    )
+    assert repair_id is not None
+    if found_at_days_ago:
+        await store._pool.execute(
+            "UPDATE repairs SET found_at = now() - make_interval(days => $2) "
+            "WHERE id = $1",
+            repair_id,
+            found_at_days_ago,
+        )
+    return repair_id
+
+
+async def test_bump_friction_hit_increments_within_the_window(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    repair_id = await _friction_row(store, ".claude/rules/f1.md", key="f-1")
+
+    bumped = await store.bump_friction_hit(
+        artifact_path=".claude/rules/f1.md",
+        repair_class="gate-friction",
+        today=date(2026, 7, 28),
+        evidence="tripped again",
+    )
+
+    assert bumped == (repair_id, 1)
+    meta = await selfheal_pool.fetchval(
+        "SELECT meta FROM repairs WHERE id = $1", repair_id
+    )
+    assert meta["hit_days"] == ["2026-07-28"]
+
+
+async def test_bump_friction_hit_ignores_a_row_older_than_the_window(
+    store: SelfhealStore
+) -> None:
+    await _friction_row(
+        store, ".claude/rules/f2.md", key="f-2", found_at_days_ago=90
+    )
+
+    bumped = await store.bump_friction_hit(
+        artifact_path=".claude/rules/f2.md",
+        repair_class="gate-friction",
+        today=date(2026, 7, 28),
+        evidence="tripped again",
+    )
+
+    assert bumped is None
+
+
+async def test_a_third_distinct_day_promotes_an_equipped_row(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    """The full lane: three distinct days on an equipped row open it."""
+    repair_id = await _friction_row(store, ".claude/rules/f3.md", key="f-3")
+    await store.equip_repair(repair_id, action="fix it", probe="cmd: true")
+
+    for day in (26, 27, 28):
+        hits = await store.bump_friction_hit(
+            artifact_path=".claude/rules/f3.md",
+            repair_class="gate-friction",
+            today=date(2026, 7, day),
+            evidence=f"day {day}",
+        )
+        assert hits is not None
+
+    # equipping a row that is now ripe IS its promotion
+    await store.equip_repair(repair_id, action="fix it", probe="cmd: true")
+    status = await selfheal_pool.fetchval(
+        "SELECT status FROM repairs WHERE id = $1", repair_id
+    )
+    assert status == "open"

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from datetime import UTC, datetime
 from hashlib import sha1
 from typing import Literal, get_args
 
@@ -22,6 +23,15 @@ import structlog
 from libs.core.logging_config import setup_logging
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.db.pool import open_selfheal_pool
+
+# Re-exported: journal.py stays the documented home of this vocabulary,
+# while the pure half lives one layer down so store.py can import it too.
+from tooling.selfheal.journal_meta import (
+    FRICTION_WINDOW_DAYS,
+    PROMOTION_HITS,
+    FrictionMerge,
+    merge_friction_hit,
+)
 from tooling.selfheal.model import FoundBy, RepairStatus
 from tooling.selfheal.store import RepairSeed, SelfhealStore
 
@@ -42,6 +52,16 @@ Trigger = Literal[
 #: The nine accumulator triggers, in the order the dead .md listed them.
 TRIGGERS: tuple[Trigger, ...] = get_args(Trigger)
 
+__all__ = [
+    "FRICTION_WINDOW_DAYS",
+    "PROMOTION_HITS",
+    "TRIGGERS",
+    "FrictionMerge",
+    "build_seed",
+    "journal",
+    "merge_friction_hit",
+]
+
 _TRIGGER_HELP = {
     "rule-unclear": "re-read a rule/skill twice because its wording is ambiguous",
     "rule-gap": "did something no rule covers (had to invent an approach)",
@@ -61,8 +81,18 @@ def build_seed(
     evidence: str,
     artifact: str | None,
     repair_class: str | None,
+    action: str | None = None,
+    probe: str | None = None,
+    open_lane: bool = False,
 ) -> RepairSeed:
-    """Shape one observation as a proposal row; the seed key dedups reruns."""
+    """Shape one observation; the seed key dedups reruns.
+
+    Two lanes (§4.4): the default FRICTION lane files a `proposal` that a
+    third distinct-day hit can promote, while `open_lane` (unambiguous
+    breakage — a rule naming a file that does not exist, a guard passing what
+    it must block) files launchable work straight away. One hit is enough
+    there; the DB CHECK is the real gate on whether it is truly launchable.
+    """
     if trigger not in TRIGGERS:
         raise ValueError(f"unknown trigger: {trigger}")
     digest = sha1(f"{trigger}{evidence}".encode(), usedforsecurity=False).hexdigest()
@@ -71,8 +101,10 @@ def build_seed(
         found_by=FoundBy.SELF_REVIEW,
         repair_class=repair_class or trigger,
         red_evidence=evidence,
-        status=RepairStatus.PROPOSAL,
+        status=RepairStatus.OPEN if open_lane else RepairStatus.PROPOSAL,
         artifact_path=artifact,
+        probe=probe,
+        action=action,
         meta={"trigger": trigger},
     )
 
@@ -102,7 +134,23 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--class", dest="repair_class", default=None, help="repair class slug"
     )
-    return parser.parse_args(argv)
+    parser.add_argument(
+        "--action", default=None, help="the PRESCRIPTION — what to do about it"
+    )
+    parser.add_argument(
+        "--probe", default=None, help="how to re-prove it: 'cmd: …' or 'text: …'"
+    )
+    parser.add_argument(
+        "--open",
+        dest="open_lane",
+        action="store_true",
+        help="unambiguous breakage: file it as launchable work, not an "
+        "observation (requires --action, --probe and --artifact)",
+    )
+    args = parser.parse_args(argv)
+    if args.open_lane and not (args.action and args.probe and args.artifact):
+        parser.error("--open requires --action, --probe and --artifact")
+    return args
 
 
 async def _main() -> None:
@@ -113,14 +161,55 @@ async def _main() -> None:
         evidence=args.evidence,
         artifact=args.artifact,
         repair_class=args.repair_class,
+        action=args.action,
+        probe=args.probe,
+        open_lane=args.open_lane,
     )
     async with open_selfheal_pool() as pool:
         await run_selfheal_migrations(pool)
+        store = SelfhealStore(pool)
+        # Machine time is UTC end-to-end (D25).
+        today = datetime.now(UTC).date()
+        bumped = None
+        if not args.open_lane and args.artifact is not None:
+            bumped = await store.bump_friction_hit(
+                artifact_path=args.artifact,
+                repair_class=seed.repair_class,
+                today=today,
+                evidence=args.evidence,
+            )
+        if bumped is not None:
+            hit_repair_id, hits = bumped
+            promoted = await _promote_if_ripe(store, pool, hit_repair_id, hits)
+            print(
+                f"friction hit recorded on repair {hit_repair_id}: {hits} "
+                f"distinct day(s)" + (" — PROMOTED to open" if promoted else "")
+            )
+            return
         repair_id = await journal(pool, seed)
     if repair_id is None:
         print("duplicate observation - already journaled")
     else:
         print(f"observation journaled: repair {repair_id}")
+
+
+async def _promote_if_ripe(
+    store: SelfhealStore, pool: asyncpg.Pool, repair_id: int, hits: int
+) -> bool:
+    """A ripe row promotes only when it is EQUIPPED; otherwise it is reported."""
+    if hits < PROMOTION_HITS:
+        return False
+    row = await pool.fetchrow(
+        "SELECT action, probe, artifact_id FROM repairs WHERE id = $1", repair_id
+    )
+    if row is None or not (row["action"] and row["probe"] and row["artifact_id"]):
+        logger.info("friction_ripe_unequipped", repair_id=repair_id, hits=hits)
+        return False
+    await store.equip_repair(
+        repair_id, action=row["action"], probe=row["probe"], ripe_hits=PROMOTION_HITS
+    )
+    logger.info("friction_promoted", repair_id=repair_id, hits=hits)
+    return True
 
 
 if __name__ == "__main__":

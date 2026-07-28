@@ -1,10 +1,21 @@
 from __future__ import annotations
 
+from datetime import date
+
 import asyncpg
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from tooling.selfheal.db.migrate import run_selfheal_migrations
-from tooling.selfheal.journal import TRIGGERS, build_seed, journal
+from tooling.selfheal.journal import (
+    PROMOTION_HITS,
+    TRIGGERS,
+    _parse_args,
+    build_seed,
+    journal,
+    merge_friction_hit,
+)
 from tooling.selfheal.model import FoundBy, Provenance, RepairStatus
 
 
@@ -114,3 +125,57 @@ async def test_journal_writes_a_proposal_row_through_the_store(
     assert row["repair_class"] == "gate-friction"
     # the store's sanitize choke point still owns every text write
     assert "[PHONE]" in row["red_evidence"]
+
+
+def test_merge_friction_hit_counts_one_hit_per_calendar_day() -> None:
+    """Two trips on the same day are ONE hit — no session-id plumbing needed."""
+    first = merge_friction_hit({}, today=date(2026, 7, 1), evidence="tripped once")
+    second = merge_friction_hit(
+        first.meta, today=date(2026, 7, 1), evidence="tripped again"
+    )
+
+    assert (first.counted, first.hits) == (True, 1)
+    assert (second.counted, second.hits) == (False, 1)
+    # both phrasings are KEPT: a conflated row must stay splittable (§2.2)
+    assert len(second.meta["evidence_log"]) == 2
+
+
+def test_merge_friction_hit_counts_distinct_days() -> None:
+    meta: dict[str, object] = {}
+    for day in (1, 5, 9):
+        meta = merge_friction_hit(
+            meta, today=date(2026, 7, day), evidence=f"day {day}"
+        ).meta
+
+    assert meta["hits"] == PROMOTION_HITS
+    assert meta["hit_days"] == ["2026-07-01", "2026-07-05", "2026-07-09"]
+
+
+@given(days=st.lists(st.dates(date(2026, 1, 1), date(2026, 12, 31)), max_size=12))
+def test_hits_always_equal_the_number_of_distinct_days(days: list[date]) -> None:
+    meta: dict[str, object] = {}
+    for day in days:
+        meta = merge_friction_hit(meta, today=day, evidence="e").meta
+    assert meta.get("hits", 0) == len(set(days))
+
+
+def test_open_lane_requires_action_probe_and_artifact() -> None:
+    """--open mints a launchable row, so argparse refuses a half-equipped one."""
+    with pytest.raises(SystemExit):
+        _parse_args(["--trigger", "rule-gap", "--evidence", "e", "--open"])
+
+
+def test_open_lane_builds_an_open_seed() -> None:
+    seed = build_seed(
+        trigger="rule-gap",
+        evidence="the rule names a file that does not exist",
+        artifact=".claude/rules/x.md",
+        repair_class=None,
+        action="Repoint the citation or drop it.",
+        probe="cmd: test -e nope.md",
+        open_lane=True,
+    )
+
+    assert seed.status is RepairStatus.OPEN
+    assert seed.action == "Repoint the citation or drop it."
+    assert seed.probe == "cmd: test -e nope.md"

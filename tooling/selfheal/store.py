@@ -9,11 +9,15 @@ the seed-idempotency duplicate, which is a normal rerun outcome, not a fault.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 import asyncpg
 
+from tooling.selfheal.journal_meta import (
+    FRICTION_WINDOW_DAYS,
+    merge_friction_hit,
+)
 from tooling.selfheal.model import (
     CloseLabel,
     FoundBy,
@@ -406,6 +410,46 @@ class SelfhealStore:
             ripe_hits,
         )
         return row_id is not None
+
+    async def bump_friction_hit(
+        self,
+        *,
+        artifact_path: str,
+        repair_class: str,
+        today: date,
+        evidence: str,
+        window_days: int = FRICTION_WINDOW_DAYS,
+    ) -> tuple[int, int] | None:
+        """Count one friction hit on (artifact, class); None when no row matched.
+
+        The read-modify-write runs inside ONE transaction with `FOR UPDATE`
+        (plan C7): two sessions journaling the same friction in the same
+        moment would otherwise lose a hit. Volume is a few rows a week, so
+        the lock costs nothing.
+        """
+        async with self._pool.acquire() as conn, conn.transaction():
+            row = await conn.fetchrow(
+                "SELECT r.id, r.meta FROM repairs r "
+                "JOIN artifacts a ON a.id = r.artifact_id "
+                "WHERE a.path = $1 AND a.invalid_at IS NULL "
+                "  AND r.repair_class = $2 AND r.status = 'proposal' "
+                "  AND r.found_at > now() - make_interval(days => $3) "
+                "ORDER BY r.found_at DESC LIMIT 1 FOR UPDATE OF r",
+                sanitize_for_db(artifact_path),
+                sanitize_for_db(repair_class),
+                window_days,
+            )
+            if row is None:
+                return None
+            merged = merge_friction_hit(
+                row["meta"] or {}, today=today, evidence=sanitize_for_db(evidence)
+            )
+            await conn.execute(
+                "UPDATE repairs SET meta = $2, updated_at = now() WHERE id = $1",
+                row["id"],
+                _clean_meta(merged.meta),
+            )
+            return int(row["id"]), merged.hits
 
     async def mark_report_shown(self, run_id: int) -> int:
         """Stamp a run's rows as reported, record the metric, clear the flag.
