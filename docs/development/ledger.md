@@ -16,6 +16,17 @@ in `git log`).
 
 ## Post-Execute addendum — the self-report belt (owner-driven, same day)
 
+- [x] Extra block 2 (worktree `fix-6-postwork`): DONE — the duplication guard the
+  owner asked for (`tests/libs/llm/test_brain_prose_duplication.py`:
+  sentence-level, near-match ≥0.90, inherited baseline = 2, shrink-only) plus
+  the promotion it forced: the self-report duty moved to
+  `ai/common/rules/self-report.md`, both bundles now CITE «Self-report» and
+  keep only their own `travels_out` cases, both providers load the shared
+  file. Full suite 8149 passed · ruff/mypy clean · dry gate GREEN.
+  look-back: the first draft compared paragraphs and would have missed the
+  very fix-6 twins it was built for — a pin test now locks the historical
+  pair; and the owner caught me leaking test/provenance prose into the brain
+  file itself (removed — the brain reads only the duty).
 - [x] Extra block: DONE — the owner asked for a self-checking hook and corrected
   the design three times (it is about REFERENCE not authorship · ask for a FACT
   not a reason · the lab needs it too). Built, wired on both group surfaces,
