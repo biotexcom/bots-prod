@@ -20,10 +20,18 @@ from pathlib import Path
 import asyncpg
 import structlog
 
-from tooling.selfheal.model import FoundBy, RepairStatus
+from tooling.selfheal.model import CloseLabel, FoundBy, RepairStatus
 from tooling.selfheal.store import RepairSeed, SelfhealStore
 
 logger = structlog.get_logger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class ExpirySummary:
+    """What one expiry pass drained from the two parking lots."""
+
+    obsoleted: int
+    rejected: int
 
 #: A fix nobody reverted for this long is holding (D20-6).
 HOLDING_DAYS = 30
@@ -31,7 +39,31 @@ HOLDING_DAYS = 30
 #: Two owner reverts of one class is the veto pattern worth surfacing.
 VETO_REVERTS = 2
 
+#: A proposal nobody hit again for this long has aged out (§4.4). Asymmetric
+#: by design: 3 distinct-day hits to promote, one quiet quarter to close.
+IDLE_PROPOSAL_DAYS = 90
+#: A demoted row nobody claimed for this long is closed with its diagnosis —
+#: it needs its own effort, not another automatic attempt.
+UNCLAIMED_WAITING_DAYS = 90
+
 _GIT_TIMEOUT_S = 30
+
+#: Idle proposals: no hit and no touch for the whole window. `greatest`
+#: because a row refreshed in place keeps its original found_at.
+_IDLE_PROPOSALS = """\
+SELECT id, meta FROM repairs
+WHERE status = 'proposal'
+  AND greatest(updated_at, found_at) < now() - make_interval(days => $1)
+ORDER BY id
+"""
+
+#: Waiting rows nobody claimed: two attempts spent, then silence.
+_UNCLAIMED_WAITING = """\
+SELECT id, attempts FROM repairs
+WHERE status = 'waiting'
+  AND greatest(updated_at, found_at) < now() - make_interval(days => $1)
+ORDER BY id
+"""
 
 # `status='fixed'` with no outcome yet: the population the retro judges.
 _UNSTAMPED = """\
@@ -156,3 +188,45 @@ async def demote_veto_patterns(
             demoted.append(repair_class)
             logger.info("veto_pattern_demoted", repair_class=repair_class, reverted=ids)
     return tuple(demoted)
+
+
+async def expire_stale_rows(
+    pool: asyncpg.Pool, store: SelfhealStore, *, now: datetime
+) -> ExpirySummary:
+    """Drain the two parking lots — asymmetrically, each with its reason.
+
+    Every real system pairs a trip threshold with an easier recovery and caps
+    the parking lot (Sidekiq's Dead set, GitHub's warn-then-close stale bot);
+    "park forever" is the flagged anti-pattern, and it is exactly how the
+    `owner_reviewed` graveyard formed. The report listing IS the warn stage;
+    this is the close stage. Nothing is lost: the checker and the journal
+    re-find anything still live, and a recurrence reopens at N=1.
+    """
+    obsoleted = 0
+    for row in await pool.fetch(_IDLE_PROPOSALS, IDLE_PROPOSAL_DAYS):
+        hits = (row["meta"] or {}).get("hits", 0)
+        await store.close_repair(
+            row["id"],
+            label=CloseLabel.OBSOLETE,
+            reason=(
+                f"no recurrence in {IDLE_PROPOSAL_DAYS}d; hits={hits}. "
+                f"Re-found by the checker or the journal if still live."
+            ),
+        )
+        obsoleted += 1
+
+    rejected = 0
+    for row in await pool.fetch(_UNCLAIMED_WAITING, UNCLAIMED_WAITING_DAYS):
+        await store.close_repair(
+            row["id"],
+            label=CloseLabel.REJECTED,
+            reason=(
+                f"attempts exhausted ({row['attempts']}); unclaimed "
+                f"{UNCLAIMED_WAITING_DAYS}d — needs its own effort; "
+                f"re-found via checker/journal if still live."
+            ),
+        )
+        rejected += 1
+
+    logger.info("retro_expiry_completed", obsoleted=obsoleted, rejected=rejected)
+    return ExpirySummary(obsoleted=obsoleted, rejected=rejected)

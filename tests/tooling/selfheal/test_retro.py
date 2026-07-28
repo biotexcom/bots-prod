@@ -10,6 +10,7 @@ import pytest_asyncio
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.retro import (
     demote_veto_patterns,
+    expire_stale_rows,
     revert_landed,
     stamp_outcomes,
 )
@@ -274,3 +275,74 @@ async def test_veto_demotion_never_counts_its_own_proposals(
     demoted = await demote_veto_patterns(selfheal_pool, store)
 
     assert demoted == ()
+
+
+async def test_idle_proposal_is_closed_obsolete(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    """A proposal nobody hit again for 90 days ages out, with its reason."""
+    repair_id = await _repair(
+        selfheal_pool, status="proposal", updated_at=NOW - timedelta(days=91)
+    )
+
+    summary = await expire_stale_rows(selfheal_pool, store, now=NOW)
+
+    assert summary.obsoleted == 1
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, close_label, close_reason FROM repairs WHERE id = $1",
+        repair_id,
+    )
+    assert row is not None
+    assert (row["status"], row["close_label"]) == ("closed", "obsolete")
+    assert "90d" in row["close_reason"]
+
+
+async def test_fresh_proposal_survives(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    repair_id = await _repair(
+        selfheal_pool, status="proposal", updated_at=NOW - timedelta(days=10)
+    )
+
+    summary = await expire_stale_rows(selfheal_pool, store, now=NOW)
+
+    assert summary.obsoleted == 0
+    status = await selfheal_pool.fetchval(
+        "SELECT status FROM repairs WHERE id = $1", repair_id
+    )
+    assert status == "proposal"
+
+
+async def test_unclaimed_waiting_is_closed_rejected(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    repair_id = await _repair(
+        selfheal_pool, status="waiting", updated_at=NOW - timedelta(days=91)
+    )
+
+    summary = await expire_stale_rows(selfheal_pool, store, now=NOW)
+
+    assert summary.rejected == 1
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, close_label, close_reason FROM repairs WHERE id = $1",
+        repair_id,
+    )
+    assert row is not None
+    assert (row["status"], row["close_label"]) == ("closed", "rejected")
+    assert "re-found" in row["close_reason"]
+
+
+async def test_recently_touched_waiting_survives(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    repair_id = await _repair(
+        selfheal_pool, status="waiting", updated_at=NOW - timedelta(days=30)
+    )
+
+    summary = await expire_stale_rows(selfheal_pool, store, now=NOW)
+
+    assert summary.rejected == 0
+    status = await selfheal_pool.fetchval(
+        "SELECT status FROM repairs WHERE id = $1", repair_id
+    )
+    assert status == "waiting"

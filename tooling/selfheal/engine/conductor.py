@@ -79,7 +79,11 @@ from tooling.selfheal.engine.worktrees import (
 )
 from tooling.selfheal.miner import mine_window
 from tooling.selfheal.packages import propose_updates, refresh_package_registry
-from tooling.selfheal.retro import demote_veto_patterns, stamp_outcomes
+from tooling.selfheal.retro import (
+    demote_veto_patterns,
+    expire_stale_rows,
+    stamp_outcomes,
+)
 from tooling.selfheal.seed_estate import seed_estate
 from tooling.selfheal.store import (
     AttemptResult,
@@ -425,11 +429,14 @@ async def _run_workload(
 
     stamps = await stamp_outcomes(pool, store, repo_root=config.repo_root, now=now)
     demoted = await demote_veto_patterns(pool, store)
+    expiry = await expire_stale_rows(pool, store, now=now)
     logger.info(
         "retro_stamps_recorded",
         holding=stamps.holding,
         recurred=stamps.recurred,
         veto_demotions=len(demoted),
+        expired_obsolete=expiry.obsoleted,
+        expired_rejected=expiry.rejected,
     )
 
     tally.doors = doors
