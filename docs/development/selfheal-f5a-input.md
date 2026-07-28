@@ -108,12 +108,18 @@ rules OPEN, hooks CLOSED, `settings.json` CLOSED FOREVER, prod brains per-surfac
 So a hooks-class row placed in `open` is held back by nothing mechanical — only by the fixer
 agent reading the rule and stopping itself.
 
-### 2.7 The batteries exist but nobody runs them
+### 2.7 The batteries exist, nobody runs them, and they do not cover the hooks
 
 `tooling/selfheal/batteries/` holds `battery-b.sh`, `battery-c.sh`, `battery-compaction.sh` —
 scenario batteries that assert a gate still blocks what it must and passes what it must.
 Grep for `batter` across `tooling/selfheal/engine/*.py` → **zero calls**. They are run by hand,
 by a session, when someone remembers.
+
+Worse for change (d): **3 batteries against 9 hooks.** Proven on 2026-07-28 — the
+checkout-claim gate had NO battery at all; the 9 scenarios written to arm it live only in that
+session's scratch and will die with it. So «the machine edits a hook and the battery judges it»
+has no substrate for two thirds of the hooks. Building that substrate is part of change (d),
+not an assumption it can lean on.
 
 ### 2.8 Hooks have been silently corrupted before (why this is not theoretical)
 
@@ -182,13 +188,22 @@ design may revise it:
   the dev-plan self-verify gaps (153, 154, 158), gate friction in the cycle skills (66, 94, 100,
   105), plus the plan/test blindspots.
 
-**Correction found during triage — do not inherit my first answer:** rows 21/103/112 (parallel
-sessions sweeping each other's files) are NOT fixed. The claim hook exists but
-`.claude/hooks/lib-checkout-claim.sh:13` reads
-`CHECKOUT_CLAIM_MODE="${CHECKOUT_CLAIM_MODE:-advisory}"` — it warns and lets the write through.
-The comment says «Flip the DEFAULT below only on the owner's go»; the rollout week ended
-2026-07-20 + 7 days. The owner said in this session that flipping it to `enforce` should be
-done.
+**Rows 21/103/112 (parallel sessions sweeping each other's files) — CLOSED during this session,
+2026-07-28, commit `1ae9a834`.** They were first triaged as «already fixed» on the strength of
+the hook file existing; a second look found `lib-checkout-claim.sh` defaulted to `advisory`,
+i.e. it warned and let the write through — the mechanism was built and never armed. On the
+owner's go it now defaults to `enforce`, proven by a 9-scenario battery and then live (this
+session, foreign to the checkout, was blocked from its own commit). Mark them `became_task` →
+`closed` in the one-time pass, not «obsolete».
+
+Two method lessons from that flip, both worth carrying into the design:
+
+- **A battery whose fixture sits in an exempt path proves nothing.** The first run put its
+  fixture repo under `/tmp`, which is one of the gate's own scratch exemptions, and reported a
+  false failure. Fixtures for a path-scoped gate must live where the gate actually looks.
+- **The gate is NOT escapable by env from inside a tool call.** `CHECKOUT_CLAIM_MODE=advisory`
+  set inside a Bash command does nothing: the hook runs in its own process and never sees it.
+  This was asserted as a hole before it was tested, and the test refuted it.
 
 ### (d) The hooks door opens, gated by a battery
 
@@ -234,8 +249,10 @@ reverted K, with the list. Nothing leaves the box. If the machine wants to delet
    tripped over the SAME thing? (`journal.py::build_seed` already hashes trigger+evidence into a
    seed key and dedups; is that identity good enough for counting, or does it under-count
    because two sessions phrase the same trip differently?)
-4. **Does the hook battery cover every hook?** There are 3 batteries and 9 hooks. A hook with no
-   battery either gets one, or stays closed — decide which.
+4. **Does the hook battery cover every hook?** 3 batteries, 9 hooks — and the one hook armed by
+   hand this session had none. A hook with no battery either gets one written as part of ф5а, or
+   stays closed to the machine. Decide which, and where a battery lives so it is not scratch:
+   the 9 scenarios written on 2026-07-28 are already lost to a session directory.
 5. **Where does the report live between the run and the next session** so that «first session
    after the run shows it in chat» is mechanical and not a habit a session can skip?
 6. **What happens to a row the machine tries twice and fails?** Today: a third failure is a
