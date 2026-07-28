@@ -11,6 +11,7 @@ from tooling.selfheal.engine.launchers import (
     build_mock_sync_launch,
     build_retro_launch,
     build_verifier_launch,
+    deny_rules_for,
     parse_json_result,
 )
 from tooling.selfheal.engine.limits import FROZEN_LIMITS, EngineLimits
@@ -209,3 +210,18 @@ def test_parse_json_result_is_fail_closed() -> None:
 
 def test_parse_json_result_survives_prose_around_the_array() -> None:
     assert parse_json_result('Here you go:\n[{"title":"x"}]\nDone.') == [{"title": "x"}]
+
+
+def test_hook_repair_may_edit_hooks_but_never_settings() -> None:
+    """The hooks door opens for kind='hook' ONLY; settings is never reachable."""
+    rules = deny_rules_for("hook")
+
+    assert "Edit(.claude/settings*)" in rules
+    assert "Edit(.claude/hooks/**)" not in rules
+
+
+def test_non_hook_repair_keeps_the_blanket_hooks_deny() -> None:
+    for kind in ("rule", "skill", "command", "package", "brain", None):
+        rules = deny_rules_for(kind)
+        assert "Edit(.claude/settings*)" in rules, kind
+        assert "Edit(.claude/hooks/**)" in rules, kind

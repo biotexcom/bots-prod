@@ -100,6 +100,11 @@ def validate_diff_scope(
     could in principle neuter the in-worktree copy of that gate. This check
     runs at the LANDING choke point on master, where neither is possible, so
     whatever a fixer wrote outside its lease simply never lands (G3).
+
+    `others/**` needs no entry: it is gitignored (.gitignore:34), so it never
+    reaches a diff. That matters more than it looks — `create_fixer_worktree`
+    writes `others/harden/marker.md` for EVERY `.claude/` artifact, so if
+    others/ were ever un-ignored, every governed repair would be refused here.
     """
     listed = _git(repo_root, "diff", "--name-only", f"master...{branch}", check=False)
     if listed.returncode != 0:  # unreadable diff -> nothing may land

@@ -39,6 +39,12 @@ from tooling.selfheal.backfill_metrics import default_project_dirs
 from tooling.selfheal.checker import run_checker
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.db.pool import open_selfheal_pool
+from tooling.selfheal.engine.batteries import (
+    BatteryEntry,
+    battery_for_hook,
+    judge_hook_change,
+    load_manifest,
+)
 from tooling.selfheal.engine.claude_proc import (
     ClaudeOutcome,
     run_claude,
@@ -80,6 +86,7 @@ from tooling.selfheal.engine.worktrees import (
     remove_fixer_worktree,
 )
 from tooling.selfheal.miner import mine_window
+from tooling.selfheal.model import FoundBy, RepairStatus
 from tooling.selfheal.packages import propose_updates, refresh_package_registry
 from tooling.selfheal.retro import (
     demote_veto_patterns,
@@ -90,6 +97,7 @@ from tooling.selfheal.seed_estate import seed_estate
 from tooling.selfheal.store import (
     AttemptResult,
     LimitHit,
+    RepairSeed,
     RunResult,
     RunRowStatus,
     SelfhealStore,
@@ -592,6 +600,8 @@ async def _attempt_repair(
         if not shas:
             logger.warning("repair_fixer_made_no_commit", repair_id=repair.repair_id)
             return False
+        if not await _battery_admits(context, repair, attempt, worktree):
+            return False
         return await _verify_and_land(
             context, repair, spec, attempt, worktree, branch, shas, fixer.result_text
         )
@@ -599,6 +609,89 @@ async def _attempt_repair(
         await asyncio.to_thread(
             remove_fixer_worktree, config.repo_root, worktree, branch
         )
+
+
+async def _battery_admits(
+    context: _RunContext, repair: QueuedRepair, attempt: int, worktree: Path
+) -> bool:
+    """A hook change faces MASTER's battery before the verifier ever sees it.
+
+    Only `kind='hook'` is gated: for every other kind the battery protocol has
+    nothing to judge. A non-green verdict fails the attempt WITHOUT merging,
+    so there is nothing to revert — a pre-merge red is a discard, not a
+    rollback.
+    """
+    if repair.kind != "hook":
+        return True
+    config = context.config
+    manifest = await asyncio.to_thread(load_manifest, config.repo_root)
+    entry = battery_for_hook(manifest, repair.artifact_path)
+    if entry is None:
+        # split_ready already refuses a batteryless hook; this is the belt.
+        logger.warning("repair_skipped_no_battery", repair_id=repair.repair_id)
+        return False
+
+    logger.info("battery_started", repair_id=repair.repair_id, battery=entry.battery)
+    verdict, output = await asyncio.to_thread(
+        judge_hook_change,
+        repo_root=config.repo_root,
+        entry=entry,
+        worktree=worktree,
+    )
+    logger.info(
+        "battery_completed",
+        repair_id=repair.repair_id,
+        battery=entry.battery,
+        verdict=verdict,
+        run_id=context.run_id,
+    )
+    if verdict == "green":
+        return True
+
+    await context.store.record_attempt_result(
+        repair.repair_id,
+        AttemptResult(
+            attempts=attempt,
+            status="open",
+            run_id=context.run_id,
+            tokens=0,
+            cost_usd=0.0,
+            verdict="red",
+        ),
+    )
+    await context.store.merge_repair_meta(
+        repair.repair_id, {"battery_verdict": verdict}
+    )
+    if verdict == "battery_infra_red":
+        await _open_battery_infra_finding(context, entry, output)
+    return False
+
+
+async def _open_battery_infra_finding(
+    context: _RunContext, entry: BatteryEntry, output: str
+) -> None:
+    """Master's own battery is red — that is estate work, so queue it."""
+    await context.store.insert_repair_seed(
+        RepairSeed(
+            seed_key=f"battery-infra-{entry.hook_path}-{context.run_id}",
+            found_by=FoundBy.CHECKER,
+            repair_class="battery_infra_red",
+            red_evidence=(
+                f"{entry.battery} is RED against MASTER's own hooks while "
+                f"judging {entry.hook_path}, so the estate was already broken "
+                f"before this repair. Battery output tail:\n{output[-1500:]}"
+            ),
+            status=RepairStatus.OPEN,
+            artifact_path=entry.hook_path,
+            probe=f"cmd: bash tooling/selfheal/batteries/{entry.battery}",
+            action=(
+                "The battery is red against MASTER's own hooks — repair the "
+                "hook it judges, or repair the battery if the scenario itself "
+                "has rotted."
+            ),
+            meta={"run_id": context.run_id},
+        )
+    )
 
 
 async def _verify_and_land(

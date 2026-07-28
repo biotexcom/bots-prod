@@ -10,6 +10,7 @@ import pytest
 from tooling.selfheal.engine.batteries import (
     BatteryEntry,
     battery_for_hook,
+    judge_hook_change,
     load_manifest,
     run_battery,
 )
@@ -124,3 +125,94 @@ def test_manifest_json_is_shaped_as_the_loader_expects() -> None:
     assert raw["version"] == 1
     assert isinstance(raw["uncovered"], list)
     assert set(raw) == {"version", "batteries", "uncovered"}
+
+
+def _counter_battery(tmp_path: Path, codes: str) -> Path:
+    """A battery whose exit code walks `codes` (one digit per invocation).
+
+    Lets a scenario express "red then green" or "red twice" — the difference
+    between a flake and a culprit.
+    """
+    repo = tmp_path / "repo"
+    batteries = repo / "tooling/selfheal/batteries"
+    batteries.mkdir(parents=True, exist_ok=True)
+    counter = tmp_path / "counter"
+    counter.write_text("0", encoding="utf-8")
+    (batteries / "b.sh").write_text(
+        "#!/usr/bin/env bash\n"
+        f'CODES="{codes}"\n'
+        f'N=$(cat "{counter}")\n'
+        f'echo $((N + 1)) > "{counter}"\n'
+        'echo "HOOKS_DIR=$HOOKS_DIR"\n'
+        'exit "${CODES:$N:1}"\n',
+        encoding="utf-8",
+    )
+    return repo
+
+
+def test_judge_returns_green_when_the_worktree_battery_passes(
+    tmp_path: Path,
+) -> None:
+    repo = _counter_battery(tmp_path, "0")
+
+    verdict, _ = judge_hook_change(
+        repo_root=repo, entry=_entry(), worktree=tmp_path / "wt"
+    )
+
+    assert verdict == "green"
+
+
+def test_master_red_reports_infra_not_culprit(tmp_path: Path) -> None:
+    """Worktree red AND master red => pre-existing corruption, not this fix."""
+    repo = _counter_battery(tmp_path, "11")
+
+    verdict, _ = judge_hook_change(
+        repo_root=repo, entry=_entry(), worktree=tmp_path / "wt"
+    )
+
+    assert verdict == "battery_infra_red"
+
+
+def test_a_flake_is_filtered_by_the_retry(tmp_path: Path) -> None:
+    """worktree red -> master green -> worktree retry GREEN => not a culprit."""
+    repo = _counter_battery(tmp_path, "100")
+
+    verdict, _ = judge_hook_change(
+        repo_root=repo, entry=_entry(), worktree=tmp_path / "wt"
+    )
+
+    assert verdict == "green"
+
+
+def test_persistent_worktree_red_blames_the_fix(tmp_path: Path) -> None:
+    """worktree red -> master green -> worktree retry RED => the fix is it."""
+    repo = _counter_battery(tmp_path, "101")
+
+    verdict, _ = judge_hook_change(
+        repo_root=repo, entry=_entry(), worktree=tmp_path / "wt"
+    )
+
+    assert verdict == "battery_red"
+
+
+def test_error_never_reads_as_pass_or_culprit(tmp_path: Path) -> None:
+    """A runner failure retries once, then is its OWN verdict."""
+    repo = _counter_battery(tmp_path, "22")
+
+    verdict, _ = judge_hook_change(
+        repo_root=repo, entry=_entry(), worktree=tmp_path / "wt"
+    )
+
+    assert verdict == "battery_error"
+
+
+def test_a_transient_error_that_clears_on_retry_is_judged_normally(
+    tmp_path: Path,
+) -> None:
+    repo = _counter_battery(tmp_path, "20")
+
+    verdict, _ = judge_hook_change(
+        repo_root=repo, entry=_entry(), worktree=tmp_path / "wt"
+    )
+
+    assert verdict == "green"

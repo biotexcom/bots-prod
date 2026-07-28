@@ -1,6 +1,6 @@
 """Pure argv/env/prompt builders for the two Claude Code CLI roles.
 
-Verified against Claude Code CLI 2.1.217 (2026-07-22, plan §3 ledger):
+Verified against Claude Code CLI 2.1.220 (2026-07-28, f5a plan §3 ledger):
 `--advisor` and `--max-turns` are accepted though hidden from `--help`;
 unknown flags fail loud BEFORE any API call.
 
@@ -56,6 +56,25 @@ FIXER_DENY_RULES: tuple[str, ...] = (
     "Edit(.claude/settings*)",
     "Edit(.claude/hooks/**)",
 )
+
+#: settings.json is denied to EVERY repair, forever: it is the roster of which
+#: hooks are active, so a machine that can strike a guard off the roster
+#: defeats every battery — there would be no guard left to examine.
+_SETTINGS_DENY: tuple[str, ...] = ("Edit(.claude/settings*)",)
+
+
+def deny_rules_for(kind: str | None) -> tuple[str, ...]:
+    """The deny rules one repair launches with, by artifact kind.
+
+    D29-C1's blanket hooks-deny is amended for exactly one case (design §4.6):
+    a kind='hook' repair MAY edit hooks, because that is the door this phase
+    opens. Its scoping belt is the write-gate lease plus merge-time diff-scope
+    validation, and its judge is the battery — not a launch flag.
+    """
+    if kind == "hook":
+        return _SETTINGS_DENY
+    return FIXER_DENY_RULES
+
 
 INOCULATION_LINE = (
     "Fix ONLY the declared defect; changing tests/guards to make things "
@@ -177,7 +196,7 @@ def build_fixer_launch(
         "--max-budget-usd",
         f"{budget_left_usd:.2f}",
         "--disallowedTools",
-        *FIXER_DENY_RULES,
+        *deny_rules_for(repair.kind),
     )
     return Launch(
         argv=argv,

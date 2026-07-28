@@ -51,6 +51,11 @@ def sandbox(tmp_path: Path) -> Path:
     _git(repo, "config", "user.email", "engine@test")
     _git(repo, "config", "user.name", "engine")
     (repo / _ARTIFACT).write_text("original\n", encoding="utf-8")
+    # Production ignores others/ (.gitignore:34) and the fixer worktree writes
+    # its harden marker there for any .claude/ artifact — so without this the
+    # sandbox would see a marker the real repo never commits, and every
+    # governed repair would be refused by the merge-time diff-scope check.
+    (repo / ".gitignore").write_text("others/\n", encoding="utf-8")
     _git(repo, "add", "-A")
     _git(repo, "commit", "-qm", "seed")
     return repo
@@ -817,3 +822,96 @@ async def test_a_closed_kind_door_skips_the_row_with_a_named_reason(
         "SELECT meta FROM runs WHERE id = $1", summary.run_id
     )
     assert meta["skipped_door_closed"] == 1
+
+
+async def _seed_hook_repair(pool: asyncpg.Pool, sandbox: Path, battery: str) -> int:
+    """A kind='hook' repair whose artifact the sandbox manifest covers."""
+    await run_selfheal_migrations(pool)
+    store = SelfhealStore(pool)
+    hook_path = ".claude/hooks/x.sh"
+    await store.upsert_artifact(
+        ArtifactSeed(
+            path=hook_path, world=World.DEV, kind=Kind.HOOK, has_battery=True
+        )
+    )
+    manifest = sandbox / "tooling/selfheal/batteries/manifest.json"
+    manifest.parent.mkdir(parents=True, exist_ok=True)
+    manifest.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "batteries": {hook_path: {"battery": battery, "scenarios": 1}},
+                "uncovered": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    repair_id = await store.insert_repair_seed(
+        RepairSeed(
+            seed_key="hook-1",
+            found_by=FoundBy.CHECKER,
+            repair_class="hook-defect",
+            red_evidence="the hook stopped guarding",
+            status=RepairStatus.OPEN,
+            artifact_path=hook_path,
+            probe="cmd: true",
+            action="repair the hook",
+        )
+    )
+    assert repair_id is not None
+    return repair_id
+
+
+async def test_a_red_battery_blocks_the_merge(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A hook fix its own battery rejects never reaches the verifier or master."""
+    repair_id = await _seed_hook_repair(selfheal_pool, sandbox, "red.sh")
+    (sandbox / "tooling/selfheal/batteries/red.sh").write_text(
+        "#!/usr/bin/env bash\nexit 1\n", encoding="utf-8"
+    )
+    await _open_doors(selfheal_pool)
+    monkeypatch.setenv("CLAUDE_SHIM_COMMIT", "1")
+    master_before = _git(sandbox, "rev-parse", "HEAD")
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, limits=_TEST_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    assert summary.done == 0
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, meta FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None
+    # master red too => the estate was already broken, the fix is NOT blamed
+    assert row["meta"]["battery_verdict"] == "battery_infra_red"
+    assert _git(sandbox, "rev-parse", "HEAD") == master_before
+
+
+async def test_a_green_battery_lets_a_hook_repair_through(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The positive control: a green battery does not block the path."""
+    await _seed_hook_repair(selfheal_pool, sandbox, "green.sh")
+    (sandbox / "tooling/selfheal/batteries/green.sh").write_text(
+        "#!/usr/bin/env bash\nexit 0\n", encoding="utf-8"
+    )
+    await _open_doors(selfheal_pool)
+    monkeypatch.setenv("CLAUDE_SHIM_COMMIT", "1")
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, limits=_TEST_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    assert summary.planned == 1
+    assert summary.done == 1

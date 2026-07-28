@@ -143,3 +143,71 @@ def _base_env() -> dict[str, str]:
     # A caller's HOOKS_DIR must never leak past the explicit one below.
     env.pop("HOOKS_DIR", None)
     return env
+
+
+#: The judge's verdict. `battery_red` blames the change; `battery_infra_red`
+#: blames the estate (master is red too); `battery_error` means the judge
+#: could not run at all — three DISTINCT reasons, so breaker analytics never
+#: conflate a flaky judge with a bad fix or with an owner veto.
+BatteryVerdict = Literal["green", "battery_red", "battery_infra_red", "battery_error"]
+
+
+def judge_hook_change(
+    *, repo_root: Path, entry: BatteryEntry, worktree: Path
+) -> tuple[BatteryVerdict, str]:
+    """Judge a hook change: worktree-red -> master -> retry worktree once.
+
+    "Never act on one red signal" is unanimous across the systems that do
+    this for real (LUCI Bisection reruns the suspect AND its parent; GitLab
+    retries before ejecting). So:
+
+    1. run the battery against the WORKTREE's hooks — green ends it;
+    2. red => rerun the SAME battery against MASTER's hooks. Master red too
+       means the estate was already broken, and the fix is NOT blamed;
+    3. master green => retry the worktree ONCE. Still red => the fix is the
+       culprit;
+    4. an `error` at any step retries that step once, then stands as its own
+       verdict — "couldn't check" is never a pass and never a culprit.
+    """
+    first = _run_with_retry(
+        repo_root=repo_root, entry=entry, hooks_dir=_hooks(worktree)
+    )
+    if first.status == "error":
+        return "battery_error", first.output
+    if first.status == "green":
+        return "green", first.output
+
+    master = _run_with_retry(
+        repo_root=repo_root, entry=entry, hooks_dir=_hooks(repo_root)
+    )
+    if master.status == "error":
+        return "battery_error", master.output
+    if master.status == "red":
+        logger.warning(
+            "battery_infra_red", battery=entry.battery, hook_path=entry.hook_path
+        )
+        return "battery_infra_red", master.output
+
+    retry = _run_with_retry(
+        repo_root=repo_root, entry=entry, hooks_dir=_hooks(worktree)
+    )
+    if retry.status == "error":
+        return "battery_error", retry.output
+    if retry.status == "green":
+        logger.info("battery_flake_filtered", battery=entry.battery)
+        return "green", retry.output
+    return "battery_red", retry.output
+
+
+def _hooks(root: Path) -> Path:
+    return root / ".claude/hooks"
+
+
+def _run_with_retry(
+    *, repo_root: Path, entry: BatteryEntry, hooks_dir: Path
+) -> BatteryResult:
+    """One battery run; a RUNNER failure (not a red) gets one more chance."""
+    result = run_battery(repo_root=repo_root, entry=entry, hooks_dir=hooks_dir)
+    if result.status != "error":
+        return result
+    return run_battery(repo_root=repo_root, entry=entry, hooks_dir=hooks_dir)
