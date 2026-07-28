@@ -33,7 +33,10 @@ from typing import Any, Literal
 
 import structlog
 
-from apps.potential.common.action_payload import extend_action_payload
+from apps.potential.common.action_payload import (
+    ManagerReason,
+    extend_action_payload,
+)
 from apps.potential.models.card_data import PotentialCardData
 from apps.potential.models.enums import (
     EventType,
@@ -279,19 +282,21 @@ class AnalysisService:
         original_lang: str,
         normalized_by_llm: bool,
         new_end_date: date,
-        full_ru: str = "",
-        full_uz: str = "",
+        reason: ManagerReason | None = None,
     ) -> int:
-        # fix-6 T5 scopes the brain's `important` flag to RESCHEDULE-class
-        # normalizations («Reason Quality» §3b). A treatment PROLONG is an
-        # addition, not a reschedule — no flag is asked for, so none is passed.
+        # «📅 Продлить» MOVES the treatment end date, so it is the reschedule
+        # the brain flags («Reason Quality» §3b / «Treatment» §Manage). The
+        # reason rides ONE value object — three parallel args would push this
+        # signature past the argument cap.
+        said = reason or ManagerReason()
         eid = await self._writer.append(
             contact_id=contact_id,
             event_type=EventType.ACTION_EXTENDED,
             payload=extend_action_payload(
                 previous_event_id=previous_event_id,
-                full_ru=full_ru,
-                full_uz=full_uz,
+                full_ru=said.full_ru,
+                full_uz=said.full_uz,
+                important=said.important,
                 extra={
                     "new_end_date": new_end_date.isoformat(),
                     "original_lang": original_lang,

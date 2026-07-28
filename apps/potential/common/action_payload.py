@@ -11,10 +11,25 @@ The per-action date key differs (`new_end_date` / `new_expected_date` /
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+
+
+@dataclass(frozen=True, slots=True)
+class ManagerReason:
+    """The manager's reason for an action, plus the brain's materiality flag.
+
+    One value instead of three parallel arguments — a writer whose signature
+    would otherwise cross the argument cap takes this. `important=None` keeps
+    `extend_action_payload`'s legacy derivation (fix-6 T5).
+    """
+
+    full_ru: str = ""
+    full_uz: str = ""
+    important: bool | None = None
 
 
 def extend_action_payload(

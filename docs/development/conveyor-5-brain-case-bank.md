@@ -740,3 +740,68 @@ an open lab question refuses a second lab ask but never blocks a doctor ask.
 now STORED; the `important` flag alone decides whether the card shows it. Code
 can only judge «he typed something» (`bool(full_ru.strip())`). fix-6 gives the
 brain the say — that is the point of the flag existing before its author does.
+
+---
+
+## fix-6 applied (2026-07-28)
+
+Append-only: no entry above is rewritten. One row per bank entry with the
+disposition fix-6 actually gave it. «Polygon» = the Конвейер-5 frozen-judge
+polygon owns it by the bank's own text (incidence statistics, bake-off,
+latency) — fix-6 applied the CURE, never the measurement.
+
+| Entry | Disposition at fix-6 |
+|---|---|
+| S1 relay silent-drop | cure applied (T1 relay-duty paragraph); INCIDENCE polygon — `probe_t_claimguard` T3/T4 still red on the starved fixture, recorded NOT DONE below |
+| S2 collapse form | same cure, same polygon (not seatbelt-catchable by design) |
+| S3 instruction-to-manager = cure_first | already taught; T1 sweep verified, belt re-run green |
+| S4 T4 package | T1 relay-composition principles; the self-invented donor gate retired WITH the donor-try deletion |
+| S5 executability | already taught; T1 added the FYI-relay-is-not-an-answer line |
+| S6 short human-toned replies | T1/T2 voice lines; full polish = polygon |
+| S7 file captions instead of numbers | applied at fix-6 (T1 §Evidence + the worked example); `t3_rebuilt` proves no «файл N» reaches a human line |
+| S8 reject with NO basis file | resolved by CODE invariant (`record_response` refuses a `rejected` without `evidence_file_nos`); flagged to the owner, veto-able |
+| S9 model bake-off · S10 latency · S11 eval-guarding | polygon (unchanged) |
+| C1 REJECT SKIPPED | resolved by DELETION — the After-a-reject dialog is gone (T1); `t3_rebuilt` proves no donor question is raised with the age gate OPEN |
+| C2 fabricated file «файл 7» | applied (T1 evidence rewrite + numbers-only-inside-tool-calls) |
+| C3 session-anchoring re-judge | applied (T1 + T2 «judge every INPUT on its own evidence»); `probe_20_lab_rejudge` PASS |
+| C4 English taxonomy leak | applied (T1 output-discipline line); `probe_18` proves no latin kind token in the human body |
+| C5 nurse rule-vs-example | applied — the nurse verdict is now a SILENT pass (owner «молчать») |
+| C6 fabricated infra excuse | applied (T1 never-diagnose-infrastructure line) |
+| C7 seed-1/2 update | costumes covered by T1 rules + shipped belts; frequency = polygon |
+| C8 reschedule reason optionality | applied (T3 §8-producer + §7-treatment) AND belted at the tool boundary (T5 `reason_required`) |
+| C9 history reasons — accuracy · relevance · voice | applied (T3 «Reason Quality» §3a) |
+| C10 marker order TOAST after CONFIRM | applied (T4 confirm-frame hardening + the T2 lab worked example) |
+| C11 destination explicit in delivery confirms | applied (T3); `probe_33_ask_lab` PASS |
+| C12 girl's name from the card, typo normalized | applied (T3 transition section) |
+| C13 relay misclassification | applied (T2 thread-not-tone rule); `probe_21_lab_answer_relay` PASS both arms |
+| C14 observer fabricated verdict without reading | applied (T2 glance-markers rewrite); `probe_22_lab_glance_no_verdict` PASS |
+| C15 F2-53 group-dialog contract | applied (T1 + T2 button-lift / supersede / no-icon paragraphs) |
+| C16 doctor-delivery formats | collection-gate voice kept (T2); anketa digest CANCELLED (owner 2026-07-25) — nothing taught |
+| C17 live summary texts + seatbelt | applied (T1 `composed_ru`/`composed_uz` + T2 `mark_collected`); `_BRAIN_PENDING_ARGS` emptied |
+| C18 program state machine | applied (T3 transition-gate section); `probe_32_transition_gate` PASS |
+| C19 resurrected rejected case | applied (T1 «a rejected case is final») |
+| C20 F2-68 four cases | applied (T1 doctor side + T3 manager side) |
+| C21 marker-order tolerance | applied (T4 insurance line + T2 example) |
+| C22 composed-text belt | = C17 |
+| C23 group single-confirm | = C15 |
+| C24 `[[REPLY: #id]]` + smart reply | applied (T1 + T2 + the T4 six-marker family); `probe_19_reply_anchor` PASS both arms |
+| C25 donor-answer kind | SUPERSEDED (owner 2026-07-26) — never taught; the engine residue DELETED at T5b (owner 2026-07-28 clean-slate ruling) |
+| C26 normalizer numbered-list self-contradiction (selfheal 78) | ALREADY FIXED at `c3dd49d1` (2026-07-13) — recorded here, not re-fixed |
+| C27 full read outranks the router | applied (T2 glance-markers section) |
+| C28 collection-gate voice / `uzi_video` | applied (T2 slotting rewrite + the panel line) |
+| C29 role separation ABSOLUTE | applied (T1 deletion + T3 manager-side gates) |
+| C30 fix-5 brain duties 1–5 | applied across T1 · T3 · T5 |
+
+### NOT DONE at fix-6 (honest, for the polygon)
+
+- **S1/S2 relay collapse on a reject+hand-off message.** The cure shipped (T1's
+  relay-composition paragraph + the companion-relay duty that was already
+  there), and the claim-guard belt is live. The measurement did NOT go green:
+  `probe_t_claimguard` T3/T4 and `t3_rebuilt`'s RELAY_OUT check are still red
+  after the fix-6 texts. Two notes for whoever takes it to the polygon:
+  (a) the claim-guard fixture is the STARVED one — it carries no anthropometry,
+  so a clarify is the CONTRACT-CORRECT reply there (this is exactly why
+  `t3_rebuilt` exists); (b) on the ENRICHED fixture the verdict half now raises
+  correctly and every fix-6 oracle passes — only the companion relay is still
+  dropped. Per the run-proof protocol no wording was ground against these
+  probes: incidence belongs to the polygon.

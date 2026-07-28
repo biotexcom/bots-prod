@@ -202,7 +202,20 @@ passport row carries a DOB, so `contact_passports.dob` (the age gate) and
   producer writers (the manager's answer/ack IS the fact; the confirm gate is
   what lost the identity answer live, Z1.4). `reschedule_send` re-runs the
   age gate, cancels the old send (`LabDispatcher.cancel_send(reason=
-  "rescheduled")`) and writes a `SENT_TO_LAB` with `supersedes_send_id`;
+  "rescheduled")`) and writes a `SENT_TO_LAB` with `supersedes_send_id`.
+  **fix-6 T5:** it also takes an optional `important` (the brain's materiality
+  judgment — written into the payload only when passed, so older events keep
+  `reason_is_important`'s legacy fallback), and refuses a reasonless call
+  before ANY side effect (`_reschedule_preflight` → `reason_required`, the
+  F2-36 belt; the age block shares that pre-flight).
+  **fix-6 T5c:** the first-turn STATE may carry a `doctors:` line — the
+  clinic's doctors per program by name, read through the `libs/doctor_link`
+  port and composed by `apps/potential/services/producer_state.py::
+  ProducerStateSource` (empty registry → no line at all).
+  **fix-6 T5 (❓):** on the ACTION (CLI) flows the leading `❓` is a MACHINE
+  signal — `text_input_cli._parse_normalizer_reply` detects the clarification on
+  the RAW reply FIRST and strips the icon at DISPLAY only, so the manager never
+  sees it; the 🧪 producer dialog has no icon at all.
   `close_send` cancels with `reason="closed_by_manager"` and writes the
   after-red `ACTION_CANCELLED(no_show, supersedes_send_id)`;
   `deliver_to_topic` translates nothing itself — it posts the brain's UZ text

@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from apps.potential.common.action_payload import ManagerReason
 from apps.potential.models.enums import EventType, ReasonCode
 from apps.potential.services.analysis_service import AnalysisService
 
@@ -186,8 +187,13 @@ async def test_prolong_treatment(
         original_lang="uz",
         normalized_by_llm=True,
         new_end_date=date(2026, 5, 15),
-        full_ru="ещё неделя",
-        full_uz="yana 1 hafta",
+        reason=ManagerReason(
+            full_ru="ещё неделя",
+            full_uz="yana 1 hafta",
+            # fix-6 T5: «📅 Продлить» moves the treatment end date, so the
+            # brain's materiality flag rides it like any reschedule.
+            important=True,
+        ),
     )
     assert eid == 42
     writer.append.assert_awaited_once_with(

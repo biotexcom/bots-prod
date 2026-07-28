@@ -12,11 +12,12 @@ Two `ClaudeProcessManager` subclasses, each its own APP-scope provider
 
 | Manager | Model alias | Used by |
 |---|---|---|
-| `NormalizerProcessManager` | `sonnet` | every text-input flow except the two below |
-| `TreatmentNormalizerProcessManager` | `sonnet` | `verdict_treatment_flow.py` + `treatment_prolong_flow.py` only (injected in `stage1_input` + `stage1_confirm`) |
+| `NormalizerProcessManager` | `opus` | every text-input flow except the two below |
+| `TreatmentNormalizerProcessManager` | `opus` | `verdict_treatment_flow.py` + `treatment_prolong_flow.py` only (injected in `stage1_input` + `stage1_confirm`) |
 
-Since fix-2b §4.1 (owner 2026-07-07) ALL normalization runs on Sonnet 5 (QA
-alone stays Opus) — the two classes survive only as separate Dishka DI keys
+Since fix-2b §4.1 (owner 2026-07-07) ALL normalization ran on Sonnet 5 (QA
+alone stayed Opus) — **superseded 2026-07-27 (`77a5e772`): every brain surface
+runs Opus 5; the Конвейер-5 bake-off is the final pre-prod check** — the two classes survive only as separate Dishka DI keys
 (separate APP-scope instances, enumerable by `NormalizerKillMiddleware`).
 **Conveyor-1b:** both providers now build their manager from a `SurfaceConfig`
 via `build_normalizer_config` (surfaces `MANAGER_ANALYSES` / `TREATMENT`,

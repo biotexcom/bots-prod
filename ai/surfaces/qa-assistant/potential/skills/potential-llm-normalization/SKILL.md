@@ -89,28 +89,28 @@ Rules:
 
 ### 2.5. Clarification
 
-Sometimes the bot asks a clarifying question (starts with ❓) instead of a clean note. Two reasons:
+Sometimes the bot asks a clarifying question instead of a clean note. It arrives as a plain sentence, the way a colleague would ask. Two reasons:
 
 1. **The text is incomplete** — a reason too vague to stand on its own ("she got sick" — with what? until when?). The bot asks for the missing piece instead of inventing one.
 2. **The action looks wrong against the girl's history** — the bot now reads the girl's full chronology and current state, so it can notice when the note contradicts what already happened. It names the specific fact and asks if the manager is sure:
 
 ```
-❓ The history says the period started on 2 June. Are you sure you want to reschedule the waiting — or did you mean a new cycle?
+The history says the period started on 2 June. Are you sure you want to reschedule the waiting — or did you mean a new cycle?
 
 [◀ Cancel]
 ```
 
-To answer the ❓ the manager simply WRITES — no button first. The bot remembers the ❓ question, so the answer is understood in its context, and the buttons of the previous message disappear as soon as she writes. `◀ Cancel` drops the whole note as everywhere else.
+To answer, the manager simply WRITES — no button first. The bot remembers its question, so the answer is understood in its context, and the buttons of the previous message disappear as soon as she writes. `◀ Cancel` drops the whole note as everywhere else.
 
 **The bot only advises — the manager always decides.** When the bot warns about a contradiction and the manager insists (she just writes, e.g., "yes I'm sure, that record was a mistake"), the bot accepts her version and produces the clean note without arguing further.
 
-**THE one rule — she can always write.** On every screen of this conversation — the confirm card, the ❓ question, an error banner — typing is open, and what she writes IS the correction. The buttons of the message she is answering are removed, so there is never a stale ✅ to press by accident. The ONE exception is the moment the model is actually thinking: text sent then gets the "wait for the model's reply" notice.
+**THE one rule — she can always write.** On every screen of this conversation — the confirm card, a clarifying question, an error banner — typing is open, and what she writes IS the correction. The buttons of the message she is answering are removed, so there is never a stale ✅ to press by accident. The ONE exception is the moment the model is actually thinking: text sent then gets the "wait for the model's reply" notice.
 
 ### 2.6. Error
 
 If the bot fails to process the text, it shows a bilingual error message. Nothing is saved. There are six possible messages (verbatim in the §"Error messages" table below); the buttons depend on the kind of failure:
 
-- **Recoverable** (the generic "couldn't process" catch-all, server temporarily down, the model did not answer, request limit reached) → the banner carries `[◀ Cancel]` only. The way forward is simply to write again: everything already agreed in this note (earlier corrections, the ❓ exchange) survives the retry.
+- **Recoverable** (the generic "couldn't process" catch-all, server temporarily down, the model did not answer, request limit reached) → the banner carries `[◀ Cancel]` only. The way forward is simply to write again: everything already agreed in this note (earlier corrections, the clarifying exchange) survives the retry.
 - **Fatal** ("daily limit reached", "access failure" — both say "tell the developer" and are reported to the developer automatically) → only `[◀ Cancel]` (retrying is pointless until it is fixed).
 
 Every failure, recoverable or fatal, is reported to the developer automatically — the manager never needs to forward an error.
@@ -122,7 +122,7 @@ While the bot retries it may briefly show a "retrying, please wait" status; whil
 Typed text that arrives at the wrong moment is blocked instantly (no delay, no queuing), but the notice depends on **which** screen is showing:
 
 - **While the model is typing** (the animated status, before the result appears) → the "wait for the model's reply" notice.
-- **While the model is typing** is now the ONLY blocked moment. On the confirm card, the ❓ clarification and an error banner she may write freely — those screens no longer reject typed text.
+- **While the model is typing** is now the ONLY blocked moment. On the confirm card, a clarifying question and an error banner she may write freely — those screens no longer reject typed text.
 
 Both notices (and every "wrong message type" reply across the bot) follow the user's language: a Russian user sees the Russian text, an Uzbek user the Uzbek text. The "wait for the model" and "please send text" replies are verbatim in the §"Spam-block / wrong-type replies" table below; the 👆 "use the menu buttons" pair lives in `call-access`.
 
@@ -146,13 +146,13 @@ The text is automatically translated and saved. Depending on the action:
 
 ### 2.9. Buttons on an expired note
 
-A message with `[✅ Confirm] [◀ Cancel]` (or an error banner / ❓ question with its buttons) can outlive its dialog — the manager pressed /start mid-note, paused for days, or the bot restarted. Pressing ANY button on such an expired note gives one uniform outcome: the buttons disappear from that message and the bot sends the session-expired notice (verbatim in the §"Notices" table below). Nothing is saved and nothing is lost — the note was never confirmed. The manager re-opens the card and starts the action again. Other old messages may still show buttons; each tap gets the same notice. One exception: if ANOTHER note is currently in progress, pressing an old message's `[◀ Cancel]` or `[✅ Confirm]` acts on the CURRENT note (cancels or confirms it) — the buttons do not carry which note they belong to, so finish or cancel the current note first before touching old messages.
+A message with `[✅ Confirm] [◀ Cancel]` (or an error banner / a clarifying question with its buttons) can outlive its dialog — the manager pressed /start mid-note, paused for days, or the bot restarted. Pressing ANY button on such an expired note gives one uniform outcome: the buttons disappear from that message and the bot sends the session-expired notice (verbatim in the §"Notices" table below). Nothing is saved and nothing is lost — the note was never confirmed. The manager re-opens the card and starts the action again. Other old messages may still show buttons; each tap gets the same notice. One exception: if ANOTHER note is currently in progress, pressing an old message's `[◀ Cancel]` or `[✅ Confirm]` acts on the CURRENT note (cancels or confirms it) — the buttons do not carry which note they belong to, so finish or cancel the current note first before touching old messages.
 
 ## 3. Treatment merge
 
 When adding to an **existing treatment** (e.g. doctor prescribed another drug), the bot combines the new input with the existing treatment text into one coherent description. The same `[✅ Confirm] [◀ Cancel]` buttons appear.
 
-> All notes are processed by a high-accuracy model, so an answer may take a little longer than a one-word reply. Across several written corrections of the same note, the model remembers the WHOLE conversation about it — every earlier correction and any ❓ clarification exchange — and keeps tidying the same current text, never losing earlier medical details. That memory is cleared when the note is confirmed (`✅`), cancelled (`◀`), or a brand-new note is started.
+> All notes are processed by a high-accuracy model, so an answer may take a little longer than a one-word reply. Across several written corrections of the same note, the model remembers the WHOLE conversation about it — every earlier correction and any clarifying exchange — and keeps tidying the same current text, never losing earlier medical details. That memory is cleared when the note is confirmed (`✅`), cancelled (`◀`), or a brand-new note is started.
 
 ## 4. Cancel
 

@@ -20,7 +20,7 @@ Cross-links: `system/apps/doctor/core.md`, `system/apps/doctor/observer.md` (the
 
 ## The LLM surface
 
-`Surface.DOCTOR_OPERATOR` — registered from `apps/doctor/providers/operator.py::DoctorOperatorProvider` via `libs/llm/engine/normalizer_surface.py::build_doctor_operator_config`: `output_language="ru"`, `tools=""` (the MCP tools register via the side-effect imports in the provider: `mcp_tools` · `mcp_tools_decision` · `mcp_tools_observer` — `mcp_tools_donor` is deleted at fix-5 T14), `model=MODEL_SONNET`, `memory_namespace="doctor"` (ф5а D6: `RedisSessionStore(surface="doctor")` — the interrogation RESUMES across turns; STATE/HISTORY are still rebuilt only on the FIRST turn), `disallowed_tools=DENY_ALL_FS`, own `DoctorOperatorPool` (`libs/llm/engine/claude_pool.py`). Brain bundle: `ai/surfaces/doctor-operator/CLAUDE.md` + `.claude/rules/1-observer.md` + the shared fragments (messaging · conductor · dialog-output · refusal-tone; deliberately NO `uzbek-latin.md` — the one Uzbek field is code-guarded, see invariant 7). Brain dir: `Settings.doctor_operator_project_path` (`libs/core/config.py`, defaults in-repo).
+`Surface.DOCTOR_OPERATOR` — registered from `apps/doctor/providers/operator.py::DoctorOperatorProvider` via `libs/llm/engine/normalizer_surface.py::build_doctor_operator_config`: `output_language="ru"`, `tools=""` (the MCP tools register via the side-effect imports in the provider: `mcp_tools` · `mcp_tools_decision` · `mcp_tools_observer` — `mcp_tools_donor` is deleted at fix-5 T14), `model=MODEL_OPUS`, `memory_namespace="doctor"` (ф5а D6: `RedisSessionStore(surface="doctor")` — the interrogation RESUMES across turns; STATE/HISTORY are still rebuilt only on the FIRST turn), `disallowed_tools=DENY_ALL_FS`, own `DoctorOperatorPool` (`libs/llm/engine/claude_pool.py`). Brain bundle: `ai/surfaces/doctor-operator/CLAUDE.md` + `.claude/rules/1-observer.md` + the shared fragments (messaging · conductor · dialog-output · refusal-tone; deliberately NO `uzbek-latin.md` — the one Uzbek field is code-guarded, see invariant 7). Brain dir: `Settings.doctor_operator_project_path` (`libs/core/config.py`, defaults in-repo).
 
 **Session keying (ф5а §4.4).** The Claude session is keyed by the DIALOG, not the chat: `libs/llm/engine/claude_runner.py::run_once` takes a `SessionRoute(thread_id, session_tid)`; the engine passes `session_tid=deps.dialog_key` (= `case_id` here), so the pointer `claude:sid:doctor:{case_id}`, `_active` and `stop()` all key per case. Without it every topic of one group shared one session. The 12 h idle sweep clears that memory: `scheduled_jobs.py::_run_doctor_topic_sweep_once` → `stop_background(case_id)` + `clear_memory(case_id)` (`doctor_topic_swept_memory_cleared`). The lab 24 h sweep deliberately does NOT clear lab session memory — a re-opened lab topic resumes the SAME girl's context (benign; the 7 d Redis TTL bounds it).
 
@@ -133,9 +133,9 @@ sentence human summary for the manager's card, composed fresh each turn.
   accordion the doctor's reason «как сейчас»).
 - The CODE emergency fallback strings (for a Claude outage) are still absent —
   `grep` for a doctor fallback constant is empty.
-- The brain text that TEACHES these args lands at the Conveyor-5 polygon;
-  until then `tests/apps/doctor/test_brain_contract.py::_BRAIN_PENDING_ARGS`
-  carries a documented shrink-only exemption.
+- The brain text that TEACHES these args landed at **fix-6 T1** (§TEXTS-T1's
+  `record_response` bullet); `tests/apps/doctor/test_brain_contract.py::
+  _BRAIN_PENDING_ARGS` is now EMPTY and every schema argument is pinned.
 
 ## The verdict accordion opens with a BOLD label (fix-5 F2-59 T16)
 

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
+from apps.potential.common.action_payload import ManagerReason
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from datetime import date
@@ -266,8 +268,7 @@ class TreatmentProlonger(Protocol):
         original_lang: Literal["ru", "uz"],
         normalized_by_llm: bool,
         new_end_date: date,
-        full_ru: str = "",
-        full_uz: str = "",
+        reason: ManagerReason | None = None,
     ) -> int: ...
 
 

@@ -8,7 +8,7 @@
 | `apps.doctor.services.delivery` | `apps/doctor/services/delivery.py` | Doctor delivery — the pure composer and the sender service (with the | 4 | apps.doctor | feature |
 | `apps.lab.features.board.card_ops` | `apps/lab/features/board/card_ops.py` | Shared lab-card post/edit helpers — the ONE place a checklist card is created | 4 | apps.lab | feature |
 | `apps.lab.services.board_service` | `apps/lab/services/board_service.py` | BoardService — personal-topic open / rebuild, jump-link, and list toggle. | 4 | apps.lab | feature |
-| `apps.potential.common.action_payload` | `apps/potential/common/action_payload.py` | The ACTION_EXTENDED payload — one home for the shape every reschedule writes. | 3 | apps.potential | common |
+| `apps.potential.common.action_payload` | `apps/potential/common/action_payload.py` | The ACTION_EXTENDED payload — one home for the shape every reschedule writes. | 5 | apps.potential | common |
 | `apps.potential.common.calendar_strip` | `apps/potential/common/calendar_strip.py` | The CALENDAR strip handed to the normalizer brain, and the weekday seatbelt. | 2 | apps.potential | common |
 | `apps.potential.common.constants` | `apps/potential/common/constants.py` | Potential constants — page size, filter keys. | 13 | apps.potential | common |
 | `libs.ad_intake.channel` | `libs/ad_intake/channel.py` | Channel descriptor — the per-source knobs the shared intake core needs. | 2 | libs | libs |

@@ -59,13 +59,16 @@ Read the intent from the message + HISTORY: reschedule · cancel · add a missin
 the donor fluorography) · switch program · a fresh re-take · an outside consult · a lab
 message. Drive whatever it is.
 
-**PROGRAM SWITCH.** A switch (surrogate ↔ donor ↔ both) is allowed ONLY when the **1st doctor has
-permitted it** — his recorded permission is in HISTORY. No permission → do NOT switch; tell the
-manager to get the doctor's go-ahead first (the girl asks the doctor, via the manager). With the
-permission held, when the forms in HISTORY complete the target program's set (`program-panels.md`),
-call set/switch-program (donor invariant held) and collect the missing items. A program in flight is
-not re-picked into another on a whim — the switch is driven by the doctor's permission AND the analyses
-actually collected.
+**PROGRAM SWITCH.** (Rewritten at fix-6 T7 to the shipped fix-5 F2-68 case-3 truth — there is no
+standing «1st doctor permitted it» precondition.) A switch (surrogate ↔ donor ↔ both) is the
+MANAGER's word, gated by two recorded DOORS: a refusal of the TARGET program in HISTORY, and the
+`age/program blocks:` line (donor over 31, over 40, a program the doctor already closed pre-entry).
+Both doors open and she did not say which road → ONE clarify: combine the programs, or switch
+fully. One door → confirm the switch plainly (`set_switch_program`, her reason attached). After a
+confirmed switch the manager usually asks the NEW program's doctor whether she may enter — that is
+`ask_doctor`, and the code carries her WHOLE package with it (every submission of the cycle by
+dates + the prior doctor's conclusion verbatim, `DoctorDispatchService.question_package`); the bot
+never chains that ask itself.
 
 ## THE VERDICT CHAIN & THE DOCTOR
 When our doctor's verdict needs more than treatment (re-take analyses, an outside consult, a
@@ -128,8 +131,11 @@ Analyses-specific on top of `purchase-control.md`:
 ## RESCHEDULE / CANCEL (`reason-quality.md`)
 RESCHEDULE: the date is a SEPARATE field; a new reschedule REPLACES the previous reason (keep
 only the latest). ALWAYS ask the concrete reason and keep it for analytics — but whether it
-shows in the ▸ is by priority (see OUTPUT). A plain "shift the date a couple of days" → move
-the date, show no reason.
+shows in the ▸ is the BRAIN's call since fix-6 (F2-33 + F2-36): the reason is ALWAYS asked and
+ALWAYS stored, and a whole-line `[[FACTS: {"important": …}]]` carries the brain's materiality
+judgment to `extend_action_payload(important=…)`. A plain date shift is not important; a material
+story (an illness, a doctor's pause) is. `reschedule_send` refuses a reasonless call outright
+(`reason_required`).
 CANCEL: ask ❓ for the full explicit reason; terminal; the reason IS shown and overrides
 everything else in the ▸.
 
