@@ -8,9 +8,9 @@ moves their sanitized output mechanically (C2 split).
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 import asyncpg
 import structlog
@@ -22,13 +22,30 @@ from tooling.selfheal.engine.launchers import (
     build_retro_launch,
     parse_json_result,
 )
-from tooling.selfheal.model import FoundBy, RepairStatus
+from tooling.selfheal.model import CloseLabel, FoundBy, RepairStatus
 from tooling.selfheal.store import RepairSeed, SelfhealStore
 
 if TYPE_CHECKING:  # conductor imports THIS module — the arrow points one way.
     from tooling.selfheal.engine.conductor import ConductorConfig, _Tally
 
 logger = structlog.get_logger(__name__)
+
+
+class RetroStore(Protocol):
+    """The three writes the retro verbs need — narrow, so tests need no DB."""
+
+    async def equip_repair(
+        self, repair_id: int, *, action: str, probe: str, ripe_hits: int = 3
+    ) -> bool: ...
+
+    async def close_repair(
+        self, repair_id: int, *, label: CloseLabel, reason: str
+    ) -> None: ...
+
+    async def insert_repair_seed(self, seed: RepairSeed) -> int | None: ...
+
+
+RetroVerb = Callable[[RetroStore, dict[str, object], int], Awaitable[bool]]
 
 # Proposal rows the retro reasons over, and the stage medians that tell it
 # where the time actually goes.
@@ -72,29 +89,124 @@ def build_retro_digest(
 
 
 async def ingest_retro(
-    store: SelfhealStore, items: list[dict[str, object]], run_id: int
+    store: RetroStore, items: list[dict[str, object]], run_id: int
 ) -> int:
-    """Retro proposals become PROPOSAL rows — the owner's queue, not edits."""
+    """Apply the retro's verbs — a retro either ADVANCES a row or CLOSES it.
+
+    The old contract fed bare proposals back into the very pile the next retro
+    drained, so its own output died in its own input (design E6). Three verbs
+    replace it:
+
+    - `equip`  — give an existing observation its action + probe (a row that
+                 is already ripe promotes itself in the same statement);
+    - `cluster`— several rows that are ONE finding become one equipped row,
+                 and each member closes as `became_task` NAMING the new id;
+    - `reject` — closes as `rejected` with the reason on the row.
+
+    Everything here is foreign text, so a malformed item is warned and skipped
+    (the `parse_json_result` precedent) — never a crash, never a partial
+    write. The conductor stays the only writer, so every string still crosses
+    the sanitize choke point.
+    """
     written = 0
-    for index, item in enumerate(items):
-        evidence = f"{item.get('title', 'untitled')}: {item.get('proposal', '')}"
-        inserted = await store.insert_repair_seed(
-            RepairSeed(
-                seed_key=f"retro-{run_id}-{index}",
-                found_by=FoundBy.SELF_REVIEW,
-                repair_class="retro_proposal",
-                red_evidence=evidence,
-                status=RepairStatus.PROPOSAL,
-                meta={
-                    "run_id": run_id,
-                    "dimension": item.get("dimension"),
-                    "evidence_ids": item.get("evidence_ids"),
-                },
-            )
-        )
-        if inserted is not None:
+    for item in items:
+        if not isinstance(item, dict) or len(item) != 1:
+            logger.warning("retro_item_malformed", item=str(item)[:200])
+            continue
+        ((verb, payload),) = item.items()
+        if not isinstance(payload, dict):
+            logger.warning("retro_item_malformed", verb=verb)
+            continue
+        handler = _VERBS.get(verb)
+        if handler is None:
+            logger.warning("retro_verb_unknown", verb=verb)
+            continue
+        if await handler(store, payload, run_id):
             written += 1
     return written
+
+
+async def _verb_equip(
+    store: RetroStore, payload: dict[str, object], run_id: int
+) -> bool:
+    ids = _as_ids(payload.get("id"))
+    action, probe = _as_text(payload, "action"), _as_text(payload, "probe")
+    if len(ids) != 1 or not action or not probe:
+        logger.warning("retro_equip_malformed", payload=str(payload)[:200])
+        return False
+    return await store.equip_repair(ids[0], action=action, probe=probe)
+
+
+async def _verb_cluster(
+    store: RetroStore, payload: dict[str, object], run_id: int
+) -> bool:
+    ids = _as_ids(payload.get("ids"))
+    action, probe = _as_text(payload, "action"), _as_text(payload, "probe")
+    artifact = _as_text(payload, "artifact")
+    if not ids or not action or not probe:
+        logger.warning("retro_cluster_malformed", payload=str(payload)[:200])
+        return False
+    new_id = await store.insert_repair_seed(
+        RepairSeed(
+            seed_key=f"retro-cluster-{run_id}-{ids[0]}",
+            found_by=FoundBy.SELF_REVIEW,
+            repair_class="retro_cluster",
+            red_evidence=(
+                f"The retro judged repairs {', '.join(str(i) for i in ids)} to be "
+                f"ONE finding and equipped it as a single task."
+            ),
+            status=RepairStatus.OPEN,
+            artifact_path=artifact or None,
+            probe=probe,
+            action=action,
+            meta={"run_id": run_id, "clustered_from": ids},
+        )
+    )
+    if new_id is None:
+        logger.warning("retro_cluster_not_inserted", ids=ids)
+        return False
+    for member in ids:
+        await store.close_repair(
+            member,
+            label=CloseLabel.BECAME_TASK,
+            reason=f"clustered into repair {new_id} by the retro (run {run_id})",
+        )
+    return True
+
+
+async def _verb_reject(
+    store: RetroStore, payload: dict[str, object], run_id: int
+) -> bool:
+    ids = _as_ids(payload.get("id"))
+    reason = _as_text(payload, "reason")
+    if len(ids) != 1 or not reason:
+        logger.warning("retro_reject_malformed", payload=str(payload)[:200])
+        return False
+    await store.close_repair(ids[0], label=CloseLabel.REJECTED, reason=reason)
+    return True
+
+
+_VERBS: dict[str, RetroVerb] = {
+    "equip": _verb_equip,
+    "cluster": _verb_cluster,
+    "reject": _verb_reject,
+}
+
+
+def _as_ids(value: object) -> list[int]:
+    """Read one id or a list of them; anything unparseable reads as empty."""
+    raw = value if isinstance(value, list) else [value]
+    out: list[int] = []
+    for item in raw:
+        if isinstance(item, bool) or not isinstance(item, int):
+            return []
+        out.append(item)
+    return out
+
+
+def _as_text(payload: dict[str, object], key: str) -> str:
+    value = payload.get(key)
+    return value.strip() if isinstance(value, str) else ""
 
 
 async def ingest_mock_sync(

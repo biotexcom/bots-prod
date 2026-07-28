@@ -428,22 +428,42 @@ async def test_a_hung_work_times_out_without_failing_the_run(
     assert "work_failed" in [entry["event"] for entry in logs]
 
 
-async def test_retro_proposals_land_as_proposal_rows(
+async def test_retro_verbs_advance_rows_instead_of_feeding_the_pile(
     selfheal_pool: asyncpg.Pool,
     claude_shim: Path,
     sandbox: Path,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """The retro's output ADVANCES or CLOSES a row — it never adds to the pile.
+
+    The old contract inserted bare `retro_proposal` rows, which the NEXT retro
+    then read and stamped consumed: its own output died in its own input
+    (design E6). Emitting that shape now writes nothing.
+    """
     # The conductor — not the work — writes the rows: the work is an
     # unprivileged reader, the conductor holds the DB rights (C2 split).
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    await store.set_state("doors", "closed", reason="test", changed_by="test")
+    await store.upsert_artifact(
+        ArtifactSeed(path=_ARTIFACT, world=World.DEV, kind=Kind.RULE)
+    )
+    target = await store.insert_repair_seed(
+        RepairSeed(
+            seed_key="obs-1",
+            found_by=FoundBy.SELF_REVIEW,
+            repair_class="gate-friction",
+            red_evidence="the gate fired on innocent prose",
+            status=RepairStatus.PROPOSAL,
+            artifact_path=_ARTIFACT,
+        )
+    )
+    assert target is not None
     monkeypatch.setenv(
         "CLAUDE_SHIM_RESULT",
-        r"[{\"title\":\"t\",\"dimension\":\"d\",\"proposal\":\"p\"}]",
-    )
-    await run_selfheal_migrations(selfheal_pool)
-    await SelfhealStore(selfheal_pool).set_state(
-        "doors", "closed", reason="test", changed_by="test"
+        r"[{\"equip\": {\"id\": " + str(target) + r", \"action\": \"repoint it\","
+        r" \"probe\": \"cmd: true\"}}]",
     )
 
     summary = await run_conductor(
@@ -451,15 +471,23 @@ async def test_retro_proposals_land_as_proposal_rows(
         pool=selfheal_pool,
     )
 
-    rows = await selfheal_pool.fetch(
-        "SELECT repair_class, status, red_evidence FROM repairs ORDER BY id"
+    row = await selfheal_pool.fetchrow(
+        "SELECT action, probe FROM repairs WHERE id = $1", target
     )
-    classes = {r["repair_class"] for r in rows}
-    assert "retro_proposal" in classes
-    assert "mock_drift" in classes
-    assert {r["status"] for r in rows} == {"proposal"}
-    retro_row = next(r for r in rows if r["repair_class"] == "retro_proposal")
-    assert "t" in retro_row["red_evidence"]
+    assert row is not None
+    assert (row["action"], row["probe"]) == ("repoint it", "cmd: true")
+    # nothing new was added to the pile the retro is draining
+    retro_rows = await selfheal_pool.fetchval(
+        "SELECT count(*) FROM repairs WHERE repair_class = 'retro_proposal'"
+    )
+    assert retro_rows == 0
+    # mock-sync still files findings — only the RETRO's contract changed
+    assert (
+        await selfheal_pool.fetchval(
+            "SELECT count(*) FROM repairs WHERE repair_class = 'mock_drift'"
+        )
+        >= 1
+    )
     # checkup is a metrics-only signal — never a proposal (Clarify 14)
     unused = await selfheal_pool.fetchval(
         "SELECT count(*) FROM metrics WHERE name = 'checkup_unused'"

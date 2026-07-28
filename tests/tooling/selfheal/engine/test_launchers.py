@@ -225,3 +225,14 @@ def test_non_hook_repair_keeps_the_blanket_hooks_deny() -> None:
         rules = deny_rules_for(kind)
         assert "Edit(.claude/settings*)" in rules, kind
         assert "Edit(.claude/hooks/**)" in rules, kind
+
+
+def test_the_retro_prompt_teaches_the_three_verbs() -> None:
+    """The prompt lives HERE, not in the command file — keep them in step."""
+    launch = build_retro_launch("DIGEST", repo_root=Path("."), limits=FROZEN_LIMITS)
+    joined = " ".join(str(a) for a in launch.argv)
+
+    for verb in ("equip", "cluster", "reject"):
+        assert f'"{verb}"' in joined, f"the retro prompt never names {verb}"
+    assert "cmd: " in joined and "text: " in joined  # the probe convention
+    assert "bare proposals" in joined  # the E6 loop is explicitly forbidden
