@@ -122,6 +122,78 @@ Four 🟡 rows went to the owner at the end of Execute; his answers are IN:
   Batching ruff+mypy+dry after each task, not after the phase, would have caught the DI
   violation while its context was still hot.
 
+
+## ADDED AFTER EXECUTE CLOSED — the self-report belt (owner-driven, 2026-07-28)
+
+The owner asked for a hook that makes the brain check itself, and then drove the
+design through several corrections. Built and proven live in this same session,
+AFTER the Execute hand-off was written. Ten commits, ending `f41d4952d`.
+
+**What it is.** Every reply of the doctor and the lab now ends with one machine
+line stating TWO FACTS about the INPUT — never an opinion about its own work:
+`[[SELF: {"rests_on": [ids the reply is ABOUT], "travels_out": [ids whose words
+must leave the room]}]]`. The duty then follows from the fact BY RULE, so the
+Stop-time guard only compares. This MANUFACTURES the said-vs-done half that the
+anchor duty and the relay COLLAPSE never had — the very reason
+`claim_guard`'s docstring calls the collapse polygon material.
+
+**Why not the obvious shapes** (both were considered and rejected with reasons
+the owner accepted): a deterministic belt had nothing to compare against, and a
+leading self-review («should you have anchored?») biases a model to «yes» and
+would break the opposite half of the rule. Asking for a FACT does neither.
+
+**Where it is wired.** Doctor (`operator.py`) and lab (`dialog.py`). The lab had
+NO seatbelt of ANY kind before this — `operator.py` was the only place in the
+codebase passing hooks to a brain. The lab discharges `travels_out` by RAISING A
+CONFIRM, not by a tool call (it has none) — `SelfReportCheck.relay_by_confirm`.
+The normalizer is deliberately NOT wired: no room, no ids, and its duties are
+taste-shaped.
+
+**The rule for adding the next one** now lives in `tests/test_belt_coverage.py`
+(with both new rows, tier `self_report`): a duty gets a hook only when it turns
+on a FACT about the input AND demonstrably breaks. Ceiling two-three facts per
+surface.
+
+**Proven live on Opus 5:** probe_19 11/11 (all three arms, incl. the owner's own
+case — the brain's question anchored to the line it queries); lab probes 20/21/22
+PASS; full observer belt 24 PASS / 1 FAIL, the FAIL being `probe_t_claimguard`
+(the same S1/S2 collapse, unchanged).
+
+**What it did NOT fix, and why that is still progress.** The relay collapse
+survives: the doctor reports `travels_out: []` for «а вы считали ИМТ?» — he does
+not read a rhetorical complaint as addressed outside the room. Two attempts, same
+answer both times, so it is a STABLE mis-classification, not a coin flip. The
+polygon now gets a named cause instead of «the relay sometimes vanishes».
+
+**Bugs this work found in ITSELF** (all fixed, each caught by a test or a live
+run, never by reasoning): the anchor was demanded on a SILENT pass, which posts
+nothing to anchor to · the anchor rule was checked in ONE direction only, so a
+brain that named two ids and anchored anyway passed · unparseable ids were
+silently skipped, quietly disarming the duty they feed.
+
+**C31 in the case bank** — an ambiguous rule («ask ONE question» vs the shared
+«collect every gap into one message») made the brain reason OUT LOUD in English
+into the doctor's chat. Wording fixed in both brains; self-talk now caught
+mechanically on the doctor (4+ latin words in the body; the lab cannot have this
+check — it writes Uzbek in Latin). My fix-6 R2 sweep should have caught the
+contradiction and did not: it chased the plan's list instead of re-reading each
+surface rule against the shared rule it loads.
+
+## Post-work MUST KNOW
+- **One test is RED and it is NOT this phase's:**
+  `tests/test_selfheal_guards.py::test_settings_and_hooks_match_owner_approved_sha`.
+  `.claude/hooks/lib-checkout-claim.sh` was flipped from advisory to ENFORCE by
+  someone or something else during this session — it was clean at session start
+  and no work here touches `.claude/`. It is a CLOSED door, so it is left
+  uncommitted and unstaged. The owner regenerates the stamp
+  (`bash .claude/hooks/lib-config-sha.sh > .claude/approved-config.sha256`) if
+  the change is his; otherwise it needs tracing. Everything else is green: 8143
+  passed, ruff clean, mypy 0, dry gate GREEN.
+- The self-report work landed AFTER the Execute review scope was drawn. Review it
+  as first-class code: `libs/llm/hooks/claim_guard.py` (three new helpers),
+  `libs/flows/brain_markers.py` (the `[[SELF:]]` marker), both providers, both
+  brain bundles.
+
 ## NEXT
 Post-work — invoke `dev-post-work`. Writer ≠ reviewer: this phase's code and brain texts were
 authored here, so the review fan-out must come at them fresh. Priority targets: the four
