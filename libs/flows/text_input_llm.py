@@ -37,6 +37,16 @@ from libs.telegram.edit_message import edit_message
 logger = structlog.get_logger(__name__)
 
 
+class _NeverFilter(Filter):
+    """Matches nothing — the door of a flow that has no callback entry."""
+
+    async def __call__(self, *args: Any, **kwargs: Any) -> bool:
+        return False
+
+
+_NEVER = _NeverFilter()
+
+
 def _extract_contact_id(callback_data: CallbackData | None) -> int | None:
     """Read `contact_id` from the unpacked callback_data, if present."""
     if callback_data is None:
@@ -101,7 +111,11 @@ class TextInputLLMConfig:
     """Phase S12 — slimmed-down config (no confirm/manual/manual_confirm)."""
 
     states: type[StatesGroup]
-    entry_filter: Filter
+    # fix-2 change 15: a flow may have NO callback door of its own — the
+    # conveyor-treatment flow keeps only its programmatic entry
+    # (`enter_conveyor_treatment`) now that the doctor screen is gone. None
+    # registers no entry handler; the FSM steps are unchanged.
+    entry_filter: Filter | None
     prompt_text: AsyncStrGetter
     btn_cancel_label: str
     entity_id_key: str = "contact_id"
@@ -145,7 +159,7 @@ def create_text_input_llm_router(config: TextInputLLMConfig) -> Router:
     """
     router = Router(name=f"text_input_llm:{config.states.__full_group_name__}")
 
-    @router.callback_query(config.entry_filter)
+    @router.callback_query(config.entry_filter or _NEVER)
     async def _on_entry(
         cb: CallbackQuery,
         state: FSMContext,

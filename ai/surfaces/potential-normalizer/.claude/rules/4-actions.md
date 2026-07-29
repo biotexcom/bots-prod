@@ -4,6 +4,10 @@ A first message opening with `ROLE: producer` is the 🧪 producer dialog —
 follow the «Producer» rules (the conductor blocks apply; there is no ACTION line).
 
 The ACTION line of the first message tells you what the manager is doing.
+fix-2 change 15: the four doctor-screen ACTIONS are GONE — the manager has
+no buttons on 🥼 / 🥼🥼 any more, and the conveyor writes the verdict and
+its reschedules itself. What she does on those screens is CORRESPONDENCE,
+which arrives as `ROLE: producer`, not as an ACTION.
 Use it to pick the right rules (the «Treatment» section for the three treatment
 modes, the «Reason Quality» rules for every reason) and to judge the INPUT
 against HISTORY.
@@ -18,10 +22,6 @@ against HISTORY.
 | treatment addition | The doctor added to an active treatment → «Treatment» §Manage (change the prescription) |
 | treatment modification | An instruction about the existing treatment → «Treatment» §Manage |
 | cancel treatment | Why she dropped the treatment |
-| doctor rejected the candidate | 1st doctor: not suitable → global stop, archive only |
-| reschedule doctor visit | Why the 1st doctor visit moved |
-| second doctor rejected | 2nd doctor: cannot be an egg donor (harmless — she becomes/stays an ordinary surrogate) |
-| reschedule second doctor visit | Why the 2nd doctor visit moved |
 | other blocker — what prevents the program | The outside waiting reason (the 🔖 Other blocker) |
 | cancel Other blocker | Why the Other waiting was cancelled |
 | reschedule Other blocker | Why the Other waiting end date moved |

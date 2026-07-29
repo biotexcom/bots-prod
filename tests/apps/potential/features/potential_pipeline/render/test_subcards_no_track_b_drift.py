@@ -6,7 +6,6 @@ _RENDER = "apps/potential/features/potential_pipeline/render"
 
 _OWN_FOLD_RENDERS = (
     "sub_treatment.py",
-    "sub_donor_verdict.py",
 )
 _ACTIVE_CIRCLE_RENDERS = (
     "sub_period.py",

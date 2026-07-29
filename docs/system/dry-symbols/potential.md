@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: c1acb0fa5 · symbols 1024 · documented 251 · undocumented 773 -->
+<!-- generated: b0e21aba0 · symbols 1011 · documented 251 · undocumented 760 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -186,10 +186,6 @@
 `build_sub_coke_text(card, state, now) -> str` · `apps/potential/features/potential_pipeline/render/sub_coke.py:40`
 `build_sub_dif_keyboard(contact_id) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/sub_dif.py:78`
 `build_sub_dif_text(card, now) -> str` · `apps/potential/features/potential_pipeline/render/sub_dif.py:41`
-`build_sub_doctor_1st_keyboard(contact_id) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/sub_doctor_1st.py:71`
-`build_sub_doctor_1st_text(card, now) -> str` · `apps/potential/features/potential_pipeline/render/sub_doctor_1st.py:42`
-`build_sub_donor_verdict_keyboard(contact_id) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/sub_donor_verdict.py:79`
-`build_sub_donor_verdict_text(card, now) -> str` · `apps/potential/features/potential_pipeline/render/sub_donor_verdict.py:42`
 `build_sub_final_new_keyboard(contact_id) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/sub_final_new.py:78`
 `build_sub_final_new_text(card, now) -> str` · `apps/potential/features/potential_pipeline/render/sub_final_new.py:41`
 `build_sub_other_keyboard(contact_id) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/sub_other.py:74`
@@ -347,8 +343,6 @@
 `drain_pending_search_renders() -> None` · `apps/potential/features/potential_pipeline/render/search_view.py:169`
 `drain_pending_sub_coke_renders() -> None` · `apps/potential/features/potential_pipeline/render/sub_coke.py:161`
 `drain_pending_sub_dif_renders() -> None` · `apps/potential/features/potential_pipeline/render/sub_dif.py:148`
-`drain_pending_sub_doctor_1st_renders() -> None` · `apps/potential/features/potential_pipeline/render/sub_doctor_1st.py:145`
-`drain_pending_sub_donor_verdict_renders() -> None` · `apps/potential/features/potential_pipeline/render/sub_donor_verdict.py:153`
 `drain_pending_sub_final_new_renders() -> None` · `apps/potential/features/potential_pipeline/render/sub_final_new.py:148`
 `drain_pending_sub_other_renders() -> None` · `apps/potential/features/potential_pipeline/render/sub_other.py:156`
 `drain_pending_sub_period_renders() -> None` · `apps/potential/features/potential_pipeline/render/sub_period.py:158`
@@ -395,8 +389,6 @@
 `fire_and_forget_search_with_list(bot, chat_id, message_id, list_text, query, data) -> None` · `apps/potential/features/potential_pipeline/render/search_view.py:145`
 `fire_and_forget_sub_coke_render(bot, telegram_id, card, state, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_coke.py:139`
 `fire_and_forget_sub_dif_render(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_dif.py:128`
-`fire_and_forget_sub_doctor_1st_render(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_doctor_1st.py:125`
-`fire_and_forget_sub_donor_verdict_render(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_donor_verdict.py:133`
 `fire_and_forget_sub_final_new_render(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_final_new.py:128`
 `fire_and_forget_sub_other_render(bot, telegram_id, card, state, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_other.py:134`
 `fire_and_forget_sub_period_render(bot, telegram_id, card, state, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_period.py:136`
@@ -749,8 +741,6 @@
 `render_search_with_list(bot, chat_id, message_id, list_text, query, data) -> None` · `apps/potential/features/potential_pipeline/render/search_view.py:126`
 `render_sub_coke(bot, telegram_id, card, state, msg_id, now) -> None` · `apps/potential/features/potential_pipeline/render/sub_coke.py:99`
 `render_sub_dif(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_dif.py:96`
-`render_sub_doctor_1st(bot, telegram_id, card, msg_id, now) -> None` · `apps/potential/features/potential_pipeline/render/sub_doctor_1st.py:90`
-`render_sub_donor_verdict(bot, telegram_id, card, msg_id, now) -> None` · `apps/potential/features/potential_pipeline/render/sub_donor_verdict.py:98`
 `render_sub_final_new(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_final_new.py:96`
 `render_sub_other(bot, telegram_id, card, state, msg_id, now) -> None` · `apps/potential/features/potential_pipeline/render/sub_other.py:95`
 `render_sub_period(bot, telegram_id, card, state, msg_id, now) -> None` · `apps/potential/features/potential_pipeline/render/sub_period.py:98`
@@ -1018,7 +1008,6 @@
 `Doctor1stState` · `apps/potential/models/doctor_1st_state.py:11`
 `Doctor2ndScheduler` — Schedule a second doctor visit — returns the event ID. · `apps/potential/services/protocols.py:355`
 `Doctor2ndState` · `apps/potential/models/doctor_2nd_state.py:11`
-`DoctorRescheduleConfig` · `apps/potential/features/potential_pipeline/handlers/track_b/doctor_reschedule_flow.py:94`
 `DoctorRescheduler` · `apps/potential/services/protocols.py:177`
 `DonorVerdictOkTemplates` — [✅ Подходит] → DatePicker flow strings. · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:688`
 `DonorVerdictRecorder` · `apps/potential/services/protocols.py:298`
@@ -1200,8 +1189,6 @@
 `DASH = '—'` · `apps/potential/services/report/templates/detail.py:19`
 `DEAD_END_POPUP = {0: ListTemplates.popup_already_first_page, -1: ListTemplate…` · `apps/potential/features/potential_pipeline/render/keyboard_parts.py:21`
 `DEFAULT_FILE_KIND = 'document'` · `apps/potential/services/track_state/conversation_state.py:42`
-`DOCTOR_1ST_RESCHEDULE_CONFIG = DoctorRescheduleConfig(stage='doctor_1st', states=Doctor1stR…` · `apps/potential/features/potential_pipeline/handlers/track_b/doctor_reschedule_flow.py:110`
-`DOCTOR_2ND_RESCHEDULE_CONFIG = DoctorRescheduleConfig(stage='doctor_2nd', states=Doctor2ndR…` · `apps/potential/features/potential_pipeline/handlers/track_b/doctor_reschedule_flow.py:123`
 `DOC_TYPES = frozenset(get_args(PassportDocType.__value__))` · `apps/potential/repositories/passport_repo.py:19`
 `DONOR_AGE_MAX_INCLUSIVE = 31` · `apps/potential/common/constants.py:8`
 `FLEW_RU = '🛫 улетели'` · `apps/potential/services/report/templates/summary.py:19`

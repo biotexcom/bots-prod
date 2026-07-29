@@ -61,7 +61,7 @@ _PATTERN = re.compile(r"FlowStepCb\.filter\(F\.step\s*==\s*FlowStepAction\.CANCE
 # stage1_cancel + stage2_cancel; ONE file, both doctor routers share it) → 55.
 # Conduit-1d D5b: the manual analyses flows died — analyses_submit(-1),
 # analyses_reschedule_flow(-2), analyses_cancel_flow(-2) → 50.
-EXPECTED_CANCEL_COUNT = 50
+EXPECTED_CANCEL_COUNT = 40  # fix-2 change 15: seven doctor flows deleted
 
 
 def _count_cancel_registrations() -> int:

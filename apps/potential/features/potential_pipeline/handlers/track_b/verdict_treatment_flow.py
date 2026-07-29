@@ -17,10 +17,6 @@ from aiogram.types import CallbackQuery, Message
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
-from apps.potential.features.potential_pipeline.callbacks import (
-    TrackBSub,
-    TrackBSubAction,
-)
 from apps.potential.features.potential_pipeline.handlers.confirm_flow import (
     CalendarHandoff,
     cancel_stage1_to_subcard,
@@ -34,8 +30,8 @@ from apps.potential.features.potential_pipeline.render.flow_screen import (
 from apps.potential.features.potential_pipeline.render.repost import (
     repost_main_card_fresh,
 )
-from apps.potential.features.potential_pipeline.render.sub_doctor_1st import (
-    fire_and_forget_sub_doctor_1st_render,
+from apps.potential.features.potential_pipeline.render.sub_track_b_menu import (
+    fire_and_forget_sub_track_b_menu_render,
 )
 from apps.potential.features.potential_pipeline.templates.action_prompts import (
     ActionPrompts,
@@ -151,7 +147,11 @@ class VerdictTreatmentSG(StatesGroup):
 def create_verdict_treatment_flow_router() -> Router:  # noqa: PLR0915
     config = TextInputLLMConfig(
         states=VerdictTreatmentSG,
-        entry_filter=TrackBSub.filter(F.action == TrackBSubAction.VERDICT_TREATMENT),
+        # fix-2 change 15: the DOCTOR-screen door is gone with the screen.
+        # `enter_conveyor_treatment` (the 🤒 track button, submenu_handler)
+        # is the surviving entry — deleting this module would break 🤒,
+        # which stays untouched until conveyor 3 (owner ruling 3).
+        entry_filter=None,
         prompt_text=static_prompt(ActionPrompts.treatment_describe_text),
         btn_cancel_label=FlowPrompts.flow_cancel_label(),
         screen_builder=make_flow_screen_builder(track_context="doctor_1st"),
@@ -255,7 +255,10 @@ def create_verdict_treatment_flow_router() -> Router:  # noqa: PLR0915
             state,
             card_fetcher,
             bot,
-            render=fire_and_forget_sub_doctor_1st_render,
+            # fix-2 change 15: the doctor sub-card is gone, so a cancel
+            # returns to the Track-B SUBMENU she came through, not to a
+            # screen that no longer exists.
+            render=fire_and_forget_sub_track_b_menu_render,
         )
 
     @parent.callback_query(
@@ -368,7 +371,10 @@ def create_verdict_treatment_flow_router() -> Router:  # noqa: PLR0915
             state,
             card_fetcher,
             bot,
-            render=fire_and_forget_sub_doctor_1st_render,
+            # fix-2 change 15: the doctor sub-card is gone, so a cancel
+            # returns to the Track-B SUBMENU she came through, not to a
+            # screen that no longer exists.
+            render=fire_and_forget_sub_track_b_menu_render,
         )
 
     return parent

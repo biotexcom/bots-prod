@@ -22,9 +22,6 @@ from apps.potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
     get_missing_anketa_fields,
 )
-from apps.potential.features.potential_pipeline.render.sub_donor_verdict import (
-    fire_and_forget_sub_donor_verdict_render,
-)
 from apps.potential.features.potential_pipeline.render.sub_treatment import (
     fire_and_forget_sub_treatment_render,
 )
@@ -173,6 +170,7 @@ def create_analyses_menu_router() -> Router:  # noqa: C901, PLR0915
         state: FSMContext,
         card_fetcher: FromDishka[CardFetcher],
         session: FromDishka[RedisPotentialSession],
+        process_manager: FromDishka[NormalizerProcessManager],
     ) -> None:
         assert cb.from_user is not None
         assert cb.bot is not None
@@ -193,49 +191,22 @@ def create_analyses_menu_router() -> Router:  # noqa: C901, PLR0915
         )
         if card is None:
             return
-        msg_id = cb.message.message_id
+        # fix-2 change 15 (owner: «нигде из этих не будет кнопок кроме назад»):
+        # EMPTY, CLOSED_* and ACTIVE all enter the SAME buttonless brain dialog
+        # the 🧪 stage already enters (the 1c §4.4 precedent). What the manager
+        # does here is CORRESPONDENCE with the doctor, and every tool it needs
+        # already exists — the conveyor writes the verdict itself.
+        from apps.potential.features.potential_pipeline.handlers.track_b.producer_dialog import (  # noqa: E501
+            enter_producer_dialog,
+        )
 
-        if card.doctor_1st.kind in _ENTRY_KINDS:
-            from apps.potential.features.potential_pipeline.handlers.track_b.doctor_1st_entry_picker import (  # noqa: E501
-                enter_doctor_1st_picker,
-            )
-
-            await enter_doctor_1st_picker(
-                cb,
-                state,
-                contact_id,
-                card_fetcher=card_fetcher,
-            )
-            logger.info(
-                "submenu_doctor_1st_picker",
-                telegram_id=telegram_id,
-                contact_id=contact_id,
-            )
-            return
-
-        if card.doctor_1st.kind == TrackBStageKind.ACTIVE:
-            from apps.potential.features.potential_pipeline.render.sub_doctor_1st import (  # noqa: E501
-                fire_and_forget_sub_doctor_1st_render,
-            )
-
-            fire_and_forget_sub_doctor_1st_render(
-                cb.bot,
-                telegram_id,
-                card=card,
-                msg_id=msg_id,
-            )
-            logger.info(
-                "submenu_doctor_1st_sub_card",
-                telegram_id=telegram_id,
-                contact_id=contact_id,
-            )
-            return
-
-        logger.warning(
-            "submenu_doctor_1st_unknown_kind",
-            telegram_id=telegram_id,
-            contact_id=contact_id,
-            kind=card.doctor_1st.kind.value,
+        await enter_producer_dialog(
+            cb,
+            state,
+            contact_id,
+            card=card,
+            bot=cb.bot,
+            manager=process_manager,
         )
 
     # ── 🤒 Лечение ──────────────────────────────────────────────────────
@@ -325,10 +296,10 @@ def create_analyses_menu_router() -> Router:  # noqa: C901, PLR0915
     @inject
     async def on_doctor_2nd_stage(
         cb: CallbackQuery,
-        callback_answer: CallbackAnswer,
         state: FSMContext,
         card_fetcher: FromDishka[CardFetcher],
         session: FromDishka[RedisPotentialSession],
+        process_manager: FromDishka[NormalizerProcessManager],
     ) -> None:
         assert cb.from_user is not None
         assert cb.bot is not None
@@ -349,64 +320,22 @@ def create_analyses_menu_router() -> Router:  # noqa: C901, PLR0915
         )
         if card is None:
             return
-        block = card.age_block
-        if block is not None and block.donor_blocked:
-            from apps.potential.features.potential_pipeline.templates.analysis_templates import (  # noqa: E501
-                ProgramChoiceTemplates,
-            )
+        # fix-2 change 15 (owner: «нигде из этих не будет кнопок кроме назад»):
+        # EMPTY, CLOSED_* and ACTIVE all enter the SAME buttonless brain dialog
+        # the 🧪 stage already enters (the 1c §4.4 precedent). What the manager
+        # does here is CORRESPONDENCE with the doctor, and every tool it needs
+        # already exists — the conveyor writes the verdict itself.
+        from apps.potential.features.potential_pipeline.handlers.track_b.producer_dialog import (  # noqa: E501
+            enter_producer_dialog,
+        )
 
-            callback_answer.text = (
-                ProgramChoiceTemplates.popup_donor_age_limit()
-                if block.donor_blocked_by == "age"
-                else ProgramChoiceTemplates.popup_donor_rejected_2nd()
-            )
-            logger.info(
-                "doctor_2nd_donor_blocked",
-                telegram_id=telegram_id,
-                contact_id=contact_id,
-                age=block.age,
-                blocked_by=block.donor_blocked_by,
-            )
-            return
-        msg_id = cb.message.message_id
-
-        if card.doctor_2nd.kind == TrackBStageKind.ACTIVE:
-            fire_and_forget_sub_donor_verdict_render(
-                cb.bot,
-                telegram_id,
-                card=card,
-                msg_id=msg_id,
-            )
-            logger.info(
-                "submenu_doctor_2nd_sub_card",
-                telegram_id=telegram_id,
-                contact_id=contact_id,
-            )
-            return
-
-        if card.doctor_2nd.kind in _ENTRY_KINDS:
-            from apps.potential.features.potential_pipeline.handlers.track_b.doctor_2nd_entry_picker import (  # noqa: E501
-                enter_doctor_2nd_picker,
-            )
-
-            await enter_doctor_2nd_picker(
-                cb,
-                state,
-                contact_id,
-                card_fetcher=card_fetcher,
-            )
-            logger.info(
-                "submenu_doctor_2nd_picker",
-                telegram_id=telegram_id,
-                contact_id=contact_id,
-            )
-            return
-
-        logger.warning(
-            "submenu_doctor_2nd_unknown_kind",
-            telegram_id=telegram_id,
-            contact_id=contact_id,
-            kind=card.doctor_2nd.kind.value,
+        await enter_producer_dialog(
+            cb,
+            state,
+            contact_id,
+            card=card,
+            bot=cb.bot,
+            manager=process_manager,
         )
 
     return router

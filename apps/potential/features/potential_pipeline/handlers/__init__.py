@@ -67,26 +67,6 @@ from apps.potential.features.potential_pipeline.handlers.track_a.period_waiting_
 from apps.potential.features.potential_pipeline.handlers.track_a.sub_card_buttons import (  # noqa: E501
     create_period_sub_card_router,
 )
-from apps.potential.features.potential_pipeline.handlers.track_b.doctor_1st_entry_picker import (  # noqa: E501
-    create_doctor_1st_entry_picker_router,
-)
-from apps.potential.features.potential_pipeline.handlers.track_b.doctor_2nd_entry_picker import (  # noqa: E501
-    create_doctor_2nd_entry_picker_router,
-)
-from apps.potential.features.potential_pipeline.handlers.track_b.doctor_reschedule_flow import (  # noqa: E501
-    DOCTOR_1ST_RESCHEDULE_CONFIG,
-    DOCTOR_2ND_RESCHEDULE_CONFIG,
-    Doctor1stRescheduleSG,
-    Doctor2ndRescheduleSG,
-    create_doctor_reschedule_router,
-)
-from apps.potential.features.potential_pipeline.handlers.track_b.donor_verdict_ok import (  # noqa: E501
-    create_donor_verdict_ok_router,
-)
-from apps.potential.features.potential_pipeline.handlers.track_b.donor_verdict_rejected_flow import (  # noqa: E501
-    DonorVerdictRejectedSG,
-    create_donor_verdict_rejected_flow_router,
-)
 from apps.potential.features.potential_pipeline.handlers.track_b.producer_dialog import (  # noqa: E501
     create_producer_dialog_router,
 )
@@ -109,13 +89,6 @@ from apps.potential.features.potential_pipeline.handlers.track_b.treatment_done_
 from apps.potential.features.potential_pipeline.handlers.track_b.treatment_prolong_flow import (  # noqa: E501
     TreatmentProlongSG,
     create_treatment_prolong_flow_router,
-)
-from apps.potential.features.potential_pipeline.handlers.track_b.verdict_ok import (
-    create_verdict_ok_router,
-)
-from apps.potential.features.potential_pipeline.handlers.track_b.verdict_rejected_flow import (  # noqa: E501
-    VerdictRejectedSG,
-    create_verdict_rejected_flow_router,
 )
 from apps.potential.features.potential_pipeline.handlers.track_b.verdict_treatment_flow import (  # noqa: E501
     VerdictTreatmentSG,
@@ -200,12 +173,8 @@ _TEXT_INPUT_GROUPS: tuple[type[StatesGroup], ...] = (
     CokeExtendSG,
     CokeStopSG,
     VerdictTreatmentSG,
-    VerdictRejectedSG,
     TreatmentProlongSG,
     TreatmentCancelSG,
-    DonorVerdictRejectedSG,
-    Doctor1stRescheduleSG,
-    Doctor2ndRescheduleSG,
     ArchiveFlowSG,
     CallbackFlowSG,
     OtherFlowSG,
@@ -336,23 +305,15 @@ def register_all(  # noqa: PLR0915
     # Track B
     parent.include_router(create_analyses_menu_router())  # S32 submenu BACK
     parent.include_router(create_sub_card_buttons_track_b_router())
-    parent.include_router(create_verdict_ok_router())
-    parent.include_router(create_donor_verdict_ok_router())
-    parent.include_router(create_donor_verdict_rejected_flow_router())
     parent.include_router(create_producer_dialog_router())  # 1c brain dialog
     parent.include_router(create_treatment_done_router())
     parent.include_router(create_verdict_treatment_flow_router())
-    parent.include_router(create_verdict_rejected_flow_router())
     # S14 Task 8.3 reverted S13 sub-scope C: `[📅 Продлить]` is now always a
     # compound LLM+DatePicker flow (Rule 12). The 2-button choice screen has
     # been deleted; the prolong_flow_router catches `TrackBSub.TREATMENT_PROLONG`
     # directly via its TextInputLLMConfig.entry_filter.
     parent.include_router(create_treatment_prolong_flow_router())
     parent.include_router(create_treatment_cancel_flow_router())
-    parent.include_router(create_doctor_1st_entry_picker_router())
-    parent.include_router(create_doctor_2nd_entry_picker_router())
-    parent.include_router(create_doctor_reschedule_router(DOCTOR_1ST_RESCHEDULE_CONFIG))
-    parent.include_router(create_doctor_reschedule_router(DOCTOR_2ND_RESCHEDULE_CONFIG))
 
     # Archive
     parent.include_router(create_archive_flow_router())

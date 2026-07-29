@@ -1,8 +1,7 @@
 """Bug 5: Track-B stage sub-cards render from their OWN per-stage fold.
 
-`sub_treatment` reads
-`card.treatment`, `sub_donor_verdict` reads `card.doctor_2nd.scheduled_date`
-— NOT the diverged `card.track_b`. The waiting screens must show the real
+`sub_treatment` reads `card.treatment` — NOT the diverged `card.track_b`.
+(fix-2 change 15: the `sub_donor_verdict` half went with its screen.) The waiting screens must show the real
 date (🟡/🟠) even when `track_b` is empty, and never crash on a missing date.
 """
 
@@ -13,14 +12,10 @@ from typing import Any
 from unittest.mock import MagicMock
 
 from apps.call_bot.models.contact import Contact
-from apps.potential.features.potential_pipeline.render.sub_donor_verdict import (
-    build_sub_donor_verdict_text,
-)
 from apps.potential.features.potential_pipeline.render.sub_treatment import (
     build_sub_treatment_text,
 )
 from apps.potential.models.card_data import PotentialCardData
-from apps.potential.models.doctor_2nd_state import Doctor2ndState
 from apps.potential.models.enums import TrackBStageKind, TrackStateKind
 from apps.potential.models.track_state import (
     CokeState,
@@ -53,17 +48,6 @@ def _card(**overrides: object) -> PotentialCardData:
     }
     defaults.update(overrides)
     return PotentialCardData(**defaults)
-
-
-def test_donor_verdict_reads_scheduled_date() -> None:
-    card = _card(
-        doctor_2nd=Doctor2ndState(
-            kind=TrackBStageKind.ACTIVE,
-            scheduled_date=date(2026, 6, 20),
-        ),
-    )
-    text = build_sub_donor_verdict_text(card=card, now=_today())
-    assert "🥼🥼" in text  # date rendered, not header-only empty screen
 
 
 def test_treatment_reads_card_treatment() -> None:

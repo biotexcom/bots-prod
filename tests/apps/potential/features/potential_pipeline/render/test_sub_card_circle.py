@@ -15,9 +15,6 @@ from apps.potential.features.potential_pipeline.render.sub_coke import (
 from apps.potential.features.potential_pipeline.render.sub_dif import (
     build_sub_dif_text,
 )
-from apps.potential.features.potential_pipeline.render.sub_doctor_1st import (
-    build_sub_doctor_1st_text,
-)
 from apps.potential.features.potential_pipeline.render.sub_final_new import (
     build_sub_final_new_text,
 )
@@ -31,7 +28,6 @@ from apps.potential.features.potential_pipeline.render.sub_treatment import (
     build_sub_treatment_text,
 )
 from apps.potential.models.card_data import PotentialCardData
-from apps.potential.models.doctor_1st_state import Doctor1stState
 from apps.potential.models.enums import TrackBStageKind, TrackStateKind
 from apps.potential.models.period_enums import CokeKind, PeriodKind
 from apps.potential.models.track_state import (
@@ -65,31 +61,6 @@ def _card(**overrides: object) -> PotentialCardData:
 
 
 class TestSubCardCircle:
-    @pytest.mark.parametrize(
-        ("appointment", "today", "expected_circle"),
-        [
-            (date(2026, 6, 1), date(2026, 5, 22), "🟡"),
-            (date(2026, 5, 20), date(2026, 5, 22), "🟠"),
-        ],
-        ids=["future_yellow", "overdue_orange"],
-    )
-    def test_doctor_1st_has_circle(
-        self,
-        appointment: date,
-        today: date,
-        expected_circle: str,
-    ) -> None:
-        text = build_sub_doctor_1st_text(
-            card=_card(
-                doctor_1st=Doctor1stState(
-                    kind=TrackBStageKind.ACTIVE,
-                    scheduled_date=appointment,
-                ),
-            ),
-            now=today,
-        )
-        assert expected_circle in text
-
     @pytest.mark.parametrize(
         ("end_date", "today", "expected_circle"),
         [

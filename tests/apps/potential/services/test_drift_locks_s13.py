@@ -47,7 +47,6 @@ def test_no_legacy_payload_keys_in_services(path: str) -> None:
 _HANDLER_FILES = [
     "apps/potential/features/potential_pipeline/handlers/track_a/period_cancel_flow.py",
     "apps/potential/features/potential_pipeline/handlers/track_a/coke_stop_flow.py",
-    "apps/potential/features/potential_pipeline/handlers/track_b/verdict_rejected_flow.py",
     "apps/potential/features/potential_pipeline/handlers/track_b/treatment_cancel_flow.py",
     "apps/potential/features/potential_pipeline/handlers/track_b/verdict_treatment_flow.py",
     "apps/potential/features/potential_pipeline/handlers/track_b/treatment_prolong_flow.py",

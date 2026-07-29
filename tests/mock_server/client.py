@@ -80,12 +80,6 @@ async def _drain_potential_renders() -> None:
     from apps.potential.features.potential_pipeline.render.sub_dif import (
         drain_pending_sub_dif_renders,
     )
-    from apps.potential.features.potential_pipeline.render.sub_doctor_1st import (
-        drain_pending_sub_doctor_1st_renders,
-    )
-    from apps.potential.features.potential_pipeline.render.sub_donor_verdict import (
-        drain_pending_sub_donor_verdict_renders,
-    )
     from apps.potential.features.potential_pipeline.render.sub_final_new import (
         drain_pending_sub_final_new_renders,
     )
@@ -114,8 +108,6 @@ async def _drain_potential_renders() -> None:
     await drain_pending_sub_track_b_menu_renders()
     await drain_pending_sub_coke_renders()
     await drain_pending_sub_treatment_renders()
-    await drain_pending_sub_doctor_1st_renders()
-    await drain_pending_sub_donor_verdict_renders()
     await drain_pending_sub_other_renders()
     await drain_pending_sub_dif_renders()
     await drain_pending_sub_final_new_renders()

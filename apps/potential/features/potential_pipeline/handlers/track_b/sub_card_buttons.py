@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import structlog
 from aiogram import Bot, F, Router
-from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
@@ -15,9 +14,6 @@ from dishka.integrations.aiogram import inject
 from apps.potential.features.potential_pipeline.callbacks import (
     TrackBSub,
     TrackBSubAction,
-)
-from apps.potential.features.potential_pipeline.handlers.track_b.donor_verdict_ok import (  # noqa: E501
-    enter_donor_verdict_picker,
 )
 from apps.potential.features.potential_pipeline.render.sub_track_b_menu import (
     fire_and_forget_sub_track_b_menu_render,
@@ -116,40 +112,6 @@ def create_sub_card_buttons_track_b_router() -> Router:
             bot,
             session,
             log_event="track_b_donor_back_to_submenu",
-        )
-
-    @parent.callback_query(
-        TrackBSub.filter(F.action == TrackBSubAction.DONOR_OK),
-    )
-    @inject
-    async def donor_ok_entry(
-        cb: CallbackQuery,
-        callback_data: TrackBSub,
-        state: FSMContext,
-        card_fetcher: FromDishka[CardFetcher],
-    ) -> None:
-        assert cb.from_user is not None
-        assert cb.message is not None
-        telegram_id = cb.from_user.id
-        contact_id = callback_data.contact_id
-        card = await card_fetcher.fetch_card(
-            contact_id=contact_id,
-            telegram_id=telegram_id,
-        )
-        prev = card.doctor_2nd.scheduled_event_id
-        if prev is None:
-            logger.warning(
-                "donor_ok_entry_no_analysis_result",
-                telegram_id=telegram_id,
-                contact_id=contact_id,
-            )
-            return
-        await enter_donor_verdict_picker(
-            cb,
-            state,
-            contact_id=contact_id,
-            previous_event_id=prev,
-            card=card,
         )
 
     return parent

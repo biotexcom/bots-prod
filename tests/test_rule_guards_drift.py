@@ -154,7 +154,6 @@ _UNPAIRED_EVENT_ALLOWLIST: frozenset[str] = frozenset(
         "trainee_started",
         "treatment_completed",
         "treatment_done_picker_started",
-        "verdict_ok_picker_started",
         "verdict_plan_step_started",
     }
 )

@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: c1acb0fa5 · symbols 677 · documented 400 · undocumented 277 -->
+<!-- generated: b0e21aba0 · symbols 677 · documented 400 · undocumented 277 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -102,7 +102,7 @@
 `create_forum_topic(chat_id, name, icon_color, icon_custom_emoji_id) -> ForumTopic` · `libs/topics/topic_service.py:57`
 `create_preconfirm_router(config) -> Router` · `libs/flows/preconfirm.py:156`
 `create_scheduler() -> AsyncIOScheduler` · `libs/scheduler/scheduler.py:39`
-`create_text_input_llm_router(config) -> Router` — Build the Router for one TextInputWithLLMFlow instance. · `libs/flows/text_input_llm.py:139`
+`create_text_input_llm_router(config) -> Router` — Build the Router for one TextInputWithLLMFlow instance. · `libs/flows/text_input_llm.py:153`
 
 ## delete
 `delete(key) -> None` · `libs/llm/engine/redis_session_store.py:81`
@@ -429,7 +429,7 @@
 ## state
 `state(name) -> State` · `libs/flows/date_picker.py:82`
 `state(name) -> State` · `libs/flows/preconfirm.py:102`
-`state(name) -> State` · `libs/flows/text_input_llm.py:117`
+`state(name) -> State` · `libs/flows/text_input_llm.py:131`
 
 ## stop
 `stop() -> None` — Drain up to DRAIN_TIMEOUT_S, then cancel workers + leftover futures. · `libs/telegram/group_sender.py:394`
@@ -626,7 +626,7 @@
 `FileRef` — A vision handle for one captured file (NOT the DB row — that is · `libs/vision/reader.py:22`
 `FileSource` — Which surface an inbound file arrived through. Stored as text in · `libs/models/enums.py:68`
 `FlowPrompts` — Bilingual prompt strings for text-input + date-picker flows. · `libs/templates/flows.py:21`
-`FlowStepAction` · `libs/flows/text_input_llm.py:50`
+`FlowStepAction` · `libs/flows/text_input_llm.py:60`
 `GeminiConfig` — Review-tuned generation knobs. 3.1 Pro defaults to thinking 'low'; · `libs/llm/gemini/config.py:34`
 `GroupApi` — The bot-shaped transport subset TopicService drives. Satisfied by BOTH · `libs/topics/topic_service.py:50`
 `InfraErrorCause` — WHY a vision read infra-failed (1d §D-4.14). None on the facts = · `libs/vision/errors.py:21`
@@ -675,7 +675,7 @@
 `ReportFileBuilder` · `libs/reporting/builder.py:17`
 `ReportTemplates` · `libs/templates/report.py:12`
 `RouteRule` — WHICH precedence rule fired — logged so any read is reconstructable. · `libs/vision/route.py:56`
-`SaveContext` — Data passed to preconfirm SAVE handler (archive/return flows). · `libs/flows/text_input_llm.py:60`
+`SaveContext` — Data passed to preconfirm SAVE handler (archive/return flows). · `libs/flows/text_input_llm.py:70`
 `ScheduledJob` · `libs/scheduler/scheduler.py:24`
 `SelfReportCheck` — The brain's own `[[SELF: …]]` facts vs what its reply actually did. · `libs/llm/hooks/claim_guard.py:83`
 `SessionRoute` — How a `run_once` turn is placed — beyond the bare `chat_id` (ф5а). · `libs/llm/engine/claude_runner.py:124`
@@ -686,7 +686,7 @@
 `Suggestion` · `libs/flows/preconfirm.py:53`
 `Surface` — Which BRAIN is running. The MCP gate's second axis (design §5) and the · `libs/models/enums.py:36`
 `SurfaceConfig` · `libs/llm/engine/normalizer_surface.py:36`
-`TextInputLLMConfig` — Phase S12 — slimmed-down config (no confirm/manual/manual_confirm). · `libs/flows/text_input_llm.py:99`
+`TextInputLLMConfig` — Phase S12 — slimmed-down config (no confirm/manual/manual_confirm). · `libs/flows/text_input_llm.py:109`
 `TextStep` — One validated text-input step. · `libs/flows/text_step.py:44`
 `ThreadSpeech` — Strings the thread MESSAGE itself renders (the buttons live per-app). · `libs/templates/thread_speech.py:14`
 `ToolClaim` — One 'said it did X' claim and the tool calls that prove X happened. · `libs/llm/hooks/claim_guard.py:62`

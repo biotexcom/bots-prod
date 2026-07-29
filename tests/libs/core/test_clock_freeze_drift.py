@@ -39,8 +39,6 @@ _LEGACY_UNFROZEN = frozenset(
         # ф6 T13: producer_dialog.py dropped business_today() for calendar_strip(),
         # so it is no longer a clock-user — its test left this ratchet.
         "tests/apps/potential/features/potential_pipeline/render/test_flow_screen.py",
-        "tests/apps/potential/features/potential_pipeline/render/test_sub_doctor_1st.py",
-        "tests/apps/potential/features/potential_pipeline/render/test_sub_donor_verdict.py",
         "tests/apps/potential/services/test_filter_counts_service.py",
         "tests/apps/potential/services/test_list_service.py",
         "tests/apps/potential/services/test_other_service.py",

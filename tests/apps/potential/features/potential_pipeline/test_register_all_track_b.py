@@ -17,11 +17,9 @@ def test_register_all_includes_all_track_b_routers() -> None:
     expected_track_b = {
         "potential_pipeline_analyses_menu",
         "track_b_sub_card_buttons",
-        "verdict_ok",
         "producer_dialog",
         "treatment_done",
         "verdict_treatment_flow",
-        "verdict_rejected_flow",
         "treatment_prolong_flow",
         "treatment_cancel_flow",
     }
