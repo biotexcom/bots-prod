@@ -392,9 +392,17 @@ else → the thread.** Correspondence keeps [Прочитано] untouched.
    means waited for): the MCP tool, its result message and the producer-brain rule
    line all go. `DOCTOR_QUESTION_CANCELLED` stays in the enum and in the fold's READ
    branch — old rows must keep folding (`database.md` §19) — but nothing writes it.
-   Consequence stated to the owner 2026-07-29 and accepted: one open question per
-   performer + no withdrawal means a doctor who never answers parks that performer for
-   that girl; the 12-hour quiet-topic sweep does not close a question.
+   No parking risk: an open question HOLDS the quiet-topic sweep
+   (`apps/doctor/repositories/case_repo.py:235`), correspondence into the same case is
+   never blocked, and a second admission question now appends (item 8) instead of
+   being refused.
+8. **A second admission question APPENDS to the open one** (owner 2026-07-29) — the
+   «already asked» refusal for the SAME performer dies. One performer still owns ONE
+   blue line; her follow-up («и ещё выкидыш был в прошлом году — это меняет дело?»)
+   becomes another line inside that line's accordion, and the doctor's single ruling
+   closes all of them together. Rationale: the refusal made the manager re-ask through
+   correspondence, where the answer would land in the thread — exactly the split this
+   change removes.
 6. **`rejected` gets its bold opener.** Both CLOSED_NEGATIVE branches bypass
    `verdict_opener` today, so `VerdictLabel.REJECTED` exists in the enum and reaches
    no screen, and the raw body opens with a duplicate 🔴 the label makes redundant.
