@@ -17,6 +17,9 @@ if command -v psql >/dev/null 2>&1; then
   # shown (design §4.8). Numbers only, from one extra query.
   PENDING=$(psql -d selfheal -tA 2>/dev/null \
     -c "SELECT value FROM state WHERE key='report_pending_run'")
+  # state.value is free TEXT with no schema shape guarantee; splicing it back
+  # into psql -c would execute whatever it holds. Numeric or nothing.
+  [[ "$PENDING" =~ ^[0-9]+$ ]] || PENDING=""
   if [ -n "$PENDING" ]; then
     NUMS=$(psql -d selfheal -tA -F'|' 2>/dev/null -c "SELECT
       (SELECT count(*) FROM repairs WHERE run_id=${PENDING} AND status='fixed'),
