@@ -75,8 +75,23 @@ with the pipeline in the right order, unprompted:
   artifact → the write gate blocks; the allowed set is the declared artifact path (exact file
   or directory prefix) + `tests/**` + `others/**`, nothing wider — a bigger fix belongs in a
   NEW repair row with its own declared path.
+**Dispatch discipline — a hung probe must not become a hung session.**
+- **Feed it SKILL.md + the relevant PART.** Scenarios A–F are not all answerable from SKILL.md
+  alone: E lives in `skills.md`, F in `gates.md`. Passing SKILL.md by itself produces STUMBLEs
+  that are the BRIEF's fault, not the text's — and you will "fix" prose that was never broken
+  (live 2026-07-29).
+- **Budget 10 minutes per dispatch.** Past that the agent is hung, not thinking: check whether
+  its transcript is still growing, and if it is not, `TaskStop` it and re-dispatch with a
+  NARROWER brief (fewer files, terse output, a word cap). Live 2026-07-29: an agent read 96 KB,
+  wrote nothing for 25 minutes, and the OWNER noticed the stall before the session did — the
+  narrower re-dispatch answered in 96 seconds (selfheal repair 214).
+- **Two hung dispatches in a row = a finding, not a reason to skip.** Journal it
+  (`--trigger gate-friction --artifact .claude/skills/harden-skill/self-check.md`) and say so in
+  the commit message. Never record §5 as green without a probe that actually answered.
+
 Pass = all correct on first try; any stumble → fix the WORDING, re-probe, only then commit.
-Record the verdict (scenarios run · outcome · probe agent tier) in the closing commit message.
+Record the verdict in the closing commit message: scenarios run · outcome · probe agent tier ·
+how many ROUNDS it took (a two-round §5 is normal; hiding the rounds is not).
 
 ## 6. Close
 1. ALL sections green → write the stamp: `date -u > others/harden/selfcheck-pass` — the
