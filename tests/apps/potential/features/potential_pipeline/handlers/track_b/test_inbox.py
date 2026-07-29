@@ -221,7 +221,8 @@ def test_badge_sites_render_counts() -> None:
     )
 
     assert _with_unseen_badge("Girl", 0) == "Girl"
-    assert _with_unseen_badge("Girl", 1) == "Girl 💬"
+    # fix-2 ledger 8: ALWAYS numbered — the bare-💬 case for one is retired.
+    assert _with_unseen_badge("Girl", 1) == "Girl 💬1"
     assert _with_unseen_badge("Girl", 3) == "Girl 💬3"  # 2 lab + 1 doctor
 
 

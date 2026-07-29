@@ -111,7 +111,8 @@ def build_sub_track_b_menu_keyboard(
     analyses_label = TrackBMenuTemplates.btn_analyses()
     if card.unseen_lab_msgs > 0:
         # 1d §D-4.8: unread lab messages ride the analyses stage button too.
-        analyses_label = f"{analyses_label} 💬"
+        # fix-2 ledger 8: WITH the number, like every other badge site.
+        analyses_label = f"{analyses_label} 💬{card.unseen_lab_msgs}"
     analyses_btn = styled_button(
         analyses_label,
         AnalysesMenuSub(action=AnalysesMenuAction.ANALYSES).pack(),

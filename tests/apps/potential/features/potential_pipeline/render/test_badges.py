@@ -87,7 +87,9 @@ def test_list_row_suffix_counts() -> None:
         today=_TODAY,
     )
     assert "💬2" in text
-    assert "Лола 💬" in text  # bare 💬 when exactly one
+    # fix-2 ledger 8: ALWAYS with the number — the bare-💬 special case for
+    # exactly one unread is gone, so every site counts the same way.
+    assert "Лола 💬1" in text
 
 
 def test_list_row_no_suffix_when_clean() -> None:
@@ -105,9 +107,36 @@ def test_track_b_button_badge_on_card() -> None:
 
 
 def test_submenu_analyses_button_badge() -> None:
+    """fix-2 ledger 8: the analyses button was the one numberless 💬."""
     kb = build_sub_track_b_menu_keyboard(_card(unseen=1))
     labels = [b.text for row in kb.inline_keyboard for b in row]
-    assert any("🧪" in t and "💬" in t for t in labels)
+    assert any("🧪" in t and "💬1" in t for t in labels)
+    kb3 = build_sub_track_b_menu_keyboard(_card(unseen=3))
+    labels3 = [b.text for row in kb3.inline_keyboard for b in row]
+    assert any("🧪" in t and "💬3" in t for t in labels3)
+
+
+def test_every_badge_site_counts_the_same_way() -> None:
+    """One rule, four sites (§4.9): 💬N always, zero → no icon at all."""
+    text = build_list_text(_page((_row(unseen=1),)), today=_TODAY)
+    card_labels = [
+        b.text for row in build_main_card_keyboard(_card(unseen=1)).inline_keyboard
+        for b in row
+    ]
+    sub_labels = [
+        b.text
+        for row in build_sub_track_b_menu_keyboard(_card(unseen=1)).inline_keyboard
+        for b in row
+    ]
+    assert "💬1" in text
+    assert any("💬1" in t for t in card_labels)
+    assert any("💬1" in t for t in sub_labels)
+    assert "💬" not in build_list_text(_page((_row(unseen=0),)), today=_TODAY)
+    assert not any(
+        "💬" in b.text
+        for row in build_sub_track_b_menu_keyboard(_card(unseen=0)).inline_keyboard
+        for b in row
+    )
 
 
 def test_dialog_entry_hint_when_unseen() -> None:
