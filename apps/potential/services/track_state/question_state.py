@@ -108,6 +108,10 @@ class QuestionState:
     # the whole round, so an answered state carries none.
     pending_ru: tuple[str, ...] = ()
     pending_uz: tuple[str, ...] = ()
+    # When the ROUND started — the first question's day, not the latest one's.
+    # The wait is counted from it: a follow-up must not reset the clock, or a
+    # doctor a week late reads as asked yesterday.
+    round_start: date | None = None
     by_performer: Mapping[QuestionPerformer, QuestionState] = field(
         default_factory=dict, repr=False, compare=False
     )
@@ -269,6 +273,7 @@ def _fold_one(
         host_active=history is QuestionHistory.DURING_OPEN_ACTION and still_open,
         pending_ru=tuple(str(e.payload.get("text_ru") or "") for e in pending),
         pending_uz=tuple(str(e.payload.get("text_uz") or "") for e in pending),
+        round_start=_business_date(pending[0]) if pending else asof,
     )
 
     answering = [

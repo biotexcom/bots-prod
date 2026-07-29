@@ -128,6 +128,9 @@ def test_a_second_question_appends_into_the_same_accordion() -> None:
         "У неё одна почка, можно в программу?\n"
         "И ещё выкидыш был в прошлом году — это меняет дело?"
     )
+    # The wait started when she FIRST asked — a follow-up must not reset the
+    # clock, or a doctor who is a week late looks like he was asked yesterday.
+    assert lines[0].text == "🔵 🥼 7 авг. ждём заключение 2 дн."
 
 
 def test_a_yes_closes_the_line_green_with_the_standard_label() -> None:

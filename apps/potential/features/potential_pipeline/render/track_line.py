@@ -68,8 +68,9 @@ def build_admission_question_line(
 
     if question.history is not QuestionHistory.AFTER_CLOSE:
         return None
-    if question.kind is QuestionStateKind.OPEN and question.ask_date is not None:
-        line = build_doctor_wait_line(question.ask_date, icon, today)
+    started = question.round_start or question.ask_date
+    if question.kind is QuestionStateKind.OPEN and started is not None:
+        line = build_doctor_wait_line(started, icon, today)
         return TrackLine(
             sort_date=line.sort_date,
             text=line.text,
