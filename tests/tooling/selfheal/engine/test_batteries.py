@@ -15,6 +15,7 @@ from tooling.selfheal.engine.batteries import (
     run_battery,
     sweep_all_batteries,
 )
+from tooling.selfheal.store import RepairSeed
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 
@@ -276,7 +277,7 @@ async def test_sweep_opens_a_finding_for_a_red_battery(tmp_path: Path) -> None:
     (seed,) = store.seeds
     assert seed.status.value == "open"
     assert seed.artifact_path == ".claude/hooks/x.sh"
-    assert seed.action and seed.probe.startswith("cmd: ")
+    assert seed.action and seed.probe and seed.probe.startswith("cmd: ")
 
 
 async def test_sweep_is_silent_when_everything_is_green(tmp_path: Path) -> None:
@@ -294,8 +295,8 @@ class _NullStore:
     """Captures the seeds the sweep would write, without a database."""
 
     def __init__(self) -> None:
-        self.seeds: list[object] = []
+        self.seeds: list[RepairSeed] = []
 
-    async def insert_repair_seed(self, seed: object) -> int:
+    async def insert_repair_seed(self, seed: RepairSeed) -> int:
         self.seeds.append(seed)
         return len(self.seeds)

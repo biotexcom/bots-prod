@@ -22,7 +22,7 @@ async def test_fresh_migrate_creates_six_tables(
     selfheal_pool: asyncpg.Pool,
 ) -> None:
     applied = await run_selfheal_migrations(selfheal_pool)
-    assert applied == 3
+    assert applied == 4
     for table in _TABLES:
         exists = await selfheal_pool.fetchval(
             "SELECT EXISTS(SELECT 1 FROM information_schema.tables "
@@ -33,7 +33,7 @@ async def test_fresh_migrate_creates_six_tables(
 
 
 async def test_migrate_is_idempotent(selfheal_pool: asyncpg.Pool) -> None:
-    assert await run_selfheal_migrations(selfheal_pool) == 3
+    assert await run_selfheal_migrations(selfheal_pool) == 4
     assert await run_selfheal_migrations(selfheal_pool) == 0
 
 
@@ -106,6 +106,35 @@ async def test_closed_row_with_an_unknown_label_is_refused(
         await selfheal_pool.execute(
             "INSERT INTO repairs (found_by, status, close_label, close_reason) "
             "VALUES ('checker', 'closed', 'because-i-said-so', 'why')"
+        )
+
+
+async def test_open_row_with_a_null_probe_is_refused(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    """NULL passes a bare CHECK (three-valued logic) — 004 refuses it."""
+    await run_selfheal_migrations(selfheal_pool)
+    art_id = await selfheal_pool.fetchval(
+        "INSERT INTO artifacts (path, world, kind) "
+        "VALUES ('probe-hole.md', 'dev', 'rule') RETURNING id"
+    )
+    with pytest.raises(asyncpg.CheckViolationError):
+        await selfheal_pool.execute(
+            "INSERT INTO repairs (found_by, status, red_evidence, action, "
+            "artifact_id, probe) VALUES ('checker', 'open', 'e', 'fix it', $1, NULL)",
+            art_id,
+        )
+
+
+async def test_closed_row_with_a_null_label_is_refused(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    """A reasoned close still needs its label — NULL must not slip through."""
+    await run_selfheal_migrations(selfheal_pool)
+    with pytest.raises(asyncpg.CheckViolationError):
+        await selfheal_pool.execute(
+            "INSERT INTO repairs (found_by, status, close_reason) "
+            "VALUES ('checker', 'closed', 'a reason without a label')"
         )
 
 

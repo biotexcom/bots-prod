@@ -32,8 +32,9 @@ The machine has no UI; its surfaces are a CLI, a systemd timer, and DB rows.
 
 ## The database — six tables
 Database `selfheal` (separate from the bot's). Schema: `tooling/selfheal/db/migrations/` —
-`001_init.sql`, then `002_f5a_expand.sql` (lifecycle columns + the `closed` status) and
-`003_f5a_contract.sql` (the three CHECK laws below).
+`001_init.sql`, then `002_f5a_expand.sql` (lifecycle columns + the `closed` status),
+`003_f5a_contract.sql` (the three CHECK laws below) and `004_f5a_null_holes.sql` (re-binds
+the open/closed laws with explicit NOT NULL arms — a bare CHECK passes on NULL).
 Time is **UTC end-to-end** (D25); only the systemd trigger is 03:00 Europe/Kyiv.
 
 ### `artifacts` — the estate passport, one row per artifact
@@ -72,7 +73,8 @@ prescription) · `commit_sha`/`edits` · `attempts` · `verifier_model`/`verdict
 (`idx_repairs_seed_key`) — that is what makes every seeding, migration and detection
 rerunnable without duplicates.
 
-Three CHECK laws bind EVERY writer, `psql` sessions included (`003_f5a_contract.sql`):
+Three CHECK laws bind EVERY writer, `psql` sessions included (`003_f5a_contract.sql`,
+NULL arms re-bound in `004_f5a_null_holes.sql`):
 
 | Constraint | Law |
 |---|---|
@@ -95,8 +97,9 @@ Live names: `stage_output_tokens`, `stage_fresh_input_tokens`, `stage_wall_secon
 the knowledge-hole signal) · `checkup_unused` (the `/checkup` work).
 
 ### `state` — the machine's switches
-`key` → `value` (+ `reason`, `changed_by`, `changed_at`). The one that matters is
-`doors`.
+`key` → `value` (+ `reason`, `changed_by`, `changed_at`). Live keys: `doors` (the master
+breaker), the eight per-kind `door_*` rows (below), `trial_runs_left` (D27.2) and
+`report_pending_run` (the chat-report flag).
 
 ## Doors and the circuit breaker
 Two levels. `state.doors` is the master BREAKER: while it is `closed` the machine only
@@ -351,7 +354,7 @@ uv run python -m tooling.selfheal.engine.conductor --run-type manual --skip-work
   `journal_meta.py` (the pure friction counter) · `migrate_observations.py` ·
   `seed_estate.py` · `seed_repairs.py` · `backfill_metrics.py`
 - Schema: `tooling/selfheal/db/migrations/` — `001_init.sql` · `002_f5a_expand.sql` ·
-  `003_f5a_contract.sql`
+  `003_f5a_contract.sql` · `004_f5a_null_holes.sql`
 - Batteries: `tooling/selfheal/batteries/` — `manifest.json` + seven `battery-*.sh`
 - Trigger: `tooling/selfheal/systemd/selfheal-saturday.{timer,service}`
 - Guards: `tests/test_selfheal_guards.py` · `tests/tooling/selfheal/`

@@ -187,6 +187,16 @@ WHERE id = $1
 RETURNING id
 """
 
+#: Shared by `set_state` and `finish_run` — the latter raises the report flag
+#: inside the run-closing transaction, so the two must speak the same SQL.
+_UPSERT_STATE = """\
+INSERT INTO state (key, value, reason, changed_by)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value,
+reason = EXCLUDED.reason, changed_by = EXCLUDED.changed_by,
+changed_at = now()
+"""
+
 
 class SelfhealStore:
     """Writes to the selfheal DB; the only module that INSERTs into it."""
@@ -316,11 +326,7 @@ class SelfhealStore:
     ) -> None:
         """Upsert one machine-state row (doors, breaker counters, …)."""
         await self._pool.execute(
-            "INSERT INTO state (key, value, reason, changed_by) "
-            "VALUES ($1, $2, $3, $4) "
-            "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, "
-            "reason = EXCLUDED.reason, changed_by = EXCLUDED.changed_by, "
-            "changed_at = now()",
+            _UPSERT_STATE,
             sanitize_for_db(key),
             sanitize_for_db(value),
             sanitize_for_db(reason),
@@ -346,30 +352,36 @@ class SelfhealStore:
     async def finish_run(self, run_id: int, result: RunResult) -> None:
         """Close a run with its honest remainder (D22: planned/done/skipped).
 
-        Raising the report flag is part of CLOSING the run, in the same call:
-        a run cannot finish and then forget to ask for its report.
+        Raising the report flag is part of CLOSING the run — same call, ONE
+        transaction (the mark_report_shown twin, design G4): a crash between
+        the two writes would otherwise leave a pending report pointing at a
+        run that never finished.
         """
-        if result.report_pending:
-            await self.set_state(
-                REPORT_PENDING_KEY,
-                str(run_id),
-                reason="the run attempted work; its report has not been shown",
-                changed_by=f"run-{run_id}",
+        async with self._pool.acquire() as conn, conn.transaction():
+            if result.report_pending:
+                await conn.execute(
+                    _UPSERT_STATE,
+                    sanitize_for_db(REPORT_PENDING_KEY),
+                    sanitize_for_db(str(run_id)),
+                    sanitize_for_db(
+                        "the run attempted work; its report has not been shown"
+                    ),
+                    sanitize_for_db(f"run-{run_id}"),
+                )
+            await conn.execute(
+                "UPDATE runs SET finished_at = now(), status = $2, planned = $3, "
+                "done = $4, skipped = $5, limit_hit = $6, tokens = $7, "
+                "cost_usd = $8, meta = meta || $9 WHERE id = $1",
+                run_id,
+                sanitize_for_db(result.status),
+                result.planned,
+                result.done,
+                result.skipped,
+                _clean(result.limit_hit),
+                result.tokens,
+                result.cost_usd,
+                _clean_meta(result.meta),
             )
-        await self._pool.execute(
-            "UPDATE runs SET finished_at = now(), status = $2, planned = $3, "
-            "done = $4, skipped = $5, limit_hit = $6, tokens = $7, "
-            "cost_usd = $8, meta = meta || $9 WHERE id = $1",
-            run_id,
-            sanitize_for_db(result.status),
-            result.planned,
-            result.done,
-            result.skipped,
-            _clean(result.limit_hit),
-            result.tokens,
-            result.cost_usd,
-            _clean_meta(result.meta),
-        )
 
     async def record_attempt_result(
         self, repair_id: int, result: AttemptResult

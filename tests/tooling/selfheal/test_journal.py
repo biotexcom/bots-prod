@@ -137,7 +137,9 @@ def test_merge_friction_hit_counts_one_hit_per_calendar_day() -> None:
     assert (first.counted, first.hits) == (True, 1)
     assert (second.counted, second.hits) == (False, 1)
     # both phrasings are KEPT: a conflated row must stay splittable (§2.2)
-    assert len(second.meta["evidence_log"]) == 2
+    evidence_log = second.meta["evidence_log"]
+    assert isinstance(evidence_log, list)
+    assert len(evidence_log) == 2
 
 
 def test_merge_friction_hit_counts_distinct_days() -> None:
