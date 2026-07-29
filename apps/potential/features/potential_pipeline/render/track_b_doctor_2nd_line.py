@@ -102,12 +102,14 @@ def build_doctor_2nd_lines(
         if d is None:
             return []
         fmt = format_day_month_short(d, today=today)
+        # Change 16 item 6 — the doctor-1 twin's read, same contract.
+        opener = verdict_opener(state, plan, "doctor_2nd")
         return [
             TrackLine(
                 sort_date=d,
                 text=f"🔴 {ActionIcon.DOCTOR_2ND.value} {fmt}",
-                full_ru=state.donor_full_ru,
-                full_uz=state.donor_full_uz,
+                full_ru=compose_accordion_body(state.donor_full_ru, "", opener),
+                full_uz=compose_accordion_body(state.donor_full_uz, "", opener),
             )
         ]
 

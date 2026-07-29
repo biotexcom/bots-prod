@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: ee0e61b2c · symbols 1011 · documented 251 · undocumented 760 -->
+<!-- generated: b156909b5 · symbols 1011 · documented 251 · undocumented 760 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -258,8 +258,8 @@
 `compute_conversation_state(events) -> ConversationState` — Fold every performer's CURRENT conversation round out of the events. · `apps/potential/services/track_state/conversation_state.py:176`
 `compute_counts(telegram_id) -> dict[FilterCategory, int]` · `apps/potential/services/filter_counts_service.py:56`
 `compute_counts(telegram_id) -> dict[FilterCategory, int]` · `apps/potential/services/protocols.py:58`
-`compute_doctor_1st(events, now) -> Doctor1stState` · `apps/potential/services/track_state/compute_doctor_1st.py:154`
-`compute_doctor_2nd(events, now) -> Doctor2ndState` · `apps/potential/services/track_state/compute_doctor_2nd.py:121`
+`compute_doctor_1st(events, now) -> Doctor1stState` · `apps/potential/services/track_state/compute_doctor_1st.py:155`
+`compute_doctor_2nd(events, now) -> Doctor2ndState` · `apps/potential/services/track_state/compute_doctor_2nd.py:120`
 `compute_effective_program(contact, events) -> str | None` · `apps/potential/features/potential_pipeline/render/program_line.py:27`
 `compute_effective_program(program_type, events) -> str | None` · `apps/potential/services/track_state/effective_program.py:44`
 `compute_filtered_sort_key(row, filter_, today) -> tuple[int, int, float, int]` — Filter-aware sort key: (sub_group, days_to_event, -pipeline_ts, -id). · `apps/potential/services/track_state/sort_key.py:145`

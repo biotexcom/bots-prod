@@ -243,7 +243,9 @@ def test_render_smoke_bare_green_and_red_lines() -> None:
     bad = compute_doctor_1st([_dispatched(), _verdict(2, "rejected")], now=_NOW)
     red = build_doctor_1st_lines(bad, TreatmentState(), _NOW)
     assert red[0].text.startswith("🔴 🥼")
-    assert red[0].full_ru == ""
+    # Change 16 item 6: a reasonless reject is its label alone, never an empty
+    # accordion — every outcome names itself now, the rejection included.
+    assert red[0].full_ru == "**Не подходит**"
 
 
 def test_cure_first_line_never_hides_under_active_treatment() -> None:

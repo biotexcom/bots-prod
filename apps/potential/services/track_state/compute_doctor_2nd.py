@@ -97,8 +97,9 @@ def _apply_doctor_verdict(
         return None
     logger.debug("doctor_2nd_verdict", event_id=ev.id, contact_id=ev.contact_id)
     # ф6 §4.2/Clarify-13: a conveyor donor reject carries the motivation into
-    # donor_full_ru as `🔴 {motivation}` for the CLOSED_NEGATIVE expandable
-    # (render pass-through; legacy ANALYSIS_DONOR_RESULT rejects stay unchanged).
+    # donor_full_ru for the CLOSED_NEGATIVE expandable. Change 16 (2026-07-29):
+    # the `🔴 ` prefix is GONE — the render opens that accordion with the bold
+    # «Не подходит» label, and the line already carries the red circle.
     motivation = str(p.get("motivation", ""))
     return Doctor2ndState(
         kind=(
@@ -108,9 +109,7 @@ def _apply_doctor_verdict(
         ),
         closed_at=ev.created_at.astimezone(TASHKENT).date(),
         verdict=kind_val,
-        donor_full_ru=(
-            f"🔴 {motivation}" if kind_val == "rejected" and motivation else ""
-        ),
+        donor_full_ru=motivation if kind_val == "rejected" else "",
         closed_event_id=ev.id,
         # fix-4 F2-59 §2/§3 — the doctor-1 twin's read, same contract.
         composed_ru=str(p.get("composed_ru", "")),

@@ -167,7 +167,11 @@ def test_doctor_rejected_card_renders_track_b_line_with_expandable() -> None:
     text = build_main_card_text(card)
     assert "🔴 🥼" in text
     assert "Не подходит по анализам" not in text
-    assert "<blockquote expandable>Поликистоз яичников и ИМТ 36.</blockquote>" in text
+    # Change 16 item 6: the accordion opens with the bold outcome label.
+    assert (
+        "<blockquote expandable><b>Не подходит</b>\n\n"
+        "Поликистоз яичников и ИМТ 36.</blockquote>" in text
+    )
 
 
 def test_max_length_main_card_under_4096() -> None:
@@ -246,7 +250,9 @@ def test_rejected_card_no_banner_track_b_carries_the_reason() -> None:
         mode=CardMode.REJECTED,
     )
     text = build_main_card_text(card)
-    assert "Не подходит" not in text
+    # The S14 BANNER is what must stay gone. Change 16 gave the accordion its own
+    # bold «Не подходит» opener, so the bare phrase is no longer a banner tell.
+    assert "Не подходит по анализам" not in text
     assert "🔴 🥼" in text
 
 

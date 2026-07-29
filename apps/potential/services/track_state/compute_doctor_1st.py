@@ -130,9 +130,10 @@ def _apply_doctor_verdict(
         return None
     logger.debug("doctor_1st_verdict", event_id=ev.id, contact_id=ev.contact_id)
     # ф6 §4.2/Clarify-13: a conveyor reject carries the doctor's motivation into
-    # full_ru as `🔴 {motivation}` so the card's CLOSED_NEGATIVE expandable shows
-    # the reason (render is a pass-through; legacy ANALYSIS_RESULT rejects, whose
-    # full_ru has no 🔴, stay byte-identical). full_uz stays empty (doctor wrote RU).
+    # full_ru so the card's CLOSED_NEGATIVE expandable shows the reason.
+    # Change 16 (2026-07-29): the `🔴 ` prefix is GONE — the render now opens that
+    # accordion with the bold «Не подходит» label like every other outcome, and the
+    # line itself already carries the red circle. full_uz stays empty (doctor wrote RU).
     motivation = str(p.get("motivation", ""))
     return Doctor1stState(
         kind=(
@@ -142,7 +143,7 @@ def _apply_doctor_verdict(
         ),
         closed_at=ev.created_at.astimezone(TASHKENT).date(),
         verdict=kind_val,
-        full_ru=f"🔴 {motivation}" if kind_val == "rejected" and motivation else "",
+        full_ru=motivation if kind_val == "rejected" else "",
         closed_event_id=ev.id,
         # fix-4 F2-59 §2/§3: the brain's live summary rides the event; a legacy
         # verdict has none and renders exactly as it does today.

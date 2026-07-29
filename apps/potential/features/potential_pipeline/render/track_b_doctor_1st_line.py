@@ -119,12 +119,16 @@ def build_doctor_1st_lines(
         if d is None:
             return []
         fmt = format_day_month_short(d, today=today)
+        # Change 16 item 6: the rejection opens with its BOLD label like every
+        # other outcome — this branch used to bypass `verdict_opener` entirely,
+        # so «Не подходит» lived in the enum and reached no screen.
+        opener = verdict_opener(state, plan, "doctor_1st")
         return [
             TrackLine(
                 sort_date=d,
                 text=f"🔴 {ActionIcon.DOCTOR_1ST.value} {fmt}",
-                full_ru=state.full_ru,
-                full_uz=state.full_uz,
+                full_ru=compose_accordion_body(state.full_ru, "", opener),
+                full_uz=compose_accordion_body(state.full_uz, "", opener),
             )
         ]
 

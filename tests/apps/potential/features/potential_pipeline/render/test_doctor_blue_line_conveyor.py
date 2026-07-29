@@ -178,19 +178,22 @@ def test_cure_first_line_not_hidden_under_active_treatment() -> None:
     assert lines  # conveyor cure_first NEVER hides (only legacy treatment_needed does)
 
 
-def test_conveyor_d1_reject_fold_bakes_red_reason() -> None:
+def test_conveyor_d1_reject_fold_bakes_the_bare_reason() -> None:
+    """Change 16 item 6: the fold stores the doctor's words ALONE — the `🔴 `
+    prefix moved out, the render opens the accordion with «Не подходит»."""
     state = compute_doctor_1st(
         [_verdict_ev("surrogate_verdict", "rejected", "низкий АМГ")], now=_TODAY
     )
-    assert state.full_ru == "🔴 низкий АМГ"
+    assert state.full_ru == "низкий АМГ"
 
 
-def test_conveyor_d2_reject_fold_bakes_red_reason() -> None:
+def test_conveyor_d2_reject_fold_bakes_the_bare_reason() -> None:
+    """Change 16 item 6 — the doctor-1 twin's read."""
     state = compute_doctor_2nd(
         [_verdict_ev("donor_verdict", "rejected", "на донора не подходит")],
         now=_TODAY,
     )
-    assert state.donor_full_ru == "🔴 на донора не подходит"
+    assert state.donor_full_ru == "на донора не подходит"
 
 
 def test_doctor_2nd_close_merges_both_plans_by_type_when_both_remaining() -> None:
