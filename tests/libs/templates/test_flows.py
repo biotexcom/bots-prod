@@ -47,6 +47,14 @@ class TestFlowPromptsConfirmEdit:
         _ = uz_lang
         assert "Tasdiqlayman" in FlowPrompts.confirm_label()
 
+    def test_group_confirm_label_ru(self) -> None:
+        _lang_var.set("ru")
+        assert FlowPrompts.group_confirm_label() == "✅ Подтвердить"
+
+    def test_group_confirm_label_uz(self, uz_lang: None) -> None:
+        _ = uz_lang
+        assert FlowPrompts.group_confirm_label() == "✅ Tasdiqlash"
+
 
 class TestFlowPromptsConfirmQuestion:
     def test_confirm_question_ru(self) -> None:

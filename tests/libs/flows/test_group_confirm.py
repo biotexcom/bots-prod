@@ -27,7 +27,7 @@ def test_keyboard_is_one_blue_confirm_button() -> None:
     kb = group_confirm_keyboard()
     assert len(kb.inline_keyboard) == 1 and len(kb.inline_keyboard[0]) == 1
     btn = kb.inline_keyboard[0][0]
-    assert btn.text == "Подтвердить"
+    assert btn.text == "✅ Подтвердить"
     assert btn.style == "primary"
     assert FlowStepCb.unpack(btn.callback_data or "").step == FlowStepAction.CONFIRM
 
@@ -35,7 +35,9 @@ def test_keyboard_is_one_blue_confirm_button() -> None:
 def test_keyboard_label_uz_branch() -> None:
     token = _lang_var.set("uz")
     try:
-        assert group_confirm_keyboard().inline_keyboard[0][0].text == "Tasdiqlash"
+        assert (
+            group_confirm_keyboard().inline_keyboard[0][0].text == "✅ Tasdiqlash"
+        )
     finally:
         _lang_var.reset(token)
 

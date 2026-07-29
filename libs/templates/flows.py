@@ -59,9 +59,11 @@ class FlowPrompts:
 
     @staticmethod
     def group_confirm_label() -> str:
-        """The ONE blue group confirm button (F2-53 §3) — both halves
-        owner-confirmed 2026-07-24."""
-        return _t(ru="Подтвердить", uz="Tasdiqlash")
+        """The ONE blue group confirm button (F2-53 §3) — both WORDS
+        owner-confirmed 2026-07-24; the ✅ prefix added fix-2 (ledger 7,
+        «должно быть одинаково») so every surface's confirm looks the same
+        as the DM's `confirm_label`."""
+        return _t(ru="✅ Подтвердить", uz="✅ Tasdiqlash")
 
     @staticmethod
     def confirm_question() -> str:

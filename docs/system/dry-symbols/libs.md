@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 36e6a6277 · symbols 656 · documented 380 · undocumented 276 -->
+<!-- generated: dfe9723d8 · symbols 656 · documented 380 · undocumented 276 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -19,12 +19,12 @@
 `append_dialog_msgs(state, msg_ids) -> None` — Track BOT messages for the eventual collapse; the LAST bot message is · `libs/flows/brain_dialog.py:304`
 
 ## brain
-`brain_could_not_process() -> str` — Brain-dialog generic failure banner (engine last-resort + unknown). · `libs/templates/flows.py:93`
-`brain_doing() -> str` — Instant ✅ toast FALLBACK when the brain skipped its [[TOAST: …]] · `libs/templates/flows.py:118`
-`brain_entry_prompt() -> str` — The ONE idle «what now» line on every action surface (fix-2 · `libs/templates/flows.py:81`
-`brain_input_failed() -> str` — F2-38 item 3 — the inbound path died even after retries: never dead · `libs/templates/flows.py:101`
-`brain_saved_screen_stale() -> str` — ✅ outcome IS committed but the success render (collapse / fresh · `libs/templates/flows.py:124`
-`brain_send_file_or_text() -> str` — Content-rule reply for a disallowed type in a brain dialog (C8). · `libs/templates/flows.py:110`
+`brain_could_not_process() -> str` — Brain-dialog generic failure banner (engine last-resort + unknown). · `libs/templates/flows.py:95`
+`brain_doing() -> str` — Instant ✅ toast FALLBACK when the brain skipped its [[TOAST: …]] · `libs/templates/flows.py:120`
+`brain_entry_prompt() -> str` — The ONE idle «what now» line on every action surface (fix-2 · `libs/templates/flows.py:83`
+`brain_input_failed() -> str` — F2-38 item 3 — the inbound path died even after retries: never dead · `libs/templates/flows.py:103`
+`brain_saved_screen_stale() -> str` — ✅ outcome IS committed but the success render (collapse / fresh · `libs/templates/flows.py:126`
+`brain_send_file_or_text() -> str` — Content-rule reply for a disallowed type in a brain dialog (C8). · `libs/templates/flows.py:112`
 `brain_version_at_boot(repo_root) -> str` — The git sha of the brain rules (`ai/`) at boot — stamped on every raise · `libs/flows/observer_proposals.py:902`
 
 ## build
@@ -88,7 +88,7 @@
 
 ## confirm
 `confirm_label() -> str` · `libs/templates/flows.py:56`
-`confirm_question() -> str` · `libs/templates/flows.py:66`
+`confirm_question() -> str` · `libs/templates/flows.py:68`
 `confirm_turn(deps, tool_context, outcome_ok, on_success, log_extra, silent_failure, on_failure) -> None` — ✅: state → committing FIRST (handlers-potential.md §33), send one `CONFIRMED` · `libs/flows/brain_dialog.py:858`
 
 ## create
@@ -169,7 +169,7 @@
 
 ## flow
 `flow_cancel_label() -> str` · `libs/templates/flows.py:45`
-`flow_prompt_text_input(_telegram_id, _entity_id, _lang) -> str` — Phase S13 sub-scope E — single async prompt for all text-input flows. · `libs/templates/flows.py:135`
+`flow_prompt_text_input(_telegram_id, _entity_id, _lang) -> str` — Phase S13 sub-scope E — single async prompt for all text-input flows. · `libs/templates/flows.py:137`
 
 ## format
 `format_anketa_block(title, name, city, age, height, weight, children_count, cesarean_count, blood_type, phones) -> str` — Title + phone block + label-per-line anketa. Used by BOTH cards. · `libs/templates/anketa_block.py:45`
@@ -205,7 +205,7 @@
 
 ## group
 `group_confirm_keyboard() -> InlineKeyboardMarkup` — The ONE blue «Подтвердить» (F2-53 §3) — no edit, no cancel; the press · `libs/flows/group_confirm.py:43`
-`group_confirm_label() -> str` — The ONE blue group confirm button (F2-53 §3) — both halves · `libs/templates/flows.py:60`
+`group_confirm_label() -> str` — The ONE blue group confirm button (F2-53 §3) — both WORDS · `libs/templates/flows.py:60`
 
 ## has
 `has_newer_than(key, batch_size) -> bool` — The rebuild-before-send probe (shared by every batch runner): lines · `libs/flows/topic_turns.py:238`
@@ -502,7 +502,7 @@
 `latinize_uzbek(text) -> str` — Replace every Cyrillic character with its Uzbek-Latin form. · `libs/core/uzbek_latin.py:117`
 `leave_claude_surface(tid, managers, operator_id, after, capture_outcome) -> None` — Unified catch-all cleanup (design §4.1/§2.3): cancel the in-flight runner · `libs/llm/engine/claude_runner.py:287`
 `lift_pending_confirm_keyboards(proposals, sender, chat_id, thread_id) -> None` — F2-53 §4 first half: a new batch is being judged — lift every pending · `libs/flows/group_confirm.py:240`
-`llm_processing_toast() -> str` · `libs/templates/flows.py:74`
+`llm_processing_toast() -> str` · `libs/templates/flows.py:76`
 `log_claude_error(classified, event, fields) -> None` — ONE choke point for Claude-error logging (design §2.5): always · `libs/templates/claude_banners.py:49`
 `md_to_telegram_html(text) -> str` — Escape `text`, then convert the **bold** / *italic* / `code` subset, · `libs/telegram/markdown_html.py:57`
 `move_to_trash_on_conn(conn, contact_id, reason, by) -> None` · `libs/repositories/protocols.py:85`
@@ -538,7 +538,7 @@
 `slot() -> asyncio.Semaphore` — The bounded semaphore to hold for one CLI call: · `libs/llm/engine/claude_pool.py:30`
 `spawn_service_delete(bot, chat_id, message_id, content_type) -> None` — F2-61: delete a service plaque NOW — supervised fire-and-forget. Races are · `libs/telegram/service_messages.py:79`
 `start_calendar(year, month, extra_rows) -> InlineKeyboardMarkup` · `libs/telegram/calendar.py:119`
-`static_prompt(getter) -> AsyncStrGetter` — Adapt a sync no-arg bilingual template method to `AsyncStrGetter`. · `libs/templates/flows.py:150`
+`static_prompt(getter) -> AsyncStrGetter` — Adapt a sync no-arg bilingual template method to `AsyncStrGetter`. · `libs/templates/flows.py:152`
 `styled_button(text, callback_data, url, style) -> InlineKeyboardButton` · `libs/telegram/colored_button.py:26`
 `surface_config(surface) -> SurfaceConfig` · `libs/llm/engine/normalizer_surface.py:75`
 `text_input() -> str` — Universal text-input prompt — `«Введите текст…»` / `«Matn kiriting…»`. · `libs/templates/flows.py:29`

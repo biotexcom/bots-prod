@@ -117,7 +117,7 @@ async def test_observer_confirm_has_single_blue_confirm_button(
     await _run(deps, ctx, "Записываю вердикт\n[[CONFIRM]]")
     kb = _sent_keyboard(deps)
     assert _actions(kb) == [[FlowStepAction.CONFIRM]]
-    assert kb.inline_keyboard[0][0].text == "Подтвердить"
+    assert kb.inline_keyboard[0][0].text == "✅ Подтвердить"
     data = await deps.state.get_data()
     assert data.get("dialog_msg_ids") == [101]
 
