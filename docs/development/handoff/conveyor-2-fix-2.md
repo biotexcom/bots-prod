@@ -1,13 +1,14 @@
 # Hand-off — conveyor-2-fix-2
 
 **Backlog row:** `docs/development/backlog.md` → ### potential → "conveyor-2-fix-2".
-**Design:** `docs/development/plans/2026-07-29-conveyor-2-fix-2-design.md` (READ FIRST — the full spec).
-**Plan:** — not written yet
+**Design:** `docs/development/plans/2026-07-29-conveyor-2-fix-2-design.md` (the full spec).
+**Plan:** `docs/development/plans/2026-07-29-conveyor-2-fix-2-plan.md` — **PHASE A ONLY**
+(design changes 1, 2, 3, 4, 14). Phases B / C / D each get their own Plan session.
 
 ## Checklist
 - [x] Design · commit `f55c6e360`
-- [ ] Plan · commit `<hash>`
-- [ ] Execute · commit `<hash>`
+- [x] Plan (phase A) · commit `06e7a8930`
+- [ ] Execute (phase A) · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -16,11 +17,16 @@ Turn the 11 owner findings of the 2026-07-28/29 live run
 checkout's `others/`, readable from any session by absolute path) into shipped
 behaviour: human bot voice, ONE thread-message per correspondence
 (manager↔lab/doctor) with temp file links, unified 💬N badges and ✅ buttons,
-instant confirm redraw with an unfinished-confirms net, and the brain bans. 13
+instant confirm redraw with an unfinished-confirms net, and the brain bans. 14
 changes in 4 phases (design §3): A quick UX → B correspondence core → C instant ✅
 → D brain voice.
 
+**Phase A** (this plan) is the quick-UX slice: the thinking bubble loses its Cancel
+button · one universal idle prompt · the group confirm gains ✅ and its press finally
+toasts · brain Markdown converts at every display boundary · «33 лет» reads «33 года».
+
 ## LOCKED decisions
+Carried from Design (never re-litigate):
 - Conversation = event-fold over `candidate_events` + new per-performer
   `CONVERSATION_READ` event; NO dedicated conversation tables (design §2, D6).
 - [Прочитано] = conversation closed; the next message starts a FRESH thread; old
@@ -49,28 +55,74 @@ changes in 4 phases (design §3): A quick UX → B correspondence core → C ins
 - Native private-chat topics and Mini App chat: rejected/deferred — do not re-open
   (design §7).
 
+Added by this Plan session (phase-A scope, grounded in code — see the plan's clarify log):
+- Change 2's real target is `libs/templates/flows.py::FlowPrompts.brain_entry_prompt`
+  — NOT `templates/main_card.py` / `analysis_templates.py` as design §3 says (C1).
+- Change 4 is TWO independent leaking sites, not one (C7): `compose_relayed_speech`
+  (escapes but never converts) and `render/inbox_items.py` (neither escapes nor
+  converts).
+- The lab confirm handler is the silent press the ledger asked us to find (C5).
+- `md_to_telegram_html` gains a keyword-only `quote` flag so `libs/telegram/speech.py`
+  keeps its deliberate `quote=False` apostrophe decision (C9).
+
 ## SCOPE of next step
-Plan for Phase A (design §4.1–4.4 + §4.14: progress-bubble keyboard, universal
-prompt, confirm-button+toast unification, markdown display boundary, age plural)
-— smallest phase first; then B/C/D each straight to Plan (no new Design sessions, the
-conveyor-2-fix precedent). If the owner prefers a different phase order, the
-design supports any.
+**Execute phase A** — follow
+`docs/development/plans/2026-07-29-conveyor-2-fix-2-plan.md` task by task, T1 → T9,
+committing each green task. T1–T5 are `[P]` (disjoint files/tests); T8 needs T6+T7;
+T9 is the doc sync + this hand-off.
+
+Primary files the phase touches: `libs/flows/brain_dialog.py`,
+`libs/llm/engine/claude_runner.py`, `libs/templates/flows.py`,
+`libs/telegram/markdown_html.py`, `libs/telegram/speech.py`,
+`apps/lab/features/dialog/handlers.py`, new `apps/lab/providers/confirm_deps.py`,
+`apps/potential/.../render/header.py`, `.../render/formatting.py`,
+`.../render/inbox_items.py`.
 
 ## READ-FIRST
-1. `docs/development/plans/2026-07-29-conveyor-2-fix-2-design.md` — the full spec
-   (§4 has exact file:line targets per change).
-2. `others/acceptance/conveyor-2/conveyor-2-fix-2.md` (MAIN checkout `others/`) —
-   the owner-verbatim findings ledger; the design cites it by entry number.
-3. `libs/flows/brain_dialog.py` (placeholder + confirm keyboards, :246-281, :695)
-   and `apps/potential/features/potential_pipeline/handlers/track_b/inbox.py` —
-   the two files phase A/B rewire most.
+1. `docs/development/plans/2026-07-29-conveyor-2-fix-2-plan.md` — §1 briefing (exact
+   limit values), §2 invariants, §3 clarify log, then the tasks. It is written for a
+   zero-context executor; nothing else is needed to start T1.
+2. `docs/development/plans/2026-07-29-conveyor-2-fix-2-design.md` §4.1–4.4 + §4.14 —
+   the owner intent behind each task (the plan cites it but does not repeat it).
+3. `others/acceptance/conveyor-2/conveyor-2-fix-2.md` (MAIN checkout `others/`) —
+   entries 2, 4, 7, 10, 12 are phase A, owner verbatim. Read them before touching a
+   user-facing string; the wording is his, not ours.
 
 ## GOTCHAS
-- **Branch:** the design commit `f55c6e360` lives on the WORKTREE branch
-  `worktree-fix-6-postwork` (the main checkout was claimed by another live session
-  at commit time). Master does NOT have it yet. Merge the worktree branch into
-  master (ff expected if master still at `51453fb53`) BEFORE the Plan session
-  reads docs from the main checkout — and only then remove the worktree.
+Phase-A specific (new this session):
+- **`max-args = 8` is the hard wall for T5.** Adding `callback_answer` to
+  `on_lab_confirm` (already 8 params) trips `PLR0913`, and `# noqa: PLR0913` is
+  ratchet-blocked (`tests/tooling/dry/test_size_ratchets.py`, baseline 59). The plan's
+  answer is the `LabConfirmDeps` bundle — do NOT "solve" it with a suppression.
+- **T5 must not double-answer the callback.** aiogram's `CallbackAnswerMiddleware`
+  answers in an UNWRAPPED `finally`; without `callback_answer.disable()` the second
+  `answerCallbackQuery` raises. Read the plan's aiogram ledger row before editing.
+- **T5's new Dishka key needs a container blast-grep.** The conduit-1b C3b precedent:
+  test containers that do not use `get_all_providers()` raise
+  `GraphMissingFactoryError`. The grep command is in T5's risk section.
+- **T6 must keep `quote=False` on the speech path.** `tests/libs/telegram/test_speech.py`
+  already pins a full string containing an Uzbek apostrophe
+  (`test_owner_format_verbatim`) — with `quote=True` it goes red. That test is the
+  regression net, not an obstacle to edit.
+- **T1 reverses a fix-5 decision (F2-44).** After it, the manager has no way out during
+  the busy window — that is the owner's explicit ruling (ledger 2), and the window is
+  bounded by `run_once`. Delete the F2-44 comment with the code; leaving it makes it a
+  lie.
+- **`libs/flows/brain_dialog.py` is 992 lines against a 1000-line cap.** T1 only
+  removes lines from it. Any phase-B addition to that file must go to
+  `libs/flows/group_confirm.py` instead (that is why that module exists).
+- **T7's site dies in phase B.** Design §4.10 replaces the inbox-item flow with the
+  thread message. Fixing it now is deliberate (a live crash-on-`<` must not wait);
+  phase B deletes it knowingly, and T8's guard survives — its `_COMPOSERS` tuple must
+  gain `render/thread_message.py` when that lands.
+
+Carried from Design (still true, for phases B/C/D):
+- **Branch:** the design commit `f55c6e360` AND this plan commit `06e7a8930` live on
+  the WORKTREE branch `worktree-fix-6-postwork`. `master` has moved to `84e143b59`
+  (31 commits, ALL selfheal tooling — `git diff --name-only HEAD...master |
+  grep -cE '^(apps|libs|ai)/'` → **0**, so no code this plan touches is stale). The
+  merge is no longer a fast-forward and `docs/development/ledger.md` WILL conflict
+  (both sides rewrote it) — resolve by union, keeping both phases' rows.
 - The findings ledger is GITIGNORED (`others/`) — it exists only as a file in the
   main checkout; do not look for it in git.
 - `CONVERSATION_READ` must be strictly per-performer — a lab read must never close
@@ -87,31 +139,63 @@ design supports any.
   honestly for big files; prod streams from the local Bot API disk.
 - The `unfinished_confirms` startup check goes into `main.py` lifespan NEXT TO
   migrations (main.md boot order) — not into a feature router.
+- **Design §3's file columns are not trustworthy.** C1 proved change 2's column names
+  two files that contain no prompt. Phases B/C/D must grep-verify §4.5 / §4.7 / §4.9 /
+  §4.10 file lists the same way rather than trusting the enumeration.
 
 ## NOT DONE / residual (mandatory)
-- The worktree branch is NOT merged to master (main checkout claimed by a live
-  session at commit time) — the merge is the next mechanical step; until then the
-  design/hand-off/backlog exist only on `worktree-fix-6-postwork`.
-- Phase plans not written (that is the next stage by definition).
-- (resolved 2026-07-29) The «33 лет → 33 года» plural defect: owner ordered it
-  («да сделай») — now design change 14, phase A (§4.14); ledger entry 12.
-- Selfheal journal: 0 observations journaled this session — honest zero (the one
-  process misstep, an unauthorized bank append, was reverted in-session and the
-  owner set the write protocol in chat; nothing estate-broken found).
+- **Phases B, C and D have no plan.** This session planned phase A only, per the
+  previous hand-off's SCOPE. Each remaining phase goes straight to Plan (no new Design
+  session) — the conveyor-2-fix precedent.
+- **No code was written or run.** Plan stage: every task's RED state was proven by
+  probe or by reading the exact source line, but nothing was implemented and
+  `pytest tests/` was NOT run this session (there is nothing new to test yet). The
+  last full-suite evidence is fix-6 Post-work's, commit `51453fb53`.
+- **The worktree branch is still NOT merged to master** (main checkout claimed by a
+  live session, PID 1216480). Both the design and this plan exist only on
+  `worktree-fix-6-postwork`. The merge is a real merge now, not a ff, and will
+  conflict on `docs/development/ledger.md`.
+- **T9's lab spec target is not pinned to one file.** `docs/system/apps/lab/` was
+  listed but no file unambiguously documents the ✅ press, so T9 states a
+  grep-then-choose instead of a path. Deliberate, not an oversight.
+- **The universal prompt reaches ONE surface, not four.** Only 🧪 has an idle prompt
+  in code today (C2); the other three show a mid-flow prompt or none. If the owner
+  meant a prompt to APPEAR on all four, that is a new UI element and needs a design
+  amendment — flagged to him in the session report, not decided here.
+- **Selfheal journal: 0 observations journaled this session** — honest zero. Two
+  design-doc inaccuracies were found (C1, C7) but they belong to an ACTIVE cycle
+  document, not to the estate; they are fixed in the plan and recorded above rather
+  than filed as estate defects.
 
 ## Self-review (mandatory)
-- Finding: I twice wrote artefacts before the owner's explicit «записывай» early
-  in the session (bank append — reverted; F2-70 target rewrite) — the write
-  protocol (show text → wait for the word) held for every later entry; the Plan
-  session must keep it for brain texts (R1 already mandates owner approval).
-- Finding: the design's §4.7 caller map is the highest-risk list to get wrong —
-  Plan must grep-verify each caller anew, not trust the design's enumeration.
+- **What I MISSED first time:** I recorded `tests/libs/telegram/test_speech.py` as
+  non-existent because an early `ls … | head -20` truncated the listing. The §6
+  PATH-PIN gate caught it. Habit fix: never pipe `ls` through `head` when the output
+  feeds a PATH-PIN claim — the truncation is invisible in the result.
+- **What I did TWICE:** I read `apps/lab/features/dialog/handlers.py` in two passes and
+  only found `_RelayPress` (the precedent that settled T5's shape) on the second. A
+  single full read of the file before designing the task would have been cheaper than
+  two targeted `sed` windows.
+- **What could be SIMPLER:** T5 is the one heavy task in an otherwise one-line-each
+  phase, purely because of the argument cap. It is worth asking at Post-work whether
+  `max-args = 8` plus a `# noqa` ratchet is the right pair for aiogram handlers, where
+  framework params (`cb`, `state`, `callback_answer`, `dishka_container`) already eat
+  half the budget before any dependency.
+- **Where TIME leaked:** chasing "the four action surfaces" through `main_card.py`,
+  `analysis_templates.py`, `action_prompts.py`, `sub_track_b_menu.py` and
+  `track_b_stage_view.py` before reading the owner ledger entry that defined it in two
+  sentences. The ledger should have been READ-FIRST item 1, not item 2 — it is the
+  source the design paraphrases.
 
 ## NEXT
-Plan — invoke `dev-plan` → `docs/development/plans/2026-07-29-conveyor-2-fix-2-plan.md`
-(phase A first unless the owner reorders).
+Execute — invoke `dev-execute` → work through
+`docs/development/plans/2026-07-29-conveyor-2-fix-2-plan.md` T1 → T9, one commit per
+green task.
 
 ## OUT of scope
-Mini App chat view; native private-chat topics; general-topic conversation history;
-the plural fix; every surface outside потенциальные/lab/doctor correspondence and
-the named files.
+Design changes 5–13 (thread message, `ConversationState` fold, message-kind merge,
+file-link endpoint + `libs/files/link_tokens.py`, 💬N badge unification, the question-line
+removals, instant ✅ + `unfinished_confirms`, normalizer voice, brain bans). Any `ai/**`
+edit. Any migration. Mini App chat view; native private-chat topics; general-topic
+conversation history; every surface outside потенциальные/lab/doctor correspondence and
+the files the plan names.
