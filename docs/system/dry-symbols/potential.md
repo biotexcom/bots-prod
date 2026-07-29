@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: dfe9723d8 · symbols 1008 · documented 236 · undocumented 772 -->
+<!-- generated: 9beaba819 · symbols 1008 · documented 236 · undocumented 772 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -1192,4 +1192,4 @@
 `POPUP_MAX_LEN = 200` · `apps/potential/common/constants.py:22`
 `STOP_BLOCKED_ACTIONS = frozenset({CardAction.PERIOD, CardAction.PERIOD_MENU, CardAc…` · `apps/potential/features/potential_pipeline/callbacks.py:171`
 `SURROGATE_AGE_MAX_INCLUSIVE = 40` · `apps/potential/common/constants.py:10`
-`THINK_HARD_LINE = "Think hard about this turn: it carries a file — read it car…` · `apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py:88`
+`THINK_HARD_LINE = "Think hard about this turn: it carries a file — read it car…` · `apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py:89`

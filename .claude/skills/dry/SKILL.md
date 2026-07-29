@@ -109,6 +109,8 @@ has a card is extended or composed per its card — never re-invented.
   brain-dialog capture stack (model · repo · recorder).
 - [cards-libs-flows.md](cards-libs-flows.md) — `libs/flows` components: observer
   proposal fates, the deliveries map, the per-topic turn queue/conductor.
+- [cards-libs-flows-confirm.md](cards-libs-flows-confirm.md) — the ✅ affordance:
+  the group confirm keyboard/poster and the shared press toast.
 - [cards-libs-telegram.md](cards-libs-telegram.md) — `libs/telegram` components:
   flood-aware group sender, album/DM composers, card geometry, direct-address
   predicate, transient-retry session middleware.

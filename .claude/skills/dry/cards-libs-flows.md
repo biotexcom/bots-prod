@@ -6,7 +6,6 @@
 - `libs.flows.observer_protocols` — narrow DI §14 slices of the fate repo
 - `libs.flows.delivered_refs` — deliveries map: (chat, message) → what the bot delivered
 - `libs.flows.brain_markers` — the ONE brain-reply marker grammar (parse + scrub)
-- `libs.flows.group_confirm` — the group single-confirm keyboard, poster and lift/restore
 
 ### libs.flows.topic_turns
 `libs/flows/topic_turns.py`
@@ -192,44 +191,3 @@
   (`libs.core.uzbek_latin`) — both run AFTER this on the display path.
 - **Example** (from `_turn_task_body`): `parsed = parse_reply_markers(final_text)`
   then `body = scrub_marker_fragments(parsed.body, log_extra)`.
-
-### libs.flows.group_confirm
-`libs/flows/group_confirm.py`
-**Card scope:** paths `libs/flows/group_confirm.py` · verified `26befaa4`
-- **Use when:** a GROUP surface raises a confirm the humans must press (F2-53).
-  `group_confirm_keyboard()` is the ONE blue confirm button (no edit, no cancel);
-  `post_group_confirm(bot, sender, chat_id, thread_id, body_md=…, files=…,
-  keyboard=…, reply_parameters=…)` posts it in the owner's live-probed shapes —
-  0 files → one text message; 1 file → file + body as caption + button in ONE
-  message; 2+ files → albums with the body under the LAST item and the button as
-  its OWN trailing message (Telegram accepts no reply_markup on an album). It
-  returns every posted id and the keyboard carrier is ALWAYS the LAST one — the
-  fate row's `set_msg_id` anchors on it.
-  `lift_pending_confirm_keyboards` / `restore_pending_confirm_keyboards` are the
-  §4 pair a batch runner drives around a re-judged turn: lift before the turn,
-  restore only on POSTED/SILENT (a FAILED turn leaves them lifted for the retry);
-  both touch ONLY `KEYBOARD_KINDS` rows (`observer_proposals` — decision kinds +
-  RELAY_OUT; a CLARIFY question is buttonless and must never gain a confirm,
-  post-work fix 2026-07-25);
-  `run_turn_with_confirm_lift(proposals, sender, chat_id, thread_id, log_extra=,
-  run=)` bundles that whole protocol — BOTH group runners (doctor + lab) wrap
-  their `run_topic_turn` call in it, so the §4 contract has one home.
-  Two pure engine helpers live here too (they are F2-53/F2-12 machinery, and
-  `brain_dialog` sits at its cap): `reply_marker_params(reply_to_id, targets,
-  log_extra)` validates a `[[REPLY:#id]]` against the ids the INPUT exposed
-  (foreign → None + WARN) and `resolve_confirm_files(resolver, facts, log_extra)`
-  runs the seam's file resolver, degrading to a text-only confirm on failure.
-- **Extension points:** the poster's shape dispatch (`_send_one_file` covers the
-  photo/video/document 3-way) and the keyboard builder. A NEW group affordance
-  belongs here, never inlined into `brain_dialog` (that file sits at its
-  1000-line cap — the reason this module exists).
-- **NOT for / do not merge with:** DM confirms (`libs.flows.text_input_llm`) —
-  both worlds now show ✅/◀ only and take typed text at any moment (fix-5 F2-37
-  T6+T6b), but they remain SEPARATE posters: this one composes body+files+button
-  as one GROUP screen, that one is a DM reply;
-  `libs.telegram.media_albums.post_file_albums` (posts files with NO body/button
-  — this composes body+files+button as ONE screen); `libs.telegram.dm_files`
-  (DM caption rules differ).
-- **Example** (engine confirm branch): `msg_ids = await post_group_confirm(
-  deps.bot, deps.group_sender, chat_id, thread_id, body_md=body,
-  files=confirm_files, keyboard=group_confirm_keyboard())`.

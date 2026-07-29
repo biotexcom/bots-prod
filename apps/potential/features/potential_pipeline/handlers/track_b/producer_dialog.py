@@ -64,6 +64,7 @@ from libs.flows.brain_dialog import (
     feed_input,
 )
 from libs.flows.dialog_collapse import CollapsePolicy, collapse_dialog
+from libs.flows.press_toast import flash_press_toast
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.llm.capture.model import DialogMeta
 from libs.llm.engine.claude_runner import leave_claude_surface
@@ -485,15 +486,10 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
             )
             return
 
-        # The ✅ toast fires NOW — the brain pre-composed it on the confirm
-        # turn ([[TOAST: …]], owner decision 2026-07-04). Waiting for the
-        # outcome would miss Telegram's seconds-long answer window; the
-        # redrawn card is the "all done" signal. Deferred middleware answer
-        # is disabled so it never double-answers a spent query.
-        toast = str(data.get("confirm_toast") or "") or FlowPrompts.brain_doing()
-        with contextlib.suppress(TelegramBadRequest):
-            await cb.answer(text=toast)
-        callback_answer.disable()
+        # The ✅ toast fires NOW ([[TOAST: …]], owner decision 2026-07-04):
+        # waiting for the outcome would miss Telegram's seconds-long answer
+        # window; the redrawn card is the "all done" signal.
+        await flash_press_toast(cb, callback_answer, data)
         # The pressed confirm's buttons vanish immediately (owner 2026-07-04):
         # a dead [✅] hanging through the model turn invites a second press.
         if cb.message is not None:

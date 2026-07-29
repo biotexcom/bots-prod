@@ -1,0 +1,18 @@
+id: use-flash-press-toast
+valid:
+  # The extraction's own call shape (producer_dialog.py, doctor handlers.py).
+  - |
+    await flash_press_toast(cb, callback_answer, data)
+  # The WRITE side stays legal — brain_dialog.py stashes the composed toast.
+  - |
+    await deps.state.update_data(confirm_toast=toast, confirm_facts=facts)
+  # An unrelated FSM read is untouched.
+  - |
+    body = str(data.get("confirm_body") or "")
+invalid:
+  # The two REAL sites this rule replaced (git diff of the extraction).
+  - |
+    toast = str(data.get("confirm_toast") or "") or FlowPrompts.brain_doing()
+  # Same read with the other quote style — the string-node regex catches both.
+  - |
+    toast = str(data.get('confirm_toast') or "") or FlowPrompts.brain_doing()

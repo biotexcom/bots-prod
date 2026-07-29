@@ -60,6 +60,7 @@ from libs.flows.observer_proposals import (
     resolve_pending_row,
     write_confirmed_fate,
 )
+from libs.flows.press_toast import flash_press_toast
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
 from libs.llm.capture.model import DialogOutcome
@@ -68,7 +69,6 @@ from libs.llm.mcp.registry import ToolSignals
 from libs.models.enums import Surface
 from libs.telegram.direct_address import is_direct_address
 from libs.telegram.group_sender import GroupSender
-from libs.templates.flows import FlowPrompts
 from libs.templates.observer import ObserverTemplates
 from libs.templates.topic_group import TopicGroupTemplates
 from libs.vision.transcribe import (
@@ -666,24 +666,8 @@ async def _ack_and_strip_press(
     the pressed keyboard (never delete a group message). The dialog stays on
     screen; only its buttons lift. A raw bot edit (this capped handler holds no
     GroupSender — the fix-4 residual): one press-response edit, not a flood."""
-    await _flash_toast(cb, callback_answer, data)
+    await flash_press_toast(cb, callback_answer, data)
     if await _strip_pressed_keyboard(
         cb, message.chat.id, message.message_id, kind=kind, **log_extra
     ):
         logger.info("observer_confirm_keyboard_stripped", kind=kind, **log_extra)
-
-
-async def _flash_toast(
-    cb: CallbackQuery,
-    callback_answer: CallbackAnswer,
-    data: dict[str, Any],
-) -> None:
-    """The ✅ toast fires NOW — the brain pre-composed it on the confirm turn;
-    the outcome arrives a model-turn later, past Telegram's answer window. The
-    press only strips the pressed keyboard right after this toast (F2-53 §8 —
-    the dialog stays on screen) — the toast is the only acknowledgment the
-    presser sees."""
-    toast = str(data.get("confirm_toast") or "") or FlowPrompts.brain_doing()
-    with contextlib.suppress(TelegramBadRequest):
-        await cb.answer(text=toast)
-    callback_answer.disable()

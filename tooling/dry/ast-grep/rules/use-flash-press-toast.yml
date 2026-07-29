@@ -1,0 +1,33 @@
+id: use-flash-press-toast
+language: python
+severity: error
+message: Hand-rolled ✅-press toast — use flash_press_toast()
+note: |
+  The new home: libs/flows/press_toast.py::flash_press_toast(cb, callback_answer, data).
+  It reads the brain's pre-composed `confirm_toast`, falls back to
+  `FlowPrompts.brain_doing()`, answers the query ONCE (a spent query's
+  TelegramBadRequest suppressed) and calls `callback_answer.disable()` so the
+  CallbackAnswerMiddleware's unwrapped `finally` never answers a second time.
+  Reading `confirm_toast` by hand is how a surface ends up answering twice — or,
+  as the lab did until fix-2, not at all.
+rule:
+  kind: call
+  all:
+    # `<something>.get(...)` — the read shape, awaited or not (checklist (a):
+    # `.get` is never awaited here, so no await variant exists to miss).
+    - has:
+        field: function
+        pattern: $DATA.get
+    # ...whose argument names the brain's pre-composed toast. Matched on the
+    # STRING node's text so both quote styles hit; the WRITE side
+    # (`update_data(confirm_toast=…)`, brain_dialog.py) is a keyword_argument,
+    # not a string, and is correctly not matched.
+    - has:
+        stopBy: end
+        kind: string
+        regex: confirm_toast
+files:
+  - apps/**
+  - libs/**
+ignores:
+  - libs/flows/press_toast.py
