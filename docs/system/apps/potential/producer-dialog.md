@@ -16,8 +16,10 @@ deterministic frame described here.
   reschedule/close/question run through the tools below).
 - Tools: `apps/potential/mcp_producer_tools.py` (`search_identity`,
   `link_by_passport`, `send_to_lab`, `set_switch_program`, since 1d
-  `reschedule_send`, `close_send`, `deliver_to_topic`, `mark_messages_seen`,
-  `record_identity_answer`, and since f7 `deliver_to_doctor`) — registered by
+  `reschedule_send`, `close_send`, `deliver_to_topic`,
+  `record_identity_answer`, and since f7 `deliver_to_doctor`; **fix-2 retired
+  `mark_messages_seen` — reading belongs to the manager's [Прочитано] on the
+  thread, never to the brain, grill §5.6**) — registered by
   the `ProducerProvider` import; surface-gated to `MANAGER_ANALYSES`. **fix-3:** `search_identity` no longer
   takes a `phone` arg (the code threads the card's numbers); `send_to_lab` no
   longer takes `passport_id` (it resolves the latest passport itself + a 60-day
@@ -207,9 +209,9 @@ passport row carries a DOB, so `contact_passports.dob` (the age gate) and
 - `reschedule_send` / `close_send` / `deliver_to_topic`: every writer refuses
   pre-✅ via `ToolContext.confirmed` (`_not_confirmed`, 1d Task 2 — the harness
   passes `confirmed=True` only on the CONFIRMED turn). **fix-3:**
-  `record_identity_answer` and `mark_messages_seen` are the ONLY non-confirm-gated
-  producer writers (the manager's answer/ack IS the fact; the confirm gate is
-  what lost the identity answer live, Z1.4). `reschedule_send` re-runs the
+  `record_identity_answer` is the ONLY non-confirm-gated producer writer (the
+  manager's answer IS the fact; the confirm gate is what lost it live, Z1.4).
+  **fix-2:** the read-acknowledgement exception died with `mark_messages_seen`. `reschedule_send` re-runs the
   age gate, cancels the old send (`LabDispatcher.cancel_send(reason=
   "rescheduled")`) and writes a `SENT_TO_LAB` with `supersedes_send_id`.
   **fix-6 T5:** it also takes an optional `important` (the brain's materiality
@@ -230,8 +232,7 @@ passport row carries a DOB, so `contact_passports.dob` (the age gate) and
   `deliver_to_topic` translates nothing itself — it posts the brain's UZ text
   via `LabDispatcher.deliver` and writes `lab_message(direction="manager")`
   (general-topic form = `general: true` + `lab_id`: deliver-only, NO event —
-  see `lab-receive.md`). `mark_messages_seen` is NOT confirm-gated (a read
-  acknowledgement).
+  see `lab-receive.md`).
 - The age wall (1d Task 16 / fix-3 §4.5): `send_to_lab`/`reschedule_send`/
   `set_switch_program` refuse ANY program when she is over
   `SURROGATE_AGE_MAX_INCLUSIVE = 40` (passport DOB first, anketa age
@@ -329,3 +330,46 @@ All confirm-gated and girl-from-context:
 `deliver_to_doctor` and `deliver_to_topic` are UNCHANGED — they still serve
 plain, untracked messages. Detail: `system/apps/doctor/questions.md` +
 `system/apps/potential/track-b.md`.
+
+## fix-2 — the instant ✅ (ledger 5, §4.11)
+
+`on_confirm` order: weekday seatbelt → toast + keyboard strip → SYNCHRONOUS
+`unfinished_confirms` INSERT → collapse into the fresh card + `save_main_msg_id`
+→ supervised background `confirm_turn`. The card is alive under her finger
+before the model turn even starts (owner: «сейчас он отрабатывает, а потом
+перерисовывает — а это неправильно»).
+
+- The INSERT failing aborts the instant path back to the old awaited flow — the
+  net may never make ✅ less safe than it was.
+- The background turn runs with `BrainTurnDeps.silent=True` →
+  `SessionRoute.silent` → `run_once` posts no «⏳ Запускаюсь…»: that bubble under
+  an already-finished card would read as if the bot were still deciding.
+- The redraw runs TWICE by design: once instantly (buttons alive), once in
+  `_on_success` (the real post-commit state). The dialog's `state.clear()` happens
+  at the END — the background turn still needs the stashed `confirm_facts` for
+  its cross-check.
+- A FAILING redraw pages `confirm_instant_redraw_failed` and the work proceeds:
+  the redraw is her «done» signal, not the commit.
+- On a facts MISMATCH the card is refreshed too, then the honest banner — telling
+  her «проверьте» over a pre-commit card would be the false screen.
+- `services/stale_confirms.py::page_stale_confirms` runs at boot beside the
+  migrations and pages every row a dead process left behind.
+
+The handler's six services ride ONE Dishka key
+(`providers/confirm_deps.py::ProducerConfirmDeps`) — it was at the handlers.md §2
+five-`FromDishka` cap and `container.get` in business code is forbidden (DI §5).
+
+## fix-2 — the conversation thread replaces the inbox (§4.5, ledger 8/9)
+
+One living message per (manager, girl, performer) under her card:
+`render/thread_message.py::build_thread_view` (header · chronological lines ·
+file WORD-LINKS · `[Ответить] [Прочитано]`), driven by
+`handlers/track_b/thread.py`. Opening her card draws it FRESH — delete the old
+copy, send anew, persist the anchor, push the id to the /start cleanup list —
+which is ledger 9's cure for the four accumulated copies. A burst of replies is
+debounced 3 s into ONE repost.
+
+The old inbox-item flow (`render/inbox_items.py`, `handlers/track_b/inbox.py`,
+`templates/inbox.py`) is DELETED, and the dialog-entry «💬 есть ответ — спроси
+меня» hint with it: unread correspondence is the thread's job, and the brain
+never reads anything on her behalf.

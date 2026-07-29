@@ -1,6 +1,6 @@
 ---
 name: potential-track-b
-description: Use when the manager asks about the medical stages — 🧪 analyses, 🥼 first doctor, 🤒 treatment, and 🥼🥼 second doctor — how each is opened, its sub-card, the verdicts, the treatment course, the donor path, what blocks each one, and the 💬 messages from the lab or the doctor — the unread badge, the inbox items under the sub-card, replying to the doctor or asking him a question.
+description: Use when the manager asks about the medical stages — 🧪 analyses, 🥼 first doctor, 🤒 treatment, and 🥼🥼 second doctor — how each is opened, its sub-card, the verdicts, the treatment course, the donor path, what blocks each one, and the 💬 messages from the lab or the doctor — the unread badge, the conversation thread under her card, replying to the doctor or asking him a question.
 ---
 
 # Track B — 🧪 Analyses + 🥼 Doctor 1st + 🤒 Treatment + 🥼🥼 Doctor 2nd
@@ -131,25 +131,30 @@ A 🔴 no-show stays red until the manager resolves it in the dialog
 (reschedule → the round continues; close with a reason → a standard ❌).
 
 ### 2.3. 💬 Messages from the lab and the doctor
-When the lab or the doctor writes about a girl, a 💬 badge appears: after her
-name in the list and on the card's `🧪🥼🤒 💬n` button (lab + doctor unread
-combined); in the submenu the 🧪 button shows 💬 for lab unread, the 🥼
-1st-doctor button `💬n` for doctor unread — a partner's question must never
-sit invisible, so the badge follows the girl until someone reads it. Opening
-the doctor stage (or analyses) also shows the unread messages as INBOX items
-under the sub-card — sender's name, the message, and (when it answers the
-manager's own question) that question quoted back. Two buttons per item:
-`Reply` opens the dialog seeded with that question — the confirmed answer
-lands in the doctor's group quoting his message; `Read` marks just that item
-as seen and removes it (the manager decides per item what needs an answer).
-She can also ASK the doctor from the same dialog — the assistant confirms the text and
-delivers it signed with her name; the doctor may likewise DM her back signed with his name.
-The **lab** does the same for a general question it handles for everyone (not about one girl
-on a card): its answer comes back as a signed DM, so it is never lost for want of a card.
+When the lab or the doctor writes about a girl, a `💬n` badge appears — always
+with the number, everywhere: after her name in the list, on the card's
+`🧪🥼🤒` button (lab + doctor combined) and on the submenu's 🧪 and 🥼 buttons.
+A partner's message must never sit invisible, so it follows her until she reads.
+
+Opening her card shows the whole correspondence as ONE living message under it —
+a conversation thread: a header naming the real person she is talking to and
+their role, then the round oldest-first, her lines signed `You` and theirs by
+name. A file is not re-sent into it — it is a short word-link (`photo`,
+`document`, `video`, numbered when a kind repeats) that dies with the round.
+
+Two buttons only. `Reply` binds her next message to that conversation (a
+swipe-reply does the same); `Read` closes the round — the message goes, its links
+stop working, the badge drops to zero, and the next message starts a FRESH
+thread. Answering counts as reading. Exactly one copy is ever on screen: opening
+the card draws it fresh, and a burst of replies makes one updated thread.
+
+She can also ASK the doctor from the same dialog — the assistant confirms the text
+and delivers it signed with her name. A general question the lab handles for
+everyone (not about one girl) comes back the same way, so it is never lost for
+want of a card.
 
 | RU | UZ |
 |---|---|
-| `💬 есть ответ лаборатории — спроси меня` | `💬 laboratoriya javobi bor — mendan so'rang` |
 | `Ответить` | `Javob berish` |
 | `Прочитано` | `O'qildi` |
 
@@ -196,43 +201,27 @@ Manager CAN press 🥼 without 🧪 being complete — full independence.
 ```
 Shows closed analyses line (if exists). The calendar carries its own bold question (see the per-action prompts table). Picks date → main card.
 
-### 3.2. Doctor 1st sub-card (ACTIVE)
-```
-👩 Kamila
-25 y.o.  📍 Tashkent region
+### 3.2. The doctor screen is a conversation
+Pressing 🥼 opens a dialog, not a screen of buttons — the same buttonless dialog
+🧪 opens. `◀ Back` is the only button. She writes to the doctor in plain words
+and reads his answers in the thread under her card (§2.3).
 
-🎯 Surrogate
+There is nothing for her to press because there is nothing left for her to type:
+the doctor gives his verdict in his own group, and it arrives on her card by
+itself — suitable / not suitable / needs treatment, his reasoning, and his whole
+treatment plan. The old `Suitable` / `Not suitable` / `Reschedule` / `Treatment`
+buttons were her re-typing what the system already knows.
 
-🥼 28 May · in 13 days
+**A rejection still stops everything.** When the doctor's verdict is "not
+suitable", every active action closes at once — period, coke, treatment, Other,
+DIF, flight — and the card shows every action button red except `🗑 Archive`,
+with `↩️ To calling` blocked. Nothing else in the pipeline makes sense once he
+has said no, and closing it all in one step prevents a half-stopped candidate
+with stray deadlines.
 
-[🟢 Suitable]    [🤒 Treatment]
-[📅 Reschedule]  [🔴 Not suitable]
-[◀ Back]
-```
-5 buttons (2+2+1 layout). All blue. Overdue: `🥼 28 May · ⚠️ 3 days ago`
-
-### 3.3. Doctor 1st actions
-**🟢 Suitable** — calendar only.
-Pick verdict date → main card. Doctor stage closes as success.
-
-**🤒 Treatment** — compound 2-stage (the ONLY place in the whole pipeline where one action opens another by itself).
-LLM text (what the doctor prescribed) → calendar (treatment end date) → in one step the doctor visit closes as a success AND a treatment opens, active, with the prescribed text.
-
-Main card after: the 🤒 treatment line is now active (its format is in §4.4) and the 🥼 doctor line is **hidden** — the 🤒 line already represents the doctor's "needs treatment" verdict, so a separate 🟢 🥼 line would duplicate it. The 🥼 line reappears only once the treatment closes (done or not-treated). After a plain "suitable" verdict (no treatment) the 🟢 🥼 line stays visible at all times.
-
-If a treatment is already active when the manager presses `[🤒 Treatment]` from 🥼 → the new text is MERGED with the existing treatment description into one note.
-
-**Why this is the only automatic chain:** elsewhere every step is a separate manual click. Medically, "needs treatment" and "treatment started" are the same moment, so the bot records both at once instead of making the manager re-open the card.
-
-**📅 Reschedule** — compound 2-stage, exactly like every other reschedule.
-LLM text (why the visit moved) → calendar (new date) → main card. Works any number of times; each reschedule replaces the previous reason, and the 🥼 line — card AND list — shows it in the expandable quote. Available only while the visit still waits for a verdict.
-
-**🔴 Not suitable** — compound 2-stage → **GLOBAL STOP.**
-LLM text (reason) → calendar (rejection date) → the doctor visit closes as a rejection AND the candidate is marked rejected.
-
-**GLOBAL STOP** closes ALL active actions at once — period, coke, treatment, Other, DIF, flight — in a single step. The card then shows every action button red except `[🗑 Archive]` (blue), and `[↩️ To calling]` is blocked.
-
-**Why a 1st-doctor rejection stops everything:** if the doctor says she is not suitable, nothing else in the pipeline makes sense any more — there is no point waiting on her period, her coke course, or a flight. Closing every action in one step prevents a half-stopped candidate with stray active deadlines, and the only sensible next move (archive) is the one button left blue.
+**Treatment.** The doctor's plan can name a treatment step. Starting it is
+conveyor-3 work and is not available yet — if she asks how to start a treatment
+the doctor prescribed, say that it is not wired yet rather than inventing a path.
 
 **◀ Back** → submenu 🧪🥼🤒.
 
@@ -307,57 +296,14 @@ LLM text (why she dropped treatment) → calendar (**«When did she drop treatme
 ## 5. 🥼🥼 Doctor 2nd — donor verdict
 Relevant for any donor-containing program (`Surrogate + donor` or a pure `Donor`). Determines if the contact qualifies as an egg donor.
 
-### 5.1. Dispatch
-| State | What happens |
-|---|---|
-| EMPTY | Calendar (appointment date) |
-| ACTIVE | Sub-card: 3 action buttons |
-| closed successfully | Calendar → new appointment |
-| closed with negative outcome | Calendar → new appointment |
+### 5.1. The second doctor screen is a conversation too
+Pressing 🥼🥼 opens the same buttonless dialog — `◀ Back` and nothing else. The
+donor verdict comes from the doctor's own group and lands on her card by itself;
+there is no date to pick and no verdict to type. Correspondence with him is the
+thread under her card (§2.3).
 
-Manager can press 🥼🥼 at any time — full independence.
-
-**Entry calendar:**
-```
-👩 Kamila
-25 y.o.  📍 Tashkent region
-
-🎯 Surrogate + donor
-
-«When do you expect the 2nd doctor's answer?»
-📅 ...
-[◀ Cancel]
-```
-Picks date → main card.
-
-### 5.2. Doctor 2nd sub-card (ACTIVE)
-```
-👩 Kamila
-25 y.o.  📍 Tashkent region
-
-🎯 Surrogate + donor
-
-🥼🥼 2 Jun · in 18 days
-
-[🟢 Suitable]   [📅 Reschedule]
-[◀ Back]        [❌ Not suitable]
-```
-All buttons blue. 4 buttons (2+2 layout). (Note: the reject button is `❌`, while the closed line on the card shows `🔴 🥼🥼` — see §5.4.)
-
-### 5.3. Doctor 2nd actions
-**🟢 Suitable** — calendar only.
-Pick verdict date → main card. Program → `🎯 Surrogate + donor` — except a pure Donor, who stays `🎯 Donor` (full table in §5.5).
-
-**❌ Not suitable** — compound 2-stage.
-LLM text (reason) → calendar → main card. Program downgrades to `🎯 Surrogate`.
-
-**📅 Reschedule** — compound 2-stage, same as the 1st doctor: LLM text (reason) → calendar (new date) → main card. Unlimited repeats, reason replaced each time, the 🥼🥼 line (card AND list) shows it in the expandable quote after a reschedule. Available only while the visit awaits the verdict.
-
-**Important:** a 🥼🥼 rejection does NOT trigger a global stop. The candidate continues normally as a surrogate. All buttons stay in their normal colours.
-
-**Why the 2nd doctor is donor-only and age-gated, and why its rejection is harmless:** the 2nd doctor decides one thing only — whether she can also be an egg donor, which is possible only up to a certain age. A "no" there means she simply stays an ordinary surrogate; nothing about her surrogate path changes. That is the opposite of a 1st-doctor rejection (§3.5), which ends everything — so the 2nd verdict never stops the pipeline.
-
-**◀ Back** → submenu 🧪🥼🤒.
+There is no reschedule, by design: the wait for a donor verdict is the doctor's
+time, not something the manager can move or cancel.
 
 ### 5.4. Doctor 2nd track lines
 | State | RU | UZ |

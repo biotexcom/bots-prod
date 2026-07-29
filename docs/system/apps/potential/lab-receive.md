@@ -52,13 +52,15 @@ Reschedule/close/question are conducted via the `reschedule_send` /
   «couldn't process» banner. The `direction` filter is load-bearing — a concurrent
   `direction="lab"` receive-loop row is NOT confirm-gated and must not fake an
   outcome. See `producer-dialog.md`.
-- Unseen = lab-direction messages newer than the latest
-  `partner_messages_seen.up_to_event_id` (fold `compute_unseen_lab_msgs`;
-  SQL twin `libs/repositories/unseen_lab_messages.py` for the 💎 tab badge).
-- Badge surfaces: 💎 tab «💎 💬N» (girls with unseen), list row « 💬n» after
-  the name, card 🧪 button «🧪🥼🤒 💬n», submenu 🧪 button « 💬», dialog-entry
-  hint `ProducerDialogTemplates.unread_hint()`. Cleared ONLY via the
-  `mark_messages_seen` tool (the brain surfaces the messages first).
+- Unseen = lab-direction messages after that performer's read watermark.
+  **fix-2:** the source is `services/track_state/conversation_state.py`, whose
+  watermark is the MAX of the legacy `partner_messages_seen.up_to_event_id`
+  pass and the new `CONVERSATION_READ` event (the SQL twin
+  `libs/repositories/unseen_lab_messages.py` still serves the 💎 tab badge).
+- Badge surfaces, all `💬N` WITH the number since fix-2 (ledger 8): 💎 tab,
+  list row after the name, card 🧪 button, submenu 🧪 button. The dialog-entry
+  hint is DELETED. Cleared ONLY by the manager — [Прочитано] on the thread, or
+  her own reply (`CONVERSATION_READ`); the brain can no longer clear a badge.
 
 ## Pending identity
 `record_identity_answer(answer="pending")` (the manager's "wait / I'll check"

@@ -203,3 +203,44 @@ entry (T12). Doctor-side donor-tool events live in
 - `normalizer_cancelled` (INFO) — moved, not new: T1 lifted it into the shared
   `handlers/confirm_flow.py` bodies; the two verdict-reject flows still emit it
   from their own modules.
+
+## fix-2 (conveyor-2-fix-2) — the conversation thread, instant ✅, the bans
+
+- `conversation_read` (INFO) — the manager pressed [Прочитано] on a thread;
+  `apps/potential/features/potential_pipeline/handlers/track_b/thread.py::on_thread_read`.
+  Carries `manager_id`, `contact_id`, `performer`, `up_to_event_id` — the
+  watermark the `CONVERSATION_READ` event stored. This is the ONLY thing that
+  marks correspondence read (the brain's `mark_messages_seen` is retired).
+- `thread_reposted` (INFO) — a thread message was drawn fresh under her card;
+  `thread.py::post_thread_fresh`. Carries `manager_id`, `contact_id`,
+  `performer`, `lines`.
+- `thread_reply_opened` (INFO) — [Ответить] entered the producer dialog bound to
+  that conversation; `thread.py`. A one-shot business event, deliberately NOT
+  `*_started` (it has no completion — the pairing guard is right).
+- `thread_repost_failed` (ERROR) — a debounced repost task died; `thread.py`.
+  Pages the error topic: her card is missing correspondence she was notified of.
+- `link_token_created` / `link_tokens_killed` (INFO) —
+  `libs/files/link_tokens.py`. Carry `conversation_key` and the kind/count; the
+  token VALUE is never logged (§4.8 — it is the whole credential).
+- `link_token_unreadable` (WARNING) — a token resolved to garbage;
+  `link_tokens.py::resolve`. Carries `reason` (`not_json` / `wrong_shape`).
+- `file_link_served` (INFO) / `file_link_unfetchable` (INFO) /
+  `file_link_fetch_failed` (ERROR) / `file_link_no_path` (ERROR) /
+  `file_link_download_empty` (ERROR) — `libs/api/routes/files.py`. The ERROR
+  arms page because a manager clicked a link and got nothing.
+- `lab_confirm_toast_shown` (INFO) — the lab ✅ answered with the brain's toast;
+  `apps/lab/features/dialog/handlers.py`. Terminal, no pair.
+- `brain_dialog_question_icon_stripped` (INFO) — a leading ❓ was removed from a
+  reply before it reached a screen; `libs/flows/brain_markers.py`.
+- `unfinished_confirm_insert_failed` (ERROR) — the ✅ crash-net row could not be
+  opened, so the press fell back to the AWAITED flow;
+  `producer_dialog.py::on_confirm`.
+- `confirm_instant_redraw_failed` (ERROR) — the instant card redraw broke; the
+  work still proceeded (`producer_dialog.py::_redraw_now`).
+- `confirm_behind_card_failed` / `confirm_behind_card_crashed` (ERROR) — the
+  confirm turn running behind the redrawn card failed; the card already shows a
+  committed-looking state, so both page.
+- `unfinished_confirm_sweep_started` / `unfinished_confirm_sweep_completed`
+  (INFO) + `unfinished_confirm_stale` (ERROR) + `unfinished_confirm_sweep_failed`
+  (ERROR) — the boot sweep, `apps/potential/services/stale_confirms.py`. A stale
+  row means a process died mid-confirm and the card is lying; it pages.

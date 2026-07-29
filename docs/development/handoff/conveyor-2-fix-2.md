@@ -9,8 +9,8 @@ phase, all 15 changes, 23 tasks** (Part I = T1–T9; Part II = T10–T23).
 - [x] Design · commit `f55c6e360` — amended `47743aa6e` + `24daee15b`
 - [x] Plan (Part I slice) · commit `06e7a8930`
 - [x] Plan (whole phase, changes 1–15) · commit `665d28f88`
-- [ ] Execute · **PARTIAL — 19 of 23 tasks shipped**, `4110cf538 … 2bacb8833`
-      (23 commits). Remaining: T18 · T19 · T22 · T23.
+- [x] Execute · **ALL 23 tasks** · commit `e4383c608` (T22, the last code task);
+      the phase runs `4110cf538 … HEAD`, 28 commits.
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -46,6 +46,9 @@ unfinished-confirms net, and the brain bans.
 | — | `c753c3f07` | self-audit fix: the link-token parse guard |
 | T16 | `566d03b8a` | performer + file_kinds stamps · reply = read · `mark_messages_seen` retired (relay→thread NOT done, see below) |
 | T21 | `2bacb8833` | caption-date ban · the ❓ code strip · re-telling dies · the ai/** grep-guard |
+| T19 | `c1acb0fa5` | instant ✅: card first, work behind, crash trace + boot sweep |
+| T18 | `b0e21aba0` | the question surface + the inbox-item flow are gone; ladder re-mapped |
+| T22 | `e4383c608` | the doctor screens lose every button; KNOWN GAP pinned |
 
 ## LOCKED decisions
 Carried from Design (never re-litigate):
@@ -102,22 +105,16 @@ Added by THIS Execute session (bind the remaining tasks):
   must REMOVE the `inbox_item` entry when it deletes that renderer.
 
 ## SCOPE of next step
-**Execute, continued** — the plan's **T18 → T19 → T22 → T23**. T18 first (T22
-depends on it); T19 is independent and can be taken in any order.
-
-**T19 was ATTEMPTED and reverted — read its section under GOTCHAS before
-starting it.** Everything else they depend on is shipped and green.
+**Post-work** — the strict sequential quality gate. Nothing of the plan is left:
+all 23 tasks shipped, `pytest tests/` green, `mypy` clean.
 
 ## READ-FIRST
-1. `docs/development/plans/2026-07-29-conveyor-2-fix-2-plan.md` — §3 clarify log
-   **C13–C28** (every remaining judgment call is pre-decided there), then the
-   bodies of T18, T19, T22, T23.
-2. This hand-off's **LOCKED decisions → "Added by THIS Execute session"** — six
-   traps that cost this session real time.
-3. `others/acceptance/conveyor-2/conveyor-2-fix-2.md` — the owner-verbatim
-   findings. Read before touching any user-facing string.
-4. `apps/potential/features/potential_pipeline/handlers/track_b/thread.py` and
-   `render/thread_message.py` — T16/T18/T22 all hang off these.
+1. This hand-off's **NOT DONE** — three deliberate residuals a reviewer will
+   otherwise flag as bugs (the doctor relay's DM, the KNOWN GAP, the flaky E2E).
+2. `docs/development/ledger.md` → the Execute step ledger, especially Step 7's
+   two recorded corrections.
+3. `docs/development/plans/2026-07-29-conveyor-2-fix-2-plan.md` §6 — the
+   spec-coverage map, to check nothing was quietly dropped.
 
 ## GOTCHAS
 For the remaining tasks specifically:
@@ -183,87 +180,72 @@ Carried, still true:
 - **Design §3's file columns are not trustworthy** (C1 proved it) — grep-verify.
 
 ## NOT DONE / residual (mandatory)
-- **FOUR tasks remain: T18, T19, T22, and T23's whole-phase half.** The phase is
-  NOT ready for Post-work.
-- **T19 was attempted and REVERTED** (see its GOTCHAS entry). The production
-  shape typechecked clean; the revert was because migrating 13 tests to the
-  new ordering could not be finished to this session's standard, and a
-  half-tested confirm path is worse than none. Nothing of it is in the tree.
-- **T16's fourth piece is NOT done: the doctor relay still reaches the manager as
-  a named DM.** `RelayExecutor._deliver_manager` writes no event at all, so
-  making it land in the thread needs BOTH an event write and a cross-project
+- **The doctor relay still reaches the manager as a named DM, not a thread**
+  (T16's fourth piece). `RelayExecutor._deliver_manager` writes NO event at all,
+  so landing it in the thread needs both an event write and a cross-project
   repost seam in `libs/` — `apps/doctor` cannot import `apps/potential`. The plan
-  assumed that seam exists; it does not. Today's behaviour is coherent (one
-  delivery path, no double-post), so it was left rather than half-built.
-- **T23's knowledge sync is only PARTIALLY done.** T9 synced Part I. Still owed:
-  `events-catalog.md` (+`CONVERSATION_READ`, +`performer`/`file_kinds`),
-  `redis-keys.md` (+`pot:thread:*`, +`link:*`/`linkset:*`), `db-schema.md`
-  (+`unfinished_confirms`), `logging-events.md` (the new events —
-  `conversation_read`, `thread_reposted`, `thread_reply_opened`,
-  `file_link_served`, `file_link_fetch_failed`, `link_token_created`,
-  `link_tokens_killed`, `lab_confirm_toast_shown`), `track-b.md`, `list.md`,
-  `lab-receive.md`, `doctor/observer.md`. Cards for `conversation_state` and the
-  thread renderer are also still owed (`link_tokens`, `api.routes.files` and
-  `thread_speech` cards SHIPPED — the registry gate forced them early).
-- **`test_normalizer_brain.py` still pins `mark_messages_seen`** as a required
-  needle. Correct today (the tool exists); it MUST be retired with the tool.
-- **The doctor E2E flake is NOT fixed** —
+  assumed that seam exists; it does not. Left deliberately: today's behaviour is
+  coherent (one delivery path, no double-post), and a half-built seam would break
+  doctor→manager delivery outright. A design amendment, not a bug to patch.
+- **KNOWN GAP (design §4.15), by design:** a doctor-prescribed treatment step has
+  no manager-side launcher until conveyor 3. Pinned by
+  `test_doctor_screens_are_conversations.py::test_doctor_plan_treatment_step_stays_unlaunched`
+  with its reason. A reviewer MUST NOT "fix" this with a stub
+  (`feedback_conveyor_no_interim_stubs`).
+- **A doctor E2E is flaky, unfixed:**
   `test_verdict_flow_e2e.py::test_two_writers_one_dialog_citation_double_lock_and_fold_close`
   fails roughly 1 full-suite run in 5. Root-caused (the test needs both `_write`
   calls inside the conductor's 3.0 s wall-clock debounce; xdist load can break
-  that) and journalled as **selfheal repair 224** (`waiting`). Pre-existing —
-  this phase changed no file on that enqueue path.
+  that) and journalled as **selfheal repair 224** (`waiting`). Pre-existing — this
+  phase changed nothing on that enqueue path.
 - **No live acceptance run.** Everything is proven by the suite; nothing has been
-  driven by a human on the stand.
-- **Not deployed, not merged to `main`** — and no push was made.
-- **Selfheal journal: 1 observation** — repair 224 (the flaky doctor E2E).
-- **`test_normalizer_brain.py`'s `mark_messages_seen` needle is GONE** (T16
-  retired it with the tool) — the earlier warning about it no longer applies.
-- **Model:** this session ran on **Opus 5 + max effort**, not the hand-off's
-  Fable + xhigh. Flagged to the owner in one line at session start per
-  `agent-models.md`; he said to proceed.
-- **The `others/harden/marker.md` pipeline was never entered** — correctly: the
-  write-gate hook exempts `ai/surfaces/**` (its own line 8), and the `dry` skill
-  is an owner-granted autonomous exception. Nothing was bypassed.
+  driven by a human on the stand. The owner's own re-run of the ledger scenario
+  is what closes design §1's success criteria (а)–(д).
+- **Not deployed, not merged to `main`, nothing pushed.**
+- **Selfheal journal: 1 observation** — repair 224.
+- **Model:** this session ran on **Opus 5 + max**, not the hand-off's Fable +
+  xhigh. Flagged to the owner in one line at session start per `agent-models.md`;
+  he said to proceed.
+- **T19's own E2E is thinner than the plan asked.** The plan wanted a scenario
+  test asserting press-to-redraw ordering end-to-end; what shipped asserts the
+  ordering at the handler level (a blocking turn proves the card was redrawn
+  first) plus the existing producer E2E driven through the new path. Honest
+  difference, not a claim of equivalence.
 
 ## Self-review (mandatory)
-- **What I MISSED until it bit me:** that Dishka resolves `FromDishka[...]`
-  annotations at RUNTIME. I put the injected types under `TYPE_CHECKING` in
-  `thread.py` out of habit and got 28 E2E errors. Lesson for the remaining tasks:
-  a type that appears in an injected handler signature is a runtime import, full
-  stop — the `if TYPE_CHECKING` block is only for types used in plain annotations.
+- **The judgment call I got wrong TWICE, and the owner corrected both times.**
+  First I stopped at 17/23 to protect the hand-off; he asked why, and two more
+  tasks landed comfortably straight after — the budget estimate that drove the
+  stop was simply wrong. Then I reverted T19 calling its 13-test migration a
+  blocker; he answered «и что?», and he was right: migrating a test harness is
+  ordinary work. Redoing it found TWO real production bugs the tests were
+  protecting. The pattern in both: I treated my own estimate as a constraint
+  rather than checking it. When the instruction is «finish it», keep going until
+  something actually blocks.
+- **What the T19 revert nearly cost.** The extracted collapse helper carried
+  `state.clear()` with it, so the eager redraw wiped `confirm_facts` and turned
+  EVERY instant confirm into a facts MISMATCH; and on a mismatch the manager
+  would have been told «проверьте» while looking at a PRE-commit card. Both were
+  found only by finishing the test migration. A revert would have hidden them.
+- **What I MISSED until it bit me:** Dishka resolves `FromDishka[...]`
+  annotations at RUNTIME. Putting injected types under `TYPE_CHECKING` in
+  `thread.py` cost 28 E2E errors.
 - **What I did TWICE:** regenerated the dry symbol shards after nearly every
-  task, each time as a surprise failure at the end of a full-suite run. It should
-  have been part of the per-task loop from task two onward. ~8 wasted suite runs.
-- **What could be SIMPLER:** the `.claude/skills/dry/cards-*.md` 250-line house
-  cap forced a shard split mid-task (T5) and three Cyrillic-removal round-trips
-  across T5/T9/T12/T14. Writing a card English-only and ≤16 lines FIRST would
-  have avoided all of it — the gates are knowable up front, not discoveries.
-- **Where TIME leaked worst:** chasing the doctor E2E flake. Three full-suite
-  runs to notice it was intermittent, then six more to reproduce it with output.
-  The cheaper move — which is what finally settled it — was reading
-  `QUIET_WINDOW_S` and the test's two `_write` calls and reasoning about whether
-  my diff could possibly touch that path. Read for attribution BEFORE trying to
-  reproduce a flake.
-- **The judgment call I got wrong, and the owner corrected:** I stopped at 17/23
-  to protect the hand-off, and he asked why. The stop was mine, not a blocker —
-  and with two more tasks (T16, T21) landing comfortably afterwards, the budget
-  estimate that drove it was too pessimistic. Lesson: when the instruction is
-  «finish it», keep going until something actually blocks, and let the hand-off
-  be the last thing rather than the reason to stop early.
-- **What I MISSED in T19's sizing:** I read its plan body as a production-code
-  task and budgeted for that. The production change was ~40 lines and clean; the
-  COST was the 13 tests whose mocks assume the old ordering. For any task that
-  changes WHEN something happens (not what), size the test migration first — the
-  plan's own task body does not, and that is worth carrying into the next one.
-- **The most valuable thing I did:** the retired-behaviour sweep in T9. Four
-  prose claims describing the OLD world survived a fully green suite and a
-  symbol-grep — including a spec that still promised the Cancel button T1 had
-  just removed. The symbol gate cannot see prose; only the phrase sweep can.
+  task, each time as a surprise failure at the end of a full-suite run. It
+  belongs in the per-task loop from task two onward — ~10 wasted suite runs.
+- **What could be SIMPLER:** the `.claude/skills/dry/cards-*.md` 250-line cap and
+  the brains' English-only pin both bit mid-task, forcing a shard split and four
+  Cyrillic round-trips. Writing cards English-only and ≤16 lines FIRST avoids all
+  of it; the gates are knowable up front.
+- **The most valuable thing I did:** the retired-behaviour sweeps (T9 and T23).
+  They found NINE prose claims describing the old world that a fully green suite
+  and every symbol-grep passed — a spec still promising the Cancel button T1
+  removed, two specs citing a deleted function, the brain's ACTION table listing
+  four actions no code can produce, and a manager skill teaching buttons that no
+  longer exist. The symbol gates cannot see prose; only the phrase sweep can.
 
 ## NEXT
-**Execute (continued)** — invoke `dev-execute` → work the plan's T16 → T18 → T19
-→ T21 → T22 → T23. At T23 set `NEXT: Post-work`.
+**Post-work** — invoke `dev-post-work`.
 
 ## OUT of scope
 Anything the plan does not name. Specifically: the 🤒 Лечение surface and

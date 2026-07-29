@@ -123,3 +123,22 @@ milestone to the ACTIVE send.
 - `EventType` values are persistent — renaming requires a data migration. The reason codes (`ReasonCode`) are likewise persisted.
 - `reason_code=doctor_reject` is the real doctor-rejection code; the archive `doctor_reject_reused` reason is fictional (never written) — see `system/terminal.md`.
 - The unique partial indexes on the four terminal events are listed in `system/db-schema.md`; `added_to_pipeline` deliberately has none.
+
+## fix-2 — the conversation lane
+
+- **`CONVERSATION_READ`** (new) — payload `{performer, up_to_event_id}`. Written
+  by the thread's [Прочитано] (`handlers/track_b/thread.py`) and by the
+  manager's own reply (`mcp_producer_tools.py::_mark_conversation_read` — C20,
+  answering IS reading). Strictly PER PERFORMER: a lab read never closes a
+  doctor thread (grill §5.1). The fold
+  (`services/track_state/conversation_state.py`) takes each performer's
+  watermark as the MAX of this event and the legacy pass.
+- **`PARTNER_MESSAGES_SEEN`** — LEGACY. No writer emits it any more, and it
+  stays READABLE forever: live girls carry it, and the conversation fold folds
+  it in so already-read messages did not resurface on ship day (C13,
+  `database.md` §20's graceful-fallback period).
+- **`LAB_MESSAGE` / `DOCTOR_MESSAGE`** — two ADDITIVE payload keys (C14/C22):
+  `performer` (`lab` / `doctor_1st` / `doctor_2nd`) stamped by every writer that
+  knows the duty, and `file_kinds` (same index as `file_ids`). Legacy rows carry
+  neither; the fold infers the performer (question program → `_performer_of`,
+  then the lane default) and pads kinds to `document`.

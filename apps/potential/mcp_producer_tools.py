@@ -1808,9 +1808,10 @@ async def _deliver_into_lab_topic(
 async def _run_ask_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     """T12 (design §4.5 Track B): the manager's FORMAL question to the lab.
 
-    `deliver_to_topic` posts a message and forgets it; this one is answerable —
-    it writes the `question` payload, so the card grows a 🧪 question line and
-    the lab's own reply closes it (the shipped reply resolution stamps
+    Both land in the SAME conversation the manager sees as one thread (fix-2
+    §4.7 — the untracked delivery kind is gone); the difference is only that
+    this one is ANSWERABLE: it writes the `question` payload, so the card
+    TRACKS it until the lab replies (the shipped reply resolution stamps
     `reply_to_event_id`, which is what the fold reads).
 
     Unlike `ask_doctor` there are no age/program gates: those decide ADMISSION,

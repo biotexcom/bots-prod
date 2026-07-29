@@ -73,3 +73,18 @@ in one transaction (`services/archive_service.py`, see `system/terminal.md`).
 
 - Potential schema is consolidated into a single `db/migrations/potential/001_init.sql` (originally 001–008). Steps 5–6 of that file backfill `added_to_pipeline` events + `pipeline_added_at` for existing `wants_program`/`thinking`/`manually_added` contacts so they appear in Потенциальные on first deploy.
 - Migrations are append-only and applied in filename order per namespace (`call_bot.applied_migrations`, composite PK `(namespace, filename)`); never edit an applied file (see `.claude/rules/database.md`).
+
+## `call_bot.unfinished_confirms` (fix-2 §4.11, migration `potential/004`)
+
+One row per ✅ whose card was already redrawn but whose background work has not
+landed. Columns: `id` (identity PK) · `contact_id` bigint NOT NULL REFERENCES
+`call_bot.contacts(id)` ON DELETE CASCADE · `manager_id` bigint · `facts` jsonb ·
+`confirm_msg_id` bigint · `created_at` timestamptz DEFAULT now(). Indexed on
+`contact_id` (Postgres indexes no FK by itself) and on `created_at` (the sweep
+reads by age).
+
+Written synchronously BEFORE the instant redraw and deleted when the work lands
+(`producer_dialog.py`); `services/stale_confirms.py::page_stale_confirms` runs at
+boot beside the migrations and pages anything older than 120 s — a process that
+died mid-confirm left a card claiming something the database never got. There is
+deliberately NO replay: the owner re-presses ✅ himself.

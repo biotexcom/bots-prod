@@ -52,3 +52,19 @@ that `/start` drains (batch-delete). Same list обзвон uses.
 
 The folded-list **cache** (`ListRowCache`) is in-process memory (15s TTL), NOT
 Redis — see `system/list.md`. Only the UI-state hash above is persisted in Redis.
+
+## fix-2 — the thread and its file links
+
+- **`pot:thread:{tid}:{contact_id}`** — HASH, field = performer, value = the
+  thread message id currently on screen; TTL 30 d, refreshed on write
+  (`repositories/redis_potential_session.py`). One hash per (manager, girl) so
+  closing the lab thread cannot disturb the doctor's. EPHEMERAL by design — the
+  truth is the event fold; this only remembers WHICH message is on screen.
+- **`link:{token}`** — STRING, `{"file_id", "kind"}` JSON, `EX` 7 d
+  (`libs/files/link_tokens.py`). The safety back-stop only: a link's real life
+  ends when the manager reads the conversation.
+- **`linkset:{conversation_key}`** — SET of that conversation's tokens, same
+  TTL. `[Прочитано]` UNLINKs every member and the set itself, which is what
+  makes a thread's links die with it. `conversation_key` is
+  `"{tid}:{contact_id}:{performer}"`, or `"{tid}:general:{performer}"` for a
+  girl-less thread.

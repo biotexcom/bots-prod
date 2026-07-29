@@ -133,3 +133,45 @@ General topic and writes NO event, so it can never touch a card (rule C26).
 The one-open-question belt is PER-PERFORMER on both `ask_doctor` and `ask_lab`:
 an open question to a doctor says nothing about the lab, and blocking one on the
 other is the single-anchor bug the per-performer fold retired.
+
+## fix-2 — the two doctor screens became conversations (change 15)
+
+Pressing 🥼 1-й врач or 🥼🥼 2-й врач enters the SAME buttonless brain dialog
+🧪 enters (`submenu_handler.py::on_doctor_1st_stage` / `on_doctor_2nd_stage` →
+`producer_dialog.py::enter_producer_dialog`) — EMPTY, CLOSED_* and ACTIVE alike.
+◀ Назад is the only button anywhere on those surfaces.
+
+Deleted with the screens: `render/sub_doctor_1st.py`, `render/sub_donor_verdict.py`,
+`handlers/track_b/{verdict_ok,verdict_rejected_flow,donor_verdict_ok,
+donor_verdict_rejected_flow,doctor_reschedule_flow,doctor_1st_entry_picker,
+doctor_2nd_entry_picker}.py`, their routers and their state groups. Nothing
+replaced them: the conveyor already writes the verdict (kind · motivation ·
+reason_code · the full plan) via `adapters/doctor_sink.py` and dispatches her
+automatically via `services/doctor_dispatch.py`.
+
+`verdict_treatment_flow.py` SURVIVES with one door instead of two: its
+`entry_filter` is None and `enter_conveyor_treatment` (called from
+`submenu_handler.py` for the 🤒 track button) is the only entry. Deleting the
+module would break 🤒 Лечение, which stays exactly as it is until conveyor 3.
+
+**KNOWN GAP, by design — never patch it with a stub.** The 🤒 button on the
+doctor screen was the only writer of `ACTION_SCHEDULED(kind="treatment")`
+against a doctor's plan step, so a doctor-prescribed treatment step has no
+manager-side launcher until conveyor 3 ships
+(`feedback_conveyor_no_interim_stubs`). Pinned by
+`test_doctor_screens_are_conversations.py::test_doctor_plan_treatment_step_stays_unlaunched`.
+
+## fix-2 — the question surface is gone (ledger 11)
+
+The card line «🔵 🥼 <дата> вопрос врачу», its `Вопрос:/Ответ:` expandable, the
+closed-question rung of the 💤 idle line and the question rung of the LIST
+ladder are all removed, together with `render/question_line.py` and the wordings
+`question_to_doctor(_days)` / `question_to_lab(_days)` / `question_answer_full`.
+
+The ladder rung is RE-MAPPED, not deleted: `build_b_winner_line` falls through
+to the performer's own stage line, so a girl whose only live thing is an open
+question still appears on the list (grill §5.10).
+
+`services/track_state/question_state.py` is UNTOUCHED — the gate «уже
+спрошено», the Q↔A pairing and the brain's STATE all still read it. Only its
+RENDER consumers died.
