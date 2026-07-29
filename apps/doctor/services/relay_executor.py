@@ -4,8 +4,11 @@ A deterministic send from the fate ROW's payload — no model turn: the proposal
 already previews the EXACT outgoing text + resolved files. Manager relays
 re-resolve `assigned_to` at send time (edge 5 — a changed manager wins; none →
 a paged error — the proposal's keyboard is stripped at the press (F2-53 §8), so
-there is no group retry affordance) and deliver a named DM (plain `bot.*` — DMs are
-not the 20/min group budget). Lab relays ride `LabDispatcher.deliver` into the
+there is no group retry affordance) and deliver NOTHING directly: change 17b
+retired the named DM, because change 17 made the correspondence thread post on
+arrival and the two together put the same words twice in the same chat. The
+manager-lane delivery IS the `doctor_message` event below. Lab relays ride
+`LabDispatcher.deliver` into the
 girl's lab topic, the UZ half Latin-guarded at the seam, natively quoting the
 p-anchor. On success, in order: delivery → `record_relay_sent` (immediately —
 the stamp is the retry-safety marker) → candidate event → fate
@@ -31,7 +34,6 @@ from libs.flows.observer_proposals import (
 )
 from libs.lab_link import RelayOrigin
 from libs.models.enums import SpeakerRole
-from libs.telegram.dm_files import send_named_dm
 from libs.telegram.media_albums import FilePair
 from libs.telegram.speech import compose_relayed_speech
 
@@ -259,9 +261,18 @@ class RelayExecutor:
         topic: TopicCase,
         doctor_name: str,
     ) -> tuple[int, list[int]] | None:
-        """The named DM to the girl's manager — (assigned DM chat, sent ids);
+        """Resolve the girl's manager — (assigned DM chat, no sent ids);
         None = no manager (paged — the proposal's keyboard is already stripped,
-        so a retry press is impossible; recovery is a manual owner op)."""
+        so a retry press is impossible; recovery is a manual owner op).
+
+        Change 17b: the named DM is GONE. It was the doctor's ONLY delivery while
+        the thread had no production caller; now that change 17 posts the thread
+        on arrival, sending both put the same words twice in the same chat. The
+        `MANAGER_MSG` refs it wrote were never read — no handler in the manager's
+        private chat resolves an inbound reply — so no reply path dies with it;
+        the thread's [Ответить] is the one that works. The manager is still
+        resolved, because a girl with none must page rather than deliver.
+        """
         contact = await self._contacts.get_by_id(topic.case.contact_id)
         assigned = contact.assigned_to if contact is not None else None
         if assigned is None:
@@ -272,9 +283,7 @@ class RelayExecutor:
                 contact_id=topic.case.contact_id,
             )
             return None
-        text = compose_relayed_speech(SpeakerRole.DOCTOR, doctor_name, payload.text_ru)
-        ids = await self._compose_dm(assigned, text, self._files(payload))
-        return assigned, ids
+        return assigned, []
 
     async def _deliver_lab(
         self,
@@ -323,15 +332,9 @@ class RelayExecutor:
     @staticmethod
     def _files(payload: RelayOutPayload) -> list[FilePair]:
         """The row's `(file_id, kind)` pairs, both delivery halves' shared
-        shape for `_compose_dm` / `LabDispatcher.deliver`. `strict=False` kept:
+        shape for `LabDispatcher.deliver`. `strict=False` kept:
         legacy rows may carry uneven id/kind lists."""
         return list(zip(payload.file_ids, payload.file_kinds, strict=False))
-
-    async def _compose_dm(
-        self, chat_id: int, text: str, files: list[FilePair]
-    ) -> list[int]:
-        """Thin wrapper over the shared named-DM composer (f8c Task 10)."""
-        return await send_named_dm(self._bot, chat_id, text, files)
 
     def _doctor_row(self, case: DoctorCase) -> DutyRow | None:
         """ONE duty-row resolve — name AND telegram id come from it (f8b T5)."""

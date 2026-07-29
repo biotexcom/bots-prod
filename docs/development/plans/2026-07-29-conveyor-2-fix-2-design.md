@@ -443,10 +443,14 @@ The wiring itself is pinned by a test that asserts each sink CALLS the notifier 
 not merely that the notifier works when called. That inversion is what «built but
 unwired» defeats.
 
-NOT closed here: the relay's named DM is now a genuine duplicate of the thread and
-should go, but removing it also removes the `MANAGER_MSG` delivered-ref that routes
-a NATIVE reply back to the doctor. The thread's [Ответить] is the intended path;
-retiring the DM is its own change.
+**17b, same session: the named DM is retired.** With the thread posting on arrival
+the DM became a pure duplicate — the same words twice in the same chat. The worry
+that its `MANAGER_MSG` ref carried a native-reply path did not survive a grep: NO
+handler in the manager's private chat reads an inbound reply (`apps/potential` never
+touches `DeliveredRefsRepo`, and the only reader keys on the LAB group's chat id), so
+the refs were write-only. `_deliver_manager` now resolves the manager and sends
+nothing; `_compose_dm` went with it as dead code. The lab's GENERAL relay keeps its
+DM — a girl-less question has no card and no thread.
 
 ## 5. Grill results
 

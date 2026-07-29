@@ -20,6 +20,8 @@ phase, all 15 changes, 23 tasks** (Part I = T1–T9; Part II = T10–T23).
       Found while explaining change 16's residuals: fix-2 shipped the thread
       UNREACHABLE (no production caller), so the lab's answer was a badge number
       and nothing else. Owner: «чини сейчас».
+- [x] Change 17b · the doctor's named DM retired — a pure duplicate once the thread
+      posts on arrival. `_compose_dm` went with it as dead code.
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -189,11 +191,9 @@ Carried, still true:
 - **Design §3's file columns are not trustworthy** (C1 proved it) — grep-verify.
 
 ## NOT DONE / residual (mandatory)
-- **The doctor RELAY's named DM is now a genuine duplicate.** Change 17 made the
-  thread post on arrival, so his words appear twice: the named DM and the thread.
-  Removing the DM also removes the `MANAGER_MSG` delivered-ref that routes a
-  NATIVE reply back to him — the thread's [Ответить] is the intended path, but
-  retiring the DM is its own change with its own proof. Left deliberately.
+- ~~The doctor RELAY's named DM~~ — CLOSED by change 17b in the same session. The
+  native-reply worry did not survive a grep: nothing in the manager's private chat
+  reads an inbound reply, so the `MANAGER_MSG` refs were write-only.
 - **A ruling no longer pushes anything to the manager.** With the thread copy gone
   (change 16 item 4) the 💬 badge no longer lights for a DECISION; she sees it on
   the card and in the list. Stated to the owner and accepted — a decision is not

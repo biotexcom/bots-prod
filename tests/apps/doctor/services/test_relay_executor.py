@@ -25,7 +25,7 @@ from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.services.dialog_service import TopicCase
 from apps.doctor.services.relay_executor import RelayExecutor
 from libs.doctor_link import CandidateDoctorSink
-from libs.flows.delivered_refs import DeliveredKind, DeliveredRefsRepo
+from libs.flows.delivered_refs import DeliveredRefsRepo
 from libs.flows.observer_proposals import (
     ObserverProposalKind,
     ObserverProposalsRepo,
@@ -173,9 +173,17 @@ class _Deps:
         )
 
 
-async def test_manager_relay_delivers_named_dm_and_writes_event(
+async def test_manager_relay_writes_the_event_and_sends_no_dm(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Change 17b: the named DM is GONE — the thread is the manager's surface.
+
+    Until change 17 the DM was the ONLY delivery (the thread had no production
+    caller), so it had to stay. Now the thread posts on arrival and the DM is a
+    pure duplicate: the same words twice in the same chat. Nothing read its
+    `MANAGER_MSG` ref either — no handler in the manager's private chat resolves
+    an inbound reply, so no reply path dies with it (the thread's [Ответить] is
+    the one that works)."""
     d = _Deps()
     frozen = datetime(2026, 7, 16, 12, 0, tzinfo=UTC)
     monkeypatch.setattr(
@@ -183,14 +191,8 @@ async def test_manager_relay_delivers_named_dm_and_writes_event(
     )
     ok = await d.executor().execute(row=_row(), presser_id=500, topic=_topic())
     assert ok is True
-    # named DM: the sender-name prefix is code-composed
-    kw = d.bot.send_photo.await_args.kwargs
-    assert kw["chat_id"] == _MANAGER_TG
-    # F2-45: the doctor's words reach the manager in the ONE relayed-speech
-    # format (🥼 + bold full name + blank line); DMs ride the bot's HTML default.
-    assert kw["caption"] == compose_relayed_speech(
-        SpeakerRole.DOCTOR, "Иванова Наталья", "Пусть уточнит дату родов"
-    )
+    d.bot.send_photo.assert_not_awaited()
+    d.bot.send_message.assert_not_awaited()
     ev = d.sink.doctor_message.await_args.kwargs
     assert ev["recipient"] == "manager"
     assert ev["group_key"] == _PID
@@ -198,7 +200,7 @@ async def test_manager_relay_delivers_named_dm_and_writes_event(
     # order: event → relay stamp → fate → DELETE the confirmation (f8a T7)
     d.proposals.record_relay_sent.assert_awaited_once()
     relay = d.proposals.record_relay_sent.await_args.args[1]
-    assert relay["recipient"] == "manager" and relay["sent_msg_ids"]
+    assert relay["recipient"] == "manager" and relay["sent_msg_ids"] == []
     assert relay["sent_at"] == frozen.isoformat()  # frozen clock (testing.md #16)
     fate_args = d.proposals.set_fate.await_args
     assert fate_args.args == (_PID, ProposalFate.CONFIRMED)
@@ -278,46 +280,6 @@ async def test_lab_relay_delivers_uz_native_reply() -> None:
     assert ev["recipient"] == "lab"
 
 
-@pytest.mark.parametrize(
-    ("file_ids", "kinds", "caption_len", "expect"),
-    [
-        (["f-1"], ["photo"], 10, "single_captioned"),
-        (["f-1", "f-2"], ["document", "document"], 10, "album_with_caption"),
-        (["f-1", "f-2"], ["document", "document"], 2000, "text_then_album"),
-    ],
-)
-async def test_composition_rules(
-    file_ids: list[str], kinds: list[str], caption_len: int, expect: str
-) -> None:
-    d = _Deps()
-    row = _row(
-        {
-            "file_ids": file_ids,
-            "file_kinds": kinds,
-            "file_nos": list(range(len(file_ids))),
-            "text": "х" * caption_len,
-            "text_ru": "х" * caption_len,
-        }
-    )
-    ok = await d.executor().execute(row=row, presser_id=500, topic=_topic())
-    assert ok is True
-    if expect == "single_captioned":
-        d.bot.send_photo.assert_awaited_once()
-        assert d.bot.send_photo.await_args.kwargs["caption"]
-        d.bot.send_message.assert_not_awaited()
-    elif expect == "album_with_caption":
-        d.bot.send_media_group.assert_awaited_once()
-        media = d.bot.send_media_group.await_args.kwargs["media"]
-        # fix-1 F2-55: the caption rides the LAST item (renders under the pack).
-        assert media[-1].caption and not getattr(media[0], "caption", None)
-        d.bot.send_message.assert_not_awaited()
-    else:  # caption > 1024 → text message first, then the bare album
-        d.bot.send_message.assert_awaited_once()
-        d.bot.send_media_group.assert_awaited_once()
-        media = d.bot.send_media_group.await_args.kwargs["media"]
-        assert not getattr(media[0], "caption", None)
-
-
 async def test_answering_relay_writes_answers_topic_message_id() -> None:
     d = _Deps()
     row = _row(
@@ -327,19 +289,6 @@ async def test_answering_relay_writes_answers_topic_message_id() -> None:
     assert ok is True
     ev = d.sink.doctor_message.await_args.kwargs
     assert ev["answers_event_id"] == 345  # the adapter resolves its topic msg id
-
-
-async def test_telegram_failure_before_stamp_writes_nothing() -> None:
-    # Post-work CR gap 2: the send died → the exception surfaces to the press
-    # seam (which pages the error topic) and NO false bookkeeping is written —
-    # no relay stamp, no candidate event, no fate.
-    d = _Deps()
-    d.bot.send_photo.side_effect = RuntimeError("telegram down")
-    with pytest.raises(RuntimeError):
-        await d.executor().execute(row=_row(), presser_id=500, topic=_topic())
-    d.proposals.record_relay_sent.assert_not_awaited()
-    d.sink.doctor_message.assert_not_awaited()
-    d.proposals.set_fate.assert_not_awaited()
 
 
 async def test_stamped_row_resumes_bookkeeping_without_resending() -> None:
@@ -414,34 +363,6 @@ async def test_marker_written_right_after_sink_insert() -> None:
     d.proposals.set_fate.side_effect = _fate
     await d.executor().execute(row=_row(), presser_id=500, topic=_topic())
     assert order[:3] == ["sink", "record", "fate"]
-
-
-async def test_video_relay_keeps_native_playback() -> None:
-    # Post-work CR (type review #7): a relayed УЗИ video rides send_video /
-    # InputMediaVideo — never send_document (playback would be lost).
-    d = _Deps()
-    d.bot.send_video = AsyncMock(return_value=MagicMock(message_id=706))
-    row = _row({"file_ids": ["f-vid"], "file_kinds": ["video"]})
-    d.proposals.chain_first_payload.return_value = dict(row.payload)
-    ok = await d.executor().execute(row=row, presser_id=500, topic=_topic())
-    assert ok is True
-    d.bot.send_video.assert_awaited_once()
-    d.bot.send_document.assert_not_awaited()
-
-
-async def test_relay_executor_records_dm_refs_with_event_id() -> None:
-    # f8b row 16 writer 4: each delivered DM message writes one MANAGER_MSG
-    # ref carrying the REAL doctor_message event id (known at the write point).
-    d = _Deps()
-    ok = await d.executor().execute(row=_row(), presser_id=500, topic=_topic())
-    assert ok is True
-    assert d.delivered.record.await_count >= 1
-    for call in d.delivered.record.await_args_list:
-        kw = call.kwargs
-        assert kw["kind"] is DeliveredKind.MANAGER_MSG
-        assert kw["chat_id"] == _MANAGER_TG  # the DM chat
-        assert kw["thread_id"] is None
-        assert kw["ref"] == {"sender_id": 500, "event_id": 888}
 
 
 async def test_relay_executor_delivery_survives_ref_write_failure() -> None:
