@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 2a196d87f · symbols 1015 · documented 242 · undocumented 773 -->
+<!-- generated: c48816a0e · symbols 1020 · documented 247 · undocumented 773 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -310,6 +310,10 @@
 `count_active(telegram_id) -> int` · `apps/potential/repositories/protocols.py:115`
 `count_active_actions(card) -> int` — Count active actions among the 5 tracks (period, coke, analyses, DIF, flight). · `apps/potential/features/potential_pipeline/render/main_card.py:200`
 
+## delete
+`delete(row_id) -> None` — Close the trace — the background work landed. · `apps/potential/repositories/unfinished_confirms_repo.py:79`
+`delete_cli_messages(bot, chat_id, cli_msg_ids) -> None` · `apps/potential/flows/text_input_cli.py:708`
+
 ## dif
 `dif_entry_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:254`
 `dif_ok_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:258`
@@ -477,6 +481,10 @@
 `header_with_extension(end_iso, description, count_word) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:56`
 `header_with_extension(expected_iso, count_word) -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:33`
 `header_with_filter(header_date, shown, total) -> str` · `apps/potential/features/potential_pipeline/templates/list.py:65`
+
+## insert
+`insert(contact_id, manager_id, facts, confirm_msg_id) -> int` — Open the trace; returns the row id the caller deletes on success. · `apps/potential/repositories/unfinished_confirms_repo.py:55`
+`insert(contact_id, surname, given_name, patronymic, dob, passport_no, doc_type, mrz, telegram_file_id, file_row_id, created_by, conn) -> int` — INSERT one passport row; `conn` lets PassportApplyService run this · `apps/potential/repositories/passport_repo.py:71`
 
 ## invalidate
 `invalidate(telegram_id) -> None` · `apps/potential/services/list_cache.py:56`
@@ -891,7 +899,6 @@
 `conv_col() -> str` · `apps/potential/services/report/templates/summary.py:101`
 `could_not_process() -> str` · `apps/potential/flows/normalizer_templates.py:10`
 `days_word(n) -> str` · `apps/potential/features/potential_pipeline/render/relative_date.py:8`
-`delete_cli_messages(bot, chat_id, cli_msg_ids) -> None` · `apps/potential/flows/text_input_cli.py:708`
 `delivered(message_id) -> str` · `apps/potential/mcp_producer_messages.py:155`
 `deviation_line(d) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:640`
 `dispatch_one(contact_id, send_id) -> bool` — True = SENT_TO_DOCTOR now exists (dispatched or already there). · `apps/potential/services/doctor_dispatch.py:242`
@@ -912,7 +919,6 @@
 `icon_label(category) -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:33`
 `idle_label() -> str` · `apps/potential/services/report/templates/summary.py:117`
 `in_window(events, window) -> list[CandidateEvent]` · `apps/potential/services/report/event_query.py:68`
-`insert(contact_id, surname, given_name, patronymic, dob, passport_no, doc_type, mrz, telegram_file_id, file_row_id, created_by, conn) -> int` — INSERT one passport row; `conn` lets PassportApplyService run this · `apps/potential/repositories/passport_repo.py:71`
 `labs_lines() -> str` — The active labs, one per line — `- <id> · <name> · <address>`. · `apps/potential/services/producer_state.py:50`
 `left_col() -> str` · `apps/potential/services/report/templates/summary.py:97`
 `line_anketa_age_unconfirmed(age) -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:33`
@@ -945,6 +951,7 @@
 `show_stage2_calendar(bot, ctx, cancel_label, card_fetcher, lang, track_context, full_ru_override, full_uz_override, telegram_id, entity_id, send_new, title_text) -> Message | None` · `apps/potential/features/potential_pipeline/render/flow_screen.py:156`
 `sort_report_items(items, now, folded) -> list[_Item]` · `apps/potential/services/report/girl_sort.py:183`
 `sources_sheet_title() -> str` · `apps/potential/services/report/templates/summary.py:81`
+`stale(older_than_s) -> list[UnfinishedConfirmRow]` — Traces older than `older_than_s` — the startup sweep's input. · `apps/potential/repositories/unfinished_confirms_repo.py:85`
 `status_circle(expected, today, prev_close) -> str` · `apps/potential/features/potential_pipeline/render/track_line.py:99`
 `strip_confirm_line(text) -> str` — Safety net: the normalizer prompt no longer appends a confirmation line, · `apps/potential/flows/text_input_cli.py:94`
 `sub_icon(sub) -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:52`
@@ -1128,6 +1135,7 @@
 `TreatmentProlongTemplates` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:331`
 `TreatmentProlonger` · `apps/potential/services/protocols.py:264`
 `TreatmentState` · `apps/potential/models/treatment_state.py:11`
+`UnfinishedConfirmRow` — One confirm still in flight. · `apps/potential/repositories/unfinished_confirms_repo.py:22`
 `VerdictLabel` — The six outcomes the doctor accordion names in full (owner 2026-07-27). · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:740`
 `VerdictPlanState` — Both doctors' latest plans folded into one attributed, mark-aware picture. · `apps/potential/services/track_state/verdict_plan.py:61`
 `VerdictRejectedTemplates` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:269`
@@ -1180,6 +1188,7 @@
 `ReportContactsRepository` · `apps/potential/repositories/report_repo.py:29`
 `ReturnToQueueService` · `apps/potential/services/callback_service.py:63`
 `TraineeCardService` · `apps/potential/services/card_service.py:30`
+`UnfinishedConfirmsRepo` — Open · close · sweep the ✅-in-flight traces. · `apps/potential/repositories/unfinished_confirms_repo.py:47`
 
 ## constants
 `AGE_STOP_BLOCKED_ACTIONS = frozenset({CardAction.PERIOD, CardAction.PERIOD_MENU, CardAc…` · `apps/potential/features/potential_pipeline/callbacks.py:150`
