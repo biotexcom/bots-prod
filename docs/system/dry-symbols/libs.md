@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: beb9ef236 · symbols 676 · documented 399 · undocumented 277 -->
+<!-- generated: b2e0eb287 · symbols 676 · documented 399 · undocumented 277 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -516,7 +516,7 @@
 `hooks() -> dict[HookEvent, list[HookMatcher]]` — The value for `ClaudeProcessManager(hooks=...)`. · `libs/llm/hooks/claim_guard.py:376`
 `input_media_for(kind, file_id, caption) -> MediaUnion` — One album item by its snapshot kind (photo/video/document 3-way) — one · `libs/telegram/media_albums.py:40`
 `jump_link(group_id, thread_id) -> str` — Deep link into a private-supergroup topic (members only). · `libs/telegram/board_card.py:42`
-`kill_conversation(conversation_key) -> None` — Kill every token of one conversation — what [Прочитано] does. · `libs/files/link_tokens.py:93`
+`kill_conversation(conversation_key) -> None` — Kill every token of one conversation — what [Прочитано] does. · `libs/files/link_tokens.py:98`
 `latinize_uzbek(text) -> str` — Replace every Cyrillic character with its Uzbek-Latin form. · `libs/core/uzbek_latin.py:117`
 `leave_claude_surface(tid, managers, operator_id, after, capture_outcome) -> None` — Unified catch-all cleanup (design §4.1/§2.3): cancel the in-flight runner · `libs/llm/engine/claude_runner.py:287`
 `lift_pending_confirm_keyboards(proposals, sender, chat_id, thread_id) -> None` — F2-53 §4 first half: a new batch is being judged — lift every pending · `libs/flows/group_confirm.py:240`

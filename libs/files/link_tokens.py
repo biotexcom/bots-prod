@@ -81,14 +81,19 @@ class LinkTokenService:
         raw = await self._redis.get(_token_key(token))
         if raw is None:
             return None
+        # Only the PARSE is guarded: `json.loads` reports invalid input by
+        # raising, and there is no way to check validity without parsing. The
+        # shape check below is a plain condition — catching KeyError/TypeError
+        # here would by-catch a real bug from anywhere inside the block.
         try:
             data = json.loads(raw)
-            return LinkTarget(file_id=str(data["file_id"]), kind=str(data["kind"]))
-        except (ValueError, TypeError, KeyError):
-            # A garbage value is a bug somewhere, not a client error — the
-            # caller still gets an honest 404.
-            logger.warning("link_token_unreadable", conversation_key=None)
+        except ValueError:
+            logger.warning("link_token_unreadable", reason="not_json")
             return None
+        if not isinstance(data, dict) or {"file_id", "kind"} - data.keys():
+            logger.warning("link_token_unreadable", reason="wrong_shape")
+            return None
+        return LinkTarget(file_id=str(data["file_id"]), kind=str(data["kind"]))
 
     async def kill_conversation(self, conversation_key: str) -> None:
         """Kill every token of one conversation — what [Прочитано] does."""

@@ -122,3 +122,11 @@ async def test_the_service_resolves_from_the_full_libs_container() -> None:
     assert "LinkTokenProvider" in names
     container = make_async_container(*get_libs_providers(), _RedisOverride())
     await container.close()
+
+
+async def test_a_wrong_shaped_value_resolves_to_nothing(redis: FakeRedis) -> None:
+    """Valid JSON but not a LinkTarget — an honest 404, not a KeyError."""
+    await redis.set("link:odd", '{"file_id": "f"}')
+    assert await LinkTokenService(redis).resolve("odd") is None
+    await redis.set("link:list", "[1, 2]")
+    assert await LinkTokenService(redis).resolve("list") is None
