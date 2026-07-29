@@ -171,7 +171,7 @@ No official Anthropic "brain-creator" exists (verified against docs 2026-07-20: 
 - Homes: creation/extension procedure → `harden/brain-template.md`; repair/rewrite → `harden/brains.md`; the banks themselves live outside the fixing sessions' reach — their exact home is NOT settled in this design (dropped per D30: brains are not repaired in this construction; settles if/when that door opens).
 
 ### D18. Doors — final map (owner-confirmed 2026-07-20)
-→ SUPERSEDED for the HOOKS door by `2026-07-28-selfheal-f5a-design.md` §4.6 (ф5а, shipped 2026-07-28): hooks are
+→ SUPERSEDED for the HOOKS door by the f5a design (closed at Post-work 2026-07-29; git log `861d99207`, shipped state `docs/system/tooling/selfheal.md`) §4.6 (ф5а, shipped 2026-07-28): hooks are
 OPEN behind their manifest battery, not the owner's button. `settings.json` and NEW hook
 wiring are unchanged — still the owner's, forever.
 
@@ -235,7 +235,7 @@ Prior-art sweep (`others/research/mid-task-repair-interruption-2026-07-20.md`): 
 - **Model policy (owner):** repairs run on **Sonnet** by default — repairs are mostly mechanical, and safety comes from the pipeline, not the fixer's brilliance. The verifier is a SEPARATE fresh Sonnet session with zero context — same model, two independent heads — but it is NEVER dispatched by the fixer (D29-C3 supersedes the earlier wording): the conductor dispatches it (Saturday), or it pulls its brief from the DB-registered probe (in-the-moment); sandboxed: no write tools, isolated cwd, timeout; known-negative decoys guard against rubber-stamping. Escalation ladder on demonstrated failure only (final form: D26 advisor policy): attempt 1 = Sonnet fixer, hard repairs with an Opus advisor attached; attempt 2 after a verifier rejection = Fable as the MAIN model, no advisor; then forced demotion to the DB. Never escalate preemptively.
 
 ### D22. Saturday + the engine + the home (owner-confirmed 2026-07-20)
-→ SUPERSEDED for D22.4 (the report) by `2026-07-28-selfheal-f5a-design.md` §4.8: the report is no longer pull-only
+→ SUPERSEDED for D22.4 (the report) by the f5a design (closed at Post-work 2026-07-29; git log `861d99207`, shipped state `docs/system/tooling/selfheal.md`) §4.8: the report is no longer pull-only
 DB rows — `finish_run` raises `state.report_pending_run`, `session-start.sh` prints the
 pending numbers line, and a run left unreported for 7 days becomes a repair.
 
@@ -282,7 +282,7 @@ Memory precedent: П17 (retro 2026-07-18 §17, owner-agreed design) — weekly p
 - **Table principle confirmed:** stable core columns + flexible JSONB; extension = a new key without migration; NARROWING = the key stops being written and dies by itself (dead metrics auto-archive).
 
 ### D25. The `selfheal` database — final schema (owner-confirmed 2026-07-20)
-→ SUPERSEDED for the repairs STATUS SET by `2026-07-28-selfheal-f5a-design.md` §4.1 (migrations 002+003):
+→ SUPERSEDED for the repairs STATUS SET by the f5a design (closed at Post-work 2026-07-29; git log `861d99207`, shipped state `docs/system/tooling/selfheal.md`) §4.1 (migrations 002+003):
 `owner_reviewed` is removed; `closed` + `close_label` + a mandatory `close_reason` replace it,
 and `action`/`result_summary` split the prescription from the fixer's summary. Three CHECK
 laws now bind every writer.
@@ -308,7 +308,7 @@ Separate database on the native Postgres (never inside `bots_dev`; repo tests hi
 - **Agent model policy moves to a rule:** `.claude/rules/agent-models.md` (auto-loads every session like all rules — never "invoked"): default Sonnet · Opus for genuinely heavy reasoning · session model for the hardest · escalation only on demonstrated failure · every dispatch carries the model tag (hook-enforced) · advisor rung as above. CLAUDE.md drops its copy (ф5, final D30 numbering).
 
 ### D27. Claude's gap review — five additions (owner-confirmed 2026-07-20)
-→ D27.2 (the trial) was PROMISED here and never built; `2026-07-28-selfheal-f5a-design.md` §4.7 implements it —
+→ D27.2 (the trial) was PROMISED here and never built; the f5a design (closed at Post-work 2026-07-29; git log `861d99207`, shipped state `docs/system/tooling/selfheal.md`) §4.7 implements it —
 `state.trial_runs_left=2`, one `selfheal/trial-run-<id>` worktree per run branched from
 CURRENT master, the branch kept for review at close-out.
 
