@@ -171,6 +171,10 @@ No official Anthropic "brain-creator" exists (verified against docs 2026-07-20: 
 - Homes: creation/extension procedure → `harden/brain-template.md`; repair/rewrite → `harden/brains.md`; the banks themselves live outside the fixing sessions' reach — their exact home is NOT settled in this design (dropped per D30: brains are not repaired in this construction; settles if/when that door opens).
 
 ### D18. Doors — final map (owner-confirmed 2026-07-20)
+→ SUPERSEDED for the HOOKS door by `2026-07-28-selfheal-f5a-design.md` §4.6 (ф5а, shipped 2026-07-28): hooks are
+OPEN behind their manifest battery, not the owner's button. `settings.json` and NEW hook
+wiring are unchanged — still the owner's, forever.
+
 A door = permission for the machine to repair a category ITSELF, without asking; open only when its mechanical guard exists. The full map:
 
 | Door | State | Guard that opens it |
@@ -231,6 +235,10 @@ Prior-art sweep (`others/research/mid-task-repair-interruption-2026-07-20.md`): 
 - **Model policy (owner):** repairs run on **Sonnet** by default — repairs are mostly mechanical, and safety comes from the pipeline, not the fixer's brilliance. The verifier is a SEPARATE fresh Sonnet session with zero context — same model, two independent heads — but it is NEVER dispatched by the fixer (D29-C3 supersedes the earlier wording): the conductor dispatches it (Saturday), or it pulls its brief from the DB-registered probe (in-the-moment); sandboxed: no write tools, isolated cwd, timeout; known-negative decoys guard against rubber-stamping. Escalation ladder on demonstrated failure only (final form: D26 advisor policy): attempt 1 = Sonnet fixer, hard repairs with an Opus advisor attached; attempt 2 after a verifier rejection = Fable as the MAIN model, no advisor; then forced demotion to the DB. Never escalate preemptively.
 
 ### D22. Saturday + the engine + the home (owner-confirmed 2026-07-20)
+→ SUPERSEDED for D22.4 (the report) by `2026-07-28-selfheal-f5a-design.md` §4.8: the report is no longer pull-only
+DB rows — `finish_run` raises `state.report_pending_run`, `session-start.sh` prints the
+pending numbers line, and a run left unreported for 7 days becomes a repair.
+
 - **Home + name:** the engine lives at **`tooling/selfheal/`** (scripts, conductor, systemd units, checker; `backups/` subfolder, gitignored, for DB dumps). The root `optimizer/` folder (interim retro timer + script) is absorbed here and dies as a name — "optimizer" was the stale June name for a different, bigger thing (Axis A). **One name everywhere: `selfheal`** — the rule (`selfheal.md`), the engine (`tooling/selfheal/`), and the DATABASE (renamed from the working title `selfopt` → **`selfheal`**).
 - **The Saturday bundle** (one nightly chain, starting **03:00 Europe/Kyiv** — schedule details in D25):
   1. **Alarm:** systemd timer wakes the conductor script (spends no tokens itself).
@@ -274,6 +282,11 @@ Memory precedent: П17 (retro 2026-07-18 §17, owner-agreed design) — weekly p
 - **Table principle confirmed:** stable core columns + flexible JSONB; extension = a new key without migration; NARROWING = the key stops being written and dies by itself (dead metrics auto-archive).
 
 ### D25. The `selfheal` database — final schema (owner-confirmed 2026-07-20)
+→ SUPERSEDED for the repairs STATUS SET by `2026-07-28-selfheal-f5a-design.md` §4.1 (migrations 002+003):
+`owner_reviewed` is removed; `closed` + `close_label` + a mandatory `close_reason` replace it,
+and `action`/`result_summary` split the prescription from the fixer's summary. Three CHECK
+laws now bind every writer.
+
 Separate database on the native Postgres (never inside `bots_dev`; repo tests hit only the :5433 container; own migration namespace; Saturday dump to `tooling/selfheal/backups/`). **All time UTC end-to-end** (`timestamptz`; machine reports stay UTC — this is machine-facing work; timezone.md registry gains the row in the same change). **Six tables**, all on the formula "stable core columns + JSONB `meta`, extension = new key without migration, narrowing = key stops being written and auto-archives":
 1. **`artifacts`** — the estate registry, one row per unit: path · world (dev|prod) · kind (brain|rule|skill|command|hook|package) · category (skills) · subject | passport: verified_version · verified_at · truth sources · rot_speed/ttl | protection: guard? battery? probe-bank? · importance (critical = archival-immune) · owner pin | usage: invocations · last_used_at (per-kind signal; hooks = fires) | validity window: valid_from · invalid_at (supersede closes the window, never DELETE) | `meta` JSONB.
 2. **`repairs`** — findings-and-repairs journal, ONE row lives from "noticed" to "holding": finding (found_at · found_by collision|self_review|checker|owner · class (for veto patterns) · red_evidence · `source_session` per D26: session id + record archive path + excerpt quote) | repair (action · commit sha · per-edit applied/skipped · attempts) | verification (verifier model · verdict · provisional-until-N-uses) | status CLOSED enum: open → fixed → owner_reviewed / reverted / waiting / proposal (closed-door findings AND cycle-change proposals live here — no second table) | outcome: holding/recurred (30 days clean → auto-holding) | cost tokens/$ (real usage, never estimates) | `run_id` FK.
@@ -295,6 +308,10 @@ Separate database on the native Postgres (never inside `bots_dev`; repo tests hi
 - **Agent model policy moves to a rule:** `.claude/rules/agent-models.md` (auto-loads every session like all rules — never "invoked"): default Sonnet · Opus for genuinely heavy reasoning · session model for the hardest · escalation only on demonstrated failure · every dispatch carries the model tag (hook-enforced) · advisor rung as above. CLAUDE.md drops its copy (ф5, final D30 numbering).
 
 ### D27. Claude's gap review — five additions (owner-confirmed 2026-07-20)
+→ D27.2 (the trial) was PROMISED here and never built; `2026-07-28-selfheal-f5a-design.md` §4.7 implements it —
+`state.trial_runs_left=2`, one `selfheal/trial-run-<id>` worktree per run branched from
+CURRENT master, the branch kept for review at close-out.
+
 Terminology (owner correction — write plainly, never assume shorthand is understood): "session records" = the full logs Claude Code automatically saves to disk for every session (every message, every command), already lying in the service folder for all past weeks. No special term.
 1. **Circuit breaker — the machine stops ITSELF.** A `doors: open|closed` flag lives in the DB state table. Before EVERY repair the session runs one query: how many of the machine's repairs in the trailing 7 days were reverted or recurred? **≥3 → the machine sets doors=closed on itself**: from that second it only journals findings as proposals — as if every door were shut. Second, instant trigger: the verifier PASSES a decoy (a deliberately empty repair planted to test vigilance) → doors close immediately (the controller itself is broken). **Reopening — ONLY the owner**, by saying so in any session (flag back to open, who/when recorded). The owner learns via the session-start numbers line ("machine stopped: 3 reverts") — NO Telegram delivery (owner 2026-07-21: he asks in-session himself).
 2. **Trial period (supersedes "rehearsal"; owner 2026-07-21: the machine runs ONLY after ALL construction phases are fully built — nothing autonomous operates mid-construction).** After construction completes: the first two Saturday runs commit every repair to a dedicated branch (`selfheal/trial`), master untouched; the owner reviews the branch diff as "what the machine would have done"; clean → normal mode. **Normal mode = repairs go straight to master behind open doors**: a repair only takes effect once it is in master — parking everything in a branch forever would mean sessions keep tripping over the broken instruction all week. Risk covered three ways: one-commit revert, the circuit breaker, Saturday veto. (The earlier "micro repairs open from day one" exception is DROPPED — moot, since nothing runs before construction ends.)

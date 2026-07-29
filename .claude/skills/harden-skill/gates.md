@@ -36,15 +36,18 @@ testable — verify on first real non-commit use.
 Both scripts read stdin JSON (NOT `$TOOL_INPUT`), block via `exit 2` (commit) /
 `{"decision":"block"}` (Stop).
 
-## Park gates (owner-installed)
-These are NOT bundled-and-copied like the ledger gates above — installation stays an owner
-click (D18: hooks door); harden-skill diagnoses, prepares the diff, proves the battery, and
-stops there.
+## Park gates (owner-wired, machine-repairable)
+These are NOT bundled-and-copied like the ledger gates above. WIRING a new one into
+`settings.json` stays an owner click; REPAIRING an already-wired one is battery-gated since
+f5a — the hook's manifest battery runs green in the same change, a red one reverts it, and
+`.claude/approved-config.sha256` is re-stamped.
 - **rules-gate** — opens the rules door (D18): blocks a commit adding an absolute promise
   (MUST/NEVER/ALWAYS/FORBIDDEN/MANDATORY) to `.claude/rules/*.md` with no staged/cited guard.
 - **selfheal-write-gate** — the per-repair "own declared file only" lease: inside a machine
-  fixer session, Edit/Write may touch only the repair's declared artifact path + `tests/**` +
-  `others/**`.
+  fixer session, it BLOCKS (exit 2) any Edit/Write outside the repair's declared artifact path
+  + `tests/**` + `others/**`; a wider fix belongs in a NEW repair row with its own declared
+  path. Landing is bounded again at merge time by `validate_diff_scope`, so anything written
+  past the gate still never reaches master.
 - **dev-ledger-gate** — gained the look-back per-step self-check (D26) + the brain-sync
   commit-message trigger (repair 26).
 - Battery: `tooling/selfheal/batteries/battery-c.sh`.

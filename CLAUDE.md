@@ -17,7 +17,7 @@ Never grade your own repair.
 - Throwaway files ONLY in `others/` (gitignored). Owner-granted exception: `docs/compact-snapshots/` (gitignored, drift-locked).
 - Scalability without littering — no new files at the repo root; a new thing = a folder designed for growth; tools live in the tools' home.
 - Reuse before new — check the `dry` catalog before authoring any component; rule of three, no speculative abstraction.
-- Doors — hooks, `settings.json`, prod brains (`ai/**`): owner's button ONLY. Every other estate door: the table in `.claude/rules/selfheal.md`.
+- Doors — `settings.json`: owner's button, FOREVER. Prod brains (`ai/**`): owner's button for now, opening per surface once that surface has a frozen probe bank. Hooks: OPEN, battery-gated. Every other estate door: the table in `.claude/rules/selfheal.md`, whose live values are the selfheal DB's `state` rows.
 - Git — `master` = dev, `main` = prod. Any push or deploy: owner's explicit ask. Only the dev cycle's own commits are pre-authorized (`.claude/rules/process.md`).
 - Claude budget — every Claude surface runs on the shared Max 20x subscription; the scarce resource is the shared RATE LIMIT, not dollars. Detail: `.claude/rules/claude-budget.md`.
 

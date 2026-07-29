@@ -205,8 +205,10 @@ def test_breaker_scope_is_stated() -> None:
         "process.md no longer agrees with the doors table — the READ-ONLY "
         "wording is what made the cycle ask permission for a permitted edit"
     )
-    # The two doors that stay shut forever must still be named as READ-ONLY.
-    assert "`.claude/settings.json` and `.claude/hooks/*` are READ-ONLY" in process
+    # settings.json is the door that stays shut FOREVER and must still say so.
+    # (The hooks half of this sentence moved to battery-gated at f5a; the
+    # separate six-site guard below pins that wording.)
+    assert "`.claude/settings.json` is READ-ONLY" in process
 
 
 def _battery_coverage_universe() -> set[str]:
@@ -266,4 +268,64 @@ def test_every_wired_hook_has_a_battery_or_is_allowlisted() -> None:
     stale = sorted(uncovered - universe)
     assert stale == [], (
         "manifest.json `uncovered` names a hook that is not wired:\n" + "\n".join(stale)
+    )
+
+
+#: Every place the estate states the HOOKS door's verdict. They drifted apart
+#: once already (repair 146 cost the owner an hour), so they are pinned here.
+_HOOKS_DOOR_SITES = (
+    ".claude/rules/selfheal.md",
+    ".claude/rules/process.md",
+    "CLAUDE.md",
+    ".claude/skills/harden-skill/SKILL.md",
+    ".claude/skills/harden-skill/hooks.md",
+    ".claude/skills/harden-skill/gates.md",
+)
+
+
+def test_hooks_door_prose_agrees_across_all_six_sites() -> None:
+    """One door, one verdict, six files.
+
+    f5a opened the hooks door BEHIND ITS BATTERY. A site still calling it the
+    owner's button would send a session (or the machine) to ask for a click
+    that is no longer required — the exact shape of repair 146.
+    """
+    missing = [
+        site
+        for site in _HOOKS_DOOR_SITES
+        if "battery-gated" not in (_REPO_ROOT / site).read_text(encoding="utf-8")
+    ]
+    assert missing == [], (
+        "these sites never say the hooks door is battery-gated:\n" + "\n".join(missing)
+    )
+
+
+def test_settings_json_stays_the_owner_button_everywhere() -> None:
+    """The door that must NEVER open: it is the roster of active hooks.
+
+    A machine that can strike a guard off the roster defeats every battery,
+    because there is no guard left to examine.
+    """
+    for site in (".claude/rules/selfheal.md", ".claude/rules/process.md", "CLAUDE.md"):
+        text = (_REPO_ROOT / site).read_text(encoding="utf-8")
+        assert "settings.json" in text, f"{site} stopped naming settings.json"
+        assert "CLOSED FOREVER" in text or "owner" in text, (
+            f"{site} no longer marks settings.json as the owner's alone"
+        )
+
+
+def test_doors_table_matches_the_state_keys() -> None:
+    """The prose table and the `state` keys are ONE map, not two.
+
+    G6: the table said open while `state` said closed, and sessions and the
+    engine disagreed about the same door.
+    """
+    from tooling.selfheal.engine.interlocks import DOOR_KEYS
+
+    text = (_REPO_ROOT / ".claude/rules/selfheal.md").read_text(encoding="utf-8")
+    table = text[text.index("## Doors") : text.index("## Circuit breaker")]
+    missing = [key for key in DOOR_KEYS if key not in table]
+    assert missing == [], (
+        "the doors table names no row for these state keys — the rule and the "
+        "engine would disagree about a door:\n" + "\n".join(missing)
     )

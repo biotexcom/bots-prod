@@ -197,6 +197,11 @@ class _Tally:
         """The whole run's tokens: repair loop + works."""
         return self.tokens + self.works_tokens
 
+    @property
+    def did_something(self) -> bool:
+        """Anything the owner should see? A SKIP still owes an explanation."""
+        return (self.planned + self.skipped + self.demoted + self.sweep_findings) > 0
+
 
 @dataclass(frozen=True, slots=True)
 class _RunContext:
@@ -313,10 +318,7 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
                 cost_usd=tally.total_cost_usd,
                 # "the run did something" — anything that produced a row the
                 # owner should see. A literally empty Saturday raises nothing.
-                report_pending=(
-                    tally.planned + tally.skipped + tally.demoted + tally.sweep_findings
-                )
-                > 0,
+                report_pending=tally.did_something,
                 meta={
                     **(
                         {"trial": True, "trial_branch": tally.trial_branch}

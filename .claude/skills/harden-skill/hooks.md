@@ -78,5 +78,10 @@ whose battery cannot be written (no deterministic trigger) is misdesigned — re
    before committing.
 
 ## Guardrails (house)
-- `.claude/hooks/*` + `settings.json` are owner-governed — explicit owner go per change.
+- Repairing an EXISTING `.claude/hooks/*` script needs NO owner click at all — it is
+  battery-gated instead: the hook's manifest battery
+  (`tooling/selfheal/batteries/manifest.json`) runs green in the SAME change, a red one
+  reverts it, and `.claude/approved-config.sha256` is re-stamped. Ship it; the owner's veto
+  is post-hoc. Two things still need his explicit go, every time: `settings.json`, and hook
+  WIRING — adding a hook, removing one, or re-pointing an event at a different script.
 - A gate hook never auto-deletes user work; it blocks and explains (never-silent-delete).

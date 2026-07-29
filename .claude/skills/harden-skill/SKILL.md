@@ -39,8 +39,10 @@ Create one todo per spine step; show every diff (Guardrails).
   (no git there: no revert, no history; repo guards cannot reach it). Plugin skills are
   READ-ONLY — propose upstream.
 - `.claude/settings.json`: APPEND to existing hook arrays, never clobber.
-- Scope to the target. `.claude/{hooks,settings.json}` stay the owner's button — prepare the
-  diff + a green battery, the owner clicks; repo skills repair through the open skills door.
+- Scope to the target. `.claude/settings.json` stays the owner's button. `.claude/hooks/*` are
+  battery-gated: repair them behind a green manifest battery in the same change (a red one
+  reverts it) and re-stamp `.claude/approved-config.sha256`; NEW hook wiring is still the
+  owner's. Repo skills repair through the open skills door.
 - Root `CLAUDE.md` + `.claude/rules/*` repair through the OPEN rules-gate door (doors table:
   `.claude/rules/selfheal.md`): a promise-adding edit must carry/keep a green guard test,
   journal, own commit — owner veto is post-hoc.

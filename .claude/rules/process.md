@@ -57,16 +57,24 @@ Before `git merge master → main`, run code-quality audits via the slash comman
 - **Commits & deploys:** only the dev cycle's OWN commits are pre-authorized (Execute checkpoint, Post-work fix, every stage's hand-off/backlog). Any OTHER commit, any PUSH, any DEPLOY → owner's explicit ask.
 
 ## Hard boundaries (MANDATORY)
-- `.claude/settings.json` and `.claude/hooks/*` are READ-ONLY — owner's button, always.
+- `.claude/settings.json` is READ-ONLY — owner's button, always. `.claude/hooks/*` are OPEN
+  behind their battery (battery-gated; the doors table in `.claude/rules/selfheal.md`).
 - `.claude/rules/*` and root `CLAUDE.md` are OPEN to the cycle (selfheal ф2/ф5 opened them;
-  the doors table in `.claude/rules/selfheal.md` is the single source of truth for door state).
+  the `state` table in the selfheal DB holds the live door values; the doors table in
+  `.claude/rules/selfheal.md` mirrors them and is drift-locked to its keys).
   A stage that needs such an edit SHIPS it — no sign-off, no asking — through the door
   contract: harden marker · a green guard test the promise line cites · its OWN commit · a
   selfheal journal row. Owner veto is post-hoc. The `doors` breaker does NOT gate this: it
   binds the self-repair machine, never a cycle stage's own approved deliverable
   (`selfheal.md` §Circuit breaker → SCOPE). Corrected 2026-07-24 after fix-1 Execute stopped
   on a permitted one-line edit and cost an owner hour (`repair 146`).
-- Everything else the cycle writes lives in `docs/development/**` (pre-authorized).
+- Every cycle DELIVERABLE — what the next session reads: designs, plans, hand-offs, the
+  backlog row, the ledger — lives in `docs/development/**` (pre-authorized). Throwaway
+  scratch that dies with this session lives in `others/**` (gitignored, `CLAUDE.md`);
+  this bullet does not narrow that.
 - Subagents FORBIDDEN for the WORK of Design / Plan / Execute (they summarize + lose detail) —
-  author and self-review in main context. EXCEPTIONS: read-only RESEARCH agents at Design
-  (`dev-design §3` Discover), and `/pr-review-toolkit:review-pr` at Post-work.
+  author and self-review in main context. EXCEPTIONS, and the list is closed: read-only
+  RESEARCH agents at Design (`dev-design §3` Discover) · `/pr-review-toolkit:review-pr` at
+  Post-work · the zero-context WORDING READER any stage must dispatch when it edits a rule
+  or root `CLAUDE.md` (the door contract in `.claude/rules/selfheal.md`). The reader is not
+  doing the stage's work — it only asks «что двусмысленно?» and never edits.

@@ -271,8 +271,9 @@ class SelfhealStore:
         """Close a seed's proposal row after the machine itself resolved it.
 
         The applied-and-validated auto-update IS the fix, so the row moves
-        to `fixed` (it then sits in the owner's unreviewed-fixed queue like
-        any other machine fix) instead of lingering as a stale proposal.
+        to `fixed` (it is then counted as UNREPORTED until the chat report
+        stamps `meta.reported_at`, like any other machine fix) instead of
+        lingering as a stale proposal.
         """
         row_id: int | None = await self._pool.fetchval(
             "UPDATE repairs SET status = 'fixed', action = $2, updated_at = now() "

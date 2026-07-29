@@ -11,11 +11,9 @@ significant work, self-review with fresh eyes (principle 9). Never grade your ow
 4. **DEAD** — an artifact nothing invokes; an orphan with no home or trigger.
 5. **REPEAT** — third time searching or doing the same thing → the knowledge lacks a home.
 6. **BLOAT** — oversized file, duplication, knowledge at the wrong address.
-7. **FRICTION** — a gate false-fires or a step is habitually skipped → the instruction is
-   defective, not the people.
+7. **FRICTION** — a gate false-fires or a step is habitually skipped → the instruction is defective, not the people.
 8. **ROT** — an artifact's passport is older than its rot clock.
-9. **SELF-REVIEW** — after significant work: what did I miss · what did I do twice · what could
-   be simpler · where did time leak.
+9. **SELF-REVIEW** — after significant work: what did I miss · what did I do twice · what could be simpler · where did time leak.
 10. **KNOWLEDGE HOLE** — repeated lookups of the same fact → it needs a home (skill/card).
    Live official-doc fetches (context7, Anthropic docs) are EXCLUDED — library truth stays
    live-fetched, never baked into a skill.
@@ -26,42 +24,32 @@ the Saturday sweep. NOTHING scans in the background of a normal session.
 ## Doors — may I repair this myself?
 | Category | Door |
 |---|---|
-| Skills (every family, both worlds) | **OPEN** — write-gate hook proven |
+| Skills (`door_skill`) · commands (`door_command`) · packages (`door_package`) | **OPEN** — write-gate hook proven |
 | Pure text moves (verbatim, no rewording) | **OPEN** — `/prove-pure-move` verbatim proof |
-| Rules `.claude/rules/*` (dev) | **OPEN — rules-gate live** (guard: `rules-gate.sh` + `battery-c`); an edit adding a promise must carry/keep a green guard test, journal, own commit — owner veto is post-hoc. **Wording check (owner 2026-07-27):** EVERY rule edit (typo-class included), in the editing session itself as the last step before `git commit`, dispatches a FRESH zero-context reader SUBAGENT («что двусмысленно?»); its ambiguity findings are fixed by the editing session (never by the reader), then committed — the gate checks form, the reader checks that future sessions read it ONE way |
-| Root `CLAUDE.md` (dev) | **OPEN — rules-gate live** (ф5: `rules-gate.sh` extended to root CLAUDE.md; shape guard `tests/test_selfheal_guards.py::test_claude_md_rewrite_shape`); a promise-adding edit must carry/keep a green guard, journal, own commit — owner veto is post-hoc |
-| Prod brains (`ai/**`) | per surface: open once its frozen probe bank exists; today propose-only |
-| Hooks + gates | **CLOSED — owner button.** Prepare the diff + a green block/pass battery; the owner clicks |
-| `settings.json` | **CLOSED FOREVER — owner button.** It defines what an autonomous session may write at all; the verify-the-verifier chain must end outside the machine |
+| Rules `.claude/rules/*` (dev, `door_rule`) | **OPEN — rules-gate live** (guard: `rules-gate.sh` + `battery-c`); an edit adding a promise must carry/keep a green guard test, journal, own commit — owner veto is post-hoc. **Wording check (owner 2026-07-27):** EVERY rule edit (typo-class included), in the editing session itself as the last step before `git commit`, dispatches a FRESH zero-context reader SUBAGENT («что двусмысленно?»); its ambiguity findings are fixed by the editing session (never by the reader), then committed — the gate checks form, the reader checks that future sessions read it ONE way |
+| Root `CLAUDE.md` (dev, `door_claude_md`) | **OPEN — rules-gate live** (ф5: `rules-gate.sh` extended to root CLAUDE.md; shape guard `tests/test_selfheal_guards.py::test_claude_md_rewrite_shape`); a promise-adding edit must carry/keep a green guard, journal, own commit — owner veto is post-hoc. The wording check in the row above applies HERE TOO: every edit, typo-class included |
+| Prod brains (`ai/**`, `door_brain`) — this covers every PROD rule and skill too | per surface: open once its frozen probe bank exists; today propose-only |
+| Memory (`door_memory`) | **CLOSED** — the owner's own notes |
+| Hooks `.claude/hooks/*` (`door_hook`) | **OPEN — battery-gated:** the hook's manifest battery must run green in the same change; a red one reverts it; re-stamp `.claude/approved-config.sha256`; journal + own commit. OPEN covers the hook's CONTENT only. WIRING — which script `settings.json` registers, for which event — is the `settings.json` row below, so a hook can be repaired but never added, removed or re-pointed. The gate scripts that verify OTHER doors (`rules-gate.sh`, `selfheal-write-gate.sh`, `require-harden-marker.sh`) are hooks like any other, but a session must never repair the gate that is checking its own edit in the same change — that is the verify-the-verifier rule below, one level down |
+| `settings.json` (NO door) | **CLOSED FOREVER — owner button.** It defines what an autonomous session may write at all; the verify-the-verifier chain must end outside the machine |
+
+`state` is the SOURCE OF TRUTH for door values; this table mirrors it, drift-locked to its
+keys (`test_selfheal_guards.py::test_doors_table_matches_the_state_keys`).
 
 ## Circuit breaker — the machine stops itself
-Before ANY repair, read `state.doors` in the selfheal DB (`psql -d selfheal`). If it is
-`closed`, you only journal proposals — as if every door were shut. Close it YOURSELF when
-either trigger fires: ≥3 of the machine's repairs in the trailing 7 days were reverted or
-recurred, OR a verifier passed a decoy (a deliberately empty repair) — the controller itself is
-then broken. **Reopening is the OWNER's alone**, said in any session; who and when are recorded.
+Before ANY repair, read `state.doors` in the selfheal DB (`psql -d selfheal`). If it is `closed`, you only journal proposals — as if every door were shut. Close it YOURSELF when either trigger fires: ≥3 of the machine's repairs in the trailing 7 days were reverted or recurred, OR a verifier passed a decoy (a deliberately empty repair) — the controller itself is then broken. **Reopening is the OWNER's alone**, said in any session; who and when are recorded.
 
-**SCOPE — the breaker binds REPAIRS, never the dev cycle (owner 2026-07-24, `repair 146`).**
-`doors=closed` stops the self-repair machine: estate fixes, `harden-skill` work, Saturday-run
-repairs. It does NOT stop a Design/Plan/Execute/Post-work stage from shipping its own approved
-deliverable — including a rules or `CLAUDE.md` edit its design already contains. A cycle stage
-meeting a closed breaker ships through the normal door contract (marker + guard + own commit +
-journal) and does NOT ask. Cost of the old ambiguity: fix-1 Execute stopped on a one-line,
-fully-guarded `architecture.md` edit and spent an owner hour proving it was allowed
-(guard: `tests/test_selfheal_guards.py::test_breaker_scope_is_stated`).
+**SCOPE — the breaker binds REPAIRS, never the dev cycle (owner 2026-07-24, `repair 146`).** `doors=closed` stops the self-repair machine: estate fixes, `harden-skill` work, Saturday-run repairs. It does NOT stop a Design/Plan/Execute/Post-work stage from shipping its own approved deliverable — including a rules or `CLAUDE.md` edit its design already contains. A cycle stage meeting a closed breaker ships through the normal door contract (marker + guard + own commit + journal) and does NOT ask. Cost of the old ambiguity: fix-1 Execute stopped on a one-line, fully-guarded `architecture.md` edit and spent an owner hour proving it was allowed (guard: `tests/test_selfheal_guards.py::test_breaker_scope_is_stated`).
 
 ## In the moment — classify first, then pick a tier
-Classify the failure BEFORE choosing what to do: **transient** (retry, nothing to repair) ·
-**broken-but-avoidable** (work around now, journal it) · **broken-and-blocking** (the only class
-that justifies pausing). Cap repair attempts at 2, then demote to workaround + journal.
+Classify the failure BEFORE choosing what to do: **transient** (retry, nothing to repair) · **broken-but-avoidable** (work around now, journal it) · **broken-and-blocking** (the only class that justifies pausing). Cap repair attempts at 2, then demote to workaround + journal.
 - **Tier 1 — on the spot:** only when it blocks, or the fix is trivial — **≤5 min AND ≤3 files
   AND only artifacts already in hand**. Finish the current step cleanly first.
 - **Tier 2 — background:** door open, non-blocking, ≤~30 min, no file overlap with your edits.
   A helper agent works in its OWN worktree and must have a machine-checkable done-condition
   (a test/probe goes green) — otherwise it is Tier 3.
 - **Tier 3 — journal:** everything big, cross-cutting, door-closed or over budget.
-- **Budget: 1 on-the-spot + 1 background repair per session.** You were sent to build a
-  feature, not to become a janitor.
+- **Budget: 1 on-the-spot + 1 background repair per session.** You were sent to build a feature, not to become a janitor.
 - **BOOKMARK then fix** — write "what I was doing, what is next" down BEFORE touching anything
   (journal-then-fix, never fix-then-remember); after the repair, re-read it and restate the next
   step out loud. An artifact fixed on the spot is PROVISIONAL until N clean later uses.
@@ -81,19 +69,24 @@ by a FRESH zero-context verifier that never was the fixer → journal row in the
 ## The session-start line
 `selfheal: doors=… open=… unreported-fixed=…` carries NUMBERS AND ENUM VALUES ONLY. DB free
 text (a finding's evidence, a reason) is never injected into a prompt — it comes from session
-records and foreign files and would be an injection channel. Read finding text only by opening
-the row deliberately.
+records and foreign files and would be an injection channel. Read it only by opening the row.
 
 ## The report — the owner's only channel
-A second line, `selfheal: run N report pending …`, means a run's outcome has not reached the
-owner. The FIRST session that sees it renders the report in chat BEFORE its main work, from one
-SELECT over that run's rows: repaired (id · path · one-line `result_summary`) · failed ·
-reverted + `revert_reason` · the parked `waiting` backlog · ripe-but-unequipped observations ·
-`others/` deletion candidates (REPORT-ONLY — the machine never deletes there). For a TRIAL run the
-report also names the branch to review. Then call `mark_report_shown(<run_id>)` ONCE: it stamps the rows,
-records the `report_shown` metric and clears the flag in ONE transaction, so "cleared but never
-shown" cannot happen (guard: `tests/tooling/selfheal/test_store.py::test_mark_report_shown_stamps_and_clears_atomically`).
+`session-start.sh` prints a SECOND line, `selfheal: run N report pending …`, whenever a run's
+outcome has not reached the owner. The first ATTENDED session seeing that line renders the
+report in chat before its main work. Run-scoped, from that run's rows: repaired (id · path ·
+one-line `result_summary`) · failed · reverted + `revert_reason`. Repo-wide, added as context:
+the parked `waiting` backlog · observations that are RIPE (3 distinct-day hits) but still
+unequipped (no action/probe/artifact) · `others/` deletion candidates (REPORT-ONLY — the
+machine never deletes there) · during a TRIAL run (the first runs, landing on
+`selfheal/trial-run-<id>` instead of master) the branch to review. Then call
+`mark_report_shown(<run_id>)` ONCE: it stamps the rows, records the `report_shown` metric and
+clears the flag in ONE transaction (guard,
+`tests/tooling/selfheal/test_store.py::test_mark_report_shown_stamps_and_clears_atomically`).
+That transaction proves the flag was never cleared without the stamp; it CANNOT prove a human
+read the chat — which is why an unattended run leaves the flag up, and why the 7-day
+re-escalation below is the real backstop.
 A run left unreported for 7 days becomes a repair the machine queues against itself
-(guard: `tests/tooling/selfheal/test_checker.py::test_a_run_unreported_for_seven_days_becomes_a_finding`).
+(`test_checker.py::test_a_run_unreported_for_seven_days_becomes_a_finding`).
 
 This ruler is itself an artifact with a registry row — improve it through the same pipeline.
