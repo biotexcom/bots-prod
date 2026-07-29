@@ -9,7 +9,7 @@ with its attribution.
 
 from __future__ import annotations
 
-from typing import Any, NamedTuple
+from typing import Any
 
 import asyncpg
 import structlog
@@ -35,20 +35,6 @@ logger = structlog.get_logger(__name__)
 # The sender label the manager's inbox shows for a ruling — persisted display
 # data, like the existing sender pseudonyms (RU by convention, not a UI string).
 _CLINICIAN_RU = {"doctor": "Врач", "chief_doctor": "Главврач", "nurse": "Медсестра"}
-
-
-class _QuestionAnswer(NamedTuple):
-    """One ruling on its way into the manager's card inbox (f9 §4.6-2)."""
-
-    contact_id: int
-    case_id: int
-    question_event_id: int
-    answer_ru: str
-    answer_uz: str
-    clinician_kind: str
-    group_key: int | None
-    dialog_id: int | None
-    created_by: int
 
 
 class EventCandidateDoctorSink:
@@ -155,36 +141,17 @@ class EventCandidateDoctorSink:
         )
         return int(row["id"]) if row is not None else None
 
-    async def _write_question_answer(self, a: _QuestionAnswer) -> None:
-        """Deliver the ruling into the manager's card inbox (f9 §4.6-2).
-
-        Reuses `doctor_message`, which resolves the `[m…]` anchor and dedups on
-        `(event_type, group_key)` — so a press retry is idempotent and the 💬
-        badge lights with zero new inbox code."""
-        await self.doctor_message(
-            contact_id=a.contact_id,
-            recipient="manager",
-            case_id=a.case_id,
-            # The ruling may be the chief's, so the doctor row is unknown at
-            # this seam — 0 is the not-a-doctor-row sentinel; the ruling event's
-            # own clinician_* fields are the attribution truth.
-            doctor_id=0,
-            text_ru=a.answer_ru,
-            text_uz=a.answer_uz,
-            sender_name=_CLINICIAN_RU.get(a.clinician_kind, "Врач"),
-            file_ids=[],
-            topic_message_id=0,
-            group_key=(a.group_key if a.group_key is not None else a.question_event_id),
-            answers_event_id=a.question_event_id,
-            dialog_id=a.dialog_id,
-            created_by=a.created_by,
-        )
-
     async def pre_entry_decision(
         self, ruling: PreEntryRuling
     ) -> tuple[int, int | None]:
-        """f9 §4.6 steps 1-2: append the pre-entry ruling, then land its answer
-        in the manager's card inbox when it closes an open question."""
+        """f9 §4.6 step 1: append the pre-entry ruling.
+
+        Change 16 item 4 (owner 2026-07-29): step 2 — the copy into the manager's
+        thread — is GONE. A ruling is a DECISION about the girl, and the card
+        states it on the doctor's own line; landing it in the thread as well made
+        the manager acknowledge with [Прочитано] the very thing her card already
+        showed. The answered question's id is still returned: the doctor-side
+        ❓→🟢/🔴 repaint and the sweep-hold release ride it."""
         question_event_id = await self._open_question_event_id(ruling.contact_id)
         event_id: int = await self._pool.fetchval(
             """
@@ -212,20 +179,6 @@ class EventCandidateDoctorSink:
             },
             ruling.created_by,
         )
-        if question_event_id is not None:
-            await self._write_question_answer(
-                _QuestionAnswer(
-                    contact_id=ruling.contact_id,
-                    case_id=ruling.case_id,
-                    question_event_id=question_event_id,
-                    answer_ru=ruling.full_ru,
-                    answer_uz=ruling.full_uz,
-                    clinician_kind=ruling.clinician_kind,
-                    group_key=ruling.group_key,
-                    dialog_id=ruling.dialog_id,
-                    created_by=ruling.created_by,
-                )
-            )
         logger.info(
             "pre_entry_decision_committed",
             contact_id=ruling.contact_id,
@@ -284,20 +237,6 @@ class EventCandidateDoctorSink:
             },
             created_by,
         )
-        if question_event_id is not None:
-            await self._write_question_answer(
-                _QuestionAnswer(
-                    contact_id=contact_id,
-                    case_id=case_id,
-                    question_event_id=question_event_id,
-                    answer_ru=full_ru,
-                    answer_uz=full_uz,
-                    clinician_kind=clinician_kind,
-                    group_key=group_key,
-                    dialog_id=dialog_id,
-                    created_by=created_by,
-                )
-            )
         logger.info(
             "doctor_sink_repeat_entry_written",
             contact_id=contact_id,

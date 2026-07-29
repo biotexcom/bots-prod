@@ -237,10 +237,16 @@ async def _events_of(pool: asyncpg.Pool, contact_id: int, kind: EventType) -> li
     return [e for e in evs if e.event_type == kind]
 
 
-async def test_pre_entry_ruling_answers_the_open_question_into_the_inbox(
+async def test_pre_entry_ruling_records_the_answer_and_stays_out_of_the_thread(
     test_pool: asyncpg.Pool, cleanup_pg: None
 ) -> None:
-    # f9 §4.6 steps 1-2: the ruling event, then the answer in her card inbox.
+    """Change 16 item 4: the ruling is a DECISION, and the card states it.
+
+    Until now it ALSO landed as a thread message the manager had to acknowledge
+    with [Прочитано] — the very split the owner asked to remove («вердикт не
+    должен быть тут ниже, он должен быть в аккордеоне»). The ruling event and the
+    answered-question id are unchanged; only the thread copy is gone.
+    """
     cid = await _seed_contact(test_pool)
     question_id = await _write_question(test_pool, cid)
     sink = EventCandidateDoctorSink(
@@ -262,33 +268,32 @@ async def test_pre_entry_ruling_answers_the_open_question_into_the_inbox(
         for e in await _events_of(test_pool, cid, EventType.DOCTOR_MESSAGE)
         if e.payload.get("direction") == "doctor"
     ]
-    assert len(inbox) == 1
-    assert inbox[0].payload["answers_topic_message_id"] == 4242
-    assert inbox[0].payload["group_key"] == 900
-    assert inbox[0].payload["sender_name"] == "Врач"
+    assert inbox == []
 
 
-async def test_a_press_retry_writes_no_second_inbox_row(
+async def test_a_press_retry_still_writes_exactly_one_ruling(
     test_pool: asyncpg.Pool, cleanup_pg: None
 ) -> None:
-    # The (event_type, group_key) dedup makes the press idempotent (§4.6-2).
+    """The press stays idempotent on the RULING itself — the inbox dedup that
+    used to carry that guarantee went with the thread copy (change 16 item 4)."""
     cid = await _seed_contact(test_pool)
     await _write_question(test_pool, cid)
     sink = EventCandidateDoctorSink(
         test_pool, dispatch=AsyncMock(spec=DoctorDispatchService)
     )
 
-    await sink.pre_entry_decision(_ruling(cid))
-    with capture_logs() as logs:
-        await sink.pre_entry_decision(_ruling(cid))
+    first, _ = await sink.pre_entry_decision(_ruling(cid))
+    second, _ = await sink.pre_entry_decision(_ruling(cid))
 
     inbox = [
         e
         for e in await _events_of(test_pool, cid, EventType.DOCTOR_MESSAGE)
         if e.payload.get("direction") == "doctor"
     ]
-    assert len(inbox) == 1
-    assert any(e["event"] == "doctor_sink_message_duplicate_skipped" for e in logs)
+    assert inbox == []
+    # Latest-wins: a re-press supersedes rather than duplicating the ANSWER the
+    # manager reads — the fold reads the newest ruling for the question.
+    assert second > first
 
 
 async def test_a_ruling_without_an_open_question_is_still_recorded(
@@ -366,10 +371,11 @@ async def test_repeat_entry_ruling_also_answers_the_question(
     assert answered_id == question_id
     rulings = await _events_of(test_pool, cid, EventType.REPEAT_ENTRY_DECISION)
     assert rulings[0].payload["question_event_id"] == question_id
+    # Change 16 item 4 — the repeat-entry twin of the pre-entry read: a ruling
+    # is a decision, and the card states it. No thread copy.
     inbox = [
         e
         for e in await _events_of(test_pool, cid, EventType.DOCTOR_MESSAGE)
         if e.payload.get("direction") == "doctor"
     ]
-    assert len(inbox) == 1
-    assert inbox[0].payload["sender_name"] == "Медсестра"
+    assert inbox == []
