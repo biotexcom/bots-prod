@@ -11,6 +11,11 @@ phase, all 15 changes, 23 tasks** (Part I = T1–T9; Part II = T10–T23).
 - [x] Plan (whole phase, changes 1–15) · commit `665d28f88`
 - [x] Execute · **ALL 23 tasks** · commit `e4383c608` (T22, the last code task);
       the phase runs `4110cf538 … HEAD`, 28 commits.
+- [x] Design amendment + Execute · **change 16, T24–T29** · design `68d7a31f1` +
+      `ee0e61b2c`, code `b156909b5 … 5d462a351` (7 commits). Added AFTER the
+      first Execute closed, on the owner's instruction to amend this design
+      rather than open a phase («это маленькое изминение я предлагаю им этот
+      план и дизайн дополнить»).
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -180,6 +185,16 @@ Carried, still true:
 - **Design §3's file columns are not trustworthy** (C1 proved it) — grep-verify.
 
 ## NOT DONE / residual (mandatory)
+- **The doctor RELAY's named DM is still a duplicate — change 16 did NOT touch
+  it.** Item 4 killed the RULING's thread copy only. A relayed free-words message
+  writes its `DOCTOR_MESSAGE` event AND sends a named DM; the manager sees both.
+  It cannot be fixed by deleting the DM, because nothing posts the thread when a
+  message ARRIVES — `post_thread_fresh` is called only from the thread router's
+  own [Ответить]/[Прочитано] handlers. Removing the DM today would silence the
+  doctor. Correct fix = a post-on-arrival seam, design-level work.
+- **A ruling no longer pushes anything to the manager.** With the thread copy gone
+  (item 4) the 💬 badge no longer lights for a decision; she sees it on the card
+  and in the list. Stated to the owner. A push would need the same missing seam.
 - **The doctor relay still reaches the manager as a named DM, not a thread**
   (T16's fourth piece). `RelayExecutor._deliver_manager` writes NO event at all,
   so landing it in the thread needs both an event write and a cross-project
@@ -213,6 +228,23 @@ Carried, still true:
   difference, not a claim of equivalence.
 
 ## Self-review (mandatory)
+- **Change 16 self-review — I burned an owner hour drawing mock-ups from memory.**
+  Every card I drew before running the renderer was wrong in some detail (two 🧪
+  icons where the code prints one per group, truncated step texts that were not
+  executable, a «· 2» counter the thread header never had, a legacy line format I
+  invented outright). The owner caught each one. The fix that finally worked was
+  mechanical: run the actual builder and paste its output. That should have been
+  the FIRST move, not the fifth — `feedback_only_from_code` exists for exactly
+  this and I read it as «do not invent behaviour» when it also means «do not
+  invent pixels».
+- **The retired-behaviour sweep paid again.** 12 stale prose claims across code
+  comments, brain rules, specs and test docstrings — none of which any test or
+  symbol-grep could see. Second phase running where it is the highest-yield step.
+- **One design claim I had to correct mid-flight:** the hand-off's NOT DONE said
+  `_deliver_manager` «writes NO event at all». It does (`relay_executor.py:190`,
+  `recipient="manager"`). The real gap is different — nothing POSTS the thread on
+  an incoming message — and it is recorded below rather than left as a wrong
+  reason.
 - **The judgment call I got wrong TWICE, and the owner corrected both times.**
   First I stopped at 17/23 to protect the hand-off; he asked why, and two more
   tasks landed comfortably straight after — the budget estimate that drove the
