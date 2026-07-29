@@ -96,7 +96,7 @@ still hold: the system refuses a donor program and the assistant explains why
 ### 1.3. Producer dialog strings
 | What | RU | UZ |
 |---|---|---|
-| Entry invitation (bold) | `«Напиши, что сделать, или задай мне вопрос»` | `«Nima qilish kerakligini yozing yoki savol bering»` |
+| Entry invitation (bold) | `Что делаем дальше?` | `Endi nima qilamiz?` |
 | Wrong content type | `Отправьте текст или фото/скан паспорта` | `Matn yoki pasport foto/skanini yuboring` |
 | Could-not-process banner | `Не получилось обработать. Попробуйте ещё раз или отмените.` | `Qayta ishlab boʻlmadi. Yana urinib koʻring yoki bekor qiling.` |
 | ✅-press toast (assistant-worded per action; this is the code FALLBACK when it gave none) | `⏳ Выполняю…` | `⏳ Bajaryapman…` |

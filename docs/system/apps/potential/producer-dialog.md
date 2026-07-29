@@ -42,7 +42,10 @@ deterministic frame described here.
    FSM `{contact_id, entry_msg_id, dialog_msg_ids=[entry], last_file_id=None,
    first_turn_done=False, flow_run_id}` → state `BrainDialogSG.in_dialog` →
    the card message is edited into `build_subcard_header` + bold
-   «Напиши, что сделать, или задай мне вопрос» + single `[◀ Назад]`.
+   `FlowPrompts.brain_entry_prompt()` — the ONE idle «what now» line,
+   RU «Что делаем дальше?» / UZ «Endi nima qilamiz?», bold, no quotes
+   around it (fix-2 ledger 4) — + single `[◀ Назад]`. Mid-flow per-action
+   prompts (`ActionPrompts`) are untouched — `handlers-potential.md` §39.
    f7 (the inbox reply seed — `handlers/track_b/inbox.py::on_inbox_reply`):
    optional `reply_to_message_id` (the answered doctor-topic message id, the
    native-quote anchor), `answering_group_key` (the answered inbox item) and
@@ -107,10 +110,16 @@ the owner fixed, identically on BOTH text-input surfaces («в чем пробл
 simply WRITE at any moment. Typing is never blocked by a live confirm; a typed
 correction retires the previous confirm's buttons and starts the next turn.
 
-**Cancel while the brain thinks (fix-5 F2-39/F2-44, T5).** ◀ stays live during
-the busy window: pressing it while the engine is streaming ends the dialog
-rather than queuing behind the turn, and the in-flight turn's result is
-discarded instead of landing on a screen the manager has left.
+**Cancel while the brain thinks (fix-5 F2-39, T5; F2-44 RETIRED by fix-2).**
+The ◀ that F2-44 put ON the thinking bubble is GONE (ledger 2, owner «на
+бегающем тексте с тремя точками кнопка отмены не нужна там») — the progress
+bubble carries no keyboard at all, so during the busy window the manager has no
+way out until the turn ends. The window is bounded by `run_once` and every exit
+path in `_turn_task` / `_turn_task_body` restores `in_dialog`, so it is not a
+lock-in. The F2-39 half SURVIVES: a ◀ pressed on a screen that still HAS one
+(the confirm / question keyboards) ends the dialog rather than queuing behind
+the turn, and the in-flight turn's result is discarded instead of landing on a
+screen the manager has left.
 
 ## Structural markers (1d Task 3)
 Besides `[[CONFIRM]]`/`[[TOAST:]]` the engine parses two more whole-line

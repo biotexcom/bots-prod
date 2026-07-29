@@ -149,19 +149,23 @@
 
 ### libs.telegram.speech
 `libs/telegram/speech.py`
-**Card scope:** paths `libs/telegram/speech.py` · verified `26befaa4`
+**Card scope:** paths `libs/telegram/speech.py` · verified `64539bd04`
 - **Use when:** the bot re-posts a HUMAN's words anywhere — a doctor's line
   relayed to a manager DM or a lab topic, a manager's question relayed into a
   doctor topic, a lab answer relayed to a manager (F2-45). One call,
   `compose_relayed_speech(role, name, text)`, returns the whole body: role ICON +
-  bold real name + blank line + the words, both halves HTML-escaped here
-  (`quote=False` — a text node needs only `< > &`, and Uzbek is apostrophe-heavy).
-  The SEND must pass `parse_mode="HTML"`.
+  bold real name + blank line + the words. The NAME is a DB value → plain escape;
+  the WORDS are brain-composed at every call site, so they ride
+  `md_to_telegram_html(text, quote=False)` (fix-2 ledger 10 — escaping alone let
+  `**bold**` reach the manager as literal asterisks). `quote=False` on both halves:
+  a text node needs only `< > &`, and Uzbek is apostrophe-heavy. The SEND must
+  pass `parse_mode="HTML"`.
 - **Extension points:** `SPEAKER_ICONS` — the `SpeakerRole`→emoji map, pinned
   forever by the owner (2026-07-22) and complete by test. A new speaker role adds
   its member in `libs.models.enums.SpeakerRole` AND its icon here; nothing else.
-- **NOT for / do not merge with:** bot-authored text (that is the brain's own
-  voice — `md_to_telegram_html` + `send_llm_text`); the `[HH:MM #id] Name (role)`
+- **NOT for / do not merge with:** the brain speaking in its OWN voice to the
+  same person (`send_llm_text` composes that — this composes a THIRD party's words
+  under a speaker header; both now share the one converter); the `[HH:MM #id] Name (role)`
   prompt prefix the brains READ (`apps.doctor.services.speakers.speaker_prefix` —
   machine-facing, no icons); card / list / inbox renders of stored speech
   (`inbox_items` — they render what was SAID, they do not compose a speaker

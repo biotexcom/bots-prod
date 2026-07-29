@@ -10,9 +10,11 @@ that shard hit the house line cap.
 
 ### libs.flows.group_confirm
 `libs/flows/group_confirm.py`
-**Card scope:** paths `libs/flows/group_confirm.py` · verified `26befaa4`
+**Card scope:** paths `libs/flows/group_confirm.py` · verified `64539bd04`
 - **Use when:** a GROUP surface raises a confirm the humans must press (F2-53).
-  `group_confirm_keyboard()` is the ONE blue confirm button (no edit, no cancel);
+  `group_confirm_keyboard()` is the ONE blue confirm button (no edit, no cancel),
+  reading `FlowPrompts.group_confirm_label()`, which gained the ✅ prefix in
+  fix-2 (ledger 7) so every surface's confirm looks the same;
   `post_group_confirm(bot, sender, chat_id, thread_id, body_md=…, files=…,
   keyboard=…, reply_parameters=…)` posts it in the owner's live-probed shapes —
   0 files → one text message; 1 file → file + body as caption + button in ONE

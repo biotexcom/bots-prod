@@ -311,9 +311,10 @@ raise gets `[✏️][◀]`), the posted reply writes a fate row (surface `lab`).
 girl-less operator confirm raises a `RELAY_OUT` proposal (recipient `manager` or
 `doctor`) exactly as a girl topic does, carrying `pending_files` for a file glanced on
 the thread. The C26 «General passes no hook» rule is retired. The buttons
-are the LAB OPERATOR's only (f8a §4.1 R5): `_require_lab_operator` gates
-✅/✏️/◀, a non-operator press → `lab_press_refused_not_operator` + a no-access
-toast, buttons survive. `_confirm_gate` resolves the pressed row by its OWN
+are the LAB OPERATOR's only (f8a §4.1 R5): `_confirm_gate` step 1 gates ✅, a
+non-operator press → `lab_press_refused_not_operator` + a no-access toast,
+buttons survive (the never-called `_require_lab_operator` twin was deleted in
+fix-2, grep empty). `_confirm_gate` resolves the pressed row by its OWN
 message id (`pending_by_msg_id`); a superseded press with a newer pending row →
 outdated toast + strip (`observer_outdated_press`). **f8c (Task 12):** a General-thread
 ✅ (`thread_id=None`) on a `RELAY_OUT` row is NO LONGER ignored — it runs
@@ -326,8 +327,23 @@ SINK-FIRST — `[[FACTS: {"text_ru": …}]]` writes to the sink as `lab_message`
 then `_write_fate_and_delete` closes the row (`confirmed`/`edited_confirmed`) and
 DELETES the confirm screen + every earlier bot draft. NO final Uzbek body is
 reposted and NO sent-stamp is appended (retired) — the sink event is the record,
-the operator's own human messages stay. ◀ writes `cancelled`; ✏️ is silent
-(the old hint toast is dead, f7 locked rule 11). Files keep the intake path
+the operator's own human messages stay. ◀ writes `cancelled`.
+
+**fix-2 (ledger 7) — every press ANSWERS.** `on_lab_confirm` carries
+`@flags.callback_answer(pre=False)` and takes `callback_answer`, so the press is
+the query's FIRST `answerCallbackQuery`; under the global
+`CallbackAnswerMiddleware(pre=True)` it was the second and the operator saw
+nothing at all. A COMMIT answers with the brain's `[[TOAST:]]` via
+`libs/flows/press_toast.py::flash_press_toast` (fallback
+`FlowPrompts.brain_doing()`), on all three outcomes — the girl-topic verdict,
+the resolved General relay, and the empty-`confirm_body` early return. A REFUSAL
+answers with its own words through `press_toast.py::answer_once` (no-access ·
+`observer_outdated_press` · `relay_no_recipient`), which also calls
+`callback_answer.disable()` — without it the middleware's unwrapped `finally`
+would answer a second time and raise. `force_uz()` is hoisted above the gate so
+every string the press shows an operator is Uzbek. The handler's five
+`FromDishka` deps ride ONE key, `apps/lab/providers/confirm_deps.py::LabConfirmDeps`
+(the arg cap; suppressing the lint is ratchet-blocked). Files keep the intake path
 (the board router wins first-match; the dialog handles TEXT only). **f8c (row 30):** a
 file in the General thread is NOT a girl-topic intake — the board router hands it to
 `LabIntakeService.intake_general_file` (girl-less total-capture + a `[file f<id>]`

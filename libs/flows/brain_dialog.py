@@ -262,8 +262,9 @@ def build_question_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[_cancel_btn()]])
 
 
-# The engine's own name for the question/idle keyboard (also the thinking
-# placeholder's, F2-44). `build_question_keyboard` is the public spelling.
+# The engine's own name for the question/idle keyboard. `build_question_keyboard`
+# is the public spelling. (It was ALSO the thinking placeholder's keyboard under
+# fix-5 F2-44 — that consumer is gone, fix-2 ledger 2.)
 _cancel_keyboard = build_question_keyboard
 
 
