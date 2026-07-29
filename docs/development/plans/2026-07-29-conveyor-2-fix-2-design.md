@@ -86,6 +86,7 @@ or confirm-outbox surface yet; probe report below).
 | 11 | C | Instant ✅: toast → redraw → background work; `unfinished_confirms` + startup check | confirm press path, new migration, `main.py` lifespan |
 | 12 | D | Normalizer human-voice principles + frames (ledger §1) | `ai/surfaces/potential-normalizer/**` |
 | 13 | D | Brain bans: caption never sets a date; no ❓; no re-telling; shorter questions | `ai/surfaces/potential-normalizer/**` |
+| 14 | A | Age plural: «33 лет» → «33 года» on the card header | `render/header.py:32`, `libs/core/i18n.py::_plural_ru` |
 
 ## New components/concepts
 
@@ -275,6 +276,13 @@ are authored VERBATIM at Plan (R1 rider) and owner-approved before Execute.
   code-side in this design); R2 rider: every brain edit starts with a whole-artifact
   contradiction sweep.
 
+### 4.14 (A) Age plural
+`render/header.py:32` hardcodes `suffix = _t(ru="лет", uz="yosh")` — «33 лет».
+Change: `_plural_ru(age, "год", "года", "лет")` (helper exists in
+`libs/core/i18n.py:46`); the UZ «yosh» is invariant. Sweep for other hardcoded
+age suffixes in потенциальные renders (list rows) in the same task. Ordered by
+the owner 2026-07-29 («да сделай») — ledger entry 12.
+
 ## 5. Grill results
 
 1. Cross-performer read bleed — a global read watermark would close the doctor
@@ -321,6 +329,4 @@ callback prefixes and the debounce constant.
   regression; recorded so no future session re-opens it).
 - General-topic conversation HISTORY beyond the same-look thread (girl-less threads
   keep no long history surface).
-- The «33 лет» → «33 года» plural fix (noticed live, not ordered — candidate for a
-  quick-fix ticket).
 - Telephony/observer surfaces — untouched.

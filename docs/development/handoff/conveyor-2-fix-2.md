@@ -50,9 +50,9 @@ changes in 4 phases (design §3): A quick UX → B correspondence core → C ins
   (design §7).
 
 ## SCOPE of next step
-Plan for Phase A (design §4.1–4.4: progress-bubble keyboard, universal prompt,
-confirm-button+toast unification, markdown display boundary) — smallest phase
-first; then B/C/D each straight to Plan (no new Design sessions, the
+Plan for Phase A (design §4.1–4.4 + §4.14: progress-bubble keyboard, universal
+prompt, confirm-button+toast unification, markdown display boundary, age plural)
+— smallest phase first; then B/C/D each straight to Plan (no new Design sessions, the
 conveyor-2-fix precedent). If the owner prefers a different phase order, the
 design supports any.
 
@@ -93,8 +93,8 @@ design supports any.
   session at commit time) — the merge is the next mechanical step; until then the
   design/hand-off/backlog exist only on `worktree-fix-6-postwork`.
 - Phase plans not written (that is the next stage by definition).
-- The «33 лет → 33 года» plural defect: noticed live, NOT ordered by the owner —
-  recorded in design §7 as a quick-fix candidate, not tasked.
+- (resolved 2026-07-29) The «33 лет → 33 года» plural defect: owner ordered it
+  («да сделай») — now design change 14, phase A (§4.14); ledger entry 12.
 - Selfheal journal: 0 observations journaled this session — honest zero (the one
   process misstep, an unauthorized bank append, was reverted in-session and the
   owner set the write protocol in chat; nothing estate-broken found).
