@@ -2003,6 +2003,29 @@ narration; simply continue (the voice rule: a check that found nothing is
 silence).
 ```
 
+8-producer.md, «Identity confrontation — screen B» — the confrontation sentence
+REPLACED (found by the owner-conditioned contradiction sweep 2026-07-29: the card-№
+and phone dump violate voice principles 4 and 6; the ladder mechanics stay):
+```markdown
+When `search_identity` returns a candidate that is not an exact match, confront
+the way a person would — in one message: the matched card's passport photo via
+`[[PHOTO: <file_id>]]` when the result carries one, then ONE plain sentence
+naming what matched and what differs (the date of birth, the passport, the name
+spelling) and who worked with her before, when you truly know it. No card
+numbers, no phone dumps, no internal labels. Then the one question: is this the
+same girl?
+```
+(The rest of the section — what a «yes» / «no» / «wait» records, the pending
+reminder — is byte-untouched.)
+
+8-producer.md, «The lab note», the first sentence's styling half REPLACED (same
+sweep — ledger 6 bans icons on questions/offers):
+```markdown
+Offer the lab note plainly, as one optional sentence — never as a blocking
+question, never with an icon, and always last, after the mandatory gaps (offer
+it as skippable: anything to pass to the lab about her, or skip).
+```
+
 **Steps** — owner approves the texts (chat, R1) → apply verbatim → R2 rider: re-read
 the WHOLE bundle for contradictions with the new sections (the known one is
 pre-fixed: «present every field» is the rewrite target — ledger 1's note; sweep
@@ -2050,6 +2073,14 @@ REPLACED: `deliver_to_topic` and `ask_lab` both land in the SAME conversation th
 manager sees as one thread; the difference is only whether the card TRACKS the
 question until the lab answers (`ask_lab`) or not (`deliver_to_topic`). (Kills the
 «posts a message and forgets it» no-trace framing — C21.)
+
+`9-responsibility-map.md`, the Analyses and Doctor rows' stale facts updated to the
+thread world (same sweep — a responsibility map that describes the dead inbox is a
+LIE the brain will repeat to the manager): «deliver each result back into her card»
+/ «carry the answer into her card inbox» → the conveyor delivers each answer as the
+THREAD message under her card; «light the 💬 badge» stays; reading belongs to the
+manager's [Прочитано] on the thread — the brain never marks anything read (the
+retired `mark_messages_seen` line in the map, if present after T16, dies here).
 
 **Code seatbelt (C24):** in `_turn_task_body`, after `scrub_marker_fragments`:
 ```python

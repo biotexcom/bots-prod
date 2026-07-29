@@ -75,10 +75,15 @@ Added by this Plan session (phase-A scope, grounded in code — see the plan's c
 **Model: Fable + xhigh** (`agent-models.md` brain-wording row; ultracode adds nothing
 at Execute — subagents forbidden for its work).
 
-**OWNER GATE (R1):** T20/T21's brain texts are written VERBATIM in the plan and were
-presented to the owner in the Plan session's final chat message. Execute runs every
-other task freely but must NOT touch `ai/**` (T20/T21) before his «утверждаю» is on
-record. If it never comes, ship T1–T19 + T22 + T23 and list T20/T21 under NOT DONE.
+**OWNER GATE (R1) — SATISFIED, conditionally (owner 2026-07-29, in chat):** «тексты
+построены на принципах, нет будет противоречий в мозгу с ними — если да,
+подтверждаю» — approval is granted PROVIDED the brain ends up contradiction-free
+against the principles. The Plan-session sweep found and eliminated three
+contradictions in the same texts (the «present every field» passport rule; screen B's
+card-№/phone dump; the 💬-styled lab-note offer) plus the stale responsibility-map
+facts — all written into T20/T21 verbatim. The condition's closing proof is T20's R2
+whole-bundle sweep at Execute: a NEW contradiction found there is resolved TOWARD the
+principles and recorded in the commit — never asked back to the owner.
 
 ## READ-FIRST
 1. `docs/development/plans/2026-07-29-conveyor-2-fix-2-plan.md` — §1 briefing (exact
