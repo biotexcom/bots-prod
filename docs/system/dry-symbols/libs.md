@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: b021e436e · symbols 658 · documented 382 · undocumented 276 -->
+<!-- generated: 55dac999b · symbols 658 · documented 382 · undocumented 276 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`

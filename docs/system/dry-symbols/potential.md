@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: b021e436e · symbols 1008 · documented 236 · undocumented 772 -->
+<!-- generated: 55dac999b · symbols 1008 · documented 236 · undocumented 772 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -174,7 +174,7 @@
 `build_flow_screen_text(card, program_type, track_context, full_ru_override, full_uz_override) -> str` · `apps/potential/features/potential_pipeline/render/flow_screen.py:78`
 `build_history_suggestion(events) -> Suggestion | None` — Pick the newest eligible cancellation event and wrap as a Suggestion. · `apps/potential/services/history_suggestion.py:47`
 `build_idle_line(row, today) -> tuple[str, str]` · `apps/potential/features/potential_pipeline/render/idle_line.py:60`
-`build_inbox_items(events, section) -> list[InboxItem]` — The unread items of one section, oldest first, one per group_key. · `apps/potential/features/potential_pipeline/render/inbox_items.py:57`
+`build_inbox_items(events, section) -> list[InboxItem]` — The unread items of one section, oldest first, one per group_key. · `apps/potential/features/potential_pipeline/render/inbox_items.py:62`
 `build_list_keyboard(data) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/list_view.py:167`
 `build_list_text(data, today) -> str` · `apps/potential/features/potential_pipeline/render/list_view.py:88`
 `build_main_card_header(card, program_type) -> str` · `apps/potential/features/potential_pipeline/render/header.py:49`
@@ -1029,7 +1029,7 @@
 `HeaderTemplates` · `apps/potential/services/report/templates/headers.py:14`
 `HistoryScope` — Whose slice of the SAME source (candidate_events, current cycle). The · `apps/potential/services/advisor_context.py:36`
 `IdentityCandidate` · `apps/potential/services/identity_search.py:125`
-`InboxItem` — One unread partner-message cluster, ready to render. · `apps/potential/features/potential_pipeline/render/inbox_items.py:23`
+`InboxItem` — One unread partner-message cluster, ready to render. · `apps/potential/features/potential_pipeline/render/inbox_items.py:28`
 `InboxTemplates` — The two blue buttons under an unread partner-message item. · `apps/potential/features/potential_pipeline/templates/inbox.py:9`
 `LabRow` · `apps/potential/repositories/lab_partners_reader.py:14`
 `ListExpandable` · `apps/potential/features/potential_pipeline/render/formatting.py:50`

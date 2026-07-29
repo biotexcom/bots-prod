@@ -48,6 +48,25 @@ def _dm(ev_id: int, gk: int, *, text: str = "Вопрос?") -> CandidateEvent:
     )
 
 
+def _lab_message(
+    *, text_ru: str, sender_name: str = "Айнура", ev_id: int = 1
+) -> CandidateEvent:
+    return CandidateEvent(
+        id=ev_id,
+        contact_id=101,
+        event_type=EventType.LAB_MESSAGE,
+        payload={
+            "direction": "lab",
+            "section": "analyses",
+            "text_ru": text_ru,
+            "sender_name": sender_name,
+            "group_key": ev_id,
+        },
+        created_at=datetime(2026, 7, 16, tzinfo=UTC),
+        created_by=1,
+    )
+
+
 class _Mocks:
     def __init__(self, events: list[CandidateEvent]) -> None:
         self.session = AsyncMock(spec=RedisPotentialSession)
@@ -192,7 +211,7 @@ def test_inbox_items_cluster_by_group_key_and_quote_answers() -> None:
     items = build_inbox_items([question, answer], section="doctor")
     assert len(items) == 1
     assert "« Когда роды? »" in items[0].text
-    assert "Иванова Наталья:" in items[0].text
+    assert "<b>Иванова Наталья</b>:" in items[0].text
 
 
 def test_badge_sites_render_counts() -> None:
@@ -223,3 +242,56 @@ async def test_read_button_on_gone_item_is_a_graceful_noop() -> None:
     m.events.append.assert_not_awaited()
     cb.bot.delete_message.assert_awaited_once_with(chat_id=777, message_id=900)
     await container.close()
+
+
+def test_inbox_item_converts_brain_markdown() -> None:
+    """fix-2 ledger 10, second site: the item text went to Telegram raw under
+    the global HTML parse mode — «**bold**» stayed literal."""
+    ev = _lab_message(text_ru="Yaxshi, **topshiradi**.", sender_name="Айнура")
+    [item] = build_inbox_items([ev], section="analyses")
+    assert "<b>topshiradi</b>" in item.text
+    assert "**" not in item.text
+
+
+def test_inbox_item_escapes_html_in_the_message_and_the_name() -> None:
+    """Worse than cosmetic: an unescaped `<` raised «can't parse entities»
+    and the unread item never posted at all."""
+    ev = _lab_message(text_ru="value < 5 & rising", sender_name="A<b>B")
+    [item] = build_inbox_items([ev], section="analyses")
+    assert "value &lt; 5 &amp; rising" in item.text
+    assert "A&lt;b&gt;B" in item.text
+
+
+def test_inbox_item_quoted_question_is_html_too() -> None:
+    """BOTH halves are HTML — the quoted question rides the same boundary."""
+    question = CandidateEvent(
+        id=1,
+        contact_id=101,
+        event_type=EventType.DOCTOR_MESSAGE,
+        payload={
+            "direction": "manager",
+            "section": "doctor",
+            "text_ru": "a < b?",
+            "topic_message_id": 400,
+        },
+        created_at=datetime(2026, 7, 16, tzinfo=UTC),
+        created_by=1,
+    )
+    answer = CandidateEvent(
+        id=2,
+        contact_id=101,
+        event_type=EventType.DOCTOR_MESSAGE,
+        payload={
+            "direction": "doctor",
+            "section": "doctor",
+            "text_ru": "**ha**",
+            "sender_name": "Иванова Наталья",
+            "group_key": 2,
+            "answers_topic_message_id": 400,
+        },
+        created_at=datetime(2026, 7, 16, tzinfo=UTC),
+        created_by=1,
+    )
+    [item] = build_inbox_items([question, answer], section="doctor")
+    assert "a &lt; b?" in item.text
+    assert "<b>ha</b>" in item.text
