@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator, Callable
+from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -15,6 +16,7 @@ from aiogram import Bot
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import AnyOf, Provider, Scope, make_async_container, provide
 from fakeredis.aioredis import FakeRedis
 
@@ -22,6 +24,7 @@ from apps.lab.config import LabConfig
 from apps.lab.features.dialog.handlers import create_lab_dialog_router
 from apps.lab.features.dialog.runner import build_lab_batch_runner
 from apps.lab.models.send import LabSend
+from apps.lab.providers.confirm_deps import LabConfirmDeps
 from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
@@ -48,6 +51,7 @@ from libs.flows.topic_turns import (
 )
 from libs.lab_link import CandidateLabSink
 from libs.telegram.group_sender import GroupSender
+from libs.templates.flows import FlowPrompts
 from libs.templates.observer import ObserverTemplates
 from libs.topics.topic_service import GENERAL_THREAD_ID
 from tests.apps.lab.services.conftest import _instant
@@ -140,6 +144,16 @@ class _Deps(Provider):
     @provide(scope=Scope.REQUEST)
     def lab_partners(self) -> LabPartnersRepository:
         return self._m.lab_partners
+
+    @provide(scope=Scope.REQUEST)
+    def confirm_deps(self) -> LabConfirmDeps:
+        return LabConfirmDeps(
+            registry=_registry(),
+            sink=self._m.sink,
+            manager=self._m.manager,
+            conductor=self._m.conductor,
+            sender=self._m.sender,
+        )
 
 
 @pytest.fixture
@@ -583,7 +597,10 @@ async def _run_confirm(
     data: dict[str, Any],
     *,
     cb: MagicMock | None = None,
-) -> None:
+) -> CallbackAnswer:
+    """Drive the ✅ handler and hand back the CallbackAnswer it was given, so a
+    test can assert the middleware's deferred answer was disabled (fix-2 I4:
+    one press = exactly one answerCallbackQuery)."""
     state = _state(storage)
     await state.set_state(BrainDialogSG.in_dialog)
     await state.set_data(data)
@@ -591,12 +608,16 @@ async def _run_confirm(
     handler = _handler(create_lab_dialog_router().callback_query, "on_lab_confirm")
     cb = cb if cb is not None else _cb()
     cb.bot = mocks.bot  # the confirm-delete rides cb.bot — make it inspectable
+    answer = CallbackAnswer(answered=False)
     try:
         async with container() as req:
-            await handler(cb, state=state, dishka_container=req)
+            await handler(
+                cb, state=state, callback_answer=answer, dishka_container=req
+            )
             await asyncio.sleep(0.05)  # the commit runs off-handler
     finally:
         await container.close()
+    return answer
 
 
 async def test_confirm_commits_sink_first_no_final_post(mocks: _Mocks) -> None:
@@ -692,7 +713,12 @@ async def test_second_press_after_commit_cleared_state_never_reposts(
     try:
         async with container() as req:
             with structlog.testing.capture_logs() as logs:
-                await handler(_cb(), state=state, dishka_container=req)
+                await handler(
+                    _cb(),
+                    state=state,
+                    callback_answer=CallbackAnswer(answered=False),
+                    dishka_container=req,
+                )
                 await asyncio.sleep(0.05)
     finally:
         await container.close()
@@ -811,7 +837,12 @@ async def test_lab_confirm_on_general_thread_logs_and_drops(mocks: _Mocks) -> No
     with structlog.testing.capture_logs() as logs:
         try:
             async with container() as req:
-                await handler(cb, state=state, dishka_container=req)
+                await handler(
+                cb,
+                state=state,
+                callback_answer=CallbackAnswer(answered=False),
+                dishka_container=req,
+            )
                 await asyncio.sleep(0.05)
         finally:
             await container.close()
@@ -819,8 +850,9 @@ async def test_lab_confirm_on_general_thread_logs_and_drops(mocks: _Mocks) -> No
     assert any(e["event"] == "lab_confirm_general_ignored" for e in logs)
 
 
-async def test_lab_empty_body_press_returns_without_toast(mocks: _Mocks) -> None:
-    # The empty-body guard keeps its early return, minus the dead hint toast.
+async def test_lab_empty_body_press_still_toasts(mocks: _Mocks) -> None:
+    # fix-2 ledger 7: the empty-body guard keeps its early return, but the press
+    # is ANSWERED — a press that reaches a human always says something.
     state = _state(MemoryStorage())
     await state.set_state(BrainDialogSG.in_dialog)
     await state.set_data({"send_id": 5, "confirm_body": "", "initiator_id": 9001})
@@ -829,10 +861,15 @@ async def test_lab_empty_body_press_returns_without_toast(mocks: _Mocks) -> None
     handler = _handler(create_lab_dialog_router().callback_query, "on_lab_confirm")
     try:
         async with container() as req:
-            await handler(cb, state=state, dishka_container=req)
+            await handler(
+                cb,
+                state=state,
+                callback_answer=CallbackAnswer(answered=False),
+                dishka_container=req,
+            )
     finally:
         await container.close()
-    cb.answer.assert_not_awaited()
+    cb.answer.assert_awaited_once_with(text=FlowPrompts.brain_doing())
     mocks.sink.lab_message.assert_not_awaited()
 
 
@@ -1059,7 +1096,12 @@ async def test_lab_general_relay_confirm_delivers_via_dm(mocks: _Mocks) -> None:
     cb.bot = mocks.bot
     try:
         async with container() as req:
-            await handler(cb, state=state, dishka_container=req)
+            await handler(
+                cb,
+                state=state,
+                callback_answer=CallbackAnswer(answered=False),
+                dishka_container=req,
+            )
             await _wait(lambda: mocks.proposals.record_relay_sent.await_count > 0)
     finally:
         await mocks.conductor.shutdown()
@@ -1098,7 +1140,12 @@ async def test_lab_general_relay_confirm_refuses_without_recipient(
     cb.bot = mocks.bot
     try:
         async with container() as req:
-            await handler(cb, state=state, dishka_container=req)
+            await handler(
+                cb,
+                state=state,
+                callback_answer=CallbackAnswer(answered=False),
+                dishka_container=req,
+            )
             await asyncio.sleep(0.05)
     finally:
         await mocks.conductor.shutdown()
@@ -1277,7 +1324,12 @@ async def test_lab_success_restrips_keyboard_under_the_lock(mocks: _Mocks) -> No
         async with container() as req:
             # The press lands WHILE the turn is in flight: ack strip now, body
             # queued behind the lock.
-            await handler(cb, state=state, dishka_container=req)
+            await handler(
+                cb,
+                state=state,
+                callback_answer=CallbackAnswer(answered=False),
+                dishka_container=req,
+            )
             release.set()  # the turn finishes and restores the keyboard
             await _wait(lambda: mocks.proposals.set_fate.await_count > 0)
             await _wait(lambda: mocks.bot.edit_message_reply_markup.await_count >= 3)
@@ -1341,3 +1393,110 @@ async def test_lab_runner_keeps_buttons_lifted_on_failed_outcome(
         if c.kwargs["reply_markup"] == group_confirm_keyboard()
     ]
     assert restored == []
+
+
+# -- fix-2 ledger 7: every confirm press answers with a toast ----------------
+
+
+async def test_lab_confirm_press_answers_with_a_toast(mocks: _Mocks) -> None:
+    """fix-2 ledger 7 (owner «правильно, тоастом!»): the lab ✅ was the one
+    silent confirm — the global CallbackAnswerMiddleware(pre=True) answered it
+    with no text before the handler ran, so the operator saw nothing. The
+    brain's [[TOAST:]] fires now."""
+    mocks.conductor = _real_conductor()
+    cb = _cb()
+    answer = await _run_confirm(
+        mocks,
+        MemoryStorage(),
+        {
+            "send_id": 5,
+            "contact_id": 101,
+            "confirm_body": "Javob tayyor",
+            "confirm_facts": '{"text_ru": "Ответ готов"}',
+            "confirm_toast": "Yuboryapman",
+            "dialog_msg_ids": [600],
+            "initiator_id": 9001,
+        },
+        cb=cb,
+    )
+    cb.answer.assert_awaited_once_with(text="Yuboryapman")
+    assert answer.disabled is True  # I4 — the middleware never double-answers
+    await mocks.conductor.shutdown()
+
+
+async def test_lab_confirm_toast_falls_back_when_the_brain_skipped_it(
+    mocks: _Mocks,
+) -> None:
+    """No [[TOAST:]] on the turn → the code's own «⏳ Выполняю…»."""
+    mocks.conductor = _real_conductor()
+    cb = _cb()
+    await _run_confirm(
+        mocks,
+        MemoryStorage(),
+        {
+            "send_id": 5,
+            "contact_id": 101,
+            "confirm_body": "Javob tayyor",
+            "confirm_facts": '{"text_ru": "Ответ готов"}',
+            "dialog_msg_ids": [600],
+            "initiator_id": 9001,
+        },
+        cb=cb,
+    )
+    cb.answer.assert_awaited_once_with(text=FlowPrompts.brain_doing())
+    await mocks.conductor.shutdown()
+
+
+async def test_general_relay_press_also_toasts(mocks: _Mocks) -> None:
+    """The third outcome: a resolvable General relay commit answers too (the
+    unresolvable one keeps its own «нет адресата» refusal, asserted above)."""
+    mocks.conductor = _real_conductor()
+    row = _relay_row(11)
+    mocks.proposals.pending_by_msg_id.return_value = row
+    mocks.proposals.get.return_value = row
+    mocks.proposals.chain_first_payload.return_value = {"body": "javob"}
+    mocks.delivered.recent_manager_senders.return_value = [4001]
+    cb = _cb()
+    cb.message.message_thread_id = None
+    state = _state(MemoryStorage(), thread=None)
+    await state.set_state(BrainDialogSG.in_dialog)
+    await state.set_data(
+        {
+            "dialog_msg_ids": [600],
+            "initiator_id": 9001,
+            "pending_proposal_id": 11,
+            "confirm_toast": "Yetkazdim",
+        }
+    )
+    container = make_async_container(_Deps(mocks))
+    handler = _handler(create_lab_dialog_router().callback_query, "on_lab_confirm")
+    cb.bot = mocks.bot
+    answer = CallbackAnswer(answered=False)
+    try:
+        async with container() as req:
+            await handler(
+                cb, state=state, callback_answer=answer, dishka_container=req
+            )
+            await _wait(lambda: mocks.proposals.record_relay_sent.await_count > 0)
+    finally:
+        await mocks.conductor.shutdown()
+        await container.close()
+    cb.answer.assert_awaited_once_with(text="Yetkazdim")
+    assert answer.disabled is True
+
+
+def test_the_lab_confirm_handler_defers_the_middleware_answer() -> None:
+    """The caller's half of the press_toast contract (testing.md §27 — a
+    source-grep, not aiogram introspection): without
+    `@flags.callback_answer(pre=False)` the middleware answers FIRST with no
+    text and every toast in this module dies silently, exactly as it did
+    before fix-2."""
+    src = (
+        Path(__file__).resolve().parents[5]
+        / "apps/lab/features/dialog/handlers.py"
+    ).read_text(encoding="utf-8")
+    assert (
+        "@flags.callback_answer(pre=False)\n"
+        "    @inject\n"
+        "    async def on_lab_confirm(" in src
+    )

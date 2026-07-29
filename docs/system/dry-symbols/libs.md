@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 9beaba819 · symbols 657 · documented 381 · undocumented 276 -->
+<!-- generated: e074d7d24 · symbols 658 · documented 382 · undocumented 276 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -463,6 +463,7 @@
 ## other verbs
 `age_from_dob(dob, today) -> int` — Full years elapsed since `dob` on the Tashkent business day. The ONE · `libs/models/age.py:16`
 `all_tools() -> tuple[AssistantTool, ...]` — Immutable snapshot of registered tools (registration order). · `libs/llm/mcp/registry.py:192`
+`answer_once(cb, callback_answer, text) -> None` — Show `text` on the pressed button — exactly one `answerCallbackQuery`. · `libs/flows/press_toast.py:23`
 `arm_delete_timer(group_id, key, seconds) -> None` — Redis fast-path marker (design §3.4). The sweep is the DB-fallback + · `libs/topics/topic_service.py:290`
 `banner_or(fallback) -> str` — The user banner: the category's shared text, or `fallback` when the · `libs/templates/claude_banners.py:43`
 `bold_card_header(name, date_str) -> str` — The card's ONE header line: bold `{name} {date}` — F2-60. `name` is the · `libs/telegram/board_card.py:91`
@@ -489,7 +490,7 @@
 `extract_montage(in_path, frames, timeout_s) -> Path` — Run ffmpeg off the loop → ONE montage JPEG in /tmp. Raise VideoExtractError · `libs/vision/frames.py:80`
 `feed_input(deps, prompt, tool_context, log_extra) -> None` — in_dialog → normalizing, then fire_and_forget_stream(_turn_task). The · `libs/flows/brain_dialog.py:429`
 `fire_and_forget_stream(coro, tid, name) -> None` · `libs/llm/engine/claude_runner.py:64`
-`flash_press_toast(cb, callback_answer, data) -> None` — Answer a ✅ press NOW with the brain's pre-composed `[[TOAST:]]` text. · `libs/flows/press_toast.py:23`
+`flash_press_toast(cb, callback_answer, data) -> None` — Answer a ✅ press NOW with the brain's pre-composed `[[TOAST:]]` text. · `libs/flows/press_toast.py:43`
 `flood_wait(seconds) -> str` · `libs/templates/topic_group.py:31`
 `flush_pending_on_startup() -> None` — Re-run every topic that still has buffered lines after a restart (D2). · `libs/flows/topic_turns.py:347`
 `forget_thread(group_id, key) -> None` — Clear the Redis thread cache for a key (after a delete / sweep). · `libs/topics/topic_service.py:335`

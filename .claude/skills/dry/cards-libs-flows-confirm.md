@@ -59,6 +59,8 @@ that shard hit the house line cap.
   window — this toast is the only acknowledgment the presser sees (fix-2 ledger
   7). Extracted at the THIRD consumer across THREE projects (potential DM ·
   doctor group · lab group), so §2 PLACE rule 2 puts it in `libs/`.
+  Its primitive `answer_once(cb, callback_answer, text)` is the same duty for a
+  REFUSAL, which carries its own words (no-access, outdated, no recipient).
 - **Extension points:** none by design — four lines, one invariant; different
   words go through `data["confirm_toast"]`, never a fork. **Caller's half:** the
   handler MUST carry `@flags.callback_answer(pre=False)` + a `callback_answer:

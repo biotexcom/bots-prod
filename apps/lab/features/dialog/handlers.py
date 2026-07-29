@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from typing import Any, assert_never
 
 import structlog
-from aiogram import Bot, F, Router
+from aiogram import Bot, F, Router, flags
 from aiogram.exceptions import (
     TelegramBadRequest,
     TelegramNetworkError,
@@ -31,12 +31,14 @@ from aiogram.exceptions import (
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InaccessibleMessage, Message
+from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import AsyncContainer
 from dishka.integrations.aiogram import FromDishka, inject
 
 from apps.lab.config import LabConfig
 from apps.lab.features.board.render import force_uz
 from apps.lab.features.dialog.runner import _cfg_for_chat
+from apps.lab.providers.confirm_deps import LabConfirmDeps
 from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
@@ -60,6 +62,7 @@ from libs.flows.observer_proposals import (
     resolve_pending_row,
     write_confirmed_fate,
 )
+from libs.flows.press_toast import answer_once, flash_press_toast
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
 from libs.lab_link import CandidateLabSink, RelayOrigin
@@ -176,19 +179,17 @@ def create_lab_dialog_router() -> Router:
         StateFilter(BrainDialogSG.in_dialog),
         FlowStepCb.filter(F.step == FlowStepAction.CONFIRM),
     )
+    @flags.callback_answer(pre=False)
     @inject
     async def on_lab_confirm(
         cb: CallbackQuery,
         state: FSMContext,
-        registry: FromDishka[dict[int, LabConfig]],
-        sink: FromDishka[CandidateLabSink],
-        manager: FromDishka[LabDialogProcessManager],
-        conductor: FromDishka[TopicTurnConductor],
-        sender: FromDishka[GroupSender],
+        callback_answer: CallbackAnswer,
+        confirm_deps: FromDishka[LabConfirmDeps],
         dishka_container: AsyncContainer,
     ) -> None:
         await _run_lab_confirm(
-            cb, state, registry, sink, manager, conductor, sender, dishka_container
+            cb, state, callback_answer, confirm_deps, dishka_container
         )
 
     return router
@@ -197,21 +198,30 @@ def create_lab_dialog_router() -> Router:
 async def _run_lab_confirm(
     cb: CallbackQuery,
     state: FSMContext,
-    registry: dict[int, LabConfig],
-    sink: CandidateLabSink,
-    manager: LabDialogProcessManager,
-    conductor: TopicTurnConductor,
-    sender: GroupSender,
+    callback_answer: CallbackAnswer,
+    deps: LabConfirmDeps,
     dishka_container: AsyncContainer,
 ) -> None:
     """✅ — commit-what-is-on-screen (f7 §4.5): gate the press, then run the
     commit body OFF-handler under the topic lock (run_exclusive awaits an
-    in-flight turn)."""
+    in-flight turn).
+
+    fix-2 ledger 7: every press ANSWERS. A refusal answers with its own words
+    inside the gate; a commit answers with the brain's `[[TOAST:]]` here. The
+    handler runs under `@flags.callback_answer(pre=False)`, so this is the
+    query's FIRST answer — under the global `pre=True` it was the second, which
+    is why the operator saw nothing at all."""
     assert cb.message is not None
     assert cb.bot is not None
     assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
+    # The lab group renders in Uzbek for everyone — hoisted above the gate so
+    # every string this press shows an OPERATOR is Uzbek, refusals included
+    # (they leaked RU before fix-2, because force_uz sat below their return).
+    force_uz()
     data = await state.get_data()
-    gate = await _confirm_gate(cb, registry, dishka_container, data)
+    gate = await _confirm_gate(
+        cb, callback_answer, deps.registry, dishka_container, data
+    )
     if gate is None:
         return
     cfg, thread_id, presser_id, proposals, row = gate
@@ -222,24 +232,26 @@ async def _run_lab_confirm(
         await _run_general_relay(
             cb,
             state,
+            callback_answer,
             _RelayPress(cfg=cfg, proposals=proposals, row=row),
-            conductor,
+            deps,
             dishka_container,
-            manager,
-            sender,
         )
         return
+    # The toast fires NOW, before the commit body leaves for the topic lock —
+    # the outcome lands a model-turn later, past Telegram's answer window.
+    await flash_press_toast(cb, callback_answer, data)
     body = str(data.get("confirm_body") or "")
     if not body.strip():
-        # Nothing to commit — the middleware auto-answers silently (f7 locked
-        # rule 11: the old hint toast is dead).
+        # Nothing to commit — the press toast already fired above.
         return
-    force_uz()
     # F2-53 §8: bot messages in groups are NEVER deleted — STRIP the pressed
     # confirm's keyboard through the flood-aware gateway instead; the dialog
     # stays on screen. The recording runs behind the lock and the operator never
     # learns about it (failures page the error topic).
-    if await _strip_confirm_keyboard(sender, cfg.group_id, cb.message.message_id):
+    if await _strip_confirm_keyboard(
+        deps.sender, cfg.group_id, cb.message.message_id
+    ):
         logger.info("observer_confirm_keyboard_stripped", group_id=cfg.group_id)
     key = TopicKey(chat_id=cb.message.chat.id, thread_id=thread_id)
 
@@ -259,8 +271,8 @@ async def _run_lab_confirm(
             cfg=cfg,
             state=state,
             data=data,
-            sink=sink,
-            manager=manager,
+            sink=deps.sink,
+            manager=deps.manager,
         )
         if committed and row is not None:
             edited = await write_confirmed_fate(proposals, row, presser_id=presser_id)
@@ -276,9 +288,11 @@ async def _run_lab_confirm(
             # strip now that the fate is written — idempotent; no later restore
             # touches a fated row (post-work 2026-07-25).
             assert cb.message is not None
-            await _strip_confirm_keyboard(sender, cfg.group_id, cb.message.message_id)
+            await _strip_confirm_keyboard(
+                deps.sender, cfg.group_id, cb.message.message_id
+            )
 
-    conductor.run_exclusive(key, _confirm_body)
+    deps.conductor.run_exclusive(key, _confirm_body)
 
 
 async def _strip_confirm_keyboard(
@@ -348,11 +362,10 @@ def _origin_of(ref: DeliveredRef | None) -> RelayOrigin | None:
 async def _run_general_relay(
     cb: CallbackQuery,
     state: FSMContext,
+    callback_answer: CallbackAnswer,
     press: _RelayPress,
-    conductor: TopicTurnConductor,
+    deps: LabConfirmDeps,
     container: AsyncContainer,
-    manager: LabDialogProcessManager,
-    sender: GroupSender,
 ) -> None:
     """f8c row 29 press side: resolve the recipient, refuse politely if it cannot
     be resolved (screen + row survive), else strip-at-press and deliver under the
@@ -373,8 +386,7 @@ async def _run_general_relay(
     delivered = await container.get(DeliveredRefsRepo)
     target = await _resolve_relay_target(payload, data, delivered, chat_id)
     if target is None:
-        with contextlib.suppress(TelegramBadRequest):
-            await cb.answer(text=ObserverTemplates.relay_no_recipient())
+        await answer_once(cb, callback_answer, ObserverTemplates.relay_no_recipient())
         logger.info(
             "observer_relay_no_recipient",
             pid=row.id,
@@ -382,11 +394,14 @@ async def _run_general_relay(
             manager_id=presser_id,
         )
         return  # the screen + row survive — the operator names the addressee
-    force_uz()
+    # Resolved: the press commits, so it answers with the brain's toast.
+    await flash_press_toast(cb, callback_answer, data)
     # F2-53 §8: an unresolvable recipient already refused above (keyboard intact
     # for the retry); a resolved one STRIPS the pressed keyboard through the
     # flood-aware gateway (the lab hard-enforces F2-21), never deletes.
-    if await _strip_confirm_keyboard(sender, cfg.group_id, cb.message.message_id):
+    if await _strip_confirm_keyboard(
+        deps.sender, cfg.group_id, cb.message.message_id
+    ):
         logger.info("observer_confirm_keyboard_stripped", group_id=cfg.group_id)
     key = TopicKey(chat_id=chat_id, thread_id=None)
 
@@ -396,7 +411,7 @@ async def _run_general_relay(
             return
         try:
             await _general_relay_body(
-                press, bot, presser_id, payload, target, container, sender
+                press, bot, presser_id, payload, target, container, deps.sender
             )
         except Exception:
             # the screen was stripped at the press — a delivery failure pages the
@@ -416,11 +431,11 @@ async def _run_general_relay(
             await state.clear()
             await leave_claude_surface(
                 -cfg.lab_id,
-                (manager,),
+                (deps.manager,),
                 operator_id=int(data.get("initiator_id") or presser_id),
             )
 
-    conductor.run_exclusive(key, _relay_body)
+    deps.conductor.run_exclusive(key, _relay_body)
 
 
 async def _general_relay_body(
@@ -540,6 +555,7 @@ async def _require_lab_operator(
 
 async def _confirm_gate(
     cb: CallbackQuery,
+    callback_answer: CallbackAnswer,
     registry: dict[int, LabConfig],
     container: AsyncContainer,
     data: dict[str, Any],
@@ -578,8 +594,7 @@ async def _confirm_gate(
         bump_row = row or fallback
         if bump_row is not None:
             await proposals.bump_wrong_role(bump_row.id)
-        with contextlib.suppress(TelegramBadRequest):
-            await cb.answer(text=TopicGroupTemplates.no_access())
+        await answer_once(cb, callback_answer, TopicGroupTemplates.no_access())
         logger.info(
             "lab_press_refused_not_operator", lab_id=cfg.lab_id, manager_id=presser_id
         )
@@ -600,8 +615,7 @@ async def _confirm_gate(
         sender = await container.get(GroupSender)
         with contextlib.suppress(TelegramBadRequest):
             await sender.edit_message_reply_markup(chat_id, pressed_msg_id, None)
-        with contextlib.suppress(TelegramBadRequest):
-            await cb.answer(text=ObserverTemplates.outdated_toast())
+        await answer_once(cb, callback_answer, ObserverTemplates.outdated_toast())
         logger.info(
             "observer_outdated_press",
             lab_id=cfg.lab_id,
