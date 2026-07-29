@@ -45,6 +45,9 @@ async def _drain_all_renders() -> None:
 
     # apps/potential/ renders — import lazily so test suites that don't load
     # potential (call_bot-only) don't pull these modules.
+    from apps.potential.features.potential_pipeline.handlers.track_b.thread import (
+        drain_thread_reposts,
+    )
     from apps.potential.features.potential_pipeline.render.archive_confirm import (
         drain_pending_archive_confirm_renders,
     )
@@ -133,6 +136,8 @@ async def _drain_all_renders() -> None:
     from apps.lab.services.lab_send_watchman import drain_pending_surface_tasks
 
     await drain_pending_surface_tasks()
+    # fix-2 §4.5: the debounced thread repost is a fire-and-forget poster too.
+    await drain_thread_reposts()
 
 
 logger = logging.getLogger("mock_server.client")

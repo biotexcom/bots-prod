@@ -34,6 +34,11 @@ def _key(tid: int) -> str:
     return f"{_PREFIX}:{tid}"
 
 
+def _thread_key(tid: int, contact_id: int) -> str:
+    """fix-2 C15: one hash per (manager, girl); field = performer."""
+    return f"pot:thread:{tid}:{contact_id}"
+
+
 class RedisPotentialSession:
     __slots__ = ("_redis",)
 
@@ -116,6 +121,34 @@ class RedisPotentialSession:
         `call:session:{tid}:cleanup` LIST drained on /start.
         """
         await self._redis.rpush(f"{self._TRAINEE_PREFIX}:{tid}:cleanup", msg_id)  # type: ignore[misc]
+
+    # -- fix-2 §4.5: the on-screen thread message, per (manager, girl, performer)
+    # C15: a hash keyed by girl, field = performer, so one HDEL closes one
+    # thread without touching the others. Ephemeral by design — the truth is
+    # the event fold; this only remembers WHICH message is on screen.
+
+    async def save_thread_msg_id(
+        self, tid: int, contact_id: int, performer: str, msg_id: int
+    ) -> None:
+        """Remember the thread message now on screen for this performer."""
+        key = _thread_key(tid, contact_id)
+        async with self._redis.pipeline(transaction=False) as pipe:
+            pipe.hset(key, performer, str(msg_id))
+            pipe.expire(key, _TTL_SECONDS)
+            await pipe.execute()
+
+    async def get_thread_msg_id(
+        self, tid: int, contact_id: int, performer: str
+    ) -> int | None:
+        """The thread message id on screen, or None when none is."""
+        raw = await self._redis.hget(_thread_key(tid, contact_id), performer)  # type: ignore[misc]
+        return int(raw) if raw else None
+
+    async def clear_thread_msg_id(
+        self, tid: int, contact_id: int, performer: str
+    ) -> None:
+        """Forget one performer's thread — the message is gone from screen."""
+        await self._redis.hdel(_thread_key(tid, contact_id), performer)  # type: ignore[misc]
 
     async def set_current_screen(self, tid: int, screen: str | None) -> None:
         await self._redis.hset(_key(tid), "current_screen", screen or "")  # type: ignore[misc]

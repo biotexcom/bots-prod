@@ -99,6 +99,9 @@ from apps.potential.features.potential_pipeline.handlers.track_b.sub_card_button
 from apps.potential.features.potential_pipeline.handlers.track_b.submenu_handler import (  # noqa: E501
     create_analyses_menu_router,
 )
+from apps.potential.features.potential_pipeline.handlers.track_b.thread import (
+    create_thread_router,
+)
 from apps.potential.features.potential_pipeline.handlers.track_b.treatment_cancel_flow import (  # noqa: E501
     TreatmentCancelSG,
     create_treatment_cancel_flow_router,
@@ -320,6 +323,7 @@ def register_all(  # noqa: PLR0915
     parent.include_router(create_card_router())
     parent.include_router(create_filter_menu_router())
     parent.include_router(create_inbox_router())  # f7 §4.9 inbox items
+    parent.include_router(create_thread_router())  # fix-2 §4.5 thread buttons
     parent.include_router(create_search_router())
 
     # Track A
