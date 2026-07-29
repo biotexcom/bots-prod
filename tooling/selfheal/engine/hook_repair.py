@@ -225,7 +225,13 @@ async def _open_revert_failed_finding(
                 f"Revert commit {commit_sha} by hand (resolve the conflict), "
                 f"then rerun {entry.battery} against the installed hooks."
             ),
-            meta={"run_id": context.run_id, "live_commit": commit_sha},
+            # "urgent" is the queue's own vocabulary (repair_queue rank 0):
+            # a broken hook LIVE on master outranks every ordinary repair.
+            meta={
+                "run_id": context.run_id,
+                "live_commit": commit_sha,
+                "priority": "urgent",
+            },
         )
     )
 

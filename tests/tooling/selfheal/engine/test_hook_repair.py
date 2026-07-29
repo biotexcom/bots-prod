@@ -94,9 +94,7 @@ def _stub_battery(
             status="red", exit_code=1, output=output
         ),
     )
-    monkeypatch.setattr(
-        hook_repair_mod, "revert_commit", lambda root, sha: reverted
-    )
+    monkeypatch.setattr(hook_repair_mod, "revert_commit", lambda root, sha: reverted)
 
 
 async def test_a_failed_revert_is_never_recorded_as_reverted(
@@ -119,12 +117,14 @@ async def test_a_failed_revert_is_never_recorded_as_reverted(
     assert row["meta"]["revert_reason"] == "battery_red"
     assert "blew up" in row["meta"]["battery_output_tail"]
     escalation = await selfheal_pool.fetchrow(
-        "SELECT status, red_evidence FROM repairs "
+        "SELECT status, red_evidence, meta FROM repairs "
         "WHERE repair_class = 'hook_revert_failed'"
     )
     assert escalation is not None
     assert escalation["status"] == "open"
     assert "deadbeef" in escalation["red_evidence"]
+    # "urgent" is the queue's rank-0 vocabulary — the word must be mechanism
+    assert escalation["meta"]["priority"] == "urgent"
 
 
 async def test_a_clean_revert_still_reads_as_reverted(
