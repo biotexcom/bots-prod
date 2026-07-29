@@ -54,8 +54,16 @@ at 20 MB (official FAQ, verified 2026-07-29); prod runs the local Bot API for th
 bot (files land on disk, no cap) — the endpoint reads the local-api path when
 configured, cloud getFile otherwise. GCS is NOT in this path (owner ruling).
 
-**Phases.** A quick UX fixes → B correspondence core → C instant ✅ → D brain voice.
-Each goes straight to Plan (no new Design sessions) — the conveyor-2-fix precedent.
+**Phases — COLLAPSED INTO ONE (owner 2026-07-29, «одной фазой»).** The original split
+(A quick UX → B correspondence → C instant ✅ → D brain voice) is RETIRED. The owner's
+reasoning, which beat the split: nothing ships to prod until the whole conveyor is ready
+(big-bang, `feedback_conveyor_no_interim_stubs`), so a half-finished stand costs nothing,
+and the phase boundaries only bought inspection points he did not ask for. ONE design →
+ONE plan → ONE Execute, covering changes 1–15.
+
+Consequence for the cycle: the single phase authors brain wording verbatim (changes 12,
+13, 15), so its Plan AND Execute run on **Fable + ultracode** — `.claude/rules/agent-models.md`,
+the brain-wording row wins over the Plan/Execute row.
 
 Reuse verdict: extend `libs.telegram.speech` (the ONE relayed-human-speech line format
 — thread lines ride it) and the `repost` delete-send-persist pattern
@@ -87,6 +95,7 @@ or confirm-outbox surface yet; probe report below).
 | 12 | D | Normalizer human-voice principles + frames (ledger §1) | `ai/surfaces/potential-normalizer/**` |
 | 13 | D | Brain bans: caption never sets a date; no ❓; no re-telling; shorter questions | `ai/surfaces/potential-normalizer/**` |
 | 14 | A | Age plural: «33 лет» → «33 года» on the card header | `render/header.py:32`, `libs/core/i18n.py::_plural_ru` |
+| 15 | — | 🥼/🤒/🥼🥼 lose every button but ◀ Назад — the brain dialog takes over; 4 new producer tools | `render/sub_doctor_1st.py`, `render/sub_treatment.py`, `render/sub_donor_verdict.py`, `handlers/track_b/*`, `mcp_producer_tools.py`, `ai/surfaces/potential-normalizer/**` |
 
 ## New components/concepts
 
@@ -282,6 +291,49 @@ Change: `_plural_ru(age, "год", "года", "лет")` (helper exists in
 `libs/core/i18n.py:46`); the UZ «yosh» is invariant. Sweep for other hardcoded
 age suffixes in потенциальные renders (list rows) in the same task. Ordered by
 the owner 2026-07-29 («да сделай») — ledger entry 12.
+
+### 4.15 (—) The doctor and treatment screens lose their buttons
+
+Owner ruling 2026-07-29, in chat: «🥼 врач, 🤒 лечение и 🥼🥼 2-й врач было так же, как
+на 🧪 — нигде из этих не будет кнопок кроме назад». The 🧪 precedent (1c §4.4 / 1d D5b:
+EMPTY, CLOSED_* and ACTIVE all enter ONE buttonless brain dialog) extends to the other
+three track-B surfaces.
+
+**Buttons that die** (read from code 2026-07-29):
+- `render/sub_doctor_1st.py:75-87` — 🟢 Подходит · 🤒 Лечение · 📅 Перенести · 🔴 Не подходит.
+- `render/sub_treatment.py:80-95` — 🟢 Готова · ✏️ Изменить · ❌ Не лечится.
+- `render/sub_donor_verdict.py:79-95` — 🟢 Подходит · 📅 Перенести · ❌ Не подходит.
+- The two entry calendars `doctor_1st_entry_picker` / `doctor_2nd_entry_picker`
+  («Когда ждёшь ответ врача?» / «…2-го врача?»).
+◀ Назад survives on all three.
+
+**Why most of them were already dead weight.** Conveyor-2 delivers the doctor's verdict
+by itself: `apps/potential/adapters/doctor_sink.py:60-105` writes `DOCTOR_VERDICT`
+carrying `kind` (подходит / не подходит / лечение), `motivation`, `reason_code`, the
+full `plan` (step · drug · dose · duration · closing), evidence files and the doctor's
+own `composed_ru/uz` card line; it folds in at `compute_doctor_1st.py:185` /
+`compute_doctor_2nd.py:193` and `verdict_plan.py`. The dispatch to the doctor is
+automatic too (`services/doctor_dispatch.py` — ANALYSES_COLLECTED with no
+SENT_TO_DOCTOR). So 🟢/🔴/🤒 and both entry calendars are pre-conveyor relics: the
+manager was re-typing what now arrives on its own.
+
+**What genuinely stays manager-side** — four facts the doctor never reports, today
+carried by the dying buttons, tomorrow spoken in words and executed by producer tools
+modelled on the existing lab pair `reschedule_send` / `close_send`
+(`mcp_producer_tools.py:936, 1064`):
+1. reschedule the wait for a doctor's answer (both doctors);
+2. the girl finished her treatment;
+3. the treatment changed;
+4. she did not take the treatment.
+
+**OPEN — decided in the Design amendment, never invented at Plan:** the exact tool
+names + argument contracts; what the buttonless 🥼/🤒/🥼🥼 screen shows besides the
+state block and the universal prompt; the producer-brain rules that turn «перенеси на
+пятницу» / «пролечилась» / «не стала лечиться» into the right tool call; which existing
+flow handlers (`verdict_ok`, `verdict_rejected_flow`, `verdict_treatment_flow`,
+`doctor_reschedule_flow`, `treatment_done_picker`, `treatment_prolong_flow`,
+`treatment_cancel_flow`, `donor_verdict_ok`, `donor_verdict_rejected_flow`) are deleted
+outright versus re-pointed; and the polygon probes for the new rules.
 
 ## 5. Grill results
 

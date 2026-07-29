@@ -2,13 +2,17 @@
 
 **Backlog row:** `docs/development/backlog.md` → ### potential → "conveyor-2-fix-2".
 **Design:** `docs/development/plans/2026-07-29-conveyor-2-fix-2-design.md` (the full spec).
-**Plan:** `docs/development/plans/2026-07-29-conveyor-2-fix-2-plan.md` — **PHASE A ONLY**
-(design changes 1, 2, 3, 4, 14). Phases B / C / D each get their own Plan session.
+**Plan:** `docs/development/plans/2026-07-29-conveyor-2-fix-2-plan.md` — covers changes
+1, 2, 3, 4, 14 only. **SUPERSEDED as a standalone deliverable** by the owner's
+2026-07-29 ruling «одной фазой»: it is now a SLICE to fold into the single whole-phase
+plan, not a phase of its own. Its 9 tasks stay valid and re-usable verbatim.
 
 ## Checklist
-- [x] Design · commit `f55c6e360`
-- [x] Plan (phase A) · commit `06e7a8930`
-- [ ] Execute (phase A) · commit `<hash>`
+- [x] Design · commit `f55c6e360` — **amended** `<hash>` (phases collapsed + change 15)
+- [x] Plan (changes 1/2/3/4/14 slice) · commit `06e7a8930`
+- [ ] Design amendment (change 15 open decisions) · commit `<hash>`
+- [ ] Plan (whole phase, changes 1–15) · commit `<hash>`
+- [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -66,17 +70,19 @@ Added by this Plan session (phase-A scope, grounded in code — see the plan's c
   keeps its deliberate `quote=False` apostrophe decision (C9).
 
 ## SCOPE of next step
-**Execute phase A** — follow
-`docs/development/plans/2026-07-29-conveyor-2-fix-2-plan.md` task by task, T1 → T9,
-committing each green task. T1–T5 are `[P]` (disjoint files/tests); T8 needs T6+T7;
-T9 is the doc sync + this hand-off.
+**Design amendment for change 15** — the owner ruled the buttons off 🥼/🤒/🥼🥼
+(design §4.15) but the decisions that make it buildable are NOT taken. Close exactly
+the OPEN list in §4.15: the four tool names + argument contracts (modelled on
+`reschedule_send` / `close_send`), what the buttonless screen shows, the producer-brain
+rules that map spoken words → tool call, which of the nine existing flow handlers die
+versus get re-pointed, and the polygon probes. Brain wording is authored VERBATIM and
+owner-approved (R1 rider).
 
-Primary files the phase touches: `libs/flows/brain_dialog.py`,
-`libs/llm/engine/claude_runner.py`, `libs/templates/flows.py`,
-`libs/telegram/markdown_html.py`, `libs/telegram/speech.py`,
-`apps/lab/features/dialog/handlers.py`, new `apps/lab/providers/confirm_deps.py`,
-`apps/potential/.../render/header.py`, `.../render/formatting.py`,
-`.../render/inbox_items.py`.
+**Run it on Fable + ultracode** — `.claude/rules/agent-models.md`: the brain-wording row
+wins, and the single collapsed phase authors brain text (changes 12, 13, 15). The same
+holds for the whole-phase Plan and Execute that follow.
+
+Then ONE plan for changes 1–15, folding in the existing 9-task slice verbatim.
 
 ## READ-FIRST
 1. `docs/development/plans/2026-07-29-conveyor-2-fix-2-plan.md` — §1 briefing (exact
@@ -144,9 +150,11 @@ Carried from Design (still true, for phases B/C/D):
   §4.10 file lists the same way rather than trusting the enumeration.
 
 ## NOT DONE / residual (mandatory)
-- **Phases B, C and D have no plan.** This session planned phase A only, per the
-  previous hand-off's SCOPE. Each remaining phase goes straight to Plan (no new Design
-  session) — the conveyor-2-fix precedent.
+- **Change 15's design decisions are NOT taken** — §4.15 records the owner's ruling and
+  everything verified from code, and lists what is still open. Nothing was invented to
+  fill the gap. That list is the next session's whole job.
+- **The whole-phase plan does not exist.** Changes 5–13 and 15 have no tasks; only the
+  1/2/3/4/14 slice is planned. The collapse ruling landed after that slice was written.
 - **No code was written or run.** Plan stage: every task's RED state was proven by
   probe or by reading the exact source line, but nothing was implemented and
   `pytest tests/` was NOT run this session (there is nothing new to test yet). The
@@ -168,6 +176,22 @@ Carried from Design (still true, for phases B/C/D):
   than filed as estate defects.
 
 ## Self-review (mandatory)
+- **The expensive miss: I sized change 15 before reading conveyor-2.** I told the owner
+  it was «размером с конвейер» — 10 scenarios plus new brain rules — having looked only
+  at the keyboards. He pushed back («ты вообще конвейер 2 смотрел?»), and he was right:
+  `doctor_sink.py` already delivers verdict + kind + motivation + the full treatment
+  plan, and `doctor_dispatch.py` already sends the girl automatically. Most of those
+  buttons were pre-conveyor relics; the real remainder is FOUR manager-side facts. Rule
+  for next time: before estimating the size of removing a surface, read what the
+  upstream conveyor already writes into the same lane — the estimate was wrong by ~3x.
+- **The other expensive miss: I invented a UI detail.** I drew a `[🥼 Врач ответил]`
+  button that does not exist, to illustrate a screen. The owner caught it immediately.
+  `feedback_only_from_code` exists precisely for this; illustration is not an exemption.
+- **Where TIME leaked worst — explaining instead of asking.** Five consecutive attempts
+  to put one question to the owner failed («не понял», «в чем суть?»). What finally
+  worked was reasoning from what the manager can DO on a screen (can he type here?)
+  rather than describing what the code renders. Lead with the user's action, not the
+  code's structure.
 - **What I MISSED first time:** I recorded `tests/libs/telegram/test_speech.py` as
   non-existent because an early `ls … | head -20` truncated the listing. The §6
   PATH-PIN gate caught it. Habit fix: never pipe `ls` through `head` when the output
@@ -188,9 +212,9 @@ Carried from Design (still true, for phases B/C/D):
   source the design paraphrases.
 
 ## NEXT
-Execute — invoke `dev-execute` → work through
-`docs/development/plans/2026-07-29-conveyor-2-fix-2-plan.md` T1 → T9, one commit per
-green task.
+Design — invoke `dev-design` → amend
+`docs/development/plans/2026-07-29-conveyor-2-fix-2-design.md` §4.15 (close its OPEN
+list). **Switch `/model` to Fable + ultracode first.** Then one whole-phase Plan.
 
 ## OUT of scope
 Design changes 5–13 (thread message, `ConversationState` fold, message-kind merge,
