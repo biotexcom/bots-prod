@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: e4383c608 · symbols 1011 · documented 251 · undocumented 760 -->
+<!-- generated: ee0e61b2c · symbols 1011 · documented 251 · undocumented 760 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -854,8 +854,8 @@
 `unknown_program(program, programs) -> str` · `apps/potential/mcp_producer_messages.py:54`
 
 ## verdict
-`verdict_label_for(verdict, has_treatment, has_retake) -> VerdictLabel | None` — Map a folded verdict + its plan to the label — ONE pure function, so the · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:761`
-`verdict_label_line(label) -> str` — `**Подходит**` — bold, own line, bilingual (F2-59, owner 2026-07-27). · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:751`
+`verdict_label_for(verdict, has_treatment, has_retake) -> VerdictLabel | None` — Map a folded verdict + its plan to the label — ONE pure function, so the · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:782`
+`verdict_label_line(label) -> str` — `**Подходит**` — bold, own line, bilingual (F2-59, owner 2026-07-27). · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:772`
 `verdict_ok_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:151`
 `verdict_opener(state, plan, stage) -> str` — F2-59: the BOLD outcome label that opens THIS doctor's accordion. · `apps/potential/features/potential_pipeline/render/track_line.py:68`
 `verdict_rejected_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:174`
@@ -1127,7 +1127,7 @@
 `TreatmentProlonger` · `apps/potential/services/protocols.py:264`
 `TreatmentState` · `apps/potential/models/treatment_state.py:11`
 `UnfinishedConfirmRow` — One confirm still in flight. · `apps/potential/repositories/unfinished_confirms_repo.py:22`
-`VerdictLabel` — The six outcomes the doctor accordion names in full (owner 2026-07-27). · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:721`
+`VerdictLabel` — The nine outcomes the doctor accordion names in full (owner 2026-07-27, · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:721`
 `VerdictPlanState` — Both doctors' latest plans folded into one attributed, mark-aware picture. · `apps/potential/services/track_state/verdict_plan.py:61`
 `VerdictRejectedTemplates` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:269`
 `VerdictTreatmentTemplates` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:196`

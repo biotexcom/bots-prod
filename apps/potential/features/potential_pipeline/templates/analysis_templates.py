@@ -719,17 +719,26 @@ _CLINICIAN_LABEL: dict[str, tuple[str, str]] = {
 
 
 class VerdictLabel(StrEnum):
-    """The six outcomes the doctor accordion names in full (owner 2026-07-27).
+    """The nine outcomes the doctor accordion names in full (owner 2026-07-27,
+    extended by change 16 on 2026-07-29).
 
     A closed set, so a new outcome cannot be invented at a render site — and the
-    exhaustiveness test reds until every member has a rendering."""
+    exhaustiveness test reds until every member has a rendering.
+
+    The label is ALWAYS the standard constant (owner: «шапки стандартные всегда»):
+    a `when`-dated admission ruling never grows its date into the header — the date
+    lives in the doctor's own words below it."""
 
     APPROVED = "approved"
     APPROVED_TREATMENT = "approved_treatment"
     APPROVED_RETAKE = "approved_retake"
+    APPROVED_TREATMENT_RETAKE = "approved_treatment_retake"
     PRELIMINARY = "preliminary_approved"
     CURE_FIRST = "cure_first"
     REJECTED = "rejected"
+    # Change 16: the admission ruling — an answer to «may she enter the program».
+    PROGRAM_ALLOWED = "program_allowed"
+    PROGRAM_DENIED = "program_denied"
 
 
 _VERDICT_LABEL_TEXT: dict[VerdictLabel, tuple[str, str]] = {
@@ -742,9 +751,21 @@ _VERDICT_LABEL_TEXT: dict[VerdictLabel, tuple[str, str]] = {
         "Подходит и досдача",
         "To'g'ri keladi va qayta topshirish",
     ),
+    VerdictLabel.APPROVED_TREATMENT_RETAKE: (
+        "Подходит, лечение и досдача",
+        "To'g'ri keladi, davolash va qayta topshirish",
+    ),
     VerdictLabel.PRELIMINARY: ("Предварительно подходит", "Dastlabki to'g'ri keladi"),
     VerdictLabel.CURE_FIRST: ("Сначала лечение", "Avval davolash"),
     VerdictLabel.REJECTED: ("Не подходит", "Mos emas"),
+    VerdictLabel.PROGRAM_ALLOWED: (
+        "Подходит в программу",
+        "Dasturga to'g'ri keladi",
+    ),
+    VerdictLabel.PROGRAM_DENIED: (
+        "Не подходит в программу",
+        "Dasturga to'g'ri kelmaydi",
+    ),
 }
 
 
@@ -779,6 +800,11 @@ def verdict_label_for(
         # fell through to None and lost its bold opener entirely.
         return VerdictLabel.APPROVED_TREATMENT
     if verdict in {"approved", "ok"}:
+        # Change 16 item 7: BOTH first. `has_treatment` used to return here and
+        # swallow the collect-list, so a manager who closed the treatment believed
+        # the work was done while a re-take still stood in the plan.
+        if has_treatment and has_retake:
+            return VerdictLabel.APPROVED_TREATMENT_RETAKE
         if has_treatment:
             return VerdictLabel.APPROVED_TREATMENT
         if has_retake:

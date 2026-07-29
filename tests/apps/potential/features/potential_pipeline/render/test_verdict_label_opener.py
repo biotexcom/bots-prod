@@ -35,6 +35,9 @@ _EXPECTED_RU = {
     VerdictLabel.PRELIMINARY: "**Предварительно подходит**",
     VerdictLabel.CURE_FIRST: "**Сначала лечение**",
     VerdictLabel.REJECTED: "**Не подходит**",
+    VerdictLabel.APPROVED_TREATMENT_RETAKE: "**Подходит, лечение и досдача**",
+    VerdictLabel.PROGRAM_ALLOWED: "**Подходит в программу**",
+    VerdictLabel.PROGRAM_DENIED: "**Не подходит в программу**",
 }
 
 
@@ -43,6 +46,28 @@ def test_every_label_renders_bold_on_its_own_line(label: VerdictLabel) -> None:
     line = verdict_label_line(label)
     assert line == _EXPECTED_RU[label]
     assert "\n" not in line
+
+
+def test_the_new_labels_speak_uzbek() -> None:
+    """templates.md §11 — every user-facing string carries its UZ branch."""
+    from libs.core.i18n import _lang_var
+
+    token = _lang_var.set("uz")
+    try:
+        assert (
+            verdict_label_line(VerdictLabel.APPROVED_TREATMENT_RETAKE)
+            == "**To'g'ri keladi, davolash va qayta topshirish**"
+        )
+        assert (
+            verdict_label_line(VerdictLabel.PROGRAM_ALLOWED)
+            == "**Dasturga to'g'ri keladi**"
+        )
+        assert (
+            verdict_label_line(VerdictLabel.PROGRAM_DENIED)
+            == "**Dasturga to'g'ri kelmaydi**"
+        )
+    finally:
+        _lang_var.reset(token)
 
 
 def test_the_label_set_is_exhaustive() -> None:
@@ -56,6 +81,9 @@ def test_the_label_set_is_exhaustive() -> None:
                 | VerdictLabel.PRELIMINARY
                 | VerdictLabel.CURE_FIRST
                 | VerdictLabel.REJECTED
+                | VerdictLabel.APPROVED_TREATMENT_RETAKE
+                | VerdictLabel.PROGRAM_ALLOWED
+                | VerdictLabel.PROGRAM_DENIED
             ):
                 continue
             case _:  # pragma: no cover - the point is that it is unreachable
@@ -106,3 +134,32 @@ def test_the_legacy_treatment_needed_verdict_gets_the_treatment_label() -> None:
         "treatment_needed", has_treatment=False, has_retake=False
     )
     assert label is VerdictLabel.APPROVED_TREATMENT
+
+
+def test_treatment_and_retake_together_name_both_works() -> None:
+    """Change 16 item 7: `has_treatment` returned FIRST, so a collect-list ordered
+    ALONGSIDE a treatment never reached the collapsed header — the manager closed
+    the treatment believing the work was done. Both flags now name both."""
+    from apps.potential.features.potential_pipeline.templates import (
+        analysis_templates,
+    )
+
+    assert (
+        analysis_templates.verdict_label_for(
+            "approved", has_treatment=True, has_retake=True
+        )
+        is VerdictLabel.APPROVED_TREATMENT_RETAKE
+    )
+    # The single-flag branches are unchanged.
+    assert (
+        analysis_templates.verdict_label_for(
+            "approved", has_treatment=True, has_retake=False
+        )
+        is VerdictLabel.APPROVED_TREATMENT
+    )
+    assert (
+        analysis_templates.verdict_label_for(
+            "approved", has_treatment=False, has_retake=True
+        )
+        is VerdictLabel.APPROVED_RETAKE
+    )
