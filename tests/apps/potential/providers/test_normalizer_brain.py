@@ -185,7 +185,11 @@ def test_producer_rules_carry_1d_contracts() -> None:
         "record_identity_answer",
         "[[FACTS:",
         "[[PHOTO:",
-        "fact-sheet",
+        # fix-2 ledger 1: the «fact-sheet on every confirm» rule was what
+        # MANDATED the wall of text (the ledger's own note to the repairer),
+        # so it is retitled, not merely reworded. The confirm now carries the
+        # three pre-commit facts in ONE human sentence.
+        "The confirm — one human sentence",
     ):
         assert needle in text, needle
 
