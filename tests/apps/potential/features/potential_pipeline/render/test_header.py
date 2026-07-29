@@ -4,10 +4,16 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+import pytest
+
 from apps.call_bot.models.contact import Contact
 from apps.call_bot.models.contact_phone import ContactPhone
 from apps.call_bot.models.enums import BloodType, City, ContactStatus
+from apps.potential.features.potential_pipeline.render.formatting import (
+    format_card_header,
+)
 from apps.potential.features.potential_pipeline.render.header import (
+    _age_city_line,
     build_main_card_header,
     build_subcard_header,
 )
@@ -305,3 +311,35 @@ def test_main_card_program_line_downgrades_after_donor_rejection() -> None:
     text = build_main_card_text(card)
     assert "🎯 <b>Сурмама</b>" in text
     assert "донор" not in text
+
+
+@pytest.mark.parametrize(
+    ("age", "expected"),
+    [
+        (1, "1 год"),
+        (2, "2 года"),
+        (5, "5 лет"),
+        (21, "21 год"),
+        (33, "33 года"),
+        (40, "40 лет"),
+    ],
+)
+def test_age_suffix_is_pluralised_ru(age: int, expected: str) -> None:
+    """fix-2 ledger 12 (owner «да сделай»): the card header printed «33 лет»."""
+    _lang_var.set("ru")
+    assert _age_city_line(age, None) == expected
+
+
+def test_age_suffix_is_invariant_in_uz() -> None:
+    """UZ «yosh» does not decline — the plural rule is RU-only."""
+    _lang_var.set("uz")
+    assert _age_city_line(33, None) == "33 yosh"
+
+
+def test_card_header_age_is_pluralised_and_bilingual() -> None:
+    """The §4.14 sweep site: formatting.py hardcoded «лет» OUTSIDE _t —
+    both the plural bug and a templates.md §11 violation."""
+    _lang_var.set("ru")
+    assert "33 года" in format_card_header(_contact(age=33), [])
+    _lang_var.set("uz")
+    assert "33 yosh" in format_card_header(_contact(age=33), [])

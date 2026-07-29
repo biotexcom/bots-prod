@@ -40,7 +40,7 @@ from apps.potential.services.track_state.priority import (
     group_for_track,
     list_visible_tracks,
 )
-from libs.core.i18n import _blood_type_display, _city_display, _t
+from libs.core.i18n import _blood_type_display, _city_display, _plural_ru, _t
 from libs.core.timezone import business_today
 from libs.models.age import display_age
 from libs.models.contact import Contact
@@ -296,7 +296,9 @@ def format_card_header(contact: Contact, phones: list[ContactPhone]) -> str:  # 
     raw_name = contact.name or _t(ru="без имени", uz="ismsiz")
     name = _html.escape(raw_name)
     if age := display_age(contact):
-        lines.append(f"👩 {name}, {age} лет")
+        # fix-2 ledger 12 sweep: pluralised AND bilingual (templates.md §11).
+        suffix = _t(ru=_plural_ru(age, "год", "года", "лет"), uz="yosh")
+        lines.append(f"👩 {name}, {age} {suffix}")
     else:
         lines.append(f"👩 {name}")
 

@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 4110cf538 · symbols 1008 · documented 236 · undocumented 772 -->
+<!-- generated: 36e6a6277 · symbols 1008 · documented 236 · undocumented 772 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -177,7 +177,7 @@
 `build_inbox_items(events, section) -> list[InboxItem]` — The unread items of one section, oldest first, one per group_key. · `apps/potential/features/potential_pipeline/render/inbox_items.py:57`
 `build_list_keyboard(data) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/list_view.py:167`
 `build_list_text(data, today) -> str` · `apps/potential/features/potential_pipeline/render/list_view.py:88`
-`build_main_card_header(card, program_type) -> str` · `apps/potential/features/potential_pipeline/render/header.py:48`
+`build_main_card_header(card, program_type) -> str` · `apps/potential/features/potential_pipeline/render/header.py:49`
 `build_main_card_keyboard(card, webapp_url) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/main_card.py:398`
 `build_main_card_text(card) -> str` · `apps/potential/features/potential_pipeline/render/main_card.py:66`
 `build_negative_event_suggestion(events) -> Suggestion | None` — Find the LATEST negative event and wrap as a Suggestion. · `apps/potential/services/history_suggestion.py:147`
@@ -206,7 +206,7 @@
 `build_sub_track_b_menu_text(card, today) -> str` · `apps/potential/features/potential_pipeline/render/sub_track_b_menu.py:82`
 `build_sub_treatment_keyboard(contact_id) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/sub_treatment.py:80`
 `build_sub_treatment_text(card, now) -> str` · `apps/potential/features/potential_pipeline/render/sub_treatment.py:46`
-`build_subcard_header(card, program_type) -> str` · `apps/potential/features/potential_pipeline/render/header.py:72`
+`build_subcard_header(card, program_type) -> str` · `apps/potential/features/potential_pipeline/render/header.py:73`
 `build_summary_tables(grouped, window, folded) -> SummaryTables` · `apps/potential/services/report/summary_tables.py:166`
 `build_track_a_lines(period, coke, today) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_a_line.py:170`
 `build_track_a_list_line(period, coke, today) -> TrackLine | None` · `apps/potential/features/potential_pipeline/render/track_a_list_line.py:19`

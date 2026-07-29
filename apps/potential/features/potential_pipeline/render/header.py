@@ -5,7 +5,7 @@ from __future__ import annotations
 import html as _html
 
 from apps.potential.models.card_data import PotentialCardData
-from libs.core.i18n import _city_display, _t
+from libs.core.i18n import _city_display, _plural_ru, _t
 from libs.models.age import display_age
 from libs.templates.anketa_block import format_anketa_block
 
@@ -29,7 +29,8 @@ def _name_line(name_raw: str | None) -> str:
 def _age_city_line(age: int | None, city_value: str | None) -> str | None:
     parts: list[str] = []
     if age:
-        suffix = _t(ru="лет", uz="yosh")
+        # fix-2 ledger 12: «33 лет» → «33 года». UZ «yosh» is invariant.
+        suffix = _t(ru=_plural_ru(age, "год", "года", "лет"), uz="yosh")
         parts.append(f"{age} {suffix}")
     if city_value:
         display = _city_display(city_value)

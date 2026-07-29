@@ -711,8 +711,17 @@ the seam: keep the parameter with its `None` default, delete only the argument a
 - `apps/potential/features/potential_pipeline/render/header.py` (edit — `_age_city_line`)
 - `apps/potential/features/potential_pipeline/render/formatting.py` (edit —
   `format_card_header`, the age line at :299)
-- `tests/apps/potential/features/potential_pipeline/render/test_header.py` (add)
-- `tests/apps/potential/features/potential_pipeline/render/test_formatting_s18.py` (add)
+- `tests/apps/potential/features/potential_pipeline/render/test_header.py` (add — BOTH
+  sites)
+
+**Execute amendment (2026-07-29).** The plan routed the `format_card_header` test to
+`test_formatting_s18.py`; reading that file showed it tests
+`format_candidate_state_lines` and owns a `_row()` CandidateRow factory, no `Contact`
+one — the header test would have had to import a second factory into a file about a
+different function. `test_header.py` is titled *"Universal header builder tests"*,
+already owns the `_contact(*, age=…)` factory `format_card_header` needs, and
+`format_card_header` IS a header builder. Both age-suffix tests live there; the
+production change is unchanged.
 
 **Interfaces** — unchanged signatures; `_plural_ru(n, one, few, many)` is reused from
 `libs/core/i18n.py:46`.
