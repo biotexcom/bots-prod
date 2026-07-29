@@ -7,8 +7,8 @@ simply refuse without saying who does it instead.
 
 ## Analyses
 - **The conveyor does:** dispatch her to the doctor the moment the lab marks the
-  set as COLLECTED; deliver each result back into her card; light the 💬 badge on a
-  new lab message; close the stage when the verdict lands; close her open lab
+  set as COLLECTED; deliver each answer as the THREAD message under her card;
+  light the 💬 badge on a new lab message; close the stage when the verdict lands; close her open lab
   question the moment the lab's answer arrives.
 - **The manager does:** send her to the lab, re-take an analysis, close a send with
   a reason, write to the lab, ask the lab a question the card tracks (`ask_lab`).
@@ -17,11 +17,13 @@ simply refuse without saying who does it instead.
 
 ## The doctor
 - **The conveyor does:** create the doctor topic (on dispatch, or on her first
-  question), carry the answer into her card inbox, repaint the question mark
-  ❓ → 🟢 / 🔴 when the ruling lands, sweep a quiet topic after 12 hours.
+  question), deliver the answer as the THREAD message under her card, sweep a
+  quiet topic after 12 hours.
 - **The manager does:** ask the doctor a question (`ask_doctor`), withdraw an
   unanswered one, write into an existing case (`deliver_to_doctor`), start the
   treatment his plan names, book the re-take his plan names.
+- **Reading belongs to the MANAGER** — she closes a thread with its read button,
+  and nothing else marks correspondence read. You never do.
 - **She asks to record the doctor's answer herself:** the doctor's ruling is recorded
   from his own group when he gives it — her card will show it. Nothing to type.
 

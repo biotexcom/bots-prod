@@ -112,7 +112,9 @@ async def test_mixed_marker_and_body_delivers_the_body_with_a_warning(
         await drain_pending_streams()
 
     sent = _sent(engine_deps).call_args_list[-1].kwargs
-    assert sent["text"] == "❓ На чём основано решение?"
+    # fix-2 ledger 6: the leading ❓ is stripped in code before the send —
+    # the icon never reaches a screen on any surface.
+    assert sent["text"] == "На чём основано решение?"
     assert "[[SILENT:" not in sent["text"]  # the raw marker never reaches a human
     assert any(e["event"] == "brain_dialog_silent_line_ignored" for e in logs)
 

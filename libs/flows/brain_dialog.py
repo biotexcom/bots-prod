@@ -41,6 +41,7 @@ from libs.flows.brain_markers import (
     parse_reply_markers,
     scrub_marker_fragments,
     split_silent_line,
+    strip_leading_question_icon,
 )
 from libs.flows.group_confirm import (
     group_confirm_keyboard,
@@ -757,6 +758,7 @@ async def _turn_task_body(
     # SURVIVING marker fragment (a second whole marker, or a split/unterminated
     # one) so no raw `[[…` reaches a person on any surface.
     body = scrub_marker_fragments(body, log_extra)
+    body = strip_leading_question_icon(body, log_extra)
     if not body.strip():
         # A marker-only reply (review [7]): an empty message would 400 —
         # fall back to the bare confirm question.

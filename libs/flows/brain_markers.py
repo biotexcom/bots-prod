@@ -221,3 +221,22 @@ __all__ = [
     "split_silent_line",
     "split_toast_line",
 ]
+
+
+def strip_leading_question_icon(body: str, log_extra: dict[str, Any]) -> str:
+    """Drop a leading ❓ from a reply body (and say so in the log).
+
+    fix-2 ledger 6 — the ❓ era is over on EVERY surface: a question is plain
+    human text now. This is DETERMINISTIC on purpose. The producer surface's
+    own CLAUDE.md already said «In the 🧪 producer dialog there is no icon at
+    all: just ask», and the owner still saw the icon live — wording alone is
+    proven insufficient here, exactly as it was for `guard_uzbek_latin`.
+
+    Safe repo-wide: no surface wants a leading ❓ (the groups treat questions as
+    plain messages too), and a ❓ anywhere else in the body is untouched.
+    """
+    stripped = body.lstrip()
+    if not stripped.startswith("❓"):
+        return body
+    logger.info("brain_dialog_question_icon_stripped", **log_extra)
+    return stripped.removeprefix("❓").lstrip()

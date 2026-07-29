@@ -1282,3 +1282,28 @@ async def test_a_group_still_thinks_silently() -> None:
     assert placeholder is None
     assert error is None
     bot.send_message.assert_not_awaited()
+
+
+async def test_a_leading_question_icon_never_reaches_the_screen(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    """fix-2 ledger 6 (owner: «эра ❓ закончилась»). The producer surface's own
+    brain rules ALREADY banned the icon and the owner still saw it live, so the
+    ban gets a deterministic seatbelt — the `guard_uzbek_latin` precedent."""
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("❓ Зачем ей АМГ?", None)),
+    ):
+        await feed_input(
+            engine_deps,
+            prompt="INPUT: x",
+            tool_context=ctx,
+            log_extra={"flow_run_id": "t"},
+        )
+        await drain_pending_streams()
+    sent = engine_deps.bot.send_message.await_args
+    assert sent is not None
+    body = sent.kwargs.get("text") or sent.args[1]
+    assert "❓" not in body
+    assert body.startswith("Зачем")

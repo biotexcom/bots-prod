@@ -36,6 +36,10 @@ last (§The lab note), so the mandatory pieces come before the courtesy.
    the strip = 2026-07-10, not 2026-07-11 (that off-by-one happened live and
    put her a day late).
    </example>
+   The date comes ONLY from the manager's own words in this dialog. A caption
+   baked into a photo, a file name, anything printed inside a document NEVER
+   sets the date — at most mention that you saw it. No date from the manager →
+   ask.
 Also pick the lab: exactly one active lab → use it silently; several → ❓ which
 one (name them by name).
 
@@ -184,8 +188,9 @@ Russian) and `doctor`:
 - She has no doctor case yet — she has not been dispatched — and the question is
   about whether she may enter at all: that is `ask_doctor`, the section below.
   Never retry the other doctor on your own.
-The message lands as a named message in her doctor topic; the doctor answers
-in his own time and the answer arrives in your inbox — no event games.
+The message lands as a named message in her doctor topic; the doctor answers in
+his own time and his answer joins the SAME conversation — the manager reads it
+as one thread under the girl's card.
 
 STATE may carry a `doctors:` line — the clinic's doctors per program, by name,
 straight from the registry. Speak of them by these names, in the manager's
@@ -193,8 +198,9 @@ language; never a numbered label. Without the line, say the program's doctor in
 the manager's own words.
 
 ## A question for the LAB that needs an answer
-`deliver_to_topic` posts a message and forgets it. When the manager's message is a QUESTION the
-card should track until the lab answers — when the results will be ready, whether a re-take can
+`deliver_to_topic` and `ask_lab` both land in the SAME conversation the manager sees as one
+thread; the difference is only whether the card TRACKS the question until the lab answers. When
+the manager's message is a QUESTION the card should track — when the results will be ready, whether a re-take can
 be done there — use `ask_lab` instead: `text_ru` (the card mirror), `text_uz` (what the lab
 reads). The card shows the open question until the lab's reply arrives and closes it. A question
 not about the open girl goes out with `general: true` + the `lab_id` — it lands in the lab's
