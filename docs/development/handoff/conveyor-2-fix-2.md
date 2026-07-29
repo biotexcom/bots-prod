@@ -16,6 +16,10 @@ phase, all 15 changes, 23 tasks** (Part I = T1–T9; Part II = T10–T23).
       first Execute closed, on the owner's instruction to amend this design
       rather than open a phase («это маленькое изминение я предлагаю им этот
       план и дизайн дополнить»).
+- [x] Change 17 · commit `62a6724ae` — the correspondence thread's missing caller.
+      Found while explaining change 16's residuals: fix-2 shipped the thread
+      UNREACHABLE (no production caller), so the lab's answer was a badge number
+      and nothing else. Owner: «чини сейчас».
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -185,16 +189,18 @@ Carried, still true:
 - **Design §3's file columns are not trustworthy** (C1 proved it) — grep-verify.
 
 ## NOT DONE / residual (mandatory)
-- **The doctor RELAY's named DM is still a duplicate — change 16 did NOT touch
-  it.** Item 4 killed the RULING's thread copy only. A relayed free-words message
-  writes its `DOCTOR_MESSAGE` event AND sends a named DM; the manager sees both.
-  It cannot be fixed by deleting the DM, because nothing posts the thread when a
-  message ARRIVES — `post_thread_fresh` is called only from the thread router's
-  own [Ответить]/[Прочитано] handlers. Removing the DM today would silence the
-  doctor. Correct fix = a post-on-arrival seam, design-level work.
+- **The doctor RELAY's named DM is now a genuine duplicate.** Change 17 made the
+  thread post on arrival, so his words appear twice: the named DM and the thread.
+  Removing the DM also removes the `MANAGER_MSG` delivered-ref that routes a
+  NATIVE reply back to him — the thread's [Ответить] is the intended path, but
+  retiring the DM is its own change with its own proof. Left deliberately.
 - **A ruling no longer pushes anything to the manager.** With the thread copy gone
-  (item 4) the 💬 badge no longer lights for a decision; she sees it on the card
-  and in the list. Stated to the owner. A push would need the same missing seam.
+  (change 16 item 4) the 💬 badge no longer lights for a DECISION; she sees it on
+  the card and in the list. Stated to the owner and accepted — a decision is not
+  correspondence. Ordinary messages DO push now (change 17).
+- **The thread header falls back to «Лаборатория» / «Врач».** Change 17 passes no
+  registry name; each LINE already carries its author, so only the header is
+  generic. A registry lookup at the notifier is a small follow-up.
 - **The doctor relay still reaches the manager as a named DM, not a thread**
   (T16's fourth piece). `RelayExecutor._deliver_manager` writes NO event at all,
   so landing it in the thread needs both an event write and a cross-project
