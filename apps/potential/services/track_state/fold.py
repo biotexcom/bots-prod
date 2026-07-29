@@ -218,6 +218,17 @@ def fold_card_states(
     doctor_1st = compute_doctor_1st(events, now=now)
     doctor_2nd = compute_doctor_2nd(events, now=now)
     treatment = compute_treatment(events, now=now)
+    # fix-2 C17: the badge counts keep their NAMES and change their SOURCE —
+    # the conversation fold is the ONE place a message counts as unread, so a
+    # [Прочитано] drops every consumer's badge in step. Imported here (not at
+    # module level) because conversation_state imports this module's watermark
+    # pass for legacy continuity (C13).
+    from apps.potential.services.track_state.conversation_state import (
+        ConversationPerformer,
+        compute_conversation_state,
+    )
+
+    conversation = compute_conversation_state(events)
     return FoldedStates(
         period=period,
         coke=coke,
@@ -229,8 +240,15 @@ def fold_card_states(
         doctor_1st=doctor_1st,
         doctor_2nd=doctor_2nd,
         treatment=treatment,
-        unseen_lab_msgs=compute_unseen_lab_msgs(events),
-        unseen_doctor_msgs=compute_unseen_doctor_msgs(events),
+        unseen_lab_msgs=conversation.for_performer(
+            ConversationPerformer.LAB
+        ).unseen_count,
+        unseen_doctor_msgs=(
+            conversation.for_performer(ConversationPerformer.DOCTOR_1ST).unseen_count
+            + conversation.for_performer(
+                ConversationPerformer.DOCTOR_2ND
+            ).unseen_count
+        ),
         pending_identity=compute_pending_identity(events),
         verdict_plan=compute_verdict_plan(events),
         question=compute_question_state(events),

@@ -52,6 +52,10 @@ class EventType(StrEnum):
     # AI-verdict corpus consumes it).
     BLOOD_TYPE_VERIFIED = "blood_type_verified"
     PARTNER_MESSAGES_SEEN = "partner_messages_seen"
+    # fix-2 §4.6: [Прочитано] closes ONE performer's conversation.
+    # Payload {performer, up_to_event_id}. Replaces PARTNER_MESSAGES_SEEN
+    # for new writes; the old event stays readable (database.md §20).
+    CONVERSATION_READ = "conversation_read"
     IDENTITY_CHECK_PENDING = "identity_check_pending"
     # fix-3 §4.3: the manager's «нет, другая» answer — suppression key for
     # identity_search.
