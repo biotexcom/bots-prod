@@ -96,6 +96,7 @@ or confirm-outbox surface yet; probe report below).
 | 13 | D | Brain bans: caption never sets a date; no ❓; no re-telling; shorter questions | `ai/surfaces/potential-normalizer/**` |
 | 14 | A | Age plural: «33 лет» → «33 года» on the card header | `render/header.py:32`, `libs/core/i18n.py::_plural_ru` |
 | 15 | — | 🥼 1-й врач + 🥼🥼 2-й врач lose EVERY button but ◀ Назад — the brain dialog takes over. Pure deletion: no new tools, no new brain rules. 🤒 Лечение untouched (conveyor 3) | `render/sub_doctor_1st.py`, `render/sub_donor_verdict.py`, `handlers/track_b/{verdict_ok,verdict_rejected_flow,donor_verdict_ok,donor_verdict_rejected_flow,doctor_reschedule_flow,doctor_1st_entry_picker,doctor_2nd_entry_picker}.py`, `verdict_treatment_flow.py` (entry filter ONLY) |
+| 16 | — | The doctor's ADMISSION decision returns to the card: an open `ask_doctor` question paints the performer's blue wait line (question in its ▸), the ruling closes it 🟢/🔴 with a standard bold label; the ruling stops travelling as a thread message and as the named DM; `cancel_doctor_question` is retired; two label gaps closed (`rejected` had no opener; treatment+retake hid the retake) | `render/track_b_doctor_{1st,2nd}_line.py`, `templates/analysis_templates.py`, `services/track_state/question_state.py`, `relay_executor.py`, `mcp_producer_tools.py`, `ai/surfaces/potential-normalizer/.claude/rules/8-producer.md` |
 
 ## New components/concepts
 
@@ -358,6 +359,55 @@ step stays un-launched. This is the sanctioned pattern, not an oversight
 (`feedback_conveyor_no_interim_stubs`, owner 2026-07-14: big-bang, nothing on prod until
 ready, «дыру поздней фазы не пластырить»). Conveyor 3 makes treatment its own action and
 owns the launch.
+
+### 4.16 (—) The doctor's admission decision returns to the card
+
+Change 10 deleted `render/question_line.py` on the principle «questions live in the
+thread». Right for correspondence, wrong for ONE class: a question about ADMISSION —
+may she enter at all, may she come back after her last program — is answered by a
+DECISION, and a decision belongs on the card. Today `PRE_ENTRY_DECISION` /
+`REPEAT_ENTRY_DECISION` are written to the event store and rendered NOWHERE: the
+manager reads the ruling once in the thread, presses [Прочитано], and the card keeps
+no trace of it.
+
+Owner rule, 2026-07-29: **a decision about the girl → the card accordion; everything
+else → the thread.** Correspondence keeps [Прочитано] untouched.
+
+1. **The open question paints the performer's blue wait line** — the SAME
+   `build_doctor_wait_line` the dispatch already uses, so the wording is one
+   («ждём заключение», + the days counter) and there is never a second doctor line.
+   Its accordion carries the question text: without it the blue line says nothing.
+2. **The ruling closes that line** — 🟢 on `yes`/`when`, 🔴 on `no`. The accordion is
+   the standard three-part body: bold label · the doctor's own `full_ru`/`full_uz` ·
+   no plan steps. The question is NOT echoed under the answer.
+3. **Two new labels** — `PROGRAM_ALLOWED` «Подходит в программу» / «Dasturga to'g'ri
+   keladi» and `PROGRAM_DENIED` «Не подходит в программу» / «Dasturga to'g'ri
+   kelmaydi». Owner-locked: **labels are always the standard constant** — a `when`
+   answer never grows a date in its header; the date lives in the doctor's words,
+   which arrive as the question-and-answer pair anyway.
+4. **The ruling stops duplicating itself** — it no longer travels as a thread message,
+   and `RelayExecutor._deliver_manager` no longer sends it as the named DM. The card
+   states it; two more copies are noise.
+5. **`cancel_doctor_question` is RETIRED** (owner: «нельзя действие отменить» — asked
+   means waited for): the MCP tool, its result message and the producer-brain rule
+   line all go. `DOCTOR_QUESTION_CANCELLED` stays in the enum and in the fold's READ
+   branch — old rows must keep folding (`database.md` §19) — but nothing writes it.
+   Consequence stated to the owner 2026-07-29 and accepted: one open question per
+   performer + no withdrawal means a doctor who never answers parks that performer for
+   that girl; the 12-hour quiet-topic sweep does not close a question.
+6. **`rejected` gets its bold opener.** Both CLOSED_NEGATIVE branches bypass
+   `verdict_opener` today, so `VerdictLabel.REJECTED` exists in the enum and reaches
+   no screen, and the raw body opens with a duplicate 🔴 the label makes redundant.
+7. **`verdict_label_for` gains the both-flags branch** — `APPROVED_TREATMENT_RETAKE`
+   «Подходит, лечение и досдача» / «To'g'ri keladi, davolash va qayta topshirish».
+   Today `has_treatment` returns first, so a collect-list ordered ALONGSIDE a treatment
+   never reaches the collapsed header and the manager closes the treatment believing
+   the work is done.
+
+**Untouched, verified by running the renderer** (`plan_hint_texts`, 2026-07-29): the
+step layout — one icon per KIND group, one line per step — is already what the owner
+wants; the earlier «two icons» reading came from a mock, not the code. Also untouched:
+the 🔵 wording, the lab question, `deliver_to_doctor` correspondence.
 
 ## 5. Grill results
 
