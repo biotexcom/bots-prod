@@ -364,6 +364,45 @@ async def _finished_run(pool: asyncpg.Pool, *, days_ago: int) -> int:
     return run_id
 
 
+async def test_a_run_stuck_running_for_seven_days_becomes_a_finding(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    """A crash inside the run close leaves `status='running'` forever —
+    invisible to the finished-runs query, so it needs its own arm."""
+    stuck: int = await selfheal_pool.fetchval(
+        "INSERT INTO runs (run_type, triggered_by, started_at) "
+        "VALUES ('saturday', 'timer', now() - make_interval(days => 9)) "
+        "RETURNING id"
+    )
+    await store.upsert_artifact(
+        ArtifactSeed(path=".claude/rules/selfheal.md", world=World.DEV, kind=Kind.RULE)
+    )
+
+    opened = await find_unreported_runs(
+        selfheal_pool, store, run_id=stuck, now=datetime.now(UTC)
+    )
+
+    assert opened == 1
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, red_evidence FROM repairs WHERE repair_class = 'report_missing'"
+    )
+    assert row is not None
+    assert row["status"] == "open"
+    assert "never finished" in row["red_evidence"]
+
+
+def test_the_report_probe_is_valid_bash(tmp_path: Path) -> None:
+    """`bash -n`-clean — a probe no shell can parse recirculates forever."""
+    import subprocess
+
+    from tooling.selfheal import checker as checker_mod
+
+    body = checker_mod._report_probe(3).removeprefix("cmd: ")
+    script = tmp_path / "probe.sh"
+    script.write_text(body + "\n", encoding="utf-8")
+    assert subprocess.run(["bash", "-n", str(script)], check=False).returncode == 0
+
+
 async def test_a_run_unreported_for_seven_days_becomes_a_finding(
     store: SelfhealStore, selfheal_pool: asyncpg.Pool
 ) -> None:

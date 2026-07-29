@@ -414,6 +414,11 @@ def parse_json_result(result_text: str) -> list[dict[str, object]]:
     if not isinstance(raw, list):
         _warn_unparseable("not_a_list", text)
         return []
+    dropped = sum(1 for item in raw if not isinstance(item, dict))
+    if dropped:
+        # Real findings survive, but an eaten item must never vanish silently
+        # — `written=N` would read as "everything landed".
+        logger.warning("work_result_partial_drop", dropped=dropped)
     return [item for item in raw if isinstance(item, dict)]
 
 

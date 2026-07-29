@@ -22,6 +22,7 @@ from tooling.selfheal.engine.launchers import (
     build_retro_launch,
     parse_json_result,
 )
+from tooling.selfheal.journal_meta import PROMOTION_HITS
 from tooling.selfheal.model import CloseLabel, FoundBy, RepairStatus
 from tooling.selfheal.store import RepairSeed, SelfhealStore
 
@@ -35,7 +36,12 @@ class RetroStore(Protocol):
     """The three writes the retro verbs need — narrow, so tests need no DB."""
 
     async def equip_repair(
-        self, repair_id: int, *, action: str, probe: str, ripe_hits: int = 3
+        self,
+        repair_id: int,
+        *,
+        action: str,
+        probe: str,
+        ripe_hits: int = PROMOTION_HITS,
     ) -> bool: ...
 
     async def close_repair(
@@ -121,8 +127,14 @@ async def ingest_retro(
         if handler is None:
             logger.warning("retro_verb_unknown", verb=verb)
             continue
-        if await handler(store, payload, run_id):
-            written += 1
+        try:
+            if await handler(store, payload, run_id):
+                written += 1
+        except asyncpg.CheckViolationError:
+            # The DB law refused what shape-validation cannot see (e.g. an
+            # artifact path no passport row resolves) — degrade the ITEM,
+            # never kill the run.
+            logger.warning("retro_item_refused_by_db", verb=verb)
     return written
 
 
@@ -131,7 +143,7 @@ async def _verb_equip(
 ) -> bool:
     ids = _as_ids(payload.get("id"))
     action, probe = _as_text(payload, "action"), _as_text(payload, "probe")
-    if len(ids) != 1 or not action or not probe:
+    if len(ids) != 1 or not action or not _probe_shaped(probe):
         logger.warning("retro_equip_malformed", payload=str(payload)[:200])
         return False
     return await store.equip_repair(ids[0], action=action, probe=probe)
@@ -143,7 +155,9 @@ async def _verb_cluster(
     ids = _as_ids(payload.get("ids"))
     action, probe = _as_text(payload, "action"), _as_text(payload, "probe")
     artifact = _as_text(payload, "artifact")
-    if not ids or not action or not probe:
+    if not ids or not action or not _probe_shaped(probe) or not artifact:
+        # `artifact` is as mandatory as the rest: the cluster births an OPEN
+        # row, and the DB law refuses an open row with no artifact link.
         logger.warning("retro_cluster_malformed", payload=str(payload)[:200])
         return False
     new_id = await store.insert_repair_seed(
@@ -156,7 +170,7 @@ async def _verb_cluster(
                 f"ONE finding and equipped it as a single task."
             ),
             status=RepairStatus.OPEN,
-            artifact_path=artifact or None,
+            artifact_path=artifact,
             probe=probe,
             action=action,
             meta={"run_id": run_id, "clustered_from": ids},
@@ -191,6 +205,11 @@ _VERBS: dict[str, RetroVerb] = {
     "cluster": _verb_cluster,
     "reject": _verb_reject,
 }
+
+
+def _probe_shaped(probe: str) -> bool:
+    """Mirror of the DB law (`chk_open_launchable`): a probe the queue runs."""
+    return probe.startswith(("cmd: ", "text: "))
 
 
 def _as_ids(value: object) -> list[int]:
@@ -297,14 +316,27 @@ async def run_works(
         tally.works_cost_usd += outcome.cost_usd
         tally.works_tokens += outcome.tokens
         if outcome.session_id is not None:
-            # Persistence, not auto-resume: the owner can `claude -p -r <id>`.
-            await store.merge_run_meta(
-                run_id, {f"{name}_session_id": outcome.session_id}
-            )
+            try:
+                # Persistence, not auto-resume: the owner can `claude -p -r
+                # <id>` — a FAILED work's session most of all, so this write
+                # stays ahead of the ok-check.
+                await store.merge_run_meta(
+                    run_id, {f"{name}_session_id": outcome.session_id}
+                )
+            except asyncpg.PostgresError:
+                logger.exception("work_meta_failed", work=name)
         if not outcome.ok:
             logger.warning("work_failed", work=name, error=outcome.error)
             continue
-        written = await ingest(store, parse_json_result(outcome.result_text), run_id)
+        try:
+            written = await ingest(
+                store, parse_json_result(outcome.result_text), run_id
+            )
+        except asyncpg.PostgresError:
+            # A DB hiccup degrades ONE leg, with its name on it — never the
+            # whole Saturday (the module promise, now held for DB writes too).
+            logger.exception("work_ingest_failed", work=name)
+            continue
         logger.info(
             "work_completed",
             work=name,

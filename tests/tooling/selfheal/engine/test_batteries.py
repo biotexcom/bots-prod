@@ -240,7 +240,7 @@ def _manifest_repo(tmp_path: Path, entries: dict[str, tuple[str, int]]) -> Path:
 
 
 async def test_sweep_runs_each_battery_file_once(tmp_path: Path) -> None:
-    """battery-c covers seven hooks — it must not run seven times."""
+    """battery-c covers eight hooks — it must not run seven times."""
     repo = _manifest_repo(
         tmp_path,
         {
@@ -300,3 +300,40 @@ class _NullStore:
     async def insert_repair_seed(self, seed: RepairSeed) -> int:
         self.seeds.append(seed)
         return len(self.seeds)
+
+    async def has_live_sweep_finding(self, battery: str) -> bool:
+        return any(s.meta.get("battery") == battery for s in self.seeds)
+
+
+async def test_sweep_dedupes_a_still_red_battery(tmp_path: Path) -> None:
+    """A battery red for weeks accumulates on ONE row, never one per Saturday
+    (the friction-counter precedent) — and a fixed-then-red-again battery can
+    open a FRESH row, which a stable seed key would block forever."""
+    repo = _manifest_repo(tmp_path, {".claude/hooks/x.sh": ("red.sh", 2)})
+    (repo / "tooling/selfheal/batteries/red.sh").write_text(
+        "#!/usr/bin/env bash\nexit 1\n", encoding="utf-8"
+    )
+    store = _NullStore()
+
+    first = await sweep_all_batteries(store, repo_root=repo, run_id=7)
+    second = await sweep_all_batteries(store, repo_root=repo, run_id=8)
+
+    assert first == (1, 1)
+    assert second == (1, 0)
+    assert len(store.seeds) == 1
+
+
+async def test_sweep_degrades_and_queues_when_the_manifest_is_broken(
+    tmp_path: Path,
+) -> None:
+    """A broken manifest = the whole hooks estate unchecked. (0, 0) with a
+    log line looks exactly like a clean week — it must be a QUEUE row."""
+    store = _NullStore()
+
+    ran, opened = await sweep_all_batteries(store, repo_root=tmp_path, run_id=1)
+
+    assert (ran, opened) == (0, 1)
+    (seed,) = store.seeds
+    assert seed.repair_class == "battery_sweep_manifest"
+    assert seed.status.value == "open"
+    assert seed.action and seed.probe and seed.probe.startswith("cmd: ")

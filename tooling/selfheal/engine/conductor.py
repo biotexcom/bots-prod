@@ -304,45 +304,14 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
         except Exception:
             logger.exception("trial_close_failed")
         status = _final_status(status, tally.limit_hit)
-        await store.finish_run(
-            run_id,
-            RunResult(
-                status=status,
-                planned=tally.planned,
-                done=tally.done,
-                skipped=tally.skipped,
-                limit_hit=tally.limit_hit,
-                # The run row carries the WHOLE spend (repairs + works);
-                # meta.works_cost_usd shows how much of it was the works.
-                tokens=tally.total_tokens,
-                cost_usd=tally.total_cost_usd,
-                # "the run did something" — anything that produced a row the
-                # owner should see. A literally empty Saturday raises nothing.
-                report_pending=tally.did_something,
-                meta={
-                    **(
-                        {"trial": True, "trial_branch": tally.trial_branch}
-                        if tally.trial_branch
-                        else {}
-                    ),
-                    "doors": tally.doors,
-                    "breaker_tripped": tally.breaker_tripped,
-                    "works_cost_usd": tally.works_cost_usd,
-                    # kept for continuity with the ф3 run rows
-                    "retro_cost_usd": tally.works_cost_usd,
-                    # attempted-and-failed-out is part of the honest
-                    # remainder: planned = done + skipped + demoted + open.
-                    "demoted": tally.demoted,
-                },
-            ),
-        )
-        logger.info(
-            "engine_run_completed",
-            status=status,
-            planned=tally.planned,
-            done=tally.done,
-            skipped=tally.skipped,
-        )
+        try:
+            await _finish_run_row(store, run_id, status, tally)
+        except Exception:
+            # The one formerly-unguarded write in this finally: a DB error
+            # here must not also cost `_close_out` (the evidence keepers).
+            # The row stays `running`; the checker's stale-running escalation
+            # is the backstop that makes that visible.
+            logger.exception("run_close_failed")
         await _close_out(config, store, pool)
         structlog.contextvars.unbind_contextvars("run_id")
     return RunSummary(
@@ -358,6 +327,51 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
         breaker_tripped=tally.breaker_tripped,
         works_cost_usd=tally.works_cost_usd,
         demoted=tally.demoted,
+    )
+
+
+async def _finish_run_row(
+    store: SelfhealStore, run_id: int, status: RunRowStatus, tally: _Tally
+) -> None:
+    """Close the run row with its honest remainder (extracted for the guard)."""
+    await store.finish_run(
+        run_id,
+        RunResult(
+            status=status,
+            planned=tally.planned,
+            done=tally.done,
+            skipped=tally.skipped,
+            limit_hit=tally.limit_hit,
+            # The run row carries the WHOLE spend (repairs + works);
+            # meta.works_cost_usd shows how much of it was the works.
+            tokens=tally.total_tokens,
+            cost_usd=tally.total_cost_usd,
+            # "the run did something" — anything that produced a row the
+            # owner should see. A literally empty Saturday raises nothing.
+            report_pending=tally.did_something,
+            meta={
+                **(
+                    {"trial": True, "trial_branch": tally.trial_branch}
+                    if tally.trial_branch
+                    else {}
+                ),
+                "doors": tally.doors,
+                "breaker_tripped": tally.breaker_tripped,
+                "works_cost_usd": tally.works_cost_usd,
+                # kept for continuity with the ф3 run rows
+                "retro_cost_usd": tally.works_cost_usd,
+                # attempted-and-failed-out is part of the honest
+                # remainder: planned = done + skipped + demoted + open.
+                "demoted": tally.demoted,
+            },
+        ),
+    )
+    logger.info(
+        "engine_run_completed",
+        status=status,
+        planned=tally.planned,
+        done=tally.done,
+        skipped=tally.skipped,
     )
 
 
@@ -526,7 +540,10 @@ async def _run_repair_loop(
     counts = Counter(s.reason for s in skipped)
     for skip in skipped:
         logger.info(
-            f"repair_skipped_{skip.reason}",
+            # ONE literal event name (logging.md §8 — greppable, stable);
+            # the reason is a field, never part of the name.
+            "repair_skipped",
+            reason=skip.reason,
             repair_id=skip.repair.repair_id,
             artifact_path=skip.repair.artifact_path,
             kind=skip.repair.kind,
@@ -660,7 +677,9 @@ async def _verify_and_land(
     if spec.tier == "model_opinion":
         diff = await _branch_diff(config.repo_root, branch)
 
-    verdict, verifier = await _ask_verifier(context, spec, rerun_output, diff, repair)
+    verdict, verdict_reason, verifier = await _ask_verifier(
+        context, spec, rerun_output, diff, repair
+    )
     context.tally.charge(cost_usd=verifier.cost_usd, tokens=verifier.tokens)
     green = verdict == "green" and (spec.tier != "fact" or fact_green)
     if not green:
@@ -677,7 +696,18 @@ async def _verify_and_land(
                 result_summary=action,
             ),
         )
-        logger.info("repair_verdict_red", repair_id=repair.repair_id, attempt=attempt)
+        if verdict_reason:
+            # The row keeps WHY the verifier said no — `result_summary` is
+            # the fixer's own text and was actively misleading on a red.
+            await context.store.merge_repair_meta(
+                repair.repair_id, {"verdict_reason": verdict_reason}
+            )
+        logger.info(
+            "repair_verdict_red",
+            repair_id=repair.repair_id,
+            attempt=attempt,
+            reason=verdict_reason,
+        )
         return False
 
     commit_sha = await _land_if_not_decoy(context, repair, shas)
@@ -687,14 +717,20 @@ async def _verify_and_land(
     # The post-merge belt: what LANDED is what the next session executes, so a
     # hook is re-judged against the INSTALLED set. A red reverts it and the
     # attempt is not a fix.
-    if commit_sha is not None and not await settle_landed_hook(
-        context, repair, commit_sha
-    ):
+    settled = (
+        await settle_landed_hook(context, repair, commit_sha)
+        if commit_sha is not None
+        else "stood"
+    )
+    if settled != "stood":
         await context.store.record_attempt_result(
             repair.repair_id,
             AttemptResult(
                 attempts=attempt,
-                status="reverted",
+                # A FAILED revert must not read as `reverted` — the broken
+                # commit is still live; the row parks as `waiting` and the
+                # escalation row settle opened carries the urgent work.
+                status="reverted" if settled == "reverted" else "waiting",
                 run_id=context.run_id,
                 tokens=verifier.tokens,
                 cost_usd=verifier.cost_usd,
@@ -814,7 +850,7 @@ async def _ask_verifier(
     rerun_output: str | None,
     diff: str,
     repair: QueuedRepair,
-) -> tuple[Verdict, ClaudeOutcome]:
+) -> tuple[Verdict, str, ClaudeOutcome]:
     """Dispatch the sandboxed verifier from an isolated, empty cwd."""
     sandbox = Path(tempfile.mkdtemp(prefix="selfheal-verifier-"))
     try:
@@ -845,19 +881,30 @@ async def _ask_verifier(
         await context.store.merge_repair_meta(
             repair.repair_id, {"verifier_session_id": outcome.session_id}
         )
-    return _parse_verdict(outcome.result_text if outcome.ok else ""), outcome
+    verdict, reason = _parse_verdict(outcome.result_text if outcome.ok else "")
+    return verdict, reason, outcome
 
 
-def _parse_verdict(result_text: str) -> Verdict:
-    """Anything we cannot read as an explicit green is RED (fail-closed)."""
+def _parse_verdict(result_text: str) -> tuple[Verdict, str]:
+    """Anything we cannot read as an explicit green is RED (fail-closed).
+
+    The reason rides along: the schema FORCES the verifier to write one, and
+    dropping it made a systematic wrong-red undiagnosable from the rows.
+    """
     try:
         payload = json.loads(result_text)
     except json.JSONDecodeError:
         logger.warning("verifier_verdict_unparseable")
-        return "red"
-    if isinstance(payload, dict) and payload.get("verdict") == "green":
-        return "green"
-    return "red"
+        return "red", "verifier answer was not JSON"
+    if not isinstance(payload, dict) or "verdict" not in payload:
+        # Valid JSON, wrong shape — a schema/CLI drift, NOT an honest red;
+        # without this line the two were indistinguishable.
+        logger.warning("verifier_verdict_wrong_shape", raw=result_text[:300])
+        return "red", "verifier answer had no verdict field"
+    reason = str(payload.get("reason") or "")
+    if payload.get("verdict") == "green":
+        return "green", reason
+    return "red", reason
 
 
 async def _demote(context: _RunContext, repair: QueuedRepair, attempts: int) -> None:

@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import asyncio
 
+import asyncpg
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.engine import works as works_mod
 from tooling.selfheal.model import CloseLabel
-from tooling.selfheal.store import RepairSeed
+from tooling.selfheal.store import RepairSeed, SelfhealStore
 
 
 def test_retro_digest_holds_100_rows_before_truncating() -> None:
@@ -140,10 +142,71 @@ async def test_a_malformed_item_never_raises() -> None:
     assert store.equipped == [(5, "ok", "cmd: true")]
 
 
+async def test_equip_verb_with_an_unprefixed_probe_is_skipped() -> None:
+    """A probe the queue cannot parse must never reach the store (DB law)."""
+    store = _RecordingStore()
+
+    written = await works_mod.ingest_retro(
+        store,
+        [{"equip": {"id": 42, "action": "do X", "probe": "just do it somehow"}}],
+        run_id=1,
+    )
+
+    assert written == 0
+    assert store.equipped == []
+
+
+async def test_cluster_verb_without_an_artifact_is_skipped() -> None:
+    """A cluster births an OPEN row, and open rows need an artifact (DB law)."""
+    store = _RecordingStore()
+
+    written = await works_mod.ingest_retro(
+        store,
+        [{"cluster": {"ids": [1, 2], "action": "a", "probe": "cmd: true"}}],
+        run_id=1,
+    )
+
+    assert written == 0
+    assert (store.seeds, store.closed) == ([], [])
+
+
+async def test_a_db_refused_verb_degrades_instead_of_crashing(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    """Shape-valid but law-refused (unresolvable artifact) skips, never raises.
+
+    The verbs mirror the DB law they can see (probe prefix, artifact named);
+    what they cannot see — does the artifact path RESOLVE to a passport row —
+    only the CHECK knows. That refusal must degrade the item, not kill the
+    Saturday run (the module's own "never kills the run" promise).
+    """
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+
+    written = await works_mod.ingest_retro(
+        store,
+        [
+            {
+                "cluster": {
+                    "ids": [1],
+                    "action": "a",
+                    "probe": "cmd: true",
+                    "artifact": "no/such/artifact.md",
+                }
+            }
+        ],
+        run_id=1,
+    )
+
+    assert written == 0
+
+
 _FOREIGN_ITEMS = st.recursive(
     st.none() | st.booleans() | st.integers() | st.text(max_size=15),
-    lambda children: st.lists(children, max_size=3)
-    | st.dictionaries(st.text(max_size=8), children, max_size=3),
+    lambda children: (
+        st.lists(children, max_size=3)
+        | st.dictionaries(st.text(max_size=8), children, max_size=3)
+    ),
     max_leaves=8,
 )
 
@@ -151,7 +214,12 @@ _FOREIGN_ITEMS = st.recursive(
 @settings(max_examples=50)
 @given(items=st.lists(_FOREIGN_ITEMS, max_size=6))
 def test_ingest_retro_never_raises_on_arbitrary_shapes(items: list[object]) -> None:
-    """The fail-closed promise holds for ALL foreign shapes, not five examples."""
+    """The fail-closed promise holds for ALL foreign SHAPES.
+
+    The recording fake can never raise, so this proves shape-handling only —
+    the store-refusal path (a CheckViolationError from the real DB) is pinned
+    separately by `test_a_db_refused_verb_degrades_instead_of_crashing`.
+    """
     store = _RecordingStore()
     written = asyncio.run(
         works_mod.ingest_retro(store, items, run_id=1)  # type: ignore[arg-type]

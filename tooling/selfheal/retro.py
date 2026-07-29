@@ -1,10 +1,12 @@
 """The deterministic half of the retro — facts only, no model (design §H).
 
-Three jobs the machine can do from SQL and git alone, so no LLM is involved:
+Four jobs the machine can do from SQL and git alone, so no LLM is involved:
 - STAMP OUTCOMES: did a fix hold, or did the same defect come back?
 - AUTO-HOLDING: a fix nobody reverted for 30 days is holding (D20-6).
 - VETO DEMOTION: a repair class the owner keeps reverting is proposed for
   demotion — a PROPOSAL only, because the rules door is the owner's (D7).
+- EXPIRY DRAINS: a proposal with no hit for 90 days closes `obsolete`; a
+  `waiting` row unclaimed for 90 days closes `rejected` (f5a §4.3).
 
 The LLM half (the process-retro session) is a separate Saturday work; this
 module never reads foreign text, so it needs no privilege split.

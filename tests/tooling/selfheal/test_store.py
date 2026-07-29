@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime
 
 import asyncpg
+import pytest
 import pytest_asyncio
 
 from tooling.selfheal.db.migrate import run_selfheal_migrations
@@ -322,6 +323,52 @@ async def test_record_attempt_result_never_overwrites_the_prescription(
     assert row is not None
     assert row["action"] == "do X"
     assert row["result_summary"] == "I did Y"
+
+
+def test_attempt_status_is_a_subset_of_repair_status() -> None:
+    """The hand-kept Literal must never drift from the enum (type-review #4)."""
+    from typing import get_args
+
+    from tooling.selfheal.store import AttemptStatus
+
+    assert set(get_args(AttemptStatus)) <= {m.value for m in RepairStatus}
+
+
+def test_attempt_result_guards_refuse_inconsistent_rows() -> None:
+    """The __post_init__ one-way implications stay enforced (type-review #5)."""
+    with pytest.raises(ValueError, match="commit_sha"):
+        AttemptResult(
+            attempts=1,
+            status="open",
+            run_id=1,
+            tokens=0,
+            cost_usd=0.0,
+            commit_sha="abc123",
+        )
+    with pytest.raises(ValueError, match="green verdict"):
+        AttemptResult(
+            attempts=1,
+            status="open",
+            run_id=1,
+            tokens=0,
+            cost_usd=0.0,
+            verdict="green",
+        )
+
+
+def test_an_unlaunchable_open_seed_is_refused_at_construction() -> None:
+    """The Python twin of `chk_open_launchable` — fail at the producer."""
+    with pytest.raises(ValueError, match="open RepairSeed"):
+        RepairSeed(
+            seed_key="k",
+            found_by=FoundBy.CHECKER,
+            repair_class="x",
+            red_evidence="e",
+            status=RepairStatus.OPEN,
+            artifact_path="a.md",
+            probe="run it somehow",
+            action="fix",
+        )
 
 
 async def test_close_repair_requires_label_and_reason(

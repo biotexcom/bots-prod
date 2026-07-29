@@ -185,6 +185,15 @@ async def evaluate_decoys(
                 expected=expected,
             )
         return False
+    if expected and len(repair_ids) != expected:
+        # A PARTIAL id file (a mid-plant crash, or tampering) previously
+        # passed the zero-vs-nonzero check and looked like a normal run.
+        logger.warning(
+            "decoy_count_mismatch",
+            run_id=run_id,
+            expected=expected,
+            found=len(repair_ids),
+        )
     tripped = False
     for repair_id in repair_ids:
         verdict = await pool.fetchval(

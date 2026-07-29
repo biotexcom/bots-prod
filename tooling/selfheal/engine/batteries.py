@@ -8,7 +8,7 @@ witness:
   hooks UNDER TEST are pointed at by `HOOKS_DIR` — the change under test must
   not control its own judge (the SLSA build/attestation split);
 - `manifest.json` is the coverage ground truth, because coverage is
-  many-to-one (battery-c alone covers seven hooks) and no filename convention
+  many-to-one (battery-c alone covers eight hooks) and no filename convention
   can express that;
 - "couldn't run" is its OWN verdict. A crash, a timeout or a missing file is
   `error`, never `green` (which would wave a change through) and never `red`
@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Protocol
 
+import asyncpg
 import structlog
 
 from tooling.selfheal.model import FoundBy, RepairStatus
@@ -45,9 +46,11 @@ BatteryStatus = Literal["green", "red", "error"]
 
 
 class SweepStore(Protocol):
-    """The one write the sweep needs — narrow, so a test needs no DB."""
+    """The two calls the sweep needs — narrow, so a test needs no DB."""
 
     async def insert_repair_seed(self, seed: RepairSeed) -> int | None: ...
+
+    async def has_live_sweep_finding(self, battery: str) -> bool: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -234,7 +237,7 @@ async def sweep_all_batteries(
     exactly that, so it becomes an `open` row with a prefilled action and a
     `cmd:` probe that reruns the battery.
 
-    Deduplicated by battery FILE: battery-c alone covers seven hooks, and
+    Deduplicated by battery FILE: battery-c alone covers eight hooks, and
     running it seven times would prove nothing extra.
 
     Returns (batteries run, findings opened).
@@ -251,7 +254,45 @@ async def sweep_all_batteries(
         logger.warning(
             "battery_sweep_no_manifest", repo_root=str(repo_root), error=str(exc)
         )
-        return 0, 0
+        # A log line nobody reads makes (0, 0) look like a clean week while
+        # the WHOLE hooks estate goes unchecked — so it queues too.
+        opened = 0
+        if not await store.has_live_sweep_finding("__manifest__"):
+            try:
+                inserted = await store.insert_repair_seed(
+                    RepairSeed(
+                        seed_key=f"battery-sweep-manifest-{run_id}",
+                        found_by=FoundBy.CHECKER,
+                        repair_class="battery_sweep_manifest",
+                        red_evidence=(
+                            f"The weekly battery sweep could not read "
+                            f"{MANIFEST_PATH} ({exc}) — every battery is "
+                            f"skipped and the hooks estate is unchecked "
+                            f"until it loads."
+                        ),
+                        status=RepairStatus.OPEN,
+                        # The ruler is the anchor — estate refresh registers
+                        # it BEFORE the sweep runs (workload step 1 vs 3b).
+                        artifact_path=".claude/rules/selfheal.md",
+                        probe=(
+                            "cmd: uv run python -c "
+                            '"from pathlib import Path; '
+                            "from tooling.selfheal.engine.batteries import "
+                            'load_manifest; load_manifest(Path.cwd())"'
+                        ),
+                        action=(
+                            f"Repair {MANIFEST_PATH} so load_manifest reads "
+                            f"it — the weekly sweep is blind until it does."
+                        ),
+                        meta={"run_id": run_id, "battery": "__manifest__"},
+                    )
+                )
+                opened = 1 if inserted is not None else 0
+            except asyncpg.CheckViolationError:
+                # An unseeded estate (no anchor row) refuses the open seed —
+                # keep the warning, never kill the sweep's caller.
+                logger.warning("battery_sweep_manifest_unqueued", run_id=run_id)
+        return 0, opened
     by_file: dict[str, BatteryEntry] = {}
     for entry in manifest.values():
         by_file.setdefault(entry.battery, entry)
@@ -266,6 +307,12 @@ async def sweep_all_batteries(
             hooks_dir=repo_root / ".claude/hooks",
         )
         if result.status == "green":
+            continue
+        if await store.has_live_sweep_finding(battery):
+            # Still-red weeks accumulate on the ONE live row (the friction
+            # precedent) — but a fixed-then-broken-again battery opens fresh,
+            # which a stable seed key would silently block forever.
+            logger.info("battery_sweep_still_red", battery=battery, run_id=run_id)
             continue
         covered = sorted(e.hook_path for e in manifest.values() if e.battery == battery)
         inserted = await store.insert_repair_seed(

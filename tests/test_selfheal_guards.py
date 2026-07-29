@@ -241,7 +241,7 @@ def _battery_coverage_universe() -> set[str]:
 def test_every_wired_hook_has_a_battery_or_is_allowlisted() -> None:
     """A hook the machine may repair needs a judge, or its door stays shut.
 
-    Coverage is many-to-one (battery-c alone covers seven hooks), so the
+    Coverage is many-to-one (battery-c alone covers eight hooks), so the
     manifest — not a filename convention — is the ground truth. A NEWLY wired
     hook with no battery goes red HERE, at the next test run, instead of
     quietly becoming unrepairable and unguarded (design G8).

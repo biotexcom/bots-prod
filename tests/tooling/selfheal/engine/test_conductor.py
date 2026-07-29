@@ -12,6 +12,7 @@ import structlog
 
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.engine import conductor as conductor_mod
+from tooling.selfheal.engine import works as works_mod
 from tooling.selfheal.engine.conductor import ConductorConfig, run_conductor
 from tooling.selfheal.engine.interlocks import run_lock
 from tooling.selfheal.engine.limits import EngineLimits
@@ -1158,3 +1159,133 @@ async def test_the_saturday_bundle_runs_the_battery_sweep(
     assert row is not None, "silent hook corruption was not queued"
     assert row["status"] == "open"
     assert row["probe"].startswith("cmd: bash tooling/selfheal/batteries/red.sh")
+
+
+async def test_a_work_ingest_db_failure_degrades_that_leg_only(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The degrade promise held only for subprocess failures — a DB error in
+    one leg's ingest must not cost the rest of the Saturday (hunter F4)."""
+    await run_selfheal_migrations(selfheal_pool)
+    await SelfhealStore(selfheal_pool).set_state(
+        "doors", "closed", reason="test", changed_by="test"
+    )
+
+    async def _boom(store: object, items: object, run_id: object) -> int:
+        raise asyncpg.PostgresError("pool saturated")
+
+    monkeypatch.setattr(works_mod, "ingest_retro", _boom)
+
+    with structlog.testing.capture_logs() as logs:
+        summary = await run_conductor(
+            _config(sandbox, claude_shim, tmp_path, skip_works=False),
+            pool=selfheal_pool,
+        )
+
+    assert summary.status == "completed"
+    assert any(
+        log["event"] == "work_ingest_failed" and log.get("work") == "retro"
+        for log in logs
+    )
+
+
+async def test_a_run_that_did_something_raises_the_report_flag(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+) -> None:
+    """The conductor's flag wire survived a hardcoded-False mutation across
+    the whole suite (test-analyzer probe 2) — this is the missing pin."""
+    await run_selfheal_migrations(selfheal_pool)
+    (sandbox / "tooling/selfheal/batteries").mkdir(parents=True, exist_ok=True)
+    (sandbox / "tooling/selfheal/batteries/manifest.json").write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "batteries": {
+                    ".claude/hooks/x.sh": {"battery": "red.sh", "scenarios": 1}
+                },
+                "uncovered": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (sandbox / "tooling/selfheal/batteries/red.sh").write_text(
+        "#!/usr/bin/env bash\nexit 1\n", encoding="utf-8"
+    )
+    await SelfhealStore(selfheal_pool).upsert_artifact(
+        ArtifactSeed(path=".claude/hooks/x.sh", world=World.DEV, kind=Kind.HOOK)
+    )
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, limits=_TEST_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    assert await selfheal_pool.fetchval(
+        "SELECT value FROM state WHERE key = 'report_pending_run'"
+    ) == str(summary.run_id)
+
+
+async def test_an_empty_run_leaves_the_report_flag_down(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+) -> None:
+    await run_selfheal_migrations(selfheal_pool)
+    await SelfhealStore(selfheal_pool).set_state(
+        "doors", "closed", reason="test", changed_by="test"
+    )
+
+    await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, limits=_TEST_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    assert (
+        await selfheal_pool.fetchval(
+            "SELECT value FROM state WHERE key = 'report_pending_run'"
+        )
+        is None
+    )
+
+
+async def test_a_post_merge_battery_error_reverts_with_its_own_reason(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """'Couldn't check' post-merge reverts too, labelled DISTINCT from red —
+    breaker analytics must never conflate a broken judge with a bad fix."""
+    repair_id = await _seed_hook_repair(selfheal_pool, sandbox, "flip.sh")
+    (sandbox / "tooling/selfheal/batteries/flip.sh").write_text(
+        "#!/usr/bin/env bash\n[ -f tests/marker-added-by-shim ] && exit 2\nexit 0\n",
+        encoding="utf-8",
+    )
+    await _open_doors(selfheal_pool)
+    monkeypatch.setenv("CLAUDE_SHIM_COMMIT", "1")
+    master_before = _git(sandbox, "rev-parse", "HEAD")
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, limits=_TEST_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    assert summary.done == 0
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, meta FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None
+    assert row["status"] == "reverted"
+    assert row["meta"]["revert_reason"] == "battery_error"
+    assert _git(sandbox, "rev-parse", "HEAD^{tree}") == _git(
+        sandbox, "rev-parse", f"{master_before}^{{tree}}"
+    )

@@ -289,14 +289,30 @@ async def run_checker(
 UNREPORTED_RUN_DAYS = 7
 
 _UNREPORTED_RUNS = """\
-SELECT r.id FROM runs r
-WHERE r.finished_at IS NOT NULL
-  AND r.finished_at < $1::timestamptz - make_interval(days => $2::int)
+SELECT r.id, (r.finished_at IS NULL) AS never_finished FROM runs r
+WHERE ((r.finished_at IS NOT NULL
+        AND r.finished_at < $1::timestamptz - make_interval(days => $2::int))
+    OR (r.finished_at IS NULL
+        AND r.started_at < $1::timestamptz - make_interval(days => $2::int)))
   AND NOT EXISTS (
       SELECT 1 FROM metrics m
       WHERE m.name = 'report_shown' AND m.meta ->> 'run_id' = r.id::text)
 ORDER BY r.id
 """
+
+
+def _report_probe(stale_run: int) -> str:
+    """The re-verification probe, `bash -n`-clean.
+
+    Nested double quotes inside `$( )` are their own quoting context and MUST
+    NOT be backslash-escaped — the escaped form breaks the shell's paren
+    matching, and a probe no shell can parse recirculates forever.
+    """
+    return (
+        f'cmd: test "$(psql -d selfheal -tAc "SELECT count(*) FROM '
+        f"metrics WHERE name='report_shown' AND "
+        f"meta->>'run_id'='{stale_run}'\")\" = 1"
+    )
 
 
 async def find_unreported_runs(
@@ -318,27 +334,37 @@ async def find_unreported_runs(
     opened = 0
     for row in await pool.fetch(_UNREPORTED_RUNS, now, days):
         stale_run = row["id"]
+        if row["never_finished"]:
+            evidence = (
+                f"Run {stale_run} started more than {days} days ago and never "
+                f"finished — the close-out crashed or the process died, so its "
+                f"outcome never reached the owner."
+            )
+            action = (
+                f"Investigate why run {stale_run} never closed (journalctl), "
+                f"close the row by hand (status='failed', finished_at=now()), "
+                f"then render whatever report its repair rows support."
+            )
+        else:
+            evidence = (
+                f"Run {stale_run} finished more than {days} days ago and no "
+                f"`report_shown` metric exists for it, so its outcome never "
+                f"reached the owner. The chat report is his only channel."
+            )
+            action = (
+                f"Render the pending report for run {stale_run} per "
+                f"selfheal.md §Report, then call mark_report_shown({stale_run})."
+            )
         inserted = await store.insert_repair_seed(
             RepairSeed(
                 seed_key=f"unreported-run-{stale_run}",
                 found_by=FoundBy.CHECKER,
                 repair_class="report_missing",
-                red_evidence=(
-                    f"Run {stale_run} finished more than {days} days ago and no "
-                    f"`report_shown` metric exists for it, so its outcome never "
-                    f"reached the owner. The chat report is his only channel."
-                ),
+                red_evidence=evidence,
                 status=RepairStatus.OPEN,
                 artifact_path=".claude/rules/selfheal.md",
-                probe=(
-                    f'cmd: test "$(psql -d selfheal -tAc \\"SELECT count(*) FROM '
-                    f"metrics WHERE name='report_shown' AND "
-                    f"meta->>'run_id'='{stale_run}'\\\")\" = 1"
-                ),
-                action=(
-                    f"Render the pending report for run {stale_run} per "
-                    f"selfheal.md §Report, then call mark_report_shown({stale_run})."
-                ),
+                probe=_report_probe(stale_run),
+                action=action,
                 meta={"run_id": run_id, "unreported_run": stale_run},
             )
         )

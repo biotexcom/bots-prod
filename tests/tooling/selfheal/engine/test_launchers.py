@@ -236,3 +236,14 @@ def test_the_retro_prompt_teaches_the_three_verbs() -> None:
         assert f'"{verb}"' in joined, f"the retro prompt never names {verb}"
     assert "cmd: " in joined and "text: " in joined  # the probe convention
     assert "bare proposals" in joined  # the E6 loop is explicitly forbidden
+
+
+def test_a_dropped_non_dict_item_is_loud() -> None:
+    """Real findings survive, but an eaten item must never vanish silently."""
+    import structlog
+
+    with structlog.testing.capture_logs() as logs:
+        result = parse_json_result('["a bare note", {"kind": "x"}]')
+
+    assert result == [{"kind": "x"}]
+    assert any(log["event"] == "work_result_partial_drop" for log in logs)

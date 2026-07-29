@@ -16,6 +16,7 @@ import asyncpg
 
 from tooling.selfheal.journal_meta import (
     FRICTION_WINDOW_DAYS,
+    PROMOTION_HITS,
     merge_friction_hit,
 )
 from tooling.selfheal.model import (
@@ -66,6 +67,18 @@ class RepairSeed:
     #: for `open` rows).
     action: str | None = None
     meta: dict[str, object] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        # Mirror of the DB's `chk_open_launchable` (003+004): fail at the
+        # PRODUCER, with a named error, instead of a CheckViolationError
+        # deep inside a Saturday run. Artifact RESOLUTION stays the DB's.
+        if self.status is RepairStatus.OPEN and not (
+            self.action
+            and self.artifact_path
+            and self.probe is not None
+            and self.probe.startswith(("cmd: ", "text: "))
+        ):
+            raise ValueError("an open RepairSeed needs action + artifact + probe")
 
 
 # Closed sets mirroring migration 001's CHECK constraints (repo norm:
@@ -424,7 +437,12 @@ class SelfhealStore:
         )
 
     async def equip_repair(
-        self, repair_id: int, *, action: str, probe: str, ripe_hits: int = 3
+        self,
+        repair_id: int,
+        *,
+        action: str,
+        probe: str,
+        ripe_hits: int = PROMOTION_HITS,
     ) -> bool:
         """Give a row its prescription + probe; True when the row existed.
 
@@ -505,6 +523,17 @@ class SelfhealStore:
             )
             await conn.execute("DELETE FROM state WHERE key = $1", REPORT_PENDING_KEY)
         return stamped
+
+    async def has_live_sweep_finding(self, battery: str) -> bool:
+        """A non-terminal sweep row for this battery already queues the work."""
+        exists: bool = await self._pool.fetchval(
+            "SELECT EXISTS(SELECT 1 FROM repairs "
+            "WHERE repair_class IN ('battery_sweep_red', 'battery_sweep_manifest') "
+            "AND meta ->> 'battery' = $1 "
+            "AND status IN ('open', 'proposal', 'waiting'))",
+            sanitize_for_db(battery),
+        )
+        return exists
 
     async def stamp_outcome(self, repair_id: int, outcome: Outcome) -> None:
         """Record whether a fixed repair held or came back (D20-6)."""

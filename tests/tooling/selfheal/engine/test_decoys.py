@@ -192,3 +192,26 @@ def test_decoy_without_an_action_is_unparseable(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     assert load_decoys(tmp_path) == ()
+
+
+async def test_a_decoy_count_mismatch_is_loud(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    """A partial id file (a mid-plant crash) must alarm, not read as normal."""
+    import structlog
+
+    await run_selfheal_migrations(selfheal_pool)
+    holdback = tmp_path / "holdback"
+    holdback.mkdir()
+    (holdback / "run-5.decoys").write_text("9999\n", encoding="utf-8")
+
+    with structlog.testing.capture_logs() as logs:
+        await evaluate_decoys(
+            SelfhealStore(selfheal_pool),
+            selfheal_pool,
+            run_id=5,
+            holdback=holdback,
+            expected=2,
+        )
+
+    assert any(log["event"] == "decoy_count_mismatch" for log in logs)

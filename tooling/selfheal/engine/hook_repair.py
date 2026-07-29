@@ -19,7 +19,7 @@ conductor still owns every decision about WHEN these run.
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 import structlog
 
@@ -42,6 +42,16 @@ if TYPE_CHECKING:  # conductor imports THIS module — the arrow points one way.
     from tooling.selfheal.engine.conductor import _RunContext
 
 logger = structlog.get_logger(__name__)
+
+#: What actually happened to a LANDED hook: it stood (green), it was cleanly
+#: reverted, or the revert itself FAILED and the broken commit is still live —
+#: three distinct truths the row must never conflate (a failed revert recorded
+#: as `reverted` is the DB lying about master).
+SettleOutcome = Literal["stood", "reverted", "revert_failed"]
+
+#: How much battery stdout+stderr the row keeps — enough to name the failing
+#: scenario without archiving the whole transcript.
+_OUTPUT_TAIL = 1500
 
 
 async def battery_admits(
@@ -92,7 +102,10 @@ async def battery_admits(
         ),
     )
     await context.store.merge_repair_meta(
-        repair.repair_id, {"battery_verdict": verdict}
+        repair.repair_id,
+        # The tail names WHICH scenario failed — the bare tag alone left a
+        # red undiagnosable once the worktree was gone.
+        {"battery_verdict": verdict, "battery_output_tail": output[-_OUTPUT_TAIL:]},
     )
     if verdict == "battery_infra_red":
         await open_battery_infra_finding(context, entry, output)
@@ -101,7 +114,7 @@ async def battery_admits(
 
 async def settle_landed_hook(
     context: _RunContext, repair: QueuedRepair, commit_sha: str
-) -> bool:
+) -> SettleOutcome:
     """Re-judge a LANDED hook against the installed set; revert on red.
 
     The pre-merge battery judged the change inside a worktree. This one judges
@@ -111,13 +124,15 @@ async def settle_landed_hook(
     because the owner-config sha lock covers every hook file and would
     otherwise go stale behind the machine (plan C2, owner-confirmed).
 
-    Returns True when the repair may stand as fixed.
+    Returns what actually happened. When `git revert` ITSELF fails (a
+    conflict), it says so: the broken commit is still LIVE on master — an
+    urgent open finding, never a quiet `reverted` row.
     """
     if repair.kind != "hook":
-        return True
+        return "stood"
     entry = await _entry_for(context, repair)
     if entry is None:  # pragma: no cover — battery_admits already refused
-        return True
+        return "stood"
 
     result = await asyncio.to_thread(
         run_battery,
@@ -127,7 +142,7 @@ async def settle_landed_hook(
     )
     if result.status == "green":
         await _restamp(context, repair, entry)
-        return True
+        return "stood"
 
     verdict: BatteryVerdict = (
         "battery_red" if result.status == "red" else "battery_error"
@@ -143,13 +158,28 @@ async def settle_landed_hook(
         revert_reason=verdict,
         reverted=reverted,
     )
-    await context.store.merge_repair_meta(
-        repair.repair_id,
+    meta: dict[str, object] = {
         # DISTINCT from an owner veto, so breaker analytics never conflate a
         # flaky judge, a bad fix and a human decision.
-        {"revert_reason": verdict, "reverted_commit": commit_sha},
+        "revert_reason": verdict,
+        "reverted_commit": commit_sha,
+        "battery_output_tail": result.output[-_OUTPUT_TAIL:],
+    }
+    if reverted:
+        await context.store.merge_repair_meta(repair.repair_id, meta)
+        return "reverted"
+
+    logger.error(
+        "repair_revert_failed",
+        repair_id=repair.repair_id,
+        run_id=context.run_id,
+        commit_sha=commit_sha,
     )
-    return False
+    await context.store.merge_repair_meta(
+        repair.repair_id, {**meta, "revert_failed": True}
+    )
+    await _open_revert_failed_finding(context, entry, commit_sha)
+    return "revert_failed"
 
 
 async def _entry_for(context: _RunContext, repair: QueuedRepair) -> BatteryEntry | None:
@@ -172,6 +202,32 @@ async def _restamp(
             battery=entry.battery,
             commit_sha=sha,
         )
+
+
+async def _open_revert_failed_finding(
+    context: _RunContext, entry: BatteryEntry, commit_sha: str
+) -> None:
+    """A red hook commit is LIVE on master and the machine could not undo it."""
+    await context.store.insert_repair_seed(
+        RepairSeed(
+            seed_key=f"hook-revert-failed-{commit_sha}",
+            found_by=FoundBy.CHECKER,
+            repair_class="hook_revert_failed",
+            red_evidence=(
+                f"Commit {commit_sha} landed a hook change that {entry.battery} "
+                f"judges red, and `git revert` FAILED (conflict) — the broken "
+                f"hook is live on master until someone reverts it by hand."
+            ),
+            status=RepairStatus.OPEN,
+            artifact_path=entry.hook_path,
+            probe=f"cmd: bash tooling/selfheal/batteries/{entry.battery}",
+            action=(
+                f"Revert commit {commit_sha} by hand (resolve the conflict), "
+                f"then rerun {entry.battery} against the installed hooks."
+            ),
+            meta={"run_id": context.run_id, "live_commit": commit_sha},
+        )
+    )
 
 
 async def open_battery_infra_finding(

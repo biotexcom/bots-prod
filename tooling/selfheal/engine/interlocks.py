@@ -126,13 +126,24 @@ def owner_claim_state(repo_root: Path) -> ClaimState:
     if not lib.is_file():
         logger.info("owner_claim_lib_missing", repo_root=str(repo_root))
         return "unknown"
+    # Paths ride as POSITIONAL args ($1/$2/$3), never spliced into the script
+    # text — the same argv discipline every other subprocess call here keeps.
     script = (
-        f'source "{lib}" && '
-        f'claim_state "$(git -C "{repo_root}" rev-parse --absolute-git-dir)" '
-        f"{_CLAIM_SESSION_ID}"
+        'source "$1" && claim_state "$(git -C "$2" rev-parse --absolute-git-dir)" "$3"'
     )
     result = subprocess.run(
-        ["bash", "-c", script], capture_output=True, text=True, check=False
+        [
+            "bash",
+            "-c",
+            script,
+            "claim-probe",
+            str(lib),
+            str(repo_root),
+            _CLAIM_SESSION_ID,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
     )
     state = result.stdout.strip()
     if result.returncode != 0 or state not in get_args(ClaimState):
