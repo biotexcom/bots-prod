@@ -43,6 +43,18 @@ def _git(
     )
 
 
+def _add_worktree_from_master(repo_root: Path, *, branch: str, worktree: Path) -> None:
+    """`git worktree add` from master, then seed `.env.test` (module docstring).
+
+    Plain `git worktree add` does NOT run Claude's `.worktreeinclude` copy, so
+    every worktree kind — fixer or trial — seeds it here, the ONE place.
+    """
+    _git(repo_root, "worktree", "add", "-q", "-b", branch, str(worktree), "master")
+    env_test = repo_root / ".env.test"
+    if env_test.exists():
+        (worktree / ".env.test").write_bytes(env_test.read_bytes())
+
+
 def create_fixer_worktree(
     repo_root: Path, *, run_id: int, worker_n: int, artifact_path: str
 ) -> Path:
@@ -50,10 +62,7 @@ def create_fixer_worktree(
     branch = branch_for_fixer(run_id, worker_n)
     relative = f"{_WORKTREE_ROOT}/selfheal-fixer-{run_id}-{worker_n}"
     worktree = repo_root / relative
-    _git(repo_root, "worktree", "add", "-q", "-b", branch, str(worktree), "master")
-    env_test = repo_root / ".env.test"
-    if env_test.exists():
-        (worktree / ".env.test").write_bytes(env_test.read_bytes())
+    _add_worktree_from_master(repo_root, branch=branch, worktree=worktree)
     if artifact_path.startswith(_GOVERNED_PREFIX):
         _write_harden_marker(worktree, artifact_path=artifact_path, run_id=run_id)
     logger.info(
@@ -83,12 +92,15 @@ def commits_ahead(repo_root: Path, branch: str) -> tuple[str, ...]:
     return tuple(result.stdout.split())
 
 
+def _under(path: str, declared_path: str) -> bool:
+    """True when `path` equals `declared_path`, or lives inside it."""
+    declared = declared_path.rstrip("/")
+    return path == declared or path.startswith(declared + "/")
+
+
 def _in_scope(path: str, declared_path: str) -> bool:
     """True when `path` is the declared artifact, inside it, or a test."""
-    declared = declared_path.rstrip("/")
-    return (
-        path == declared or path.startswith(declared + "/") or path.startswith("tests/")
-    )
+    return _under(path, declared_path) or path.startswith("tests/")
 
 
 def validate_diff_scope(
@@ -179,11 +191,9 @@ def cherry_pick_into(
 
 def _has_dirty_path(repo_root: Path, declared_path: str) -> bool:
     status = _git(repo_root, "status", "--porcelain")
-    for line in status.stdout.splitlines():
-        path = line[3:].strip()
-        if path == declared_path or path.startswith(declared_path.rstrip("/") + "/"):
-            return True
-    return False
+    return any(
+        _under(line[3:].strip(), declared_path) for line in status.stdout.splitlines()
+    )
 
 
 def remove_fixer_worktree(repo_root: Path, worktree: Path, branch: str) -> None:
@@ -288,10 +298,7 @@ def create_trial_worktree(repo_root: Path, *, run_id: int) -> Path:
     """
     branch = branch_for_trial(run_id)
     worktree = repo_root / f"{_WORKTREE_ROOT}/selfheal-trial-{run_id}"
-    _git(repo_root, "worktree", "add", "-q", "-b", branch, str(worktree), "master")
-    env_test = repo_root / ".env.test"
-    if env_test.exists():
-        (worktree / ".env.test").write_bytes(env_test.read_bytes())
+    _add_worktree_from_master(repo_root, branch=branch, worktree=worktree)
     logger.info("trial_worktree_created", run_id=run_id, branch=branch)
     return worktree
 

@@ -61,22 +61,10 @@ def run_lock(lock_path: Path = DEFAULT_LOCK_PATH) -> Iterator[None]:
 TRIAL_RUNS_LEFT_KEY = "trial_runs_left"
 TRIAL_RUNS = 2
 
-#: One `state` key per artifact class. The GLOBAL `doors` breaker is not
-#: here: it is the master switch that short-circuits all of these, and
-#: reopening it stays the owner's alone.
-DOOR_KEYS: tuple[str, ...] = (
-    "door_brain",
-    "door_claude_md",
-    "door_rule",
-    "door_skill",
-    "door_command",
-    "door_hook",
-    "door_package",
-    "door_memory",
-)
-
 #: Seeded once when a key is absent; the owner edits values by hand
-#: afterwards. Prod brains and memory stay shut (design §4.5).
+#: afterwards. Prod brains and memory stay shut (design §4.5). The GLOBAL
+#: `doors` breaker is not one of these keys: it is the master switch that
+#: short-circuits all of them, and reopening it stays the owner's alone.
 DEFAULT_DOORS: dict[str, str] = {
     "door_brain": "closed",
     "door_memory": "closed",
@@ -87,6 +75,11 @@ DEFAULT_DOORS: dict[str, str] = {
     "door_hook": "open",
     "door_package": "open",
 }
+
+#: One `state` key per artifact class — the closed set `door_key_for` may
+#: emit. Mirrored from `DEFAULT_DOORS` (never a second hand-typed list) so
+#: the two can never drift apart.
+DOOR_KEYS: tuple[str, ...] = tuple(DEFAULT_DOORS)
 
 
 async def doors_open(store: SelfhealStore) -> bool:

@@ -48,19 +48,21 @@ FIXER_MODEL_ATTEMPT_2 = "claude-fable-5"
 ADVISOR_MODEL = "claude-opus-5"  # owner 2026-07-25: bumped from 4.8, same price
 VERIFIER_MODEL = "sonnet"
 
+#: settings.json is denied to EVERY repair, forever: it is the roster of which
+#: hooks are active, so a machine that can strike a guard off the roster
+#: defeats every battery — there would be no guard left to examine.
+_DENY_SETTINGS = "Edit(.claude/settings*)"
+
 FIXER_DENY_RULES: tuple[str, ...] = (
     # Edit(path) covers ALL file-editing tools (Write/NotebookEdit too);
     # Write(path) rules are never matched by file checks - verified against
     # code.claude.com/docs/en/permissions.md 2026-07-22. CLI-flag rules
     # anchor at the launch cwd = the fixer worktree root (C1).
-    "Edit(.claude/settings*)",
+    _DENY_SETTINGS,
     "Edit(.claude/hooks/**)",
 )
 
-#: settings.json is denied to EVERY repair, forever: it is the roster of which
-#: hooks are active, so a machine that can strike a guard off the roster
-#: defeats every battery — there would be no guard left to examine.
-_SETTINGS_DENY: tuple[str, ...] = ("Edit(.claude/settings*)",)
+_SETTINGS_DENY: tuple[str, ...] = (_DENY_SETTINGS,)
 
 
 def deny_rules_for(kind: str | None) -> tuple[str, ...]:
