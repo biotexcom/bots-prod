@@ -40,6 +40,7 @@ from apps.qa.features import auto_discover as discover_qa_features
 from apps.qa.providers import get_all_providers as get_qa_providers
 from db.migrate import run_migrations
 from libs.api.routes import health
+from libs.api.routes.files import router as files_router
 from libs.api.routes.telegram import router as telegram_router
 from libs.core.config import Settings, get_settings
 from libs.core.logging_config import setup_logging
@@ -451,6 +452,7 @@ def create_app() -> FastAPI:
     # Routes
     app.include_router(health.router)
     app.include_router(telegram_router)
+    app.include_router(files_router)
     app.include_router(unitalk_router)
     app.include_router(webapp_router)
     app.include_router(webapp_page_router)

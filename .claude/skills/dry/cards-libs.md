@@ -13,6 +13,7 @@
 - `libs.files.bare_capture` — shared bare-file capture→glance seam (doctor + lab General)
 - `libs.files.link_tokens` — temporary file links for the conversation thread
 - `libs.providers.link_tokens` — DI wiring for the link-token service
+- `libs.api.routes.files` — the HTTP half of the thread's file links
 
 ### libs.core.uzbek_latin
 `libs/core/uzbek_latin.py`
@@ -177,3 +178,25 @@
   repo's wiring).
 - **Example:** resolved via `get_libs_providers()`; consumers inject
   `LinkTokenService`.
+
+### libs.api.routes.files
+`libs/api/routes/files.py`
+**Card scope:** paths `libs/api/routes/files.py` · verified `773fe62be`
+- **Use when:** the HTTP half of a thread word-link — `GET /files/{token}`
+  resolves the token (`libs.files.link_tokens`), fetches the file from Telegram
+  and streams it back with `Cache-Control: no-store, private` (fix-2 §4.8).
+  Thin by contract (fastapi-patterns): resolve · fetch · stream, no business
+  logic. Included once in `main.py`.
+- **Extension points:** `_MEDIA_TYPES` (one row per link kind). The fetch is a
+  TWO-branch dispatch on `settings.lab.bot_api_base_url` — the SAME field the
+  infra provider reads to decide `is_local`: set → `getFile` returns an
+  absolute on-disk path, served by `FileResponse` with no size cap; empty →
+  cloud download into memory, capped at 20 MB by Telegram.
+- **NOT for / do not merge with:** the webapp routes (`apps/call_bot/api/routes/
+  webapp/` — those authenticate a Telegram user; here the TOKEN is the whole
+  credential); `libs.telegram.dm_files` (sending bytes into a chat).
+- **Failure shapes:** unknown/killed token → 404 (no oracle between them);
+  bad file_id → 404; transient Telegram → 502 + `file_link_fetch_failed` at
+  ERROR (a manager clicked and got nothing — it must page); 31st request in a
+  minute from one host → 429.
+- **Example:** `app.include_router(files_router)` in `main.py`.
