@@ -531,28 +531,6 @@ async def _general_relay_body(
     )
 
 
-async def _require_lab_operator(
-    cb: CallbackQuery, cfg: LabConfig, container: AsyncContainer
-) -> bool:
-    """f8a §4.1: the lab confirm button (✅ — the only one left after F2-53 §5)
-    is operator-only. A non-operator press is refused with the no-access toast +
-    a log, and the press does nothing (the owner MESSAGE bypass in the group
-    guard is untouched — only the BUTTON refuses). Returns True when the presser
-    may act."""
-    assert cb.from_user is not None
-    repo = await container.get(LabPartnersRepository)
-    if await repo.is_operator(cb.from_user.id, cfg.lab_id):
-        return True
-    with contextlib.suppress(TelegramBadRequest):
-        await cb.answer(text=TopicGroupTemplates.no_access())
-    logger.info(
-        "lab_press_refused_not_operator",
-        lab_id=cfg.lab_id,
-        manager_id=cb.from_user.id,
-    )
-    return False
-
-
 async def _confirm_gate(
     cb: CallbackQuery,
     callback_answer: CallbackAnswer,

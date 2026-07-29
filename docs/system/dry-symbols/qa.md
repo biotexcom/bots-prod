@@ -1,6 +1,6 @@
 # dry symbols — qa — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: e074d7d24 · symbols 18 · documented 2 · undocumented 16 -->
+<!-- generated: 3a8489a4c · symbols 18 · documented 2 · undocumented 16 -->
 
 ## clear
 `clear(telegram_id) -> None` · `apps/qa/repositories/redis_qa_session.py:53`
