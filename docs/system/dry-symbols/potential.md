@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 566d03b8a · symbols 1032 · documented 259 · undocumented 773 -->
+<!-- generated: ca6a947db · symbols 1034 · documented 260 · undocumented 774 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -939,6 +939,7 @@
 `min_open_action_days(row, today) -> int` — Smallest days-to-event across all ACTIVE tracks (negative = overdue). · `apps/potential/services/track_state/gate_verdict.py:24`
 `neighbour_icon(row) -> str | None` · `apps/potential/features/potential_pipeline/render/keyboard_parts.py:43`
 `now_bucket(item, folded) -> FunnelColumn | NowBucket | None` — Classify a girl into EXACTLY ONE current-state bucket for the `now` · `apps/potential/services/report/girl_sort.py:92`
+`page_stale_confirms(pool) -> int` — Page every confirm left in flight by a dead process. Returns the count. · `apps/potential/services/stale_confirms.py:30`
 `passport_unavailable(passport_id) -> str` · `apps/potential/mcp_producer_messages.py:114`
 `pre_entry_decision(ruling) -> tuple[int, int | None]` — f9 §4.6 steps 1-2: append the pre-entry ruling, then land its answer · `apps/potential/adapters/doctor_sink.py:183`
 `programs_sheet_title() -> str` · `apps/potential/services/report/templates/summary.py:85`
@@ -1221,7 +1222,8 @@
 `PAGE_SIZE = 5` · `apps/potential/common/constants.py:5`
 `PASSPORT_FRESH_DAYS = 60` · `apps/potential/common/constants.py:14`
 `POPUP_MAX_LEN = 200` · `apps/potential/common/constants.py:22`
+`STALE_AFTER_SECONDS = 120` · `apps/potential/services/stale_confirms.py:27`
 `STOP_BLOCKED_ACTIONS = frozenset({CardAction.PERIOD, CardAction.PERIOD_MENU, CardAc…` · `apps/potential/features/potential_pipeline/callbacks.py:171`
 `SURROGATE_AGE_MAX_INCLUSIVE = 40` · `apps/potential/common/constants.py:10`
-`THINK_HARD_LINE = "Think hard about this turn: it carries a file — read it car…` · `apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py:89`
+`THINK_HARD_LINE = "Think hard about this turn: it carries a file — read it car…` · `apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py:95`
 `THREAD_REPOST_DEBOUNCE_S = 3.0` · `apps/potential/features/potential_pipeline/handlers/track_b/thread.py:67`

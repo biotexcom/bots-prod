@@ -36,6 +36,7 @@ from apps.lab.features import auto_discover as discover_lab_features
 from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.potential.features import auto_discover as discover_potential_features
 from apps.potential.providers import get_all_providers as get_potential_providers
+from apps.potential.services.stale_confirms import page_stale_confirms
 from apps.qa.features import auto_discover as discover_qa_features
 from apps.qa.providers import get_all_providers as get_qa_providers
 from db.migrate import run_migrations
@@ -247,6 +248,13 @@ async def _boot_infra(container: AsyncContainer, settings: Settings) -> Bot:
     """Migrations → error handler → bot info. Returns the resolved Bot."""
     pool = await container.get(asyncpg.Pool)
     await run_migrations(pool)
+    # fix-2 §4.11: the instant-✅ path redraws the card BEFORE the work, so a
+    # process killed in that window leaves a card claiming something the DB
+    # never got. Nothing else can report it — a dead process cannot page and a
+    # fresh one remembers nothing — so the leftovers are read HERE, beside the
+    # migrations (main.md boot order), and paged. The card can never lie past
+    # one restart. No replay: the owner re-presses ✅ himself.
+    await page_stale_confirms(pool)
 
     bot = await container.get(Bot)
     setup_telegram_error_handler(

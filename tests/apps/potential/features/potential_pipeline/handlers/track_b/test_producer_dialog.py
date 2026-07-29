@@ -6,14 +6,17 @@ covered by tests/libs/flows/test_brain_dialog.py)."""
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import MutableMapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import asyncpg
 import pytest
 import structlog.testing
+from aiogram.exceptions import TelegramNetworkError
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
@@ -21,16 +24,28 @@ from dishka import AsyncContainer, Provider, Scope, make_async_container, provid
 
 from apps.potential.features.potential_pipeline.handlers.track_b.producer_dialog import (  # noqa: E501
     create_producer_dialog_router,
+    drain_pending_confirms,
     enter_producer_dialog,
 )
+from apps.potential.models.analyses_state import AnalysesState
 from apps.potential.models.candidate_event import CandidateEvent
-from apps.potential.models.enums import EventType
+from apps.potential.models.card_data import PotentialCardData
+from apps.potential.models.enums import CardMode, EventType, TrackStateKind
+from apps.potential.models.track_state import (
+    CokeState,
+    OtherTrackState,
+    PeriodState,
+)
+from apps.potential.providers.confirm_deps import ProducerConfirmDeps
 from apps.potential.providers.normalizer import NormalizerProcessManager
 from apps.potential.repositories.lab_partners_reader import LabPartnersReader, LabRow
 from apps.potential.repositories.passport_repo import PassportRepository
 from apps.potential.repositories.protocols import EventReader, ProgramTypeWriter
 from apps.potential.repositories.redis_potential_session import (
     RedisPotentialSession,
+)
+from apps.potential.repositories.unfinished_confirms_repo import (
+    UnfinishedConfirmsRepo,
 )
 from apps.potential.services.producer_outcome import ProducerOutcomeService
 from apps.potential.services.producer_state import ProducerStateSource
@@ -42,10 +57,31 @@ from libs.core.config import Settings
 from libs.doctor_link import DoctorDispatcher
 from libs.files.capture import FileCaptureService
 from libs.flows.brain_dialog import BrainDialogSG
+from libs.models.contact import Contact
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
 
 _MODULE = "apps.potential.features.potential_pipeline.handlers.track_b.producer_dialog"
+
+
+def _renderable_card() -> PotentialCardData:
+    """A real card — the instant redraw builds text + keyboard from it."""
+    return PotentialCardData(
+        contact=Contact(
+            id=101,
+            name="Анна",
+            created_at=datetime(2026, 4, 1, tzinfo=UTC),
+            updated_at=datetime(2026, 4, 1, tzinfo=UTC),
+        ),
+        phones=[],
+        events=[],
+        period=PeriodState(),
+        coke=CokeState(),
+        analyses=AnalysesState(),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        final=None,
+        mode=CardMode.NORMAL,
+    )
 
 
 class _Mocks:
@@ -69,12 +105,17 @@ class _Mocks:
         self.program = AsyncMock()
         self.program.get_program_type.return_value = None
         self.fetcher = AsyncMock()
+        # fix-2 ledger 5: the redraw runs BEFORE the work, so the fetcher
+        # must answer with a card the renderer can actually build.
+        self.fetcher.fetch_card.return_value = _renderable_card()
         self.session = AsyncMock(spec=RedisPotentialSession)
         # fix-6 T5c: the `doctors:` STATE line reads the registry through the
         # doctor_link port. Default: an UNSEEDED stand — no line at all.
         self.doctor_link = AsyncMock(spec=DoctorDispatcher)
         self.doctor_link.doctor_names.return_value = {}
         self.settings = settings
+        self.unfinished = AsyncMock(spec=UnfinishedConfirmsRepo)
+        self.unfinished.insert.return_value = 4242
 
 
 class _Deps(Provider):
@@ -121,6 +162,18 @@ class _Deps(Provider):
     @provide(scope=Scope.REQUEST)
     def settings_(self) -> Settings:
         return self._m.settings
+
+    @provide(scope=Scope.REQUEST)
+    def confirm_deps(self, outcome: ProducerOutcomeService) -> ProducerConfirmDeps:
+        # fix-2 T19: the ✅ handler's six services ride ONE key.
+        return ProducerConfirmDeps(
+            process_manager=self._m.process_manager,
+            outcome_service=outcome,
+            card_fetcher=self._m.fetcher,
+            session=self._m.session,
+            settings=self._m.settings,
+            unfinished=self._m.unfinished,
+        )
 
     @provide(scope=Scope.REQUEST)
     def doctor_link(self) -> DoctorDispatcher:
@@ -263,6 +316,8 @@ async def test_first_text_turn_builds_c16_blocks(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
+            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
+            await drain_pending_confirms()
     assert feed.await_args is not None
     prompt = feed.await_args.kwargs["prompt"]
     for block in ("ROLE:", "HISTORY:", "STATE:", "LABS:", "TODAY:", "INPUT:"):
@@ -289,6 +344,8 @@ async def test_second_turn_sends_input_only(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
+            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
+            await drain_pending_confirms()
     assert feed.await_args is not None
     prompt = feed.await_args.kwargs["prompt"]
     assert prompt == "INPUT: лучше в четверг"
@@ -358,6 +415,8 @@ async def test_confirm_snapshots_then_calls_confirm_turn(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
+            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
+            await drain_pending_confirms()
     confirm.assert_awaited_once()
     assert confirm.await_args is not None
     outcome_ok = confirm.await_args.kwargs["outcome_ok"]
@@ -395,6 +454,8 @@ async def test_on_confirm_toolcontext_confirmed(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
+            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
+            await drain_pending_confirms()
     assert confirm.await_args is not None
     assert confirm.await_args.kwargs["tool_context"].confirmed is True
 
@@ -413,6 +474,8 @@ async def test_feed_input_toolcontext_not_confirmed(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
+            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
+            await drain_pending_confirms()
     assert feed.await_args is not None
     assert feed.await_args.kwargs["tool_context"].confirmed is False
 
@@ -463,6 +526,8 @@ async def _run_confirm(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
+            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
+            await drain_pending_confirms()
     return cb, collapse, logs
 
 
@@ -476,7 +541,10 @@ async def test_confirm_facts_mismatch_shows_honest_banner(
     )
     mocks.events.get_for_contact.side_effect = [[], [_sent_event(_SENT_PAYLOAD)]]
     cb, collapse, logs = await _run_confirm(state, app_container)
-    collapse.assert_not_awaited()  # no false "all done" card
+    # fix-2 ledger 5: the card IS refreshed — the instant path already put a
+    # pre-commit card on screen, and telling her «проверьте» over a stale one
+    # would be the false screen. The banner carries the truth.
+    assert collapse.await_count == 2
     texts = [c.kwargs.get("text", "") for c in cb.bot.send_message.call_args_list]
     assert any("проверьте" in t for t in texts)  # honest banner, not failure
     assert any(
@@ -494,7 +562,9 @@ async def test_missing_facts_on_dispatch_errors(
     await _seed_entry(state, AsyncMock())
     mocks.events.get_for_contact.side_effect = [[], [_sent_event(_SENT_PAYLOAD)]]
     _cb, collapse, logs = await _run_confirm(state, app_container)
-    collapse.assert_not_awaited()
+    # fix-2 ledger 5: the instant card, then the post-commit refresh — the
+    # banner, not a stale screen, is what tells her something is off.
+    assert collapse.await_count == 2
     assert any(e["event"] == "brain_dialog_outcome_mismatch" for e in logs)
     assert await state.get_state() is None
 
@@ -509,7 +579,9 @@ async def test_confirm_facts_match_collapses(
     )
     mocks.events.get_for_contact.side_effect = [[], [_sent_event(_SENT_PAYLOAD)]]
     _cb, collapse, logs = await _run_confirm(state, app_container)
-    collapse.assert_awaited_once()
+    # fix-2 ledger 5: TWO collapses by design — the instant one puts a live
+    # card under her finger, the second refreshes it once the work landed.
+    assert collapse.await_count == 2
     assert not any(e["event"] == "brain_dialog_outcome_mismatch" for e in logs)
 
 
@@ -533,7 +605,9 @@ async def test_non_dispatch_confirm_skips_facts_check(
         ],
     ]
     _cb, collapse, logs = await _run_confirm(state, app_container)
-    collapse.assert_awaited_once()
+    # fix-2 ledger 5: TWO collapses by design — the instant one puts a live
+    # card under her finger, the second refreshes it once the work landed.
+    assert collapse.await_count == 2
     assert not any(e["event"] == "brain_dialog_outcome_mismatch" for e in logs)
 
 
@@ -568,6 +642,8 @@ async def test_weekday_seatbelt_refuses_mismatched_confirm(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
+            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
+            await drain_pending_confirms()
     confirm.assert_not_awaited()
     feed.assert_awaited_once()
     assert feed.await_args is not None
@@ -604,6 +680,8 @@ async def test_weekday_seatbelt_passes_matching_confirm(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
+            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
+            await drain_pending_confirms()
     confirm.assert_awaited_once()
     feed.assert_not_awaited()
 
@@ -666,6 +744,8 @@ async def test_confirm_flashes_brain_toast_instantly(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
+            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
+            await drain_pending_confirms()
     cb.answer.assert_awaited_once_with(text="Отправляю в лабораторию…")
     cb_answer.disable.assert_called_once()
     # the pressed confirm's buttons vanish immediately (no dead [✅] hanging
@@ -691,6 +771,8 @@ async def test_confirm_toast_falls_back_when_brain_skipped_it(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
+            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
+            await drain_pending_confirms()
     cb.answer.assert_awaited_once_with(text="⏳ Выполняю…")
 
 
@@ -719,6 +801,8 @@ async def test_advisor_context_failure_degrades_not_dead_ends(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
+            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
+            await drain_pending_confirms()
     feed.assert_awaited_once()
     assert feed.await_args is not None
     prompt = feed.await_args.kwargs["prompt"]
@@ -749,6 +833,8 @@ async def test_document_input_captures_with_document_mime(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
+            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
+            await drain_pending_confirms()
     capture_kwargs = mocks.capture.capture.await_args.kwargs
     assert capture_kwargs["mime"] == "application/pdf"
     assert capture_kwargs["file_id"] == "pdf-file-1"
@@ -779,6 +865,8 @@ async def test_capture_failure_reply_updates_ledger_anchor(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
+            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
+            await drain_pending_confirms()
     feed.assert_not_awaited()  # the turn is NOT sent on capture failure
     data = await state.get_data()
     assert data["last_bot_msg_id"] == 700
@@ -855,3 +943,164 @@ async def test_cancel_from_the_thinking_state_closes_the_action(
         await handler(cb, state=state, dishka_container=req)
 
     assert await state.get_state() is None
+
+
+# ---- fix-2 ledger 5: the card is redrawn BEFORE the work --------------------
+
+
+async def test_the_card_is_redrawn_before_the_brain_turn_resolves(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """Owner: «сейчас он отрабатывает, а потом перерисовывает — а это
+    неправильно». The manager must get a live card at once, not after the
+    model turn. Asserted by ORDER, not by wall-clock."""
+    await _seed_entry(state, AsyncMock())
+    order: list[str] = []
+    gate = asyncio.Event()
+
+    async def _blocking_turn(deps: Any, **kwargs: Any) -> None:
+        order.append("turn_started")
+        await gate.wait()
+        order.append("turn_finished")
+
+    async def _record_collapse(*a: Any, **k: Any) -> None:
+        order.append("card_redrawn")
+
+    router = create_producer_dialog_router()
+    handler = _handler(router.callback_query, "on_confirm")
+    with (
+        patch(f"{_MODULE}.confirm_turn", _blocking_turn),
+        patch(f"{_MODULE}.collapse_dialog", _record_collapse),
+    ):
+        async with app_container() as req:
+            await handler(
+                _cb(msg_id=610),
+                state=state,
+                callback_answer=MagicMock(),
+                trainee=_manager_row(),
+                dishka_container=req,
+            )
+            # the press has RETURNED and the turn has not finished
+            await asyncio.sleep(0)
+            assert order[0] == "card_redrawn"
+            assert "turn_finished" not in order
+            gate.set()
+            await drain_pending_confirms()
+    assert order == ["card_redrawn", "turn_started", "turn_finished"]
+
+
+async def test_the_press_opens_and_closes_its_crash_trace(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """§4.11: one row says «a confirm is in flight» until the work lands, so a
+    killed process can be found and repainted on the next boot."""
+    await _seed_entry(state, AsyncMock())
+    await _run_confirm(state, app_container)
+    insert = mocks.unfinished.insert.await_args
+    assert insert is not None
+    assert insert.kwargs["contact_id"] == 101
+    assert insert.kwargs["manager_id"] == 77
+    assert insert.kwargs["confirm_msg_id"] == 610
+    mocks.unfinished.delete.assert_awaited_once_with(4242)
+
+
+async def test_a_dead_trace_falls_back_to_the_awaited_flow(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """The net must never make ✅ LESS safe: if the row cannot be opened, the
+    press runs the old awaited flow instead of redrawing on a promise."""
+    await _seed_entry(state, AsyncMock())
+    mocks.unfinished.insert.side_effect = asyncpg.PostgresError("down")
+    order: list[str] = []
+
+    async def _turn(deps: Any, **kwargs: Any) -> None:
+        order.append("turn")
+
+    async def _collapse(*a: Any, **k: Any) -> None:
+        order.append("card")
+
+    router = create_producer_dialog_router()
+    handler = _handler(router.callback_query, "on_confirm")
+    with (
+        patch(f"{_MODULE}.confirm_turn", _turn),
+        patch(f"{_MODULE}.collapse_dialog", _collapse),
+        structlog.testing.capture_logs() as logs,
+    ):
+        async with app_container() as req:
+            await handler(
+                _cb(msg_id=610),
+                state=state,
+                callback_answer=MagicMock(),
+                trainee=_manager_row(),
+                dishka_container=req,
+            )
+    # the turn ran INLINE and no card was promised ahead of it
+    assert order == ["turn"]
+    assert any(e["event"] == "unfinished_confirm_insert_failed" for e in logs)
+    mocks.unfinished.delete.assert_not_awaited()
+
+
+async def test_the_confirm_turn_runs_without_the_thinking_bubble(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """§4.11: «⏳ Запускаюсь…» under an already-finished card would read as if
+    the bot were still deciding."""
+    await _seed_entry(state, AsyncMock())
+    seen: list[bool] = []
+
+    async def _turn(deps: Any, **kwargs: Any) -> None:
+        seen.append(deps.silent)
+
+    router = create_producer_dialog_router()
+    handler = _handler(router.callback_query, "on_confirm")
+    with (
+        patch(f"{_MODULE}.confirm_turn", _turn),
+        patch(f"{_MODULE}.collapse_dialog", AsyncMock()),
+    ):
+        async with app_container() as req:
+            await handler(
+                _cb(msg_id=610),
+                state=state,
+                callback_answer=MagicMock(),
+                trainee=_manager_row(),
+                dishka_container=req,
+            )
+            await drain_pending_confirms()
+    assert seen == [True]
+
+
+async def test_a_failing_redraw_never_costs_the_commit(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """D5: the redraw is her «done» signal, not the commit. If it breaks, the
+    press still does its job — and the failure PAGES."""
+    await _seed_entry(state, AsyncMock())
+    ran: list[str] = []
+
+    async def _turn(deps: Any, **kwargs: Any) -> None:
+        ran.append("turn")
+
+    async def _boom(*a: Any, **k: Any) -> None:
+        raise TelegramNetworkError(method=MagicMock(), message="down")
+
+    router = create_producer_dialog_router()
+    handler = _handler(router.callback_query, "on_confirm")
+    with (
+        patch(f"{_MODULE}.confirm_turn", _turn),
+        patch(f"{_MODULE}.collapse_dialog", _boom),
+        structlog.testing.capture_logs() as logs,
+    ):
+        async with app_container() as req:
+            await handler(
+                _cb(msg_id=610),
+                state=state,
+                callback_answer=MagicMock(),
+                trainee=_manager_row(),
+                dishka_container=req,
+            )
+            await drain_pending_confirms()
+    assert ran == ["turn"]
+    assert any(
+        e["event"] == "confirm_instant_redraw_failed" and e["log_level"] == "error"
+        for e in logs
+    )

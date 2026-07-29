@@ -134,6 +134,11 @@ class SessionRoute:
 
     thread_id: int | None = None
     session_tid: int | None = None
+    # fix-2 §4.11: a turn the manager is NOT waiting on. The instant-✅ path
+    # redraws her card first and runs the confirm turn behind it, so the
+    # «⏳ Запускаюсь…» bubble would appear UNDER a finished screen and read
+    # as if the bot were still deciding. DM-only; a group posts none anyway.
+    silent: bool = False
 
 
 async def _open_placeholder(
@@ -209,8 +214,10 @@ async def run_once(  # noqa: C901
         else chat_id
     )
     started = asyncio.Event()
-    placeholder, placeholder_error = await _open_placeholder(
-        bot, chat_id, message_thread_id
+    placeholder, placeholder_error = (
+        (None, None)
+        if route is not None and route.silent
+        else await _open_placeholder(bot, chat_id, message_thread_id)
     )
     if placeholder_error is not None:
         return "", placeholder_error

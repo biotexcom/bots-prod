@@ -169,6 +169,8 @@ class BrainTurnDeps:
     # through `bot` byte-identically. When set, every engine reply/banner into
     # the group queues through it instead of a raw `bot.send_*`.
     group_sender: GroupSender | None = None
+    # fix-2 §4.11: run this turn with no «⏳ Запускаюсь…» bubble (instant ✅).
+    silent: bool = False
 
 
 async def _open_capture(deps: BrainTurnDeps) -> DialogHandle | None:
@@ -692,6 +694,7 @@ async def _turn_task_body(
             # fix-2 ledger 2: the thinking bubble carries NO keyboard — a way
             # out belongs only on a screen that waits for the manager.
             session_tid=deps.dialog_key,
+            silent=deps.silent,
         ),
     )
 

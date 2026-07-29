@@ -8,9 +8,12 @@ brain asks for everything in ONE message (owner-locked)."""
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
+import dataclasses
 import json
 import tempfile
+from collections.abc import Awaitable, Callable, Coroutine
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -18,7 +21,11 @@ from uuid import uuid4
 import asyncpg
 import structlog
 from aiogram import F, Router, flags
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramNetworkError,
+    TelegramServerError,
+)
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
@@ -40,20 +47,19 @@ from apps.potential.features.potential_pipeline.render.sub_track_b_menu import (
 from apps.potential.features.potential_pipeline.templates.analysis_templates import (
     ProducerDialogTemplates,
 )
+from apps.potential.providers.confirm_deps import ProducerConfirmDeps
 from apps.potential.providers.normalizer import NormalizerProcessManager
-from apps.potential.repositories.redis_potential_session import (
-    RedisPotentialSession,
+from apps.potential.repositories.unfinished_confirms_repo import (
+    UnfinishedConfirmsRepo,
 )
 from apps.potential.services.producer_outcome import (
     ConfirmOutcome,
-    ProducerOutcomeService,
 )
 from apps.potential.services.producer_state import ProducerStateSource
 from apps.potential.services.protocols import (
     AdvisorContextSource,
     CardFetcher,
 )
-from libs.core.config import Settings
 from libs.files.capture import FileCaptureService
 from libs.flows.brain_dialog import (
     BrainDialogSG,
@@ -247,6 +253,98 @@ def _first_turn_prompt(
     )
 
 
+
+# -- fix-2 §4.11: the confirm that runs BEHIND the card ------------------------
+
+_confirm_tasks: dict[int, asyncio.Task[None]] = {}
+
+
+def _facts_dict(raw: object) -> dict[str, Any] | None:
+    """The stashed `[[FACTS:]]` blob as a dict, or None when it is not one."""
+    if not raw:
+        return None
+    try:
+        parsed = json.loads(str(raw))
+    except ValueError:
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+async def _redraw_now(
+    collapse: Callable[[], Awaitable[None]], log_extra: dict[str, Any]
+) -> None:
+    """Redraw the card BEFORE the work — and never let that cost the commit.
+
+    The redraw is the manager's «done» signal, not the commit itself. If it
+    fails, the press must still do its job: aborting here would make ✅ LESS
+    reliable than the old awaited flow, which is the one thing the net may not
+    do. So the failure PAGES (D5 — never silent) and the work proceeds; the
+    startup sweep repaints whatever is left lying.
+    """
+    try:
+        await collapse()
+    except (TelegramBadRequest, TelegramNetworkError, TelegramServerError):
+        logger.exception("confirm_instant_redraw_failed", **log_extra)
+
+
+def _on_confirm_task_done(tid: int, task: asyncio.Task[None]) -> None:
+    _confirm_tasks.pop(tid, None)
+    if not task.cancelled() and (exc := task.exception()) is not None:
+        logger.error("confirm_behind_card_crashed", tid=tid, exc_info=exc)
+
+
+def fire_and_forget_confirm(coro: Coroutine[Any, Any, None], *, tid: int) -> None:
+    """Run the confirm turn behind the already-redrawn card — SUPERVISED.
+
+    Named task + strong reference + done-callback (the house pattern): a bare
+    `create_task` could be garbage-collected mid-turn and would swallow its own
+    exception.
+    """
+    task = asyncio.create_task(coro, name=f"confirm-behind-card-{tid}")
+    _confirm_tasks[tid] = task
+    task.add_done_callback(lambda t: _on_confirm_task_done(tid, t))
+
+
+async def drain_pending_confirms() -> None:
+    """Await every confirm running behind a card — the tests' flush."""
+    if _confirm_tasks:
+        await asyncio.gather(*_confirm_tasks.values(), return_exceptions=True)
+
+
+async def _run_confirm_behind_the_card(
+    deps: BrainTurnDeps,
+    *,
+    tool_context: ToolContext,
+    outcome_ok: Callable[[], Awaitable[bool]],
+    on_success: Callable[[], Awaitable[None]],
+    unfinished: UnfinishedConfirmsRepo,
+    row_id: int,
+    log_extra: dict[str, Any],
+) -> None:
+    """The heavy turn, with the crash trace closed either way.
+
+    Success → the row is deleted and `on_success` finishes the bookkeeping.
+    Failure → the error topic is paged FIRST (grill §5.2 ordering: page before
+    anything else, so a repaint that itself fails cannot hide the original),
+    then the row is deleted — it exists to survive a CRASH window, and a
+    handled failure needs no leftover.
+    """
+    try:
+        await confirm_turn(
+            deps,
+            tool_context=tool_context,
+            outcome_ok=outcome_ok,
+            on_success=on_success,
+            log_extra=log_extra,
+        )
+    except Exception:
+        # The card already shows a committed-looking state — this MUST page.
+        logger.exception("confirm_behind_card_failed", row_id=row_id, **log_extra)
+        raise
+    finally:
+        with contextlib.suppress(asyncpg.PostgresError, asyncpg.InterfaceError):
+            await unfinished.delete(row_id)
+
 def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
     router = Router(name="producer_dialog")
 
@@ -401,22 +499,25 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
     )
     @flags.callback_answer(pre=False)
     @inject
-    async def on_confirm(  # noqa: C901, PLR0913, PLR0915
+    async def on_confirm(  # noqa: C901, PLR0915
         cb: CallbackQuery,
         state: FSMContext,
         callback_answer: CallbackAnswer,
         trainee: Manager,  # ManagerAccessMiddleware(data_key="trainee")
         dishka_container: AsyncContainer,
-        process_manager: FromDishka[NormalizerProcessManager],
-        outcome_service: FromDishka[ProducerOutcomeService],
-        card_fetcher: FromDishka[CardFetcher],
-        session: FromDishka[RedisPotentialSession],
-        settings: FromDishka[Settings],
+        confirm_deps: FromDishka[ProducerConfirmDeps],
     ) -> None:
         assert cb.from_user is not None
         assert cb.bot is not None
         bot = cb.bot
         tid = cb.from_user.id
+        # fix-2 T19: the six services ride ONE key (handlers.md §2 cap).
+        process_manager = confirm_deps.process_manager
+        outcome_service = confirm_deps.outcome_service
+        card_fetcher = confirm_deps.card_fetcher
+        session = confirm_deps.session
+        settings = confirm_deps.settings
+        unfinished = confirm_deps.unfinished
         data = await state.get_data()
         contact_id = int(data.get("contact_id", 0))
         flow_run_id = str(data.get("flow_run_id", ""))
@@ -539,31 +640,15 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
             outcome_box.append(out)
             return out.ok
 
-        async def _on_success() -> None:
-            out = outcome_box[-1] if outcome_box else None
-            if out is not None and out.sent:
-                d0 = await state.get_data()
-                facts_raw = d0.get("confirm_facts")
-                if not _facts_match(facts_raw, out.sent_payload):
-                    # The send COMMITTED — never a false failure banner (it
-                    # would invite a duplicating re-✅); tell the truth, end
-                    # the dialog, page the topic (§D-4.16).
-                    payload = out.sent_payload or {}
-                    logger.error(
-                        "brain_dialog_outcome_mismatch",
-                        facts=facts_raw,
-                        payload_slice={
-                            k: payload.get(k)
-                            for k in ("appointment_date", "lab_id", "program")
-                        },
-                        **log_extra,
-                    )
-                    await bot.send_message(
-                        chat_id=tid,
-                        text=ProducerDialogTemplates.outcome_mismatch_banner(),
-                    )
-                    await state.clear()
-                    return
+        async def _collapse_to_card() -> None:
+            """Redraw the dialog into her fresh card and bind the anchor.
+
+            fix-2 ledger 5: this runs BEFORE the heavy work now. Everything the
+            card line and its ▸ need was composed before the confirm screen was
+            shown — pressing ✅ only commits it (owner: «тогда этот текст уже
+            готов заранее»), so the redraw needs no outcome. `_on_success` calls
+            the SAME helper, so there is one collapse, not two.
+            """
             fresh_card = await card_fetcher.fetch_card(
                 contact_id=contact_id, telegram_id=tid
             )
@@ -611,10 +696,68 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
                     save_anchor_msg_id=_save_anchor,
                 ),
             )
+
+        async def _on_success() -> None:
+            out = outcome_box[-1] if outcome_box else None
+            if out is not None and out.sent:
+                d0 = await state.get_data()
+                facts_raw = d0.get("confirm_facts")
+                if not _facts_match(facts_raw, out.sent_payload):
+                    # The send COMMITTED — never a false failure banner (it
+                    # would invite a duplicating re-✅); tell the truth, end
+                    # the dialog, page the topic (§D-4.16).
+                    payload = out.sent_payload or {}
+                    logger.error(
+                        "brain_dialog_outcome_mismatch",
+                        facts=facts_raw,
+                        payload_slice={
+                            k: payload.get(k)
+                            for k in ("appointment_date", "lab_id", "program")
+                        },
+                        **log_extra,
+                    )
+                    # The instant path already put a PRE-commit card on screen;
+                    # the send has since committed, so refresh it before the
+                    # banner — otherwise she is told «проверьте» while looking
+                    # at a card that predates what she is being asked to check.
+                    await _redraw_now(_collapse_to_card, log_extra)
+                    await bot.send_message(
+                        chat_id=tid,
+                        text=ProducerDialogTemplates.outcome_mismatch_banner(),
+                    )
+                    await state.clear()
+                    return
+            await _collapse_to_card()
+            # The dialog ends HERE, not at the redraw: the instant path redraws
+            # first and the background turn still needs the stashed
+            # `confirm_facts` for its cross-check (clearing early silently
+            # turned every instant confirm into a facts MISMATCH).
             await state.clear()
+
             # No post-outcome toast: the answer window died during the model
             # turn (the instant [[TOAST: …]] above replaced it — owner
             # decision 2026-07-04); the fresh card IS the success signal.
+
+        # fix-2 ledger 5 (owner: «сразу перерисовывать последнее сообщение в
+        # карточку … сейчас он отрабатывает, а потом перерисовывает — а это
+        # неправильно»). The card is redrawn BEFORE the work, so her buttons
+        # are alive at once and the heavy turn runs behind it.
+        #
+        # The trace is the crash net: a dead process cannot page the error
+        # topic and a restarted one remembers nothing, so one row says «a
+        # confirm was in flight» until the work lands (design §4.11). Opening
+        # it is SYNCHRONOUS and its failure ABORTS the instant path — the net
+        # must never make ✅ less safe than it was.
+        row_id: int | None = None
+        try:
+            row_id = await unfinished.insert(
+                contact_id=contact_id,
+                manager_id=tid,
+                facts=_facts_dict(data.get("confirm_facts")),
+                confirm_msg_id=cb.message.message_id if cb.message else 0,
+            )
+        except (asyncpg.PostgresError, asyncpg.InterfaceError):
+            logger.exception("unfinished_confirm_insert_failed", **log_extra)
 
         deps = _brain_deps(
             bot=bot,
@@ -624,12 +767,29 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
             flow_run_id=flow_run_id,
             contact_id=contact_id,
         )
-        await confirm_turn(
-            deps,
-            tool_context=tool_context,
-            outcome_ok=outcome_ok,
-            on_success=_on_success,
-            log_extra=log_extra,
+        if row_id is None:
+            # No net → the old AWAITED flow, unchanged. Slower, never wrong.
+            await confirm_turn(
+                deps,
+                tool_context=tool_context,
+                outcome_ok=outcome_ok,
+                on_success=_on_success,
+                log_extra=log_extra,
+            )
+            return
+
+        await _redraw_now(_collapse_to_card, log_extra)
+        fire_and_forget_confirm(
+            _run_confirm_behind_the_card(
+                dataclasses.replace(deps, silent=True),
+                tool_context=tool_context,
+                outcome_ok=outcome_ok,
+                on_success=_on_success,
+                unfinished=unfinished,
+                row_id=row_id,
+                log_extra=log_extra,
+            ),
+            tid=tid,
         )
 
     @router.callback_query(
