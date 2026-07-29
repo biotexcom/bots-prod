@@ -2,16 +2,15 @@
 
 **Backlog row:** `docs/development/backlog.md` → ### potential → "conveyor-2-fix-2".
 **Design:** `docs/development/plans/2026-07-29-conveyor-2-fix-2-design.md` (the full spec).
-**Plan:** `docs/development/plans/2026-07-29-conveyor-2-fix-2-plan.md` — covers changes
-1, 2, 3, 4, 14 only. **SUPERSEDED as a standalone deliverable** by the owner's
-2026-07-29 ruling «одной фазой»: it is now a SLICE to fold into the single whole-phase
-plan, not a phase of its own. Its 9 tasks stay valid and re-usable verbatim.
+**Plan:** `docs/development/plans/2026-07-29-conveyor-2-fix-2-plan.md` — **the WHOLE
+phase, all 15 changes, 23 tasks** (Part I = T1–T9 the quick-UX slice; Part II =
+T10–T23 threads, links, badges, removals, instant ✅, brain voice, doctor screens).
 
 ## Checklist
-- [x] Design · commit `f55c6e360` — amended `47743aa6e` (phases collapsed + change 15),
-  §4.15 CLOSED with the owner in chat
-- [x] Plan (changes 1/2/3/4/14 slice) · commit `06e7a8930`
-- [ ] Plan (whole phase, changes 1–15) · commit `<hash>`
+- [x] Design · commit `f55c6e360` — amended `47743aa6e` + `24daee15b` (phases
+  collapsed; change 15 CLOSED with the owner in chat)
+- [x] Plan (Part I slice) · commit `06e7a8930`
+- [x] Plan (whole phase, changes 1–15) · commit `665d28f88`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
@@ -70,28 +69,25 @@ Added by this Plan session (phase-A scope, grounded in code — see the plan's c
   keeps its deliberate `quote=False` apostrophe decision (C9).
 
 ## SCOPE of next step
-**ONE plan for changes 1–15.** The design is CLOSED — §4.15 was finished with the owner
-in chat 2026-07-29 (all four rulings recorded there); nothing in it is left open, so no
-further Design session is owed.
+**Execute** — the plan, T1 → T23, one commit per green task. Part I first (T1–T5 are
+`[P]`), then Part II per its graph (T10/T11/T12 `[P]`).
 
-Fold the existing 9-task slice (`06e7a8930`, changes 1/2/3/4/14) in verbatim and add
-tasks for changes 5–13 and 15.
+**Model: Fable + xhigh** (`agent-models.md` brain-wording row; ultracode adds nothing
+at Execute — subagents forbidden for its work).
 
-**Model: Fable + xhigh** — `.claude/rules/agent-models.md`, the brain-wording row wins
-over the Plan row, and the collapsed phase authors brain text verbatim (changes 12, 13;
-R1 rider — the owner approves the wording before Execute). Ultracode is NOT needed at
-Plan (subagents are forbidden for its work, so it adds nothing over xhigh). Execute runs
-on Fable + xhigh for the same reason.
+**OWNER GATE (R1):** T20/T21's brain texts are written VERBATIM in the plan and were
+presented to the owner in the Plan session's final chat message. Execute runs every
+other task freely but must NOT touch `ai/**` (T20/T21) before his «утверждаю» is on
+record. If it never comes, ship T1–T19 + T22 + T23 and list T20/T21 under NOT DONE.
 
 ## READ-FIRST
 1. `docs/development/plans/2026-07-29-conveyor-2-fix-2-plan.md` — §1 briefing (exact
-   limit values), §2 invariants, §3 clarify log, then the tasks. It is written for a
-   zero-context executor; nothing else is needed to start T1.
-2. `docs/development/plans/2026-07-29-conveyor-2-fix-2-design.md` §4.1–4.4 + §4.14 —
+   limit values), §2 invariants, §3 clarify log **C1–C28** (every Part II judgment call
+   is pre-decided there), then the tasks. Written for a zero-context executor.
+2. `docs/development/plans/2026-07-29-conveyor-2-fix-2-design.md` §2 + §4.1–§4.15 —
    the owner intent behind each task (the plan cites it but does not repeat it).
-3. `others/acceptance/conveyor-2/conveyor-2-fix-2.md` (MAIN checkout `others/`) —
-   entries 2, 4, 7, 10, 12 are phase A, owner verbatim. Read them before touching a
-   user-facing string; the wording is his, not ours.
+3. `others/acceptance/conveyor-2/conveyor-2-fix-2.md` (MAIN checkout `others/`) — the
+   owner-verbatim findings. Read before touching any user-facing string.
 
 ## GOTCHAS
 Phase-A specific (new this session):
@@ -149,8 +145,11 @@ Carried from Design (still true, for phases B/C/D):
   §4.10 file lists the same way rather than trusting the enumeration.
 
 ## NOT DONE / residual (mandatory)
-- **The whole-phase plan does not exist.** Changes 5–13 and 15 have no tasks; only the
-  1/2/3/4/14 slice is planned. The collapse ruling landed after that slice was written.
+- **No code was written or run this session** — Plan stage; the last full-suite
+  evidence is fix-6 Post-work's (`51453fb53`). Part II's behavioural RED fixtures are
+  cited by the live line they contradict, not pre-run (they need a dispatcher/DB).
+- **T20/T21 brain texts are NOT yet owner-approved (R1)** — presented in chat
+  2026-07-29; Execute must not touch `ai/**` until his word lands.
 - **Change 15 leaves a KNOWN GAP, deliberately unpatched.** The 🤒 Лечение button on the
   doctor screen was the only writer of `ACTION_SCHEDULED(kind="treatment")` against a
   doctor's plan step. Once deleted, a doctor-prescribed treatment step cannot be
@@ -178,6 +177,19 @@ Carried from Design (still true, for phases B/C/D):
   than filed as estate defects.
 
 ## Self-review (mandatory)
+- **(whole-phase Plan session, Fable)** What I MISSED until the line-by-line read: the
+  `DOCTOR_MESSAGE` payload carries no doctor attribution — the design's per-performer
+  threads were unbuildable as specced; caught only by reading both writers' payload
+  dicts, became clarify C14 (additive `performer` stamp). Lesson: for any «per-X»
+  requirement, verify the X is actually IN the data before planning the fold.
+- **(same session)** What could be SIMPLER: the girl-less General thread (C16) is the
+  phase's least-grounded corner — no event lane, Redis-only, a special dialog entry
+  with `contact_id=0`. I kept it minimal per design §7, but if Execute finds it
+  ballooning, the honest move is to flag it for a design amendment rather than grow it.
+- **(same session)** Where TIME leaked: reading eight skills in full mid-plan. Correct
+  per dev-plan, but half of each was already applied house style; a per-skill delta
+  card («what this repo already encodes of it») would cut the re-read cost — Saturday
+  candidate, not applied here.
 - **The expensive miss: I sized change 15 before reading conveyor-2.** I told the owner
   it was «размером с конвейер» — 10 scenarios plus new brain rules — having looked only
   at the keyboards. He pushed back («ты вообще конвейер 2 смотрел?»), and he was right:
@@ -214,9 +226,9 @@ Carried from Design (still true, for phases B/C/D):
   source the design paraphrases.
 
 ## NEXT
-Plan — invoke `dev-plan` → ONE plan for changes 1–15 in
-`docs/development/plans/2026-07-29-conveyor-2-fix-2-plan.md` (extend the existing file;
-its 9 tasks are already valid). **Switch `/model` to Fable first** (xhigh, not ultracode).
+Execute — invoke `dev-execute` → work the plan T1 → T23, one commit per green task,
+on **Fable + xhigh**. T20/T21 owner-gated (R1). At session end T23 sets
+NEXT: Post-work.
 
 ## OUT of scope
 Design changes 5–13 (thread message, `ConversationState` fold, message-kind merge,
