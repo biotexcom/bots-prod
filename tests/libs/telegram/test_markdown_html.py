@@ -130,3 +130,23 @@ def test_plain_text_passes_through_unchanged(text: str) -> None:
     # Property (design §4.3 self-check): md-less, html-less text is byte-identical
     # after conversion — old plain-text payloads in accordions cannot change.
     assert md_to_telegram_html(text) == text
+
+
+def test_quote_false_leaves_apostrophes_alone() -> None:
+    """The relayed-speech path escapes with quote=False on purpose — Uzbek is
+    apostrophe-heavy and &#x27; is wire noise (speech.py's own decision)."""
+    assert md_to_telegram_html("ma'lumot", quote=False) == "ma'lumot"
+
+
+def test_quote_default_is_unchanged() -> None:
+    assert md_to_telegram_html("ma'lumot") == "ma&#x27;lumot"
+
+
+def test_quote_false_still_escapes_angle_brackets() -> None:
+    assert md_to_telegram_html("a < b", quote=False) == "a &lt; b"
+
+
+def test_link_href_is_always_attribute_escaped() -> None:
+    """I5: the href stays quote=True even under quote=False."""
+    out = md_to_telegram_html('[x](https://e.com/?a="b")', quote=False)
+    assert 'href="https://e.com/?a=&quot;b&quot;"' in out

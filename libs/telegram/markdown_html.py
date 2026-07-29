@@ -49,22 +49,29 @@ def _replace(match: re.Match[str]) -> str:
     return f"<i>{match.group(3)}</i>"
 
 
-def _convert_inline(text: str) -> str:
-    inline = _TOKEN.sub(_replace, _html.escape(text))
+def _convert_inline(text: str, *, quote: bool) -> str:
+    inline = _TOKEN.sub(_replace, _html.escape(text, quote=quote))
     return _HEADING.sub(r"<b>\1</b>", inline)
 
 
-def md_to_telegram_html(text: str) -> str:
+def md_to_telegram_html(text: str, *, quote: bool = True) -> str:
     """Escape `text`, then convert the **bold** / *italic* / `code` subset,
     `#`-headings (→ bold) and scheme-whitelisted [label](url) links to
     Telegram HTML. The only tags in the result are the ones we emit, so the
-    output is always valid Telegram HTML."""
+    output is always valid Telegram HTML.
+
+    `quote=False` skips `"`/`'` escaping in TEXT nodes (the href is always
+    attribute-escaped) — for callers that re-post human speech, where
+    `&#x27;` on every Uzbek apostrophe is noise (`libs.telegram.speech`).
+    """
     parts: list[str] = []
     pos = 0
     for m in _LINK.finditer(text):
-        parts.append(_convert_inline(text[pos : m.start()]))
+        parts.append(_convert_inline(text[pos : m.start()], quote=quote))
         href = _html.escape(m.group(2), quote=True)
-        parts.append(f'<a href="{href}">{_convert_inline(m.group(1))}</a>')
+        parts.append(
+            f'<a href="{href}">{_convert_inline(m.group(1), quote=quote)}</a>'
+        )
         pos = m.end()
-    parts.append(_convert_inline(text[pos:]))
+    parts.append(_convert_inline(text[pos:], quote=quote))
     return "".join(parts)

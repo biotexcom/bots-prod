@@ -45,3 +45,29 @@ def test_every_role_has_an_icon() -> None:
 def test_html_escaped_at_the_boundary() -> None:
     out = compose_relayed_speech(SpeakerRole.MANAGER, "R <o>&", "a < b & c")
     assert out == "👩‍💼 <b>R &lt;o&gt;&amp;</b>\n\na &lt; b &amp; c"
+
+
+def test_relayed_speech_converts_the_brains_markdown() -> None:
+    """fix-2 ledger 10 (owner, live): the manager saw «Yaxshi, u kelganda
+    **bu tahlilni ham topshiradi**.» — raw asterisks. Relay text is written
+    by a brain, so the words half converts Markdown, never just escapes it."""
+    out = compose_relayed_speech(
+        SpeakerRole.LAB_OPERATOR, "ACC Lab", "Yaxshi, **topshiradi**."
+    )
+    assert "<b>topshiradi</b>" in out
+    assert "**" not in out
+
+
+def test_relayed_speech_still_escapes_html_in_the_words() -> None:
+    out = compose_relayed_speech(SpeakerRole.DOCTOR, "Наталья", "a < b & c")
+    assert "a &lt; b &amp; c" in out
+
+
+def test_relayed_speech_keeps_uzbek_apostrophes_raw() -> None:
+    out = compose_relayed_speech(SpeakerRole.LAB_OPERATOR, "Lab", "ma'lumot")
+    assert "ma'lumot" in out
+
+
+def test_relayed_speech_still_escapes_the_name() -> None:
+    out = compose_relayed_speech(SpeakerRole.NURSE, "A<b>B", "x")
+    assert "<b>A&lt;b&gt;B</b>" in out
