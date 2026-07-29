@@ -204,11 +204,19 @@ def _producer_rules() -> str:
     )
 
 
-@pytest.mark.parametrize("tool", ["ask_doctor", "cancel_doctor_question", "ask_lab"])
+@pytest.mark.parametrize("tool", ["ask_doctor", "ask_lab"])
 def test_the_manager_brain_names_the_f9_question_tools(tool: str) -> None:
     # f9 §4.13: a tool the brain never names is a tool the brain never calls.
     # fix-6 T3 adds `ask_lab` — the tracked lab question (per-PERFORMER belts).
+    # Change 16 item 5 drops `cancel_doctor_question` — asked means waited for.
     assert tool in _producer_rules()
+
+
+def test_the_brain_never_names_the_retired_cancel_tool() -> None:
+    """Change 16 item 5 (owner: «нельзя действие отменить»). The inverse of the
+    rule above: a tool the code no longer registers must not survive in the
+    brain, or it will be called and refused."""
+    assert "cancel_doctor_question" not in _producer_rules()
 
 
 @pytest.mark.parametrize(

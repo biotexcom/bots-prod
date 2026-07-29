@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: ebc8d2078 · symbols 1013 · documented 253 · undocumented 760 -->
+<!-- generated: 462ec44a4 · symbols 1012 · documented 252 · undocumented 760 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -328,7 +328,7 @@
 `doctor_verdict(record) -> None` — Append the girl's `doctor_verdict` event (append-only; a later verdict · `apps/potential/adapters/doctor_sink.py:49`
 
 ## donor
-`donor_age_exceeds(age, limit) -> str` · `apps/potential/mcp_producer_messages.py:227`
+`donor_age_exceeds(age, limit) -> str` · `apps/potential/mcp_producer_messages.py:210`
 `donor_switch_after_reject(events) -> bool` — True iff a PROGRAM_SWITCHED{program:donor, decided_by:doctor} exists with · `apps/potential/services/program_age_block.py:278`
 `donor_verdict_ok_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:198`
 `donor_verdict_rejected_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:206`
@@ -691,9 +691,8 @@
 `prompt_treatment_supplement() -> str` · `apps/potential/features/potential_pipeline/templates/doctor_1st_templates.py:32`
 
 ## question
-`question_cancelled() -> str` — The cancel_doctor_question success line. · `apps/potential/mcp_producer_messages.py:199`
 `question_package(contact_id) -> QuestionPackage` — fix-5 F2-68 case-1: what a doctor-bound QUESTION carries beside the · `apps/potential/services/doctor_dispatch.py:553`
-`question_sent(message_id) -> str` — The ask_doctor success line — the posted question's message id. · `apps/potential/mcp_producer_messages.py:194`
+`question_sent(message_id) -> str` — The ask_doctor success line — the posted question's message id. · `apps/potential/mcp_producer_messages.py:182`
 `question_to_doctor_days(days) -> str` — fix-5 (owner 2026-07-26): an OPEN question grows the SAME day counter · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:559`
 `question_to_lab_days(days) -> str` — The same growing counter the doctor question wears — «asked once» · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:569`
 
@@ -727,7 +726,7 @@
 `record_verdict_treatment(contact_id, telegram_id, previous_analysis_event_id, original_lang, normalized_by_llm, treatment_end_date, full_ru, full_uz) -> tuple[int, int]` · `apps/potential/services/protocols.py:222`
 
 ## register
-`register() -> None` · `apps/potential/mcp_producer_tools.py:2104`
+`register() -> None` · `apps/potential/mcp_producer_tools.py:1993`
 `register() -> None` · `apps/potential/mcp_tools.py:181`
 
 ## render
@@ -874,7 +873,7 @@
 ## other verbs
 `accepts(previous_event_id) -> bool` · `apps/potential/services/track_state/analysis.py:34`
 `add_to_pipeline_on_conn(conn, contact_id, disposition, created_by) -> int` — Write `added_to_pipeline` inside the caller's transaction. · `apps/potential/repositories/candidate_events_repo.py:153`
-`ask_kind_unknown(kind, allowed) -> str` — The ask_doctor `kind` is outside the closed set — name the options. · `apps/potential/mcp_producer_messages.py:204`
+`ask_kind_unknown(kind, allowed) -> str` — The ask_doctor `kind` is outside the closed set — name the options. · `apps/potential/mcp_producer_messages.py:187`
 `auto_stop_reason(trigger) -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:194`
 `banner(rejection_date, reason_truncated) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:479`
 `blood_type_verified(contact_id, value, file_id) -> None` — Overwrite contacts.blood_type + write an idempotent audit event (ф3 §4.5). · `apps/potential/adapters/lab_sink.py:182`
@@ -948,7 +947,7 @@
 `strip_confirm_line(text) -> str` — Safety net: the normalizer prompt no longer appends a confirmation line, · `apps/potential/flows/text_input_cli.py:94`
 `sub_icon(sub) -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:52`
 `success(name) -> str` · `apps/potential/features/potential_pipeline/templates/transfer.py:30`
-`surrogate_age_blocked(age) -> str` · `apps/potential/mcp_producer_messages.py:223`
+`surrogate_age_blocked(age) -> str` · `apps/potential/mcp_producer_messages.py:206`
 `take_snapshot(contact_id) -> OutcomeSnapshot` · `apps/potential/services/producer_outcome.py:52`
 `taking_analyses() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:578`
 `total_row() -> str` · `apps/potential/services/report/templates/summary.py:105`

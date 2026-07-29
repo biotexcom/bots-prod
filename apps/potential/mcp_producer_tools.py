@@ -1482,16 +1482,13 @@ async def _run_ask_doctor(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         card = await fetcher.fetch_card(
             contact_id=contact_id, telegram_id=ctx.telegram_id
         )
-        # Belt 1 (§4.14-10): ONE open question per PERFORMER. It was «per girl»
-        # until T12 gave the lab its own formal question — with one global
-        # anchor, asking the lab would have refused a doctor question and vice
-        # versa, though two different people are being waited on.
-        asked = compute_question_state(card.events)
-        doctors = (QuestionPerformer.DOCTOR_1ST, QuestionPerformer.DOCTOR_2ND)
-        if any(asked.for_performer(p).kind is QuestionStateKind.OPEN for p in doctors):
-            return _refuse(
-                ctx, "ask_doctor", contact_id, ProducerMsg.QUESTION_ALREADY_OPEN
-            )
+        # Change 16 item 8 (owner 2026-07-29): the ONE-open-question belt is GONE
+        # for the doctors. A follow-up asked while he is silent now APPENDS into
+        # the open question's accordion on her card (`QuestionState.pending_*`),
+        # so the performer still owns one line. The refusal only pushed the
+        # manager into correspondence, where the answer landed in the thread —
+        # the split change 16 exists to remove. The LAB keeps its own belt: its
+        # card line is per-question, not per-round.
         # Belt 2 (item 4): the age/program gates answer in code, instantly.
         passports = await req.get(PassportRepository)
         row = await passports.latest_for_contact(contact_id)
@@ -1568,114 +1565,6 @@ async def _run_ask_doctor(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         topic_message_id=posted,
     )
     return _text(ProducerMsg.question_sent(posted))
-
-
-_CANCEL_QUESTION_SCHEMA: dict[str, Any] = {
-    "type": "object",
-    "properties": {
-        "full_ru": {
-            "type": "string",
-            "description": "why the question is withdrawn, Russian",
-        },
-        "full_uz": {"type": "string", "description": "the same reason in Uzbek"},
-    },
-    "required": ["full_ru", "full_uz"],
-}
-
-
-async def _run_cancel_doctor_question(
-    args: dict[str, Any], ctx: ToolContext
-) -> ToolResult:
-    """f9 §4.9: withdraw an UNANSWERED question. The event is the record; the
-    topic flip is cosmetic, so a MISSING doctor case never fails the cancel
-    (a live-case Telegram delivery failure still propagates as a bug)."""
-    logger.info(
-        "producer_tool_cancel_question_started",
-        manager_id=ctx.telegram_id,
-        contact_id=ctx.contact_id,
-        args=args,
-    )
-    if (refusal := _not_confirmed(ctx, "cancel_question")) is not None:
-        return refusal
-    if (refusal := _no_contact(ctx, "cancel_question")) is not None:
-        return refusal
-    contact_id = ctx.contact_id
-    assert contact_id is not None  # narrowed by _no_contact
-    full_ru = str(args.get("full_ru", "") or "").strip()
-    full_uz = str(args.get("full_uz", "") or "").strip()
-    if not full_ru or not full_uz:
-        return _error(ProducerMsg.CANCEL_REASON_REQUIRED)
-    async with ctx.container() as req:
-        fetcher = await req.get(CardFetcher)
-        card = await fetcher.fetch_card(
-            contact_id=contact_id, telegram_id=ctx.telegram_id
-        )
-        # Post-work fix (reviewer fan-out, executed proof): the TOP-level fold
-        # view is the latest ask OVERALL, so once ask_lab existed a newer lab
-        # question hijacked this DOCTOR tool — it cancelled the lab's question
-        # through the doctor dispatcher, and a newer ANSWERED lab question made
-        # it refuse a still-open doctor one. Select among the DOCTOR performers
-        # only: the latest OPEN ask is the target.
-        state = compute_question_state(card.events)
-        doctor_states = [
-            state.for_performer(perf)
-            for perf in (QuestionPerformer.DOCTOR_1ST, QuestionPerformer.DOCTOR_2ND)
-        ]
-        open_questions = [q for q in doctor_states if q.kind is QuestionStateKind.OPEN]
-        if not open_questions:
-            if any(
-                q.kind in (QuestionStateKind.ALLOWED, QuestionStateKind.DENIED)
-                for q in doctor_states
-            ):
-                return _refuse(
-                    ctx,
-                    "cancel_question",
-                    contact_id,
-                    ProducerMsg.QUESTION_ALREADY_ANSWERED,
-                )
-            return _refuse(
-                ctx, "cancel_question", contact_id, ProducerMsg.NO_QUESTION_TO_CANCEL
-            )
-        question = max(open_questions, key=lambda q: q.ask_event_id)
-        # The EVENT first — it is the record the fold reads.
-        events = await req.get(EventWriter)
-        await events.append(
-            contact_id=contact_id,
-            event_type=EventType.DOCTOR_QUESTION_CANCELLED,
-            payload={
-                "question_event_id": question.ask_event_id,
-                "full_ru": full_ru,
-                "full_uz": full_uz,
-                "dialog_id": ctx.signals.dialog_id,
-            },
-            created_by=ctx.telegram_id,
-        )
-        managers = await req.get(ManagerAuthChecker)
-        manager = await managers.get_by_telegram_id(ctx.telegram_id)
-        name = manager.pseudonym if manager is not None else str(ctx.telegram_id)
-        dispatcher = await req.get(DoctorDispatcher)
-        try:
-            await dispatcher.cancel_question(
-                contact_id=contact_id,
-                reason_ru=full_ru,
-                sender_name=name,
-                sender_id=ctx.telegram_id,
-            )
-        except DoctorCaseNotFoundError:
-            # The record is the truth; the topic flip is cosmetic and a re-ask
-            # rebuilds the surface anyway.
-            logger.exception("cancel_question_surface_failed", contact_id=contact_id)
-    logger.info(
-        "producer_tool_cancel_question_completed",
-        manager_id=ctx.telegram_id,
-        contact_id=contact_id,
-    )
-    logger.info(
-        "doctor_question_cancelled",
-        contact_id=contact_id,
-        question_event_id=question.ask_event_id,
-    )
-    return _text(ProducerMsg.question_cancelled())
 
 
 def _latest_send_target(card: Any) -> tuple[int | None, int | None]:
@@ -2213,20 +2102,6 @@ def register() -> None:
             input_schema=_ASK_LAB_SCHEMA,
             roles=frozenset(),
             run=_run_ask_lab,
-            surfaces=manager_surface,
-        ),
-        AssistantTool(
-            name="cancel_doctor_question",
-            description=(
-                "Withdraw the girl's OPEN doctor question — only while it is "
-                "unanswered. The reason is mandatory in both languages and "
-                "travels to the doctor as a named message. Once he answered, "
-                "the ruling is recorded and there is nothing to cancel. Use "
-                "after the ✅ confirm."
-            ),
-            input_schema=_CANCEL_QUESTION_SCHEMA,
-            roles=frozenset(),
-            run=_run_cancel_doctor_question,
             surfaces=manager_surface,
         ),
         AssistantTool(

@@ -204,17 +204,22 @@ async def test_happy_path_asks_the_doctor_and_writes_the_question_event(
     assert not result.get("is_error")
 
 
-async def test_a_second_ask_is_refused_while_one_is_open(
+async def test_a_second_ask_rides_through_while_one_is_open(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    # f9 §4.1 belt 2 — ONE open question per girl; the doctor is not bothered.
+    """Change 16 item 8 (owner 2026-07-29): the one-open-question belt is GONE.
+
+    A follow-up asked while the doctor is silent appends into the open question's
+    accordion on her card. The refusal only pushed the manager into
+    correspondence, where the answer landed in the thread — the very split change
+    16 removes."""
     mocks.fetcher.fetch_card.return_value = _card(events=[_question_event()])
 
     result = await tools["ask_doctor"].run(_args(), _ctx(container))
 
-    assert ProducerMsg.QUESTION_ALREADY_OPEN in _text_of(result)
-    mocks.doctor_dispatcher.ask_question.assert_not_awaited()
-    mocks.events.append.assert_not_awaited()
+    assert not result.get("is_error")
+    mocks.doctor_dispatcher.ask_question.assert_awaited_once()
+    mocks.events.append.assert_awaited()
 
 
 async def test_repeat_entry_without_its_two_facts_is_an_error(
@@ -316,27 +321,6 @@ def _ruled_events() -> list[CandidateEvent]:
     ]
 
 
-async def test_cancel_writes_the_event_and_flips_the_topic(
-    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
-) -> None:
-    # f9 §4.9: the event is the record, then the surface flips ❓→🚫.
-    mocks.fetcher.fetch_card.return_value = _card(events=[_question_event()])
-
-    result = await tools["cancel_doctor_question"].run(
-        {"full_ru": "передумали", "full_uz": "fikrimizdan qaytdik"}, _ctx(container)
-    )
-
-    payload = mocks.events.append.await_args.kwargs["payload"]
-    assert payload["question_event_id"] == 10
-    assert payload["full_ru"] == "передумали"
-    assert (
-        mocks.events.append.await_args.kwargs["event_type"]
-        is EventType.DOCTOR_QUESTION_CANCELLED
-    )
-    mocks.doctor_dispatcher.cancel_question.assert_awaited_once()
-    assert "cancelled" in _text_of(result)
-
-
 def _lab_question_event(eid: int) -> CandidateEvent:
     return CandidateEvent(
         id=eid,
@@ -350,91 +334,6 @@ def _lab_question_event(eid: int) -> CandidateEvent:
         created_at=datetime(2026, 7, 21, tzinfo=UTC),
         created_by=777,
     )
-
-
-async def test_cancel_targets_the_doctor_not_a_newer_lab_question(
-    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
-) -> None:
-    """Post-work (reviewer fan-out, executed proof): the tool read the TOP-level
-    fold view — the latest ask overall — so a newer open LAB question was the
-    one it cancelled, through the DOCTOR dispatcher. The cancel must target the
-    doctor's own question and leave the lab's untouched."""
-    mocks.fetcher.fetch_card.return_value = _card(
-        events=[_question_event(10), _lab_question_event(20)]
-    )
-
-    await tools["cancel_doctor_question"].run(
-        {"full_ru": "передумали", "full_uz": "fikrimizdan qaytdik"}, _ctx(container)
-    )
-
-    payload = mocks.events.append.await_args.kwargs["payload"]
-    assert payload["question_event_id"] == 10
-
-
-async def test_cancel_works_when_a_newer_lab_question_is_already_answered(
-    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
-) -> None:
-    """Sibling of the targeting bug: with the lab's newer question ANSWERED the
-    top-level view read ALLOWED and the tool refused «already answered» — for a
-    doctor question that was still open and perfectly cancellable."""
-    lab_reply = CandidateEvent(
-        id=21,
-        contact_id=101,
-        event_type=EventType.LAB_MESSAGE,
-        payload={"direction": "lab", "reply_to_event_id": 20, "text_ru": "ЭДТА"},
-        created_at=datetime(2026, 7, 21, tzinfo=UTC),
-        created_by=0,
-    )
-    mocks.fetcher.fetch_card.return_value = _card(
-        events=[_question_event(10), _lab_question_event(20), lab_reply]
-    )
-
-    result = await tools["cancel_doctor_question"].run(
-        {"full_ru": "передумали", "full_uz": "fikrimizdan qaytdik"}, _ctx(container)
-    )
-
-    assert ProducerMsg.QUESTION_ALREADY_ANSWERED not in _text_of(result)
-    payload = mocks.events.append.await_args.kwargs["payload"]
-    assert payload["question_event_id"] == 10
-
-
-async def test_cancel_after_the_answer_is_refused(
-    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
-) -> None:
-    # The ruling is already recorded — the manager simply does not act on it.
-    mocks.fetcher.fetch_card.return_value = _card(events=_ruled_events())
-
-    result = await tools["cancel_doctor_question"].run(
-        {"full_ru": "передумали", "full_uz": "fikrimizdan qaytdik"}, _ctx(container)
-    )
-
-    assert ProducerMsg.QUESTION_ALREADY_ANSWERED in _text_of(result)
-    mocks.events.append.assert_not_awaited()
-    mocks.doctor_dispatcher.cancel_question.assert_not_awaited()
-
-
-async def test_cancel_without_an_open_question_is_refused(
-    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
-) -> None:
-    result = await tools["cancel_doctor_question"].run(
-        {"full_ru": "передумали", "full_uz": "fikrimizdan qaytdik"}, _ctx(container)
-    )
-
-    assert ProducerMsg.NO_QUESTION_TO_CANCEL in _text_of(result)
-    mocks.events.append.assert_not_awaited()
-
-
-async def test_cancel_needs_the_reason_in_both_languages(
-    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
-) -> None:
-    mocks.fetcher.fetch_card.return_value = _card(events=[_question_event()])
-
-    result = await tools["cancel_doctor_question"].run(
-        {"full_ru": "передумали", "full_uz": "  "}, _ctx(container)
-    )
-
-    assert result.get("is_error")
-    mocks.events.append.assert_not_awaited()
 
 
 def _pre_entry_deny(program: str) -> CandidateEvent:
@@ -473,56 +372,6 @@ async def test_a_donor_ask_is_refused_after_a_pre_entry_donor_deny(
 
     assert ProducerMsg.DONOR_DENIED_PRE_ENTRY in _text_of(result)
     mocks.doctor_dispatcher.ask_question.assert_not_awaited()
-
-
-async def test_cancel_after_an_allow_is_refused_too(
-    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
-) -> None:
-    """f9 post-work pin: the already-answered refusal covers ALLOWED, not just
-    DENIED — "cancelling" an approved question would flip a live 🟢 to 🚫 while
-    workup may already be proceeding on the doctor's yes."""
-    allowed = _ruled_events()
-    allowed[1] = CandidateEvent(
-        id=11,
-        contact_id=101,
-        event_type=EventType.PRE_ENTRY_DECISION,
-        payload={
-            "question_event_id": 10,
-            "program": "surrogate",
-            "answer": "yes",
-            "full_ru": "можно",
-        },
-        created_at=datetime(2026, 7, 20, tzinfo=UTC),
-        created_by=555,
-    )
-    mocks.fetcher.fetch_card.return_value = _card(events=allowed)
-
-    result = await tools["cancel_doctor_question"].run(
-        {"full_ru": "передумали", "full_uz": "fikrimizdan qaytdik"}, _ctx(container)
-    )
-
-    assert ProducerMsg.QUESTION_ALREADY_ANSWERED in _text_of(result)
-    mocks.events.append.assert_not_awaited()
-    mocks.doctor_dispatcher.cancel_question.assert_not_awaited()
-
-
-async def test_cancel_survives_a_missing_doctor_case(
-    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
-) -> None:
-    """f9 §4.9: the event is the record — a stale/missing doctor topic must not
-    fail the cancel after the event is already durably written."""
-    mocks.fetcher.fetch_card.return_value = _card(events=[_question_event()])
-    mocks.doctor_dispatcher.cancel_question.side_effect = DoctorCaseNotFoundError(
-        "no case"
-    )
-
-    result = await tools["cancel_doctor_question"].run(
-        {"full_ru": "передумали", "full_uz": "fikrimizdan qaytdik"}, _ctx(container)
-    )
-
-    mocks.events.append.assert_awaited_once()  # the record landed first
-    assert not result.get("is_error"), _text_of(result)
-    assert ProducerMsg.QUESTION_ALREADY_ANSWERED not in _text_of(result)
 
 
 async def test_her_analyses_ride_along_when_she_has_them(

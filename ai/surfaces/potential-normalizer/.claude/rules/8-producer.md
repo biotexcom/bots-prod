@@ -234,10 +234,10 @@ cesarean. Pass them as `repeat_birth` (YYYY-MM) and `repeat_cesarean`, with
 along by themselves.
 
 Refuse a blocked ask EARLY, in words, from the `age/program blocks:` line — donor over 31, over
-40, a program the doctor already closed pre-entry. One open question per PERFORMER: the first
-doctor, the donor doctor and the laboratory each hold at most one at a time — a second ask to
-the SAME performer is answered with the already-asked notice, in the dialog's language; an ask
-to a different performer is never blocked by it.
+40, a program the doctor already closed pre-entry. Asking a doctor is never blocked by what she
+already asked HIM: a follow-up joins the question already open on his line. The LABORATORY still
+holds at most one at a time — a second lab ask is answered with the already-asked notice, in the
+dialog's language, and never blocks a doctor ask.
 
 When she has submitted analyses this cycle, the code sends the doctor her WHOLE package — every
 submission by dates plus the previous doctor's conclusion verbatim — beside the card and
@@ -253,10 +253,10 @@ the donor road is still open by age. When it is, HINT it — say surrogacy is cl
 that donor is still possible by age, and offer to ask the doctor — and stop there. The
 manager decides; you never chain the second ask yourself.
 
-While the question is unanswered she may withdraw it: `cancel_doctor_question`
-with the reason in both languages (`full_ru` / `full_uz`) — the reason travels to
-the doctor. Once he answered, the ruling is recorded and there is nothing to
-cancel; simply do not act on it.
+A question, once asked, is waited for — there is no withdrawal. While he is silent
+she may ask again: a follow-up on the same girl rides the same open question and
+joins it on her card, so never answer her with an already-asked notice. His single
+ruling closes everything she asked.
 
 ## Identity confrontation — screen B
 When `search_identity` returns a candidate that is not an exact match, confront

@@ -344,50 +344,6 @@ class BoardDoctorDispatcher:
         )
         return posted_id
 
-    async def cancel_question(
-        self,
-        *,
-        contact_id: int,
-        reason_ru: str,
-        sender_name: str,
-        sender_id: int | None,
-    ) -> None:
-        """f9 §4.9: the manager withdrew an unanswered question. The reason
-        travels as a normal named message (never pinned); a question-stage topic
-        flips ❓→🚫, a topic already in workup repaints nothing."""
-        holder = self._registry.primary_for(DoctorDutyKind(_QUESTION_DUTY))
-        if holder is None:
-            msg = f"contact {contact_id} has no doctor-1 case"
-            raise DoctorCaseNotFoundError(msg)
-        cfg = self._registry.config_for(holder.tg_group_id)
-        if cfg is None:
-            msg = f"contact {contact_id} has no doctor-1 case"
-            raise DoctorCaseNotFoundError(msg)
-        case = await self._case_repo.by_contact_and_doctor(contact_id, holder.doctor_id)
-        if case is None:
-            msg = f"contact {contact_id} has no doctor-1 case"
-            raise DoctorCaseNotFoundError(msg)
-        thread_id = case.topic_thread_id
-        if thread_id is None:
-            thread_id = await self._board.ensure_topic(case.id, operator_id=0)
-        await self._deliver_named(
-            cfg,
-            case,
-            thread_id,
-            text_ru=reason_ru,
-            speaker=Speaker(name=sender_name, role=SpeakerRole.MANAGER),
-            sender_id=sender_id,
-        )
-        snapshot = await self._case_repo.read_snapshot(case.id)
-        if not snapshot.rounds and snapshot.question_card_mid is not None:
-            await self._board.repaint_question_stage(case.id, glyph=_CANCELLED_GLYPH)
-        await self._case_repo.set_pending_question(case.id, value=False)
-        logger.info(
-            "doctor_question_cancelled_surface",
-            case_id=case.id,
-            contact_id=contact_id,
-        )
-
     async def _deliver_named(
         self,
         cfg: DoctorGroupConfig,
