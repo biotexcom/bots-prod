@@ -190,7 +190,30 @@ curl -s https://api.anthropic.com/api/oauth/profile \
   -H "anthropic-beta: oauth-2025-04-20" | jq -r .account.email
 ```
 
+`CLAUDE_CONFIG_DIR=/root/.claude-ruslan` is a ONE-SHOT prefix for that single
+launch command, NOT a persistent shell `export`. It is not inherited by any
+later `claude` invocation in the same terminal. Exiting a ruslan session
+(`/exit`) and then restarting with a plain `claude` / `claude --resume`
+(prefix omitted) silently lands back on the main dir's currently-`active`
+profile (normally `uzbekistan`) — no warning, no error, just a different
+account billing from then on. Live-hit 2026-07-25: an owner terminal exited a
+ruslan session and the next `--resume` silently continued on uzbekistan.
+Always re-type the full prefix on every relaunch, or use a one-line shell
+function/alias that does it for you.
+
 Rules while this scheme is in use:
+- **Never run two `claude` processes resumed on the SAME session ID at the
+  same time** (e.g. one in the original window plus a second one launched via
+  `CLAUDE_CONFIG_DIR=/root/.claude-ruslan claude --resume <same-id>` to move
+  that conversation onto ruslan). Both processes append to the same session
+  transcript file — with both alive, whichever one the owner happens to type
+  into answers, the other goes stale but stays alive and un-aware, and if the
+  owner flips between windows both sides answer independently and diverge.
+  Live-hit 2026-07-25: exactly this happened, and the stale copy gave the
+  owner an actively WRONG instruction (told them to kill the tmux window that
+  was in fact the good, live one). The safe sequence is strictly ordered:
+  fully exit the OLD process first (confirm the pid is gone), only THEN start
+  the new one — never launch the replacement while the original is still up.
 - **Do NOT run `switch ruslan` on the main dir.** The LIVE ruslan key now
   rotates inside `/root/.claude-ruslan/`; the store copy in
   `/root/.claude-accounts/ruslan/` goes stale after the first rotation, and

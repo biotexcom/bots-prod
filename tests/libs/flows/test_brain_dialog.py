@@ -40,7 +40,7 @@ from libs.flows.brain_markers import (
 from libs.llm.capture.model import DialogMeta, DialogOutcome, TurnActor, TurnKind
 from libs.llm.capture.recorder import DialogRecorder
 from libs.llm.capture.repo import BrainDialogsRepo
-from libs.llm.engine.claude_runner import drain_pending_streams
+from libs.llm.engine.claude_runner import _open_placeholder, drain_pending_streams
 from libs.llm.mcp.registry import ToolContext
 from libs.models.enums import ManagerRole, Surface
 from libs.templates.flows import FlowPrompts
@@ -1250,16 +1250,13 @@ async def test_double_failure_pages_fallback_send_failed(
     )
 
 
-async def test_the_thinking_placeholder_keeps_the_cancel_button(
+async def test_the_thinking_placeholder_wears_no_keyboard(
     engine_deps: BrainTurnDeps, ctx: ToolContext
 ) -> None:
-    """F2-44: the manager is never locked in while the model thinks.
-
-    `_feed_input_body` strips every earlier keyboard before it thinks, so the ◀
-    has to ride the thinking placeholder itself — the engine passes it to
-    `run_once`. Pins the WIRING, not just `_open_placeholder`'s ability to
-    forward a markup (a mutation proved the mechanism test alone stays green
-    with the wiring removed)."""
+    """fix-2 ledger 2 (owner): «на бегающем тексте с тремя точками кнопка
+    отмены не нужна там». The progress bubble carries no buttons at all;
+    buttons live only on screens that WAIT for the manager (the confirm and
+    question keyboards, F2-37). Reverses fix-5 F2-44."""
     await engine_deps.state.set_state(BrainDialogSG.in_dialog)
     with patch(
         "libs.flows.brain_dialog.run_once",
@@ -1273,6 +1270,15 @@ async def test_the_thinking_placeholder_keeps_the_cancel_button(
         )
         await drain_pending_streams()
     assert run.await_args is not None
-    markup = run.await_args.kwargs["route"].placeholder_markup
-    labels = [b.text for row in markup.inline_keyboard for b in row]
-    assert any("Отмена" in t or "Назад" in t for t in labels), labels
+    route = run.await_args.kwargs["route"]
+    assert not hasattr(route, "placeholder_markup")
+
+
+async def test_a_group_still_thinks_silently() -> None:
+    """F2-47 survives the F2-44 removal: a negative chat id posts no
+    placeholder at all (re-homed from the deleted mechanism test)."""
+    bot = AsyncMock()
+    placeholder, error = await _open_placeholder(bot, -100500, 12)
+    assert placeholder is None
+    assert error is None
+    bot.send_message.assert_not_awaited()

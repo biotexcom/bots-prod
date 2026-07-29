@@ -32,7 +32,7 @@ from libs.templates.waiting_phrases import (
 )
 
 if TYPE_CHECKING:
-    from aiogram.types import InlineKeyboardMarkup, Message
+    from aiogram.types import Message
 
     from libs.llm.capture.recorder import DialogHandle
     from libs.llm.engine.claude_process_manager import ClaudeProcessManager, StreamEvent
@@ -130,31 +130,25 @@ class SessionRoute:
     otherwise every topic of one group would share one session (§4.4). DM callers
     pass no route (thread None, session keyed by chat_id). kw_only: two
     same-typed optional ints — a positional swap would misroute a session into
-    the wrong dialog's memory and type-check clean (post-work type review).
-
-    `placeholder_markup` (fix-5 F2-44) rides here rather than as a ninth
-    `run_once` argument: it belongs to the same «where/how this turn appears»
-    bundle, and the one caller that needs it already builds a route."""
+    the wrong dialog's memory and type-check clean (post-work type review)."""
 
     thread_id: int | None = None
     session_tid: int | None = None
-    placeholder_markup: InlineKeyboardMarkup | None = None
 
 
 async def _open_placeholder(
     bot: Bot,
     chat_id: int,
     message_thread_id: int | None,
-    markup: InlineKeyboardMarkup | None = None,
 ) -> tuple[Message | None, str | None]:
     """Post the DM thinking placeholder. Returns (placeholder, fatal_error).
 
     A GROUP (negative chat id) thinks silently — no placeholder is posted and
     both values are None (fix-1 F2-47, owner «думает тихо под капотом»).
 
-    `markup` (fix-5 F2-44) lets a caller keep a way OUT on screen while the model
-    thinks — the potential brain dialog passes its ◀ so the manager is never
-    locked in. Callers that pass nothing behave exactly as before."""
+    The bubble carries NO keyboard (fix-2 ledger 2, owner «на бегающем тексте
+    с тремя точками кнопка отмены не нужна там») — a way out belongs only on a
+    screen that WAITS for the manager."""
     if chat_id < 0:
         return None, None
     try:
@@ -164,7 +158,6 @@ async def _open_placeholder(
                 with_dots(get_launch_phrase(), 0),
                 parse_mode=None,
                 message_thread_id=message_thread_id,
-                reply_markup=markup,
             ),
             None,
         )
@@ -217,10 +210,7 @@ async def run_once(  # noqa: C901
     )
     started = asyncio.Event()
     placeholder, placeholder_error = await _open_placeholder(
-        bot,
-        chat_id,
-        message_thread_id,
-        route.placeholder_markup if route is not None else None,
+        bot, chat_id, message_thread_id
     )
     if placeholder_error is not None:
         return "", placeholder_error
