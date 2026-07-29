@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 773fe62be · symbols 665 · documented 388 · undocumented 277 -->
+<!-- generated: b16ac2051 · symbols 676 · documented 399 · undocumented 277 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -83,7 +83,9 @@
 
 ## compose
 `compose_card_body(header, status, blocks) -> str` — The shared F2-60 layout: header, blank line, status, blank line, then · `libs/telegram/board_card.py:99`
-`compose_relayed_speech(role, name, text) -> str` — HTML body for one relayed human message; caller sends with HTML. · `libs/telegram/speech.py:29`
+`compose_relayed_speech(role, name, text) -> str` — HTML body for one relayed human message; caller sends with HTML. · `libs/telegram/speech.py:30`
+`compose_thread_header(display_name, role_label) -> str` — The conversation thread's bold header: «💬 <b>Name</b> (role)». · `libs/telegram/speech.py:47`
+`compose_thread_line(author, body_html) -> str` — One line of the thread: «— Ты: …» for the manager, «— Name: …» else. · `libs/telegram/speech.py:57`
 `compose_topic_title(glyph, name, manager) -> str` — `{glyph} {name} (Manager)`, clamped to the 128-char createForumTopic limit. · `libs/telegram/board_card.py:58`
 
 ## confirm
@@ -156,10 +158,17 @@
 `expire_pending_for_topic(chat_id, thread_id) -> int` — Mark the swept topic's pending rows expired; returns the count. · `libs/flows/observer_proposals.py:590`
 `expire_pending_for_topic(chat_id, thread_id) -> int` — Mark the swept topic's pending rows expired; returns the count. · `libs/flows/observer_protocols.py:129`
 
+## fallback
+`fallback_doctor_name() -> str` — Header name when the registry has none — never invent one. · `libs/templates/thread_speech.py:38`
+`fallback_lab_name() -> str` — Header name when the registry has none — never invent one. · `libs/templates/thread_speech.py:33`
+
 ## file
+`file_document() -> str` — Word-link label for a document (also the legacy kind-less default). · `libs/templates/thread_speech.py:53`
 `file_marker_line(record_id, category) -> str` — The English glance marker for a captured bare file: `[file f{id}] · `libs/files/markers.py:18`
+`file_photo() -> str` — Word-link label for a photo. · `libs/templates/thread_speech.py:43`
 `file_record_from_row(row) -> FileRecord` · `libs/files/model.py:29`
 `file_unavailable() -> str` · `libs/templates/topic_group.py:20`
+`file_video() -> str` — Word-link label for a video — it wears its own icon. · `libs/templates/thread_speech.py:48`
 
 ## find
 `find_live_contact_by_phone_on_conn(conn, phone) -> AdDedupMatch | None` · `libs/ad_intake/protocols.py:14`
@@ -359,6 +368,10 @@
 ## retry
 `retry_message(attempt_info) -> str` · `libs/templates/claude_banners.py:117`
 `retry_pending() -> None` — f8a §4.5 retry alarm (a 1/min cron drives this): wake every queued · `libs/flows/topic_turns.py:535`
+
+## role
+`role_doctor() -> str` — A doctor's role label in the thread header. · `libs/templates/thread_speech.py:28`
+`role_lab() -> str` — The lab's role label in the thread header. · `libs/templates/thread_speech.py:23`
 
 ## run
 `run_exclusive(key, coro_factory) -> None` — Spawn a supervised task that AWAITS the topic lock (f7 §4.5 step 4 — · `libs/flows/topic_turns.py:332`
@@ -560,6 +573,7 @@
 `with_dots(text, tick) -> str` — Walking-dots suffix: `.` → `..` → `...` cycling with the tick counter. · `libs/templates/waiting_phrases.py:52`
 `working_hours_elapsed(since, now) -> timedelta` — The wall time between `since` and `now` that fell inside the daily · `libs/flows/topic_turns.py:65`
 `write_confirmed_fate(proposals, row, presser_id, actor_role, effect_event_id) -> bool` — The shared CONFIRMED / EDITED_CONFIRMED fate write (post-work dedup — · `libs/flows/observer_proposals.py:860`
+`you() -> str` — How the manager's own lines are signed — «— Ты: …». · `libs/templates/thread_speech.py:18`
 
 ## types
 `AdDedupMatch` — An existing live contact found by phone at submit time. · `libs/ad_intake/models.py:19`
@@ -673,6 +687,7 @@
 `SurfaceConfig` · `libs/llm/engine/normalizer_surface.py:36`
 `TextInputLLMConfig` — Phase S12 — slimmed-down config (no confirm/manual/manual_confirm). · `libs/flows/text_input_llm.py:99`
 `TextStep` — One validated text-input step. · `libs/flows/text_step.py:44`
+`ThreadSpeech` — Strings the thread MESSAGE itself renders (the buttons live per-app). · `libs/templates/thread_speech.py:14`
 `ToolClaim` — One 'said it did X' claim and the tool calls that prove X happened. · `libs/llm/hooks/claim_guard.py:62`
 `ToolContext` — Per-request identity handed to a tool at call time. Carries everything a · `libs/llm/mcp/registry.py:93`
 `ToolResult` — The MCP content dict a tool returns. `content` is the SDK text-block list; · `libs/llm/mcp/registry.py:22`
@@ -804,7 +819,7 @@
 `SELF_PREFIX = '[[SELF:'` · `libs/flows/brain_markers.py:58`
 `SERVICE_CONTENT_TYPES = frozenset({ContentType.FORUM_TOPIC_CREATED, ContentType.FORU…` · `libs/telegram/service_messages.py:30`
 `SILENT_PREFIX = '[[SILENT:'` · `libs/flows/brain_markers.py:44`
-`SPEAKER_ICONS = MappingProxyType({SpeakerRole.MANAGER: '👩\u200d💼', SpeakerRo…` · `libs/telegram/speech.py:17`
+`SPEAKER_ICONS = MappingProxyType({SpeakerRole.MANAGER: '👩\u200d💼', SpeakerRo…` · `libs/telegram/speech.py:18`
 `STATE_LABEL_OPEN_QUESTIONS = 'open questions:'` · `libs/flows/observer_proposals.py:45`
 `STATE_LABEL_PENDING = 'pending proposal:'` · `libs/flows/observer_proposals.py:44`
 `STATE_LABEL_RECENT_RELAYS = 'recent relays:'` · `libs/flows/observer_proposals.py:46`

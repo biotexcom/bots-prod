@@ -14,6 +14,7 @@
 - `libs.files.link_tokens` — temporary file links for the conversation thread
 - `libs.providers.link_tokens` — DI wiring for the link-token service
 - `libs.api.routes.files` — the HTTP half of the thread's file links
+- `libs.templates.thread_speech` — the conversation thread's own bilingual words
 
 ### libs.core.uzbek_latin
 `libs/core/uzbek_latin.py`
@@ -200,3 +201,19 @@
   ERROR (a manager clicked and got nothing — it must page); 31st request in a
   minute from one host → 429.
 - **Example:** `app.include_router(files_router)` in `main.py`.
+
+### libs.templates.thread_speech
+`libs/templates/thread_speech.py`
+**Card scope:** paths `libs/templates/thread_speech.py` · verified `b16ac2051`
+- **Use when:** a surface renders the conversation THREAD and needs one of its
+  words — how the manager's own lines are signed, the header role label, the
+  registry-less name fallback, or a file word-link's label by kind (fix-2 §4.5).
+  All bilingual via `_t` (templates.md §11); it lives in `libs/` because the
+  line composers in `libs.telegram.speech` read it.
+- **Extension points:** a new file KIND adds its label here and a branch in the
+  renderer's `_file_word`.
+- **NOT for / do not merge with:** the thread's BUTTON labels, which are
+  per-app (`apps/potential/.../templates/thread_templates.py`) — the buttons
+  belong to the surface that owns the callback, the words to the composer.
+- **Example:** `compose_thread_line(None, body)` signs the line with the
+  manager pronoun in her own language.

@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 773fe62be · symbols 1020 · documented 247 · undocumented 773 -->
+<!-- generated: b16ac2051 · symbols 1029 · documented 256 · undocumented 773 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -208,6 +208,8 @@
 `build_sub_treatment_text(card, now) -> str` · `apps/potential/features/potential_pipeline/render/sub_treatment.py:46`
 `build_subcard_header(card, program_type) -> str` · `apps/potential/features/potential_pipeline/render/header.py:73`
 `build_summary_tables(grouped, window, folded) -> SummaryTables` · `apps/potential/services/report/summary_tables.py:166`
+`build_thread_keyboard(contact_id, performer) -> InlineKeyboardMarkup` — [Ответить] [Прочитано] — the thread's only two buttons. · `apps/potential/features/potential_pipeline/render/thread_message.py:91`
+`build_thread_view(conversation, performer, header_name, role_label, links, conversation_key, contact_id, domain) -> ThreadView` — Render one performer's current round into a sendable message. · `apps/potential/features/potential_pipeline/render/thread_message.py:139`
 `build_track_a_lines(period, coke, today) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_a_line.py:170`
 `build_track_a_list_line(period, coke, today) -> TrackLine | None` · `apps/potential/features/potential_pipeline/render/track_a_list_line.py:19`
 `build_track_c_line(state) -> str` · `apps/potential/features/potential_pipeline/render/track_c_line.py:66`
@@ -708,6 +710,10 @@
 `question_to_lab() -> str` — T12: the lab's own formal question, one rung below the doctor's. · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:583`
 `question_to_lab_days(days) -> str` — The same growing counter the doctor question wears — «asked once» · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:588`
 
+## read
+`read_label() -> str` — [Прочитано] — closes the round; the next message starts fresh. · `apps/potential/features/potential_pipeline/templates/thread_templates.py:19`
+`read_toast() -> str` — What the press answers with. · `apps/potential/features/potential_pipeline/templates/thread_templates.py:24`
+
 ## reason
 `reason_age_ru() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:52`
 `reason_age_uz() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:56`
@@ -910,6 +916,7 @@
 `extension_count_suffix(n) -> str` — Plural-correct "(перенесено N раз)" suffix. · `apps/potential/features/potential_pipeline/templates/track_c.py:44`
 `failure_label(col) -> str` · `apps/potential/services/report/templates/summary.py:129`
 `failures_sheet_title() -> str` · `apps/potential/services/report/templates/summary.py:73`
+`fallback_name_for(performer) -> str` — The header name when the DB registry has none — never an invention. · `apps/potential/features/potential_pipeline/render/thread_message.py:84`
 `find_last_negative_event(events) -> CandidateEvent | None` — Find the LATEST negative event, with CONTACT_REJECTED priority. · `apps/potential/services/history_suggestion.py:168`
 `flew_col() -> str` · `apps/potential/services/report/templates/summary.py:109`
 `fly_ok_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:290`
@@ -939,9 +946,11 @@
 `remaining(doctor) -> tuple[PlanStep, ...]` — Steps not started and not done, optionally for one doctor only. · `apps/potential/services/track_state/verdict_plan.py:67`
 `remove_contact_from_all_batches(redis, contact_id) -> int` — Strip `contact_id` from every trainee's persisted batch. · `apps/potential/services/batch_cleanup.py:42`
 `repeat_entry_decision(contact_id, case_id, round_no, answer, when_date, note, clinician_id, clinician_kind, created_by, dialog_id, full_ru, full_uz, group_key) -> tuple[int, int | None]` — f7 §4.6: append the girl's repeat-entry ruling. f9 §4.6: when it · `apps/potential/adapters/doctor_sink.py:237`
+`reply_label() -> str` — [Ответить] — binds the manager's next text to this conversation. · `apps/potential/features/potential_pipeline/templates/thread_templates.py:14`
 `report_ready_caption(period_phrase) -> str` · `apps/potential/services/report/templates/caption.py:15`
 `reset() -> None` · `apps/potential/services/track_state/analysis.py:40`
 `resolve_date(payload) -> date | None` · `apps/potential/services/report/event_query.py:113`
+`role_label_for(performer) -> str` — The bracketed role in the header — «(лаборатория)» / «(врач)». · `apps/potential/features/potential_pipeline/render/thread_message.py:77`
 `row(index, name, view, state_lines, is_new, program_icon) -> str` · `apps/potential/features/potential_pipeline/templates/list.py:108`
 `rows_to_cells(rows) -> list[list[object]]` · `apps/potential/services/report/detailed_rows.py:806`
 `run_sweep_once() -> int` — Re-dispatch every pending collected girl (ANALYSES_COLLECTED without a · `apps/potential/services/doctor_dispatch.py:353`
@@ -1120,6 +1129,8 @@
 `SummaryTables` · `apps/potential/services/report/summary_tables.py:57`
 `SummaryTemplates` · `apps/potential/services/report/templates/summary.py:67`
 `Table` · `apps/potential/services/report/summary_tables.py:39`
+`ThreadTemplates` — The thread's two buttons and its read toast. · `apps/potential/features/potential_pipeline/templates/thread_templates.py:10`
+`ThreadView` — A rendered thread message, ready to send. · `apps/potential/features/potential_pipeline/render/thread_message.py:61`
 `TrackBMenuTemplates` · `apps/potential/features/potential_pipeline/templates/track_b_menu.py:8`
 `TrackBStageKind` — S32: per-stage state for independent Track B stages. · `apps/potential/models/enums.py:99`
 `TrackBSubAction` — Sub-card actions for Track B (Phase S5). · `apps/potential/features/potential_pipeline/callbacks.py:230`

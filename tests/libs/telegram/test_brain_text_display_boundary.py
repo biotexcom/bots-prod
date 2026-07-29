@@ -2,22 +2,34 @@
 ONLY through `md_to_telegram_html` (+ `scrub_marker_fragments`). Naked `**`
 must never reach a screen, on ANY surface.
 
-This pins the sites that exist today. Phase B's thread renderer
-(`render/thread_message.py`) joins `_COMPOSERS` when it lands.
+Every composer that prints brain-authored text is listed in `_COMPOSERS`; a
+new one joins in the task that creates it.
 """
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from datetime import UTC, datetime
 
 import pytest
+from fakeredis import FakeServer
+from fakeredis.aioredis import FakeRedis
 
 from apps.potential.features.potential_pipeline.render.inbox_items import (
     build_inbox_items,
 )
+from apps.potential.features.potential_pipeline.render.thread_message import (
+    build_thread_view,
+)
 from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.enums import EventType
+from apps.potential.services.track_state.conversation_state import (
+    Conversation,
+    ConversationItem,
+    ConversationPerformer,
+)
+from libs.files.link_tokens import LinkTokenService
 from libs.models.enums import SpeakerRole
 from libs.telegram.markdown_html import md_to_telegram_html
 from libs.telegram.speech import compose_relayed_speech
@@ -43,6 +55,36 @@ def _lab_message(*, text_ru: str) -> CandidateEvent:
     )
 
 
+def _thread_body(text: str) -> str:
+    """The thread renderer's line body (fix-2 T14) — async, so it is driven
+    here and its rendered text handed to the same probe."""
+    links = LinkTokenService(FakeRedis(server=FakeServer(), decode_responses=True))
+    view = asyncio.run(
+        build_thread_view(
+            Conversation(
+                items=(
+                    ConversationItem(
+                        event_id=1,
+                        incoming=True,
+                        author_name="Айнура",
+                        text=text,
+                        file_ids=(),
+                        file_kinds=(),
+                    ),
+                )
+            ),
+            performer=ConversationPerformer.LAB,
+            header_name="Айнура",
+            role_label="лаборатория",
+            links=links,
+            conversation_key="1:1:lab",
+            contact_id=1,
+            domain="example.test",
+        )
+    )
+    return view.text
+
+
 _COMPOSERS: tuple[tuple[str, Callable[[str], str]], ...] = (
     (
         "compose_relayed_speech",
@@ -55,6 +97,7 @@ _COMPOSERS: tuple[tuple[str, Callable[[str], str]], ...] = (
         ].text,
     ),
     ("send_llm_text_body", md_to_telegram_html),
+    ("thread_message", _thread_body),
 )
 
 
