@@ -12,11 +12,6 @@ from apps.potential.repositories.protocols import (
 from apps.potential.services.analysis_service import AnalysisService
 from apps.potential.services.protocols import (
     AnalysisVerdictRecorder,
-    Doctor1stScheduler,
-    Doctor2ndScheduler,
-    DoctorRescheduler,
-    DonorVerdictRecorder,
-    GlobalStopExecutor,
     ProgramTypeSetter,
     TreatmentCanceller,
     TreatmentCompleter,
@@ -37,11 +32,6 @@ class AnalysisServiceProvider(Provider):
         TreatmentCompleter,
         TreatmentProlonger,
         TreatmentCanceller,
-        Doctor1stScheduler,
-        Doctor2ndScheduler,
-        DoctorRescheduler,
-        DonorVerdictRecorder,
-        GlobalStopExecutor,
         ProgramTypeSetter,
     ]:
         return AnalysisService(

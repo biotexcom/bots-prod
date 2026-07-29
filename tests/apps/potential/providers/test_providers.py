@@ -147,7 +147,6 @@ async def test_analysis_service_protocols_resolve_at_request_scope(
     from apps.potential.services.analysis_service import AnalysisService
     from apps.potential.services.protocols import (
         AnalysisVerdictRecorder,
-        DonorVerdictRecorder,
         ProgramTypeSetter,
         TreatmentCanceller,
         TreatmentProlonger,
@@ -157,11 +156,11 @@ async def test_analysis_service_protocols_resolve_at_request_scope(
         svc = await request.get(AnalysisService)
         assert isinstance(svc, AnalysisService)
         # All Protocol slices resolve to the same instance (the manual-flow
-        # analyses slices died with D5b — the brain tools write directly).
+        # analyses slices died with D5b; the doctor/donor slices died with the
+        # screens — owner's delete word 2026-07-29).
         assert await request.get(AnalysisVerdictRecorder) is svc
         assert await request.get(TreatmentProlonger) is svc
         assert await request.get(TreatmentCanceller) is svc
-        assert await request.get(DonorVerdictRecorder) is svc
         assert await request.get(ProgramTypeSetter) is svc
 
 

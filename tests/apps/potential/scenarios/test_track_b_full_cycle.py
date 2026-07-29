@@ -40,6 +40,8 @@ from tests.apps.potential.scenarios.analyses_seed import (
     seed_analyses_no_show,
     seed_analyses_reschedule,
     seed_analysis_submitted,
+    seed_analysis_verdict_ok,
+    seed_analysis_verdict_rejected_pair,
 )
 from tests.conftest import create_test_contact_pg
 
@@ -78,7 +80,8 @@ async def test_analyses_cycle_appointed_submitted_ok(
         submitted_at=date(2026, 4, 22),
         result_date=date(2026, 4, 29),
     )
-    await service.record_verdict_ok(
+    await seed_analysis_verdict_ok(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=submit_id,
@@ -194,7 +197,8 @@ async def test_analyses_cycle_treatment_retake_ok(
         submitted_at=date(2026, 5, 12),
         result_date=date(2026, 5, 19),
     )
-    await service.record_verdict_ok(
+    await seed_analysis_verdict_ok(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=submit2_id,
@@ -285,12 +289,11 @@ async def test_analyses_cycle_rejected_flips_card_mode(
         submitted_at=date(2026, 4, 22),
         result_date=date(2026, 4, 29),
     )
-    result_id, rejection_id = await service.record_verdict_rejected(
+    result_id, rejection_id = await seed_analysis_verdict_rejected_pair(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=submit_id,
-        original_lang="ru",
-        normalized_by_llm=True,
     )
     # PM-S5-2: result MUST come before rejection.
     assert result_id < rejection_id
@@ -355,7 +358,8 @@ async def test_analyses_reschedule_chain(
         submitted_at=date(2026, 4, 25),
         result_date=date(2026, 5, 2),
     )
-    await service.record_verdict_ok(
+    await seed_analysis_verdict_ok(
+        repo,
         contact_id=contact.id,
         telegram_id=99,
         previous_event_id=submit_id,

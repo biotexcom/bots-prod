@@ -171,27 +171,6 @@ class CokeExtender(Protocol):
     ) -> int: ...
 
 
-# ---- Phase S5 Track B service Protocols (one per use-case, ISP) ----
-
-
-@runtime_checkable
-class DoctorRescheduler(Protocol):
-    async def reschedule_doctor(
-        self,
-        *,
-        contact_id: int,
-        telegram_id: int,
-        previous_event_id: int,
-        new_scheduled_date: date,
-        stage: Literal["doctor_1st", "doctor_2nd"],
-        full_ru: str = "",
-        full_uz: str = "",
-        important: bool | None = None,  # fix-6 T5: True/False = the brain's
-        # materiality call; None = brain silent -> the reader
-        # (reason_flags.py::reason_is_important) falls back to bool(full_ru).
-    ) -> int: ...
-
-
 @runtime_checkable
 class TreatmentCompleter(Protocol):
     async def complete_treatment(
@@ -209,15 +188,6 @@ class AnalysisVerdictRecorder(Protocol):
     three coupled buttons ([✅ Всё ок], [🤒 Лечение], [🔴 Не подходит]);
     handlers for those three buttons share one DI resolver.
     """
-
-    async def record_verdict_ok(
-        self,
-        *,
-        contact_id: int,
-        telegram_id: int,
-        previous_event_id: int,
-        verdict_date: date | None = None,
-    ) -> int: ...
 
     async def record_verdict_treatment(
         self,
@@ -247,18 +217,6 @@ class AnalysisVerdictRecorder(Protocol):
     ) -> int:
         """ф6: record a conveyor cure-first treatment (one ACTION_SCHEDULED)."""
         ...
-
-    async def record_verdict_rejected(
-        self,
-        *,
-        contact_id: int,
-        telegram_id: int,
-        previous_event_id: int,
-        original_lang: Literal["ru", "uz"],
-        normalized_by_llm: bool,
-        full_ru: str = "",
-        full_uz: str = "",
-    ) -> tuple[int, int]: ...
 
 
 @runtime_checkable
@@ -292,26 +250,6 @@ class TreatmentCanceller(Protocol):
     ) -> int: ...
 
 
-# ---- Phase S15a Track B donor-verdict Protocol ----
-
-
-@runtime_checkable
-class DonorVerdictRecorder(Protocol):
-    async def record_donor_verdict(  # noqa: PLR0913
-        self,
-        *,
-        contact_id: int,
-        telegram_id: int,
-        previous_event_id: int,
-        verdict: Literal["ok", "rejected"],
-        donor_expected_at: date,
-        original_lang: str = "",
-        normalized_by_llm: bool = False,
-        full_ru: str = "",
-        full_uz: str = "",
-    ) -> int: ...
-
-
 # ---- Phase S15b program-choice Protocol ----
 
 
@@ -327,63 +265,6 @@ class ProgramTypeSetter(Protocol):
         telegram_id: int,
         program_type: str,
     ) -> bool: ...
-
-    async def apply_donor_ok_program(
-        self, *, contact_id: int, telegram_id: int
-    ) -> None:
-        """B5: a 🥼🥼 approval keeps a pure 'donor', else writes
-        'surrogate_donor'."""
-        ...
-
-
-# ---- Doctor scheduling + global-stop Protocols ----
-
-
-@runtime_checkable
-class Doctor1stScheduler(Protocol):
-    """Schedule a first doctor appointment — returns the event ID."""
-
-    async def save_doctor_1st_appointment(
-        self,
-        *,
-        contact_id: int,
-        telegram_id: int,
-        scheduled_date: date,
-    ) -> int: ...
-
-
-@runtime_checkable
-class Doctor2ndScheduler(Protocol):
-    """Schedule a second doctor visit — returns the event ID."""
-
-    async def save_doctor_2nd_appointment(
-        self,
-        *,
-        contact_id: int,
-        telegram_id: int,
-        scheduled_date: date,
-    ) -> int: ...
-
-
-@runtime_checkable
-class GlobalStopExecutor(Protocol):
-    """Atomic doctor-rejection stop — writes ANALYSIS_RESULT + CONTACT_REJECTED
-    + force-close events for all active tracks.
-
-    Returns list of all written event IDs.
-    """
-
-    async def global_stop_on_doctor_rejection(
-        self,
-        *,
-        contact_id: int,
-        telegram_id: int,
-        rejection_date: date,
-        full_ru: str,
-        full_uz: str,
-        doctor_event_id: int,
-        card: PotentialCardData,
-    ) -> list[int]: ...
 
 
 # ---- Phase S6 Phase 2 Track C service Protocols (one per use-case, ISP) ----

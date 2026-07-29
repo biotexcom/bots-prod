@@ -10,9 +10,6 @@ from apps.potential.features.potential_pipeline.render.sub_track_b_menu import (
     _doctor_2nd_btn_style,
     _treatment_btn_style,
 )
-from apps.potential.features.potential_pipeline.templates.analysis_templates import (
-    ProgramChoiceTemplates,
-)
 from apps.potential.features.potential_pipeline.templates.track_b_menu import (
     TrackBMenuTemplates,
 )
@@ -104,9 +101,5 @@ def test_doctor_2nd_blue_when_no_block() -> None:
     assert _doctor_2nd_btn_style(TrackBStageKind.EMPTY, None) == "primary"
 
 
-def test_popup_donor_rejected_2nd_bilingual() -> None:
-    _lang_var.set("ru")
-    assert "Врач отказал" in ProgramChoiceTemplates.popup_donor_rejected_2nd()
-    _lang_var.set("uz")
-    assert "Shifokor" in ProgramChoiceTemplates.popup_donor_rejected_2nd()
-    _lang_var.set("ru")
+# The popup-by-cause gate died with the doctor screens (fix-2 change 15 +
+# owner's delete word 2026-07-29) — only the danger PAINT above survives.

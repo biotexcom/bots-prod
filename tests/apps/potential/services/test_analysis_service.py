@@ -46,42 +46,6 @@ def service(
     )
 
 
-async def test_record_verdict_ok(
-    service: AnalysisService,
-    writer: AsyncMock,
-) -> None:
-    eid = await service.record_verdict_ok(
-        contact_id=1,
-        telegram_id=100,
-        previous_event_id=8,
-    )
-    assert eid == 42
-    writer.append.assert_awaited_once_with(
-        contact_id=1,
-        event_type=EventType.ANALYSIS_RESULT,
-        payload={
-            "previous_event_id": 8,
-            "verdict": "ok",
-        },
-        created_by=100,
-    )
-
-
-async def test_record_verdict_ok_with_date(
-    service: AnalysisService,
-    writer: AsyncMock,
-) -> None:
-    await service.record_verdict_ok(
-        contact_id=1,
-        telegram_id=100,
-        previous_event_id=8,
-        verdict_date=date(2026, 5, 10),
-    )
-    payload = writer.append.await_args.kwargs["payload"]
-    assert payload["verdict_date"] == "2026-05-10"
-    assert payload["verdict"] == "ok"
-
-
 async def test_record_verdict_treatment_writes_two_events_in_order(
     service: AnalysisService,
     bulk: AsyncMock,
@@ -121,52 +85,6 @@ async def test_record_verdict_treatment_writes_two_events_in_order(
                     "full_ru": "гонорея",
                     "full_uz": "gonoreya",
                     "end_date": "2026-05-02",
-                    "original_lang": "ru",
-                    "normalized_by_llm": True,
-                },
-                "created_by": 100,
-            },
-        ],
-    )
-
-
-async def test_record_verdict_rejected_writes_two_events_in_order(
-    service: AnalysisService,
-    bulk: AsyncMock,
-) -> None:
-    """PM-S5-2: ANALYSIS_RESULT MUST come BEFORE CONTACT_REJECTED."""
-    ids = await service.record_verdict_rejected(
-        contact_id=1,
-        telegram_id=100,
-        previous_event_id=8,
-        original_lang="ru",
-        normalized_by_llm=True,
-        full_ru="бесплодие 2 степени",
-        full_uz="bepushtlik 2-darajasi",
-    )
-    assert ids == (42, 43)
-    bulk.append_many.assert_awaited_once_with(
-        [
-            {
-                "contact_id": 1,
-                "event_type": EventType.ANALYSIS_RESULT.value,
-                "payload": {
-                    "previous_event_id": 8,
-                    "verdict": "rejected",
-                    "full_ru": "бесплодие 2 степени",
-                    "full_uz": "bepushtlik 2-darajasi",
-                    "original_lang": "ru",
-                    "normalized_by_llm": True,
-                },
-                "created_by": 100,
-            },
-            {
-                "contact_id": 1,
-                "event_type": EventType.CONTACT_REJECTED.value,
-                "payload": {
-                    "reason_code": ReasonCode.DOCTOR_REJECT.value,
-                    "full_ru": "бесплодие 2 степени",
-                    "full_uz": "bepushtlik 2-darajasi",
                     "original_lang": "ru",
                     "normalized_by_llm": True,
                 },
@@ -285,38 +203,6 @@ async def test_set_program_type_rejects_invalid_value(
             program_type="invalid",
         )
     program_type_writer.set_program_type.assert_not_awaited()
-
-
-@pytest.mark.parametrize("stage", ["doctor_1st", "doctor_2nd"])
-async def test_reschedule_doctor_writes_action_extended(
-    service: AnalysisService,
-    writer: AsyncMock,
-    stage: str,
-) -> None:
-    eid = await service.reschedule_doctor(
-        contact_id=7,
-        telegram_id=9,
-        previous_event_id=5,
-        new_scheduled_date=date(2026, 6, 20),
-        stage=stage,  # type: ignore[arg-type]
-        full_ru="Заболела",
-        full_uz="Kasal bo'ldi",
-    )
-    assert eid == 42
-    # Payload carries NO stage — folds chain by previous_event_id alone.
-    writer.append.assert_awaited_once_with(
-        contact_id=7,
-        event_type=EventType.ACTION_EXTENDED,
-        payload={
-            "previous_event_id": 5,
-            "new_scheduled_date": "2026-06-20",
-            "full_ru": "Заболела",
-            "full_uz": "Kasal bo'ldi",
-            # F2-33: the payload gained the display flag.
-            "important": True,
-        },
-        created_by=9,
-    )
 
 
 async def test_record_conveyor_treatment_writes_single_stamped_event(

@@ -114,3 +114,62 @@ async def seed_analyses_reschedule(
         },
         created_by=telegram_id,
     )
+
+
+async def seed_analysis_verdict_ok(
+    repo: CandidateEventsRepository,
+    *,
+    contact_id: int,
+    telegram_id: int,
+    previous_event_id: int,
+) -> int:
+    """A LEGACY `ANALYSIS_RESULT(verdict=ok)` row, byte-shaped like the manual
+    verdict button used to write it. The writer died with its screen (fix-2
+    change 15 + the owner's delete word 2026-07-29); prod girls still carry
+    these rows, so the folds' backwards-read stays pinned by seeding directly."""
+    return await repo.append(
+        contact_id=contact_id,
+        event_type=EventType.ANALYSIS_RESULT,
+        payload={"previous_event_id": previous_event_id, "verdict": "ok"},
+        created_by=telegram_id,
+    )
+
+
+async def seed_analysis_verdict_rejected_pair(
+    repo: CandidateEventsRepository,
+    *,
+    contact_id: int,
+    telegram_id: int,
+    previous_event_id: int,
+    full_ru: str = "",
+    full_uz: str = "",
+) -> tuple[int, int]:
+    """The LEGACY rejection pair — `ANALYSIS_RESULT(rejected)` then
+    `CONTACT_REJECTED(doctor_reject)`, in that load-bearing order (PM-S5-2).
+    Same provenance note as `seed_analysis_verdict_ok`."""
+    result_id = await repo.append(
+        contact_id=contact_id,
+        event_type=EventType.ANALYSIS_RESULT,
+        payload={
+            "previous_event_id": previous_event_id,
+            "verdict": "rejected",
+            "full_ru": full_ru,
+            "full_uz": full_uz,
+            "original_lang": "ru",
+            "normalized_by_llm": True,
+        },
+        created_by=telegram_id,
+    )
+    rejection_id = await repo.append(
+        contact_id=contact_id,
+        event_type=EventType.CONTACT_REJECTED,
+        payload={
+            "reason_code": "doctor_reject",
+            "full_ru": full_ru,
+            "full_uz": full_uz,
+            "original_lang": "ru",
+            "normalized_by_llm": True,
+        },
+        created_by=telegram_id,
+    )
+    return result_id, rejection_id

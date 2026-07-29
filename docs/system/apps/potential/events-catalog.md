@@ -52,17 +52,17 @@ follow-up).
 | `analysis_submitted` | `previous_event_id`, `submitted_at`, `result_date?` | analyses CLOSED_SUCCESS |
 | `action_cancelled` (`no_show`) | `previous_event_id`, `cancel_date`, `full_*` | analyses CLOSED_NEGATIVE |
 | `action_scheduled` (kind=`doctor_1st`) | `scheduled_date` | doctor 1st ACTIVE |
-| `analysis_result` (`verdict=ok`) | `previous_event_id`, `verdict_date?` | doctor 1st CLOSED_SUCCESS |
+| `analysis_result` (`verdict=ok`) | `previous_event_id`, `verdict_date?` | doctor 1st CLOSED_SUCCESS. LEGACY rows only since 2026-07-29 (writer deleted; the conveyor writes `doctor_verdict`); fold pinned by `analyses_seed.py::seed_analysis_verdict_ok` |
 | `analysis_result` (`verdict=treatment_needed`) | `previous_event_id`, `full_*` | doctor 1st success **+** opens treatment (paired with the next row, atomic) |
 | `action_scheduled` (kind=`treatment`) | `end_date`, `full_*` | treatment ACTIVE (written with the `treatment_needed` result) |
-| `analysis_result` (`verdict=rejected`) | `previous_event_id`, `full_*` | doctor 1st CLOSED_NEGATIVE (+ `contact_rejected`, global stop) |
+| `analysis_result` (`verdict=rejected`) | `previous_event_id`, `full_*` | doctor 1st CLOSED_NEGATIVE. LEGACY rows only — the manual writer (+ its `contact_rejected` global-stop pair) was deleted 2026-07-29; the conveyor writes `doctor_verdict` instead. Fold pinned by `analyses_seed.py::seed_analysis_verdict_rejected_pair` |
 | `action_extended` (treatment chain) | `previous_event_id`, `new_end_date`, `full_*`, `important` | prolong / reschedule treatment |
 | `action_cancelled` (`treatment_completed`) | `completion_date` | treatment CLOSED_SUCCESS |
 | `action_cancelled` (`not_treated`) | `previous_event_id`, `full_*` | treatment CLOSED_NEGATIVE |
 | `action_scheduled` (kind=`doctor_2nd`) | `scheduled_date` | donor verdict ACTIVE (surrogate_donor) |
 | `action_extended` (doctor chain) | `previous_event_id`, `new_scheduled_date`, `full_*`, `important` | reschedule doctor 1st / 2nd (chain head moves; fold keys on `previous_event_id` — no stage in payload) |
-| `analysis_donor_result` (`verdict=ok`) | `previous_event_id`, `donor_expected_at` | donor CLOSED_SUCCESS |
-| `analysis_donor_result` (`verdict=rejected`) | `previous_event_id`, `donor_expected_at`, `full_*`/`donor_full_*` | donor CLOSED_NEGATIVE (does NOT global-stop) |
+| `analysis_donor_result` (`verdict=ok`) | `previous_event_id`, `donor_expected_at` | donor CLOSED_SUCCESS. LEGACY rows only since 2026-07-29 (`record_donor_verdict` deleted; the conveyor writes `doctor_verdict` on the donor duty) |
+| `analysis_donor_result` (`verdict=rejected`) | `previous_event_id`, `donor_expected_at`, `full_*`/`donor_full_*` | donor CLOSED_NEGATIVE (does NOT global-stop). LEGACY rows only — same writer deletion |
 | `sent_to_doctor` (ф4 conveyor) | `send_id`, `case_id`, `doctor_id`, `round_no`, `round_kind='primary'`, `duty` (`surrogate_verdict`\|`donor_verdict`), `slots[{slot_id,label_ru}]` | doctor 1st/2nd ACTIVE + `awaiting_conclusion` (blue 🥼 «ждём заключение»). Writer: `DoctorDispatchService`. Readers: folds (`compute_doctor_1st/2nd`), advisor HISTORY, detailed rows, funnel DOCTOR_1/2 |
 
 ## Track C — Другое
