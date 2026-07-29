@@ -19,6 +19,10 @@ import structlog
 
 from apps.potential.models.enums import EventType
 from apps.potential.services.doctor_dispatch import fire_dispatch
+from apps.potential.services.track_state.conversation_state import (
+    DEFAULT_FILE_KIND,
+    ConversationPerformer,
+)
 
 if TYPE_CHECKING:
     from apps.potential.services.doctor_dispatch import DoctorDispatchService
@@ -239,6 +243,9 @@ class EventCandidateLabSink:
             "text_uz": text_uz,
             "text_ru": text_ru,
             "file_ids": file_ids,
+            # fix-2 C14/C22: the lab lane, stamped at the write.
+            "performer": ConversationPerformer.LAB.value,
+            "file_kinds": [DEFAULT_FILE_KIND] * len(file_ids),
         }
         if reply_to_message_id is not None:
             reply_event_id = await self._resolve_reply_event_id(

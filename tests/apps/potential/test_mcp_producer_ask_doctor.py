@@ -13,7 +13,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
+from dishka import AnyOf, AsyncContainer, Provider, Scope, make_async_container, provide
 
 from apps.potential.mcp_producer_messages import ProducerMsg
 from apps.potential.models.candidate_event import CandidateEvent
@@ -22,7 +22,7 @@ from apps.potential.repositories.passport_repo import (
     PassportRecord,
     PassportRepository,
 )
-from apps.potential.repositories.protocols import EventWriter
+from apps.potential.repositories.protocols import EventReader, EventWriter
 from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from apps.potential.services.protocols import CardFetcher
 from libs.doctor_link import DoctorCaseNotFoundError, DoctorDispatcher, QuestionAsk
@@ -59,7 +59,8 @@ class _Deps(Provider):
         return self._m.passports
 
     @provide(scope=Scope.REQUEST)
-    def events(self) -> EventWriter:
+    def events(self) -> AnyOf[EventWriter, EventReader]:
+        # fix-2 C20: the reply-is-read pass reads her events back.
         return self._m.events
 
     @provide(scope=Scope.REQUEST)

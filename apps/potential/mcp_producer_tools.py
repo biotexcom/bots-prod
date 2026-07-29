@@ -44,8 +44,11 @@ from apps.potential.services.passport_service import PassportApplyService
 from apps.potential.services.program_age_block import compute_program_age_block
 from apps.potential.services.protocols import CardFetcher, ProgramTypeSetter
 from apps.potential.services.track_state.age_pin import compute_age_pin
+from apps.potential.services.track_state.conversation_state import (
+    DEFAULT_FILE_KIND,
+    ConversationPerformer,
+)
 from apps.potential.services.track_state.effective_program import is_donor_rejected
-from apps.potential.services.track_state.fold import compute_unseen_lab_msgs
 from apps.potential.services.track_state.pending_verdict import (
     pending_doctor_verdict,
 )
@@ -238,14 +241,6 @@ _DELIVER_SCHEMA: dict[str, Any] = {
     "required": ["text_uz"],
 }
 
-_SEEN_SCHEMA: dict[str, Any] = {
-    "type": "object",
-    "properties": {
-        "section": {"type": "string", "description": "defaults to analyses"},
-    },
-    "required": [],
-}
-
 _SEARCH_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
@@ -287,8 +282,9 @@ def _error(text: str) -> ToolResult:
 def _not_confirmed(ctx: ToolContext, tool: str) -> ToolResult | None:
     """№16a seatbelt: write-INTENT tools run ONLY on the ✅ turn (the adapter
     sets `confirmed=True` there and nowhere else). Applied FIRST in every
-    write-intent tool. Exception: `mark_messages_seen` is a read
-    acknowledgement (not a write intent) and is deliberately NOT confirm-gated."""
+    write-intent tool. (fix-2: the old read-acknowledgement exception died
+    with `mark_messages_seen` — reading belongs to the manager's read button
+    on the thread, never to the brain.)"""
     if not ctx.confirmed:
         logger.info(
             f"producer_tool_{tool}_refused",
@@ -1203,6 +1199,71 @@ def _attached_files(ctx: ToolContext) -> list[tuple[str, str]]:
     return [(ctx.file_id, "photo" if ctx.file_kind == "photo" else "document")]
 
 
+# -- fix-2 C14/C22: the conversation stamps -----------------------------------
+# Every conversation-message write names its performer and its file kinds, so
+# the fold (`services/track_state/conversation_state.py`) reads a fact instead
+# of inferring one. Both keys are ADDITIVE — old readers ignore them
+# (database.md §20), and legacy rows keep the fold's inference chain.
+
+
+async def _mark_conversation_read(
+    events: EventWriter,
+    reader: EventReader,
+    *,
+    contact_id: int,
+    performer: str,
+    telegram_id: int,
+) -> None:
+    """fix-2 C20: answering IS reading. The manager's own reply closes this
+    performer's round, so her badge drops the moment she writes back — she
+    never has to press [Прочитано] on a thread she just answered.
+
+    Replaces the old per-item `PARTNER_MESSAGES_SEEN` bookkeeping: one thread
+    is read all at once (ledger 8), so the watermark is the round's newest
+    incoming id.
+    """
+    from apps.potential.services.track_state.conversation_state import (
+        ConversationPerformer,
+        compute_conversation_state,
+    )
+
+    conversation = compute_conversation_state(
+        await reader.get_for_contact(contact_id)
+    ).for_performer(ConversationPerformer(performer))
+    up_to = max((i.event_id for i in conversation.items if i.incoming), default=0)
+    if up_to == 0:
+        return  # nothing incoming to read
+    await events.append(
+        contact_id=contact_id,
+        event_type=EventType.CONVERSATION_READ,
+        payload={"performer": performer, "up_to_event_id": up_to},
+        created_by=telegram_id,
+    )
+
+
+def _performer_of_duty(duty: str) -> str:
+    """The doctor thread a duty belongs to."""
+    if duty == "donor_verdict":
+        return ConversationPerformer.DOCTOR_2ND.value
+    return ConversationPerformer.DOCTOR_1ST.value
+
+
+def _performer_of_program(program: str) -> str:
+    """The doctor thread a question's program belongs to — the donor family is
+    the SECOND doctor's, everything else the first's (the same split
+    `question_state._performer_of` has always used)."""
+    if program in _DONOR_PROGRAMS and program not in _SURROGATE_PROGRAMS:
+        return ConversationPerformer.DOCTOR_2ND.value
+    return ConversationPerformer.DOCTOR_1ST.value
+
+
+def _file_kinds_of(ctx: ToolContext) -> list[str]:
+    """The kind of each file this write carries, same index as `file_ids`."""
+    if ctx.file_id is None:
+        return []
+    return [ctx.file_kind or DEFAULT_FILE_KIND]
+
+
 async def _run_deliver_to_doctor(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     """f7 §4.11: post the manager's message into the girl's DOCTOR topic —
     confirm-gated like deliver_to_topic; the girl + the captured file + the
@@ -1262,12 +1323,24 @@ async def _run_deliver_to_doctor(args: dict[str, Any], ctx: ToolContext) -> Tool
                 "text_ru": text_ru,
                 "sender_name": name,
                 "file_ids": [ctx.file_id] if ctx.file_id else [],
+                "file_kinds": _file_kinds_of(ctx),
+                # fix-2 C14: the writer KNOWS the duty — stamp it so the
+                # conversation fold never has to infer this row's thread.
+                "performer": _performer_of_duty(duty),
                 "topic_message_id": posted,
                 "group_key": posted,
                 "answers_topic_message_id": None,
                 "dialog_id": ctx.signals.dialog_id,
             },
             created_by=ctx.telegram_id,
+        )
+        # C20: her reply IS the read — the round closes without a button press.
+        await _mark_conversation_read(
+            events,
+            await req.get(EventReader),
+            contact_id=contact_id,
+            performer=_performer_of_duty(duty),
+            telegram_id=ctx.telegram_id,
         )
         if ctx.reply_to_message_id is not None:
             # f7 §4.9-4: answered counts as seen — close the inbox item this
@@ -1467,6 +1540,9 @@ async def _run_ask_doctor(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
                 "text_uz": text_uz,
                 "sender_name": name,
                 "file_ids": [ctx.file_id] if ctx.file_id else [],
+                "file_kinds": _file_kinds_of(ctx),
+                # fix-2 C14: stamped from the same program the question carries.
+                "performer": _performer_of_program(program),
                 "topic_message_id": posted,
                 "group_key": posted,
                 "answers_topic_message_id": None,
@@ -1474,6 +1550,14 @@ async def _run_ask_doctor(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
                 "question": {"kind": kind, "program": program, "repeat": repeat},
             },
             created_by=ctx.telegram_id,
+        )
+        # C20: her reply IS the read.
+        await _mark_conversation_read(
+            events,
+            await req.get(EventReader),
+            contact_id=contact_id,
+            performer=_performer_of_program(program),
+            telegram_id=ctx.telegram_id,
         )
     logger.info(
         "producer_tool_ask_doctor_completed",
@@ -1797,6 +1881,9 @@ async def _run_ask_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
                     "section": "analyses",
                     "send_id": send_id,
                     "lab_id": lab_id,
+                    # fix-2 C14/C22: the lab lane needs no inference.
+                    "performer": ConversationPerformer.LAB.value,
+                    "file_kinds": _file_kinds_of(ctx),
                     "text_ru": text_ru,
                     "text_uz": text_uz,
                     "sender_name": name,
@@ -1878,6 +1965,9 @@ async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolR
                     "section": "analyses",
                     "send_id": send_id,
                     "lab_id": lab_id,
+                    # fix-2 C14/C22: the lab lane needs no inference.
+                    "performer": ConversationPerformer.LAB.value,
+                    "file_kinds": _file_kinds_of(ctx),
                     "text_uz": text_uz,
                     "text_ru": str(args.get("text_ru", "") or ""),
                     "file_ids": file_ids,
@@ -1899,45 +1989,6 @@ async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolR
         general=general,
     )
     return _text(ProducerMsg.delivered(topic_message_id))
-
-
-async def _run_mark_messages_seen(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
-    # NOT confirm-gated (§D-4.6): a read acknowledgement, not a write intent.
-    if (refusal := _no_contact(ctx, "mark_seen")) is not None:
-        return refusal
-    assert ctx.contact_id is not None  # narrowed by _no_contact
-    contact_id = ctx.contact_id
-    section = str(args.get("section", "analyses") or "analyses")
-    async with ctx.container() as req:
-        reader = await req.get(EventReader)
-        events = await reader.get_for_contact(contact_id)
-        if compute_unseen_lab_msgs(events, section=section) == 0:
-            return _text(ProducerMsg.NO_UNREAD)
-        up_to = max(
-            ev.id
-            for ev in events
-            if ev.event_type == EventType.LAB_MESSAGE
-            and ev.payload.get("direction") == "lab"
-            and ev.payload.get("section") == section
-        )
-        writer = await req.get(EventWriter)
-        await writer.append(
-            contact_id=contact_id,
-            event_type=EventType.PARTNER_MESSAGES_SEEN,
-            payload={
-                "dialog_id": ctx.signals.dialog_id,  # ф2 two-way link
-                "section": section,
-                "up_to_event_id": up_to,
-            },
-            created_by=ctx.telegram_id,
-        )
-    logger.info(
-        "producer_tool_mark_seen_completed",
-        manager_id=ctx.telegram_id,
-        contact_id=contact_id,
-        up_to_event_id=up_to,
-    )
-    return _text(ProducerMsg.marked_seen(up_to))
 
 
 async def _run_search_identity(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
@@ -2005,8 +2056,7 @@ async def _run_record_identity_answer(
         args=args,
     )
     # fix-3 §4.3: NOT confirm-gated — the manager's answer in the dialog IS
-    # the fact; the confirm gate is exactly what lost it live (Z1.4). Cf.
-    # mark_messages_seen.
+    # the fact; the confirm gate is exactly what lost it live (Z1.4).
     if (refusal := _no_contact(ctx, "record_identity_answer")) is not None:
         return refusal
     assert ctx.contact_id is not None  # narrowed by _no_contact
@@ -2203,18 +2253,6 @@ def register() -> None:
             input_schema=_DELIVER_SCHEMA,
             roles=frozenset(),
             run=_run_deliver_to_topic,
-            surfaces=manager_surface,
-        ),
-        AssistantTool(
-            name="mark_messages_seen",
-            description=(
-                "Call after you surfaced the girl's unread lab messages to "
-                "the manager — clears her 💬 badge. Read acknowledgement, "
-                "no confirm needed."
-            ),
-            input_schema=_SEEN_SCHEMA,
-            roles=frozenset(),
-            run=_run_mark_messages_seen,
             surfaces=manager_surface,
         ),
         AssistantTool(

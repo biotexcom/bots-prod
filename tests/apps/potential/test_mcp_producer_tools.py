@@ -1282,32 +1282,14 @@ async def test_deliver_requires_confirmed(
     assert "not confirmed" in out["content"][0]["text"]
 
 
-async def test_mark_seen_writes_max_unseen(
-    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+def test_the_brain_can_no_longer_mark_anything_read(
+    tools: dict[str, Any],
 ) -> None:
-    mocks.event_reader.get_for_contact.return_value = [
-        _lab_msg_event(4, direction="lab"),
-        _lab_msg_event(7, direction="lab"),
-        _lab_msg_event(9, direction="manager"),
-    ]
-    out = await tools["mark_messages_seen"].run({}, _ctx(container, confirmed=False))
-    assert "is_error" not in out, out
-    kwargs = mocks.events.append.await_args.kwargs
-    assert kwargs["event_type"] == EventType.PARTNER_MESSAGES_SEEN
-    assert kwargs["payload"] == {
-        "dialog_id": None,  # ф2 two-way link
-        "section": "analyses",
-        "up_to_event_id": 7,
-    }
-
-
-async def test_mark_seen_noop_when_clean(
-    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
-) -> None:
-    mocks.event_reader.get_for_contact.return_value = []
-    out = await tools["mark_messages_seen"].run({}, _ctx(container))
-    assert "no unread" in out["content"][0]["text"]
-    mocks.events.append.assert_not_awaited()
+    """fix-2 (design §4.10, grill §5.6): `mark_messages_seen` is RETIRED.
+    Leaving it alive lets the brain wipe the manager's badges silently — and
+    reading now belongs to her read button on the thread, which is the only
+    thing that appends CONVERSATION_READ."""
+    assert "mark_messages_seen" not in tools
 
 
 # ---- 1d Task 13: photo whitelist + record_identity_pending --------------------
@@ -1452,7 +1434,6 @@ _CONTACT_SCOPED_TOOLS = (
     "set_switch_program",
     "reschedule_send",
     "close_send",
-    "mark_messages_seen",
     "search_identity",
     "record_identity_answer",
 )

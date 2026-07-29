@@ -206,13 +206,6 @@ class ProducerMsg:
         """The ask_doctor `kind` is outside the closed set — name the options."""
         return f"error: unknown kind «{kind}» — use one of {', '.join(allowed)}"
 
-    # -- mark_messages_seen ---------------------------------------------------
-    NO_UNREAD = "no unread messages"
-
-    @staticmethod
-    def marked_seen(up_to: object) -> str:
-        return f"marked seen up to event {up_to}"
-
     # -- search_identity ------------------------------------------------------
     SEARCH_BAD_ARGS = "error: bad arguments — passport_no required"
     NO_MATCHES = "no matches"

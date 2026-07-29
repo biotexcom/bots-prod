@@ -181,7 +181,6 @@ def test_producer_rules_carry_1d_contracts() -> None:
         "deliver_to_doctor",  # f7 §4.11 — the doctor routing rule
         "`text_ru`",
         "`doctor`",
-        "mark_messages_seen",
         "record_identity_answer",
         "[[FACTS:",
         "[[PHOTO:",

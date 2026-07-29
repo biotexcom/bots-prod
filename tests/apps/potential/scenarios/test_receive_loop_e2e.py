@@ -4,7 +4,7 @@ criteria).
 Three closed loops over the REAL fold + renders + PG, driven through the
 production dispatcher (e2e_bot): came → 🔵, collected → 🟢 + deviations,
 no-show → 🔴 then a brain-tool close resolves it to standard ❌, and the
-💬 unseen badge lights on `lab_message` and clears via `mark_messages_seen`.
+💬 unseen badge lights on `lab_message` and clears via `CONVERSATION_READ`.
 The lab side is represented by the REAL `EventCandidateLabSink` adapter (the
 seam Task 6 built) — no fake events, the exact production payload shapes.
 The tools are invoked directly (unit-style bridge): the mocked manager never
@@ -29,6 +29,7 @@ from apps.potential.models.enums import EventType
 from apps.potential.repositories.candidate_events_repo import (
     CandidateEventsRepository,
 )
+from apps.potential.repositories.protocols import EventReader, EventWriter
 from db.migrate import run_migrations
 from libs.llm.mcp.registry import ToolContext, all_tools, clear_registry
 from libs.models.enums import Surface
@@ -238,11 +239,25 @@ async def test_lab_message_badge_lights_and_clears(  # type: ignore[no-untyped-d
     list_text = e2e_bot.get_bot_messages()[-1].text or ""
     assert "💬" in list_text, list_text
 
+    # fix-2: the badge clears through the manager's own CONVERSATION_READ —
+    # the brain's `mark_messages_seen` is retired (design §4.10, grill §5.6).
     container = e2e_bot.dispatcher["dishka_container"]
-    out = await _tool("mark_messages_seen").run(
-        {}, _ctx(container, contact_id=contact_id)
-    )
-    assert "seen" in out["content"][0]["text"], out
+    async with container() as req:
+        writer = await req.get(EventWriter)
+        reader = await req.get(EventReader)
+        rows = await reader.get_for_contact(contact_id)
+        up_to = max(
+            ev.id
+            for ev in rows
+            if ev.event_type is EventType.LAB_MESSAGE
+            and ev.payload.get("direction") == "lab"
+        )
+        await writer.append(
+            contact_id=contact_id,
+            event_type=EventType.CONVERSATION_READ,
+            payload={"performer": "lab", "up_to_event_id": up_to},
+            created_by=0,
+        )
 
     list_text = await _back_and_reopen_list(e2e_bot, contact_id)
     assert "💬" not in list_text, list_text

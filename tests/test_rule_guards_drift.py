@@ -151,7 +151,6 @@ _UNPAIRED_EVENT_ALLOWLIST: frozenset[str] = frozenset(
         "period_waiting_completed",
         "pipeline_entry_started",
         "pipeline_flow_started",
-        "producer_tool_mark_seen_completed",
         "topic_batch_started",
         "trainee_started",
         "treatment_completed",

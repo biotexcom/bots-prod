@@ -22,6 +22,9 @@ from apps.potential.services.doctor_dispatch import (
     DoctorDispatchService,
     fire_forward,
 )
+from apps.potential.services.track_state.conversation_state import (
+    DEFAULT_FILE_KIND,
+)
 from libs.doctor_link import (
     DoctorVerdictRecord,
     PreEntryRuling,
@@ -320,6 +323,7 @@ class EventCandidateDoctorSink:
         answers_event_id: int | None,
         dialog_id: int | None,
         created_by: int,
+        performer: str | None = None,
     ) -> int:
         """f7 §4.10/§4.12: one delivered relay = one event. The m-anchor
         (`answers_event_id`) resolves to the answered question's
@@ -352,7 +356,13 @@ class EventCandidateDoctorSink:
             "group_key": group_key,
             "answers_topic_message_id": answers_topic_message_id,
             "dialog_id": dialog_id,
+            # fix-2 C14/C22: `performer` is ADDITIVE and optional — a caller
+            # that knows the duty stamps it, and the conversation fold's
+            # inference chain covers the ones that do not (legacy rows too).
+            "file_kinds": [DEFAULT_FILE_KIND] * len(file_ids),
         }
+        if performer is not None:
+            payload["performer"] = performer
         # f8a §4.6 belt-and-braces: one relay = one event even if a retry slips
         # past the executor's marker (a killed press between the insert and the
         # marker write). The (event_type, group_key) pair is the natural key.

@@ -210,7 +210,8 @@ async def enter_producer_dialog(  # noqa: PLR0913 — f7: +the inbox reply seed
         body = seed_question + "\n\n" + body
     if card.unseen_lab_msgs > 0:
         # 1d §D-4.8: the unread hint above the invitation — the reading itself
-        # goes THROUGH the brain (mark_messages_seen clears the badge).
+        # fix-2: reading belongs to the manager's read button on the thread
+        # — the brain never clears a badge (the retired mark_messages_seen).
         body = f"{ProducerDialogTemplates.unread_hint()}\n{body}"
     await edit_message(
         bot,
