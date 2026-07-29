@@ -118,8 +118,8 @@ class _E2EInfra(Provider):
 def _container(pool: asyncpg.Pool, settings: Settings) -> AsyncContainer:
     return make_async_container(
         LinkTokenProvider(),  # change 17: the sinks post the thread
-            ThreadNotifyProvider(),
-            PotentialSessionProvider(),
+        ThreadNotifyProvider(),
+        PotentialSessionProvider(),
         _E2EInfra(pool, settings),
         ClaudePoolProvider(),
         DialogCaptureProvider(),

@@ -1302,7 +1302,7 @@ async def test_a_leading_question_icon_never_reaches_the_screen(
             log_extra={"flow_run_id": "t"},
         )
         await drain_pending_streams()
-    sent = engine_deps.bot.send_message.await_args
+    sent = _as_mock(engine_deps.bot).send_message.await_args
     assert sent is not None
     body = sent.kwargs.get("text") or sent.args[1]
     assert "❓" not in body

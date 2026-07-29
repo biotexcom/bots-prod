@@ -12,17 +12,16 @@ code. Cross-links: `system/events-catalog.md` (event payloads), `system/main-car
 | `🧪🥼🤒` main-card dispatch (anketa gate + program branch) | `handlers/card.py` → `handlers/track_b/submenu_handler.py` (the live path is the S32 submenu only) |
 | Submenu 4-stage dispatch + `◀ Назад` | `handlers/track_b/submenu_handler.py::create_analyses_menu_router` |
 | 🧪 entry — buttonless producer dialog (1c; program screen + entry calendar are GONE) | `handlers/track_b/producer_dialog.py` (`enter_producer_dialog`) — full spec: `producer-dialog.md` |
-| 🧪 ACTIVE-stage submit / reschedule / cancel (manual until 1d) | `handlers/track_b/analyses_submit.py`, `analyses_reschedule_flow.py`, `analyses_cancel_flow.py` |
-| 🥼 1st entry + verdict ok / treatment / rejected | `handlers/track_b/doctor_1st_entry_picker.py`, `verdict_ok.py`, `verdict_treatment_flow.py`, `verdict_rejected_flow.py` |
-| 🥼 / 🥼🥼 reschedule (compound, ONE factory + two configs) | `handlers/track_b/doctor_reschedule_flow.py` (`create_doctor_reschedule_router(DOCTOR_1ST_RESCHEDULE_CONFIG / DOCTOR_2ND_RESCHEDULE_CONFIG)`) |
-| 🤒 done / prolong (✏️) / cancel | `handlers/track_b/treatment_done_picker.py`, `treatment_prolong_flow.py`, `treatment_cancel_flow.py` |
-| 🥼🥼 2nd entry + donor verdict ok / rejected | `handlers/track_b/doctor_2nd_entry_picker.py`, `donor_verdict_ok.py`, `donor_verdict_rejected_flow.py` |
-| Sub-card renderers | `render/sub_analyses_waiting.py`, `sub_doctor_1st.py`, `sub_treatment.py`, `sub_donor_verdict.py`, `sub_track_b_menu.py` |
+| 🧪 ACTIVE stage — the same buttonless dialog (1d: the manual submit / reschedule / cancel flows are deleted; everything runs through the brain's tools) | `handlers/track_b/producer_dialog.py` |
+| 🥼 / 🥼🥼 — conversations, not screens (fix-2 T22: every doctor screen, picker, verdict button and reschedule flow is deleted; the stage press enters the SAME dialog, ◀ is the only button) | `handlers/track_b/submenu_handler.py` → `producer_dialog.py::enter_producer_dialog` |
+| 🤒 done / prolong (✏️) / cancel + the doctor-prescribed treatment entry | `handlers/track_b/treatment_done_picker.py`, `treatment_prolong_flow.py`, `treatment_cancel_flow.py`, `verdict_treatment_flow.py` (`enter_conveyor_treatment` — kept for 🤒, its doctor-screen entry filter is gone) |
+| Sub-card renderers | `render/sub_treatment.py`, `sub_track_b_menu.py` |
+| Correspondence thread under the card (`[Ответить]` / `[Прочитано]`, word-links) | `render/thread_message.py::build_thread_view` + `handlers/track_b/thread.py` — full spec: `producer-dialog.md` |
 | List/card lines | `render/track_b_analyses_line.py`, `track_b_doctor_1st_line.py`, `track_b_doctor_2nd_line.py`, `track_b_treatment_line.py`; list winner line via `render/track_b_stage_view.py` (icons from `render/action_icon.py`) |
-| Event-write orchestration | `services/analysis_service.py::AnalysisService` (9 methods) |
+| Event-write orchestration | `services/analysis_service.py::AnalysisService` (the treatment + conveyor writers are live; the manual doctor/verdict writers lost their callers with the fix-2 screen deletions — pending the owner's delete word) |
 | Per-stage folds | `services/track_state/compute_analyses.py`, `compute_doctor_1st.py`, `compute_doctor_2nd.py`, `compute_treatment.py`, `analysis.py` (`parse_iso_date`) |
 | Models | `models/analyses_state.py`, `doctor_1st_state.py`, `doctor_2nd_state.py`, `treatment_state.py` |
-| Templates | `templates/track_b_menu.py`, `doctor_1st_templates.py`, `analysis_templates.py` (`ProgramChoiceTemplates` keeps `popup_donor_age_limit` + `popup_donor_rejected_2nd` for the 🥼🥼 gate — fix-3 §4.5E) |
+| Templates | `templates/track_b_menu.py`, `doctor_1st_templates.py`, `analysis_templates.py` |
 
 ## Four independent stages (per-stage kind = `TrackBStageKind`: EMPTY / ACTIVE / CLOSED_SUCCESS / CLOSED_NEGATIVE)
 
@@ -31,9 +30,9 @@ Each stage folds independently from the same event list (S44 per-stage independe
 | Stage | EMPTY/CLOSED → | ACTIVE → |
 |---|---|---|
 | 🧪 analyses | anketa gate → `enter_producer_dialog` (EMPTY and CLOSED_* enter the SAME buttonless brain dialog — `producer-dialog.md`) | sub-card: always the waiting render (ACTIVE always implies not-submitted) |
-| 🥼 doctor 1st | `enter_doctor_1st_picker` (calendar) | `sub_doctor_1st` |
+| 🥼 doctor 1st | `enter_producer_dialog` (fix-2 change 15 — the picker and the sub-card are deleted) | the same dialog |
 | 🤒 treatment | ф6 T12 (GRILL-9): a conveyor cure-first girl with a pending 🤒 plan step (`_first_pending_treatment_step(card.verdict_plan)`) opens `enter_conveyor_treatment` — the SAME `VerdictTreatmentSG` flow seeded with `conveyor_mode` + the code-resolved verdict id/step; stage 2 records ONE stamped `ACTION_SCHEDULED{verdict_event_id, plan_step}` (no legacy `ANALYSIS_RESULT` pair). No pending step → popup `popup_treatment_not_active` (blocked) as before. | `sub_treatment` |
-| 🥼🥼 doctor 2nd | `card.age_block.donor_blocked` → popup by cause: `donor_blocked_by=="age"` → `popup_donor_age_limit`, `=="doctor"` → `popup_donor_rejected_2nd` (the doctor declined — she cannot be a donor); else `enter_doctor_2nd_picker`. Style `_doctor_2nd_btn_style(kind, block)` → danger when `donor_blocked` (fix-3 §4.5E — now also catches the 2nd-doctor rejection, not only age). Event `doctor_2nd_donor_blocked` (+`blocked_by`). | `sub_donor_verdict` |
+| 🥼🥼 doctor 2nd | `enter_producer_dialog` (fix-2 change 15 — the picker, the popup-by-cause gate and the sub-card are deleted; the donor age/rejection gates live in the brain's tools, `mcp_producer_tools.py::_donor_rejected_blocked` / `_donor_age_blocked`) | the same dialog |
 
 Anketa gate (`get_missing_anketa_fields`, dispatcher + submenu): 8 fields — name, age, city, phone, height, weight, cesarean, children (blood NOT required). Missing → `popup_validation_required(missing)`. The program is set by the BRAIN via `set_switch_program` inside the producer dialog (1c) — the old age-branched program screen and the silent `SURROGATE` default are gone.
 
@@ -41,11 +40,11 @@ Anketa gate (`get_missing_anketa_fields`, dispatcher + submenu): 8 fields — na
 
 **Analyses** (`compute_analyses.py`): `ACTION_SCHEDULED(kind=analysis, appointment_date, is_retake)` → ACTIVE; `ACTION_EXTENDED(previous_event_id, new_appointment_date)` chained reschedule (full_ru/full_uz **overwritten**, `extension_count+1`); `ANALYSIS_SUBMITTED(submitted_at[, result_date])` → CLOSED_SUCCESS (no auto-jump to doctor); `ACTION_CANCELLED(reason_code=no_show, cancel_date)` → CLOSED_NEGATIVE. A `CONTACT_REJECTED` while ACTIVE force-closes it to CLOSED_SUCCESS.
 
-**Doctor 1st** (`compute_doctor_1st.py`): `ACTION_SCHEDULED(kind=doctor_1st, scheduled_date)` → ACTIVE; `ACTION_EXTENDED(previous_event_id ∈ chain, new_scheduled_date, full_*)` chained reschedule via the shared `EventChain` (`track_state/analysis.py`) — `scheduled_date` updated, `extension_count+1`, ACTIVE-reason `full_*` **overwritten**, and `scheduled_event_id` MOVES to the new chain head so the 5 verdict writers chain to the newest event with no code change; closes on `ANALYSIS_RESULT` whose `previous_event_id` is ANY id in the schedule chain (so a verdict carrying a pre-reschedule stale id still closes): `verdict=rejected` → CLOSED_NEGATIVE; `verdict in {ok, treatment_needed}` → CLOSED_SUCCESS; unknown verdict → WARN + ignored. Sub-card keyboard (`sub_doctor_1st.py`) = 5 buttons, rows [`VERDICT_OK` `VERDICT_TREATMENT`] / [`DOCTOR1_RESCHEDULE` `VERDICT_REJECTED`] / [`RESULT_BACK`].
+**Doctor 1st** (`compute_doctor_1st.py`): `ACTION_SCHEDULED(kind=doctor_1st, scheduled_date)` → ACTIVE; `ACTION_EXTENDED(previous_event_id ∈ chain, new_scheduled_date, full_*)` chained reschedule via the shared `EventChain` (`track_state/analysis.py`) — `scheduled_date` updated, `extension_count+1`, ACTIVE-reason `full_*` **overwritten**, and `scheduled_event_id` MOVES to the new chain head so the 5 verdict writers chain to the newest event with no code change; closes on `ANALYSIS_RESULT` whose `previous_event_id` is ANY id in the schedule chain (so a verdict carrying a pre-reschedule stale id still closes): `verdict=rejected` → CLOSED_NEGATIVE; `verdict in {ok, treatment_needed}` → CLOSED_SUCCESS; unknown verdict → WARN + ignored. (fix-2 change 15: there is no sub-card keyboard — the stage press enters the dialog.)
 
 **Treatment** (`compute_treatment.py`): opened by `ACTION_SCHEDULED(kind=treatment, end_date, full_*)`; `ACTION_EXTENDED(new_end_date)` overwrites text (`extension_count+1`); `ACTION_CANCELLED(reason_code=not_treated, cancel_date)` → CLOSED_NEGATIVE (`closed_at` reads payload `cancel_date`, fallback `created_at`); `ACTION_CANCELLED(reason_code=treatment_completed, completion_date)` → CLOSED_SUCCESS.
 
-**Doctor 2nd / donor** (`compute_doctor_2nd.py`, NOT program-gated — the dead `program_type` param was removed in smart-normalizer P4, so a pure `donor` exposes 🥼🥼 exactly like a `surrogate_donor`): `ACTION_SCHEDULED(kind=doctor_2nd)` → ACTIVE; `ACTION_EXTENDED(previous_event_id ∈ chain, new_scheduled_date, full_*)` chained reschedule via the same `EventChain` mechanics as doctor-1st (head re-chaining, `extension_count+1`, ACTIVE-reason `full_*` overwritten — the rejection reason stays in `donor_full_*`, the pairs never coexist); closes on `ANALYSIS_DONOR_RESULT` whose `previous_event_id` is ANY id in the chain: `verdict=ok` → CLOSED_SUCCESS (`donor_verdict_at` set); `verdict=rejected` → CLOSED_NEGATIVE (carries `donor_full_*`). A `CONTACT_REJECTED` while ACTIVE force-closes it to CLOSED_SUCCESS (it was the 1st doctor that rejected, not the donor verdict) and resets the chain. Sub-card keyboard (`sub_donor_verdict.py`) = canonical 2×2, rows [`DONOR_OK` `DONOR_RESCHEDULE`] / [`DONOR_BACK` `DONOR_REJECTED`]; the reject button label is `❌ Не подходит` / `❌ Mos emas` (the closed card line still renders `🔴 🥼🥼`, `track_b_doctor_2nd_line.py`).
+**Doctor 2nd / donor** (`compute_doctor_2nd.py`, NOT program-gated — the dead `program_type` param was removed in smart-normalizer P4, so a pure `donor` exposes 🥼🥼 exactly like a `surrogate_donor`): `ACTION_SCHEDULED(kind=doctor_2nd)` → ACTIVE; `ACTION_EXTENDED(previous_event_id ∈ chain, new_scheduled_date, full_*)` chained reschedule via the same `EventChain` mechanics as doctor-1st (head re-chaining, `extension_count+1`, ACTIVE-reason `full_*` overwritten — the rejection reason stays in `donor_full_*`, the pairs never coexist); closes on `ANALYSIS_DONOR_RESULT` whose `previous_event_id` is ANY id in the chain: `verdict=ok` → CLOSED_SUCCESS (`donor_verdict_at` set); `verdict=rejected` → CLOSED_NEGATIVE (carries `donor_full_*`). A `CONTACT_REJECTED` while ACTIVE force-closes it to CLOSED_SUCCESS (it was the 1st doctor that rejected, not the donor verdict) and resets the chain — historical rows only, nothing writes that event since fix-2. (fix-2 change 15: no sub-card keyboard; the closed card line renders `🔴 🥼🥼`, `track_b_doctor_2nd_line.py`.)
 
 ## The treatment auto-transition (the only auto-chain)
 
@@ -56,9 +55,9 @@ The per-stage folds read events in `(created_at, id)` order, so swapping them wo
 
 **Render invariant (`track_b_doctor_1st_line.py:39-44`):** while treatment is ACTIVE *and* the doctor verdict was `treatment_needed`, the closed `🟢 🥼` doctor line is suppressed (`build_doctor_1st_lines` returns `[]`) — the active `🤒` line stands in for the verdict. The `🟢 🥼` line reappears once treatment closes. A plain `ok` verdict (no treatment) keeps `🟢 🥼` visible at all times.
 
-## Doctor-1st rejection = GLOBAL STOP
+## Doctor-1st rejection — the GLOBAL STOP has no writer since fix-2
 
-`AnalysisService.record_verdict_rejected` (from `verdict_rejected_flow.py`) → `ANALYSIS_RESULT(verdict=rejected)` + `CONTACT_REJECTED(reason_code=doctor_reject)`. The fuller force-close lives in `global_stop_on_doctor_rejection(card, …)`: it appends, conditional on the live card, `ACTION_CANCELLED(period_cancelled)` if period WAITING, `ACTION_CANCELLED(stopped_coke)` if coke ACTIVE, `ACTION_CANCELLED(not_treated)` if treatment ACTIVE, `ACTION_CANCELLED(other_cancelled)` if Другое active, `DIF_SKIPPED` if DIF rescheduled, `NOT_FLOWN` if flight rescheduled — all in one `append_many`. `compute_card_mode` then observes `CONTACT_REJECTED` → `CardMode.REJECTED` (cross-link `system/card-modes.md`); `[↩️ В обзвон]` blocked, `[🗑 В архив]` blue.
+The manual rejection path died with its flow (change 15): `record_verdict_rejected` and `global_stop_on_doctor_rejection` (`ANALYSIS_RESULT(verdict=rejected)` + `CONTACT_REJECTED(reason_code=doctor_reject)` + the conditional force-close of period/coke/treatment/Другое/DIF/flight) have ZERO callers — dead code pending the owner's delete word, alongside `record_verdict_ok`, `record_donor_verdict`, `save_doctor_{1st,2nd}_appointment`, `reschedule_doctor` and `apply_donor_ok_program`. A CONVEYOR rejection writes `doctor_verdict(kind=rejected)` via `adapters/doctor_sink.py`: the stage line closes `🔴` with the bold label (change 16), the verdict is supersede-able (§4.16-B5 latest-wins), and NO `CONTACT_REJECTED` cascade fires — archiving stays the manager's own decision. `compute_card_mode` still folds historical `CONTACT_REJECTED` rows → `CardMode.REJECTED` (cross-link `system/card-modes.md`).
 
 **Known-drift confirmation (design item):** `doctor_reject_reused` does NOT exist as a `candidate_events` rejection path. The real rejection writes `CONTACT_REJECTED` with `reason_code=doctor_reject` (`ReasonCode.DOCTOR_REJECT`). `doctor_reject_reused` is only an **archive** `reason_code` produced by the archive flow (see `system/terminal.md`), not a Track B event.
 
@@ -68,7 +67,7 @@ The per-stage folds read events in `(created_at, id)` order, so swapping them wo
 
 **Program-choice screen — RETIRED (1c).** `program_choice.py` is deleted; the brain collects the program in the buttonless dialog. The B10 precedence (rejection first, then age) lives on in `mcp_producer_tools.py::_donor_rejected_blocked` / `_donor_age_blocked`.
 
-**Effective program (B5).** The display-time helper moved render→services: `potential/services/track_state/effective_program.py::compute_effective_program(program_type, events)` (+ `latest_donor_verdict`); `render/program_line.py` is now a thin `Contact`-based shim over it (≈15 render call sites unchanged, no render-layer import cycle). A latest donor `rejected` downgrades the EFFECTIVE program to `surrogate` WITHOUT touching the stored column; a pure `donor` keeps `donor` on approval. The persisted side is `AnalysisService.apply_donor_ok_program` (called from `donor_verdict_ok.py`): keeps a pure `donor`, else writes `surrogate_donor` (reads `ProgramTypeWriter.get_program_type`; logs `program_type_kept` when unchanged). The rejected flow writes NOTHING — the downgrade is display-only (P3).
+**Effective program (B5).** The display-time helper moved render→services: `potential/services/track_state/effective_program.py::compute_effective_program(program_type, events)` (+ `latest_donor_verdict`); `render/program_line.py` is now a thin `Contact`-based shim over it (≈15 render call sites unchanged, no render-layer import cycle). A latest donor `rejected` downgrades the EFFECTIVE program to `surrogate` WITHOUT touching the stored column; a pure `donor` keeps `donor` on approval. `AnalysisService.apply_donor_ok_program` lost its caller with `donor_verdict_ok.py` (fix-2 change 15 — dead code pending the owner's delete word); a rejected donor verdict writes NOTHING to the column — the downgrade is display-only (P3).
 
 ## Phase A changes (Bug 3 / 4 / 5 / 6 / 9b)
 
@@ -97,14 +96,14 @@ The per-stage folds read events in `(created_at, id)` order, so swapping them wo
 The doctor-side machinery is in `system/apps/doctor/core.md`.
 
 
-## The question line beside the stage lines
+## The admission question on the performer's line (change 16)
 
-`render/question_line.py::build_question_line` appends the girl's question line
-after the doctor lines in `build_all_track_lines`. It uses the same `TrackLine`,
-the same `format_day_month_short` and the same `format_full_text_block`
-expandable as its siblings; the state comes from `compute_question_state` (the
-ONE fold). The icon + wording follow the PERFORMER — either doctor, or the LAB
-(fix-5 T12). Detail: `system/apps/doctor/questions.md`.
+The dedicated question line is deleted (see «the question surface is gone»
+below). An ADMISSION question — answered by a DECISION — paints the performer's
+OWN line instead: `render/track_line.py::build_admission_question_line`, called
+inside `build_doctor_1st_lines` / `build_doctor_2nd_lines`; the state still
+comes from `compute_question_state` (the ONE fold). Detail:
+`system/apps/doctor/questions.md`.
 
 ## «Вопрос лаборатории» (fix-5 T12)
 
@@ -118,21 +117,20 @@ both, so there is no new `EventType` member and no migration.
 | The tool | `apps/potential/mcp_producer_tools.py::_run_ask_lab` (registered as `ask_lab`) |
 | Shared delivery body | `mcp_producer_tools.py::_deliver_into_lab_topic` (also used by `deliver_to_topic`) |
 | Fold | `services/track_state/question_state.py` — `QuestionPerformer.LAB` |
-| Wording | `templates/analysis_templates.py::ReceiveTemplates.question_to_lab` / `question_to_lab_days` |
+| Card render | none since fix-2 ledger 11 — the fold feeds the brain's STATE and the reply routing only |
 
-Behaviour: a girl-bound ask while the ANALYSES stage is ACTIVE rides that line's
-accordion and adds no line of its own; with no active lab stage it OWNS a line
-and ranks at the ANALYSES rung (owner-confirmed: a lab question is the same KIND
-of action as analyses). Whether the stage is open is read through
-`compute_analyses` — the fold that owns it — never re-derived. The lab's reply
+Behaviour: the fold tracks the ask per performer (`host_active` still reads
+`compute_analyses` — the fold that owns the stage — never re-derived); since
+fix-2 ledger 11 it renders nothing on the card. The lab's reply
 closes the question: the shipped reply resolution stamps `reply_to_event_id`, and
 since the lab has no allow/deny to record, any reply closes it as ALLOWED with the
 message text as the answer. A girl-less ask (`general=true`) rides the lab's
 General topic and writes NO event, so it can never touch a card (rule C26).
 
-The one-open-question belt is PER-PERFORMER on both `ask_doctor` and `ask_lab`:
-an open question to a doctor says nothing about the lab, and blocking one on the
-other is the single-anchor bug the per-performer fold retired.
+The one-open-question belt survives on `ask_lab` ONLY
+(`ProducerMsg.LAB_QUESTION_ALREADY_OPEN`): change 16 item 8 retired it for
+`ask_doctor` — a follow-up to the doctor appends into the open question's
+accordion instead of being refused.
 
 ## fix-2 — the two doctor screens became conversations (change 15)
 
@@ -172,6 +170,7 @@ The ladder rung is RE-MAPPED, not deleted: `build_b_winner_line` falls through
 to the performer's own stage line, so a girl whose only live thing is an open
 question still appears on the list (grill §5.10).
 
-`services/track_state/question_state.py` is UNTOUCHED — the gate «уже
-спрошено», the Q↔A pairing and the brain's STATE all still read it. Only its
-RENDER consumers died.
+`services/track_state/question_state.py` is UNTOUCHED — the lab's «уже
+спрошено» gate, the Q↔A pairing and the brain's STATE all still read it (the
+doctor's gate died with change 16 item 8). Of its RENDER consumers only
+change 16's admission line remains.

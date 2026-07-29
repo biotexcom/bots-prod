@@ -26,6 +26,7 @@ from apps.potential.features.potential_pipeline.render.track_b_doctor_1st_line i
 from apps.potential.features.potential_pipeline.render.track_b_doctor_2nd_line import (
     build_doctor_2nd_lines,
 )
+from apps.potential.features.potential_pipeline.render.track_line import TrackLine
 from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.doctor_1st_state import Doctor1stState
 from apps.potential.models.doctor_2nd_state import Doctor2ndState
@@ -47,7 +48,9 @@ def _ru() -> Generator[None]:
     _lang_var.reset(token)
 
 
-def _ev(eid: int, etype: EventType, payload: dict[str, Any], day: int) -> CandidateEvent:
+def _ev(
+    eid: int, etype: EventType, payload: dict[str, Any], day: int
+) -> CandidateEvent:
     return CandidateEvent(
         id=eid,
         contact_id=1,
@@ -58,7 +61,9 @@ def _ev(eid: int, etype: EventType, payload: dict[str, Any], day: int) -> Candid
     )
 
 
-def _asked(eid: int, text: str, *, day: int = 7, program: str = "surrogate") -> CandidateEvent:
+def _asked(
+    eid: int, text: str, *, day: int = 7, program: str = "surrogate"
+) -> CandidateEvent:
     return _ev(
         eid,
         EventType.DOCTOR_MESSAGE,
@@ -96,7 +101,9 @@ def _ruled(
     )
 
 
-def _d1(events: list[CandidateEvent], state: Doctor1stState | None = None) -> list:
+def _d1(
+    events: list[CandidateEvent], state: Doctor1stState | None = None
+) -> list[TrackLine]:
     return build_doctor_1st_lines(
         state or Doctor1stState(),
         TreatmentState(),

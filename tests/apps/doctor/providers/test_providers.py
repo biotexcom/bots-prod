@@ -107,8 +107,8 @@ class _RelaySeamsStub(Provider):
 async def test_container_resolves_doctor_dispatcher(settings: Settings) -> None:
     container = make_async_container(
         LinkTokenProvider(),  # change 17: the sinks post the thread
-            ThreadNotifyProvider(),
-            PotentialSessionProvider(),
+        ThreadNotifyProvider(),
+        PotentialSessionProvider(),
         _TestInfra(settings),
         ClaudePoolProvider(),
         DialogCaptureProvider(),

@@ -249,9 +249,7 @@ async def _run_lab_confirm(
     # confirm's keyboard through the flood-aware gateway instead; the dialog
     # stays on screen. The recording runs behind the lock and the operator never
     # learns about it (failures page the error topic).
-    if await _strip_confirm_keyboard(
-        deps.sender, cfg.group_id, cb.message.message_id
-    ):
+    if await _strip_confirm_keyboard(deps.sender, cfg.group_id, cb.message.message_id):
         logger.info("observer_confirm_keyboard_stripped", group_id=cfg.group_id)
     key = TopicKey(chat_id=cb.message.chat.id, thread_id=thread_id)
 
@@ -399,9 +397,7 @@ async def _run_general_relay(
     # F2-53 §8: an unresolvable recipient already refused above (keyboard intact
     # for the retry); a resolved one STRIPS the pressed keyboard through the
     # flood-aware gateway (the lab hard-enforces F2-21), never deletes.
-    if await _strip_confirm_keyboard(
-        deps.sender, cfg.group_id, cb.message.message_id
-    ):
+    if await _strip_confirm_keyboard(deps.sender, cfg.group_id, cb.message.message_id):
         logger.info("observer_confirm_keyboard_stripped", group_id=cfg.group_id)
     key = TopicKey(chat_id=chat_id, thread_id=None)
 

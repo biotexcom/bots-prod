@@ -8,6 +8,7 @@ from fakeredis.aioredis import FakeRedis
 
 from apps.potential.features.potential_pipeline.render.thread_message import (
     ThreadCb,
+    ThreadView,
     build_thread_view,
     fallback_name_for,
     role_label_for,
@@ -55,7 +56,9 @@ def _item(
     )
 
 
-async def _view(items: list[ConversationItem], links: LinkTokenService, **over: object):
+async def _view(
+    items: list[ConversationItem], links: LinkTokenService, **over: object
+) -> ThreadView:
     kwargs: dict[str, object] = {
         "performer": ConversationPerformer.LAB,
         "header_name": "Айнура",
@@ -195,9 +198,7 @@ async def test_a_link_carries_a_live_token_on_our_domain(
 async def test_a_legacy_kindless_file_renders_as_a_document(
     links: LinkTokenService,
 ) -> None:
-    view = await _view(
-        [_item(1, files=("f",), kinds=("document",))], links
-    )
+    view = await _view([_item(1, files=("f",), kinds=("document",))], links)
     assert ">📎 документ</a>" in view.text
 
 

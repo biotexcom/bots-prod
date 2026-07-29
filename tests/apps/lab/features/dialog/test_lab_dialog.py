@@ -611,9 +611,7 @@ async def _run_confirm(
     answer = CallbackAnswer(answered=False)
     try:
         async with container() as req:
-            await handler(
-                cb, state=state, callback_answer=answer, dishka_container=req
-            )
+            await handler(cb, state=state, callback_answer=answer, dishka_container=req)
             await asyncio.sleep(0.05)  # the commit runs off-handler
     finally:
         await container.close()
@@ -838,11 +836,11 @@ async def test_lab_confirm_on_general_thread_logs_and_drops(mocks: _Mocks) -> No
         try:
             async with container() as req:
                 await handler(
-                cb,
-                state=state,
-                callback_answer=CallbackAnswer(answered=False),
-                dishka_container=req,
-            )
+                    cb,
+                    state=state,
+                    callback_answer=CallbackAnswer(answered=False),
+                    dishka_container=req,
+                )
                 await asyncio.sleep(0.05)
         finally:
             await container.close()
@@ -1474,9 +1472,7 @@ async def test_general_relay_press_also_toasts(mocks: _Mocks) -> None:
     answer = CallbackAnswer(answered=False)
     try:
         async with container() as req:
-            await handler(
-                cb, state=state, callback_answer=answer, dishka_container=req
-            )
+            await handler(cb, state=state, callback_answer=answer, dishka_container=req)
             await _wait(lambda: mocks.proposals.record_relay_sent.await_count > 0)
     finally:
         await mocks.conductor.shutdown()
@@ -1492,8 +1488,7 @@ def test_the_lab_confirm_handler_defers_the_middleware_answer() -> None:
     text and every toast in this module dies silently, exactly as it did
     before fix-2."""
     src = (
-        Path(__file__).resolve().parents[5]
-        / "apps/lab/features/dialog/handlers.py"
+        Path(__file__).resolve().parents[5] / "apps/lab/features/dialog/handlers.py"
     ).read_text(encoding="utf-8")
     assert (
         "@flags.callback_answer(pre=False)\n"

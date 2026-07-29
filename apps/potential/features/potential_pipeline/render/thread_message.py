@@ -170,7 +170,5 @@ async def build_thread_view(
         lines.append(compose_thread_line(author, body))
     return ThreadView(
         text="\n".join(lines),
-        keyboard=build_thread_keyboard(
-            contact_id=contact_id, performer=performer
-        ),
+        keyboard=build_thread_keyboard(contact_id=contact_id, performer=performer),
     )

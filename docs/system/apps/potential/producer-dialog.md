@@ -48,11 +48,12 @@ deterministic frame described here.
    RU «Что делаем дальше?» / UZ «Endi nima qilamiz?», bold, no quotes
    around it (fix-2 ledger 4) — + single `[◀ Назад]`. Mid-flow per-action
    prompts (`ActionPrompts`) are untouched — `handlers-potential.md` §39.
-   f7 (the inbox reply seed — `handlers/track_b/inbox.py::on_inbox_reply`):
-   optional `reply_to_message_id` (the answered doctor-topic message id, the
-   native-quote anchor), `answering_group_key` (the answered inbox item) and
-   `seed_question` land in the FSM; both `ToolContext` build sites thread
-   `reply_to_message_id` so `deliver_to_doctor` can quote the question.
+   The thread's `[Ответить]` (`handlers/track_b/thread.py::on_thread_reply`,
+   fix-2 — the inbox reply seed and its `answering_group_key`/`seed_question`
+   params died with T18) passes the optional `reply_to_message_id` — the newest
+   incoming message's `topic_message_id`, the native-quote anchor
+   (`thread.py::_reply_anchor`); it lands in the FSM and both `ToolContext`
+   build sites thread it so `deliver_to_doctor` can quote the question.
 2. **Turn** (`on_dialog_input`, states `in_dialog`): the manager's message id
    joins `dialog_msg_ids` FIRST. Photo/document → C20 capture (download →
    `FileCaptureService.capture(source=MANAGER)`), `last_file_id` updated,

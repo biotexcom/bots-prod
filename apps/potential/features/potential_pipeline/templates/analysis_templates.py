@@ -557,25 +557,6 @@ class ReceiveTemplates:
     """1d §D-4.3 — receive-side card lines (lab milestones + identity)."""
 
     @staticmethod
-    def question_to_doctor_days(days: int) -> str:
-        """fix-5 (owner 2026-07-26): an OPEN question grows the SAME day counter
-        as the doctor wait line — «he asked once» becomes «and nobody answered
-        for a week». Mirrors `waiting_conclusion_days` in shape."""
-        return _t(
-            ru=f"вопрос врачу {days} дн.",
-            uz=f"shifokorga savol {days} kun",
-        )
-
-    @staticmethod
-    def question_to_lab_days(days: int) -> str:
-        """The same growing counter the doctor question wears — «asked once»
-        becomes «and the lab has been silent for a week»."""
-        return _t(
-            ru=f"вопрос лаборатории {days} дн.",
-            uz=f"laboratoriyaga savol {days} kun",
-        )
-
-    @staticmethod
     def taking_analyses() -> str:
         # C-Exec-5: absolute-date prefix comes from the render (DL-S14-9 —
         # no relative-date words on card surfaces).

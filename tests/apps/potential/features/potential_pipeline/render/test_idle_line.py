@@ -215,4 +215,3 @@ class TestIdleLineQuestion:
         text = pathlib.Path(src).read_text(encoding="utf-8")
         assert "question_answer_full" not in text
         assert "QuestionStateKind" not in text
-

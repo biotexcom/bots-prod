@@ -45,9 +45,7 @@ async def test_a_confirm_killed_mid_flight_pages_on_the_next_boot(
     make_manager: Callable[..., Awaitable[int]],
     make_contact: Callable[..., Awaitable[int]],
 ) -> None:
-    row_id = await _seed_trace(
-        pg_pool, make_manager, make_contact, age_seconds=600
-    )
+    row_id = await _seed_trace(pg_pool, make_manager, make_contact, age_seconds=600)
     with structlog.testing.capture_logs() as logs:
         assert await page_stale_confirms(pg_pool) == 1
     paged = [e for e in logs if e["event"] == "unfinished_confirm_stale"]
@@ -83,7 +81,7 @@ async def test_a_db_hiccup_never_blocks_boot() -> None:
             raise asyncpg.PostgresError("down")
 
     with structlog.testing.capture_logs() as logs:
-        assert await page_stale_confirms(_DeadPool()) == 0  # type: ignore[arg-type]
+        assert await page_stale_confirms(_DeadPool()) == 0
     assert any(e["event"] == "unfinished_confirm_sweep_failed" for e in logs)
     # the flow announces itself either way (logging.md §13 pairing)
     assert any(e["event"] == "unfinished_confirm_sweep_started" for e in logs)

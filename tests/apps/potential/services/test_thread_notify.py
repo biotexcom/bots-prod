@@ -135,9 +135,7 @@ async def test_the_lab_sink_fires_the_notifier() -> None:
     notifier = MagicMock(spec=ThreadNotifier)
     sink = EventCandidateLabSink(pool, threads=notifier)
 
-    with patch(
-        "apps.potential.adapters.lab_sink.fire_thread_notify"
-    ) as fired:
+    with patch("apps.potential.adapters.lab_sink.fire_thread_notify") as fired:
         await sink.lab_message(
             contact_id=7,
             send_id=3,
@@ -162,9 +160,7 @@ async def test_the_doctor_sink_fires_the_notifier_only_toward_the_manager() -> N
     notifier = MagicMock(spec=ThreadNotifier)
     sink = EventCandidateDoctorSink(pool, dispatch=MagicMock(), threads=notifier)
 
-    with patch(
-        "apps.potential.adapters.doctor_sink.fire_thread_notify"
-    ) as fired:
+    with patch("apps.potential.adapters.doctor_sink.fire_thread_notify") as fired:
         await sink.doctor_message(
             contact_id=7,
             recipient="manager",

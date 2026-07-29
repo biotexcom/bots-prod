@@ -446,4 +446,3 @@ async def _question_born_case(
     await repo.set_topic_thread(case.id, 500, created_by=0)
     await repo.set_pending_question(case.id, value=True)
     return repo, case.id
-

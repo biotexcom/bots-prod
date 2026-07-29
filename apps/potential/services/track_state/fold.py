@@ -245,9 +245,7 @@ def fold_card_states(
         ).unseen_count,
         unseen_doctor_msgs=(
             conversation.for_performer(ConversationPerformer.DOCTOR_1ST).unseen_count
-            + conversation.for_performer(
-                ConversationPerformer.DOCTOR_2ND
-            ).unseen_count
+            + conversation.for_performer(ConversationPerformer.DOCTOR_2ND).unseen_count
         ),
         pending_identity=compute_pending_identity(events),
         verdict_plan=compute_verdict_plan(events),

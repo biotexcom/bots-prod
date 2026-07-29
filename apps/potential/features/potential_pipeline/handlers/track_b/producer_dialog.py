@@ -168,7 +168,7 @@ def _brain_deps(
     )
 
 
-async def enter_producer_dialog(  # noqa: PLR0913 — f7: +the inbox reply seed
+async def enter_producer_dialog(
     cb: CallbackQuery,
     state: FSMContext,
     contact_id: int,
@@ -177,8 +177,6 @@ async def enter_producer_dialog(  # noqa: PLR0913 — f7: +the inbox reply seed
     bot: Bot,
     manager: NormalizerProcessManager,
     reply_to_message_id: int | None = None,
-    answering_group_key: int | None = None,
-    seed_question: str | None = None,
 ) -> None:
     """Entry (design §4.1): catch-all cleanup → FSM scratch → edit the card
     message into header + the bold invitation + single [◀ Назад]."""
@@ -203,17 +201,13 @@ async def enter_producer_dialog(  # noqa: PLR0913 — f7: +the inbox reply seed
             "last_file_id": None,
             "first_turn_done": False,
             "flow_run_id": flow_run_id,
-            # f7 Clarify 4: the inbox reply seed — copied into the ToolContext
+            # The thread's [Ответить] anchor — copied into the ToolContext
             # at both turn sites (code-supplied, never a model arg).
             "reply_to_message_id": reply_to_message_id,
-            "answering_group_key": answering_group_key,
         }
     )
     header = build_subcard_header(card, program_type=card.contact.program_type)
     body = FlowPrompts.brain_entry_prompt()
-    if seed_question:
-        # f7 section 4.9-4: the answered question rides the invitation.
-        body = seed_question + "\n\n" + body
     # fix-2 §4.9 (ledger 8): the «💬 есть ответ — спроси меня» hint is GONE.
     # Unread correspondence is the THREAD's job now — it sits under her card
     # with its own buttons, and the 💬N badge counts it. A hint telling her to
@@ -250,7 +244,6 @@ def _first_turn_prompt(
         f"{calendar_strip()}\n"
         f"INPUT: {input_text}"
     )
-
 
 
 # -- fix-2 §4.11: the confirm that runs BEHIND the card ------------------------
@@ -343,6 +336,7 @@ async def _run_confirm_behind_the_card(
     finally:
         with contextlib.suppress(asyncpg.PostgresError, asyncpg.InterfaceError):
             await unfinished.delete(row_id)
+
 
 def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
     router = Router(name="producer_dialog")

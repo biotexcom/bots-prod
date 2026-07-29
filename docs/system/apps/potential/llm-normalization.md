@@ -103,10 +103,10 @@ on `last_normalized_text`):
   session memory carries the chronology; the anchor is the resume-failure guard).
 
 **ACTION keys** are English, switched from the old Russian `event_context`
-literals across all 22 contexts (21 flow files; `doctor_reschedule_flow.py`
-carries two). The literal-to-key mapping is the `actions` rule table
+literals across every flow call site (the fix-2 screen deletions shrank the set
+— the count lives in the drift-lock, not here). The literal-to-key mapping is the `actions` rule table
 (`docs/system/apps/potential/normalizer/potential-normalizer-actions.md`); a drift-lock
-(`tests/potential/flows/test_advisor_wiring_drift.py`) asserts every call site
+(`tests/apps/potential/flows/test_advisor_wiring_drift.py`) asserts every call site
 passes `advisor=` and that the code keys equal the table keys. The treatment
 verdict flow picks `treatment addition` vs `new treatment` by `existing_text`;
 the ✏️ Изменить flow passes `treatment modification` + the current treatment.
@@ -233,7 +233,7 @@ ONE behaviour now, two touch points:
    include order — every live state-filtered handler claims its click before
    the catch-all, so it only ever sees orphaned clicks. Include-order +
    no-narrowing-filters drift-locks:
-   `tests/potential/features/potential_pipeline/handlers/test_stale_flow_button.py`.
+   `tests/apps/potential/features/potential_pipeline/handlers/test_stale_flow_button.py`.
 
 Contract (both touch points): strip the clicked message's keyboard via the
 bot-level `edit_message_reply_markup` (an `InaccessibleMessage` carries only

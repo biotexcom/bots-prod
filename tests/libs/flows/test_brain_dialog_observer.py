@@ -133,7 +133,9 @@ async def test_observer_confirm_with_one_evidence_file(ctx: ToolContext) -> None
     )
     cast(AsyncMock, deps.bot.send_photo).return_value = MagicMock(message_id=77)
     await _run(deps, ctx, 'Отказ — файл.\n[[FACTS: {"kind": "verdict"}]]\n[[CONFIRM]]')
-    kwargs = cast(AsyncMock, deps.bot.send_photo).await_args.kwargs
+    sent_photo = cast(AsyncMock, deps.bot.send_photo).await_args
+    assert sent_photo is not None
+    kwargs = sent_photo.kwargs
     assert kwargs["photo"] == "fid9"
     assert kwargs["reply_markup"] is not None
     data = await deps.state.get_data()
@@ -148,7 +150,9 @@ async def test_reply_marker_threads_reply_parameters(ctx: ToolContext) -> None:
         )
     )
     await _run(deps, ctx, "Уточняю.\n[[REPLY: #211]]")
-    rp = cast(AsyncMock, deps.bot.send_message).await_args.kwargs["reply_parameters"]
+    sent = cast(AsyncMock, deps.bot.send_message).await_args
+    assert sent is not None
+    rp = sent.kwargs["reply_parameters"]
     assert rp is not None and rp.message_id == 211
     assert rp.allow_sending_without_reply is True
 
@@ -162,7 +166,9 @@ async def test_foreign_reply_id_is_ignored_with_warning(ctx: ToolContext) -> Non
     )
     with capture_logs() as logs:
         await _run(deps, ctx, "Уточняю.\n[[REPLY: #999]]")
-    rp = cast(AsyncMock, deps.bot.send_message).await_args.kwargs["reply_parameters"]
+    sent = cast(AsyncMock, deps.bot.send_message).await_args
+    assert sent is not None
+    rp = sent.kwargs["reply_parameters"]
     assert rp is None
     assert any(e["event"] == "brain_dialog_reply_rejected" for e in logs)
 

@@ -4,9 +4,7 @@ import pytest
 
 _RENDER = "apps/potential/features/potential_pipeline/render"
 
-_OWN_FOLD_RENDERS = (
-    "sub_treatment.py",
-)
+_OWN_FOLD_RENDERS = ("sub_treatment.py",)
 _ACTIVE_CIRCLE_RENDERS = (
     "sub_period.py",
     "sub_other.py",

@@ -19,6 +19,7 @@ from libs.flows.group_confirm import (
 from libs.flows.observer_proposals import ObserverProposalKind
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.flows.topic_turns import TurnOutcome
+from libs.telegram.media_albums import FilePair
 
 _CHAT, _THREAD = -100500, 7
 
@@ -35,9 +36,7 @@ def test_keyboard_is_one_blue_confirm_button() -> None:
 def test_keyboard_label_uz_branch() -> None:
     token = _lang_var.set("uz")
     try:
-        assert (
-            group_confirm_keyboard().inline_keyboard[0][0].text == "✅ Tasdiqlash"
-        )
+        assert group_confirm_keyboard().inline_keyboard[0][0].text == "✅ Tasdiqlash"
     finally:
         _lang_var.reset(token)
 
@@ -173,7 +172,7 @@ async def test_resolve_confirm_files_none_resolver_is_text_only() -> None:
 async def test_resolve_confirm_files_resolver_failure_degrades_to_text_only() -> None:
     # A resolver failure never blocks the confirm (human-first): [] + the ERROR
     # event pages the topic (`logging.md` §5) — the confirm posts text-only.
-    async def _boom(_facts: str | None) -> list[tuple[str, str]]:
+    async def _boom(_facts: str | None) -> list[FilePair]:
         raise RuntimeError("resolver broke")
 
     with structlog.testing.capture_logs() as logs:

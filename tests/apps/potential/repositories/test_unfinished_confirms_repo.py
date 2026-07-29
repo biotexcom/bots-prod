@@ -91,7 +91,5 @@ async def test_a_deleted_girl_takes_her_traces_with_her(
         facts=None,
         confirm_msg_id=3,
     )
-    await pg_pool.execute(
-        "DELETE FROM call_bot.contacts WHERE id = $1", contact_id
-    )
+    await pg_pool.execute("DELETE FROM call_bot.contacts WHERE id = $1", contact_id)
     assert await repo.stale(0) == []

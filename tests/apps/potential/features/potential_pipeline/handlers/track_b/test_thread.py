@@ -126,7 +126,9 @@ async def test_the_posted_thread_joins_the_start_cleanup_list(
         performer=ConversationPerformer.LAB,
         domain=_DOMAIN,
     )
-    cleanup = await redis.lrange(f"call:session:{_TID}:cleanup", 0, -1)
+    cleanup: list[str] = await redis.lrange(  # type: ignore[misc]
+        f"call:session:{_TID}:cleanup", 0, -1
+    )
     assert "910" in cleanup
 
 
@@ -227,8 +229,7 @@ async def test_a_failing_repost_pages_instead_of_dying_silently(
         await drain_thread_reposts()
         await asyncio.sleep(0)
     assert any(
-        e["event"] == "thread_repost_failed" and e["log_level"] == "error"
-        for e in logs
+        e["event"] == "thread_repost_failed" and e["log_level"] == "error" for e in logs
     )
 
 
@@ -248,9 +249,7 @@ async def test_the_read_button_appends_conversation_read(
         created_at=datetime(2026, 7, 29, tzinfo=UTC),
         created_by=_TID,
     )
-    assert (
-        fold_card_states([*events, read], now=date(2026, 7, 29)).unseen_lab_msgs == 0
-    )
+    assert fold_card_states([*events, read], now=date(2026, 7, 29)).unseen_lab_msgs == 0
 
 
 async def test_a_read_kills_the_conversations_links(redis: FakeRedis) -> None:
@@ -289,6 +288,35 @@ async def test_the_thread_router_registers_both_buttons() -> None:
     assert len(handlers) == 2
     names = {h.callback.__name__ for h in handlers}
     assert names == {"on_thread_read", "on_thread_reply"}
+
+
+async def test_reply_anchor_is_the_newest_incoming_message(
+    redis: FakeRedis,
+) -> None:
+    """[Ответить] quotes the counterpart's LATEST message, not the first."""
+    card = _card(
+        [
+            _lab_event(1, topic_message_id=501),
+            _lab_event(2, topic_message_id=502),
+        ]
+    )
+    assert thread._reply_anchor(card, ConversationPerformer.LAB) == 502
+
+
+async def test_reply_anchor_is_none_when_nothing_incoming(
+    redis: FakeRedis,
+) -> None:
+    """A round of only the manager's own words has nothing to quote."""
+    card = _card([_lab_event(1, direction="manager")])
+    assert thread._reply_anchor(card, ConversationPerformer.LAB) is None
+
+
+async def test_reply_anchor_survives_a_message_without_topic_id(
+    redis: FakeRedis,
+) -> None:
+    """A legacy incoming row without `topic_message_id` → no quote, no crash."""
+    card = _card([_lab_event(1)])
+    assert thread._reply_anchor(card, ConversationPerformer.LAB) is None
 
 
 async def test_the_repost_helper_is_drained_by_the_mock_server() -> None:

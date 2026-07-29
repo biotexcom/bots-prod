@@ -65,8 +65,8 @@ class _TestInfra(Provider):
 def _container(settings: Settings) -> AsyncContainer:
     return make_async_container(
         LinkTokenProvider(),  # change 17: the sinks post the thread
-            ThreadNotifyProvider(),
-            PotentialSessionProvider(),
+        ThreadNotifyProvider(),
+        PotentialSessionProvider(),
         _TestInfra(settings),
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)

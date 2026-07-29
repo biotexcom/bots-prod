@@ -1,8 +1,9 @@
 """Bug 5: Track-B stage sub-cards render from their OWN per-stage fold.
 
-`sub_treatment` reads `card.treatment` — NOT the diverged `card.track_b`.
-(fix-2 change 15: the `sub_donor_verdict` half went with its screen.) The waiting screens must show the real
-date (🟡/🟠) even when `track_b` is empty, and never crash on a missing date.
+`sub_treatment` reads `card.treatment` — NOT the diverged `card.track_b`
+(fix-2 change 15: the `sub_donor_verdict` half went with its screen). The
+waiting screens must show the real date (🟡/🟠) even when `track_b` is empty,
+and never crash on a missing date.
 """
 
 from __future__ import annotations

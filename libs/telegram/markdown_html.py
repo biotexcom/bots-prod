@@ -69,9 +69,7 @@ def md_to_telegram_html(text: str, *, quote: bool = True) -> str:
     for m in _LINK.finditer(text):
         parts.append(_convert_inline(text[pos : m.start()], quote=quote))
         href = _html.escape(m.group(2), quote=True)
-        parts.append(
-            f'<a href="{href}">{_convert_inline(m.group(1), quote=quote)}</a>'
-        )
+        parts.append(f'<a href="{href}">{_convert_inline(m.group(1), quote=quote)}</a>')
         pos = m.end()
     parts.append(_convert_inline(text[pos:], quote=quote))
     return "".join(parts)

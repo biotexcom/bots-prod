@@ -114,8 +114,8 @@ async def test_container_resolves_the_doctor_operator_manager(
         ThreadNotifyProvider(),
         PotentialSessionProvider(),
         LinkTokenProvider(),  # change 17: the sinks post the thread
-            ThreadNotifyProvider(),
-            PotentialSessionProvider(),
+        ThreadNotifyProvider(),
+        PotentialSessionProvider(),
         _TestInfra(settings),
         ClaudePoolProvider(),
         DialogCaptureProvider(),

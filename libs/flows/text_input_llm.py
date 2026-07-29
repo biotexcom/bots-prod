@@ -40,7 +40,7 @@ logger = structlog.get_logger(__name__)
 class _NeverFilter(Filter):
     """Matches nothing — the door of a flow that has no callback entry."""
 
-    async def __call__(self, *args: Any, **kwargs: Any) -> bool:
+    async def __call__(self, *_args: Any, **_kwargs: Any) -> bool:
         return False
 
 

@@ -120,7 +120,8 @@ def test_every_badge_site_counts_the_same_way() -> None:
     """One rule, four sites (§4.9): 💬N always, zero → no icon at all."""
     text = build_list_text(_page((_row(unseen=1),)), today=_TODAY)
     card_labels = [
-        b.text for row in build_main_card_keyboard(_card(unseen=1)).inline_keyboard
+        b.text
+        for row in build_main_card_keyboard(_card(unseen=1)).inline_keyboard
         for b in row
     ]
     sub_labels = [

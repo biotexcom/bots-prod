@@ -155,8 +155,8 @@ async def test_sweep_deletes_idle_writes_back_skips_fresh_and_noshow(
     bot = AsyncMock(spec=Bot)
     container = make_async_container(
         LinkTokenProvider(),  # change 17: the sinks post the thread
-            ThreadNotifyProvider(),
-            PotentialSessionProvider(),
+        ThreadNotifyProvider(),
+        PotentialSessionProvider(),
         _Infra(settings, test_pool, bot),
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _Infra)

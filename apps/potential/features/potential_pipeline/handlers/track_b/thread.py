@@ -116,9 +116,7 @@ async def post_thread_fresh(  # noqa: PLR0913 — one send, everything it needs
         # Nothing to show — make sure a stale copy does not linger.
         if old is not None:
             await _drop_message(bot, telegram_id, old)
-            await session.clear_thread_msg_id(
-                telegram_id, contact_id, performer.value
-            )
+            await session.clear_thread_msg_id(telegram_id, contact_id, performer.value)
         return None
     view = await build_thread_view(
         conversation,
@@ -212,9 +210,7 @@ def create_thread_router() -> Router:
         tid = cb.from_user.id
         performer = ConversationPerformer(callback_data.perf)
         card_events = await reader.get_for_contact(callback_data.cid)
-        conversation = compute_conversation_state(card_events).for_performer(
-            performer
-        )
+        conversation = compute_conversation_state(card_events).for_performer(performer)
         up_to = max((i.event_id for i in conversation.items), default=0)
         await events.append(
             contact_id=callback_data.cid,

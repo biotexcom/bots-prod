@@ -61,9 +61,7 @@ def test_the_treatment_door_survives() -> None:
 
 def test_the_treatment_sub_card_is_untouched() -> None:
     """Owner ruling 3: «лечение не трогаем пока вообще, это конвейер 3»."""
-    for name in (
-        "sub_treatment.py",
-    ):
+    for name in ("sub_treatment.py",):
         assert (_RENDER / name).exists(), name
     for name in (
         "treatment_done_picker.py",

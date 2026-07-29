@@ -280,6 +280,31 @@ async def test_lab_relay_delivers_uz_native_reply() -> None:
     assert ev["recipient"] == "lab"
 
 
+async def test_lab_delivery_failure_before_stamp_writes_nothing() -> None:
+    """Post-work (change 17b re-check): the manager-path failure test died with
+    the DM send, but the LAB leg still sends — a dead `LabDispatcher.deliver`
+    must surface to the press seam and write NO false bookkeeping: no relay
+    stamp, no candidate event, no fate."""
+    d = _Deps()
+    d.lab.deliver.side_effect = RuntimeError("lab topic down")
+    row = _row(
+        {
+            "recipient": "lab",
+            "text": "Natijani qayta tekshiring",
+            "text_ru": "Перепроверьте результат",
+            "answers_ref": None,
+            "file_ids": [],
+            "file_kinds": [],
+            "file_nos": [],
+        }
+    )
+    with pytest.raises(RuntimeError):
+        await d.executor().execute(row=row, presser_id=500, topic=_topic())
+    d.proposals.record_relay_sent.assert_not_awaited()
+    d.sink.doctor_message.assert_not_awaited()
+    d.proposals.set_fate.assert_not_awaited()
+
+
 async def test_answering_relay_writes_answers_topic_message_id() -> None:
     d = _Deps()
     row = _row(

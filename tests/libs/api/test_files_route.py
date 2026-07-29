@@ -28,7 +28,7 @@ _KEY = "8600100901:101:lab"
 
 
 def _settings(*, local_api: str) -> Settings:
-    settings = Settings(_env_file=None)  # type: ignore[call-arg]
+    settings = Settings(_env_file=None)
     return settings.model_copy(
         update={"lab": settings.lab.model_copy(update={"bot_api_base_url": local_api})}
     )
@@ -55,9 +55,7 @@ class _Deps(Provider):
 def _client(bot: Any, links: LinkTokenService, settings: Settings) -> AsyncClient:
     app = FastAPI()
     app.include_router(files_route.router)
-    container = make_async_container(
-        _Deps(bot, links, settings), FastapiProvider()
-    )
+    container = make_async_container(_Deps(bot, links, settings), FastapiProvider())
     setup_dishka(container, app)
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://t")
 

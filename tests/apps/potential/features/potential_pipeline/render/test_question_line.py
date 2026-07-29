@@ -63,6 +63,10 @@ def test_the_question_wordings_are_gone() -> None:
 
     for name in ("question_to_doctor", "question_to_lab", "question_answer_full"):
         assert not hasattr(analysis_templates, name), name
+    # Post-work: the day-counter pair died with the same surface — the admission
+    # line counts its wait via `waiting_conclusion_days`, never these.
+    for name in ("question_to_doctor_days", "question_to_lab_days"):
+        assert not hasattr(analysis_templates.ReceiveTemplates, name), name
 
 
 def test_the_bookkeeping_survives() -> None:

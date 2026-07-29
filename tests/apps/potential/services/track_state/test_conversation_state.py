@@ -75,9 +75,7 @@ def _read(ev_id: int, performer: str, up_to: int) -> CandidateEvent:
 
 
 def test_a_lab_thread_folds_both_directions_in_id_order() -> None:
-    state = compute_conversation_state(
-        [_lab(3), _lab(1, direction="manager"), _lab(2)]
-    )
+    state = compute_conversation_state([_lab(3), _lab(1, direction="manager"), _lab(2)])
     convo = state.for_performer(ConversationPerformer.LAB)
     assert [i.event_id for i in convo.items] == [1, 2, 3]
     assert [i.incoming for i in convo.items] == [False, True, True]
@@ -97,11 +95,23 @@ def test_conversation_read_hides_everything_up_to_the_watermark() -> None:
 
 def test_the_next_message_starts_a_fresh_thread() -> None:
     """Owner: «если прочитано — начинается всё заново»."""
-    state = compute_conversation_state(
-        [_lab(1), _lab(2), _read(3, "lab", 2), _lab(4)]
-    )
+    state = compute_conversation_state([_lab(1), _lab(2), _read(3, "lab", 2), _lab(4)])
     convo = state.for_performer(ConversationPerformer.LAB)
     assert [i.event_id for i in convo.items] == [4]
+
+
+def test_a_stale_lower_read_never_resurfaces_messages() -> None:
+    """Post-work mutation probe: the HIGHEST watermark wins, not the latest.
+
+    A stale double-press race can append a read with a LOWER `up_to_event_id`
+    after a higher one; dropping the `max()` in `_read_watermarks` would
+    resurface the already-read round and relight the badge."""
+    events = [_lab(1), _lab(2), _read(3, "lab", 2), _read(4, "lab", 1)]
+    convo = compute_conversation_state(events).for_performer(
+        ConversationPerformer.LAB
+    )
+    assert convo.items == ()
+    assert convo.unseen_count == 0
 
 
 def test_a_lab_read_leaves_the_doctor_thread_untouched() -> None:
@@ -138,9 +148,7 @@ def test_a_legacy_doctor_row_falls_back_to_the_first_doctor() -> None:
 
 
 def test_a_donor_question_infers_the_second_doctor() -> None:
-    state = compute_conversation_state(
-        [_doc(1, question={"program": "donor"})]
-    )
+    state = compute_conversation_state([_doc(1, question={"program": "donor"})])
     assert state.for_performer(ConversationPerformer.DOCTOR_2ND).unseen_count == 1
 
 
@@ -192,8 +200,7 @@ def test_a_read_never_increases_any_unseen_count(
     after = compute_conversation_state([*events, _read(999, performer, up_to)])
     for p in ConversationPerformer:
         assert (
-            after.for_performer(p).unseen_count
-            <= before.for_performer(p).unseen_count
+            after.for_performer(p).unseen_count <= before.for_performer(p).unseen_count
         )
 
 

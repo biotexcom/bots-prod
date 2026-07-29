@@ -37,6 +37,7 @@ from libs.core.config import Settings
 
 logger = structlog.get_logger(__name__)
 
+
 def _first_pending_treatment_step(plan: VerdictPlanState) -> PlanStep | None:
     """ф6 GRILL-9: the first not-yet-started 🤒 step of the doctor plan, if any."""
     for s in plan.remaining():

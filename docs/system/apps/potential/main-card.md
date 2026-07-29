@@ -71,17 +71,19 @@ The core now lives in `services/track_state/effective_program.py::compute_effect
 - `count_active_actions` and `is_any_track_active` are distinct: the former counts the 5 parallel actions for the Другое-colour rule; the latter (includes Track C) gates the Archive/Return red colour.
 
 
-## The question line + the full-stop keyboard
+## The admission question + the full-stop keyboard
 
-The girl's question renders as one more track line —
-`{circle} {performer icon} {date} {вопрос врачу | вопрос лаборатории} [N дн.]`
-with the question AND the answer in the expandable
-(`render/question_line.py::build_question_line`, wired into
-`build_all_track_lines`). Circle: 🔵 open · 🟢 allowed · 🔴 denied. The icon and
-the wording follow the PERFORMER — `ActionIcon.DOCTOR_1ST` for either doctor,
-`ActionIcon.ANALYSES` for the lab (fix-5 T12). An OPEN question grows a day
-counter from the ASK date (`ReceiveTemplates.question_to_doctor_days` /
-`question_to_lab_days`); a closed one shows its ruling date and never counts.
+The f9 question line is DELETED (fix-2 ledger 11) — ordinary correspondence
+lives in the thread. What renders on the card is the ADMISSION class only
+(change 16): a «may she enter the program at all» question paints the
+PERFORMER's own line via `render/track_line.py::build_admission_question_line`.
+Open → the same blue «ждём заключение N дн.» wait the dispatch paints
+(`ReceiveTemplates.waiting_conclusion_days`), the round's questions in the
+expandable; a follow-up appends into the accordion and never resets the clock.
+The ruling closes it — 🟢 «**Подходит в программу**» / 🔴 «**Не подходит в
+программу**» with the doctor's own words, the question never echoed. A question
+asked while his action is open rides that action's accordion instead
+(`with_riding_question`).
 
 **Full stop (fix-5 F2-65 T2).** The old "keep exactly three live buttons" layout
 is RETIRED: a full-stop card now keeps its WHOLE grid, with every action of

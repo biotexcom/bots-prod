@@ -76,9 +76,7 @@ async def test_kill_conversation_spares_every_other_conversation(
 ) -> None:
     """[Прочитано] on the lab thread must not break the doctor's links."""
     svc = LinkTokenService(redis)
-    lab = await svc.create(
-        LinkTarget(file_id="1", kind="photo"), conversation_key=_KEY
-    )
+    lab = await svc.create(LinkTarget(file_id="1", kind="photo"), conversation_key=_KEY)
     doctor = await svc.create(
         LinkTarget(file_id="2", kind="photo"),
         conversation_key="8600100901:101:doctor_1st",

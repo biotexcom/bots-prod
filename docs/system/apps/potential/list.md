@@ -146,16 +146,20 @@ question rides that line's expandable instead (История А — see
 question is always visible beside the winner») and its `_append_question_line`
 appender are DELETED.
 
-A CLOSED ruling reaches the list through the 💤 idle winner
-(`render/idle_line.py::build_idle_line`), where the existing doctor-icon rule
-renders a deny 🔴 (not ❌). Detail: `system/apps/doctor/questions.md`.
+A CLOSED ruling no longer joins the 💤 idle candidates (fix-2 ledger 11): the
+idle line competes among real ACTIONS only. The ruling stays visible on the
+performer's own line (change 16, 🟢/🔴 + the bold label) — detail:
+`system/apps/doctor/questions.md`.
 
 ## The list line IS the card line (fix-5 T9)
 
 There is no longer a second, simpler set of list-only builders. The four
 `build_*_active_line` functions are DELETED; `render/track_b_stage_view.py::build_b_winner_line`
 is a SELECTOR that delegates to the CARD builders (`build_analyses_lines`,
-`build_doctor_1st_lines`, `build_doctor_2nd_lines`, `build_treatment_lines`) and
-returns `build_question_line(...)` when the question wins the rung. Card and list
+`build_doctor_1st_lines`, `build_doctor_2nd_lines`, `build_treatment_lines`).
+When a question wins the rung it falls through to the PERFORMER's own stage
+line (fix-2 ledger 11 — the dedicated question line is deleted; change 16's
+admission question renders inside the doctor builders via
+`build_admission_question_line`). Card and list
 therefore cannot drift: they render the same text from the same code, and the
 only remaining difference is the leading status circle the card adds.
