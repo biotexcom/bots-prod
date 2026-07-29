@@ -35,6 +35,10 @@ logger = structlog.get_logger(__name__)
 router = APIRouter(route_class=DishkaRoute)
 
 # Per-client-host request count, resets every 60 s (the webapp/error shape).
+# `request.client.host` is the REAL client only because prod uvicorn runs with
+# `--proxy-headers` (deployment/prod/Dockerfile CMD — pinned by
+# tests/libs/api/test_files_route.py); without it every visitor behind Caddy
+# shares ONE bucket.
 _rate_limit: TTLCache[str, int] = TTLCache(maxsize=10_000, ttl=60)
 _MAX_REQUESTS_PER_MINUTE = 30
 

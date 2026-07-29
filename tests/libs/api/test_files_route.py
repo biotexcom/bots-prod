@@ -236,3 +236,14 @@ async def test_an_empty_download_is_502(links: LinkTokenService) -> None:
             resp = await client.get(f"/files/{token}")
     assert resp.status_code == 502
     assert any(e["event"] == "file_link_download_empty" for e in logs)
+
+
+def test_prod_uvicorn_trusts_the_proxy_for_client_addresses() -> None:
+    """The limiter above keys on `request.client.host`; behind Caddy that is
+    ONE shared address unless uvicorn rewrites it from X-Forwarded-For. The
+    prod CMD must carry --proxy-headers (safe: the api service publishes no
+    ports — Caddy is the sole ingress). Owner's fix word 2026-07-29."""
+    src = Path("deployment/prod/Dockerfile").read_text(encoding="utf-8")
+    cmd = next(line for line in src.splitlines() if line.startswith("CMD "))
+    assert "--proxy-headers" in cmd
+    assert "--forwarded-allow-ips" in cmd

@@ -82,4 +82,9 @@ USER app
 # Smoke test — catch broken imports at build time
 RUN python -V && python -Ic "import apps.call_bot"
 
-CMD ["uvicorn", "main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080", "--loop", "uvloop", "--timeout-graceful-shutdown", "25"]
+# --proxy-headers + --forwarded-allow-ips=*: request.client.host must be the
+# REAL client, not Caddy — the /files/{token} rate limiter keys on it (one
+# shared bucket otherwise: spurious 429s for managers, a 30-req/min starve
+# for an abuser). Trusting * is safe HERE ONLY because the api service
+# publishes no ports — compose-network peers (Caddy) are the sole ingress.
+CMD ["uvicorn", "main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080", "--loop", "uvloop", "--timeout-graceful-shutdown", "25", "--proxy-headers", "--forwarded-allow-ips", "*"]
