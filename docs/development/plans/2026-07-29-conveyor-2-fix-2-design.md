@@ -95,7 +95,7 @@ or confirm-outbox surface yet; probe report below).
 | 12 | D | Normalizer human-voice principles + frames (ledger §1) | `ai/surfaces/potential-normalizer/**` |
 | 13 | D | Brain bans: caption never sets a date; no ❓; no re-telling; shorter questions | `ai/surfaces/potential-normalizer/**` |
 | 14 | A | Age plural: «33 лет» → «33 года» on the card header | `render/header.py:32`, `libs/core/i18n.py::_plural_ru` |
-| 15 | — | 🥼/🤒/🥼🥼 lose every button but ◀ Назад — the brain dialog takes over; 4 new producer tools | `render/sub_doctor_1st.py`, `render/sub_treatment.py`, `render/sub_donor_verdict.py`, `handlers/track_b/*`, `mcp_producer_tools.py`, `ai/surfaces/potential-normalizer/**` |
+| 15 | — | 🥼 1-й врач + 🥼🥼 2-й врач lose EVERY button but ◀ Назад — the brain dialog takes over. Pure deletion: no new tools, no new brain rules. 🤒 Лечение untouched (conveyor 3) | `render/sub_doctor_1st.py`, `render/sub_donor_verdict.py`, `handlers/track_b/{verdict_ok,verdict_rejected_flow,donor_verdict_ok,donor_verdict_rejected_flow,doctor_reschedule_flow,doctor_1st_entry_picker,doctor_2nd_entry_picker}.py`, `verdict_treatment_flow.py` (entry filter ONLY) |
 
 ## New components/concepts
 
@@ -292,48 +292,72 @@ Change: `_plural_ru(age, "год", "года", "лет")` (helper exists in
 age suffixes in потенциальные renders (list rows) in the same task. Ordered by
 the owner 2026-07-29 («да сделай») — ledger entry 12.
 
-### 4.15 (—) The doctor and treatment screens lose their buttons
+### 4.15 (—) The two doctor screens lose every button
 
-Owner ruling 2026-07-29, in chat: «🥼 врач, 🤒 лечение и 🥼🥼 2-й врач было так же, как
-на 🧪 — нигде из этих не будет кнопок кроме назад». The 🧪 precedent (1c §4.4 / 1d D5b:
-EMPTY, CLOSED_* and ACTIVE all enter ONE buttonless brain dialog) extends to the other
-three track-B surfaces.
+Owner rulings, chat 2026-07-29 (all three in one session, later ones narrowing the
+earlier):
+1. «🥼 врач, 🤒 лечение и 🥼🥼 2-й врач было так же, как на 🧪 — нигде из этих не будет
+   кнопок кроме назад» — the 🧪 precedent (1c §4.4 / 1d D5b: EMPTY, CLOSED_* and ACTIVE
+   all enter ONE buttonless brain dialog) extends to the doctor surfaces.
+2. «у врача нет переноса ни у первого ни у второго, у него есть синий кружок — действие
+   которое не зависит от менеджера, и отменить тоже нельзя» — the doctor wait
+   (`build_doctor_wait_line` → `🔵 🥼 {дата} ждём заключение N дн.`) is a state the
+   manager cannot move or cancel. NO reschedule tool is built.
+3. «лечение не трогаем пока вообще, это конвейер 3» — 🤒 Лечение is OUT of this design
+   entirely. Its sub-card (`render/sub_treatment.py`) and its three buttons
+   (🟢 Готова · ✏️ Изменить · ❌ Не лечится) stay exactly as they are.
+4. «[🤒 Лечение на экране врача] тоже убираем, в конвейере 3 всё будет идти через
+   лечение — отдельное действие» — the doctor screen's treatment launcher goes with the
+   screen.
 
-**Buttons that die** (read from code 2026-07-29):
-- `render/sub_doctor_1st.py:75-87` — 🟢 Подходит · 🤒 Лечение · 📅 Перенести · 🔴 Не подходит.
-- `render/sub_treatment.py:80-95` — 🟢 Готова · ✏️ Изменить · ❌ Не лечится.
-- `render/sub_donor_verdict.py:79-95` — 🟢 Подходит · 📅 Перенести · ❌ Не подходит.
-- The two entry calendars `doctor_1st_entry_picker` / `doctor_2nd_entry_picker`
-  («Когда ждёшь ответ врача?» / «…2-го врача?»).
-◀ Назад survives on all three.
+**Net result: change 15 is a PURE DELETION. Zero new brain tools, zero new brain rules.**
+That is the whole point — the conveyor already does the work.
 
-**Why most of them were already dead weight.** Conveyor-2 delivers the doctor's verdict
-by itself: `apps/potential/adapters/doctor_sink.py:60-105` writes `DOCTOR_VERDICT`
-carrying `kind` (подходит / не подходит / лечение), `motivation`, `reason_code`, the
-full `plan` (step · drug · dose · duration · closing), evidence files and the doctor's
-own `composed_ru/uz` card line; it folds in at `compute_doctor_1st.py:185` /
+**Why they were dead weight.** Conveyor-2 delivers the doctor's verdict by itself:
+`apps/potential/adapters/doctor_sink.py:60-105` writes `DOCTOR_VERDICT` carrying `kind`
+(подходит / не подходит / лечение), `motivation`, `reason_code`, the full `plan`
+(step · drug · dose · duration · closing), evidence files and the doctor's own
+`composed_ru/uz` card line; it folds in at `compute_doctor_1st.py:185` /
 `compute_doctor_2nd.py:193` and `verdict_plan.py`. The dispatch to the doctor is
-automatic too (`services/doctor_dispatch.py` — ANALYSES_COLLECTED with no
-SENT_TO_DOCTOR). So 🟢/🔴/🤒 and both entry calendars are pre-conveyor relics: the
+automatic too (`services/doctor_dispatch.py` — `ANALYSES_COLLECTED` with no
+`SENT_TO_DOCTOR`). So 🟢/🔴 and both entry calendars are pre-conveyor relics: the
 manager was re-typing what now arrives on its own.
 
-**What genuinely stays manager-side** — four facts the doctor never reports, today
-carried by the dying buttons, tomorrow spoken in words and executed by producer tools
-modelled on the existing lab pair `reschedule_send` / `close_send`
-(`mcp_producer_tools.py:936, 1064`):
-1. reschedule the wait for a doctor's answer (both doctors);
-2. the girl finished her treatment;
-3. the treatment changed;
-4. she did not take the treatment.
+**What the two screens become.** Pressing 🥼 1-й врач or 🥼🥼 2-й врач enters the SAME
+buttonless brain dialog 🧪 already enters (`enter_producer_dialog`) — state block, the
+universal prompt (§4.2), typed input open, ◀ Назад the only button. What the manager
+does there is CORRESPONDENCE with the doctor, and every tool it needs already exists:
+`ask_doctor` / `deliver_to_doctor` / `cancel_doctor_question`
+(`mcp_producer_tools.py:1384, 1206, 1502`), rendered by the §4.5 thread message with the
+real author's name and role — «— Гульнора (медсестра): …», «— Наталья Николаевна: …»
+(`SpeakerRole` already carries NURSE + CHIEF_DOCTOR, `libs/telegram/speech.py:16-25`).
 
-**OPEN — decided in the Design amendment, never invented at Plan:** the exact tool
-names + argument contracts; what the buttonless 🥼/🤒/🥼🥼 screen shows besides the
-state block and the universal prompt; the producer-brain rules that turn «перенеси на
-пятницу» / «пролечилась» / «не стала лечиться» into the right tool call; which existing
-flow handlers (`verdict_ok`, `verdict_rejected_flow`, `verdict_treatment_flow`,
-`doctor_reschedule_flow`, `treatment_done_picker`, `treatment_prolong_flow`,
-`treatment_cancel_flow`, `donor_verdict_ok`, `donor_verdict_rejected_flow`) are deleted
-outright versus re-pointed; and the polygon probes for the new rules.
+**Deleted outright** (doctor-only, no other entry point):
+- renders `render/sub_doctor_1st.py`, `render/sub_donor_verdict.py`;
+- flows `verdict_ok.py`, `verdict_rejected_flow.py`, `donor_verdict_ok.py`,
+  `donor_verdict_rejected_flow.py`, `doctor_reschedule_flow.py`;
+- entry pickers `doctor_1st_entry_picker.py`, `doctor_2nd_entry_picker.py`;
+- their `TrackBSubAction` members and `SubDoctor1stTemplates` / `SubDonorVerdictTemplates`
+  button labels.
+
+**Deleted PARTIALLY — read this before touching it.** `verdict_treatment_flow.py` has
+TWO entry points (verified 2026-07-29): the doctor screen's
+`TrackBSub.filter(F.action == VERDICT_TREATMENT)` at `:154`, which dies with the screen,
+and `enter_conveyor_treatment` at `:98`, called from `submenu_handler.py:306` for the
+🤒 track button, which SURVIVES (ruling 3). **The module stays; only its doctor-screen
+entry filter is removed.** Deleting the file breaks 🤒 Лечение.
+
+**Untouched** (ruling 3 — conveyor 3 territory): `render/sub_treatment.py`,
+`treatment_done_picker.py`, `treatment_prolong_flow.py`, `treatment_cancel_flow.py`.
+
+**KNOWN GAP, closed by conveyor 3 BY DESIGN — do not patch it.** The 🤒 Лечение button
+on the doctor screen was the only writer of `ACTION_SCHEDULED(kind="treatment")` against
+a doctor's plan step, i.e. the only way to mark a prescribed treatment step as `started`
+(`verdict_plan.py:8`). With it gone and conveyor 3 not yet built, a doctor's treatment
+step stays un-launched. This is the sanctioned pattern, not an oversight
+(`feedback_conveyor_no_interim_stubs`, owner 2026-07-14: big-bang, nothing on prod until
+ready, «дыру поздней фазы не пластырить»). Conveyor 3 makes treatment its own action and
+owns the launch.
 
 ## 5. Grill results
 

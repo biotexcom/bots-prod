@@ -8,9 +8,9 @@
 plan, not a phase of its own. Its 9 tasks stay valid and re-usable verbatim.
 
 ## Checklist
-- [x] Design · commit `f55c6e360` — **amended** `<hash>` (phases collapsed + change 15)
+- [x] Design · commit `f55c6e360` — amended `47743aa6e` (phases collapsed + change 15),
+  §4.15 CLOSED with the owner in chat
 - [x] Plan (changes 1/2/3/4/14 slice) · commit `06e7a8930`
-- [ ] Design amendment (change 15 open decisions) · commit `<hash>`
 - [ ] Plan (whole phase, changes 1–15) · commit `<hash>`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
@@ -70,19 +70,18 @@ Added by this Plan session (phase-A scope, grounded in code — see the plan's c
   keeps its deliberate `quote=False` apostrophe decision (C9).
 
 ## SCOPE of next step
-**Design amendment for change 15** — the owner ruled the buttons off 🥼/🤒/🥼🥼
-(design §4.15) but the decisions that make it buildable are NOT taken. Close exactly
-the OPEN list in §4.15: the four tool names + argument contracts (modelled on
-`reschedule_send` / `close_send`), what the buttonless screen shows, the producer-brain
-rules that map spoken words → tool call, which of the nine existing flow handlers die
-versus get re-pointed, and the polygon probes. Brain wording is authored VERBATIM and
-owner-approved (R1 rider).
+**ONE plan for changes 1–15.** The design is CLOSED — §4.15 was finished with the owner
+in chat 2026-07-29 (all four rulings recorded there); nothing in it is left open, so no
+further Design session is owed.
 
-**Run it on Fable + ultracode** — `.claude/rules/agent-models.md`: the brain-wording row
-wins, and the single collapsed phase authors brain text (changes 12, 13, 15). The same
-holds for the whole-phase Plan and Execute that follow.
+Fold the existing 9-task slice (`06e7a8930`, changes 1/2/3/4/14) in verbatim and add
+tasks for changes 5–13 and 15.
 
-Then ONE plan for changes 1–15, folding in the existing 9-task slice verbatim.
+**Model: Fable + xhigh** — `.claude/rules/agent-models.md`, the brain-wording row wins
+over the Plan row, and the collapsed phase authors brain text verbatim (changes 12, 13;
+R1 rider — the owner approves the wording before Execute). Ultracode is NOT needed at
+Plan (subagents are forbidden for its work, so it adds nothing over xhigh). Execute runs
+on Fable + xhigh for the same reason.
 
 ## READ-FIRST
 1. `docs/development/plans/2026-07-29-conveyor-2-fix-2-plan.md` — §1 briefing (exact
@@ -150,11 +149,14 @@ Carried from Design (still true, for phases B/C/D):
   §4.10 file lists the same way rather than trusting the enumeration.
 
 ## NOT DONE / residual (mandatory)
-- **Change 15's design decisions are NOT taken** — §4.15 records the owner's ruling and
-  everything verified from code, and lists what is still open. Nothing was invented to
-  fill the gap. That list is the next session's whole job.
 - **The whole-phase plan does not exist.** Changes 5–13 and 15 have no tasks; only the
   1/2/3/4/14 slice is planned. The collapse ruling landed after that slice was written.
+- **Change 15 leaves a KNOWN GAP, deliberately unpatched.** The 🤒 Лечение button on the
+  doctor screen was the only writer of `ACTION_SCHEDULED(kind="treatment")` against a
+  doctor's plan step. Once deleted, a doctor-prescribed treatment step cannot be
+  launched until conveyor 3 ships. Owner-sanctioned (`feedback_conveyor_no_interim_stubs`:
+  big-bang, nothing on prod until ready, «дыру поздней фазы не пластырить»). Design
+  §4.15 records it under KNOWN GAP — do not let a later session "fix" it with a stub.
 - **No code was written or run.** Plan stage: every task's RED state was proven by
   probe or by reading the exact source line, but nothing was implemented and
   `pytest tests/` was NOT run this session (there is nothing new to test yet). The
@@ -212,9 +214,9 @@ Carried from Design (still true, for phases B/C/D):
   source the design paraphrases.
 
 ## NEXT
-Design — invoke `dev-design` → amend
-`docs/development/plans/2026-07-29-conveyor-2-fix-2-design.md` §4.15 (close its OPEN
-list). **Switch `/model` to Fable + ultracode first.** Then one whole-phase Plan.
+Plan — invoke `dev-plan` → ONE plan for changes 1–15 in
+`docs/development/plans/2026-07-29-conveyor-2-fix-2-plan.md` (extend the existing file;
+its 9 tasks are already valid). **Switch `/model` to Fable first** (xhigh, not ultracode).
 
 ## OUT of scope
 Design changes 5–13 (thread message, `ConversationState` fold, message-kind merge,
