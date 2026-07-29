@@ -235,7 +235,6 @@ async def test_dispatcher_posts_named_reply() -> None:
     from unittest.mock import AsyncMock, MagicMock
 
     from apps.doctor.adapters.doctor_link import BoardDoctorDispatcher
-    from libs.doctor_link import DoctorCaseNotFoundError
 
     registry = MagicMock()
     holder = MagicMock(doctor_id=10, group_db_id=1, tg_group_id=-100_1)

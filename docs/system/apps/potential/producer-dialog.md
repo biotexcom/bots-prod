@@ -306,21 +306,26 @@ submenu re-render was skipped, the entry message left stale).
 outcome-missing paths).
 
 
-## The question tools — `ask_doctor` · `ask_lab` · `cancel_doctor_question`
+## The question tools — `ask_doctor` · `ask_lab`
 
 All confirm-gated and girl-from-context:
 
 - `ask_doctor` (`mcp_producer_tools.py::_run_ask_doctor`) — the doctor-bound
-  question BEFORE any lab workup. Belts, in order: one open question per DOCTOR
-  (fix-5 T12 made the belt per-performer — a lab question no longer blocks it),
-  then the shipped `_program_gate` (age gates + the pre-entry closures). Since
-  fix-5 T13 the ask also carries her collected analyses + the prior conclusion
-  when she has them (`system/apps/doctor/questions.md`). A
-  `kind="repeat_entry"` ask must carry `repeat_source`, `repeat_birth` (YYYY-MM)
-  and `repeat_cesarean`. The captured file rides along CODE-supplied.
-- `cancel_doctor_question` (`::_run_cancel_doctor_question`) — withdraws an
-  UNANSWERED question with a mandatory bilingual reason; once the doctor
-  answered, the ruling is recorded and the tool refuses.
+  question BEFORE any lab workup. Its only belt is the shipped `_program_gate`
+  (age gates + the pre-entry closures): change 16 item 8 removed the
+  one-open-question belt for the DOCTORS, so a follow-up asked while he is
+  silent rides through and appends into the open question's accordion
+  (`question_state.py::QuestionState.pending_ru`). Since fix-5 T13 the ask also
+  carries her collected analyses + the prior conclusion when she has them
+  (`system/apps/doctor/questions.md`). A `kind="repeat_entry"` ask must carry
+  `repeat_source`, `repeat_birth` (YYYY-MM) and `repeat_cesarean`. The captured
+  file rides along CODE-supplied.
+- **Withdrawal RETIRED (change 16 item 5, owner 2026-07-29).**
+  `cancel_doctor_question`, its schema, its result messages and the
+  `CandidateDoctorSink`-side `cancel_question` port + adapter are all deleted:
+  a question, once asked, is waited for. `DOCTOR_QUESTION_CANCELLED` stays in
+  the enum and in `question_state.py`'s READ branch so pre-change rows keep
+  folding (`database.md` §19); nothing writes it.
 - `ask_lab` (`::_run_ask_lab`, fix-5 T12) — the LAB's mirror: a question that
   needs an ANSWER, tracked on the card until the lab replies. `general=true` +
   a `lab_id` sends it to the lab's General topic, where it writes no event and

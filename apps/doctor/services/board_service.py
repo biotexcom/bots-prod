@@ -109,7 +109,8 @@ _ALBUM_MAX = 10  # sendMediaGroup hard limit
 _CAPTION_BUDGET = 1024 - 50
 
 # f9 §4.3/§4.9: the question-stage title vocabulary — ❓ open → 🟢 allowed /
-# 🔴 denied / 🚫 withdrawn before an answer → 🔵 once she enters real workup.
+# 🔴 denied → 🔵 once she enters real workup. (🚫 withdrawn is unreachable
+# since change 16 item 5 retired the withdrawal — pre-change topics keep it.)
 _QUESTION_GLYPH = "❓"
 
 # The «degrade, never fail» set for a surface repaint after a COMMITTED verdict

@@ -1,9 +1,15 @@
-"""fix-2 ledger 11 — the question SURFACE is gone from card and list.
+"""fix-2 ledger 11 — the f9 question SURFACE is gone from card and list.
 
-Owner 2026-07-29: «вопрос живёт только в треде». The f9 §4.10 line, its
-expandable and the list ladder's question rung are removed; the invisible
-bookkeeping (`question_state.py`) STAYS — it still gates «уже спрошено», pairs
-Q↔A and feeds the brain's STATE.
+The f9 §4.10 line, its expandable and the list ladder's question rung are
+removed; the invisible bookkeeping (`question_state.py`) STAYS — it pairs Q↔A
+and feeds the brain's STATE.
+
+SUPERSEDED IN PART by change 16 (same day, later): an ADMISSION question — «may
+she enter the programme at all» — paints the PERFORMER's own line again, because
+its answer is a DECISION and a decision belongs on the card. What stays gone is
+what this file pins: the f9 question line as a SEPARATE surface with its own
+«вопрос врачу» wording and its own list rung. The gating it once fed is gone too
+— change 16 item 8 retired «уже спрошено» for the doctors.
 """
 
 from __future__ import annotations

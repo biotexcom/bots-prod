@@ -25,7 +25,7 @@ from apps.potential.repositories.passport_repo import (
 from apps.potential.repositories.protocols import EventReader, EventWriter
 from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from apps.potential.services.protocols import CardFetcher
-from libs.doctor_link import DoctorCaseNotFoundError, DoctorDispatcher, QuestionAsk
+from libs.doctor_link import DoctorDispatcher, QuestionAsk
 from libs.llm.mcp.registry import ToolContext, all_tools, clear_registry
 from libs.models.enums import Surface
 from libs.repositories.protocols import ManagerAuthChecker

@@ -55,7 +55,8 @@ logger = structlog.get_logger(__name__)
 # f9 §4.3 item 5: EVERY doctor-bound question goes to doctor 1 — the asked
 # program picks the topic icon, never the routing.
 _QUESTION_DUTY: DoctorLinkDuty = "surrogate_verdict"
-# §4.9: 🚫 = withdrawn before an answer — glyph only, no text tail.
+# §4.9: 🚫 = withdrawn before an answer. UNREACHABLE since change 16 item 5
+# retired the withdrawal; kept so a pre-change topic still reads correctly.
 _CANCELLED_GLYPH = "🚫"
 
 

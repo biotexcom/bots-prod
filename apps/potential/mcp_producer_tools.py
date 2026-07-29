@@ -1458,9 +1458,10 @@ async def _run_ask_doctor(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     """f9 §4.1: the manager's doctor-bound question about the girl — with or
     without lab workup (fix-5 T13: when she HAS submissions by ask time, the
     package carries them ALL + the prior verdict verbatim; none → card +
-    passport only). Her first question births her doctor topic (§4.3). Every
-    belt — one open question per performer, the age/program gates — runs in
-    CODE, before the doctor is bothered (item 4)."""
+    passport only). Her first question births her doctor topic (§4.3). Its one
+    belt — the age/program gates — runs in CODE, before the doctor is bothered
+    (item 4); change 16 item 8 retired the one-open-question belt for the
+    doctors, so a follow-up rides through and appends on his line."""
     logger.info(
         "producer_tool_ask_doctor_started",
         manager_id=ctx.telegram_id,
@@ -2080,8 +2081,10 @@ def register() -> None:
                 "health, program asks) — before OR after lab workup: when she "
                 "has submissions, they ride along with the prior verdict. The "
                 "girl must be open in the dialog; her first question creates "
-                "her doctor topic. Code verifies: one open question per "
-                "performer, age gates, repeat facts. Use after the ✅ confirm."
+                "her doctor topic. A follow-up while he is silent joins the "
+                "question already open on his line — never refused. Code "
+                "verifies the age gates and the repeat facts. Use after the "
+                "✅ confirm."
             ),
             input_schema=_ASK_DOCTOR_SCHEMA,
             roles=frozenset(),

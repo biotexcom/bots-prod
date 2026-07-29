@@ -1,6 +1,7 @@
 """fix-2 ledger 11 — the ladder's question rung is RE-MAPPED, not deleted.
 
-The question line is gone from the list (questions live only in the thread), but
+The f9 question line is gone from the list (change 16 later gave the ADMISSION
+question the performer's own line back — this file pins the OLD rung's removal), but
 a girl whose only live thing is an open question must NOT vanish off the list:
 the winner falls through to her PERFORMER's own stage line (grill §5.10).
 """

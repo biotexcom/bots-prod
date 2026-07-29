@@ -233,6 +233,7 @@ _EVENT_RENDERERS: dict[EventType, Callable[[CandidateEvent, dict[str, Any]], str
         + (f" ({p.get('condition')})" if p.get("condition") else "")
     ),
     # f9 §4.9: withdrawn before the doctor answered — the reason stays here.
+    # READ-ONLY since change 16 item 5: no writer, pre-change rows only.
     EventType.DOCTOR_QUESTION_CANCELLED: lambda ev, p: (
         f"question withdrawn by the manager{_q(p)}"
     ),

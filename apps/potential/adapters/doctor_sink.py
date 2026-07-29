@@ -209,9 +209,10 @@ class EventCandidateDoctorSink:
     ) -> tuple[int, int | None]:
         """f7 §4.6: append the girl's repeat-entry ruling. f9 §4.6: when it
         ANSWERS an open manager question it rides the same cascade — the
-        question id lands on the payload, the answer reaches her card inbox,
-        and the id returns to the caller so the doctor-side ❓→🟢/🔴 repaint +
-        sweep-hold release fire too (mirror of `pre_entry_decision`)."""
+        question id lands on the payload and returns to the caller so the
+        doctor-side ❓→🟢/🔴 repaint + sweep-hold release fire (mirror of
+        `pre_entry_decision`). Change 16 item 4: no copy into her thread — her
+        card states the decision on the doctor's own line."""
         question_event_id = await self._open_question_event_id(contact_id)
         event_id: int = await self._pool.fetchval(
             """

@@ -12,12 +12,11 @@ Cross-links: `system/apps/doctor/observer.md` (the proposal + press machinery), 
 | The question itself — a plain UNPINNED named message `{sender}:\n{text}` | `apps/doctor/adapters/doctor_link.py::BoardDoctorDispatcher._deliver_named` |
 | Scene 2 — a follow-up question into her live topic (board + title untouched) | `doctor_link.py::BoardDoctorDispatcher.ask_question` (header-exists branch) |
 | Ruling repaint ❓→🟢 / 🔴 on both cards + the topic title | `board_service.py::DoctorBoardService.repaint_question_stage` |
-| Cancel repaint ❓→🚫 (glyph only, no text tail) | `doctor_link.py::BoardDoctorDispatcher.cancel_question` → `repaint_question_stage` |
 | Dispatch re-title ❓/🟢→🔵 when she enters real workup | `board_service.py::DoctorBoardService.open_case_surface` (`edit_forum_topic` step) |
 | The manager's card question line `{circle} {performer icon} {date} {вопрос врачу \| вопрос лаборатории} [N дн.]` + Q/A expandable | `apps/potential/features/potential_pipeline/render/question_line.py::build_question_line` |
 | The SAME line on the LIST row — as a ladder winner, never beside one (fix-5 T11) | `apps/potential/features/potential_pipeline/render/track_b_stage_view.py::build_b_winner_line` |
 | A closed ruling as the 💤 idle winner | `apps/potential/features/potential_pipeline/render/idle_line.py::build_idle_line` |
-| The answer in the manager's card inbox (💬 badge) | `apps/potential/adapters/doctor_sink.py::EventCandidateDoctorSink._write_question_answer` |
+| The answer on the manager's card — the doctor's own line, 🟢/🔴 + the bold outcome label | `apps/potential/features/potential_pipeline/render/track_line.py::build_admission_question_line` |
 | Full-stop card — the WHOLE grid, blocked actions red (fix-5 F2-65 T2) | `apps/potential/features/potential_pipeline/render/main_card.py::_build_stop_grid` |
 | Stop popup RU «🔴 Врач отказал до анализов — девушку можно только в архив» / UZ «🔴 Shifokor tahlillargacha rad etdi — qizni faqat arxivga» | `apps/potential/features/potential_pipeline/templates/main_card.py::MainCardTemplates.popup_pre_entry_stop` |
 | DIF popup RU «🔴 Врач отказал в программе сурмама — ДИФ закрыт» / UZ «🔴 Shifokor surmama dasturini rad etdi — DIF yopiq» | `templates/main_card.py::MainCardTemplates.popup_dif_surrogate_pre_entry` |
@@ -27,7 +26,6 @@ Cross-links: `system/apps/doctor/observer.md` (the proposal + press machinery), 
 | Tool | Surface | File · symbol |
 |---|---|---|
 | `ask_doctor` | `MANAGER_ANALYSES` (producer) | `apps/potential/mcp_producer_tools.py::_run_ask_doctor` |
-| `cancel_doctor_question` | `MANAGER_ANALYSES` (producer) | `apps/potential/mcp_producer_tools.py::_run_cancel_doctor_question` |
 | `record_decision(kind="pre_entry")` | `DOCTOR_OPERATOR` (observer) | `apps/doctor/mcp_tools_decision.py::_commit_pre_entry` |
 | `ask_lab` — the LAB's mirror of `ask_doctor` (fix-5 T12) | `MANAGER_ANALYSES` (producer) | `apps/potential/mcp_producer_tools.py::_run_ask_lab` |
 
@@ -39,12 +37,12 @@ Cross-links: `system/apps/doctor/observer.md` (the proposal + press machinery), 
 |---|---|---|
 | `DOCTOR_MESSAGE` (direction=`manager`) with an additive `question` key | `question: {kind, program, repeat: {source, birth, cesarean} \| null}` beside the shipped relay keys | `mcp_producer_tools.py::_run_ask_doctor` |
 | `PRE_ENTRY_DECISION` | `question_event_id, case_id, program, answer, when_date, condition, motivation, note, clinician_id, clinician_kind, dialog_id, full_ru, full_uz` | `apps/potential/adapters/doctor_sink.py::EventCandidateDoctorSink.pre_entry_decision` |
-| `DOCTOR_QUESTION_CANCELLED` | `question_event_id, full_ru, full_uz, dialog_id` | `mcp_producer_tools.py::_run_cancel_doctor_question` |
+| `DOCTOR_QUESTION_CANCELLED` | `question_event_id, full_ru, full_uz, dialog_id` | RETIRED (change 16 item 5) — no writer; the fold still READS it for pre-change rows |
 | `REPEAT_ENTRY_DECISION` (f7) gains | `question_event_id, full_ru, full_uz` | `doctor_sink.py::EventCandidateDoctorSink.repeat_entry_decision` |
 
 Doctor-side snapshot fields (additive, read-both — `apps/doctor/models/snapshot.py`): `question_board_mid`, `question_card_mid`, `question_glyph`. `CaseHeader.passport_file_id` is `str | None` — a question-born case may hold no passport. `doctor_cases.pending_question` (column + partial index shipped in ф4, `db/migrations/doctor/001_init.sql:11,20`) gets its first writer here: `apps/doctor/repositories/case_repo.py::DoctorCaseRepository.set_pending_question`.
 
-Title glyph lifecycle: `❓` open → `🟢` allowed / `🔴` denied / `🚫` withdrawn before an answer → `🔵` on entering real workup (then the standard verdict glyphs).
+Title glyph lifecycle: `❓` open → `🟢` allowed / `🔴` denied → `🔵` on entering real workup (then the standard verdict glyphs). `🚫` (withdrawn) is unreachable since change 16 item 5 retired the withdrawal.
 
 ## The ONE fold
 
@@ -84,7 +82,7 @@ Every consequence consumer reads this fold — a second derivation is a defect. 
 
 ## Flows
 
-**Ask (`_run_ask_doctor`).** `_not_confirmed` → `_no_contact` → arg parse (`_parse_ask_args`) → fetch card → belt 1: one open question per DOCTOR (`QUESTION_ALREADY_OPEN`; a lab question does not block it) → belt 2: `_program_gate` (age gates + the pre-entry closures) → resolve the manager pseudonym + the CODE-supplied file → read the package (`DoctorDispatchService.question_package`, below) → `DoctorDispatcher.ask_question(QuestionAsk)` → signals → the question event.
+**Ask (`_run_ask_doctor`).** `_not_confirmed` → `_no_contact` → arg parse (`_parse_ask_args`) → fetch card → the ONLY belt: `_program_gate` (age gates + the pre-entry closures) → resolve the manager pseudonym + the CODE-supplied file → read the package (`DoctorDispatchService.question_package`, below) → `DoctorDispatcher.ask_question(QuestionAsk)` → signals → the question event.
 
 **The ask PACKAGE (fix-5 F2-68 case-1 T13).** When she HAS submitted analyses by
 ask time, ANY doctor-bound question about her — a scout «можно ей …?» included,
@@ -104,11 +102,11 @@ the question message: evidence first, then what is asked of it. `DoctorNotConfig
 
 **Round-less case.** A question-born case has `rounds == []`. `apps/doctor/services/dialog_service.py::_first_turn_prompt` branches on that and never calls `collected_set` (the old `send_id=0` crash is structurally unreachable); `apps/doctor/services/expected_line.py::build_expected_line(open_question=True)` returns `ОЖИДАЕТСЯ: решение врача по открытому вопросу`; `board_service.py::_rebuild_rounds` re-posts + re-pins the first-stage card so a healed topic is never bodyless.
 
-**Ruling cascade (on ✅, under the topic lock).** 1) `sink.pre_entry_decision` writes the ruling event; 2) it code-resolves the open question (`_open_question_event_id`) and delivers the answer into the manager's inbox through the shipped `doctor_message` seam — the `[m…]` anchor closes and the 💬 badge lights with zero new inbox code, and the `(event_type, group_key)` dedup makes a press retry idempotent (`group_key` = the proposal row id, carried by `ToolContext.proposal_id`); 3) `board_service.py::commit_question_ruling_surface` repaints ❓→🟢/🔴; 4) it clears `pending_question` + touches, so the 12h sweep clock counts from the ANSWER. Wired at `apps/doctor/features/dialog/handlers.py::_commit_question_ruling`.
+**Ruling cascade (on ✅, under the topic lock).** 1) `sink.pre_entry_decision` writes the ruling event; 2) it code-resolves the open question (`_open_question_event_id`) and RETURNS its id — change 16 item 4 deleted the copy into the manager's thread, because the ruling is a decision and her card states it on the doctor's own line; 3) `board_service.py::commit_question_ruling_surface` repaints ❓→🟢/🔴; 4) it clears `pending_question` + touches, so the 12h sweep clock counts from the ANSWER. Wired at `apps/doctor/features/dialog/handlers.py::_commit_question_ruling`.
 
 Error split, deliberate: the event writes PROPAGATE (they are the record), the surface repaints DEGRADE at `logger.error("question_ruling_repaint_failed")` (error topic), and the `pending_question` clear PROPAGATES — losing it would hold the topic forever.
 
-**Cancel.** Only while unanswered. The event is written FIRST, then `DoctorDispatcher.cancel_question` delivers the reason as a named message and flips ❓→🚫 on a question-stage topic (a topic already in workup repaints nothing). A missing case logs `cancel_question_surface_failed` and the cancel still succeeds — the record is the truth.
+**Cancel — RETIRED (change 16 item 5, owner 2026-07-29: «нельзя действие отменить»).** A question, once asked, is waited for. The tool, its port method and its adapter are deleted; `DOCTOR_QUESTION_CANCELLED` keeps only its READ branch in `question_state.py` for pre-change rows.
 
 ## Gate feed (§4.7)
 

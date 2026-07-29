@@ -1,6 +1,6 @@
 ---
 name: potential-doctor-questions
-description: Use when the manager asks how to ask the doctor about a girl before any analyses, whether she can ask about a girl who has not been sent to the lab yet, what the 🔵 🥼 "question to the doctor" line on the card means, why her question turned 🟢 green or 🔴 red, where the doctor's answer arrives, why the bot says a question is already asked, how to take a question back, why a girl can no longer be sent as a surrogate or a donor after the doctor answered, why a stopped card now shows only three buttons, what the popup "the doctor refused before the analyses" means, or whether she should ask the doctor about the donor programme herself.
+description: Use when the manager asks how to ask the doctor about a girl before any analyses, whether she can ask about a girl who has not been sent to the lab yet, what the 🔵 🥼 "question to the doctor" line on the card means, why her question turned 🟢 green or 🔴 red, where the doctor's answer arrives, why she can ask the doctor again while he is silent, why a decision does not arrive as a message, why a girl can no longer be sent as a surrogate or a donor after the doctor answered, why a stopped card now shows only three buttons, what the popup "the doctor refused before the analyses" means, or whether she should ask the doctor about the donor programme herself.
 ---
 
 # Asking the doctor about a girl before any analyses
@@ -53,45 +53,57 @@ automatically.
 The girl's card gets one new line:
 
 ```
-🔵 🥼 20 Jul · question to the doctor
-▸ Question: can we take her as a surrogate with hypertension?
+🔵 🥼 20 Jul · waiting for the conclusion
+▸ Can we take her as a surrogate with hypertension?
 ```
 
 The line is blue 🔵 while the doctor has not answered. It is passive — no reminders, no
-pings. The full question sits in the expandable block under it.
+pings. Her question itself sits in the expandable block under it, which is what makes
+the blue line mean something: without it "waiting for the conclusion" says nothing about
+what she is waiting for.
 
-The same line shows on her row in the list, so an open question is visible without
-opening her card.
+It is the doctor's OWN line. Whether she sent him her analyses or asked him a question,
+the manager sees ONE blue line per doctor, worded the same way — never two.
 
-When the doctor answers, the line changes colour and gains his answer:
+When he answers, the line changes colour and his answer replaces the question:
 
 ```
-🟢 🥼 21 Jul · question to the doctor
-▸ Question: … / Answer: yes, from March (chief doctor)
+🟢 🥼 21 Jul · (a green tick day)
+▸ Fits the programme
 
-🔴 🥼 21 Jul · question to the doctor
-▸ Question: … / Answer: no — hypertension (doctor)
+  One kidney is not a contraindication, function is preserved.
+
+🔴 🥼 21 Jul · (a red day)
+▸ Does not fit the programme
+
+  With one kidney it is not possible.
 ```
 
-Green 🟢 = he allowed it, red 🔴 = he refused. Who answered — doctor, chief doctor or
-nurse — is written in the answer itself. The answer ALSO arrives in the manager's
-message inbox for that girl, with the 💬 badge, so she does not have to watch the card.
+Green 🟢 = he allowed it, red 🔴 = he refused. The first line of the block names the
+outcome, so the manager reads it without opening the block; his own words are below it.
+The question is not repeated under its answer — she asked it, she remembers it, and a
+second copy only makes the block longer.
+
+**The decision does NOT arrive as a message.** It is not in the correspondence thread and
+there is no 💬 badge and no "read" button for it. That is deliberate: a decision about
+the girl belongs on her card, where it stays; a message would need acknowledging and then
+scroll away. Everything that is NOT a decision — "she will be late", "please look at her
+ultrasound" — still lives in the thread with its read button.
 
 An allow here is **provisional**: it means "by what we know today she fits". The real
 verdict still comes after the analyses.
 
-## One question at a time
+## Ask again while he is silent
 
-While a question is open, a second one is refused — the answer is "a question is already
-asked for this girl". The reason is simple: one doctor, one question, one answer; a
-stack of parallel questions in his group is how answers get attached to the wrong one.
+A question, once asked, is waited for — there is no taking it back. While he has not
+answered, the manager may ask more: "and she had a miscarriage last year, does that
+change it?" A follow-up does NOT open a second line — it joins the question already on
+his line, inside the same expandable block, and his single answer closes them all.
 
-If the manager changed her mind before he answered, she can take the question back. The
-reason is mandatory and travels to the doctor — he sees why he no longer needs to answer.
-The line disappears from her card; the reason stays in her history.
-
-Once he HAS answered, there is nothing to cancel: the ruling is recorded. The manager
-simply does not act on it.
+**Why it works this way.** Refusing the follow-up did not stop her asking — it pushed her
+into ordinary correspondence, where his reply landed in the thread as a message, and the
+card kept no trace of the decision. One line that grows is honest; a refusal that
+redirects her elsewhere is not.
 
 ## What a refusal closes
 
@@ -137,10 +149,15 @@ What the note says depends on WHY the door is shut, not on which button was pres
 
 | Meaning | RU | UZ |
 |---|---|---|
-| The question line wording — to a doctor | вопрос врачу | shifokorga savol |
-| The question line wording — to the lab | вопрос лаборатории | laboratoriyaga savol |
-| The same line once it has been waiting (N = days) | вопрос врачу N дн. | shifokorga savol N kun |
-| ...to the lab | вопрос лаборатории N дн. | laboratoriyaga savol N kun |
+| The blue doctor line, on the day it was sent or asked | ждём заключение | xulosani kutyapmiz |
+| The same line once it has been waiting (N = days) | ждём заключение N дн. | xulosani kutyapmiz N kun |
+
+**The first line of the expandable block, once he answered**
+
+| Meaning | RU | UZ |
+|---|---|---|
+| He allowed her into the programme | Подходит в программу | Dasturga to'g'ri keladi |
+| He refused her | Не подходит в программу | Dasturga to'g'ri kelmaydi |
 
 **Popups**
 

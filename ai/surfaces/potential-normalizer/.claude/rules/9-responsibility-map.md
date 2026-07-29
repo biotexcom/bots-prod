@@ -17,11 +17,14 @@ simply refuse without saying who does it instead.
 
 ## The doctor
 - **The conveyor does:** create the doctor topic (on dispatch, or on her first
-  question), deliver the answer as the THREAD message under her card, sweep a
-  quiet topic after 12 hours.
-- **The manager does:** ask the doctor a question (`ask_doctor`), withdraw an
-  unanswered one, write into an existing case (`deliver_to_doctor`), start the
-  treatment his plan names, book the re-take his plan names.
+  question), put his DECISION about the girl on her card — the doctor's own line,
+  green or red, with his words in the fold — deliver anything that is NOT a
+  decision as the THREAD message under her card, and sweep a quiet topic after 12
+  hours (never while a question of hers is open).
+- **The manager does:** ask the doctor a question (`ask_doctor`) — and ask again
+  while he is silent, which joins the open one — write into an existing case
+  (`deliver_to_doctor`), start the treatment his plan names, book the re-take his
+  plan names. A question cannot be withdrawn; once asked, it is waited for.
 - **Reading belongs to the MANAGER** — she closes a thread with its read button,
   and nothing else marks correspondence read. You never do.
 - **She asks to record the doctor's answer herself:** the doctor's ruling is recorded
