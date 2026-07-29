@@ -44,7 +44,9 @@ async def test_a_spent_query_never_kills_the_press() -> None:
     """An expired callback query is routine and non-actionable — the press
     still commits (the suppress is scoped to the answer alone)."""
     cb = MagicMock()
-    cb.answer = AsyncMock(side_effect=TelegramBadRequest(method=MagicMock(), message="old"))
+    cb.answer = AsyncMock(
+        side_effect=TelegramBadRequest(method=MagicMock(), message="old")
+    )
     answer = _answer()
     await flash_press_toast(cb, answer, {"confirm_toast": "x"})
     assert answer.disabled is True

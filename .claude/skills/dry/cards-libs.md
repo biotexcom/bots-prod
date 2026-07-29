@@ -11,6 +11,8 @@
 - `libs.providers.delivered_refs` — DI wiring for the deliveries-map repo
 - `libs.files.markers` — brain-facing glance marker for a captured bare file
 - `libs.files.bare_capture` — shared bare-file capture→glance seam (doctor + lab General)
+- `libs.files.link_tokens` — temporary file links for the conversation thread
+- `libs.providers.link_tokens` — DI wiring for the link-token service
 
 ### libs.core.uzbek_latin
 `libs/core/uzbek_latin.py`
@@ -141,3 +143,37 @@
   line); `libs.files.capture` (the capture body this wraps).
 - **Example** (doctor `_capture_bare_file`): delegates verbatim with
   `source=FileSource.DOCTOR` + the doctor log-event names.
+
+### libs.files.link_tokens
+`libs/files/link_tokens.py`
+**Card scope:** paths `libs/files/link_tokens.py` · verified `cd1779d2e`
+- **Use when:** a surface must show a Telegram file as a LINK rather than
+  re-send the bytes. `LinkTokenService.create(target, conversation_key=…)` mints
+  a 128-bit urlsafe token in Redis; `resolve(token)` gives back the
+  `{file_id, kind}`; `kill_conversation(key)` kills every token of one
+  conversation at once — what the thread's READ button does (fix-2 §4.8). The
+  HTTP half is `libs/api/routes/files.py`.
+- **Extension points:** `SAFETY_TTL_SECONDS` is the back-stop for a thread
+  nobody reads, NOT the primary lifetime — the conversation's read is. A new
+  link KIND is a `LinkTarget.kind` string plus a media-type row in the route.
+- **NOT for / do not merge with:** `libs.files.repo` / `libs.files.capture`
+  (the permanent capture record of a file — this is an ephemeral bearer
+  pointer AT one, and it dies); `libs.telegram.dm_files` /
+  `libs.telegram.media_albums` (they SEND the bytes; this avoids sending them).
+- **Never log the token value** — it is the whole credential (§4.8, pinned by
+  a test that greps the captured logs).
+- **Example** (thread renderer): `token = await links.create(LinkTarget(
+  file_id=fid, kind="photo"), conversation_key=key)` →
+  `<a href="{domain}/files/{token}">the file word-link</a>`.
+
+### libs.providers.link_tokens
+`libs/providers/link_tokens.py`
+**Card scope:** paths `libs/providers/link_tokens.py` · verified `cd1779d2e`
+- **Use when:** the DI wiring for `LinkTokenService` — APP scope over the shared
+  Redis. Manually listed in `get_libs_providers()` (DI §6 — `libs/providers/` is
+  never auto-discovered, and a missing line resolves nowhere).
+- **Extension points:** none — one `@provide`.
+- **NOT for / do not merge with:** `libs.providers.files` (the permanent file
+  repo's wiring).
+- **Example:** resolved via `get_libs_providers()`; consumers inject
+  `LinkTokenService`.

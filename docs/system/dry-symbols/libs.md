@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: c48816a0e · symbols 658 · documented 382 · undocumented 276 -->
+<!-- generated: cd1779d2e · symbols 664 · documented 387 · undocumented 277 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -92,6 +92,7 @@
 `confirm_turn(deps, tool_context, outcome_ok, on_success, log_extra, silent_failure, on_failure) -> None` — ✅: state → committing FIRST (handlers-potential.md §33), send one `CONFIRMED` · `libs/flows/brain_dialog.py:859`
 
 ## create
+`create(target, conversation_key) -> str` — Mint a token for `target`, registered under its conversation. · `libs/files/link_tokens.py:57`
 `create_ad_contact_on_conn(conn, name, age, source, assigned_to, has_uz_phone) -> int` · `libs/ad_intake/protocols.py:26`
 `create_ad_contact_on_conn(conn, name, age, source, assigned_to, has_uz_phone) -> int` · `libs/ad_intake/repo.py:124`
 `create_date_picker_router(config) -> Router` — Build the Router with the FSM entry handler ONLY. · `libs/flows/date_picker.py:115`
@@ -350,6 +351,7 @@
 `reply_ref_suffix(ref) -> str | None` — The INPUT-line suffix for a resolved reply: kind FILE -> · `libs/flows/delivered_refs.py:237`
 
 ## resolve
+`resolve(token) -> LinkTarget | None` — The token's target, or None when it is unknown, expired or killed. · `libs/files/link_tokens.py:79`
 `resolve_confirm_files(resolver, facts, log_extra) -> list[FilePair]` — The confirm's subject files via the seam's resolver ([] = text-only · `libs/flows/group_confirm.py:224`
 `resolve_delivered_refs(repo, chat_id, message_ids, log_extra) -> dict[int, DeliveredRef]` — Degrading READ twin of `record_delivered_ref` (post-work reviewer · `libs/flows/delivered_refs.py:213`
 `resolve_pending_row(proposals, data, chat_id, thread_id) -> ProposalRow | None` — f7 §4.5 step 1: the FSM stash first, the topic's latest pending row as · `libs/flows/observer_proposals.py:837`
@@ -501,6 +503,7 @@
 `hooks() -> dict[HookEvent, list[HookMatcher]]` — The value for `ClaudeProcessManager(hooks=...)`. · `libs/llm/hooks/claim_guard.py:376`
 `input_media_for(kind, file_id, caption) -> MediaUnion` — One album item by its snapshot kind (photo/video/document 3-way) — one · `libs/telegram/media_albums.py:40`
 `jump_link(group_id, thread_id) -> str` — Deep link into a private-supergroup topic (members only). · `libs/telegram/board_card.py:42`
+`kill_conversation(conversation_key) -> None` — Kill every token of one conversation — what [Прочитано] does. · `libs/files/link_tokens.py:93`
 `latinize_uzbek(text) -> str` — Replace every Cyrillic character with its Uzbek-Latin form. · `libs/core/uzbek_latin.py:117`
 `leave_claude_surface(tid, managers, operator_id, after, capture_outcome) -> None` — Unified catch-all cleanup (design §4.1/§2.3): cancel the in-flight runner · `libs/llm/engine/claude_runner.py:287`
 `lift_pending_confirm_keyboards(proposals, sender, chat_id, thread_id) -> None` — F2-53 §4 first half: a new batch is being judged — lift every pending · `libs/flows/group_confirm.py:240`
@@ -615,6 +618,7 @@
 `LabBindingConfig` — Lab INFRA settings (env prefix: LAB__). Lab IDENTITY (id/name/group/ · `libs/core/config.py:33`
 `LabOperatorPool` — The lab-operator pool (Sonnet 5). MUST be a different semaphore than LabPool: · `libs/llm/engine/claude_pool.py:48`
 `LabPool` — The read_file / document-reader spawn pool (Sonnet 5 vision). Distinct DI key · `libs/llm/engine/claude_pool.py:43`
+`LinkTarget` — What a link token resolves to. · `libs/files/link_tokens.py:41`
 `LlmProvider` — Which LLM vendor served a call. Stored as text in call_bot.llm_usage. · `libs/models/enums.py:50`
 `LlmPurpose` — Why an LLM call was made. Stored as text in call_bot.llm_usage.purpose. · `libs/models/enums.py:57`
 `Manager` — Frozen Pydantic model for a manager record. · `libs/models/manager.py:10`
@@ -721,6 +725,7 @@
 `GroupSender` · `libs/telegram/group_sender.py:79`
 `IntakeService` · `libs/ad_intake/service.py:30`
 `LangMiddleware` — Set i18n language ContextVar from user's Telegram language_code. · `libs/middleware/dispatcher/lang.py:15`
+`LinkTokenService` — Mint, resolve and mass-kill the thread's temporary file links. · `libs/files/link_tokens.py:49`
 `LlmUsageRecorder` · `libs/llm/usage.py:19`
 `LoggingContextMiddleware` — Bind user_id, update_type and a per-update flow_run_id on every update. · `libs/middleware/dispatcher/logging_context.py:19`
 `ManagerAccessMiddleware` — Private chat access guard with one-time denial reply. · `libs/middleware/feature/manager_access.py:34`
@@ -793,6 +798,7 @@
 `RETRYABLE_API_METHODS = frozenset({'editMessageText', 'editMessageCaption', 'editMes…` · `libs/telegram/transient_retry.py:49`
 `RETRY_ATTEMPTS = 3` · `libs/telegram/transient_retry.py:66`
 `REVIEW_SEMAPHORE = asyncio.Semaphore(2)` · `libs/llm/gemini/client.py:23`
+`SAFETY_TTL_SECONDS = 7 * 24 * 3600` · `libs/files/link_tokens.py:28`
 `SAME_MESSAGE_EDIT_SPACING_S = 1.1` · `libs/telegram/group_sender.py:52`
 `SELF_PREFIX = '[[SELF:'` · `libs/flows/brain_markers.py:58`
 `SERVICE_CONTENT_TYPES = frozenset({ContentType.FORUM_TOPIC_CREATED, ContentType.FORU…` · `libs/telegram/service_messages.py:30`

@@ -9,6 +9,7 @@ from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.files import FilesProvider
 from libs.providers.infra import InfraProvider
+from libs.providers.link_tokens import LinkTokenProvider
 from libs.providers.llm_usage import LlmUsageProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.providers.storage import BlobStorageProvider
@@ -45,4 +46,6 @@ def get_libs_providers() -> list[Provider]:
         ObserverProposalsProvider(),
         # f8b: the deliveries map (manual per DI §6).
         DeliveredRefsProvider(),
+        # fix-2 §4.8: the thread's temporary file links (manual per DI §6).
+        LinkTokenProvider(),
     ]
