@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import dataclasses
+import pathlib
 from collections.abc import Generator
 from datetime import date, datetime
 
@@ -21,11 +21,6 @@ from apps.potential.models.track_state import (
     CokeState,
     OtherTrackState,
     PeriodState,
-)
-from apps.potential.services.track_state.question_state import (
-    QuestionPerformer,
-    QuestionState,
-    QuestionStateKind,
 )
 from libs.core.i18n import _lang_var
 
@@ -204,75 +199,20 @@ class TestIdleLineExpandable:
 
 
 class TestIdleLineQuestion:
-    """f9 §4.10: a CLOSED doctor question joins the 💤 candidates."""
+    """fix-2 ledger 11: a closed question no longer joins the 💤 line.
 
-    def _row_with_question(self, q: QuestionState) -> CandidateRow:
-        row = _mk_row(
-            PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 5, 1))
-        )
-        return dataclasses.replace(row, question=q)
+    The rung is gone with the whole question surface — the idle line now
+    only competes among real ACTIONS. The bookkeeping still records the
+    ruling; it simply has no render."""
 
-    def test_a_denied_ruling_newer_than_everything_wins_the_idle_line(self) -> None:
-        row = self._row_with_question(
-            QuestionState(
-                kind=QuestionStateKind.DENIED,
-                ask_event_id=10,
-                close_date=date(2026, 5, 12),
-                question_ru="можно ли её?",
-                answer_ru="нельзя — гипертония",
-                clinician_kind="doctor",
-            )
+    def test_a_closed_question_never_reaches_the_idle_line(self) -> None:
+        from apps.potential.features.potential_pipeline.render import (
+            idle_line as module,
         )
-        line, full = build_idle_line(row, TODAY)
-        # The existing doctor-icon rule renders a deny 🔴 (not ❌) — no new rules.
-        assert "🥼" in line
-        assert "🔴" in line
-        assert "нельзя — гипертония" in full
 
-    def test_an_allowed_ruling_renders_the_success_marker(self) -> None:
-        row = self._row_with_question(
-            QuestionState(
-                kind=QuestionStateKind.ALLOWED,
-                ask_event_id=10,
-                close_date=date(2026, 5, 12),
-                question_ru="можно ли её?",
-                answer_ru="можно, с марта",
-                clinician_kind="chief_doctor",
-            )
-        )
-        line, full = build_idle_line(row, TODAY)
-        assert "🥼" in line
-        assert "можно, с марта" in full
+        src = module.__file__
+        assert src is not None
+        text = pathlib.Path(src).read_text(encoding="utf-8")
+        assert "question_answer_full" not in text
+        assert "QuestionStateKind" not in text
 
-    def test_a_closed_lab_question_wears_the_lab_icon(self) -> None:
-        """Post-work (reviewer fan-out): the idle candidate hardcoded the
-        doctor icon from the pre-T12 world where every closed question WAS a
-        doctor question. A closed lab question must wear the lab's own icon,
-        mirroring question_line.py's performer rule."""
-        row = self._row_with_question(
-            QuestionState(
-                kind=QuestionStateKind.ALLOWED,
-                ask_event_id=10,
-                close_date=date(2026, 5, 12),
-                question_ru="какая пробирка нужна?",
-                answer_ru="фиолетовая, ЭДТА",
-                performer=QuestionPerformer.LAB,
-            )
-        )
-        line, full = build_idle_line(row, TODAY)
-        assert "🧪" in line
-        assert "🥼" not in line
-        assert "фиолетовая, ЭДТА" in full
-
-    def test_an_open_question_never_reaches_the_idle_line(self) -> None:
-        # An OPEN question shows as its own list line, not as a 💤 winner.
-        row = self._row_with_question(
-            QuestionState(
-                kind=QuestionStateKind.OPEN,
-                ask_event_id=10,
-                ask_date=date(2026, 5, 13),
-                question_ru="можно ли её?",
-            )
-        )
-        line, _full = build_idle_line(row, TODAY)
-        assert "🥼" not in line

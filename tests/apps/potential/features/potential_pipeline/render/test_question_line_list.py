@@ -1,10 +1,8 @@
-"""The open-question line on the LIST row — fix-5 T11 rewrote the rule.
+"""fix-2 ledger 11 — the ladder's question rung is RE-MAPPED, not deleted.
 
-f9 clarify 11 said the question shows «regardless of priority group», riding
-BESIDE the winner. Owner 2026-07-26 revoked that: «всегда без исключений одно
-действие в списке». The question is now a REGULAR ladder competitor — it takes
-the row when it WINS its performer's rung, and lives on the card only when it
-loses. A CLOSED ruling still reaches the list through the 💤 idle winner.
+The question line is gone from the list (questions live only in the thread), but
+a girl whose only live thing is an open question must NOT vanish off the list:
+the winner falls through to her PERFORMER's own stage line (grill §5.10).
 """
 
 from __future__ import annotations
@@ -81,15 +79,16 @@ def _open_question() -> QuestionState:
     )
 
 
-def test_an_open_question_takes_the_row_when_it_wins_the_ladder() -> None:
-    """An idle girl has no competing stage, so the question IS the action.
+def test_an_open_question_never_takes_the_row(self_free: None = None) -> None:
+    """fix-2 ledger 11: the question is not a list line any more.
 
-    The row's group is COMPUTED here (as production does) rather than pinned to
-    IDLE — the whole point of T11 is that the question now reaches the ladder."""
+    Her row still RENDERS (she does not vanish) — it falls through to her
+    performer's own stage line, which is the re-map grill §5.10 demanded."""
     row = _row(question=_open_question())
     text = _text(replace(row, priority_group=compute_priority_group(row)))
-    assert "вопрос врачу" in text
-    assert "можно ли её в сурмаму?" in text
+    assert "вопрос врачу" not in text
+    assert "можно ли её в сурмаму?" not in text
+    assert text.strip()  # the girl is still on the list
 
 
 def test_a_new_girl_stays_new() -> None:

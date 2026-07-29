@@ -144,7 +144,6 @@ _UNPAIRED_EVENT_ALLOWLIST: frozenset[str] = frozenset(
         "doctor_delivery_completed",
         "flown_txn_started",
         "identity_search_completed",
-        "inbox_item_reply_started",
         "other_complete_picker_started",
         "other_completed",
         "owner_started",

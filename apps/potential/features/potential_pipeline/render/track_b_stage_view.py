@@ -22,7 +22,7 @@ from apps.potential.features.potential_pipeline.render.track_line import TrackLi
 from apps.potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
 )
-from apps.potential.models.enums import PriorityGroup, TrackBStageKind
+from apps.potential.models.enums import PriorityGroup
 from apps.potential.models.list_page import CandidateRow
 
 
@@ -60,9 +60,6 @@ def build_b_winner_line(row: CandidateRow, today: date) -> TrackLine | None:
 
     Imported lazily to avoid a priority↔view import cycle.
     """
-    from apps.potential.features.potential_pipeline.render.question_line import (
-        build_question_line,
-    )
     from apps.potential.features.potential_pipeline.render.track_b_analyses_line import (  # noqa: E501
         build_analyses_lines,
     )
@@ -102,8 +99,12 @@ def build_b_winner_line(row: CandidateRow, today: date) -> TrackLine | None:
             PriorityGroup.DOCTOR_2ND: row.doctor_2nd.kind,
             PriorityGroup.ANALYSES: row.analyses.kind,
         }.get(g)
-        if g == owns and stage_active is not TrackBStageKind.ACTIVE:
-            return build_question_line(question, today)
+        # fix-2 ledger 11: the question rung is GONE from the ladder. It is
+        # re-mapped, not deleted: the winner falls through to the PERFORMER's
+        # own stage line below, so a girl whose only live thing is an open
+        # question still shows her doctor/analyses line instead of vanishing
+        # off the list (grill §5.10).
+        _ = (owns, stage_active)
     if g == PriorityGroup.DOCTOR_1ST:
         return _first_active(
             build_doctor_1st_lines(

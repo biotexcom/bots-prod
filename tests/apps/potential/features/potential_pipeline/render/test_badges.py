@@ -139,18 +139,13 @@ def test_every_badge_site_counts_the_same_way() -> None:
     )
 
 
-def test_dialog_entry_hint_when_unseen() -> None:
-    from apps.potential.features.potential_pipeline.templates.analysis_templates import (  # noqa: E501
-        ProducerDialogTemplates,
+def test_the_dialog_entry_hint_is_gone() -> None:
+    """fix-2 ledger 8: «💬 есть ответ — спроси меня» is DELETED. Unread
+    correspondence is the thread's job now, with its own buttons under her
+    card and the 💬N badge counting it — a hint telling her to ASK the brain
+    belonged to the world where the brain did the reading."""
+    from apps.potential.features.potential_pipeline.templates import (
+        analysis_templates,
     )
 
-    hint = ProducerDialogTemplates.unread_hint()
-    assert "💬" in hint
-
-    from libs.core.i18n import _lang_var
-
-    token = _lang_var.set("uz")
-    try:
-        assert ProducerDialogTemplates.unread_hint() != ""
-    finally:
-        _lang_var.reset(token)
+    assert not hasattr(analysis_templates.ProducerDialogTemplates, "unread_hint")

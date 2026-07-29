@@ -1,4 +1,9 @@
-"""T12 — «вопрос лаборатории»: a FORMAL question→answer with the lab.
+"""T12 — «вопрос лаборатории»: the FOLD (fix-2: its RENDER is gone).
+
+The line and its expandable died with ledger 11; what stays is the
+keep-list — the gate, the Q-to-A pairing and the brain STATE.
+
+Original T12 note:
 
 Design §4.5 Track B mirrors the doctor question one rung down:
 
@@ -19,9 +24,6 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 
-from apps.potential.features.potential_pipeline.render.question_line import (
-    build_question_line,
-)
 from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.enums import EventType, PriorityGroup, TrackBStageKind
 from apps.potential.services.track_state.question_state import (
@@ -117,31 +119,6 @@ def test_an_ask_with_no_active_lab_stage_owns_its_line() -> None:
     ).for_performer(QuestionPerformer.LAB)
     assert q.kind is QuestionStateKind.OPEN
     assert q.host_active is False
-
-
-def test_the_own_line_reads_as_the_owner_fixed_it() -> None:
-    """`🔵 🧪 24 июл. вопрос лаборатории 3 дн.` — the 🧪 icon (not 🥼) and the
-    same growing counter the doctor question got in T10."""
-    q = compute_question_state(
-        [_sent_to_lab(1), _collected(2), _lab_ask(3)]
-    ).for_performer(QuestionPerformer.LAB)
-    line = build_question_line(q, TODAY)
-    assert line is not None
-    assert line.text == "🔵 🧪 24 июл. вопрос лаборатории 3 дн."
-
-
-def test_the_labs_reply_closes_the_question_green() -> None:
-    """The lab answers in its own topic; the reply names the asked event, so the
-    fold closes the question and the answer lands in the accordion."""
-    q = compute_question_state(
-        [_sent_to_lab(1), _collected(2), _lab_ask(3), _lab_answer(4, 3)]
-    ).for_performer(QuestionPerformer.LAB)
-    assert q.kind is QuestionStateKind.ALLOWED
-    assert q.answer_ru == "фиолетовой"
-    line = build_question_line(q, TODAY)
-    assert line is not None
-    assert line.text.startswith("🟢 🧪 26 июл.")
-    assert "фиолетовой" in line.full_ru
 
 
 def test_a_lab_ask_ranks_at_the_analyses_rung() -> None:

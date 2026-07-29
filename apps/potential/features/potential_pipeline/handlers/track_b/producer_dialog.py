@@ -214,11 +214,10 @@ async def enter_producer_dialog(  # noqa: PLR0913 — f7: +the inbox reply seed
     if seed_question:
         # f7 section 4.9-4: the answered question rides the invitation.
         body = seed_question + "\n\n" + body
-    if card.unseen_lab_msgs > 0:
-        # 1d §D-4.8: the unread hint above the invitation — the reading itself
-        # fix-2: reading belongs to the manager's read button on the thread
-        # — the brain never clears a badge (the retired mark_messages_seen).
-        body = f"{ProducerDialogTemplates.unread_hint()}\n{body}"
+    # fix-2 §4.9 (ledger 8): the «💬 есть ответ — спроси меня» hint is GONE.
+    # Unread correspondence is the THREAD's job now — it sits under her card
+    # with its own buttons, and the 💬N badge counts it. A hint telling her to
+    # ASK the brain belonged to the world where the brain did the reading.
     await edit_message(
         bot,
         chat_id=tid,

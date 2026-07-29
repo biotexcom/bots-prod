@@ -101,7 +101,10 @@ def test_an_idle_girl_with_an_open_question_shows_one_line() -> None:
     assert len(_state_lines(build_list_text(_page(row)))) == 1
 
 
-def test_a_lab_question_that_owns_its_rung_wins_the_list_line() -> None:
+def test_a_lab_question_no_longer_takes_the_list_line() -> None:
+    """fix-2 ledger 11: the question rung is re-mapped away. Her row falls
+    through to the performer's own stage line — she stays on the list, the
+    question simply is not what is shown (grill §5.10)."""
     """Post-work (reviewer fan-out, triple-confirmed): `build_b_winner_line`'s
     `owns` map knew only the two doctors — T11 wrote it before
     QuestionPerformer.LAB existed and T12 never revisited it. A ladder-winning
@@ -120,7 +123,7 @@ def test_a_lab_question_that_owns_its_rung_wins_the_list_line() -> None:
     assert row.priority_group is PriorityGroup.ANALYSES
     lines = _state_lines(build_list_text(_page(row)))
     assert len(lines) == 1
-    assert "вопрос лаборатории" in lines[0]
+    assert "вопрос лаборатории" not in lines[0]
 
 
 def test_a_second_doctor_question_outranks_the_first_doctors_stage() -> None:

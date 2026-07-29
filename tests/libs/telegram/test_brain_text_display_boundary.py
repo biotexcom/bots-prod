@@ -10,20 +10,14 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from datetime import UTC, datetime
 
 import pytest
 from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
 
-from apps.potential.features.potential_pipeline.render.inbox_items import (
-    build_inbox_items,
-)
 from apps.potential.features.potential_pipeline.render.thread_message import (
     build_thread_view,
 )
-from apps.potential.models.candidate_event import CandidateEvent
-from apps.potential.models.enums import EventType
 from apps.potential.services.track_state.conversation_state import (
     Conversation,
     ConversationItem,
@@ -36,23 +30,6 @@ from libs.telegram.speech import compose_relayed_speech
 from tests.boundary_helpers import _REPO_ROOT
 
 _PROBE = "Yaxshi, **topshiradi** va *ehtiyot* bo'ling."
-
-
-def _lab_message(*, text_ru: str) -> CandidateEvent:
-    return CandidateEvent(
-        id=1,
-        contact_id=101,
-        event_type=EventType.LAB_MESSAGE,
-        payload={
-            "direction": "lab",
-            "section": "analyses",
-            "text_ru": text_ru,
-            "sender_name": "Айнура",
-            "group_key": 1,
-        },
-        created_at=datetime(2026, 7, 29, tzinfo=UTC),
-        created_by=1,
-    )
 
 
 def _thread_body(text: str) -> str:
@@ -90,12 +67,6 @@ _COMPOSERS: tuple[tuple[str, Callable[[str], str]], ...] = (
         "compose_relayed_speech",
         lambda t: compose_relayed_speech(SpeakerRole.LAB_OPERATOR, "Lab", t),
     ),
-    (
-        "inbox_item",
-        lambda t: build_inbox_items([_lab_message(text_ru=t)], section="analyses")[
-            0
-        ].text,
-    ),
     ("send_llm_text_body", md_to_telegram_html),
     ("thread_message", _thread_body),
 )
@@ -127,5 +98,5 @@ def test_send_sites_never_compose_their_own_body() -> None:
         src = (_REPO_ROOT / rel).read_text(encoding="utf-8")
         assert "md_to_telegram_html" not in src, (
             f"{rel} converts inline — convert at the COMPOSER instead "
-            "(libs.telegram.speech / render.inbox_items)"
+            "(libs.telegram.speech / render.thread_message)"
         )

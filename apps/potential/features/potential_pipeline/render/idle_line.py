@@ -13,19 +13,12 @@ from apps.potential.features.potential_pipeline.render.full_text_block import (
 from apps.potential.features.potential_pipeline.render.weekday import (
     format_day_month_short,
 )
-from apps.potential.features.potential_pipeline.templates.analysis_templates import (
-    question_answer_full,
-)
 from apps.potential.features.potential_pipeline.templates.period_templates import (
     CokeStopTemplates,
 )
 from apps.potential.models.enums import ReasonCode, TrackBStageKind, TrackStateKind
 from apps.potential.models.list_page import CandidateRow
 from apps.potential.models.period_enums import CokeKind, PeriodKind
-from apps.potential.services.track_state.question_state import (
-    QuestionPerformer,
-    QuestionStateKind,
-)
 from libs.core.i18n import _t
 
 _CLOSED: Final[frozenset[TrackStateKind]] = frozenset(
@@ -207,37 +200,6 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:  # noqa:
                 ActionIcon.FLIGHT.value,
                 td.flight_full_ru,
                 td.flight_full_uz,
-            )
-        )
-    # f9 §4.10: a CLOSED question joins the 💤 candidates; the existing rule
-    # renders a deny 🔴 (not ❌), so no new idle rules. Post-work fix: the icon
-    # follows the PERFORMER (question_line.py's T12 rule) — before T12 every
-    # closed question was a doctor's, and the hardcoded doctor icon survived
-    # into the lab era unnoticed.
-    q = row.question
-    if (
-        q.kind in (QuestionStateKind.ALLOWED, QuestionStateKind.DENIED)
-        and q.close_date is not None
-    ):
-        q_full_ru, q_full_uz = question_answer_full(
-            question_ru=q.question_ru,
-            question_uz=q.question_uz,
-            answer_ru=q.answer_ru,
-            answer_uz=q.answer_uz,
-            clinician_kind=q.clinician_kind,
-        )
-        candidates.append(
-            _IdleCandidate(
-                q.close_date,
-                q.ask_event_id,
-                TrackStateKind.CLOSED_SUCCESS
-                if q.kind is QuestionStateKind.ALLOWED
-                else TrackStateKind.CLOSED_NEGATIVE,
-                ActionIcon.ANALYSES.value
-                if q.performer is QuestionPerformer.LAB
-                else ActionIcon.DOCTOR_1ST.value,
-                q_full_ru,
-                q_full_uz,
             )
         )
     if not candidates:

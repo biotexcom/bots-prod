@@ -9,7 +9,7 @@ from __future__ import annotations
 import structlog
 from aiogram import Bot, F, Router, flags
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, InlineKeyboardMarkup
+from aiogram.types import CallbackQuery
 from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
@@ -17,10 +17,6 @@ from dishka.integrations.aiogram import inject
 from apps.potential.features.potential_pipeline.callbacks import (
     AnalysesMenuAction,
     AnalysesMenuSub,
-)
-from apps.potential.features.potential_pipeline.handlers.track_b.inbox import InboxCb
-from apps.potential.features.potential_pipeline.render.inbox_items import (
-    build_inbox_items,
 )
 from apps.potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
@@ -32,18 +28,15 @@ from apps.potential.features.potential_pipeline.render.sub_donor_verdict import 
 from apps.potential.features.potential_pipeline.render.sub_treatment import (
     fire_and_forget_sub_treatment_render,
 )
-from apps.potential.features.potential_pipeline.templates.inbox import InboxTemplates
 from apps.potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
-from apps.potential.models.card_data import PotentialCardData
 from apps.potential.models.enums import TrackBStageKind
 from apps.potential.providers.normalizer import NormalizerProcessManager
 from apps.potential.repositories.redis_potential_session import RedisPotentialSession
 from apps.potential.services.protocols import CardFetcher
 from apps.potential.services.track_state.verdict_plan import PlanStep, VerdictPlanState
 from libs.core.config import Settings
-from libs.telegram.colored_button import styled_button
 
 logger = structlog.get_logger(__name__)
 
@@ -161,7 +154,6 @@ def create_analyses_menu_router() -> Router:  # noqa: C901, PLR0915
             enter_producer_dialog,
         )
 
-        await _send_inbox_items(cb, card, section="analyses", state=state)
         await enter_producer_dialog(
             cb,
             state,
@@ -232,7 +224,6 @@ def create_analyses_menu_router() -> Router:  # noqa: C901, PLR0915
                 card=card,
                 msg_id=msg_id,
             )
-            await _send_inbox_items(cb, card, section="doctor", state=state)
             logger.info(
                 "submenu_doctor_1st_sub_card",
                 telegram_id=telegram_id,
@@ -419,42 +410,3 @@ def create_analyses_menu_router() -> Router:  # noqa: C901, PLR0915
         )
 
     return router
-
-
-async def _send_inbox_items(
-    cb: CallbackQuery,
-    card: PotentialCardData,
-    *,
-    section: str,
-    state: FSMContext | None = None,
-) -> None:
-    """f7 §4.9-2: one message per unread group_key cluster, each with the two
-    blue item buttons (reply / mark-read); nothing when all read."""
-    assert cb.bot is not None
-    assert cb.from_user is not None
-    sec = "d" if section == "doctor" else "a"
-    sent_ids: list[int] = []
-    for item in build_inbox_items(card.events, section=section):
-        kb = InlineKeyboardMarkup(
-            inline_keyboard=[
-                [
-                    styled_button(
-                        InboxTemplates.btn_reply(),
-                        InboxCb(act="r", gk=item.group_key, sec=sec).pack(),
-                        style="primary",
-                    ),
-                    styled_button(
-                        InboxTemplates.btn_read(),
-                        InboxCb(act="k", gk=item.group_key, sec=sec).pack(),
-                        style="primary",
-                    ),
-                ]
-            ]
-        )
-        sent = await cb.bot.send_message(
-            chat_id=cb.from_user.id, text=item.text, reply_markup=kb
-        )
-        sent_ids.append(sent.message_id)
-    if state is not None and sent_ids:
-        # the reply button hides the sibling items (f7 §4.9-4)
-        await state.update_data(inbox_item_msg_ids=sent_ids)
