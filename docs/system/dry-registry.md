@@ -53,7 +53,7 @@
 | `libs.flows.observer_proposals` | `libs/flows/observer_proposals.py` | Observer proposal fate persistence + STATE lines (f7; the phase plan | 13 | apps.doctor, apps.lab, apps.potential, libs | libs |
 | `libs.flows.observer_protocols` | `libs/flows/observer_protocols.py` | Narrow per-consumer Protocol slices of the observer fate repo (DI §14). | 3 | apps.doctor, libs | libs |
 | `libs.flows.preconfirm` | `libs/flows/preconfirm.py` | PreconfirmTextInputFlow -- step-0 suggestion chooser + nested TextInputWithLLMFlow. | 2 | apps.potential, libs | libs |
-| `libs.flows.press_toast` | `libs/flows/press_toast.py` | The ONE ✅-press acknowledgment (fix-2 ledger 7, owner «правильно, тоастом!»). | 3 | apps.doctor, apps.lab, apps.potential | libs |
+| `libs.flows.press_toast` | `libs/flows/press_toast.py` | The ONE ✅-press acknowledgment (fix-2 ledger 7, owner «правильно, тоастом!»). | 4 | apps.doctor, apps.lab, apps.potential | libs |
 | `libs.flows.text_input_llm` | `libs/flows/text_input_llm.py` | TextInputWithLLMFlow — entry transition + FSM setup (Phase S12/S50). | 39 | apps.doctor, apps.lab, apps.potential, libs | libs |
 | `libs.flows.text_step` | `libs/flows/text_step.py` | Generic single-step validated text-input engine (AD1 §3). | 2 | apps.ad_telegram, libs | libs |
 | `libs.flows.topic_turns` | `libs/flows/topic_turns.py` | Per-topic line queue + debounce/FIFO conductor for group brain dialogs (ф5а §4.2). | 16 | apps.doctor, apps.lab, libs | libs |
