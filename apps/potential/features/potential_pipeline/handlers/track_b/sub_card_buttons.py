@@ -94,26 +94,6 @@ def create_sub_card_buttons_track_b_router() -> Router:
             log_event="track_b_treatment_back_to_submenu",
         )
 
-    @parent.callback_query(
-        TrackBSub.filter(F.action == TrackBSubAction.DONOR_BACK),
-    )
-    @inject
-    async def donor_back(
-        cb: CallbackQuery,
-        callback_data: TrackBSub,
-        card_fetcher: FromDishka[CardFetcher],
-        bot: FromDishka[Bot],
-        session: FromDishka[RedisPotentialSession],
-    ) -> None:
-        await _re_render_submenu(
-            cb,
-            callback_data,
-            card_fetcher,
-            bot,
-            session,
-            log_event="track_b_donor_back_to_submenu",
-        )
-
     return parent
 
 

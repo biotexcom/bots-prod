@@ -73,38 +73,16 @@ def build_b_winner_line(row: CandidateRow, today: date) -> TrackLine | None:
         build_treatment_lines,
     )
     from apps.potential.services.track_state.priority import group_for_track
-    from apps.potential.services.track_state.question_state import (
-        QuestionPerformer,
-        QuestionStateKind,
-    )
+    from apps.potential.services.track_state.question_state import QuestionPerformer
 
     g = group_for_track(row, "B")
-    # fix-5 T11: the winner may BE the question. It owns a line when it is open
-    # and not riding its host's accordion; the ladder already put it at its
-    # performer's rung, so here we only render what won.
-    question = row.question
-    if question.kind is QuestionStateKind.OPEN and not question.host_active:
-        # Post-work fix: T11 wrote these maps before QuestionPerformer.LAB
-        # existed and T12 never revisited them — a ladder-winning lab question
-        # fell through to the stale analyses line (or to NO line at all when
-        # analyses was empty/closed). The LAB entry mirrors priority.py's rule:
-        # a lab question ranks — and renders — at the ActionIcon.ANALYSES rung.
-        owns = {
-            QuestionPerformer.DOCTOR_1ST: PriorityGroup.DOCTOR_1ST,
-            QuestionPerformer.DOCTOR_2ND: PriorityGroup.DOCTOR_2ND,
-            QuestionPerformer.LAB: PriorityGroup.ANALYSES,
-        }.get(question.performer or QuestionPerformer.DOCTOR_1ST)
-        stage_active = {
-            PriorityGroup.DOCTOR_1ST: row.doctor_1st.kind,
-            PriorityGroup.DOCTOR_2ND: row.doctor_2nd.kind,
-            PriorityGroup.ANALYSES: row.analyses.kind,
-        }.get(g)
-        # fix-2 ledger 11: the question rung is GONE from the ladder. It is
-        # re-mapped, not deleted: the winner falls through to the PERFORMER's
-        # own stage line below, so a girl whose only live thing is an open
-        # question still shows her doctor/analyses line instead of vanishing
-        # off the list (grill §5.10).
-        _ = (owns, stage_active)
+    # fix-5 T11: the winner may BE the question, when it is open and not riding
+    # its host's accordion — the ladder already put it at its performer's rung.
+    # fix-2 ledger 11: the question rung is GONE from the ladder. It is
+    # re-mapped, not deleted: the winner falls through to the PERFORMER's own
+    # stage line below, so a girl whose only live thing is an open question
+    # still shows her doctor/analyses line instead of vanishing off the list
+    # (grill §5.10).
     if g == PriorityGroup.DOCTOR_1ST:
         return _first_active(
             build_doctor_1st_lines(

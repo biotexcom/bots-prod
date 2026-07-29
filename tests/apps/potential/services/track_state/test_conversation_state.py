@@ -107,9 +107,7 @@ def test_a_stale_lower_read_never_resurfaces_messages() -> None:
     after a higher one; dropping the `max()` in `_read_watermarks` would
     resurface the already-read round and relight the badge."""
     events = [_lab(1), _lab(2), _read(3, "lab", 2), _read(4, "lab", 1)]
-    convo = compute_conversation_state(events).for_performer(
-        ConversationPerformer.LAB
-    )
+    convo = compute_conversation_state(events).for_performer(ConversationPerformer.LAB)
     assert convo.items == ()
     assert convo.unseen_count == 0
 
@@ -246,3 +244,25 @@ def test_doctor_unseen_sums_both_doctors() -> None:
     from apps.potential.services.track_state.fold import fold_card_states
 
     assert fold_card_states(events, now=date(2026, 7, 29)).unseen_doctor_msgs == 2
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["abc", True, [1, 2], None, 3.5],
+    ids=["string", "bool", "list", "missing", "float"],
+)
+def test_a_malformed_read_watermark_never_breaks_the_fold(raw: object) -> None:
+    """`up_to_event_id` arrives from JSONB — a future writer's bad value or a
+    manual DB fix must degrade to «no watermark», never crash the card render
+    (post-work reviewer finding: these guards were untested)."""
+    events = [_lab(1), _lab(2)]
+    bad_read = _ev(
+        3,
+        EventType.CONVERSATION_READ,
+        {"performer": "lab", "up_to_event_id": raw},
+    )
+    convo = compute_conversation_state([*events, bad_read]).for_performer(
+        ConversationPerformer.LAB
+    )
+    # nothing hidden — a read that names no valid watermark hides nothing
+    assert [i.event_id for i in convo.items] == [1, 2]

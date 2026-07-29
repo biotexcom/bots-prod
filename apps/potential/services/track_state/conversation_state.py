@@ -67,13 +67,28 @@ class ConversationItem:
     file_ids: tuple[str, ...]
     file_kinds: tuple[str, ...]  # same index as file_ids, padded (C22)
 
+    def __post_init__(self) -> None:
+        # Fail at the FOLD, not a render later: the two parallel tuples are
+        # one C22 contract, and the renderer zips them strict (post-work type
+        # review — the divergence used to surface one layer too late).
+        if len(self.file_ids) != len(self.file_kinds):
+            raise ValueError(
+                f"file_kinds must pad to file_ids: "
+                f"{len(self.file_kinds)} != {len(self.file_ids)}"
+            )
+
 
 @dataclass(frozen=True, slots=True)
 class Conversation:
     """One performer's CURRENT round — everything after his read watermark."""
 
     items: tuple[ConversationItem, ...] = ()
-    unseen_count: int = 0
+
+    @property
+    def unseen_count(self) -> int:
+        """Derived, never stored — a hand-built round cannot disagree with
+        its own items (post-work type review)."""
+        return sum(1 for i in self.items if i.incoming)
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,14 +188,10 @@ def _item_of(ev: CandidateEvent) -> ConversationItem:
     )
 
 
-def compute_conversation_state(
-    events: list[CandidateEvent],
-) -> ConversationState:
-    """Fold every performer's CURRENT conversation round out of the events."""
-    marks = _read_watermarks(events)
-    # The legacy pass, verbatim: rows the old per-item bookkeeping already hid
-    # stay hidden (C13 — otherwise every read message resurfaces on ship day).
-    legacy_hidden: set[int] = set()
+def _legacy_hidden_ids(events: list[CandidateEvent]) -> set[int]:
+    """The legacy pass, verbatim: rows the old per-item bookkeeping already hid
+    stay hidden (C13 — otherwise every read message resurfaces on ship day)."""
+    hidden: set[int] = set()
     for event_type, section in _LANES:
         for direction in ("lab", "doctor"):
             unread_ids = {
@@ -192,7 +203,7 @@ def compute_conversation_state(
                     section=section,
                 )
             }
-            legacy_hidden |= {
+            hidden |= {
                 ev.id
                 for ev in events
                 if ev.event_type is event_type
@@ -200,6 +211,15 @@ def compute_conversation_state(
                 and ev.payload.get("section") == section
                 and ev.id not in unread_ids
             }
+    return hidden
+
+
+def compute_conversation_state(
+    events: list[CandidateEvent],
+) -> ConversationState:
+    """Fold every performer's CURRENT conversation round out of the events."""
+    marks = _read_watermarks(events)
+    legacy_hidden = _legacy_hidden_ids(events)
 
     buckets: dict[ConversationPerformer, list[ConversationItem]] = {}
     lane_types = {event_type for event_type, _ in _LANES}
@@ -216,10 +236,7 @@ def compute_conversation_state(
 
     return ConversationState(
         by_performer={
-            performer: Conversation(
-                items=tuple(items),
-                unseen_count=sum(1 for i in items if i.incoming),
-            )
+            performer: Conversation(items=tuple(items))
             for performer, items in buckets.items()
         }
     )

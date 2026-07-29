@@ -19,7 +19,7 @@ SPACES only — no dots (owner: «ненавижу точки»).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from aiogram.filters.callback_data import CallbackData
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
@@ -49,13 +49,19 @@ _LINK_SEP = "  "
 class ThreadCb(CallbackData, prefix="thr"):
     """The thread's two buttons. `act`: "r" = reply, "k" = read (закрыть).
 
-    Worst packed case `thr:r:9999999:doctor_2nd` = 22 bytes, far inside the
-    64-byte budget (handlers.md §15).
+    `up_to` — the newest event id the RENDERED message shows; [Прочитано]
+    watermarks exactly that, never the live DB max (a stale-screen press must
+    not swallow a mid-debounce reply). Packed
+    `thr:r:9999999:doctor_2nd:99999999` = 33 bytes; even bigint-sized ids stay
+    inside the 64-byte budget (handlers.md §15). The str fields are closed
+    sets — a garbage value fails the unpack and the press stays inert instead
+    of reaching a handler (post-work type review).
     """
 
-    act: str
+    act: Literal["r", "k"]
     cid: int
-    perf: str
+    perf: Literal["lab", "doctor_1st", "doctor_2nd"]
+    up_to: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,22 +95,27 @@ def fallback_name_for(performer: ConversationPerformer) -> str:
 
 
 def build_thread_keyboard(
-    *, contact_id: int, performer: ConversationPerformer
+    *, contact_id: int, performer: ConversationPerformer, up_to: int
 ) -> InlineKeyboardMarkup:
-    """[Ответить] [Прочитано] — the thread's only two buttons."""
+    """[Ответить] [Прочитано] — the thread's only two buttons.
+
+    `up_to` = the newest event id THIS render shows. [Прочитано] closes only
+    what the manager actually saw: a press on a stale screen while a fresh
+    reply is mid-debounce must not swallow the unseen message (post-work
+    reviewer finding, reproduction-proven)."""
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
                 InlineKeyboardButton(
                     text=ThreadTemplates.reply_label(),
                     callback_data=ThreadCb(
-                        act="r", cid=contact_id, perf=performer.value
+                        act="r", cid=contact_id, perf=performer.value, up_to=up_to
                     ).pack(),
                 ),
                 InlineKeyboardButton(
                     text=ThreadTemplates.read_label(),
                     callback_data=ThreadCb(
-                        act="k", cid=contact_id, perf=performer.value
+                        act="k", cid=contact_id, perf=performer.value, up_to=up_to
                     ).pack(),
                 ),
             ]
@@ -170,5 +181,9 @@ async def build_thread_view(
         lines.append(compose_thread_line(author, body))
     return ThreadView(
         text="\n".join(lines),
-        keyboard=build_thread_keyboard(contact_id=contact_id, performer=performer),
+        keyboard=build_thread_keyboard(
+            contact_id=contact_id,
+            performer=performer,
+            up_to=max((i.event_id for i in conversation.items), default=0),
+        ),
     )

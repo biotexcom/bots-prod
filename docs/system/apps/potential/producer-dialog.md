@@ -373,7 +373,11 @@ file WORD-LINKS · `[Ответить] [Прочитано]`), driven by
 `handlers/track_b/thread.py`. Opening her card draws it FRESH — delete the old
 copy, send anew, persist the anchor, push the id to the /start cleanup list —
 which is ledger 9's cure for the four accumulated copies. A burst of replies is
-debounced 3 s into ONE repost.
+debounced 3 s into ONE repost; a timer past its sleep is uncancellable (a late
+burst arms a NEW timer — a re-arm never tears a repost mid-send). [Прочитано]
+watermarks the BUTTON's own `up_to` — what that render showed — never a live
+DB read, so a stale-screen press cannot swallow a reply that landed
+mid-debounce (both post-work reviewer findings, reproduction-proven).
 
 The old inbox-item flow (`render/inbox_items.py`, `handlers/track_b/inbox.py`,
 `templates/inbox.py`) is DELETED, and the dialog-entry «💬 есть ответ — спроси

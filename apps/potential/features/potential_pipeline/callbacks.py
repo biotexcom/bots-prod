@@ -249,10 +249,8 @@ class TrackBSubAction(StrEnum):
     TREATMENT_CANCEL = "treatment_cancel"  # [❌ Не лечилась]
     TREATMENT_BACK = "treatment_back"  # [◀ Назад]
 
-    # Sub-donor-verdict card (sur+donor program, 1st verdict ok, awaiting 2nd):
-    DONOR_OK = "donor_ok"  # [🟢 Готова] — S15c2 DatePicker
-    DONOR_REJECTED = "donor_rejected"  # [🔴 Не подходит] — S15c2 LLM
-    DONOR_BACK = "donor_back"  # [◀ Назад]
+    # Sub-donor-verdict card — DELETED with its screen (fix-2 change 15); the
+    # members died with their buttons (post-work: DONOR_BACK was the orphan).
 
     # Doctor sub-cards (doctor-reschedule phase). Worst case
     # `trkb:doctor1_reschedule:9223372036854775807` = 43 bytes < 64:

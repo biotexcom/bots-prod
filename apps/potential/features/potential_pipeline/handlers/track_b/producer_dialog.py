@@ -23,6 +23,7 @@ import structlog
 from aiogram import F, Router, flags
 from aiogram.exceptions import (
     TelegramBadRequest,
+    TelegramForbiddenError,
     TelegramNetworkError,
     TelegramServerError,
 )
@@ -116,13 +117,10 @@ def _facts_match(facts_raw: object, payload: dict[str, Any] | None) -> bool:
     """№16b cross-check: the confirm's [[FACTS:]] line must match the committed
     SENT_TO_LAB payload on the cheap keys. A missing line / bad JSON on a
     dispatch is a contract violation = mismatch (manager must re-check)."""
-    if not facts_raw or payload is None:
+    if payload is None:
         return False
-    try:
-        facts = json.loads(str(facts_raw))
-    except ValueError:
-        return False
-    if not isinstance(facts, dict):
+    facts = _facts_dict(facts_raw)
+    if facts is None:
         return False
     try:
         return (
@@ -275,7 +273,15 @@ async def _redraw_now(
     """
     try:
         await collapse()
-    except (TelegramBadRequest, TelegramNetworkError, TelegramServerError):
+    except (
+        TelegramBadRequest,
+        TelegramForbiddenError,
+        TelegramNetworkError,
+        TelegramServerError,
+    ):
+        # Forbidden included (post-work reviewer finding): a manager who
+        # blocked the bot must not abort the commit — without it the raise
+        # skipped fire_and_forget_confirm and the pressed ✅ did NOTHING.
         logger.exception("confirm_instant_redraw_failed", **log_extra)
 
 
@@ -334,8 +340,16 @@ async def _run_confirm_behind_the_card(
         logger.exception("confirm_behind_card_failed", row_id=row_id, **log_extra)
         raise
     finally:
-        with contextlib.suppress(asyncpg.PostgresError, asyncpg.InterfaceError):
+        try:
             await unfinished.delete(row_id)
+        except (asyncpg.PostgresError, asyncpg.InterfaceError):
+            # Never fail a finished confirm on cleanup — but say so, or the
+            # surviving row reads as a CRASH at the next boot sweep
+            # (post-work reviewer finding: the silent suppress made a
+            # delete hiccup indistinguishable from a dead process).
+            logger.warning(
+                "unfinished_confirm_delete_failed", row_id=row_id, **log_extra
+            )
 
 
 def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915

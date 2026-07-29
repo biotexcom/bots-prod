@@ -95,7 +95,13 @@ async def serve_file(
             media_type=_media_type(target.kind),
             headers=_NO_STORE,
         )
-    downloaded = await bot.download_file(file.file_path)
+    try:
+        downloaded = await bot.download_file(file.file_path)
+    except (TelegramNetworkError, TelegramServerError) as exc:
+        # Same class of upstream I/O as get_file above — same 502 + page
+        # (post-work reviewer finding: this leg was the one left bare).
+        logger.error("file_link_download_failed", kind=target.kind, error=str(exc))
+        raise HTTPException(status_code=502, detail="upstream_unavailable") from exc
     if downloaded is None:
         logger.error("file_link_download_empty", kind=target.kind)
         raise HTTPException(status_code=502, detail="upstream_unavailable") from None

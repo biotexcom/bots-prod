@@ -213,8 +213,19 @@ async def test_the_keyboard_is_reply_and_read(links: LinkTokenService) -> None:
 
 
 async def test_the_callback_data_fits_the_budget(links: LinkTokenService) -> None:
-    packed = ThreadCb(act="r", cid=9999999, perf="doctor_2nd").pack()
+    packed = ThreadCb(act="r", cid=9999999, perf="doctor_2nd", up_to=99999999).pack()
     assert len(packed.encode()) <= 64
+
+
+async def test_the_read_button_carries_the_rendered_watermark(
+    links: LinkTokenService,
+) -> None:
+    """[Прочитано] closes what THIS render showed — a stale-screen press must
+    not watermark a reply that arrived mid-debounce (post-work fix)."""
+    view = await _view([_item(4), _item(7)], links)
+    [row] = view.keyboard.inline_keyboard
+    unpacked = [ThreadCb.unpack(b.callback_data or "") for b in row]
+    assert {c.up_to for c in unpacked} == {7}
 
 
 async def test_the_uz_branch(links: LinkTokenService) -> None:

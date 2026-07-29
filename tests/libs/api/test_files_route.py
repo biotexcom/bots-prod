@@ -1,4 +1,5 @@
-"""fix-2 §4.8 — `GET /files/{token}`: both fetch branches and four failures."""
+"""fix-2 §4.8 — `GET /files/{token}`: both fetch branches, every failure shape
+(404 unknown/killed/bad-id · 502 fetch/download/no-path/empty · 429 rate)."""
 
 from __future__ import annotations
 
@@ -175,3 +176,63 @@ async def test_the_thirty_first_request_in_a_minute_is_429(
         for _ in range(30):
             await client.get("/files/whatever")
         assert (await client.get("/files/whatever")).status_code == 429
+
+
+async def test_a_network_error_mid_download_is_the_same_502(
+    links: LinkTokenService,
+) -> None:
+    """The download leg is the SAME class of upstream I/O as get_file — a blip
+    there must degrade to the crafted 502 + page, never a bare 500 (post-work
+    reviewer finding: this leg was the one left unguarded)."""
+    import structlog.testing
+
+    token = await links.create(
+        LinkTarget(file_id="A", kind="photo"), conversation_key=_KEY
+    )
+    bot = AsyncMock()
+    bot.get_file.return_value = File(file_id="A", file_unique_id="u", file_path="p")
+    bot.download_file.side_effect = TelegramNetworkError(
+        method=AsyncMock(), message="down"
+    )
+    with structlog.testing.capture_logs() as logs:
+        async with _client(bot, links, _settings(local_api="")) as client:
+            resp = await client.get(f"/files/{token}")
+    assert resp.status_code == 502
+    assert any(
+        e["event"] == "file_link_download_failed" and e["log_level"] == "error"
+        for e in logs
+    )
+
+
+async def test_a_pathless_getfile_answer_is_502(links: LinkTokenService) -> None:
+    """Telegram may answer getFile without a usable path — the 5th failure
+    shape (post-work reviewer count: the hand-off's «4 shapes» missed two)."""
+    import structlog.testing
+
+    token = await links.create(
+        LinkTarget(file_id="A", kind="photo"), conversation_key=_KEY
+    )
+    bot = AsyncMock()
+    bot.get_file.return_value = File(file_id="A", file_unique_id="u", file_path=None)
+    with structlog.testing.capture_logs() as logs:
+        async with _client(bot, links, _settings(local_api="")) as client:
+            resp = await client.get(f"/files/{token}")
+    assert resp.status_code == 502
+    assert any(e["event"] == "file_link_no_path" for e in logs)
+
+
+async def test_an_empty_download_is_502(links: LinkTokenService) -> None:
+    """The 6th shape: the dev/cloud in-memory download coming back empty."""
+    import structlog.testing
+
+    token = await links.create(
+        LinkTarget(file_id="A", kind="photo"), conversation_key=_KEY
+    )
+    bot = AsyncMock()
+    bot.get_file.return_value = File(file_id="A", file_unique_id="u", file_path="p")
+    bot.download_file.return_value = None
+    with structlog.testing.capture_logs() as logs:
+        async with _client(bot, links, _settings(local_api="")) as client:
+            resp = await client.get(f"/files/{token}")
+    assert resp.status_code == 502
+    assert any(e["event"] == "file_link_download_empty" for e in logs)

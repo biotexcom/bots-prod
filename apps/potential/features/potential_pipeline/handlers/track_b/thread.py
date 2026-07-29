@@ -17,11 +17,11 @@ the inbox reply did.
 from __future__ import annotations
 
 import asyncio
-import contextlib
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
 
 import structlog
-from aiogram import F, Router
+from aiogram import F, Router, flags
 from aiogram.exceptions import (
     TelegramBadRequest,
     TelegramForbiddenError,
@@ -29,6 +29,7 @@ from aiogram.exceptions import (
 )
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InaccessibleMessage
+from aiogram.utils.callback_answer import CallbackAnswer
 from dishka.integrations.aiogram import FromDishka, inject
 
 from apps.potential.features.potential_pipeline.render.thread_message import (
@@ -42,7 +43,7 @@ from apps.potential.features.potential_pipeline.templates.thread_templates impor
 )
 from apps.potential.models.enums import EventType
 from apps.potential.providers.normalizer import NormalizerProcessManager
-from apps.potential.repositories.protocols import EventReader, EventWriter
+from apps.potential.repositories.protocols import EventWriter
 from apps.potential.repositories.redis_potential_session import (
     RedisPotentialSession,
 )
@@ -52,6 +53,7 @@ from apps.potential.services.track_state.conversation_state import (
     compute_conversation_state,
 )
 from libs.files.link_tokens import LinkTokenService
+from libs.flows.press_toast import answer_once
 
 if TYPE_CHECKING:
     from aiogram import Bot
@@ -61,15 +63,16 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger(__name__)
 
-_TG_ERRORS = (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError)
-
 # C23: inside the lab's own burst cadence and far under a human's notice. A
 # burst RE-ARMS the timer, so five replies in three seconds are one repost.
 THREAD_REPOST_DEBOUNCE_S = 3.0
 
-# Process-local timers (architecture.md: single process is LOCKED, main.md) —
-# a strong reference set so a pending repost is never GC'd mid-flight.
+# Process-local timers (architecture.md: single process is LOCKED, main.md).
+# `_repost_timers` holds only CANCELLABLE (still-sleeping) timers; a fired
+# task pops itself before posting. `_live_reposts` strong-references every
+# armed-or-posting task — the GC belt AND the drain's complete view.
 _repost_timers: dict[tuple[int, int, str], asyncio.Task[None]] = {}
+_live_reposts: set[asyncio.Task[None]] = set()
 
 
 def conversation_key(tid: int, contact_id: int, performer: str) -> str:
@@ -79,7 +82,9 @@ def conversation_key(tid: int, contact_id: int, performer: str) -> str:
 
 
 def _on_timer_done(key: tuple[int, int, str], task: asyncio.Task[None]) -> None:
-    _repost_timers.pop(key, None)
+    _live_reposts.discard(task)
+    if _repost_timers.get(key) is task:  # never pop a NEWER re-armed timer
+        _repost_timers.pop(key, None)
     if task.cancelled():
         return
     if (exc := task.exception()) is not None:
@@ -151,12 +156,19 @@ async def post_thread_fresh(  # noqa: PLR0913 — one send, everything it needs
 
 
 async def _drop_message(bot: Bot, chat_id: int, msg_id: int) -> None:
-    with contextlib.suppress(*_TG_ERRORS):
+    try:
         await bot.delete_message(chat_id=chat_id, message_id=msg_id)
+    except (TelegramBadRequest, TelegramNotFound):
+        pass  # already gone — the routine, expected case
+    except TelegramForbiddenError:
+        # A blocked bot is a PERSISTENT state, not a stale message — say so
+        # once per attempt, or «why does her thread look broken» costs a
+        # manual repro (post-work reviewer finding).
+        logger.warning("thread_delete_forbidden", chat_id=chat_id, msg_id=msg_id)
 
 
 def schedule_thread_repost(
-    coro_factory: object,
+    coro_factory: Callable[[], Awaitable[None]],
     *,
     telegram_id: int,
     contact_id: int,
@@ -166,6 +178,10 @@ def schedule_thread_repost(
 
     A burst of replies within `THREAD_REPOST_DEBOUNCE_S` collapses into ONE
     repost: each new call cancels the pending timer and starts a fresh one.
+    Cancellation reaches only a timer still in its SLEEP: once it fires, the
+    task leaves the cancellable dict, so a re-arm can never tear down a repost
+    mid-Telegram-call and leave the anchor half-written (post-work reviewer
+    finding, reproduction-proven); the late burst simply arms a NEW timer.
     """
     key = (telegram_id, contact_id, performer)
     if (pending := _repost_timers.get(key)) is not None:
@@ -173,18 +189,24 @@ def schedule_thread_repost(
 
     async def _wait_then_post() -> None:
         await asyncio.sleep(THREAD_REPOST_DEBOUNCE_S)
-        await coro_factory()  # type: ignore[operator]
+        _repost_timers.pop(key, None)  # past the point of no return
+        await coro_factory()
 
     task = asyncio.create_task(
         _wait_then_post(), name=f"thread-repost-{telegram_id}-{contact_id}-{performer}"
     )
     _repost_timers[key] = task
+    _live_reposts.add(task)
     task.add_done_callback(lambda t: _on_timer_done(key, t))
 
 
 async def drain_thread_reposts() -> None:
-    """Await every armed repost — the tests' deterministic flush."""
-    while pending := [t for t in _repost_timers.values() if not t.done()]:
+    """Await every armed OR posting repost — the tests' deterministic flush.
+
+    Reads the live set, not the cancellable dict: a fired timer leaves the
+    dict before it posts, and the flush must still wait it out.
+    """
+    while pending := [t for t in _live_reposts if not t.done()]:
         await asyncio.gather(*pending, return_exceptions=True)
 
 
@@ -193,25 +215,31 @@ def create_thread_router() -> Router:
     router = Router(name="pot_thread")
 
     @router.callback_query(ThreadCb.filter(F.act == "k"))
+    @flags.callback_answer(pre=False)
     @inject
     async def on_thread_read(
         cb: CallbackQuery,
         callback_data: ThreadCb,
+        callback_answer: CallbackAnswer,
         session: FromDishka[RedisPotentialSession],
         events: FromDishka[EventWriter],
-        reader: FromDishka[EventReader],
         links: FromDishka[LinkTokenService],
     ) -> None:
-        """[Прочитано] — the round is CLOSED; the next message starts fresh."""
+        """[Прочитано] — the round is CLOSED; the next message starts fresh.
+
+        The watermark is the BUTTON's `up_to` — what this render actually
+        showed — never a live DB read: a press on a stale screen while a
+        fresh reply sat mid-debounce used to watermark the unseen message
+        too, and the debounced repost then found nothing to show — the reply
+        vanished for good (post-work reviewer finding, reproduction-proven).
+        """
         assert cb.from_user is not None
         assert cb.bot is not None
         if isinstance(cb.message, InaccessibleMessage) or cb.message is None:
             return
         tid = cb.from_user.id
         performer = ConversationPerformer(callback_data.perf)
-        card_events = await reader.get_for_contact(callback_data.cid)
-        conversation = compute_conversation_state(card_events).for_performer(performer)
-        up_to = max((i.event_id for i in conversation.items), default=0)
+        up_to = callback_data.up_to
         await events.append(
             contact_id=callback_data.cid,
             event_type=EventType.CONVERSATION_READ,
@@ -223,8 +251,11 @@ def create_thread_router() -> Router:
         )
         await _drop_message(cb.bot, tid, cb.message.message_id)
         await session.clear_thread_msg_id(tid, callback_data.cid, performer.value)
-        with contextlib.suppress(TelegramBadRequest):
-            await cb.answer(text=ThreadTemplates.read_toast())
+        # answer_once + pre=False (post-work reviewer finding): under the
+        # global pre=True middleware the bare cb.answer was the SECOND answer
+        # and the toast never reached the screen — the exact trap
+        # press_toast.py documents.
+        await answer_once(cb, callback_answer, ThreadTemplates.read_toast())
         logger.info(
             "conversation_read",
             manager_id=tid,

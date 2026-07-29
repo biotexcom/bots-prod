@@ -4,8 +4,8 @@ Lives in `libs/` because the CONSUMER is call_bot's `MainMessageService`
 (the anchor tab row) while the data is potential-domain events — the same
 shared-schema precedent as other cross-project readers here. Pure SQL over
 the `partner-msgs` partial index (mig potential/003); fold-equivalent
-semantics to `compute_unseen_lab_msgs` (girl counts while she has a
-lab-direction message newer than her latest seen-marker).
+semantics to the legacy `unread_partner_message_events` pass (girl counts
+while she has a lab-direction message newer than her latest seen-marker).
 """
 
 from __future__ import annotations

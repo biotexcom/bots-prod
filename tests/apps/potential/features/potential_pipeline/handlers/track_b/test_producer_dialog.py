@@ -993,7 +993,13 @@ async def test_the_press_opens_and_closes_its_crash_trace(
     state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
 ) -> None:
     """§4.11: one row says «a confirm is in flight» until the work lands, so a
-    killed process can be found and repainted on the next boot."""
+    killed process can be found and repainted on the next boot.
+
+    NOTE (post-work reviewer): under the default `_Mocks` (no dispatch event
+    seeded) the real `confirm_turn` takes its EXCEPTION path here — the
+    delete this asserts is the `finally` leg. The success-path delete rides
+    the E2E producer scenario; do not "fix" the mocks without keeping a
+    deliberate raise-path test."""
     await _seed_entry(state, AsyncMock())
     await _run_confirm(state, app_container)
     insert = mocks.unfinished.insert.await_args
@@ -1002,6 +1008,21 @@ async def test_the_press_opens_and_closes_its_crash_trace(
     assert insert.kwargs["manager_id"] == 77
     assert insert.kwargs["confirm_msg_id"] == 610
     mocks.unfinished.delete.assert_awaited_once_with(4242)
+
+
+async def test_a_delete_failure_after_the_work_is_a_warning_not_a_crash(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """A finished confirm whose trace-row delete hiccups must SAY so — the
+    surviving row reads as a dead process at the next boot sweep otherwise
+    (post-work reviewer finding: the suppress used to be silent)."""
+    await _seed_entry(state, AsyncMock())
+    mocks.unfinished.delete.side_effect = asyncpg.PostgresError("down")
+    _, _, logs = await _run_confirm(state, app_container)
+    assert any(
+        e["event"] == "unfinished_confirm_delete_failed" and e["row_id"] == 4242
+        for e in logs
+    )
 
 
 async def test_a_dead_trace_falls_back_to_the_awaited_flow(

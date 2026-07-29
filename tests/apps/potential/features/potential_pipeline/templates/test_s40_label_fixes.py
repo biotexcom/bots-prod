@@ -1,34 +1,10 @@
-"""S40 label fixes — Bugs 16, 20 (Bug 2 screen deleted in 1c §4.4)."""
+"""S40 label fixes — what survives (Bug 2's screen deleted in 1c §4.4; Bug 16's
+`SubDonorVerdictTemplates` deleted at fix-2 Post-work — the whole class lost its
+screen in change 15; Bug 20's waiting sub-card died with 1d D5b)."""
 
 from __future__ import annotations
 
-from apps.potential.features.potential_pipeline.templates.analysis_templates import (
-    SubDonorVerdictTemplates,
-)
 from libs.core.i18n import _lang_var
-
-
-class TestBug16DoctorButtonLabels:
-    def test_donor_verdict_ok_label(self) -> None:
-        _lang_var.set("ru")
-        result = SubDonorVerdictTemplates.btn_donor_ok()
-        assert result == "🟢 Подходит"
-
-    def test_donor_verdict_rejected_label(self) -> None:
-        _lang_var.set("ru")
-        result = SubDonorVerdictTemplates.btn_donor_rejected()
-        assert result == "❌ Не подходит"
-
-    def test_donor_verdict_ok_uz(self) -> None:
-        _lang_var.set("uz")
-        try:
-            result = SubDonorVerdictTemplates.btn_donor_ok()
-            assert "Mos" in result
-        finally:
-            _lang_var.set("ru")
-
-
-# Bug 20's waiting sub-card died with 1d D5b — its label tests went with it.
 
 
 class TestProducerDialogTemplates:

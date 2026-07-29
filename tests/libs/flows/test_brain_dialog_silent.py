@@ -194,3 +194,31 @@ def test_a_split_marker_never_reaches_a_human(body: str, reason: str) -> None:
     leaked = f"[[SILENT: {reason}\n...continuation]]\n{body}"
     out = scrub_marker_fragments(leaked, {})
     assert "[[SILENT:" not in out
+
+
+async def test_the_confirm_route_forwards_silent(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    """fix-2 §4.11 WIRING: the CONFIRMED turn behind the redrawn card reaches
+    `run_once` with `route.silent=True` — the flag on `BrainTurnDeps` alone is
+    not enough (post-work reviewer finding: only the free-text turn forwarded
+    it, and the ⏳ bubble posted under the already-finished card)."""
+    import dataclasses
+
+    from libs.flows.brain_dialog import confirm_turn
+
+    deps = dataclasses.replace(engine_deps, silent=True)
+    await deps.state.set_state(BrainDialogSG.in_dialog)
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("готово", None)),
+    ) as run:
+        await confirm_turn(
+            deps,
+            tool_context=ctx,
+            outcome_ok=AsyncMock(return_value=True),
+            on_success=AsyncMock(),
+            log_extra={},
+        )
+    assert run.await_args is not None
+    assert run.await_args.kwargs["route"].silent is True

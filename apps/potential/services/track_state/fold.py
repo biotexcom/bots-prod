@@ -137,32 +137,6 @@ def unread_partner_message_events(
     ]
 
 
-def compute_unseen_lab_msgs(
-    events: list[CandidateEvent], *, section: str = "analyses"
-) -> int:
-    """Count LAB_MESSAGE(direction="lab") rows the manager has not seen."""
-    return len(
-        unread_partner_message_events(
-            events,
-            event_type=EventType.LAB_MESSAGE,
-            direction="lab",
-            section=section,
-        )
-    )
-
-
-def compute_unseen_doctor_msgs(events: list[CandidateEvent]) -> int:
-    """f7 §4.10: the doctor-section unseen count (relays + answers)."""
-    return len(
-        unread_partner_message_events(
-            events,
-            event_type=EventType.DOCTOR_MESSAGE,
-            direction="doctor",
-            section="doctor",
-        )
-    )
-
-
 def compute_pending_identity(
     events: list[CandidateEvent],
 ) -> PendingIdentity | None:

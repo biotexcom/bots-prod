@@ -34,10 +34,6 @@ from libs.doctor_link import (
 
 logger = structlog.get_logger(__name__)
 
-# The sender label the manager's inbox shows for a ruling — persisted display
-# data, like the existing sender pseudonyms (RU by convention, not a UI string).
-_CLINICIAN_RU = {"doctor": "Врач", "chief_doctor": "Главврач", "nurse": "Медсестра"}
-
 
 class EventCandidateDoctorSink:
     """Insert `doctor_verdict` rows into the girl's event history."""
@@ -306,11 +302,11 @@ class EventCandidateDoctorSink:
             "group_key": group_key,
             "answers_topic_message_id": answers_topic_message_id,
             "dialog_id": dialog_id,
-            # fix-2 C14/C22: `performer` is ADDITIVE and optional — a caller
-            # that knows the duty stamps it, and the conversation fold's
-            # inference chain covers the ones that do not (legacy rows too).
             "file_kinds": [DEFAULT_FILE_KIND] * len(file_ids),
         }
+        # fix-2 C14/C22: `performer` is ADDITIVE and optional — a caller
+        # that knows the duty stamps it, and the conversation fold's
+        # inference chain covers the ones that do not (legacy rows too).
         if performer is not None:
             payload["performer"] = performer
         # f8a §4.6 belt-and-braces: one relay = one event even if a retry slips

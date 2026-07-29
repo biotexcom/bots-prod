@@ -37,16 +37,6 @@ from libs.telegram.edit_message import edit_message
 logger = structlog.get_logger(__name__)
 
 
-class _NeverFilter(Filter):
-    """Matches nothing — the door of a flow that has no callback entry."""
-
-    async def __call__(self, *_args: Any, **_kwargs: Any) -> bool:
-        return False
-
-
-_NEVER = _NeverFilter()
-
-
 def _extract_contact_id(callback_data: CallbackData | None) -> int | None:
     """Read `contact_id` from the unpacked callback_data, if present."""
     if callback_data is None:
@@ -159,7 +149,6 @@ def create_text_input_llm_router(config: TextInputLLMConfig) -> Router:
     """
     router = Router(name=f"text_input_llm:{config.states.__full_group_name__}")
 
-    @router.callback_query(config.entry_filter or _NEVER)
     async def _on_entry(
         cb: CallbackQuery,
         state: FSMContext,
@@ -218,5 +207,10 @@ def create_text_input_llm_router(config: TextInputLLMConfig) -> Router:
             contact_id=entity_id,
             telegram_id=cb.from_user.id,
         )
+
+    # A filter-less flow (see `TextInputLLMConfig.entry_filter`) registers no
+    # entry handler — its FSM steps are still reachable, just never via a click.
+    if config.entry_filter is not None:
+        router.callback_query.register(_on_entry, config.entry_filter)
 
     return router

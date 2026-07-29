@@ -248,18 +248,21 @@ async def _boot_infra(container: AsyncContainer, settings: Settings) -> Bot:
     """Migrations → error handler → bot info. Returns the resolved Bot."""
     pool = await container.get(asyncpg.Pool)
     await run_migrations(pool)
-    # fix-2 §4.11: the instant-✅ path redraws the card BEFORE the work, so a
-    # process killed in that window leaves a card claiming something the DB
-    # never got. Nothing else can report it — a dead process cannot page and a
-    # fresh one remembers nothing — so the leftovers are read HERE, beside the
-    # migrations (main.md boot order), and paged. The card can never lie past
-    # one restart. No replay: the owner re-presses ✅ himself.
-    await page_stale_confirms(pool)
 
     bot = await container.get(Bot)
     setup_telegram_error_handler(
         bot, settings.error_topic_group_id, settings.error_topic_id
     )
+    # fix-2 §4.11: the instant-✅ path redraws the card BEFORE the work, so a
+    # process killed in that window leaves a card claiming something the DB
+    # never got. Nothing else can report it — a dead process cannot page and a
+    # fresh one remembers nothing — so the leftovers are read at boot and
+    # paged. MUST run AFTER setup_telegram_error_handler: its ERROR pages are
+    # the whole point, and logging dispatches only to handlers attached at
+    # emission time (post-work reviewer finding — the sweep used to page into
+    # the void, before the handler existed). No replay: the owner re-presses
+    # ✅ himself.
+    await page_stale_confirms(pool)
     await setup_bot_info(
         bot,
         name=t.bot_name(),

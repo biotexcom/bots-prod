@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 
 import asyncpg
 import pytest
@@ -85,3 +86,14 @@ async def test_a_db_hiccup_never_blocks_boot() -> None:
     assert any(e["event"] == "unfinished_confirm_sweep_failed" for e in logs)
     # the flow announces itself either way (logging.md §13 pairing)
     assert any(e["event"] == "unfinished_confirm_sweep_started" for e in logs)
+
+
+def test_boot_pages_only_after_the_error_handler_exists() -> None:
+    """The sweep's ERROR pages ARE its purpose — logging dispatches only to
+    handlers attached at emission time, so `page_stale_confirms` must run
+    AFTER `setup_telegram_error_handler` in the boot order (post-work
+    reviewer finding: it used to page into the void on every boot)."""
+    src = Path("main.py").read_text(encoding="utf-8")
+    handler_at = src.index("setup_telegram_error_handler(")
+    sweep_at = src.index("await page_stale_confirms(")
+    assert handler_at < sweep_at

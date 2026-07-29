@@ -7,9 +7,10 @@ import asyncio
 from datetime import UTC, date, datetime
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from dishka import Provider, Scope, make_async_container, provide
 from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
 
@@ -20,11 +21,15 @@ from apps.potential.features.potential_pipeline.handlers.track_b.thread import (
     post_thread_fresh,
     schedule_thread_repost,
 )
+from apps.potential.features.potential_pipeline.render.thread_message import ThreadCb
 from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.enums import EventType
+from apps.potential.providers.normalizer import NormalizerProcessManager
+from apps.potential.repositories.protocols import EventWriter
 from apps.potential.repositories.redis_potential_session import (
     RedisPotentialSession,
 )
+from apps.potential.services.protocols import CardFetcher
 from apps.potential.services.track_state.conversation_state import (
     ConversationPerformer,
 )
@@ -328,3 +333,144 @@ async def test_the_repost_helper_is_drained_by_the_mock_server() -> None:
         Path(__file__).resolve().parents[7] / "tests/mock_server/client.py"
     ).read_text(encoding="utf-8")
     assert "drain_thread_reposts" in src
+
+
+# -- the two button handlers, invoked for REAL (post-work reviewer gap) -------
+
+
+class _HandlerMocks:
+    def __init__(self) -> None:
+        self.session = AsyncMock(spec=RedisPotentialSession)
+        self.events = AsyncMock()
+        self.links = AsyncMock(spec=LinkTokenService)
+        self.fetcher = AsyncMock()
+        self.manager = AsyncMock(spec=NormalizerProcessManager)
+
+
+class _HandlerDeps(Provider):
+    def __init__(self, m: _HandlerMocks) -> None:
+        super().__init__()
+        self._m = m
+
+    @provide(scope=Scope.REQUEST)
+    def session(self) -> RedisPotentialSession:
+        return self._m.session
+
+    @provide(scope=Scope.REQUEST)
+    def events(self) -> EventWriter:
+        return self._m.events
+
+    @provide(scope=Scope.REQUEST)
+    def links(self) -> LinkTokenService:
+        return self._m.links
+
+    @provide(scope=Scope.REQUEST)
+    def fetcher(self) -> CardFetcher:
+        return self._m.fetcher
+
+    @provide(scope=Scope.REQUEST)
+    def manager(self) -> NormalizerProcessManager:
+        return self._m.manager
+
+
+def _thread_handler(name: str) -> Any:
+    router = thread.create_thread_router()
+    for h in router.callback_query.handlers:
+        if h.callback.__name__ == name:
+            return h.callback
+    raise AssertionError(f"handler {name} not found")
+
+
+def _press(msg_id: int = 910) -> MagicMock:
+    cb = MagicMock()
+    cb.from_user.id = _TID
+    cb.message = MagicMock()
+    cb.message.message_id = msg_id
+    cb.bot = AsyncMock()
+    cb.answer = AsyncMock()
+    return cb
+
+
+async def test_read_press_watermarks_the_button_value_not_the_db() -> None:
+    """The swallow-proof: the press closes what the RENDER showed (`up_to` on
+    the button), never a live DB max — a reply that landed mid-debounce stays
+    unread and the repost still shows it (post-work reviewer finding)."""
+    m = _HandlerMocks()
+    container = make_async_container(_HandlerDeps(m))
+    cb = _press()
+    callback_answer = MagicMock()
+    try:
+        async with container() as req:
+            await _thread_handler("on_thread_read")(
+                cb,
+                callback_data=ThreadCb(act="k", cid=_CID, perf="lab", up_to=1),
+                callback_answer=callback_answer,
+                dishka_container=req,
+            )
+    finally:
+        await container.close()
+    kw = m.events.append.await_args.kwargs
+    assert kw["payload"] == {"performer": "lab", "up_to_event_id": 1}
+    m.links.kill_conversation.assert_awaited_once_with(
+        thread.conversation_key(_TID, _CID, "lab")
+    )
+    cb.bot.delete_message.assert_awaited_once()
+    m.session.clear_thread_msg_id.assert_awaited_once_with(_TID, _CID, "lab")
+    # The toast reaches the screen: ONE answer, middleware's deferred one off.
+    cb.answer.assert_awaited_once()
+    callback_answer.disable.assert_called_once()
+
+
+async def test_reply_press_enters_the_dialog_with_the_anchor() -> None:
+    """[Ответить] = the producer dialog, quoting the newest incoming message."""
+    m = _HandlerMocks()
+    m.fetcher.fetch_card.return_value = _card(
+        [_lab_event(1, topic_message_id=501), _lab_event(2, topic_message_id=502)]
+    )
+    container = make_async_container(_HandlerDeps(m))
+    cb = _press()
+    try:
+        with patch(
+            "apps.potential.features.potential_pipeline.handlers.track_b."
+            "producer_dialog.enter_producer_dialog",
+            AsyncMock(),
+        ) as enter:
+            async with container() as req:
+                await _thread_handler("on_thread_reply")(
+                    cb,
+                    callback_data=ThreadCb(act="r", cid=_CID, perf="lab", up_to=2),
+                    state=MagicMock(),
+                    dishka_container=req,
+                )
+    finally:
+        await container.close()
+    enter.assert_awaited_once()
+    assert enter.await_args is not None
+    assert enter.await_args.kwargs["reply_to_message_id"] == 502
+
+
+async def test_a_rearm_during_the_post_never_cancels_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A timer past its sleep is UNCANCELLABLE: the late burst arms a NEW
+    timer instead of tearing the in-flight repost mid-Telegram-call
+    (post-work reviewer finding, reproduction-proven)."""
+    monkeypatch.setattr(thread, "THREAD_REPOST_DEBOUNCE_S", 0.01)
+    started = asyncio.Event()
+    release = asyncio.Event()
+    done: list[str] = []
+
+    async def first() -> None:
+        started.set()
+        await release.wait()
+        done.append("first")
+
+    async def second() -> None:
+        done.append("second")
+
+    thread.schedule_thread_repost(first, telegram_id=1, contact_id=2, performer="lab")
+    await started.wait()  # first is PAST its sleep, inside the post
+    thread.schedule_thread_repost(second, telegram_id=1, contact_id=2, performer="lab")
+    release.set()
+    await thread.drain_thread_reposts()
+    assert done == ["first", "second"]

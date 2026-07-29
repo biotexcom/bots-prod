@@ -108,14 +108,13 @@ class RelayExecutor:
         recipient Literal — a 4th member added later is a type-check error HERE,
         not a silent lab-fallthrough (post-work type-design review #3)."""
         assigned_dm: int | None
+        sent_ids: list[int]
         match payload.recipient:
             case "manager":
-                delivered = await self._deliver_manager(
-                    row, payload, topic, doctor_name
-                )
-                if delivered is None:
+                assigned_dm = await self._deliver_manager(row, topic)
+                if assigned_dm is None:
                     return None
-                assigned_dm, sent_ids = delivered
+                sent_ids = []
             case "lab":
                 assigned_dm = None
                 sent_ids = [
@@ -254,16 +253,10 @@ class RelayExecutor:
 
     # -- delivery halves ----------------------------------------------------
 
-    async def _deliver_manager(
-        self,
-        row: ProposalRow,
-        payload: RelayOutPayload,
-        topic: TopicCase,
-        doctor_name: str,
-    ) -> tuple[int, list[int]] | None:
-        """Resolve the girl's manager — (assigned DM chat, no sent ids);
-        None = no manager (paged — the proposal's keyboard is already stripped,
-        so a retry press is impossible; recovery is a manual owner op).
+    async def _deliver_manager(self, row: ProposalRow, topic: TopicCase) -> int | None:
+        """Resolve the girl's assigned manager, or None (paged — the proposal's
+        keyboard is already stripped, so a retry press is impossible; recovery
+        is a manual owner op).
 
         Change 17b: the named DM is GONE. It was the doctor's ONLY delivery while
         the thread had no production caller; now that change 17 posts the thread
@@ -283,7 +276,7 @@ class RelayExecutor:
                 contact_id=topic.case.contact_id,
             )
             return None
-        return assigned, []
+        return assigned
 
     async def _deliver_lab(
         self,
@@ -331,9 +324,10 @@ class RelayExecutor:
 
     @staticmethod
     def _files(payload: RelayOutPayload) -> list[FilePair]:
-        """The row's `(file_id, kind)` pairs, both delivery halves' shared
-        shape for `LabDispatcher.deliver`. `strict=False` kept:
-        legacy rows may carry uneven id/kind lists."""
+        """The row's `(file_id, kind)` pairs, in the shape
+        `LabDispatcher.deliver` needs (change 17b left the lab leg its only
+        consumer). `strict=False` kept: legacy rows may carry uneven
+        id/kind lists."""
         return list(zip(payload.file_ids, payload.file_kinds, strict=False))
 
     def _doctor_row(self, case: DoctorCase) -> DutyRow | None:

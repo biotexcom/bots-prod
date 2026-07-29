@@ -6,6 +6,8 @@ are truly independent when multiple are active simultaneously.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import structlog
 from aiogram import Bot, F, Router, flags
 from aiogram.fsm.context import FSMContext
@@ -35,6 +37,9 @@ from apps.potential.services.protocols import CardFetcher
 from apps.potential.services.track_state.verdict_plan import PlanStep, VerdictPlanState
 from libs.core.config import Settings
 
+if TYPE_CHECKING:
+    from apps.potential.models.card_data import PotentialCardData
+
 logger = structlog.get_logger(__name__)
 
 
@@ -53,6 +58,34 @@ _ENTRY_KINDS: frozenset[TrackBStageKind] = frozenset(
         TrackBStageKind.CLOSED_NEGATIVE,
     }
 )
+
+
+async def _open_card_or_none(
+    cb: CallbackQuery,
+    *,
+    telegram_id: int,
+    card_fetcher: CardFetcher,
+    session: RedisPotentialSession,
+    no_contact_event: str,
+) -> tuple[int, PotentialCardData] | None:
+    """The four stage dispatchers' shared preamble: her contact_id from the
+    open session, then her card via safe-fetch. `None` means the caller
+    already has nothing to do — the no-contact case logs `no_contact_event`
+    itself; a vanished-contact card logs nothing (`safe_fetch_card`'s own
+    silent path)."""
+    ui_state = await session.get_ui_state(telegram_id)
+    contact_id = ui_state.get("opened_contact_id")
+    if contact_id is None:
+        logger.warning(no_contact_event, telegram_id=telegram_id)
+        return None
+    from apps.potential.services.safe_fetch import safe_fetch_card
+
+    card = await safe_fetch_card(
+        card_fetcher, contact_id=contact_id, telegram_id=telegram_id
+    )
+    if card is None:
+        return None
+    return contact_id, card
 
 
 def create_analyses_menu_router() -> Router:  # noqa: C901, PLR0915
@@ -124,21 +157,16 @@ def create_analyses_menu_router() -> Router:  # noqa: C901, PLR0915
         assert cb.bot is not None
         assert cb.message is not None
         telegram_id = cb.from_user.id
-        ui_state = await session.get_ui_state(telegram_id)
-        contact_id = ui_state.get("opened_contact_id")
-        if contact_id is None:
-            logger.warning("submenu_analyses_no_contact", telegram_id=telegram_id)
-            return
-
-        from apps.potential.services.safe_fetch import safe_fetch_card
-
-        card = await safe_fetch_card(
-            card_fetcher,
-            contact_id=contact_id,
+        resolved = await _open_card_or_none(
+            cb,
             telegram_id=telegram_id,
+            card_fetcher=card_fetcher,
+            session=session,
+            no_contact_event="submenu_analyses_no_contact",
         )
-        if card is None:
+        if resolved is None:
             return
+        contact_id, card = resolved
 
         missing = get_missing_anketa_fields(card.contact, has_phones=bool(card.phones))
         if missing:
@@ -177,21 +205,16 @@ def create_analyses_menu_router() -> Router:  # noqa: C901, PLR0915
         assert cb.bot is not None
         assert cb.message is not None
         telegram_id = cb.from_user.id
-        ui_state = await session.get_ui_state(telegram_id)
-        contact_id = ui_state.get("opened_contact_id")
-        if contact_id is None:
-            logger.warning("submenu_doctor_1st_no_contact", telegram_id=telegram_id)
-            return
-
-        from apps.potential.services.safe_fetch import safe_fetch_card
-
-        card = await safe_fetch_card(
-            card_fetcher,
-            contact_id=contact_id,
+        resolved = await _open_card_or_none(
+            cb,
             telegram_id=telegram_id,
+            card_fetcher=card_fetcher,
+            session=session,
+            no_contact_event="submenu_doctor_1st_no_contact",
         )
-        if card is None:
+        if resolved is None:
             return
+        contact_id, card = resolved
         # fix-2 change 15 (owner: «нигде из этих не будет кнопок кроме назад»):
         # EMPTY, CLOSED_* and ACTIVE all enter the SAME buttonless brain dialog
         # the 🧪 stage already enters (the 1c §4.4 precedent). What the manager
@@ -227,21 +250,16 @@ def create_analyses_menu_router() -> Router:  # noqa: C901, PLR0915
         assert cb.bot is not None
         assert cb.message is not None
         telegram_id = cb.from_user.id
-        ui_state = await session.get_ui_state(telegram_id)
-        contact_id = ui_state.get("opened_contact_id")
-        if contact_id is None:
-            logger.warning("submenu_treatment_no_contact", telegram_id=telegram_id)
-            return
-
-        from apps.potential.services.safe_fetch import safe_fetch_card
-
-        card = await safe_fetch_card(
-            card_fetcher,
-            contact_id=contact_id,
+        resolved = await _open_card_or_none(
+            cb,
             telegram_id=telegram_id,
+            card_fetcher=card_fetcher,
+            session=session,
+            no_contact_event="submenu_treatment_no_contact",
         )
-        if card is None:
+        if resolved is None:
             return
+        contact_id, card = resolved
         msg_id = cb.message.message_id
 
         if card.treatment.kind == TrackBStageKind.ACTIVE:
@@ -306,21 +324,16 @@ def create_analyses_menu_router() -> Router:  # noqa: C901, PLR0915
         assert cb.bot is not None
         assert cb.message is not None
         telegram_id = cb.from_user.id
-        ui_state = await session.get_ui_state(telegram_id)
-        contact_id = ui_state.get("opened_contact_id")
-        if contact_id is None:
-            logger.warning("submenu_doctor_2nd_no_contact", telegram_id=telegram_id)
-            return
-
-        from apps.potential.services.safe_fetch import safe_fetch_card
-
-        card = await safe_fetch_card(
-            card_fetcher,
-            contact_id=contact_id,
+        resolved = await _open_card_or_none(
+            cb,
             telegram_id=telegram_id,
+            card_fetcher=card_fetcher,
+            session=session,
+            no_contact_event="submenu_doctor_2nd_no_contact",
         )
-        if card is None:
+        if resolved is None:
             return
+        contact_id, card = resolved
         # fix-2 change 15 (owner: «нигде из этих не будет кнопок кроме назад»):
         # EMPTY, CLOSED_* and ACTIVE all enter the SAME buttonless brain dialog
         # the 🧪 stage already enters (the 1c §4.4 precedent). What the manager

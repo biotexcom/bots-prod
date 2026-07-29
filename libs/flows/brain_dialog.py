@@ -931,7 +931,10 @@ async def _confirm_turn_body(
         tool_context=tool_context,
         capture=capture,
         route=SessionRoute(
-            thread_id=deps.target.thread_id, session_tid=deps.dialog_key
+            thread_id=deps.target.thread_id,
+            session_tid=deps.dialog_key,
+            # §4.11: no ⏳ bubble under the already-redrawn card (post-work).
+            silent=deps.silent,
         ),
     )
 

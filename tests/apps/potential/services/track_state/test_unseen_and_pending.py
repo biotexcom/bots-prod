@@ -12,11 +12,33 @@ from apps.potential.models.pending_identity import PendingIdentity
 from apps.potential.services.track_state.fold import (
     build_candidate_row,
     compute_pending_identity,
-    compute_unseen_doctor_msgs,
-    compute_unseen_lab_msgs,
+    unread_partner_message_events,
 )
 
 _NOW = date(2026, 7, 6)
+
+
+# Post-work: the `compute_unseen_*` wrappers died with T10 (the badge counts
+# come from the conversation fold now); these helpers keep the LEGACY reader's
+# semantics pinned — `conversation_state`'s hidden-rows pass still relies on
+# them (C13).
+def _unseen_lab(evs: list[CandidateEvent], *, section: str = "analyses") -> int:
+    return len(
+        unread_partner_message_events(
+            evs, event_type=EventType.LAB_MESSAGE, direction="lab", section=section
+        )
+    )
+
+
+def _unseen_doctor(evs: list[CandidateEvent]) -> int:
+    return len(
+        unread_partner_message_events(
+            evs,
+            event_type=EventType.DOCTOR_MESSAGE,
+            direction="doctor",
+            section="doctor",
+        )
+    )
 
 
 def _ev(
@@ -49,7 +71,7 @@ def test_unseen_counts_only_lab_direction() -> None:
         _lab_msg(2, direction="lab"),
         _lab_msg(3, direction="lab"),
     ]
-    assert compute_unseen_lab_msgs(evs) == 2
+    assert _unseen_lab(evs) == 2
 
 
 def test_seen_marker_clears_up_to_id() -> None:
@@ -63,11 +85,11 @@ def test_seen_marker_clears_up_to_id() -> None:
         ),
         _lab_msg(4),
     ]
-    assert compute_unseen_lab_msgs(evs) == 1  # only the post-marker message
+    assert _unseen_lab(evs) == 1  # only the post-marker message
 
 
 def test_unseen_zero_when_no_messages() -> None:
-    assert compute_unseen_lab_msgs([]) == 0
+    assert _unseen_lab([]) == 0
 
 
 def test_pending_identity_set_and_cleared_by_refuted_pair() -> None:
@@ -174,7 +196,7 @@ def test_unseen_subtracts_per_item_seen_ids() -> None:
             ev_id=12,
         ),
     ]
-    assert compute_unseen_doctor_msgs(events) == 1  # 10 unread, 11 item-seen
+    assert _unseen_doctor(events) == 1  # 10 unread, 11 item-seen
 
 
 def test_watermark_still_honored_with_items() -> None:
@@ -193,7 +215,7 @@ def test_watermark_still_honored_with_items() -> None:
             ev_id=14,
         ),
     ]
-    assert compute_unseen_doctor_msgs(events) == 1  # only 11 remains unread
+    assert _unseen_doctor(events) == 1  # only 11 remains unread
 
 
 def test_lab_section_gains_item_seen() -> None:
@@ -206,7 +228,7 @@ def test_lab_section_gains_item_seen() -> None:
             ev_id=22,
         ),
     ]
-    assert compute_unseen_lab_msgs(events) == 1
+    assert _unseen_lab(events) == 1
 
 
 def test_candidate_row_carries_unseen_doctor() -> None:

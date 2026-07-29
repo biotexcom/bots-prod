@@ -487,37 +487,6 @@ class RejectedBannerTemplates:
 
 
 # -----------------------------------------------------------------------------
-# Phase S15c1 — sub_donor_verdict body + button labels
-# -----------------------------------------------------------------------------
-
-
-@dataclass(frozen=True, slots=True)
-class SubDonorVerdictTemplates:
-    @staticmethod
-    def body(*, day_month: str) -> str:
-        return _t(
-            ru=f"🥼🥼 <b>2-й врач</b> {day_month}",
-            uz=f"🥼🥼 <b>2-shifokor</b> {day_month}",
-        )
-
-    @staticmethod
-    def btn_donor_ok() -> str:
-        return _t(ru="🟢 Подходит", uz="🟢 Mos keladi")
-
-    @staticmethod
-    def btn_donor_rejected() -> str:
-        return _t(ru="❌ Не подходит", uz="❌ Mos emas")
-
-    @staticmethod
-    def btn_donor_reschedule() -> str:
-        return _t(ru="📅 Перенести", uz="📅 Ko'chirish")
-
-    @staticmethod
-    def btn_back() -> str:
-        return _t(ru="◀ Назад", uz="◀ Orqaga")
-
-
-# -----------------------------------------------------------------------------
 # Phase S15b — program-choice screen
 # -----------------------------------------------------------------------------
 

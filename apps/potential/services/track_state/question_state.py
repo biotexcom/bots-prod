@@ -233,6 +233,30 @@ def _pending_of(
     return tuple(round_questions[:-1])
 
 
+def _latest_answer(
+    anchor: CandidateEvent, ordered: list[CandidateEvent]
+) -> CandidateEvent | None:
+    """The latest event answering `anchor`, or None while it is still open.
+
+    A ruling/cancellation names it outright via `question_event_id`; the lab
+    has no ruling to record, so its own reply (stamped `reply_to_event_id`,
+    T12) answers it instead.
+    """
+    answering = [
+        ev
+        for ev in ordered
+        if ev.id > anchor.id
+        and (
+            (
+                ev.payload.get("question_event_id") == anchor.id
+                and (ev.event_type in _RULING_TYPES or ev.event_type is _CANCELLED)
+            )
+            or _is_lab_answer(ev, anchor.id)
+        )
+    ]
+    return answering[-1] if answering else None
+
+
 def _fold_one(
     anchor: CandidateEvent,
     ordered: list[CandidateEvent],
@@ -276,22 +300,10 @@ def _fold_one(
         round_start=_business_date(pending[0]) if pending else asof,
     )
 
-    answering = [
-        ev
-        for ev in ordered
-        if ev.id > anchor.id
-        and (
-            (
-                ev.payload.get("question_event_id") == anchor.id
-                and (ev.event_type in _RULING_TYPES or ev.event_type is _CANCELLED)
-            )
-            or _is_lab_answer(ev, anchor.id)
-        )
-    ]
-    if not answering:
+    latest = _latest_answer(anchor, ordered)
+    if latest is None:
         return base
 
-    latest = answering[-1]
     if latest.event_type is _CANCELLED:
         # Withdrawn before an answer — the line disappears from every surface.
         return QuestionState(

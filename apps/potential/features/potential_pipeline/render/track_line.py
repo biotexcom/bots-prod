@@ -44,6 +44,14 @@ def build_doctor_wait_line(sent_on: date, icon: str, today: date) -> TrackLine:
     return TrackLine(sort_date=sent_on, text=f"🔵 {icon} {fmt} {tail}")
 
 
+def _pending_accordion(question: QuestionState) -> tuple[str, str]:
+    """An OPEN admission question's accordion: its round's earlier unanswered
+    questions, oldest first, then the current one (change 16 item 8)."""
+    full_ru = "\n".join([*question.pending_ru, question.question_ru]).strip()
+    full_uz = "\n".join([*question.pending_uz, question.question_uz]).strip()
+    return full_ru, full_uz
+
+
 def build_admission_question_line(
     question: QuestionState, icon: str, today: date
 ) -> TrackLine | None:
@@ -71,11 +79,9 @@ def build_admission_question_line(
     started = question.round_start or question.ask_date
     if question.kind is QuestionStateKind.OPEN and started is not None:
         line = build_doctor_wait_line(started, icon, today)
+        full_ru, full_uz = _pending_accordion(question)
         return TrackLine(
-            sort_date=line.sort_date,
-            text=line.text,
-            full_ru="\n".join([*question.pending_ru, question.question_ru]).strip(),
-            full_uz="\n".join([*question.pending_uz, question.question_uz]).strip(),
+            sort_date=line.sort_date, text=line.text, full_ru=full_ru, full_uz=full_uz
         )
     closed = question.close_date
     if closed is None or question.kind not in (
@@ -107,11 +113,9 @@ def with_riding_question(host: TrackLine, question: QuestionState) -> TrackLine:
 
     if question.kind is not QuestionStateKind.OPEN:
         return host
+    full_ru, full_uz = _pending_accordion(question)
     return TrackLine(
-        sort_date=host.sort_date,
-        text=host.text,
-        full_ru="\n".join([*question.pending_ru, question.question_ru]).strip(),
-        full_uz="\n".join([*question.pending_uz, question.question_uz]).strip(),
+        sort_date=host.sort_date, text=host.text, full_ru=full_ru, full_uz=full_uz
     )
 
 
@@ -243,5 +247,4 @@ def build_all_track_lines(card: PotentialCardData, today: date) -> list[TrackLin
         )
     )
     lines.extend(build_track_d_lines(card.track_d, today))
-    # f9 §4.10: the question line coexists with one dispatch line (a question
     return lines
