@@ -15,6 +15,7 @@ Row format: title · Status (`NEXT: <step> · hand-off: …`) · Design · Plan.
 ### potential
 | Phase | Status | Design | Plan |
 |---|---|---|---|
+| conveyor-2-fix-2 — human voice + ONE correspondence thread-message (manager↔lab/doctor, temp file links, 💬N badges, question-line removal) + instant ✅ with `unfinished_confirms` net + brain bans. 13 changes / 4 phases (A quick UX → B correspondence → C instant ✅ → D brain voice); input = owner live-run ledger `others/acceptance/conveyor-2/conveyor-2-fix-2.md` (11 findings, gitignored). | **DESIGN done → NEXT Plan** (phase A first) · hand-off `docs/development/handoff/conveyor-2-fix-2.md` · ⚠️ design commit `f55c6e360` on worktree branch `worktree-fix-6-postwork` — merge to master before Plan | `docs/development/plans/2026-07-29-conveyor-2-fix-2-design.md` | — |
 
 ### ad_telegram (public lead capture — 3 phases, AD1→AD2→AD3)
 | Phase | Status | Design | Plan |
