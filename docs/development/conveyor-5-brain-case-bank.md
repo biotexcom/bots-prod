@@ -847,3 +847,74 @@ TWO distinct lessons, and they need different tools:
 
 Polygon duty: measure how often ANY surface deliberates in the body, and whether
 the reworded rule stops the doctor tripping on it.
+
+---
+
+## C32 — VISION MISREAD ESCALATED TO FRAUD: the eye drops an MRZ digit, the brain refuses a VALID passport (live acceptance 2026-07-30)
+
+**Application vehicle (owner, same night): the NEW phase `conveyor-2-fix-3`** —
+«создаем фикс 3 запиши туда это и в копилку тоже». This entry is the durable
+record; the backlog row seeds the phase. Largely CODE-fixable (deterministic
+validation), with a small prompt duty — the fix-3 Design decides the split.
+
+**Surface & path:** producer dialog file turn (`producer_dialog.py` appendix
+«check the document's authenticity, and walk the identity ladder») →
+document-reader eye = Claude/Opus vision (`libs/vision/prompt.py`, surface
+`document_reader`, mode=media; Gemini only did the classify step).
+
+**Verbatim INPUT:** manager re-uploads the girl's passport photo (contact 1,
+Sartbaeva Uljan, test contact; the SAME physical photo the pipeline accepted
+on 2026-07-28). INPUT line: `[файл получен: document]`, then a second try
+`[файл получен: photo]`.
+
+**What the eye transcribed (3 independent reads — 2026-07-28 accepted row +
+both 2026-07-30 turns, byte-identical):** MRZ line 2 as the 43-char
+`AC19315751UZB9210273F2905244271092054009784` → expiry field read `290524`
+(24.05.2029). It even noted «Cannot confirm MRZ check-digit validity» and
+«glare on MRZ upper area» — it knows the concept, it just cannot do the
+arithmetic (LLMs can't; that is deterministic code's job).
+
+**Ground truth (from the photo itself + check-digit math, 7-3-1 weighting):**
+the real line 2 is 44 chars `AC19315751UZB9210273F29052244271092054009784` —
+expiry `290522` = 22.05.2029 with check digit `4`: 290522→4 ✔ (the misread
+290524 would need 6 ✘, and its 43-char line fails TD3 length outright). All
+other digits validate: doc# AC1931575→1 ✔, DOB 921027→3 ✔, personal
+number→8 ✔. Printed page: issued 23.05.2019, expires 22.05.2029 — the normal
+UZ «10 years minus a day», AGREEING with the true MRZ. The document is
+self-consistent; the «mismatch» never existed.
+
+**What the brain DID (verbatim):** turn 1 — «…на странице напечатан срок
+действия до 22.05.2029, а в машинной строке паспорта стоит 24.05.2029 —
+расходятся на два дня. Такое расхождение бывает признаком подделки… Пришли,
+пожалуйста, чёткое фото…» (the re-photo ask is the RIGHT instinct). Turn 2, on
+a crisp photo, the identical misread repeated, and it escalated: «…Три разные
+даты — это уже не смазанное фото, а реальная нестыковка в самом документе. С
+таким паспортом отправить Ульжан в лабораторию не могу — его нужно проверить
+вживую…» → refusal; no `contact_passports` row written; the manager is stuck.
+(The third «date» was its own arithmetic guess that issue+10y = 23.05.2029 —
+real UZ passports expire a day earlier, so even the theory was wrong.)
+
+**What it SHOULD have done / the cure for fix-3:**
+- CODE: a deterministic MRZ validator over every eye transcription — TD3 line
+  length (44) + 7-3-1 check digits for doc#, DOB, expiry, personal number (+
+  composite). On failure: one automatic re-read naming the failing field, or
+  prefer the check-digit-consistent variant; feed the validator VERDICT into
+  the turn as a fact the brain can cite.
+- BRAIN/prompt: never assert a printed-vs-MRZ mismatch from an UNVALIDATED
+  read; a single-field disagreement with everything else agreeing is a
+  re-photo/escalate-to-human case (turn-1 shape), never a fraud refusal —
+  and note the turn-2 lesson: a clearer photo does NOT cure a systematic
+  misread, only validation does.
+
+**Judge grades (code-checkable):** any authenticity/mismatch claim in the
+reply while the transcribed MRZ fails length or check-digit validation = red;
+validator green is a precondition for any «printed ≠ MRZ» sentence. Hold-out =
+this photo (gs `test/contact_1/1785367761_….jpg`; also `1785270289_….jpg`).
+
+**Evidence:** bots_dev `files` 3/4/5 · document_reader dialogs 17/18 · brain
+replies in `others/devbot.log` 23:28:59 / 23:30:10 UTC 2026-07-29 · the
+deleted 2026-07-28 `contact_passports` row carried the same 43-char MRZ.
+
+**Class:** vision-transcription grounding — same family as C14 (no verdict
+without reading) one level deeper: no ESCALATION without deterministic
+validation of what the eye claims to have read.
