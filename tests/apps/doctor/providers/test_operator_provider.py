@@ -20,6 +20,8 @@ from apps.doctor.providers.operator import DoctorOperatorProcessManager
 from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.potential.providers.doctor_dispatch import DoctorDispatchProvider
 from apps.potential.providers.lab_sink import LabSinkProvider
+from apps.potential.providers.potential_session import PotentialSessionProvider
+from apps.potential.providers.thread_notify import ThreadNotifyProvider
 from libs.core.config import Settings
 from libs.doctor_link import CandidateDoctorSink, CaseHistoryReader
 from libs.files.capture import FileCaptureService
@@ -31,6 +33,7 @@ from libs.models.enums import Surface
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
+from libs.providers.link_tokens import LinkTokenProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.providers.topic_turns import TopicTurnsProvider
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
@@ -107,6 +110,12 @@ async def test_container_resolves_the_doctor_operator_manager(
     settings: Settings,
 ) -> None:
     container = make_async_container(
+        LinkTokenProvider(),
+        ThreadNotifyProvider(),
+        PotentialSessionProvider(),
+        LinkTokenProvider(),  # change 17: the sinks post the thread
+            ThreadNotifyProvider(),
+            PotentialSessionProvider(),
         _TestInfra(settings),
         ClaudePoolProvider(),
         DialogCaptureProvider(),
@@ -132,6 +141,9 @@ async def test_container_resolves_the_doctor_operator_manager(
 
 async def test_surface_row_is_equality_pinned(settings: Settings) -> None:
     container = make_async_container(
+        LinkTokenProvider(),
+        ThreadNotifyProvider(),
+        PotentialSessionProvider(),
         _TestInfra(settings),
         ClaudePoolProvider(),
         DialogCaptureProvider(),

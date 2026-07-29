@@ -19,6 +19,8 @@ from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.send_service import SendService
 from apps.potential.providers.doctor_dispatch import DoctorDispatchProvider
 from apps.potential.providers.lab_sink import LabSinkProvider
+from apps.potential.providers.potential_session import PotentialSessionProvider
+from apps.potential.providers.thread_notify import ThreadNotifyProvider
 from libs.core.config import Settings
 from libs.doctor_link import CandidateDoctorSink, CaseHistoryReader
 from libs.files.capture import FileCaptureService
@@ -28,6 +30,7 @@ from libs.models.enums import Surface
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
+from libs.providers.link_tokens import LinkTokenProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.providers.topic_turns import TopicTurnsProvider
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
@@ -107,6 +110,9 @@ async def test_group_sender_resolves_at_app_scope(settings: Settings) -> None:
     from libs.telegram.group_sender import GroupSender
 
     container = make_async_container(
+        LinkTokenProvider(),
+        ThreadNotifyProvider(),
+        PotentialSessionProvider(),
         _TestInfra(settings),
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
@@ -128,6 +134,9 @@ async def test_group_sender_resolves_at_app_scope(settings: Settings) -> None:
 
 async def test_container_resolves_lab_services(settings: Settings) -> None:
     container = make_async_container(
+        LinkTokenProvider(),
+        ThreadNotifyProvider(),
+        PotentialSessionProvider(),
         _TestInfra(settings),
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
@@ -179,6 +188,9 @@ async def test_lab_intake_service_wires_operator_brain(settings: Settings) -> No
     # cannot catch that. Asserts brain-injection mode + the messaging common +
     # Read denied.
     container = make_async_container(
+        LinkTokenProvider(),
+        ThreadNotifyProvider(),
+        PotentialSessionProvider(),
         _TestInfra(settings),
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
@@ -226,6 +238,9 @@ async def test_lab_dialog_manager_distinct_key_lab_namespace(
     from libs.llm.engine.claude_pool import LabOperatorPool
 
     container = make_async_container(
+        LinkTokenProvider(),
+        ThreadNotifyProvider(),
+        PotentialSessionProvider(),
         _TestInfra(settings),
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
@@ -290,6 +305,9 @@ async def test_lab_send_watchman_page_state_survives_across_sweeps(
     from apps.lab.services.lab_send_watchman import LabSendWatchmanService
 
     container = make_async_container(
+        LinkTokenProvider(),
+        ThreadNotifyProvider(),
+        PotentialSessionProvider(),
         _TestInfra(settings),
         ClaudePoolProvider(),
         DialogCaptureProvider(),

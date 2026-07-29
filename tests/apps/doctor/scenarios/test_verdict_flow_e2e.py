@@ -45,6 +45,8 @@ from apps.potential.models.enums import EventType, TrackBStageKind
 from apps.potential.providers.doctor_dispatch import DoctorDispatchProvider
 from apps.potential.providers.doctor_sink import DoctorSinkProvider
 from apps.potential.providers.lab_sink import LabSinkProvider
+from apps.potential.providers.potential_session import PotentialSessionProvider
+from apps.potential.providers.thread_notify import ThreadNotifyProvider
 from apps.potential.repositories.candidate_events_repo import CandidateEventsRepository
 from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from apps.potential.services.track_state.compute_doctor_1st import compute_doctor_1st
@@ -58,6 +60,7 @@ from libs.models.enums import Surface
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
+from libs.providers.link_tokens import LinkTokenProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.providers.topic_turns import TopicTurnsProvider
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
@@ -155,6 +158,9 @@ def _container(
     pool: asyncpg.Pool, settings: Settings, bot: AsyncMock
 ) -> AsyncContainer:
     return make_async_container(
+        LinkTokenProvider(),  # change 17: the sinks post the thread
+            ThreadNotifyProvider(),
+            PotentialSessionProvider(),
         _E2EInfra(pool, settings, bot),
         ClaudePoolProvider(),
         DialogCaptureProvider(),

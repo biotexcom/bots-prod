@@ -86,7 +86,8 @@ async def test_opening_the_card_draws_exactly_one_copy(redis: FakeRedis) -> None
         session,
         links,
         telegram_id=_TID,
-        card=card,
+        contact_id=card.contact.id,
+        events=card.events,
         performer=ConversationPerformer.LAB,
         domain=_DOMAIN,
     )
@@ -96,7 +97,8 @@ async def test_opening_the_card_draws_exactly_one_copy(redis: FakeRedis) -> None
         session,
         links,
         telegram_id=_TID,
-        card=card,
+        contact_id=card.contact.id,
+        events=card.events,
         performer=ConversationPerformer.LAB,
         domain=_DOMAIN,
     )
@@ -119,7 +121,8 @@ async def test_the_posted_thread_joins_the_start_cleanup_list(
         session,
         LinkTokenService(redis),
         telegram_id=_TID,
-        card=_card([_lab_event(1)]),
+        contact_id=_CID,
+        events=[_lab_event(1)],
         performer=ConversationPerformer.LAB,
         domain=_DOMAIN,
     )
@@ -138,7 +141,8 @@ async def test_an_empty_round_posts_nothing_and_clears_a_stale_copy(
         session,
         LinkTokenService(redis),
         telegram_id=_TID,
-        card=_card([]),
+        contact_id=_CID,
+        events=[],
         performer=ConversationPerformer.LAB,
         domain=_DOMAIN,
     )
@@ -268,7 +272,8 @@ async def test_the_thread_renders_its_two_buttons(redis: FakeRedis) -> None:
         RedisPotentialSession(redis),
         LinkTokenService(redis),
         telegram_id=_TID,
-        card=_card([_lab_event(1)]),
+        contact_id=_CID,
+        events=[_lab_event(1)],
         performer=ConversationPerformer.LAB,
         domain=_DOMAIN,
     )

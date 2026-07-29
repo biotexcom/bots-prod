@@ -56,6 +56,7 @@ from libs.files.link_tokens import LinkTokenService
 if TYPE_CHECKING:
     from aiogram import Bot
 
+    from apps.potential.models.candidate_event import CandidateEvent
     from apps.potential.models.card_data import PotentialCardData
 
 logger = structlog.get_logger(__name__)
@@ -85,13 +86,14 @@ def _on_timer_done(key: tuple[int, int, str], task: asyncio.Task[None]) -> None:
         logger.error("thread_repost_failed", error=str(exc))
 
 
-async def post_thread_fresh(
+async def post_thread_fresh(  # noqa: PLR0913 — one send, everything it needs
     bot: Bot,
     session: RedisPotentialSession,
     links: LinkTokenService,
     *,
     telegram_id: int,
-    card: PotentialCardData,
+    contact_id: int,
+    events: list[CandidateEvent],
     performer: ConversationPerformer,
     domain: str,
     header_name: str | None = None,
@@ -103,9 +105,12 @@ async def post_thread_fresh(
     may already be gone), send the new one at the bottom, persist the anchor and
     push the id to the /start cleanup list so it drains like everything else.
     Returns the new message id, or None when the round is empty.
+
+    Takes the girl's id + her events rather than a whole card: change 17's
+    notifier runs at APP scope, where the REQUEST-scoped card service cannot be
+    resolved — and the fold is all this ever read out of the card.
     """
-    contact_id = card.contact.id
-    conversation = compute_conversation_state(card.events).for_performer(performer)
+    conversation = compute_conversation_state(events).for_performer(performer)
     old = await session.get_thread_msg_id(telegram_id, contact_id, performer.value)
     if not conversation.items:
         # Nothing to show — make sure a stale copy does not linger.

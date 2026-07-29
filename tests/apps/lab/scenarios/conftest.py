@@ -31,6 +31,8 @@ from apps.lab.features import auto_discover as discover_lab
 from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.potential.providers.lab_sink import LabSinkProvider
+from apps.potential.providers.potential_session import PotentialSessionProvider
+from apps.potential.providers.thread_notify import ThreadNotifyProvider
 from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from libs.core.config import Settings, get_settings
 from libs.providers import get_libs_providers
@@ -147,6 +149,10 @@ async def lab_e2e_bot(
             *_filter_providers(get_libs_providers()),
             *lab_providers,
             LabSinkProvider(),  # C-Exec-4: the sink dep of Send/Intake services
+            # Change 17: the sink now posts the thread, so its notifier must be
+            # in the graph — it is what makes the lab's answer reach a manager.
+            ThreadNotifyProvider(),
+            PotentialSessionProvider(),
             ManagerProvider(),
             infra,  # provides a mocked DoctorDispatchService (ф4)
         )

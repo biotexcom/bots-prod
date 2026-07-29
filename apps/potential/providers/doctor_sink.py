@@ -14,6 +14,7 @@ from dishka import Provider, Scope, provide
 
 from apps.potential.adapters.doctor_sink import EventCandidateDoctorSink
 from apps.potential.services.doctor_dispatch import DoctorDispatchService
+from apps.potential.services.thread_notify import ThreadNotifier
 from libs.doctor_link import CandidateDoctorSink
 
 
@@ -22,8 +23,12 @@ class DoctorSinkProvider(Provider):
 
     @provide
     def doctor_sink(
-        self, pool: asyncpg.Pool, dispatch: DoctorDispatchService
+        self,
+        pool: asyncpg.Pool,
+        dispatch: DoctorDispatchService,
+        threads: ThreadNotifier,
     ) -> CandidateDoctorSink:
         # ф6: inject the dispatch service so a committed verdict forwards the
-        # donor slice to doctor 2 (supervised f&f).
-        return EventCandidateDoctorSink(pool, dispatch=dispatch)
+        # donor slice to doctor 2 (supervised f&f). Change 17: and the thread
+        # notifier, so his words land under her card instead of nowhere.
+        return EventCandidateDoctorSink(pool, dispatch=dispatch, threads=threads)

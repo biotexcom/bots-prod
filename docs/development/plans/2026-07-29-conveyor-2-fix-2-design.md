@@ -417,6 +417,36 @@ step layout — one icon per KIND group, one line per step — is already what t
 wants; the earlier «two icons» reading came from a mock, not the code. Also untouched:
 the 🔵 wording, the lab question, `deliver_to_doctor` correspondence.
 
+### 4.17 (—) The correspondence thread gets its missing caller
+
+Change 5 built the thread — renderer, [Ответить]/[Прочитано], temp file links,
+💬N badge, fold — and it shipped UNREACHABLE: `post_thread_fresh` had no
+production caller, and T18 had already deleted the inbox flow it replaced. Net
+effect on a live bot: **the lab's answer reached the manager as a badge NUMBER and
+nothing else**; the doctor's words arrived only because the old relay DM survived.
+Found 2026-07-29 while explaining change 16's residuals to the owner, who said to
+fix it in the same session.
+
+`ThreadNotifier` (`apps/potential/services/thread_notify.py`, APP scope, the
+`DoctorDispatchService` precedent: pool-built, provider auto-discovered) resolves
+the girl's manager, reads her events and posts the round. The two sinks that write
+an INCOMING message fire it as supervised, debounced fire-and-forget
+(`fire_thread_notify`) — `lab_sink.lab_message` always, `doctor_sink.doctor_message`
+only on the `recipient="manager"` lane (a message to the lab has no thread of hers).
+
+`post_thread_fresh` now takes `contact_id` + `events` instead of a card: the
+notifier runs at APP scope where the REQUEST-scoped card service cannot resolve,
+and the fold was all it ever read out of the card.
+
+The wiring itself is pinned by a test that asserts each sink CALLS the notifier —
+not merely that the notifier works when called. That inversion is what «built but
+unwired» defeats.
+
+NOT closed here: the relay's named DM is now a genuine duplicate of the thread and
+should go, but removing it also removes the `MANAGER_MSG` delivered-ref that routes
+a NATIVE reply back to the doctor. The thread's [Ответить] is the intended path;
+retiring the DM is its own change.
+
 ## 5. Grill results
 
 1. Cross-performer read bleed — a global read watermark would close the doctor

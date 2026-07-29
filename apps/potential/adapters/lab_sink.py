@@ -19,6 +19,7 @@ import structlog
 
 from apps.potential.models.enums import EventType
 from apps.potential.services.doctor_dispatch import fire_dispatch
+from apps.potential.services.thread_notify import ThreadNotifier, fire_thread_notify
 from apps.potential.services.track_state.conversation_state import (
     DEFAULT_FILE_KIND,
     ConversationPerformer,
@@ -31,18 +32,22 @@ logger = structlog.get_logger(__name__)
 
 
 class EventCandidateLabSink:
-    __slots__ = ("_doctor_dispatch", "_pool")
+    __slots__ = ("_doctor_dispatch", "_pool", "_threads")
 
     def __init__(
         self,
         pool: asyncpg.Pool,
         *,
         doctor_dispatch: DoctorDispatchService | None = None,
+        threads: ThreadNotifier | None = None,
     ) -> None:
         # ф4: the conveyor dispatch trigger (C14 — default None keeps every
-        # existing construction site + unit test unchanged).
+        # existing construction site + unit test unchanged). Change 17 adds the
+        # thread notifier on the same terms — without it the lab's answer reaches
+        # the manager as a badge number and nothing else.
         self._pool = pool
         self._doctor_dispatch = doctor_dispatch
+        self._threads = threads
 
     async def _milestone_exists(
         self, contact_id: int, event_type: EventType, send_id: int
@@ -259,4 +264,11 @@ class EventCandidateLabSink:
             payload=payload,
             created_by=created_by,
             send_id=send_id,
+        )
+        # Change 17: put it on her manager's screen. Supervised f&f — the lab's
+        # ✅ never waits on the manager's Telegram.
+        fire_thread_notify(
+            self._threads,
+            contact_id=contact_id,
+            performer=ConversationPerformer.LAB,
         )

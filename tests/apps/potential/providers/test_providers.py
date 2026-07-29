@@ -24,6 +24,7 @@ from libs.core.config import Settings
 from libs.doctor_link import DoctorDispatcher
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
+from libs.providers.link_tokens import LinkTokenProvider
 from libs.repositories.protocols import (
     ContactArchiveWriter,
     ContactByIdReader,
@@ -106,6 +107,7 @@ class _StubInfra(Provider):
 @pytest.fixture
 async def container() -> AsyncIterator[AsyncContainer]:
     c = make_async_container(
+        LinkTokenProvider(),  # change 17: the sinks post the thread
         _StubInfra(),
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _StubInfra)

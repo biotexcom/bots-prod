@@ -22,8 +22,10 @@ from apps.potential.services.doctor_dispatch import (
     DoctorDispatchService,
     fire_forward,
 )
+from apps.potential.services.thread_notify import ThreadNotifier, fire_thread_notify
 from apps.potential.services.track_state.conversation_state import (
     DEFAULT_FILE_KIND,
+    ConversationPerformer,
 )
 from libs.doctor_link import (
     DoctorVerdictRecord,
@@ -40,11 +42,19 @@ _CLINICIAN_RU = {"doctor": "Врач", "chief_doctor": "Главврач", "nurs
 class EventCandidateDoctorSink:
     """Insert `doctor_verdict` rows into the girl's event history."""
 
-    __slots__ = ("_dispatch", "_pool")
+    __slots__ = ("_dispatch", "_pool", "_threads")
 
-    def __init__(self, pool: asyncpg.Pool, dispatch: DoctorDispatchService) -> None:
+    def __init__(
+        self,
+        pool: asyncpg.Pool,
+        dispatch: DoctorDispatchService,
+        threads: ThreadNotifier | None = None,
+    ) -> None:
         self._pool = pool
         self._dispatch = dispatch
+        # Change 17: default None keeps every unit-test construction site valid
+        # (the doctor_dispatch precedent).
+        self._threads = threads
 
     async def doctor_verdict(self, record: DoctorVerdictRecord) -> None:
         """Append the girl's `doctor_verdict` event (append-only; a later verdict
@@ -339,6 +349,14 @@ class EventCandidateDoctorSink:
             recipient=recipient,
             group_key=group_key,
         )
+        # Change 17: an incoming message goes on her manager's screen. Only the
+        # MANAGER-bound lane — a message to the lab has no thread of hers.
+        if recipient == "manager" and performer is not None:
+            fire_thread_notify(
+                self._threads,
+                contact_id=contact_id,
+                performer=ConversationPerformer(performer),
+            )
         return event_id
 
     async def program_switched_by_doctor(

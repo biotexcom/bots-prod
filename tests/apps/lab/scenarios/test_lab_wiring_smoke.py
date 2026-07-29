@@ -15,6 +15,8 @@ from apps.lab.features import auto_discover as discover_lab_features
 from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.lab.services.send_service import SendService
 from apps.potential.providers.lab_sink import LabSinkProvider
+from apps.potential.providers.potential_session import PotentialSessionProvider
+from apps.potential.providers.thread_notify import ThreadNotifyProvider
 from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from libs.core.config import LabBindingConfig, Settings
 from libs.files.capture import FileCaptureService
@@ -22,6 +24,7 @@ from libs.providers import get_libs_providers
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
+from libs.providers.link_tokens import LinkTokenProvider
 from libs.providers.topic_turns import TopicTurnsProvider
 
 # testing.md §19: a hung await must not wedge the xdist worker.
@@ -77,6 +80,9 @@ async def test_lab_providers_resolve_in_container(settings: Settings) -> None:
     # _Infra overrides the four infra deps that get_libs_providers would build
     # for real; lab providers ride on top.
     container = make_async_container(
+        LinkTokenProvider(),
+        ThreadNotifyProvider(),
+        PotentialSessionProvider(),
         _Infra(bound),
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _Infra)
@@ -103,6 +109,9 @@ async def test_discover_lab_features_returns_board_router(settings: Settings) ->
         }
     )
     container = make_async_container(
+        LinkTokenProvider(),
+        ThreadNotifyProvider(),
+        PotentialSessionProvider(),
         _Infra(bound),
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _Infra)

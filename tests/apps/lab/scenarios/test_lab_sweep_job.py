@@ -17,6 +17,8 @@ from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.potential.providers.lab_sink import LabSinkProvider
+from apps.potential.providers.potential_session import PotentialSessionProvider
+from apps.potential.providers.thread_notify import ThreadNotifyProvider
 from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from libs.core.config import Settings
 from libs.core.timezone import now_tashkent
@@ -31,6 +33,7 @@ from libs.flows.observer_proposals import (
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
+from libs.providers.link_tokens import LinkTokenProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.providers.topic_turns import TopicTurnsProvider
 from scheduled_jobs import _run_lab_topic_sweep_once
@@ -151,6 +154,9 @@ async def test_sweep_deletes_idle_writes_back_skips_fresh_and_noshow(
 
     bot = AsyncMock(spec=Bot)
     container = make_async_container(
+        LinkTokenProvider(),  # change 17: the sinks post the thread
+            ThreadNotifyProvider(),
+            PotentialSessionProvider(),
         _Infra(settings, test_pool, bot),
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _Infra)

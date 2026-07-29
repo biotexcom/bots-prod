@@ -13,6 +13,8 @@ from redis.asyncio import Redis
 from apps.lab.features.board import setup
 from apps.lab.providers import get_all_providers
 from apps.potential.providers.lab_sink import LabSinkProvider
+from apps.potential.providers.potential_session import PotentialSessionProvider
+from apps.potential.providers.thread_notify import ThreadNotifyProvider
 from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from libs.core.config import Settings
 from libs.files.capture import FileCaptureService
@@ -20,6 +22,7 @@ from libs.middleware.feature.topic_group_guard import TopicGroupGuard
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
+from libs.providers.link_tokens import LinkTokenProvider
 from libs.providers.topic_turns import TopicTurnsProvider
 
 
@@ -61,6 +64,9 @@ class _TestInfra(Provider):
 
 def _container(settings: Settings) -> AsyncContainer:
     return make_async_container(
+        LinkTokenProvider(),  # change 17: the sinks post the thread
+            ThreadNotifyProvider(),
+            PotentialSessionProvider(),
         _TestInfra(settings),
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
