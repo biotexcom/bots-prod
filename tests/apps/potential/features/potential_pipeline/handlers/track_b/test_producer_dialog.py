@@ -242,7 +242,7 @@ async def test_entry_renders_header_prompt_and_single_back(
     assert data["dialog_msg_ids"] == [500]
     call = bot.edit_message_text.call_args
     text = call.args[0]  # edit_message passes text positionally
-    assert "Напиши, что сделать, или задай мне вопрос" in text
+    assert "Что делаем дальше?" in text
     kb = call.kwargs["reply_markup"]
     labels = [b.text for row in kb.inline_keyboard for b in row]
     assert labels == ["◀ Назад"]

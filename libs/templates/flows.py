@@ -80,11 +80,14 @@ class FlowPrompts:
 
     @staticmethod
     def brain_entry_prompt() -> str:
-        """Brain-dialog entry line (1c §4.4) — the «»-quoted bold invitation;
-        the entry header itself is rendered by the consumer adapter."""
+        """The ONE idle «what now» line on every action surface (fix-2
+        ledger 4, owner 2026-07-28): bold, NO quotes or brackets around it.
+        Mid-flow per-action prompts are untouched — handlers-potential.md
+        §39 keeps them. The entry header itself is rendered by the consumer
+        adapter."""
         return _t(
-            ru="<b>«Напиши, что сделать, или задай мне вопрос»</b>",
-            uz="<b>«Nima qilish kerakligini yozing yoki savol bering»</b>",
+            ru="<b>Что делаем дальше?</b>",
+            uz="<b>Endi nima qilamiz?</b>",
         )
 
     @staticmethod

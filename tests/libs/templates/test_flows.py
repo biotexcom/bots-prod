@@ -62,17 +62,11 @@ class TestFlowPromptsConfirmQuestion:
 
     def test_brain_entry_prompt_ru(self) -> None:
         _lang_var.set("ru")
-        assert (
-            FlowPrompts.brain_entry_prompt()
-            == "<b>«Напиши, что сделать, или задай мне вопрос»</b>"
-        )
+        assert FlowPrompts.brain_entry_prompt() == "<b>Что делаем дальше?</b>"
 
     def test_brain_entry_prompt_uz(self, uz_lang: None) -> None:
         _ = uz_lang
-        assert (
-            FlowPrompts.brain_entry_prompt()
-            == "<b>«Nima qilish kerakligini yozing yoki savol bering»</b>"
-        )
+        assert FlowPrompts.brain_entry_prompt() == "<b>Endi nima qilamiz?</b>"
 
     def test_brain_could_not_process_ru(self) -> None:
         _lang_var.set("ru")
