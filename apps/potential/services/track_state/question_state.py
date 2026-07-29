@@ -100,6 +100,14 @@ class QuestionState:
     # False the moment the verdict lands with the answer still owed, because
     # then the question is the only thing left undone.
     host_active: bool = False
+    # Change 16 item 8 (owner 2026-07-29): the EARLIER still-unanswered questions
+    # of this round, oldest first. A follow-up asked while the doctor is silent
+    # appends into the open question's accordion instead of being refused, so the
+    # performer keeps ONE line and the manager never has to re-ask through
+    # correspondence (where the answer would land in the thread). A ruling closes
+    # the whole round, so an answered state carries none.
+    pending_ru: tuple[str, ...] = ()
+    pending_uz: tuple[str, ...] = ()
     by_performer: Mapping[QuestionPerformer, QuestionState] = field(
         default_factory=dict, repr=False, compare=False
     )
@@ -208,6 +216,19 @@ def _closure_flags(events: list[CandidateEvent]) -> tuple[bool, bool]:
     return surrogate, donor
 
 
+def _pending_of(
+    round_questions: list[CandidateEvent], anchor: CandidateEvent
+) -> tuple[CandidateEvent, ...]:
+    """The round's earlier questions, oldest first — empty once a ruling closed it.
+
+    The anchor is the round's LAST question; anything before it in the same round
+    is still unanswered and rides its accordion (change 16 item 8).
+    """
+    if not round_questions or round_questions[-1].id != anchor.id:
+        return ()
+    return tuple(round_questions[:-1])
+
+
 def _fold_one(
     anchor: CandidateEvent,
     ordered: list[CandidateEvent],
@@ -215,6 +236,7 @@ def _fold_one(
     surrogate_denied: bool,
     donor_denied: bool,
     currently_open: set[QuestionPerformer],
+    pending: tuple[CandidateEvent, ...] = (),
 ) -> QuestionState:
     """One performer's latest question + its ruling (the shipped §4.11 logic).
 
@@ -245,6 +267,8 @@ def _fold_one(
         # История А rides the host line ONLY while that action is still open;
         # once the verdict lands with the answer owed, the question owns the line.
         host_active=history is QuestionHistory.DURING_OPEN_ACTION and still_open,
+        pending_ru=tuple(str(e.payload.get("text_ru") or "") for e in pending),
+        pending_uz=tuple(str(e.payload.get("text_uz") or "") for e in pending),
     )
 
     answering = [
@@ -304,9 +328,21 @@ def compute_question_state(events: list[CandidateEvent]) -> QuestionState:
     surrogate_denied, donor_denied = _closure_flags(events)
     ordered = sorted(events, key=lambda e: e.id)
     anchors: dict[QuestionPerformer, CandidateEvent] = {}
+    # Change 16 item 8: the questions of the performer's CURRENT round. A ruling
+    # answers everything asked since the previous one (the sink attaches it to the
+    # latest open question), so a closure empties the round.
+    rounds: dict[QuestionPerformer, list[CandidateEvent]] = {}
+    owner_of: dict[int, QuestionPerformer] = {}
     for ev in ordered:
         if _is_question(ev):
-            anchors[_performer_of(ev.payload["question"])] = ev
+            performer = _performer_of(ev.payload["question"])
+            anchors[performer] = ev
+            owner_of[ev.id] = performer
+            rounds.setdefault(performer, []).append(ev)
+        elif ev.event_type in _RULING_TYPES or ev.event_type is _CANCELLED:
+            answered = owner_of.get(int(ev.payload.get("question_event_id") or 0))
+            if answered is not None:
+                rounds[answered] = []
     if not anchors:
         return QuestionState(
             surrogate_denied_pre_entry=surrogate_denied,
@@ -325,6 +361,7 @@ def compute_question_state(events: list[CandidateEvent]) -> QuestionState:
             surrogate_denied=surrogate_denied,
             donor_denied=donor_denied,
             currently_open=currently_open,
+            pending=_pending_of(rounds.get(performer, []), anchor),
         )
         for performer, anchor in anchors.items()
     }

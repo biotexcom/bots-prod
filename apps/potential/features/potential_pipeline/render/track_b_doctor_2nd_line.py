@@ -7,10 +7,12 @@ from datetime import date
 from apps.potential.features.potential_pipeline.render.action_icon import ActionIcon
 from apps.potential.features.potential_pipeline.render.track_line import (
     TrackLine,
+    build_admission_question_line,
     build_doctor_wait_line,
     compose_accordion_body,
     status_circle,
     verdict_opener,
+    with_riding_question,
 )
 from apps.potential.features.potential_pipeline.render.verdict_plan_hint import (
     plan_hint_texts,
@@ -21,9 +23,11 @@ from apps.potential.features.potential_pipeline.render.weekday import (
 )
 from apps.potential.models.doctor_2nd_state import Doctor2ndState
 from apps.potential.models.enums import TrackBStageKind
+from apps.potential.services.track_state.question_state import QuestionState
 from apps.potential.services.track_state.verdict_plan import VerdictPlanState
 
 _EMPTY_PLAN = VerdictPlanState()  # module singleton — B008-safe default
+_NO_QUESTION = QuestionState()  # ditto
 # fix-4 F2-67 — mirror of the doctor-1 line's set.
 _CONVEYOR_SUCCESS: frozenset[str] = frozenset(
     {"approved", "preliminary_approved", "cure_first"}
@@ -36,7 +40,13 @@ def build_doctor_2nd_lines(
     plan: VerdictPlanState = _EMPTY_PLAN,
     *,
     both_remaining: bool = False,
+    question: QuestionState = _NO_QUESTION,
 ) -> list[TrackLine]:
+    # Change 16 — the doctor-1 twin's read, same two-histories contract.
+    owned = build_admission_question_line(question, ActionIcon.DOCTOR_2ND.value, today)
+    if owned is not None:
+        return [owned]
+
     if state.kind == TrackBStageKind.EMPTY:
         return []
 
@@ -46,9 +56,8 @@ def build_doctor_2nd_lines(
         and state.sent_on is not None
     ):
         # ф4: the conveyor blue «ждём заключение» wait (SENT_TO_DOCTOR fold).
-        return [
-            build_doctor_wait_line(state.sent_on, ActionIcon.DOCTOR_2ND.value, today)
-        ]
+        wait = build_doctor_wait_line(state.sent_on, ActionIcon.DOCTOR_2ND.value, today)
+        return [with_riding_question(wait, question)]
 
     if state.kind == TrackBStageKind.ACTIVE and state.scheduled_date is not None:
         circle = status_circle(state.scheduled_date, today)

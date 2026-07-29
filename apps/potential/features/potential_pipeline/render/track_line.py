@@ -9,12 +9,14 @@ from apps.potential.features.potential_pipeline.render.weekday import (
 )
 from apps.potential.features.potential_pipeline.templates.analysis_templates import (
     ReceiveTemplates,
+    VerdictLabel,
     verdict_label_for,
     verdict_label_line,
 )
 
 if TYPE_CHECKING:
     from apps.potential.models.card_data import PotentialCardData
+    from apps.potential.services.track_state.question_state import QuestionState
     from apps.potential.services.track_state.verdict_plan import (
         PlanDoctor,
         VerdictPlanState,
@@ -40,6 +42,76 @@ def build_doctor_wait_line(sent_on: date, icon: str, today: date) -> TrackLine:
     else:
         tail = ReceiveTemplates.waiting_conclusion_days((today - sent_on).days)
     return TrackLine(sort_date=sent_on, text=f"🔵 {icon} {fmt} {tail}")
+
+
+def build_admission_question_line(
+    question: QuestionState, icon: str, today: date
+) -> TrackLine | None:
+    """Change 16: the performer's line when an ADMISSION question owns it.
+
+    «May she enter the program at all» is answered by a DECISION, and a decision
+    belongs on the card — not in the thread behind [Прочитано]. Open → the same
+    blue «ждём заключение» wait the dispatch paints, with the round's questions in
+    its accordion. Answered → 🟢/🔴 with the standard bold label and the doctor's
+    own words; the question is NOT echoed under its answer.
+
+    `None` = this performer's own action still owns the line. That is the whole
+    ownership decision, made HERE rather than at each caller: only История Б — a
+    question asked after his action closed, or with no action at all — is a NEW
+    action that rewrites the line. История А rides the host instead
+    (`with_riding_question`).
+    """
+    from apps.potential.services.track_state.question_state import (
+        QuestionHistory,
+        QuestionStateKind,
+    )
+
+    if question.history is not QuestionHistory.AFTER_CLOSE:
+        return None
+    if question.kind is QuestionStateKind.OPEN and question.ask_date is not None:
+        line = build_doctor_wait_line(question.ask_date, icon, today)
+        return TrackLine(
+            sort_date=line.sort_date,
+            text=line.text,
+            full_ru="\n".join([*question.pending_ru, question.question_ru]).strip(),
+            full_uz="\n".join([*question.pending_uz, question.question_uz]).strip(),
+        )
+    closed = question.close_date
+    if closed is None or question.kind not in (
+        QuestionStateKind.ALLOWED,
+        QuestionStateKind.DENIED,
+    ):
+        return None
+    denied = question.kind is QuestionStateKind.DENIED
+    label = verdict_label_line(
+        VerdictLabel.PROGRAM_DENIED if denied else VerdictLabel.PROGRAM_ALLOWED
+    )
+    circle = "🔴" if denied else "🟢"
+    return TrackLine(
+        sort_date=closed,
+        text=f"{circle} {icon} {format_day_month_short(closed, today=today)}",
+        full_ru=compose_accordion_body(question.answer_ru, "", label),
+        full_uz=compose_accordion_body(question.answer_uz, "", label),
+    )
+
+
+def with_riding_question(host: TrackLine, question: QuestionState) -> TrackLine:
+    """История А (change 16): an OPEN admission question asked while the doctor's
+    own action runs rides THAT line's accordion — one performer, one line.
+
+    Anything else returns the host untouched, so a girl with no question renders
+    exactly as before.
+    """
+    from apps.potential.services.track_state.question_state import QuestionStateKind
+
+    if question.kind is not QuestionStateKind.OPEN:
+        return host
+    return TrackLine(
+        sort_date=host.sort_date,
+        text=host.text,
+        full_ru="\n".join([*question.pending_ru, question.question_ru]).strip(),
+        full_uz="\n".join([*question.pending_uz, question.question_uz]).strip(),
+    )
 
 
 def compose_accordion_body(summary: str, hints: str, label: str = "") -> str:
@@ -142,6 +214,7 @@ def build_all_track_lines(card: PotentialCardData, today: date) -> list[TrackLin
     from apps.potential.features.potential_pipeline.render.track_d_line import (
         build_track_d_lines,
     )
+    from apps.potential.services.track_state.question_state import QuestionPerformer
 
     lines: list[TrackLine] = []
     lines.extend(build_track_c_lines(card.track_c, today))
@@ -156,11 +229,16 @@ def build_all_track_lines(card: PotentialCardData, today: date) -> list[TrackLin
             today,
             card.verdict_plan,
             both_remaining=both_remaining,
+            question=card.question.for_performer(QuestionPerformer.DOCTOR_1ST),
         )
     )
     lines.extend(
         build_doctor_2nd_lines(
-            card.doctor_2nd, today, card.verdict_plan, both_remaining=both_remaining
+            card.doctor_2nd,
+            today,
+            card.verdict_plan,
+            both_remaining=both_remaining,
+            question=card.question.for_performer(QuestionPerformer.DOCTOR_2ND),
         )
     )
     lines.extend(build_track_d_lines(card.track_d, today))

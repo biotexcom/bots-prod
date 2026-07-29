@@ -108,12 +108,21 @@ def build_b_winner_line(row: CandidateRow, today: date) -> TrackLine | None:
     if g == PriorityGroup.DOCTOR_1ST:
         return _first_active(
             build_doctor_1st_lines(
-                row.doctor_1st, row.treatment, today, row.verdict_plan
+                row.doctor_1st,
+                row.treatment,
+                today,
+                row.verdict_plan,
+                question=row.question.for_performer(QuestionPerformer.DOCTOR_1ST),
             )
         )
     if g == PriorityGroup.DOCTOR_2ND:
         return _first_active(
-            build_doctor_2nd_lines(row.doctor_2nd, today, row.verdict_plan)
+            build_doctor_2nd_lines(
+                row.doctor_2nd,
+                today,
+                row.verdict_plan,
+                question=row.question.for_performer(QuestionPerformer.DOCTOR_2ND),
+            )
         )
     if g == PriorityGroup.ANALYSES:
         return _first_active(build_analyses_lines(row.analyses, today))
