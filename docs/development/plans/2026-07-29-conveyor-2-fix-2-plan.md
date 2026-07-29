@@ -1,12 +1,23 @@
-# conveyor-2-fix-2 — Plan, PHASE A
+# conveyor-2-fix-2 — Plan (ONE phase, changes 1–15)
 
-Design: `docs/development/plans/2026-07-29-conveyor-2-fix-2-design.md` (READ §3 table +
-§4.1–4.4 + §4.14 before starting). Findings ledger (owner verbatim, gitignored, MAIN
-checkout): `/root/clinic-bot/others/acceptance/conveyor-2/conveyor-2-fix-2.md` —
-entries 2, 4, 7, 10, 12 are this phase.
+Design: `docs/development/plans/2026-07-29-conveyor-2-fix-2-design.md` (READ the §3
+table + §4.1–4.15 before starting). Findings ledger (owner verbatim, gitignored, MAIN
+checkout): `/root/clinic-bot/others/acceptance/conveyor-2/conveyor-2-fix-2.md`.
 
-Phase A = design changes **1, 2, 3, 4, 14**. Changes 5–13 (phases B/C/D) are OUT of this
-plan and each gets its own Plan session.
+The owner collapsed the A/B/C/D phase split into ONE phase (2026-07-29, «одной фазой»;
+design § Phases). This plan covers ALL 15 changes:
+- **Part I (T1–T9)** — changes 1, 2, 3, 4, 14 (the former quick-UX slice, written first
+  as a standalone phase plan and kept verbatim — its tasks are unchanged).
+- **Part II (T10–T23)** — changes 5–13 and 15 (correspondence threads, file links,
+  badges, removals, instant ✅, brain voice + bans, the doctor screens).
+
+Execution order: T1–T9 first (small, independent, they harden the surfaces Part II
+builds on), then Part II per its own graph (§ Task graph — Part II). T9's hand-off step
+is superseded — the FINAL task (T23) owns the hand-off; T9 keeps only its doc syncs.
+
+Model note (`agent-models.md`): this plan authors brain wording verbatim (T20/T21), so
+Plan AND Execute run on **Fable + xhigh**. The T20/T21 texts are owner-approved BEFORE
+Execute (R1 rider) — they are presented in chat at the end of this Plan session.
 
 ---
 
@@ -70,22 +81,37 @@ plan and each gets its own Plan session.
 | `structured-logging` | **read in full** | T5 adds a behavioural event; `logging.md` §4 demands INFO capture on every new path. |
 | `python-testing-strategies` | **read in full** | every task is TDD; pyramid choice (unit for templates/renderers, handler-integration for T5) taken from it. |
 | `dry` (cards + registry) | **read** — `cards-libs-flows.md`, `cards-libs-telegram.md` in full; `dry-registry.md` + `dry-symbols/libs.md` scanned | REUSE-CATALOG ledger below. |
-| `telegram-features` | **skip** | no new Bot-API method, no new update type, no new keyboard *class*, no FSM change — T1/T4 edit an existing markup value, T5 uses the already-documented `handlers.md` §12 pattern. Mock parity unaffected (no new `bot.<method>`). |
-| `python-layered-architecture` | **skip** | no new layer and no module relocation; T5's bundle is a DI value object inside the existing lab feature package. |
-| `python-design-patterns` | **skip** | no new abstraction/service/class hierarchy — `LabConfirmDeps` is a frozen data holder, not a pattern choice. |
-| `async-python-patterns` | **skip** | no new task, TaskGroup, cancellation or blocking call; T5 runs inside the existing `conductor.run_exclusive` supervision. |
-| `postgres-patterns` | **skip** | Phase A writes no SQL and adds no migration (the `unfinished_confirms` table is change 11 = phase C). |
-| `redis-patterns` | **skip** | Phase A touches no Redis key (thread msg_id + link tokens are phase B). |
-| `fastapi-patterns` | **skip** | no `api/` route in phase A (`/files/{token}` is change 8 = phase B). |
-| `test-quality` | **skip** | its own "when NOT" excludes thin renderers/templates/handlers; phase A adds no complex business logic. |
+| `telegram-features` | **read in full** (Part II re-triggered the skip) | T15's `ThreadCb` (64-byte budget, prefix uniqueness), the error matrix for T13's getFile path, `deleteMessages` ≤100 ids, rate limits. The Part-I-only skip reasons no longer hold. |
+| `python-layered-architecture` | **read in full** (Part II) | T10 adds a fold (service layer), T12 a `libs/files/` service, T13 a route — layer contracts + Protocol placement applied. |
+| `python-design-patterns` | **read in full** (Part II) | T10/T12 are new components — "start with functions, frozen value records" applied (`ConversationState` mirrors `FoldedStates`, not a class hierarchy). |
+| `async-python-patterns` | **read in full** (Part II) | T15's debounce (named task + strong-ref set + re-arm), T19's supervised background confirm — the no-fire-and-forget rules and `add_done_callback` pattern applied. |
+| `postgres-patterns` | **read in full** (Part II) | T11's migration + repo: `$1` params, `timestamptz`, FK index, narrow asyncpg catches, fresh-DB count test. |
+| `redis-patterns` | **read in full** (Part II) | T12's token keys (SET+EX, SADD+EXPIRE, UNLINK-not-DEL, pipeline `transaction=False`), T15's thread-anchor hash — key naming + TTL rules applied. No stamina on local-Redis repos (`error-handling.md` §4 overrides the skill's stamina default — repo convention wins). |
+| `fastapi-patterns` | **read in full** (Part II) | T13 is a `DishkaRoute` endpoint — thin route, domain-error→HTTPException, no business logic in the route. |
+| `test-quality` | **read in full** (Part II) | T10's fold is real business logic — property tests (invariant: a read never resurrects; per-performer isolation) named in the task. |
 | `python-performance` | **skip** | no hot path — one extra regex pass per relayed message, off the UI-blocking path. |
 | `docker-patterns` / `docker-networking-images` | **skip** | no deployment/compose change. |
 | `context7` | **not triggered** | no library API is being learned; the ONE external-library fact needed (aiogram's `CallbackAnswerMiddleware` semantics) was read from the INSTALLED source — see the ledger below, which is stronger than docs. |
 | `tighten-types` / `try-except` | **Execute-time** | run by `dev-execute` on the code written, not read here. |
 
 ### External-API verification ledger (§3 — MANDATORY)
-Phase A adds **no new dependency**. The one external surface whose behaviour a task's
-correctness depends on:
+The phase adds **no new dependency** — every external surface below belongs to an
+already-installed package and was proven against the INSTALLED source at Plan
+(`inspect.signature` / source read), never from memory.
+
+**Part II rows** (all proven 2026-07-29 by a `uv run python` probe in this repo):
+
+| Dep | Line | Proven |
+|---|---|---|
+| aiogram 3.29.1 (api 10.1) — file fetch | `Bot.get_file(file_id) -> File`; `Bot.download_file(file_path, destination=None, timeout=30, chunk_size=65536, seek=True) -> BinaryIO \| None`; `Bot.download(file, destination=None, ...)`. | signatures printed from installed source. |
+| aiogram — local Bot API semantics | `TelegramAPIServer(base, file, is_local, wrap_local_file)`; **the prod bot is already built with `is_local=True`** (`libs/providers/infra.py:83`), and its own comment states: *"is_local=True → get_file returns an absolute on-disk path"*. So T13's prod branch reads the returned `file_path` from DISK; the dev (cloud) branch downloads via `download_file` (≤20 MB — official FAQ, verified at Design). The repo precedent for this exact split is the LAB2b intake. | source read + `infra.py:77-83`. |
+| aiogram — errors on the fetch path | `TelegramBadRequest` (bad/expired file_id → 404 to the client), `TelegramNetworkError`/`TelegramServerError` (transient → 502, no retry loop in-route — the session-level `TelegramTransientRetryMiddleware` already retries idempotent calls, and `getFile` is a read). | `telegram-features` error matrix + `transient_retry` dry card. |
+| FastAPI (installed) — streaming | `StreamingResponse(content, status_code=200, headers=None, media_type=None, background=None)`; `FileResponse(path, media_type=..., headers=...)` for the on-disk prod branch. | signature printed from installed source. |
+| stdlib `secrets` | `token_urlsafe(16)` → 22-char urlsafe string = 128 bits. | probe printed a sample + length. |
+| redis-py (installed, already in-repo) | `SET key val EX ttl` via `set(name, value, ex=)`; `SADD`+`EXPIRE`; `UNLINK` (never `DEL` — skill §5); pipeline `transaction=False` (the repo's own `RedisPotentialSession` pattern, `redis_potential_session.py:64-67`). | skill + in-repo precedent; no new client config. |
+| asyncpg (installed, already in-repo) | migration runner applies `db/migrations/{namespace}/*.sql` in filename order; namespace map `MIGRATION_NAMESPACES` (`db/migrate.py:21`); cross-namespace FK precedent EXISTS — `candidate_events` (potential namespace) already FKs `call_bot.contacts`, so `call_bot`-before-`potential` apply order is proven by every fresh test DB. | `db/migrate.py` read + `database.md` §18. |
+
+**Part I row** (unchanged):
 
 | Dep | Line | Proven how |
 |---|---|---|
@@ -138,12 +164,34 @@ rather than plan on an unproven entity behaviour, the design avoids it.)
     label template it reads changes (T4).
 - **No family gains an instance**; nothing is promoted to `libs/`; nothing is demoted.
 
+**Part II additions** (the design's own 2026-07-29 probe covers these — "the genuinely
+new pieces have no catalog neighbour"; re-verified against the cards read above):
+  - `libs.flows.brain_markers` + `libs.telegram.markdown_html` — **reused** (T14 thread
+    lines ride the same display chain; T8's guard extends to the thread renderer).
+  - `libs.telegram.speech` — **extended** (T14 adds the thread-line composers into the
+    ONE relayed-speech home — its card names it the single format for re-posted human
+    words; a second composer module would be the exact drift it exists to prevent).
+  - `render/repost.py::_delete_then_send_persist` — **pattern reused** (T15's thread
+    repost is delete-then-send-persist with a thread-anchor key instead of
+    `main_msg_id`; not extracted — 2 consumers share a shape, not code, rule of three
+    not met).
+  - `unread_partner_message_events` (`fold.py:102`) — **generalized** (T10's fold reuses
+    its watermark+item-set pass verbatim for legacy continuity).
+  - `libs.flows.delivered_refs` — **composed** (T15 records the thread message so a
+    native swipe-reply resolves; the degrading wrappers `record_delivered_ref` /
+    `resolve_delivered_refs` are used as-is).
+  - `libs.telegram.dm_files` / `media_albums` / `group_sender` — **untouched** (outbound
+    file transport to groups stays; their cards' merge-barriers respected).
+  - Genuinely new, no neighbour (per the design probe): `conversation_state` fold,
+    `libs/files/link_tokens.py`, `libs/api/routes/files.py`, `unfinished_confirms`
+    (+ repo), `render/thread_message.py`, the debounce keeper in T15.
+
 ### Out of scope for this plan
-Design changes 5–13 (thread message, `ConversationState`, message-kind merge, file-link
-endpoint, badges, removals, instant ✅, brain voice, brain bans). The question line and
-its expandable stay for now — they die in phase B. `mark_messages_seen` stays. The
-`💬 есть ответ лаборатории — спроси меня` line stays (deleted in phase B, §4.9).
-`ActionPrompts` mid-flow prompts stay (scope guard, §4.2). Any brain (`ai/**`) edit.
+Design §7 only: Mini App chat view; native private-chat topics; general-topic
+conversation HISTORY beyond the same-look thread; telephony/observer surfaces.
+Plus (owner rulings in §4.15): 🤒 Лечение and everything conveyor-3 — its sub-card,
+its three buttons, its flows, and the doctor-plan step launch (the KNOWN GAP stays
+open by design). `ActionPrompts` mid-flow prompts stay (scope guard, §4.2).
 
 ---
 
@@ -304,13 +352,144 @@ Grep `лет|yosh` across `apps/potential/` + `libs/` returns two age-suffix ren
 **Resolution:** T3 fixes both, which is exactly what "sweep for other hardcoded age
 suffixes in потенциальные renders" asks for.
 
-**C12 — Nothing is left open.** Every `[ ]` above is resolved. No task depends on an
-owner answer.
+**C13 — Legacy read-watermarks must keep counting (continuity).** Live girls carry
+`PARTNER_MESSAGES_SEEN` events. If the new fold read only `CONVERSATION_READ`, every
+already-read message would resurface as unread on ship day.
+**Resolution:** the T10 fold computes each performer's watermark as
+`max(legacy PARTNER_MESSAGES_SEEN pass, latest CONVERSATION_READ.up_to_event_id)` —
+the legacy pass is `unread_partner_message_events`' own logic (`fold.py:102-137`),
+reused verbatim. New writes stop emitting `PARTNER_MESSAGES_SEEN` (design §4.6); the
+event stays readable forever (`database.md` §20 — removal needs a graceful-fallback
+period, which this IS).
+
+**C14 — Which performer owns a DOCTOR_MESSAGE.** The design wants per-performer threads
+(lab / doctor_1st / doctor_2nd), but today's `DOCTOR_MESSAGE` payloads carry no doctor
+attribution (verified: `_run_deliver_to_doctor` writes direction/section/text/… — no
+duty; `_run_ask_doctor` buries `program` inside `question`).
+**Resolution:** additive payload key `performer` ("doctor_1st"/"doctor_2nd"/"lab") on
+every NEW conversation-message write (T16 stamps it in the tools + both relay paths —
+the writers all KNOW the duty at write time); the fold falls back to
+`question_state._performer_of`'s inference and finally to `doctor_1st` for legacy rows
+(the same default `_performer_of` uses, `question_state.py:112-121`). JSONB-additive —
+old readers ignore it (`database.md` §20).
+
+**C15 — Where the thread message id lives.** Per (manager, contact, performer);
+must survive restarts and join cleanups.
+**Resolution:** a new Redis hash `pot:thread:{tid}:{contact_id}` (field = performer,
+value = msg_id, TTL 30 d — the `pot:session` conventions, `redis_potential_session.py`),
+written through `RedisPotentialSession` (new methods, T15); every posted thread message
+is ALSO pushed to the `/start` cleanup list via the existing `track_cleanup_msg_id`
+(`:112-118`) so /start drains it like everything else. Girl-less threads:
+`pot:thread:general:{tid}` (field = performer).
+
+**C16 — Girl-less (General) threads have no event lane.** `candidate_events.contact_id`
+is NOT NULL; a girl-less lab/doctor conversation cannot fold from events (the shipped
+C26 rule: a girl-less ask is deliver-only).
+**Resolution (kept minimal, matching design §7's "no long history surface"):** a
+girl-less thread renders the CURRENT delivery only (the relayed text + files from the
+relay payload), same look and buttons; its msg_id lives in Redis (C15); [Прочитано]
+deletes the message + kills its tokens — no event is written (nothing to fold);
+[Ответить] opens the producer dialog with `contact_id=0` and a GENERAL-REPLY first-turn
+context block carrying the relayed text — the brain's existing `general: true` tools
+answer back; girl-required tools keep refusing exactly as today (`_no_contact`).
+
+**C17 — Badge source unification without a repo-wide rename.** Every consumer reads
+`unseen_lab_msgs` / `unseen_doctor_msgs` (fold → CandidateRow → PotentialCardData →
+4 render sites).
+**Resolution:** keep the field NAMES; change their SOURCE — `fold_card_states` computes
+them from the T10 conversation fold (per-performer unseen sums: lab → `unseen_lab_msgs`;
+doctor_1st + doctor_2nd → `unseen_doctor_msgs`). Zero consumer signature churn; the
+badge RENDER rule changes in exactly the 2 places the design names (`list_view.py:85`
+drops the `>1` special case; `sub_track_b_menu.py:114` gains the number).
+
+**C18 — The instant-✅ restructure keeps the brain turn intact.** The owner note allows
+any implementation; restructuring the brain's On-✅ tool order would be a second brain
+change with its own risk.
+**Resolution:** code-only. The press handler: weekday seatbelt (unchanged, it is a
+REFUSAL path and must stay synchronous) → toast + strip (unchanged) → sync INSERT into
+`unfinished_confirms` → **collapse the dialog into the fresh card NOW** (the existing
+`_on_success` collapse machinery, minus outcome checks) + Redis `main_msg_id` binding →
+supervised background task runs the UNCHANGED `confirm_turn` (outcome_ok / facts
+cross-check as today); success → DELETE the row; failure → `logger.error` (pages) +
+repaint the card back from fresh state. The background confirm turn must not post
+«⏳ Запускаюсь…» — `SessionRoute` gains `silent: bool = False` and `_open_placeholder`
+is skipped when set (T19). The startup lifespan step pages + repaints rows older than
+120 s.
+
+**C19 — `question_answer_full` dies with its last consumer.** Verified consumers:
+`question_line.py` (dies whole, T18) and `idle_line.py:222` (the closed-question rung —
+dies, T18). After T18 the composer has zero callers → deleted in the same task; the
+templates `question_to_doctor(_days)` / `question_to_lab(_days)` likewise
+(`analysis_templates.py:569-595`, `:809+`).
+
+**C20 — "Answered counts as read" becomes CONVERSATION_READ.** The inbox reply path
+writes per-item seen payloads today (`_seen_payload_for`, `inbox.py:130-140` +
+`_close_answered_inbox_item`). Design §4.6: the manager's own reply = read.
+**Resolution:** T16 replaces those writes with one `CONVERSATION_READ {performer,
+up_to_event_id=<latest incoming event id for that performer>}` append; the granular
+per-item semantics die WITH the inbox-item UI (one thread = read-all-at-once, ledger 8:
+«reading one thread with several unread replies clears them all at once»).
+
+**C21 — The "untracked kind" merge deletes NO transport tool.** Verified: `ask_lab` /
+`deliver_to_topic` / `ask_doctor` / `deliver_to_doctor` all already write
+LAB_MESSAGE/DOCTOR_MESSAGE events (the girl-bound branches). The split that dies is
+(a) the DISPLAY split — the thread shows every message, question or not; (b) the BRAIN
+framing («posts a message and forgets it», `8-producer.md:182`); (c) the girl-less
+event GAP stays (C16 — deliberate). The `question` payload survives for the gate
+(`question_state.py` keep-list). The ONE tool deleted is `mark_messages_seen`
+(design §4.10 / grill §5.6).
+
+**C22 — File links render from payload `file_ids`; kinds are additive.** Incoming
+lab/doctor event payloads carry `file_ids` but no kinds.
+**Resolution:** new writes stamp `file_kinds` (additive, same index as `file_ids`);
+the renderer maps kind → «📎 фото» / «📎 документ» / «🎥 видео», legacy rows without
+kinds render «📎 документ» (honest generic). Numbering per repeated kind, SPACES only
+(owner: no dots).
+
+**C23 — Debounce constant.** Grill §5.7 demands one; the design deferred the value.
+**Resolution:** `THREAD_REPOST_DEBOUNCE_S = 3` (module constant in T15) — inside the
+lab's own burst cadence (`topic_turns` QUIET_WINDOW precedent), far under a human's
+notice. Process-local timer task per (tid, contact, performer), named, strong-ref set +
+`add_done_callback` (async-python-patterns §Task Lifecycle); a burst re-arms the timer;
+architecture.md allows process-local timers (single-process LOCKED, `main.md`).
+
+**C24 — The ❓ ban gets a code seatbelt, not just brain wording.** The surface
+CLAUDE.md ALREADY says «In the 🧪 producer dialog there is no icon at all: just ask» —
+and the owner still saw ❓ live (ledger 6). Wording alone is proven insufficient.
+**Resolution:** T21 adds a deterministic strip of a leading `❓` (+ following space)
+from the reply body in `brain_dialog._turn_task_body` right after
+`scrub_marker_fragments` — safe repo-wide: NO surface wants a leading ❓ (DM producer —
+ledger 6; groups — f8b «questions are plain messages»). Brain wording is strengthened
+too, but the guarantee is code's (the `guard_uzbek_latin` precedent: ≈1/3 failure rate
+survived every prompt fix).
+
+**C25 — The confirm-question fallback.** `_turn_task_body` falls back to
+`FlowPrompts.confirm_question()` («**Подтверждаешь?**») for a marker-only confirm —
+unchanged by this phase; Frame B governs the brain-COMPOSED confirm body only.
+
+**C26 — Endpoint response shapes.** Prod (local Bot API): `get_file().file_path` is an
+absolute on-disk path (infra.py:77-83) → `FileResponse(path, media_type=…, headers=…)`.
+Dev (cloud): `download_file` into memory (≤20 MB by API cap) → `Response(content=…)`.
+Over-cap on dev → 404 with the honest dev-degradation note logged (design §4.8).
+`media_type` by kind: photo→`image/jpeg`, video→`video/mp4`, document→
+`application/octet-stream`. Headers on every branch:
+`Cache-Control: no-store, private`.
+
+**C27 — New callback prefix.** `thr` for `ThreadCb` — grep-verified absent from the
+repo-wide `prefix=` list at Plan (the full list was printed; `ibx` stays until T18
+deletes the inbox flow). Worst packed case `thr:r:9999999:doctor_2nd` = 22 bytes ≪ 64.
+
+**C12 → C28 — Nothing is left open.** Every entry above is resolved from the design,
+the owner's chat rulings (2026-07-29), or the code. No task depends on an owner answer;
+the ONE owner action this plan creates is the R1 approval of T20/T21's verbatim brain
+texts, presented in chat at the end of the Plan session — Execute must not start T20/T21
+without his word (every other task may proceed).
 
 ---
 
 ## 4. Task graph
 
+**Part I (run first):**
 ```
 T1 [P] ── placeholder keyboard removed + dead seam deleted
 T2 [P] ── universal idle prompt
@@ -320,13 +499,36 @@ T5 [P] ── lab confirm press toasts (LabConfirmDeps bundle)
 T6 ────── markdown boundary: md_to_telegram_html(quote=) + compose_relayed_speech
 T7 ────── markdown boundary: inbox item text
 T6, T7 ─→ T8 ── display-boundary guard test
-T1..T8 ─→ T9 ── knowledge-sync (docs + dry cards) + hand-off
+T1..T8 ─→ T9 ── knowledge-sync, Part-I slice (docs + dry cards; hand-off → T23)
 ```
-T1–T5 are genuinely independent: disjoint files, disjoint tests, no shared symbol.
-T8 must run after T6 **and** T7 (it asserts the fixed behaviour at every site).
-T9 is last by definition.
 
-Commit after each green task (pre-authorized — never ask).
+**Part II:**
+```
+T10 [P] ── CONVERSATION_READ + conversation_state fold
+T11 [P] ── unfinished_confirms migration + repo + provider
+T12 [P] ── link_tokens service + provider
+T12 ─→ T13 ── GET /files/{token} endpoint
+T10, T12 ─→ T14 ── thread-message renderer (speech extension, word-links, names)
+T14 ─→ T15 ── thread lifecycle: ThreadCb, Redis anchor, debounce, reposts, E2E
+T15 ─→ T16 ── caller migration: performer stamps, reply=read, relays → threads,
+              girl-less General threads, mark_messages_seen retired
+T10 ─→ T17 ── badges: one source, one look
+T15, T16 ─→ T18 ── removals: question line + expandable + idle rung + ladder re-map
+                   + templates + unread_hint + inbox-item flow
+T11 ─→ T19 ── instant ✅ + SessionRoute.silent + startup check
+T20 [brain] ── voice principles + Frame A/B + passport rewrite (OWNER-GATED, R1)
+T21 [brain] ── bans: caption-date, ❓ strip (code + wording), re-telling dies,
+               ai/** drift-lock (after T16/T18 — the retired rule must be GONE first)
+T15, T18 ─→ T22 ── the doctor screens lose every button (change 15)
+ALL ─→ T23 ── logging registry + whole-phase knowledge sync + hand-off (NEXT: Post-work)
+```
+T10/T11/T12 are `[P]` — disjoint files. T20 may run any time after the owner's word;
+T21 runs after T16+T18 (its grep-guard asserts the retired brain rule and tool are gone).
+T22 after T15+T18 (the doctor screens must have the thread to fall back on).
+
+Commit after each green task (pre-authorized — never ask). Every task's final step is
+the full `uv run pytest tests/ -q` (testing.md §1) — narrower runs are the inner loop
+only.
 
 ---
 
@@ -1116,11 +1318,13 @@ Rollback: `git revert`.
 
 ---
 
-### T9 — Knowledge sync + hand-off
+### T9 — Knowledge sync for the Part-I slice (docs only — the hand-off moved to T23)
 
-Phase A changes user-visible behaviour on four surfaces, so the knowledge-sync gate
-(`process.md`) applies. A bare "sync the docs" step is a placeholder — the invocations
-are enumerated.
+The Part-I changes are user-visible, so the knowledge-sync gate (`process.md`) applies
+to them as soon as they ship — do not batch them into T23 (a red Part II must not leave
+Part I's docs stale). A bare "sync the docs" step is a placeholder — the invocations
+are enumerated. **Steps 6–7 below (hand-off + NEXT) are SUPERSEDED by T23** — at T9,
+commit the doc syncs only.
 
 **Files**
 - `docs/system/apps/potential/producer-dialog.md` (T1 placeholder keyboard, T2 prompt)
@@ -1163,6 +1367,800 @@ are enumerated.
 
 ---
 
+---
+
+# PART II — changes 5–13, 15
+
+Zero-context note for the executor: read design §2 (decision), §4.5–§4.15 and the
+clarify log C13–C27 before T10. Every Part II task follows the same TDD discipline as
+Part I; where a task creates a NEW module, the failing test is trivially red
+(ImportError — exempt from the red-proof rule); where it changes EXISTING behaviour,
+the red state is named with its `file:line`.
+
+### T10 — `CONVERSATION_READ` + the conversation fold (design §4.6)
+
+**Files**
+- `apps/potential/models/enums.py` (edit — one `EventType` member)
+- `apps/potential/services/track_state/conversation_state.py` (**new**)
+- `apps/potential/services/track_state/fold.py` (edit — unseen counts re-sourced, C17)
+- `tests/apps/potential/services/track_state/test_conversation_state.py` (**new**)
+
+**Interfaces**
+```python
+class ConversationPerformer(StrEnum):  # mirrors QuestionPerformer on purpose —
+    LAB = "lab"                        # separate enum: questions ≠ conversations
+    DOCTOR_1ST = "doctor_1st"          # (a future performer may converse but
+    DOCTOR_2ND = "doctor_2nd"          # never hold a formal question)
+
+@dataclass(frozen=True, slots=True)
+class ConversationItem:
+    event_id: int
+    incoming: bool            # direction != "manager"
+    author_name: str          # payload sender_name, "" when absent
+    text: str                 # text_ru first, text_uz fallback (the _TEXT_KEYS rule)
+    file_ids: tuple[str, ...]
+    file_kinds: tuple[str, ...]  # C22 — padded with "document" to len(file_ids)
+
+@dataclass(frozen=True, slots=True)
+class Conversation:
+    items: tuple[ConversationItem, ...]  # id-ascending, AFTER the read watermark
+    unseen_count: int                    # incoming items among them
+
+@dataclass(frozen=True, slots=True)
+class ConversationState:
+    by_performer: Mapping[ConversationPerformer, Conversation]
+    def for_performer(...) -> Conversation  # empty default — the QuestionState idiom
+
+def compute_conversation_state(events: list[CandidateEvent]) -> ConversationState
+```
+- `EventType.CONVERSATION_READ = "conversation_read"`, payload
+  `{"performer": str, "up_to_event_id": int}`.
+- Performer attribution: `payload["performer"]` when present (C14); else the
+  `question_state._performer_of` inference for question-bearing rows; else
+  LAB_MESSAGE→LAB, DOCTOR_MESSAGE→DOCTOR_1ST (legacy default).
+- Watermark per performer = max(legacy `PARTNER_MESSAGES_SEEN` pass — the EXACT
+  `unread_partner_message_events` logic including per-item `seen_event_ids`, C13 —
+  and the performer's latest `CONVERSATION_READ.up_to_event_id`).
+- Message rows: LAB_MESSAGE (both directions, section "analyses") for LAB;
+  DOCTOR_MESSAGE (both directions, section "doctor") for the doctors.
+
+**TDD steps**
+1. Write the unit tests first (new module — trivially red): a lab thread folds both
+   directions in id order; `CONVERSATION_READ(performer=lab)` hides everything ≤
+   up_to; a lab read leaves a doctor thread untouched (grill §5.1 — the design's own
+   named failure); legacy `PARTNER_MESSAGES_SEEN` still hides its rows (C13); a
+   manager-direction row never counts in `unseen_count`; file kinds pad to
+   "document"; performer stamp beats inference.
+2. Property tests (test-quality — this is real fold logic): with
+   `st.lists` of generated message/read events — (a) invariant: adding a
+   `CONVERSATION_READ` never INCREASES any `unseen_count`; (b) per-performer
+   isolation: events of performer X never change performer Y's fold. Use the repo's
+   `tests/strategies.py` conventions; `max_examples=50`.
+3. Implement; run `uv run pytest tests/apps/potential/services/track_state/ -q` → PASS.
+4. Re-source the counts (C17): `fold_card_states` computes `unseen_lab_msgs` /
+   `unseen_doctor_msgs` from this fold (lab; d1+d2). RED first:
+   `test_unseen_counts_come_from_the_conversation_fold` — a girl with a legacy
+   watermark AND a newer `CONVERSATION_READ` shows the SMALLER unseen count on
+   `FoldedStates` (today's `compute_unseen_*` ignores `CONVERSATION_READ` —
+   `fold.py:140-163` — so this is red against live code).
+5. Full suite → PASS. Commit:
+   `git commit -m "fix-2 T10: the conversation fold — per-performer threads with one read watermark"`
+
+**DoD** — the fold is the ONE source: `compute_unseen_lab_msgs` /
+`compute_unseen_doctor_msgs` either delegate to it or are deleted with their callers
+re-pointed (grep both names; `mcp_producer_tools.py:1914` still calls the lab one —
+it survives until T16 retires the tool). Both property tests green at 50 examples.
+
+**Risk / rollback** — pure fold + one enum member; `git revert`. The enum member is
+additive; no consumer iterates EventType exhaustively (BLAST-GREP: run
+`grep -rn "for .* in EventType\|list(EventType)" --include=*.py apps/ tests/` and add
+a scoping step for any hit — none known at Plan).
+
+---
+
+### T11 — `unfinished_confirms`: migration + repo + provider (design §4.11)
+
+**Files**
+- `db/migrations/potential/004_unfinished_confirms.sql` (**new**)
+- `apps/potential/repositories/unfinished_confirms_repo.py` (**new**)
+- `apps/potential/providers/unfinished_confirms.py` (**new** — auto-discovered, DI §6)
+- `tests/libs/test_migrate_fresh_db.py` (edit — the count)
+- `tests/apps/potential/repositories/test_unfinished_confirms_repo.py` (**new**)
+
+**Migration** (potential namespace applies AFTER call_bot — the `candidate_events`
+cross-namespace FK precedent, External-API ledger row):
+```sql
+CREATE TABLE IF NOT EXISTS call_bot.unfinished_confirms (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    contact_id bigint NOT NULL
+        REFERENCES call_bot.contacts(id) ON DELETE CASCADE,
+    manager_id bigint NOT NULL,
+    facts jsonb,
+    confirm_msg_id bigint NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_unfinished_confirms_contact
+    ON call_bot.unfinished_confirms (contact_id);
+CREATE INDEX IF NOT EXISTS idx_unfinished_confirms_created
+    ON call_bot.unfinished_confirms (created_at);
+```
+(bigint/text/timestamptz per database.md §3; FK indexed per postgres-patterns §2; the
+row is the owner's minimal trace — girl · action facts · confirm message id.)
+
+**Repo** — `UnfinishedConfirmsRepo(pool)`, three methods, `$1` params only:
+`insert(contact_id, manager_id, facts: dict | None, confirm_msg_id) -> int`;
+`delete(row_id) -> None`; `stale(older_than_s: int) -> list[UnfinishedConfirmRow]`
+(`WHERE created_at < now() - make_interval(secs => $1)`). Frozen dataclass row model.
+No stamina (local-PG repo rule, error-handling.md §4).
+
+**TDD steps**
+1. Repo tests first against the real test DB (`testing.md` §11 conventions —
+   per-worker DB, `cleanup_pg` FK-ordered): insert→stale(0) finds it; delete→gone;
+   stale(3600) finds nothing fresh. Trivially red (no module).
+2. Migration lands; **the fresh-DB count moves**: edit
+   `tests/libs/test_migrate_fresh_db.py:77` → `assert applied == 49` and its comment
+   (`22 call_bot + 4 potential + …`). RED first (48 ≠ 49 after adding the file —
+   run the count test before editing it to watch it go red, then fix).
+3. Provider: REQUEST-scope `@provide` returning the repo (mirror an existing
+   `apps/potential/providers/` file); auto-discovered — zero edits elsewhere.
+   BLAST-GREP (the conduit-1b C3b precedent): `grep -rn "make_async_container" tests/`
+   → any container built WITHOUT `get_all_providers()` that resolves this repo gets
+   the provider added; every hit is a line in the commit.
+4. Full suite → PASS. Commit:
+   `git commit -m "fix-2 T11: the unfinished-confirms trace — one row per ✅ in flight"`
+
+**DoD** — fresh DB applies 49 migrations; the repo round-trips; `psql`-visible schema
+matches the SQL above. **Risk** — none live until T19 wires it; `git revert` + a
+follow-up migration to drop the table (never edit an applied migration, database.md §18).
+
+---
+
+### T12 — Temp link tokens (design §4.8, Redis half)
+
+**Files**
+- `libs/files/__init__.py`, `libs/files/link_tokens.py` (**new**)
+- `libs/providers/link_tokens.py` (**new**)
+- `libs/providers/__init__.py` (edit — MANUAL list, DI §6: libs providers never
+  auto-register; add `LinkTokenProvider()` to `get_libs_providers`)
+- `tests/libs/files/test_link_tokens.py` (**new**)
+
+**Interfaces**
+```python
+@dataclass(frozen=True, slots=True)
+class LinkTarget:
+    file_id: str
+    kind: str  # "photo" | "video" | "document"
+
+class LinkTokenService:
+    __slots__ = ("_redis",)
+    async def create(self, target: LinkTarget, *, conversation_key: str) -> str
+    async def resolve(self, token: str) -> LinkTarget | None
+    async def kill_conversation(self, conversation_key: str) -> None
+```
+- `create`: `secrets.token_urlsafe(16)` (128-bit, probe-verified 22 chars);
+  pipeline `transaction=False`: `SET link:{token} <json> EX 604800` (7-day safety
+  TTL, design §4.8) + `SADD linkset:{conversation_key} token` +
+  `EXPIRE linkset:{conversation_key} 604800`.
+- `resolve`: GET + json parse; None on miss/garbage (a garbage value logs WARNING).
+- `kill_conversation`: `SMEMBERS` → `UNLINK` each `link:{token}` + the set itself
+  (UNLINK, never DEL — redis-patterns §5).
+- `conversation_key` format: `"{tid}:{contact_id}:{performer}"`, girl-less
+  `"{tid}:general:{performer}"` (C15/C16 alignment).
+- Logging: `link_token_created` / `link_tokens_killed` at INFO with counts and the
+  conversation_key — **never the token value** (design §4.8: not logged at INFO).
+
+**TDD steps** — fakeredis (`FakeRedis(decode_responses=True)`, testing.md §23), new
+module → trivially red: create→resolve round-trips; resolve of an unknown token →
+None; kill_conversation kills every token of that key and ONLY that key; TTL is set
+(assert `ttl > 0`, never sleep); token value absent from captured INFO logs
+(`capture_logs`). Then the provider: APP scope (stateless over the APP Redis),
+`LinkTokenProvider` added to `get_libs_providers` — RED first via a container test
+asserting `LinkTokenService` resolves from the full container (mirrors the existing
+libs-provider tests; find them with `grep -rn "get_libs_providers" tests/ | head`).
+Full suite → PASS. Commit:
+`git commit -m "fix-2 T12: temp file-link tokens — 128-bit, per-conversation, killed on read"`
+
+**DoD** — round-trip + kill + TTL green; the provider resolves from
+`make_async_container(*get_libs_providers(), …)`; no token at INFO.
+**Risk** — none live until T13/T14; `git revert`.
+
+---
+
+### T13 — `GET /files/{token}` (design §4.8, HTTP half)
+
+**Files**
+- `libs/api/routes/files.py` (**new** — `APIRouter(route_class=DishkaRoute)`)
+- `main.py` (edit — ONE line: `app.include_router(files_router)` beside the existing
+  includes at `main.py:452-456`)
+- `tests/libs/api/test_files_route.py` (**new**)
+
+**Route** (fastapi-patterns Pattern 1 — thin, zero business logic):
+```python
+@router.get("/files/{token}")
+async def serve_file(
+    token: str,
+    request: Request,
+    links: FromDishka[LinkTokenService],
+    bot: FromDishka[Bot],
+) -> Response: ...
+```
+- Rate limit FIRST: module-level `TTLCache(maxsize=10_000, ttl=60)` keyed by client
+  host, 30/min → 429 (the `webapp/error.py:18-34` pattern, verbatim shape).
+- `resolve(token)` → None → 404 `detail="not_found"` (no oracle difference between
+  expired and never-existed — security posture §4.8).
+- `bot.get_file(target.file_id)`; **prod branch**: the session is local
+  (`infra.py:83 is_local=True`) → `file.file_path` is an absolute on-disk path →
+  `FileResponse(path, media_type=…, headers=_NO_STORE)`. **dev branch** (no
+  `bot_api_base_url`): `bot.download_file(file.file_path)` → `Response(content=…)`;
+  the branch switch reads `Settings` (the same field the infra provider reads —
+  grep `bot_api_base_url` in `libs/core/config.py:46`). C26 media types.
+- Errors: `TelegramBadRequest` → 404 (`from None`); `TelegramNetworkError` /
+  `TelegramServerError` → 502 + `logger.error("file_link_fetch_failed", …)` (pages —
+  a manager clicked a link and got nothing; error-handling.md §3). No in-route retry
+  (session middleware already retries getFile — External-API ledger row).
+- `_NO_STORE = {"Cache-Control": "no-store, private"}` on every 200.
+- Logging: `file_link_served` INFO (kind, size when known, conversation-less — by
+  token→target only, no token value).
+
+**TDD steps** — new files → trivially red. Tests use `httpx.AsyncClient` over the app
+factory with the container overridden at the two boundaries (`LinkTokenService` real
+over fakeredis; `Bot` an `AsyncMock` whose `get_file` returns a `File` with a
+`tmp_path` file for the prod branch / whose `download_file` returns bytes for the dev
+branch — follow `tests/libs/api/` conventions if present, else the webapp route tests'
+harness; find with `ls tests/libs/api/ tests/apps/call_bot/api/ 2>/dev/null`). Cases:
+200 + no-store + media_type per kind (both branches); unknown token → 404; expired
+(killed) token → 404; TelegramBadRequest → 404; 31st request in a minute → 429.
+Full suite → PASS. Commit:
+`git commit -m "fix-2 T13: /files/{token} — the thread's word-links open in the webview"`
+
+**DoD** — both branches serve; the four failure shapes return their codes; the route
+has no conditional business logic beyond branch/media dispatch.
+**Risk** — a public-ish endpoint: token unguessable (128-bit), short-lived,
+rate-limited, no-store, PII-free URL (grill §5.3 — all five named mitigations land
+here). Rollback: `git revert` (one include line + new files).
+
+---
+
+### T14 — The thread-message renderer (design §4.5)
+
+**Files**
+- `libs/telegram/speech.py` (edit — the thread-line composers join the ONE
+  relayed-speech home; its card is re-stamped at T23)
+- `apps/potential/features/potential_pipeline/render/thread_message.py` (**new**)
+- `tests/libs/telegram/test_speech.py` (add)
+- `tests/apps/potential/features/potential_pipeline/render/test_thread_message.py` (**new**)
+
+**Interfaces**
+```python
+# speech.py — the line format, ONE home (dry card):
+def compose_thread_header(display_name: str, role_label: str) -> str
+    # «💬 <b>Айнура</b> (лаборатория)» — HTML-escaped name, plain role label
+def compose_thread_line(author: str | None, body_html: str) -> str
+    # author None → «— Ты: {body_html}»; else «— {escaped author}: {body_html}»
+    # body_html arrives ALREADY converted (md_to_telegram_html, quote=False) —
+    # the composer never double-escapes (the T6/T8 display law).
+
+# render/thread_message.py:
+@dataclass(frozen=True, slots=True)
+class ThreadView:
+    text: str                      # full HTML body
+    keyboard: InlineKeyboardMarkup # [Ответить] [Прочитано] (ThreadCb, C27)
+
+async def build_thread_view(
+    conversation: Conversation, *, performer: ConversationPerformer,
+    header_name: str, role_label: str, links: LinkTokenService,
+    conversation_key: str, contact_id: int,
+) -> ThreadView
+```
+- Word-links (C22/design): per item, files render after the words as
+  `<a href="{domain}/files/{token}">📎 фото</a>` — icon+word by kind, repeated kinds
+  numbered («📎 фото 1  📎 фото 2  🎥 видео»), joined by TWO SPACES, no dots (owner
+  verbatim). `domain` from `Settings.domain` (config.py:79). Tokens minted via
+  `links.create(...)` per render (a repost re-mints; [Прочитано] kills the set).
+- Header names, never invented (design §4.5): lab → the LAB's `cfg.name`
+  (`lab_partner_operators` has no per-operator name column — migration 019 comment at
+  `lab/handlers.py:442` — so the LAB name is the registry name, fallback
+  «Лаборатория»); doctors → `ProducerStateSource`'s doctor registry names (the fix-6
+  T5c `doctor_names()` seam, `producer_state.py:61-72`), fallback «Врач». Role labels
+  bilingual via `_t`: (лаборатория/laboratoriya · врач/shifokor). Counterpart lines
+  are signed by the ITEM's own `author_name` (the real speaker: «— Гульнора
+  (медсестра): …» arrives as sender_name on the relay event); manager lines are
+  «— Ты:».
+- Keyboard: `ThreadCb(prefix="thr")` `{act: "r"|"k", cid: int, perf: str}`; labels
+  `_t(ru="Ответить", uz="Javob berish")` / `_t(ru="Прочитано", uz="O'qildi")` in a
+  per-feature templates home (`templates/thread_templates.py`, new, UZ-branch test —
+  templates.md §11).
+
+**TDD steps** — new modules → trivially red. Unit tests: header shapes (named + the
+two fallbacks); «— Ты:» vs signed lines; chronological order; markdown in a
+counterpart line converts (`**bold**` → `<b>` — the T8 law; add the thread composer to
+T8's `_COMPOSERS` tuple in THIS task, its docstring already reserves the slot); the
+file row shapes (single, numbered same-kind, mixed, legacy kind-less → «📎 документ»);
+link href carries the token; SPACES-only separator (assert no `.` between links).
+UZ branch test for the two labels + role labels. Full suite → PASS. Commit:
+`git commit -m "fix-2 T14: the thread message — one conversation surface, word-links and real names"`
+
+**DoD** — the owner's mock renders byte-shape-identically (ledger 8 example):
+header + chronological lines + `[Ответить] [Прочитано]`; T8's guard now covers the
+thread composer. **Risk** — render-only until T15 wires it; `git revert`.
+
+---
+
+### T15 — Thread lifecycle: post, repost, read, reply, debounce (design §4.5)
+
+**Files**
+- `apps/potential/features/potential_pipeline/handlers/track_b/thread.py` (**new** —
+  the ThreadCb router + the posting/repost helpers; registered in
+  `handlers/__init__.py::register_all` beside the inbox router)
+- `apps/potential/repositories/redis_potential_session.py` (edit — thread-anchor
+  methods, C15)
+- `tests/apps/potential/features/potential_pipeline/handlers/track_b/test_thread.py`
+  (**new**)
+- `tests/apps/potential/scenarios/test_thread_e2e.py` (**new**)
+
+**Behaviour (each a test)**
+1. **Card open draws the thread fresh, exactly one copy** (ledger 9's cure): opening
+   a girl's card/submenu calls `post_thread_fresh(...)` per performer with a
+   non-empty current conversation — delete the old anchor (Redis hash, C15) +
+   `bot.delete_messages`, send the new view, persist the anchor, push to the /start
+   cleanup list (`track_cleanup_msg_id`). The `_delete_then_send_persist` shape
+   (repost.py:35-64) — reused as a pattern, thread-anchor instead of `main_msg_id`.
+2. **[Прочитано]** (`act="k"`): append `CONVERSATION_READ {performer,
+   up_to_event_id=max incoming id}` via `EventWriter`; delete the thread message;
+   `links.kill_conversation(key)`; clear the anchor. Toast «Прочитано»/«O'qildi».
+   INFO `conversation_read` (manager_id, contact_id, performer, up_to).
+3. **[Ответить]** (`act="r"`): resolve the newest incoming item's
+   `topic_message_id` as the anchor and enter the producer dialog exactly as the
+   inbox reply does today (`inbox.py:146-179` — `enter_producer_dialog(...,
+   reply_to_message_id=anchor)`); the thread message stays on screen (it reposts on
+   the next incoming reply).
+4. **Incoming reply while her card is open** → repost to the bottom with full history
+   (delete-then-send), through the **debounce** (C23): `schedule_thread_repost(tid,
+   contact_id, performer)` arms/extends a 3 s named task (strong-ref set +
+   `add_done_callback`); a 5-message burst = ONE repost (grill §5.7).
+5. **Reply while elsewhere** → badges only (the fold already counts it): the repost
+   helper checks `RedisPotentialSession.get_ui_state(tid)["opened_contact_id"]` ==
+   the girl — else no post.
+6. **Native swipe-reply** on the thread message = [Ответить] (design: an EQUAL
+   explicit binding): record the posted thread message in `delivered_refs`
+   (`record_delivered_ref`, kind `manager_msg`, ref `{contact_id, performer}`) so the
+   producer dialog's message handler can resolve a `msg.reply_to_message` into the
+   same anchor — ONE `resolve_delivered_refs` call in `on_dialog_input` where
+   `msg.reply_to_message` is present.
+
+**TDD steps** — handler tests through the real dispatcher (MockTelegramBot harness);
+E2E: lab reply lands (seed a LAB_MESSAGE event) → open card → thread posts → click
+[Прочитано] → message deleted + `CONVERSATION_READ` in DB + badge drops to zero.
+Debounce test: `asyncio` — two schedules within the window produce one post (no
+sleeps beyond the 3 s constant patched to 0.05 in tests via monkeypatch of the module
+constant). New-module reds are trivial; behaviour 5's red is meaningless pre-wire (new
+path). Add the new fire-and-forget poster to `_drain_all_renders`
+(`tests/mock_server/client.py` — testing.md §21, MANDATORY: no auto-discovery).
+Full suite → PASS. Commit:
+`git commit -m "fix-2 T15: the thread lives — one copy on screen, read kills it, bursts debounce"`
+
+**DoD** — the ledger-9 repro is dead: open → back → open collects ONE copy (E2E
+asserts message count); [Прочитано] leaves no thread message, no live tokens, zero
+unseen. **Risk** — the delete+send pair can race a simultaneous [Прочитано]; both
+paths clear the same anchor field and deletes suppress `TelegramBadRequest`
+(`_TG_ERRORS` precedent) — idempotent by construction. Rollback per-task revert.
+
+---
+
+### T16 — One conversation shape: writers stamp, reply = read, relays repost (design §4.7)
+
+**Files**
+- `apps/potential/mcp_producer_tools.py` (edit — 4 writers + tool retirement)
+- `apps/potential/features/potential_pipeline/handlers/track_b/inbox.py` (edit —
+  reply path re-pointed; the item flow itself dies in T18)
+- `apps/doctor/services/relay_executor.py` (edit — `_deliver_manager`)
+- `apps/lab/features/dialog/handlers.py` (edit — `_general_relay_body`,
+  `_ManagerTarget` branch)
+- the girl-bound incoming writers (grep at Execute:
+  `grep -rn "LAB_MESSAGE\|DOCTOR_MESSAGE" --include=*.py apps/ | grep -v test | grep append` —
+  every writer found gets the stamp; the design's §4.7 caller map names the known
+  four, the grep is the belt per the hand-off's own self-review)
+- `tests/…` mirrors per edited module
+
+**Steps**
+1. **Performer + kinds stamps (C14/C22):** every conversation-message `append` gains
+   `"performer": …` and `"file_kinds": […]`. RED: T10's
+   `test_performer_stamp_beats_inference` plus one writer test per tool asserting the
+   payload keys (extend the existing tool tests — find them:
+   `grep -rln "deliver_to_doctor\|ask_lab" tests/apps/potential/`).
+2. **Reply = read (C20):** `deliver_to_doctor` / `ask_doctor` / `ask_lab` /
+   `deliver_to_topic` (girl-bound branch) append `CONVERSATION_READ` for their
+   performer after the message event; `_close_answered_inbox_item`'s per-item seen
+   write is REPLACED by it. RED: a tool test — after a reply, the performer's
+   `unseen_count` is 0 even though older incoming rows existed.
+3. **Doctor relay → thread (design §4.7):** `RelayExecutor._deliver_manager` still
+   sends the named DM? NO — it now (a) writes the DOCTOR_MESSAGE event (it already
+   rides the doctor sink path — verify at Execute with
+   `grep -n "DOCTOR_MESSAGE" apps/doctor/ apps/potential/adapters/ -r`; the event IS
+   the thread content) and (b) calls the T15 repost scheduler instead of
+   `send_named_dm` — the manager sees the THREAD, not a bare DM. The lab General
+   `_ManagerTarget` branch likewise → the girl-less thread (C16). `send_named_dm`
+   itself STAYS (its card: the doctor-group and other consumers).
+4. **`mark_messages_seen` retired (C21/grill §5.6):** delete `_run_mark_messages_seen`
+   + its `register()` entry + schema; the brain half dies in T21 (T16 must land
+   FIRST — the tool must be gone before the rule that names it). RED: the tool-
+   registry test enumerating producer tools (find:
+   `grep -rn "mark_messages_seen" tests/` — every hit is a repoint in THIS task).
+5. Full suite → PASS. Commit:
+   `git commit -m "fix-2 T16: one conversation shape — writers stamp, a reply reads, relays repost the thread"`
+
+**DoD** — a doctor's relay reaches the manager ONLY as a thread repost; every new
+conversation event carries `performer`; `grep -rn "mark_messages_seen" apps/ libs/`
+→ zero hits (ai/** hits die in T21).
+**Risk** — the §4.7 caller-map miss (grill §5.5): the step-1 grep IS the mitigation —
+every `append(` of the two event types found repo-wide gets the stamp, not just the
+named four. Rollback: revert; the stamps are additive so a partial revert cannot
+corrupt readers.
+
+---
+
+### T17 — Badges: one source, one look (design §4.9)
+
+**Files**
+- `apps/potential/features/potential_pipeline/render/list_view.py` (edit — :82-85)
+- `apps/potential/features/potential_pipeline/render/sub_track_b_menu.py` (edit — :114)
+- tests beside each (add) — `tests/…/render/test_badges.py` exists (listed at Plan) —
+  extend it.
+
+**Steps** — RED first against live code:
+- `list_view.py:85` shows bare ` 💬` for exactly 1 unread (`unseen > 1` special case)
+  → ALWAYS ` 💬{n}` (test: unseen=1 → `💬1`).
+- `sub_track_b_menu.py:114` shows numberless ` 💬` on the analyses button → ` 💬{n}`.
+- The tab row (`main_keyboard.py:78`) and card tab (`render/main_card.py:63`) are
+  ALREADY numbered — pin both with a test if `test_badges.py` doesn't (read it first).
+- Decrement/zero behaviour needs no new code — the counts re-sourced in T10 (C17)
+  already drop per read and hide at zero (`unseen > 0` guards); the E2E in T15
+  asserts the live decrement.
+Full suite → PASS. Commit:
+`git commit -m "fix-2 T17: 💬N everywhere — always with the number, one counting source"`
+
+**DoD** — all four sites show `💬{n}`; zero → no icon; one source (the T10 fold).
+**Risk** — cosmetic; `git revert`.
+
+---
+
+### T18 — Removals: the question surface dies (design §4.10, ledger 11)
+
+**Files** (deletions + call-site repoints; every path pinned at Plan)
+- DELETE `render/question_line.py` (whole file).
+- `render/track_line.py` (edit — the question block at :175-182, incl. the lazy
+  import).
+- `render/track_b_stage_view.py` (edit — the question-winner branch in
+  `build_b_winner_line` at :90-108 + the `question_state` imports).
+- `apps/potential/services/track_state/priority.py` (edit — the question rung in the
+  ladder; grep `question` in the file at Execute and remove its ranking arm — the
+  fix-5 T11 «ladder already put it at its performer's rung» comment names it).
+- `render/idle_line.py` (edit — the closed-question rung at :212-230 region + the
+  imports at :17, :25-28).
+- `templates/analysis_templates.py` (edit — DELETE `question_to_doctor(_days)` /
+  `question_to_lab(_days)` (:569-595), `question_answer_full` (:809+ — C19), and
+  `unread_hint` (:539-545, design §4.9 — its caller is `producer_dialog.py:222`,
+  delete the hint block there too: the unread hint above the invitation dies with
+  the re-telling world).
+- The inbox-item flow dies (design §4.10): DELETE `render/inbox_items.py` +
+  `_send_inbox_items` (`submenu_handler.py:424-460`) + its call sites (:163, :235) +
+  the `InboxCb` handlers in `inbox.py` EXCEPT the reply-entry logic T15/T16
+  re-pointed into the thread router (move what survives into
+  `handlers/track_b/thread.py`; delete `inbox.py` when empty).
+- Tests: every test file pinning the deleted surfaces — enumerate at Execute with
+  `grep -rln "build_question_line\|question_to_doctor\|question_to_lab\|question_answer_full\|build_inbox_items\|InboxCb\|unread_hint" tests/`
+  — each hit is DELETED (surface gone) or REWRITTEN (asserts the new absence);
+  T8's `_COMPOSERS` loses the `inbox_item` entry (renderer deleted — T14 already
+  added the thread composer that replaces it).
+
+**RED first:** a card-render test asserting NO question line renders for a girl with
+an open question (red against live code — `track_line.py:178` appends it today), and
+the list-ladder test: a ladder-winning open question renders the PERFORMER'S OWN
+stage line instead (re-map, grill §5.10 — not a bare delete: `build_b_winner_line`
+falls through to the `group_for_track` arm).
+Then delete; run the enumerated test sweep; full suite → PASS. Commit:
+`git commit -m "fix-2 T18: the question line, its expandable and the inbox items are gone — the thread is the surface"`
+
+**DoD** — `grep -rn "question_line\|question_answer_full\|build_inbox_items" apps/ libs/`
+→ zero; `question_state.py` itself UNTOUCHED (`git diff --stat` proves it — the
+keep-list: gates + Q↔A pairing + brain STATE, design §4.6/§4.10).
+**Risk** — the ladder re-map is the subtle half; its dedicated RED test pins it.
+`git revert` restores the whole surface.
+
+---
+
+### T19 — Instant ✅ (design §4.11, C18)
+
+**Files**
+- `libs/llm/engine/claude_runner.py` (edit — `SessionRoute.silent: bool = False`;
+  `run_once` skips `_open_placeholder` when set)
+- `apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py`
+  (edit — `on_confirm` restructured per C18)
+- `main.py` (edit — one lifespan step AFTER `run_migrations` (`main.py:248`; boot
+  order per `main.md`): `page_stale_confirms(container)` — select stale(120) → per
+  row `logger.error("unfinished_confirm_stale", …)` (pages) + repaint that girl's
+  card back via the card fetcher + `main_msg_id`)
+- `tests/libs/llm/engine/` (add — the silent route), producer-dialog tests +
+  a scenario test (add)
+
+**TDD steps**
+1. `SessionRoute.silent` — RED: `test_a_silent_route_posts_no_placeholder` (DM
+   chat_id>0, `silent=True` → `bot.send_message` never awaited for the placeholder).
+   Implement (one guard in `run_once` before `_open_placeholder`). The kw_only
+   dataclass gains a field — additive, no caller changes.
+2. `on_confirm` restructure — RED (behavioural, against live code): a dispatcher test
+   clicking ✅ with a stubbed `confirm_turn` that BLOCKS on an event — assert the
+   card redraw happened BEFORE the brain turn resolved (today it happens inside
+   `_on_success` after the turn — `producer_dialog.py:545-620`). New order (C18):
+   seatbelt → toast+strip → `repo.insert(...)` (sync — its failure ABORTS the
+   instant path and falls back to today's awaited flow: the net must never make ✅
+   less safe than before) → collapse-to-card + `save_main_msg_id` → supervised
+   background task (named, strong-ref set, `add_done_callback` logging — the
+   `fire_and_forget_*` house pattern) runs `confirm_turn(deps, …,
+   route silent)` with `on_success` reduced to the facts cross-check + row DELETE,
+   and a failure branch: `logger.error` (pages) + repaint back + row DELETE (the row
+   exists to survive the CRASH window — a handled failure needs no leftover row).
+3. Startup check — RED: seed a stale row in the test DB, run the lifespan step,
+   assert the page log + the repaint call; a fresh row unpaged.
+4. Double-✅: the instant strip already kills the button (Part-I world); assert a
+   second click while background runs is a no-op (state already `committing`).
+5. Full suite → PASS. Commit:
+   `git commit -m "fix-2 T19: ✅ answers instantly — the card first, the work behind, one row of truth in Postgres"`
+
+**DoD** — press-to-card-redraw < 500 ms in the scenario test (architecture.md UI
+budget; assert ordering, not wall-clock); a killed process between INSERT and DELETE
+pages on the next boot and repaints; `«⏳ Запускаюсь…»` never appears on the ✅ path
+(assert placeholder absent). **Risk** — the biggest task; the fallback in step 2
+(insert-failure → old awaited flow) caps the blast radius. Rollback: `git revert`
+restores the awaited confirm wholesale.
+
+---
+
+### T20 — Brain: the human voice (design §4.12, ledger 1) — **OWNER-GATED (R1)**
+
+**Files** — `ai/surfaces/potential-normalizer/CLAUDE.md` (new «Voice with the
+manager» section) · `.claude/rules/8-producer.md` («Reading a passport» rewrite,
+«The fact-sheet on every confirm» rewrite, «Identity» silence line). Calibration
+examples from the ledger are NEVER transferred (R1) — the plan's own examples below
+are freshly composed.
+
+**Verbatim text** (English — brains are English-only; owner approves BEFORE Execute):
+
+CLAUDE.md, new section after «## Output discipline»:
+```markdown
+## Voice with the manager (the 🧪 dialog)
+
+You are a colleague, not a terminal. Seven rules govern every dialog reply:
+1. Outcome first, then the next question. One to three short sentences.
+2. Reading a document, say out loud only the name and the date of birth — that is
+   how the manager sees you read the right girl. Passport number, MRZ, validity,
+   document type are never spoken; the code saves them to the card.
+3. A technical detail is spoken only when it IS the reason: expired → the expiry
+   date; forged → what does not match, in one sentence.
+4. No internal kitchen: card numbers, "I'll create a new one", check reports —
+   never spoken. A check that found nothing is silence, not a report.
+5. Say only what you actually know, and only what the manager needs. A base match
+   is a human fact: she was here before; who worked with her — when you truly
+   know it.
+6. An inexact match → one simple question: is this the same girl? No forks, no
+   "if yes… if no…" — after the answer, do the right thing yourself, silently.
+7. Never volunteer references nobody asked for: age blocks, caption translations,
+   transliteration remarks. (When the manager ASKS for something a block forbids,
+   the «Age & program blocks» rule still answers early — that is an answer, not a
+   volunteered reference.)
+
+These rules govern DIALOG replies. Normalized card records keep their own
+formatting rules. The confirm frame stays — one human sentence (see the
+producer's confirm rule).
+<example>
+Manager sends a passport photo of a new girl. Reply: "Норматова Дилноза,
+14.03.1996 — у нас её раньше не было. На какой день записать?"
+</example>
+<example>
+The document is expired. Reply: "Паспорт просрочен — действие закончилось
+02.11.2025. С таким документом отправить её не могу."
+</example>
+```
+
+8-producer.md, «Reading a passport», the presentation sentence REPLACED (the read/
+authenticity halves stay):
+```markdown
+A photo arrives as `[файл получен: …]` (a marker the code injects verbatim — an
+interface token, not prose) — call `read_file`. Out loud, name ONLY who you read:
+the surname, the given name and the date of birth, in prose — the code saves every
+other extracted field to the card silently (the «Voice with the manager» rules).
+The document's authenticity and its dates are the shared passport-authenticity
+rule: the `date_checks` block arrives computed in the read_file result — state the
+facts from there and do no date arithmetic of your own. An unreadable or
+non-passport file on this surface → say what you saw and ask for the passport (the
+file is already captured regardless — never ask to resend for storage reasons).
+```
+
+8-producer.md, «The fact-sheet on every confirm» → retitled «The confirm — one
+human sentence»:
+```markdown
+## The confirm — one human sentence
+Every dispatch/reschedule confirm is ONE plain sentence that carries exactly the
+three pre-commit facts: the program, the lab, and the date WITH its weekday
+(weekday first, then day and month, in the manager's language) — then the confirm
+frame's markers. These three are always spoken; dumping anything else is
+forbidden. A material caveat the manager just gave (a no-show, a refusal, an MRZ
+warning) may ride as ONE extra short sentence — logistics trivia never.
+On the same confirm include one
+`[[FACTS: {"appointment_date": "YYYY-MM-DD", "lab_id": N, "program": "…"}]]`
+line — exactly these keys; the code cross-checks the committed send against it and
+refuses a mismatch.
+<example>
+"Отправляю Норматову Дилнозу как сурмаму в Lab A во вторник, 4 августа —
+подтверди?"
+</example>
+```
+
+8-producer.md, «Identity — after every successful passport read», append:
+```markdown
+A search that found nothing is SILENT — no «no matches» report, no base-check
+narration; simply continue (the voice rule: a check that found nothing is
+silence).
+```
+
+**Steps** — owner approves the texts (chat, R1) → apply verbatim → R2 rider: re-read
+the WHOLE bundle for contradictions with the new sections (the known one is
+pre-fixed: «present every field» is the rewrite target — ledger 1's note; sweep
+`3-examples.md` for confirm-shaped examples contradicting Frame B — its current
+examples are normalization-record ones, Frame A, untouched by design). Polygon note:
+probes for these principles live in the Конвейер-5 case bank per the standing owner
+rule — no probe authored here. Then the guard: extend the T21 grep-guard file with
+`test_producer_confirm_rule_names_the_three_facts` (greps 8-producer.md for the
+`[[FACTS:` contract line — wording-drift tripwire). Full suite → PASS. Commit:
+`git commit -m "fix-2 T20: the producer speaks like a colleague — outcome first, name and birth date only"`
+
+**DoD** — the four texts land byte-identical to the owner-approved versions; the
+ledger's calibration examples appear NOWHERE in `ai/**`
+(`grep -rn "Сартбаева\|SARTBAYEVA" ai/` → zero).
+**Risk** — brain behaviour shifts are validated live at Конвейер-5; rollback is
+`git revert` of the bundle edit.
+
+---
+
+### T21 — Brain bans + the ai/** drift-lock (design §4.13, ledger 3/6)
+
+**Files** — `ai/surfaces/potential-normalizer/.claude/rules/8-producer.md` ·
+`libs/flows/brain_dialog.py` (the ❓ strip, C24) · **new**
+`tests/test_brain_rules_drift.py` · tests for the strip.
+
+**Verbatim brain texts** (owner approves with T20's):
+
+8-producer.md, «Appointment date», append after the calendar-strip paragraph:
+```markdown
+The date comes ONLY from the manager's own words in this dialog. A caption baked
+into a photo, a file name, anything printed inside a document NEVER sets the
+date — at most mention that you saw it. No date from the manager → ask.
+```
+
+8-producer.md, DELETE the whole «Unread lab messages — first duty» section; in its
+place, under «An active send — conduct it, no buttons», append one bullet:
+```markdown
+- **Unread correspondence** — you see it in STATE and HISTORY; never recite it
+  unprompted and never mark it read yourself. Reading belongs to the manager's
+  [Прочитано] on the thread; discuss a message only when she asks about it.
+```
+
+8-producer.md, «A question for the LAB that needs an answer», the first sentence
+REPLACED: `deliver_to_topic` and `ask_lab` both land in the SAME conversation the
+manager sees as one thread; the difference is only whether the card TRACKS the
+question until the lab answers (`ask_lab`) or not (`deliver_to_topic`). (Kills the
+«posts a message and forgets it» no-trace framing — C21.)
+
+**Code seatbelt (C24):** in `_turn_task_body`, after `scrub_marker_fragments`:
+```python
+    # fix-2 ledger 6: the ❓ era is over on EVERY surface — a question is plain
+    # human text. Deterministic (the guard_uzbek_latin precedent: wording alone
+    # failed live).
+    if body.lstrip().startswith("❓"):
+        body = body.lstrip().removeprefix("❓").lstrip()
+        logger.info("brain_dialog_question_icon_stripped", **log_extra)
+```
+RED: `test_a_leading_question_icon_never_reaches_the_screen` — stub `run_once` to
+return `"❓ Зачем ей АМГ?"`, assert the sent text starts with `Зачем`.
+`brain_dialog.py` is under the 1000-line cap watch — this adds ~6 lines to a
+992-line file; if the cap trips, house the helper in `brain_markers.py` (its scrub
+family) instead.
+
+**The drift-lock** (`tests/test_brain_rules_drift.py`, design §4.7):
+- `test_no_brain_rule_instructs_a_no_trace_delivery` — greps `ai/**/*.md` for
+  "forgets it" / "no event" / "не отслеживается" — zero hits;
+- `test_no_brain_rule_names_the_retired_tool` — `mark_messages_seen` absent from
+  `ai/**` (RED before this task's edits — `8-producer.md:244` names it today; T16
+  already deleted the tool, this deletes the words);
+- `test_no_calibration_verbatims_in_the_brain` — the ledger's example names absent
+  (T20 DoD, mechanized).
+Full suite → PASS. Commit:
+`git commit -m "fix-2 T21: the brain bans — no caption dates, no ❓, no re-telling; the grep-guard watches"`
+
+**DoD** — the three greps green; the strip test green; the deleted section gone.
+**Risk** — low; texts owner-approved; `git revert`.
+
+---
+
+### T22 — The doctor screens lose every button (design §4.15, change 15)
+
+**Files** (the §4.15 lists, pinned at Plan)
+- DELETE: `render/sub_doctor_1st.py`, `render/sub_donor_verdict.py`,
+  `handlers/track_b/verdict_ok.py`, `verdict_rejected_flow.py`,
+  `donor_verdict_ok.py`, `donor_verdict_rejected_flow.py`,
+  `doctor_reschedule_flow.py`, `doctor_1st_entry_picker.py`,
+  `doctor_2nd_entry_picker.py`; their `SubDoctor1stTemplates` /
+  `SubDonorVerdictTemplates` button methods; their `TrackBSubAction` members.
+- `verdict_treatment_flow.py` — **entry filter ONLY** (`:154`,
+  `TrackBSub.filter(F.action == VERDICT_TREATMENT)`); `enter_conveyor_treatment`
+  (`:98`) and its `submenu_handler.py:306` caller SURVIVE (the two-doors rule,
+  §4.15 — deleting the file breaks 🤒).
+- `submenu_handler.py` — the 🥼/🥼🥼 branches (`on_doctor_1st_stage` :175-248, the
+  doctor-2nd twin) become: fetch card → `enter_producer_dialog(...)` (the 🧪 branch's
+  exact shape at :159-172, minus `_send_inbox_items` which died in T18). EMPTY,
+  ACTIVE, awaiting — ALL enter the dialog (the 1c §4.4 precedent).
+- UNTOUCHED (ruling 3): `render/sub_treatment.py`, `treatment_done_picker.py`,
+  `treatment_prolong_flow.py`, `treatment_cancel_flow.py`.
+
+**BLAST-GREP (each hit = a step in this task, run before coding):**
+`grep -rln "sub_doctor_1st\|sub_donor_verdict\|VERDICT_OK\|VERDICT_REJECTED\|DONOR_OK\|DONOR_REJECTED\|DOCTOR1_RESCHEDULE\|doctor_1st_entry_picker\|doctor_2nd_entry_picker" apps/ tests/`
+— known at Plan: the cancel-handler drift-lock `_SCOPE` tuple
+(`test_cancel_handlers_have_state_filter.py` — deleted flows leave the tuple), the
+content-filter drift-lock (deleted `waiting_*` states leave the walk — it asserts
+registration per existing state, so deletions self-heal, verify), E2E scenarios
+driving the deleted buttons (`tests/apps/potential/scenarios/` — each becomes a
+thread/dialog-era test or is deleted with its surface), `card.py` dispatch arms.
+
+**RED first:** a dispatcher test — pressing 🥼 1-й врач on an ACTIVE doctor girl
+enters `BrainDialogSG.in_dialog` (red today: it renders the sub-card,
+`submenu_handler.py:224-235`). And the KNOWN-GAP pin:
+`test_doctor_plan_treatment_step_stays_unlaunched` — a girl with a doctor plan step
+`treatment` has NO manager-side launcher; the test's docstring cites §4.15 KNOWN GAP
++ `feedback_conveyor_no_interim_stubs` so no later session "fixes" it with a stub.
+Full suite → PASS. Commit:
+`git commit -m "fix-2 T22: the doctor screens are conversations now — every button but Назад is gone"`
+
+**DoD** — 🥼/🥼🥼 press → brain dialog, ◀ the only button anywhere on those
+surfaces; 🤒 byte-identical (`git diff --stat` shows no sub_treatment/treatment_*
+edits beyond the entry-filter line); the import-tree guard green
+(`test_import_tree_integrity.py`).
+**Risk** — deleting flows with registered states/routes: the BLAST-GREP enumerates;
+pytest + the drift-locks catch stragglers. Rollback: `git revert` restores the
+buttons wholesale.
+
+---
+
+### T23 — Whole-phase knowledge sync + hand-off
+
+**Files** — `docs/system/apps/potential/`: `producer-dialog.md` (threads, instant ✅,
+voice), `track-b.md` (doctor screens, question-surface removal), `lab-receive.md`
+(thread delivery), `events-catalog.md` (+`CONVERSATION_READ`, +`performer`/
+`file_kinds` keys, `PARTNER_MESSAGES_SEEN` legacy note), `redis-keys.md`
+(+`pot:thread:*`, +`link:*`/`linkset:*`), `db-schema.md` (+`unfinished_confirms`),
+`main-card.md` + `list.md` (badges, no question line), `logging-events.md` (every
+new event: `conversation_read`, `thread_reposted`, `file_link_served`,
+`link_token_created`, `link_tokens_killed`, `unfinished_confirm_stale`,
+`brain_dialog_question_icon_stripped`, `lab_confirm_toast_shown` — logging.md §8);
+`docs/system/apps/doctor/observer.md` + `docs/system/apps/lab/general-board.md`
+(relay → thread); dry cards: `cards-libs-telegram.md` (`speech` — thread composers;
+T6's rewrite), `cards-libs-flows.md` (`group_confirm` label), NEW cards for
+`link_tokens` + `conversation_state` (the dry skill's card template); re-stamp every
+touched card `verified <sha>`.
+
+**Steps** — invoke `harden-skill`, Read `spec-template.md` in full, run its
+self-review gate per edited spec (they are technical specs; no `user-template` /
+`brain-template` file is touched — the brain CHANGES were T20/T21, and their home
+doc is the bundle itself). Then `/lint` → clean; `uv run pytest tests/ -q` → PASS
+(the phase's final full-suite evidence). Then `dev-hand-off`: tick Execute with the
+last work-commit hash, set **NEXT: Post-work**, refresh NOT-DONE (the KNOWN GAP line
+carries forward) + Self-review; sync the backlog row. Commit:
+`git commit -m "fix-2 T23: docs, cards and registry synced — the phase is on the record"`
+
+**DoD** — every claim in the edited specs carries a `file:line`; the logging
+registry names every event the phase added; the hand-off's NEXT reads Post-work.
+
+---
+
 ## 6. Spec-coverage map
 
 | Requirement (design / ledger) | Task(s) |
@@ -1178,7 +2176,38 @@ are enumerated.
 | §4.4 — a guard test sweeping every site that prints brain-authored text | T8 |
 | §4.14 / ledger 12 — «33 лет» → «33 года» | T3 |
 | §4.14 — sweep other hardcoded age suffixes | T3 (site 2, `formatting.py:299`) |
-| `process.md` knowledge-sync gate | T9 |
+| §4.5 / ledger 8 — the thread message (header, names, «— Ты:», word-links, buttons) | T14 |
+| §4.5 / ledger 9 — one copy on screen, fresh on card open, navigation-proof | T15 |
+| §4.5 — reply burst debounce (grill §5.7) | T15 (C23) |
+| §4.5 — native swipe-reply = [Ответить] | T15 (step 6, delivered_refs) |
+| §4.5 — girl-less General threads, same look | T16 (C16) |
+| §4.6 — `CONVERSATION_READ`, per-performer (grill §5.1) | T10 |
+| §4.6 — legacy `PARTNER_MESSAGES_SEEN` stays readable | T10 (C13) |
+| §4.6 — reply = read | T16 (C20) |
+| §4.7 / ledger 8 — one message kind; caller map; ai/** grep-guard | T16 + T21 |
+| §4.7 — `mark_messages_seen` retired WITH the rule (grill §5.6) | T16 (tool) + T21 (rule) |
+| §4.8 — link tokens: 128-bit, TTL, kill-on-read | T12 |
+| §4.8 — `GET /files/{token}`: prod disk / dev ≤20 MB, no-store, rate limit (grill §5.3) | T13 |
+| §4.9 / ledger 8 — 💬N everywhere, one source, live decrement | T17 (+T10 C17) |
+| §4.9 — «спроси меня» line deleted | T18 (`unread_hint`) |
+| §4.10 / ledger 11 — question line + expandable + idle rung + ladder re-map (grill §5.10) | T18 |
+| §4.10 — `question_state.py` bookkeeping STAYS | T18 DoD (`git diff --stat` proof) |
+| §4.10 — inbox-item flow replaced by the thread | T15 (new) + T18 (removal) |
+| §4.11 / ledger 5 — instant ✅: toast → row → redraw → background; failures page + repaint | T19 (C18) |
+| §4.11 — `unfinished_confirms` + startup check in the lifespan | T11 + T19 |
+| §4.11 — no «⏳ Запускаюсь…» on the ✅ path | T19 (`SessionRoute.silent`) |
+| §4.12 / ledger 1 — the 7 voice principles + Frames A/B, verbatim, owner-approved | T20 |
+| §4.12 — «present every field» rewritten with the principles | T20 (passport rewrite) |
+| §4.12 — calibration examples never enter the brain | T20 DoD + T21 grep-guard |
+| §4.13 / ledger 3 — caption never sets a date | T21 |
+| §4.13 / ledger 6 — no ❓, shorter questions | T21 (code strip + wording) + T20 (principle 1) |
+| §4.13 — no re-telling; R2 contradiction sweep | T21 + T20 (R2 step) |
+| §4.15 — doctor screens: pure deletion, ◀ only, dialog entry | T22 |
+| §4.15 — `verdict_treatment_flow` two-doors rule | T22 (entry filter only) |
+| §4.15 — KNOWN GAP pinned, never stubbed | T22 (the gap test) |
+| §2 — event-fold, no conversation tables (D6) | T10 (construction — no new table but T11's outbox, which is not conversation state) |
+| `process.md` knowledge-sync gate | T9 (Part-I slice) + T23 (whole phase) |
+| design success (е) — polygon probes | Конвейер-5 per the standing owner rule (T20 notes it; out of this plan) |
 
 No orphan requirement; no orphan task (every task above maps to a row).
 
@@ -1186,25 +2215,134 @@ No orphan requirement; no orphan task (every task above maps to a row).
 
 ## 7. Residuals to carry into the hand-off
 
-1. **The design's change-2 file column is wrong** (C1) — `main_card.py` /
-   `analysis_templates.py` hold no idle prompt; the real target was
-   `libs/templates/flows.py`. Phase B must grep-verify §4.5/§4.9/§4.10's file lists the
-   same way instead of trusting them.
-2. **Only 🧪 has an idle prompt** (C2) — the other three action surfaces show a mid-flow
-   prompt or none. If the owner meant a prompt to APPEAR on all four, that is a new UI
-   element and belongs in a design amendment, not this phase.
-3. **T7's site dies in phase B** (C8) — design §4.10 replaces the inbox-item flow with
-   the thread message. Phase B deletes `build_inbox_items` knowingly; T8's guard
-   survives and its `_COMPOSERS` tuple must gain `render/thread_message.py`.
-4. **Branch state** — this plan is authored on `worktree-fix-6-postwork`, which is 31
-   commits behind `master` (all of them selfheal tooling: `git diff --name-only
-   HEAD...master | grep -cE '^(apps|libs|ai)/'` → **0**, so no code this plan touches is
-   stale). `docs/development/ledger.md` has diverged on both sides and will CONFLICT on
-   merge — resolve by union, keeping both phases' rows.
+1. **The design's file columns must be grep-verified at Execute** (C1 proved change 2's
+   wrong; the Part II tasks therefore carry their own grep steps — T16 step 1, T18's
+   test sweep, T22's blast-grep — run them, never trust the enumeration alone).
+2. **The idle prompt now REACHES all four surfaces via T22** — the C2 finding (only 🧪
+   had one) is resolved by the owner's change-15 ruling: the doctor screens enter the
+   same dialog, which shows the same prompt. 🤒 stays prompt-less until conveyor 3.
+3. **T7's site dies in T18** (C8) — fixed first anyway (a live crash must not wait);
+   T8's guard survives, its `_COMPOSERS` gains the thread composer at T14 and loses
+   `inbox_item` at T18.
+4. **Branch state** — this plan is authored on `worktree-fix-6-postwork`; `master` is
+   31 commits ahead (all selfheal tooling: `git diff --name-only HEAD...master |
+   grep -cE '^(apps|libs|ai)/'` → **0**). `docs/development/ledger.md` conflicts on
+   merge — resolve by union.
+5. **T20/T21 brain texts await the owner's word (R1)** — presented in chat at the end
+   of this Plan session; Execute runs every other task freely but must not touch
+   `ai/**` before the approval.
+6. **The KNOWN GAP** (§4.15): after T22, a doctor-prescribed treatment step has no
+   launcher until conveyor 3. Deliberate; pinned by T22's gap test; never stub it.
 
 ---
 
 ## Self-verify (gate — Plan)
+
+Two passes ran: the Part-I pass (2026-07-29 morning, its findings recorded below where
+still relevant) and the WHOLE-PLAN pass after Part II was written (same day, Fable
+session). Items below cover the full T1–T23 plan.
+
+- [x] CONSISTENCY (whole plan): PASS — every design change 1–15 maps to tasks (§6);
+  every §5-grill mitigation is a named task element (per-performer read → T10;
+  repaint-before-page ordering → T19 step 2; link privacy five-fold → T13; caller map →
+  T16 step-1 grep; mark_messages_seen pairing → T16+T21 ordering; burst debounce → T15;
+  prompt scope → T2; badge fan-out → T17 reuses the existing tab source; ladder re-map
+  → T18's dedicated RED test). Terminology follows the design and the code
+  (`performer`, `conversation_key`, `thread anchor`).
+- [x] COMPLETENESS (whole plan): PASS — §6 has no orphan in either direction; the
+  clarify log C1–C28 closes with nothing open; every Part II task names its failure
+  paths (T13 four failure shapes; T15 race note; T19 insert-failure fallback; T16
+  additive-stamp partial-revert safety).
+- [x] GRANULARITY: PASS — 23 tasks; the largest (T19) is one handler + one flag + one
+  lifespan step, each with its own RED; no placeholder text ("TBD"/"etc."/"handle
+  errors") — grepped the finished doc: zero hits outside quoted prohibitions.
+- [x] DEPENDENCY: PASS — both graphs topologically valid; T10/T11/T12 verified disjoint
+  (files listed, no overlap); T16 after T15 (repost helper), T21 after T16+T18 (its
+  greps assert absence), T22 after T15+T18 (thread + inbox death), T23 last. No
+  rename/drop migration → no two-deploy split owed (the ONE migration is additive).
+- [x] TESTABILITY: PASS — every task names its test files, the concrete cases, the run
+  command and the FAIL→PASS transition; new-module tasks claim the ImportError
+  exemption explicitly; behavioural reds cite the live line they contradict
+  (T10 step 4 → `fold.py:140-163`; T18 → `track_line.py:178`; T19 →
+  `producer_dialog.py:545-620`; T22 → `submenu_handler.py:224-235`).
+- [x] FRESH-EXECUTOR: PASS — Part II opens with its own zero-context note; every
+  interface is spelled as a signature; every «find it» instruction carries the exact
+  grep command; the C-entries resolve every judgment call in advance.
+- [x] SAFETY: PASS — per-task risk+rollback; T19 carries the insert-failure fallback to
+  the old awaited flow; T11's rollback names the never-edit-applied-migrations rule;
+  the only irreversible-ish act (brain edits) is owner-gated (R1).
+- [N/A] RELOCATIONS: N/A — no file is moved or renamed; deletions (T18/T22) carry
+  enumerated grep sweeps instead (their hits are repoints in the same task).
+- [x] OBSERVABILITY: PASS — every new path names its events: T12
+  `link_token_created`/`link_tokens_killed`; T13 `file_link_served`/
+  `file_link_fetch_failed`; T15 `conversation_read`/`thread_reposted` (+ the E2E
+  asserts the badge drop); T19 `unfinished_confirm_stale` + the existing confirm
+  events; T21 `brain_dialog_question_icon_stripped`; T23 registers ALL of them in
+  `logging-events.md` (logging.md §8) and the pairing guard is named in T5 step 9.
+  Correlation: thread/confirm events carry manager_id + contact_id (+ flow_run_id
+  where the dialog owns one).
+- [x] ERROR-SURFACING: PASS — T13's 502 branch pages (`file_link_fetch_failed` at
+  ERROR); T19's failure branch pages BEFORE repainting (grill §5.2 ordering) and the
+  startup check pages stale rows; T15's deletes suppress only the routine
+  `_TG_ERRORS`; no new silent path — the phase RETIRES two (T7's parse crash, the
+  silent lab press).
+- [x] GROUND-TRUTH: PASS — the External-API ledger covers both parts (aiogram
+  CallbackAnswerMiddleware · get_file/download/TelegramAPIServer/is_local ·
+  FastAPI StreamingResponse/FileResponse · secrets · redis-py · the migration
+  runner), every line proven against installed source or the repo's own files at
+  Plan; internal facts pinned by file:line throughout (the Part II pins:
+  `fold.py:102-163`, `question_state.py:112-121`, `redis_potential_session.py:64-118`,
+  `producer_dialog.py:206-222/396-640`, `claude_runner.py:125-226`,
+  `mcp_producer_tools.py:1206-1940`, `relay_executor.py:255-318`,
+  `lab/handlers.py:426-540`, `submenu_handler.py:159-460`, `repost.py:35-64`,
+  `infra.py:77-83`, `config.py:46/79`, `migrate.py:21`, `main.py:248/452-456`,
+  `libs/providers/__init__.py:20-45`, `8-producer.md` whole + `CLAUDE.md` whole,
+  `test_migrate_fresh_db.py:77`). No «unverifiable-at-Plan» flag is claimed.
+- [x] CROSS-REFS: PASS — after final numbering, audited every `T<N>` (T1–T23 all
+  exist; references point where intended — the audit script output is in the ledger),
+  every `C<N>` (C1–C28; C12 renamed to C28 with the pointer updated in place), and
+  §-references against the design's real section numbers (§4.5–§4.15 exist post-
+  amendment).
+- [x] RED-FIXTURES: PASS — Part I's probes unchanged (run live: plural, labels,
+  converter, ruff 9-arg). Part II: every claimed-red-against-live-code fixture cites
+  the exact live line it contradicts (listed under TESTABILITY); new-module fixtures
+  are ImportError-exempt; NO Part II fixture claims a red that needs a DB/dispatcher
+  run to prove at Plan — those are named as behavioural reds for Execute to watch
+  fail first, with the contradicting line pre-cited.
+- [x] PATH-PIN: PASS — second-pass `ls` verified every existing path cited in Part II
+  (`fold.py`, `question_state.py`, `redis_potential_session.py`, `repost.py`,
+  `idle_line.py`, `track_line.py`, `track_b_stage_view.py`, `analysis_templates.py`,
+  `inbox.py`, `submenu_handler.py`, the three sub-card renders, the seven doomed flow
+  files, `relay_executor.py`, `lab/handlers.py`, `mcp_producer_tools.py`,
+  `db/migrations/potential/` (3 files → 004 is next), `libs/providers/__init__.py`,
+  `main.py`, `8-producer.md`, `3-examples.md`, `tests/mock_server/methods/forum.py`
+  (getFile served — mock parity holds), `tests/…/render/test_badges.py`). New paths
+  are each marked «new» with their creating task. The Part-I truncated-`ls` lesson is
+  recorded under the first pass.
+- [x] BLAST-GREP: PASS — (a) DI: T11's provider auto-discovers (apps domain) but
+  still carries the container-test grep; T12's provider is a LIBS provider —
+  MANUALLY added to `get_libs_providers` (DI §6 explicit, `__init__.py:20-26`
+  quoted); (b) the migration count moves 48→49 in T11 with the RED-first
+  instruction (`test_migrate_fresh_db.py:77`); the FK crosses namespaces with the
+  `candidate_events` precedent cited; (c) T18/T22 deletions cross-checked against
+  the plan's own keep-lists (question_state.py untouched — DoD-proven;
+  verdict_treatment_flow two-doors — its own step); (d) ratchets: no new `# noqa`
+  anywhere in Part II (T21's cap-risk names the escape: house the helper in
+  brain_markers.py); no new `container.get(` in business code (tools use
+  `ctx.container()` — the MCP exclusion, `test_rule_guards_drift.py:56`);
+  (e) boundary guards enumerated per task: content-filter drift-lock (T22),
+  cancel-handler `_SCOPE` (T22), `_drain_all_renders` (T15 — testing.md §21),
+  import-tree guard (T22 DoD), T8's own `_COMPOSERS` (T14 add / T18 remove), the
+  EventType-iteration grep (T10 risk), mock parity (getFile already served —
+  `mock_server/server.py:209`).
+- [x] REUSE-CATALOG: PASS — the §1 ledger names the cards read and the Part II
+  verdicts (extend `speech`; pattern-reuse `repost`; generalize the watermark fold;
+  compose `delivered_refs`; new-with-no-neighbour per the design's own probe:
+  `conversation_state`, `link_tokens`, files route, `unfinished_confirms`, thread
+  renderer). The design's probe report covers Part II's concepts — no re-run owed;
+  `LabConfirmDeps`' precedent stays recorded from the first pass.
+
+**First-pass findings kept on the record** (they shaped Part I and still bind):
 
 - [x] CONSISTENCY: PASS — every design change 1/2/3/4/14 has a task (§6 map); terminology
   («idle prompt», «display boundary», «thinking placeholder», «press toast») matches the
