@@ -1,82 +1,88 @@
-# Step ledger — conveyor-2-fix-3 PLAN (2026-07-30, Fable session)
+# Step ledger — conveyor-2-fix-3 EXECUTE (2026-07-30, sessions B+C, tasks T10–T21)
 
-Deliverable: `docs/development/plans/2026-07-30-conveyor-2-fix-3-plan.md`. This file REPLACES
-the fix-3 Design ledger (that copy lives in `git log`).
+Deliverable: the twelve task commits `75683f503..` on `master`. This file REPLACES the fix-3
+Plan ledger (that copy lives in `git log`).
 
 ## Step ledger
-- [x] Step 1: DONE — read in full: the design doc, hand-off, backlog row, case-bank §C32–C35,
-  CLAUDE.md + process.md + every auto-loaded rule + `handlers-potential.md`; source:
-  `mcp_producer_tools.py` (2155 lines), `producer_dialog.py`, `brain_dialog.py`, `mrz.py`,
-  `read_file.py`, `passport_dates.py`, `document_reader.py:140-270`, lab side
-  (`board_service/send_service/lab_repo/intake_render/render/templates/card_ops/handlers
-  (dialog+board)/runner/lab_send_watchman`), `lab_link` port + adapter + `send.py`,
-  `topic_group_guard.py`, `topic_service.py`, potential renders (`list.py/formatting.py/
-  idle_line.py/track_b_analyses_line.py/compute_analyses.py/analysis_templates.py/
-  sub_track_b_menu.py/submenu_handler.py`), `producer_outcome.py`, `confirm_deps.py`,
-  `producer.py`/`unfinished_confirms.py` providers, `unfinished_confirms_repo.py`,
-  `stale_confirms.py`, `redis_potential_session.py`, `media_albums.py`, `dm_files.py`,
-  `lab_sink.py`, `candidate_events.py` provider, the brain files (8-producer,
-  5-reason-quality, dialog-output, passport-authenticity, normalizer CLAUDE.md + the
-  auto-loaded rest). look-back: re-checked the doctor side had not been skipped — read the
-  `relay_executor` deliver seam + doctor board bootstrap; the gap caught late was
-  `confirm_turn`'s doctor consumer, found by grep before writing (became plan Clarify 1).
-- [x] Step 2: DONE — skills READ IN FULL: python-idioms · error-handling-patterns ·
-  structured-logging · python-testing-strategies · telegram-features · async-python-patterns ·
-  postgres-patterns · python-layered-architecture · python-design-patterns ·
-  mock-telegram-server · test-quality · superpowers:writing-plans. READ IN PART:
-  redis-patterns (§CRITICAL–HIGH; no new Redis structure this phase — proof in the plan §2).
-  SKIPPED with proof: fastapi-patterns (no `api/` file in the design's §3 table), docker-*
-  (no deploy/compose change), python-performance (no hot path — mirror volume is button-press
-  scale by design), webapp/js/ios skills (no `webapp/` file), tighten-types/try-except
-  (Execute-time audit skills per dev-plan §2). Full audit trail = plan §2. look-back:
-  re-walked the File Map against the design table once more — redis-patterns was the only
-  borderline row; recorded as a partial-with-proof rather than a silent skip.
-- [x] Step 3: DONE — External-API ledger (plan §3): aiogram via GroupSender/Bot — verified at
-  `group_sender.py:126-329` + `topic_service.py:50-115` (constructor/call/kwargs), errors per
-  the in-repo catch sets, retry = session middleware only; Telegram photo-look constraints —
-  EAFP contract carried from `_reupload_document_as_photo:640-675` (limit values not
-  load-bearing); asyncpg — existing pool shapes (`lab_repo.closed_at:195` as the query
-  template); MRZ stdlib — RUN probe at Plan: `verify_td3` on the C32 43-char line → all-False,
-  the true 44-char line → all-True, and the 44-exact regex misses the 43-char line;
-  `DocumentReaderService.read` signature verified at `:177`; mock-server coverage checked
-  against the skill's supported list (no new Telegram method introduced). Catalog: ALL 8 dry
-  card shards + `dry-registry.md` + 4 symbol shards (potential/lab/doctor/libs) read; reuse
-  probe = the design's 2026-07-30 run (plan adds no concept beyond it); the FilePair
-  dry-backlog row (backlog.md:110) folds into T1. Blast-greps run and recorded in the plan:
-  note_uz tests (9 files), general-arm tests, confirm-machinery consumers (incl.
-  `main.py:265`, mock drain `client.py:54,142`), `make_async_container` sites (54),
-  `LabDispatcher.deliver` callers (incl. `relay_executor.py:293` send_id=None), brain
-  drift-lock pins (`test_brain_rules_drift.py:33`), migration count
-  (`test_migrate_fresh_db.py:77` `applied == 49`). look-back: the deliver-caller grep was the
-  catch — without it the T18 port narrowing would have broken doctor→lab relays red at
-  Execute.
-- [x] Step 4: DONE — design completeness re-review: 4 precision findings folded into the
-  plan's Clarify log (confirm_turn stays for the doctor press path · the mirror must hook all
-  3 candidate_events write paths · the MRZ candidate scan must be looser than the 44-exact
-  regex · the drift-lock FACTS pin re-shapes with the brain delta); none contradicts the
-  design — no return-to-Design; the owner was asked NOTHING (Plan-stage rule). look-back:
-  re-ran the decision-reversal sweep the design's own self-review recommended (grep every
-  mention of the old FACTS contract) — that is what surfaced the drift-lock pin.
-- [x] Step 5: DONE — plan written to
-  `docs/development/plans/2026-07-30-conveyor-2-fix-3-plan.md`: 21 tasks, dependency graph
-  with the T9 checkpoint (two Execute sessions per the LOCKED decision), per-task
-  files/interfaces/TDD steps/DoD/risk, authored RU-UZ strings for items (c)/(t)/(r), the
-  knowledge-sync task enumerates the harden-skill templates by name, spec-coverage map has no
-  orphans. Superpowers `writing-plans` structure applied with the dev-plan §5 overrides (save
-  path, no executor header, no end question). look-back: scanned for placeholder patterns
-  («TBD», bare «add tests», «similar to») — none; the two unknown test homes carry exact
-  locate commands instead of guessed paths.
-- [x] Step 6: DONE — self-verify gate run item by item; `## Self-verify (gate — Plan)` block
-  in the plan with every item PASS/N/A incl. the eight named gates; CROSS-REFS mechanically
-  grepped after final numbering (21 task headings; every `T*`/`Task *`/`Clarify *` pointer
-  resolves — command output in session). look-back: the one fix during the pass was
-  tightening T12's header wording (the date leaves the bold header and rides the status line)
-  so the executor cannot read it two ways.
-- [x] Step 7: DONE — test scope pinned: full `pytest tests/` is the ONLY done/green command in
-  every task (testing.md §1); narrowed paths appear only inside TDD inner loops. look-back:
-  verified no task claims a subset run as its green evidence.
-- [x] Step 8: DONE — this ledger; hand-off updated to `NEXT: Execute` with the Plan commit
-  hash; backlog row synced; commits pre-authorized. selfheal journal: 0 observations this
-  session (honest zero — no estate defect tripped; doors=closed respected, nothing repaired).
-  look-back: confirmed the hand-off carries the four Plan-discovered gotchas verbatim so
-  Execute never rediscovers them.
+
+- [x] Step 1: DONE — `superpowers:executing-plans` invoked; plan (all five amendment blocks),
+  design §4.9–§4.20 and the hand-off read in full; one todo per task T10–T21; resume point taken
+  from `git log` (session A's T1–T9 at `c112da801` plus the three owner-driven post-checkpoint
+  commits `f1c69d112`/`e25ac8913`/`46906b0d6`) — no finished task was re-run. look-back:
+  I re-checked that those three commits were NOT plan tasks before starting, so T10 really was
+  next; what I missed was that the hand-off's «session B = T10–T21» scope had to split again at
+  T19's owner gate — this ledger therefore covers two sessions.
+- [x] Step 2: DONE — every task ran RED first and each RED is named in its own commit: T10 (the
+  tool committed the switch after came), T11 (the header printed the press day), T12 (no bar,
+  date in the header), T13 (the lab-no-show accordion was empty), T14 (the switch reason was
+  read by nobody), T15 (mutation-proven — splitting `render_main_card` reds both cases), T16
+  (the press awaited the anchor inline), T17 (the bootstrap posted + pinned), T18 (an operator's
+  General text passed through; a girl-less deliver reached the lab), T19 (three brain drift-locks
+  red). `context7` was not needed — no unfamiliar library entered this phase. look-back: I
+  re-read each DoD against what shipped; the one task without a real red is T15, a guard by
+  design — I compensated with the mutation proof instead of claiming one.
+- [x] Step 3: DONE — every completion gate was a FRESH unpiped full `pytest tests/` (never a
+  subset as the done-claim); last run **8386 passed, 7 skipped, 1 xfailed**.
+  `superpowers:systematic-debugging` drove every surprise to root cause rather than a
+  guess-patch (the three mock-shape chases, the `if True:` dedent, the E2E snapshot validation
+  error). look-back: I re-checked that no commit's evidence line came from a filtered run —
+  the `-p no:randomly` runs were iteration loops only.
+- [x] Step 4: DONE — twelve single-purpose commits: `75683f503` T10 · `89794ef53` T11 ·
+  `1179cabdd` T12 · `d5995a8ec` T13 · `29e2daa07` T14 · `88eccda72` T15 · `398b56e7f` T16 ·
+  `3d0cab3d7` T17 · `ec386dc7c` T18 · `b8e68c7e5` T19 · `df4a95aa4` T20 · this one T21, plus
+  `ba5a05c22` (plan amendment) and `b02a42f9a` (the session-B hand-off). look-back: I re-read
+  the log for single-purpose-ness; the only multi-subject commit is T18, deliberately — its
+  three deletions all exist because ONE input existed.
+- [x] Step 5: DONE — five divergences STOPPED the code and amended the PLAN first: T11 B1/B2,
+  T12 C1–C4, T13 D1–D3, T19 E1/E2. No file outside the plan's set was touched except the ones
+  those amendments name, and the design was never silently overridden: where its verbatim
+  collided with a green guard (E1, Cyrillic in an English-only brain) the MEANING shipped and
+  the amendment records the alphabet change. look-back: I re-checked D3 hardest — it deletes a
+  manager-facing line, so I confirmed the design's data premise really is absent from the code
+  (a retake send carries the whole panel) before removing anything, and carried the question to
+  the owner as a 🟡 instead of inventing a field.
+- [~] Step 6: PARTIAL — the doc half done, the two audit skills NOT run. DONE: the
+  knowledge-sync gate with `spec-template.md` and `brain-template.md` READ IN FULL before
+  writing — T19 ran the brain-template self-review gate (interface tokens re-grepped, English
+  skeleton, harness scope untouched, correctness-critical halves in code), T20 ran the
+  spec-template 100%-match gate over `docs/system/libs/lab-link.md` ·
+  `apps/potential/producer-dialog.md` · `apps/lab/general-board.md` · `apps/lab/intake.md` ·
+  `apps/potential/lab-receive.md` + both `logging-events.md` registries, and the user-template
+  RULE (zero technical tokens in a manager skill) was applied to
+  `ai/surfaces/qa-assistant/lab/skills/lab-general-board/SKILL.md` — that template was NOT read
+  in full, only its cross-referenced rule. The retired-behaviour sweep ran with its phrase list
+  (`note_uz` · `outcome_mismatch_banner` · `board_files_pass` · `unfinished_confirms` ·
+  `intake_general_file` · `_run_general_relay` · «general: true» · «lab note» · the old board
+  caption words) across the diff, `docs/system/`, `ai/` and every touched module: 0 live hits,
+  4 legitimate `note_uz` residues + 3 `unfinished_confirms` residues (both listed under Gate
+  evidence). NOT DONE: `tighten-types` and `try-except` were not invoked — mypy strict over all
+  75 changed files is the only type evidence, and the except-narrowness of the new code rests on
+  review, not on that skill's pass. Post-work inherits both. look-back: I re-checked what «read
+  in full» I could honestly claim and downgraded user-template from a claim to a residue rather
+  than let the ledger overstate.
+- [x] Step 7: DONE — this ledger; the hand-off flipped to `NEXT: Post-work` carrying the T17
+  prod deploy note; the backlog row synced to the same NEXT. selfheal journal: 0 observations
+  across both sessions (honest zero — no estate defect tripped; the nine plan corrections went
+  into the PLAN, the cycle's own artifact, not the estate's). look-back: I re-read the
+  hand-off's integrity list before committing — every tick carries a real hash, the residual
+  section names the three pre-existing `libs/vision` mypy errors as NOT this phase's, and the
+  self-review reports findings without grading its own repair.
+
+## Gate evidence (T21)
+
+- `pytest tests/` → **8386 passed, 7 skipped, 1 xfailed** (full suite, unpiped).
+- `ruff check` + `ruff format --check` over the 75 changed `.py` files → clean.
+- `mypy` over the same set → 3 errors, ALL in
+  `libs/vision/{transcribe,gemini_reader,classifier}.py` and ALL reproducible at the session-A
+  checkpoint (`git checkout 8567e8d42 -- libs/vision/` reproduces them) — pre-existing
+  google-genai stub drift, untouched by this phase. Carried to the hand-off as a residual.
+- Mock parity: the phase introduced NO new `bot.<method>` — every Telegram method it uses
+  (sendPhoto/sendDocument/sendVideo/editMessageText/editMessageCaption/editMessageReplyMarkup/
+  createForumTopic/editForumTopic/pinChatMessage/unpinChatMessage/deleteMessage/getChat) is
+  already routed in `tests/mock_server`, so `/mock-sync` was not required.
+- Grep gates: `outcome_mismatch_banner` 0 · `board_files_pass` 0 · `intake_general_file` 0 ·
+  `_run_general_relay` 0 · `note_uz` 4 (the create + drop migrations, a count comment, an
+  unrelated `doctor_note_uz`) · `unfinished_confirms` 3 (both migrations + the count comment).
+- Cyrillic: the brain English-only guard is green; the two RU/UZ template families added this
+  phase (`BoardTemplates` state lines, `TopicGroupTemplates.write_in_girl_topic`) carry both
+  halves with UZ-branch tests.

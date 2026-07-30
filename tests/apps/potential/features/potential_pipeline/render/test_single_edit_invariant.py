@@ -80,7 +80,8 @@ def test_an_instant_render_never_patches_the_keyboard_afterwards(
     followups = [
         call
         for call in ast.walk(_func(path, name))
-        if isinstance(call, ast.Call) and _call_name(call) == "edit_message_reply_markup"
+        if isinstance(call, ast.Call)
+        and _call_name(call) == "edit_message_reply_markup"
     ]
     assert not followups, (
         f"{name}: «text now, buttons later» is back — one render, one edit"

@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: b8e68c7e5 · symbols 185 · documented 111 · undocumented 74 -->
+<!-- generated: df4a95aa4 · symbols 185 · documented 111 · undocumented 74 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:175`
@@ -45,7 +45,7 @@
 `confirm_not_came() -> str` · `apps/lab/features/board/templates.py:40`
 
 ## create
-`create_board_router() -> Router` · `apps/lab/features/board/handlers.py:64`
+`create_board_router() -> Router` · `apps/lab/features/board/handlers.py:65`
 `create_lab_dialog_router() -> Router` · `apps/lab/features/dialog/handlers.py:85`
 `create_send(contact_id, lab_id, program, passport_file_id, passport_name, appointment_date) -> int` · `apps/lab/adapters/lab_link.py:32`
 `create_send(lab_id, program, passport_file_id, contact_id, appointment_date) -> int` — INSERT a send (status announced) + its `announced` event, atomically. · `apps/lab/repositories/lab_repo.py:81`

@@ -65,9 +65,7 @@ async def _seed_lab(pool: asyncpg.Pool) -> int:
     return lab_id
 
 
-async def _seed_active_send(
-    pool: asyncpg.Pool, *, contact_id: int, lab_id: int
-) -> int:
+async def _seed_active_send(pool: asyncpg.Pool, *, contact_id: int, lab_id: int) -> int:
     """A live lab send + its SENT_TO_LAB event — fix-3 §4.19: a delivery needs
     the girl's own topic, and her topic is born with the dispatch."""
     from apps.lab.models.enums import LabProgram

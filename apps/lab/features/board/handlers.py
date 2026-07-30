@@ -45,6 +45,7 @@ from libs.topics.topic_service import GENERAL_THREAD_ID
 
 logger = structlog.get_logger(__name__)
 
+
 # Row 30: supervised fire-and-forget for the General-thread file glance (the UI
 # never waits) — strong-ref set + a done-callback that pages an escaped fault.
 def _extract_file(message: Message) -> tuple[str, FileKind, str] | None:

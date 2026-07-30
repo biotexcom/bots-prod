@@ -17,7 +17,7 @@ from apps.lab.features.board.intake_render import card_caption, progress_bar
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import LabProgram
 from apps.lab.models.send import LabSend
-from apps.lab.models.snapshot import build_initial_snapshot
+from apps.lab.models.snapshot import LabSnapshot, build_initial_snapshot
 from libs.core.i18n import _lang_var
 
 _NAME = "Rahmonova Oygul Anvarovna"
@@ -26,7 +26,9 @@ _NAME = "Rahmonova Oygul Anvarovna"
 _TOTAL = len(build_initial_snapshot(LabProgram.SURROGATE, None).slots)
 
 
-def _snapshot(program: LabProgram, *, filled: int = 0, collected: bool = False):
+def _snapshot(
+    program: LabProgram, *, filled: int = 0, collected: bool = False
+) -> LabSnapshot:
     snap = build_initial_snapshot(program, _NAME)
     slots = [
         s.model_copy(update={"filled": i < filled}) for i, s in enumerate(snap.slots)
