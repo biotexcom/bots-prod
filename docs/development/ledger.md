@@ -1,88 +1,105 @@
-# Step ledger — conveyor-2-fix-3 EXECUTE (2026-07-30, sessions B+C, tasks T10–T21)
+# Step ledger — conveyor-2-fix-3 POST-WORK (2026-07-30)
 
-Deliverable: the twelve task commits `75683f503..` on `master`. This file REPLACES the fix-3
-Plan ledger (that copy lives in `git log`).
+Deliverables: the three Post-work commits on `master` — `c4ba14a58` (gate fixes),
+`1c3dc39c6` (six-reviewer triage), plus this close-out docs commit. This file
+REPLACES the fix-3 Execute ledger (that copy lives in `git log` at `cebeb28cf`).
 
 ## Step ledger
 
-- [x] Step 1: DONE — `superpowers:executing-plans` invoked; plan (all five amendment blocks),
-  design §4.9–§4.20 and the hand-off read in full; one todo per task T10–T21; resume point taken
-  from `git log` (session A's T1–T9 at `c112da801` plus the three owner-driven post-checkpoint
-  commits `f1c69d112`/`e25ac8913`/`46906b0d6`) — no finished task was re-run. look-back:
-  I re-checked that those three commits were NOT plan tasks before starting, so T10 really was
-  next; what I missed was that the hand-off's «session B = T10–T21» scope had to split again at
-  T19's owner gate — this ledger therefore covers two sessions.
-- [x] Step 2: DONE — every task ran RED first and each RED is named in its own commit: T10 (the
-  tool committed the switch after came), T11 (the header printed the press day), T12 (no bar,
-  date in the header), T13 (the lab-no-show accordion was empty), T14 (the switch reason was
-  read by nobody), T15 (mutation-proven — splitting `render_main_card` reds both cases), T16
-  (the press awaited the anchor inline), T17 (the bootstrap posted + pinned), T18 (an operator's
-  General text passed through; a girl-less deliver reached the lab), T19 (three brain drift-locks
-  red). `context7` was not needed — no unfamiliar library entered this phase. look-back: I
-  re-read each DoD against what shipped; the one task without a real red is T15, a guard by
-  design — I compensated with the mutation proof instead of claiming one.
-- [x] Step 3: DONE — every completion gate was a FRESH unpiped full `pytest tests/` (never a
-  subset as the done-claim); last run **8386 passed, 7 skipped, 1 xfailed**.
-  `superpowers:systematic-debugging` drove every surprise to root cause rather than a
-  guess-patch (the three mock-shape chases, the `if True:` dedent, the E2E snapshot validation
-  error). look-back: I re-checked that no commit's evidence line came from a filtered run —
-  the `-p no:randomly` runs were iteration loops only.
-- [x] Step 4: DONE — twelve single-purpose commits: `75683f503` T10 · `89794ef53` T11 ·
-  `1179cabdd` T12 · `d5995a8ec` T13 · `29e2daa07` T14 · `88eccda72` T15 · `398b56e7f` T16 ·
-  `3d0cab3d7` T17 · `ec386dc7c` T18 · `b8e68c7e5` T19 · `df4a95aa4` T20 · this one T21, plus
-  `ba5a05c22` (plan amendment) and `b02a42f9a` (the session-B hand-off). look-back: I re-read
-  the log for single-purpose-ness; the only multi-subject commit is T18, deliberately — its
-  three deletions all exist because ONE input existed.
-- [x] Step 5: DONE — five divergences STOPPED the code and amended the PLAN first: T11 B1/B2,
-  T12 C1–C4, T13 D1–D3, T19 E1/E2. No file outside the plan's set was touched except the ones
-  those amendments name, and the design was never silently overridden: where its verbatim
-  collided with a green guard (E1, Cyrillic in an English-only brain) the MEANING shipped and
-  the amendment records the alphabet change. look-back: I re-checked D3 hardest — it deletes a
-  manager-facing line, so I confirmed the design's data premise really is absent from the code
-  (a retake send carries the whole panel) before removing anything, and carried the question to
-  the owner as a 🟡 instead of inventing a field.
-- [~] Step 6: PARTIAL — the doc half done, the two audit skills NOT run. DONE: the
-  knowledge-sync gate with `spec-template.md` and `brain-template.md` READ IN FULL before
-  writing — T19 ran the brain-template self-review gate (interface tokens re-grepped, English
-  skeleton, harness scope untouched, correctness-critical halves in code), T20 ran the
-  spec-template 100%-match gate over `docs/system/libs/lab-link.md` ·
-  `apps/potential/producer-dialog.md` · `apps/lab/general-board.md` · `apps/lab/intake.md` ·
-  `apps/potential/lab-receive.md` + both `logging-events.md` registries, and the user-template
-  RULE (zero technical tokens in a manager skill) was applied to
-  `ai/surfaces/qa-assistant/lab/skills/lab-general-board/SKILL.md` — that template was NOT read
-  in full, only its cross-referenced rule. The retired-behaviour sweep ran with its phrase list
-  (`note_uz` · `outcome_mismatch_banner` · `board_files_pass` · `unfinished_confirms` ·
-  `intake_general_file` · `_run_general_relay` · «general: true» · «lab note» · the old board
-  caption words) across the diff, `docs/system/`, `ai/` and every touched module: 0 live hits,
-  4 legitimate `note_uz` residues + 3 `unfinished_confirms` residues (both listed under Gate
-  evidence). NOT DONE: `tighten-types` and `try-except` were not invoked — mypy strict over all
-  75 changed files is the only type evidence, and the except-narrowness of the new code rests on
-  review, not on that skill's pass. Post-work inherits both. look-back: I re-checked what «read
-  in full» I could honestly claim and downgraded user-template from a claim to a residue rather
-  than let the ledger overstate.
-- [x] Step 7: DONE — this ledger; the hand-off flipped to `NEXT: Post-work` carrying the T17
-  prod deploy note; the backlog row synced to the same NEXT. selfheal journal: 0 observations
-  across both sessions (honest zero — no estate defect tripped; the nine plan corrections went
-  into the PLAN, the cycle's own artifact, not the estate's). look-back: I re-read the
-  hand-off's integrity list before committing — every tick carries a real hash, the residual
-  section names the three pre-existing `libs/vision` mypy errors as NOT this phase's, and the
-  self-review reports findings without grading its own repair.
-
-## Gate evidence (T21)
-
-- `pytest tests/` → **8386 passed, 7 skipped, 1 xfailed** (full suite, unpiped).
-- `ruff check` + `ruff format --check` over the 75 changed `.py` files → clean.
-- `mypy` over the same set → 3 errors, ALL in
-  `libs/vision/{transcribe,gemini_reader,classifier}.py` and ALL reproducible at the session-A
-  checkpoint (`git checkout 8567e8d42 -- libs/vision/` reproduces them) — pre-existing
-  google-genai stub drift, untouched by this phase. Carried to the hand-off as a residual.
-- Mock parity: the phase introduced NO new `bot.<method>` — every Telegram method it uses
-  (sendPhoto/sendDocument/sendVideo/editMessageText/editMessageCaption/editMessageReplyMarkup/
-  createForumTopic/editForumTopic/pinChatMessage/unpinChatMessage/deleteMessage/getChat) is
-  already routed in `tests/mock_server`, so `/mock-sync` was not required.
-- Grep gates: `outcome_mismatch_banner` 0 · `board_files_pass` 0 · `intake_general_file` 0 ·
-  `_run_general_relay` 0 · `note_uz` 4 (the create + drop migrations, a count comment, an
-  unrelated `doctor_note_uz`) · `unfinished_confirms` 3 (both migrations + the count comment).
-- Cyrillic: the brain English-only guard is green; the two RU/UZ template families added this
-  phase (`BoardTemplates` state lines, `TopicGroupTemplates.write_in_girl_topic`) carry both
-  halves with UZ-branch tests.
+- [x] Step 0: DONE — full `uv run pytest tests/` → 8386 passed, 7 skipped, 1 xfailed
+  (matches the Execute gate). Anti-reward-hacking read over `b9adbad27..HEAD -- tests/`
+  (+3246/−1744): every deleted assertion maps to an owner-locked feature deletion
+  (T4 confirm machinery, T6 lab note, T12 retired layout, T17 instruction posts,
+  T18 General arm); no weakened assertion covers live code. look-back: I re-checked
+  the two foreign commits (`a2a0a8baf`/`f6da344f2`) are backlog-docs only before
+  treating the range as the phase's own; what I missed here was a THIRD importer of
+  the formatter I later moved (grep truncated by `head`) — caught at step 6 and fixed.
+- [x] Step 1: DONE — ruff clean (1 EOF reformat, `producer.py`); mypy exit 0 over all
+  115 changed files AFTER fixing the three long-standing `libs/vision` google-genai
+  errors for good (`contents: list[types.PartUnion]` — `transcribe`/`classifier`/
+  `gemini_reader`, vision tests 67 passed). look-back: the first two annotation
+  attempts bounced off list invariance; the fix that landed matches the stub's own
+  accepted alias, not a cast.
+- [x] Step 2: DONE — `/db-audit` TRIGGERED → clean (2 ADD-only `IF EXISTS` drop
+  migrations with §19 preconditions stated in-file; new queries index-served; no
+  service-layer SQL). `/mock-sync` NOT triggered (evidence: the three added `bot.*`
+  methods all routed in `tests/mock_server/server.py:166-174`). `/e2e` TRIGGERED →
+  wrote the owed lab→manager mirror scenario proof (`test_mirror_repaint_e2e.py`,
+  2 tests, RED-proven by reverting the harness wiring; harness `lab_sink` now
+  carries the real `MirrorService`); 70 scenario tests green. `/perf` TRIGGERED
+  advisory → no findings (ruff PERF clean over 60 prod files; the mirror path is
+  human-frequency with slots/frozensets). Doc templates TRIGGERED → `user-template.md`
+  READ IN FULL (Execute's owed debt) and its gate caught REAL drift: both lab manager
+  skills still described the retired card — `lab-general-board` (states, captions,
+  no-show-buttons claim, cancelled state missing, 2 ghost strings) and `lab-intake`
+  (retired progress-header table §6/§8 + description) — synced verbatim to
+  `templates.py`, UZ byte-checked incl. `25 iyul` from `format_day_month`.
+  look-back: the skill drift proves the retired-caption sweep phrase list missed
+  «natijani kutyapmiz» — recorded in the report, not silently absorbed.
+- [x] Step 3: DONE — dry gate GREEN: canary hit, jscpd 42 pairs / 0 new / 6
+  rule-of-three radar, all size ratchets OK, symbols `--check` OK. delta read:
+  0 new symbols, 0 card candidates; 1 unstamped module (`card_dates`) report-only.
+  Probe cross-check recorded: `kpi record hit` (runs 58 → hits 17, misses 1).
+  Hatches: no growth. Do-or-drop: the one `### dry` row is 2 days old — kept.
+  look-back: I re-ran the gate rather than reusing T21's output — the delta had to
+  be MINE, not the Execute session's.
+- [x] Step 4: DONE — 8 new property tests (merge invariants ×3 · progress-bar ×3 ·
+  MRZ candidate-line fuzz ×2), all green; manual mutation analysis planted 4 mutants
+  in the phase's key predicates (merge survival, bar floor, mirror dialog-guard,
+  came-gate) — 4 killed, 0 survived, all reverted (`git checkout` verified).
+  look-back: M3's kill evidence was cut off by `tail` on the first run — I re-ran it
+  in isolation rather than inferring the 4th failure.
+- [x] Step 5: DONE — complexity avg A (3 pre-existing E-rank enumerations pinned by
+  the C901 ratchet 34/34 — recorded, split rejected as enumeration-scattering);
+  dead code: `format_candidate_state_lines` (the hand-off's question) ANSWERED by
+  deletion → moved to `tests/.../state_line_helper.py`, prod dropped; vulture's
+  `icon_color` = Protocol-signature false positive; bandit clean; pip-audit no known
+  CVEs; gitleaks over all 32 phase commits — no leaks; tighten-types (owed): strict
+  mypy clean on new modules, only sanctioned `Any` (jsonb payloads); try-except
+  (owed): 13 added try blocks, all narrow except 3 justified supervisor/sweep
+  catches, each paging the topic. look-back: the deletion initially missed
+  `test_formatting_s18.py` (head-truncated grep) — repaired at step 6; the honest
+  lesson is grep-for-consumers without `| head`.
+- [x] Step 6: DONE — 6 reviewers dispatched on the explicit sha list (sonnet,
+  read-only in shared tree, mutators in worktrees with `PG_TEST_NS`), findings
+  triaged per receiving-code-review, fixes in `1c3dc39c6`: CRITICAL dialog-screen
+  guard armed (`session` REQUIRED + 4 call sites + pin test); press sync-loop
+  exception boundary; per-send anchor lock (RED-proven race test); doctor-sink
+  mirror parity; `TelegramServerError` completes every file_send degrade catch;
+  PDF render → `asyncio.to_thread` ×2; download stamina retry ×2; `_optional_list`;
+  stale `NOT_DISPATCHED_YET` reworded; `Screen` Literal + `MrzChecksPayload`
+  TypedDict; dead `card_line` deleted; 6 comment-rot sites cured; simplifier's 3
+  changes harvested by patch; test-analyzer's 7 gaps closed + false-green repaired.
+  Pushed back with reason: mirror `payload` param removal (uniform hook signature
+  wins), watchman loop merge + fire-and-forget abstraction (house idiom), the
+  send_service gather-helper (wrong-abstraction risk). Worktrees removed, zero
+  `agent-*` copies. look-back: I held every shared-tree edit until the last
+  read-only reviewer finished — the one rule from the retro I nearly broke when the
+  critical landed mid-wait.
+- [x] Step 7: DONE — fresh full `uv run pytest tests/` → **8405 passed, 7 skipped,
+  1 xfailed** (19 net new tests); ruff check + format clean; mypy exit 0 over every
+  changed file (measured with the exit code of mypy itself, not the pipe tail).
+  look-back: the first step-7 run caught two straggler reds (the reworded-refusal
+  test and the shard drift-lock) — both fixed before claiming green, never around.
+- [x] Step 8: DONE — `1c3dc39c6` (38 files, +605/−236) with the full triage story;
+  `c4ba14a58` committed at the step-6 pre-dispatch gate carries the step-1..5 fixes
+  (26 files, +491/−203). No `.env`/secrets; shards regenerated pre-add both times.
+  look-back: I re-read `git status` before each add — the only surprise was staged
+  shard regen from the dry gate, which belongs in the commit anyway.
+- [x] Step 9: DONE — citation-sweep: design+plan+hand-off → 0 live citations (hits
+  = the deleted trio itself, the deleted backlog row, foreign-worktree copies, a
+  gitignored snapshot); deleted `2026-07-30-conveyor-2-fix-3-design.md` +
+  `...-plan.md` + `handoff/conveyor-2-fix-3.md` + the backlog row (single-phase
+  design — this was its last phase); orphan sweep: every remaining handoff/plan is
+  backlog-referenced, zero orphans; worktree-branch sweep: merged
+  `worktree-backlog-obzvon-dedup-seed` removed + branch deleted, UNMERGED
+  `worktree-seed-add-existing-to-potential` (9 obzvon-add-dedup seed commits) kept
+  → owner-proposal line in the chat report; no next phase to seed (obzvon-add-dedup
+  starts un-seeded per process.md rule 1; Конвейер-5 is the owner's own polygon);
+  new `### dry` row records the download-retry rule-of-three + FileKind alias;
+  selfheal journal: repair 230 (gate-friction — `pytest` needs the `uv run` prefix
+  the canonical command omits); no feature retired → no spec deletion.
+  look-back: I re-checked the DEPLOY NOTES before deleting the hand-off — the
+  owner-corrected note says nothing needs a deploy-time action, so nothing is lost
+  with the file; the unmerged seed branch is the one thing that MUST outlive this
+  close, and it does, by name, in the owner report.
