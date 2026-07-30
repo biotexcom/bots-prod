@@ -78,7 +78,7 @@ All from the owner, in chat, 2026-07-30. Do NOT re-litigate; do NOT re-ask at De
     **Rule of thumb for the whole phase: a LIVE card is adopted, a TRASHED card is not — a new
     card is created beside it.**
 11. **The HISTORY BLOCK — what the manager sees when the number has a past.** Header
-    «♻️ Она уже была в базе», then one line per event, oldest first.
+    «♻️ История», then one entry per event, oldest first, ALL of it inside one accordion.
     **What goes IN — and nothing else:**
     - every ARCHIVE out of Потенциальные (`contact_archived`);
     - from обзвон, only the two dispositions where somebody actually spoke to her:
@@ -89,22 +89,31 @@ All from the owner, in chat, 2026-07-30. Do NOT re-litigate; do NOT re-ask at De
     «📴 Абонент выключен», «⏳ Абонент недоступен», «🔒 Номер заблокирован»,
     «🚫 Номер не существует», «❌ Неправильно набранный номер», «🔁 Не поговорили»,
     «🔇 Ничего не слышно». Owner verbatim: «занято это не архив, только случаи когда дозвонилась».
-    **Line shapes:**
-    - an обзвон line has no text: `19 июня 2026 — 👎 Не интересно`;
-    - an archive by CRITERION (👴 Возраст / ✂️ Кесарево / 👶 Без детей) is one line, no accordion:
+    **Shape — ONE accordion holds the WHOLE history** (owner 2026-07-30, superseding the earlier
+    per-line accordions): outside the block there is nothing but the header; every entry, reason
+    texts included, lives inside a single `<blockquote expandable>`. There is no nesting — an
+    archive reason is plain text on its own lines inside that one block.
+    - header, on its own line above the block: **«♻️ История»** — no count. The owner rejected
+      «Что было раньше» and rejected the number («без цифр»); Telegram's collapsed preview already
+      shows the first lines, so the volume is visible without one;
+    - **dates are bold**, they are the eye's anchor: `19 июня 2026 — 👎 Не интересно`;
+    - an archive by CRITERION (👴 Возраст / ✂️ Кесарево / 👶 Без детей) is one line:
       `20 июня 2026 — 🗑 Архив: возраст`;
-    - an archive with a TEXT reason (the ready reason picked out of history, or the manager's own)
-      is ALWAYS an accordion, even when the text is one short sentence — owner ruling, verbatim:
-      «давай архив всегда експандбл если текст, а не кесарево или возраст или детей нет»:
+    - an archive with a TEXT reason continues on the same entry, the text following the date line;
+    - a blank line separates entries so long reasons do not run together.
       ```
-      28 июля 2026 — 🗑 Архив
-      ▏У пациентки очень выраженный аденомиоз матки — по
-      ▏видеозаписи УЗИ (выполненного некачественно) брать
-      ▏её в программу нельзя.                    ⌄ ещё
+      ♻️ История
+      ▏19 июня 2026 — 👎 Не интересно
+      ▏
+      ▏28 июля 2026 — 🗑 Архив: у пациентки очень выраженный
+      ▏аденомиоз матки — по видеозаписи УЗИ (выполненного
+      ▏некачественно) брать её в программу нельзя.   ⌄ ещё
       ```
-    Reuse `apps/potential/features/potential_pipeline/render/full_text_block.py::format_full_text_block`
-    — it picks `full_ru` / `full_uz` by the reader's language, escapes, and renders the `**bold**`
-    the brain writes. `parse_mode="HTML"` is mandatory on that render (`templates.md` §13).
+    `apps/potential/features/potential_pipeline/render/full_text_block.py::format_full_text_block`
+    is the closest existing helper — it picks `full_ru` / `full_uz` by the reader's language,
+    escapes, and renders the `**bold**` the brain writes — but it wraps ONE text per block, so the
+    whole-history variant either extends it or borrows its body-conversion. `parse_mode="HTML"` is
+    mandatory on that render (`templates.md` §13).
     Production evidence the texts are human sentences and not codes — all 9 archive events carry a
     written `full_ru` + `full_uz` (e.g. «Пока не хочет участвовать в программе — муж не дал
     разрешения.»), and `criteria_matched` is empty in every one of them, i.e. the three criterion
@@ -118,8 +127,8 @@ All from the owner, in chat, 2026-07-30. Do NOT re-litigate; do NOT re-ask at De
     project rule (`.claude/rules/templates.md` §11) already demands `_t(ru, uz)` plus a test that
     asserts the UZ branch; this item exists because the screen is assembled from four different
     sources and each one has to be checked:
-    - **fixed labels** — new pairs to author: «♻️ Она уже была в базе» / «♻️ U allaqachon bazada
-      bo'lgan» · «🗑 Архив» / «🗑 Arxiv» · «🗑 Архив: возраст» / «🗑 Arxiv: yosh» ·
+    - **fixed labels** — new pairs to author: «♻️ История» / «♻️ Tarix» ·
+      «🗑 Архив» / «🗑 Arxiv» · «🗑 Архив: возраст» / «🗑 Arxiv: yosh» ·
       «🗑 Архив: кесаревы» / «🗑 Arxiv: kesarcha» · «🗑 Архив: нет детей» / «🗑 Arxiv: bolalar
       yo'q». Drafts only — Design finalises the Uzbek with the same care as any manager-facing
       text.
@@ -193,28 +202,39 @@ Every mockup below is drawn from REAL production rows, so the shapes are not hyp
 [◀ Отмена]
 ```
 
-**She has a past** (contact 24067's real archive text, 2026-07-28, collapsed to three lines):
+**She has a past — COLLAPSED**, which is how the manager first sees it (contact 24067's real
+archive text, 2026-07-28). Only the header sits outside the block; Telegram shows the first lines
+and offers «ещё»:
 ```
-♻️ Она уже была в базе
-
-19 июня 2026 — 👎 Не интересно
-28 июля 2026 — 🗑 Архив
-▏У пациентки очень выраженный аденомиоз матки — по
-▏видеозаписи УЗИ (выполненного некачественно) брать
-▏её в программу нельзя.                    ⌄ ещё
+♻️ История
+▏19 июня 2026 — 👎 Не интересно
+▏
+▏28 июля 2026 — 🗑 Архив: у пациентки очень выраженный
+▏аденомиоз матки — по видеозаписи УЗИ (выполненного
+▏некачественно) брать её в программу нельзя.   ⌄ ещё
 
 [◀ Отмена]  [➕ Создать анкету]
 ```
-Expanded, the accordion shows the whole reason with its bold terms («**аденомиоз матки**»,
-«**гипотиреоз**», «**трансаминазы**», «**коагулограмме**») — `md_to_telegram_html` renders them.
 
-**A short archive reason is STILL an accordion** (contact 3966, 2026-07-17):
+**The same block EXPANDED** — dates bold, entries separated by a blank line, bold terms rendered
+by `md_to_telegram_html` («**аденомиоз матки**», «**гипотиреоз**», «**трансаминазы**»,
+«**коагулограмме**»):
 ```
-17 июля 2026 — 🗑 Архив
-▏Пока не хочет участвовать в программе.
+♻️ История
+▏19 июня 2026 — 👎 Не интересно
+▏
+▏28 июля 2026 — 🗑 Архив: у пациентки очень выраженный
+▏аденомиоз матки — по видеозаписи УЗИ (выполненного
+▏некачественно) брать её в программу нельзя.
+▏
+▏Также отягощают анамнез гипотиреоз, повышенные
+▏трансаминазы и изменения в коагулограмме.
 ```
 
-**An archive by criterion has no accordion:**
+**A short archive reason needs no special case** — it is simply a short entry inside the same
+block (contact 3966, 2026-07-17): `17 июля 2026 — 🗑 Архив: Пока не хочет участвовать в программе.`
+
+**An archive by criterion is a one-line entry:**
 ```
 20 июня 2026 — 🗑 Архив: возраст
 20 июня 2026 — 🗑 Архив: кесаревы
