@@ -97,8 +97,8 @@ After Post-work is green on `master`:
    | module `libs.core.phone` | module `libs.common.phone` |
    | module `libs.core.config` | module `libs.config` |
    | module `libs.telegram.schedule_delete` | module `libs.common.schedule_delete` |
-   | `webapp/**` | identical — no rewrite (the trees are byte-equal) |
-   | `db/**` | identical — no rewrite |
+   | `webapp/**` | identical — no rewrite (the trees are byte-equal, re-verified 2026-07-30) |
+   | `db/**` | same PATH on both branches — no rewrite (the migration SETS differ, the paths do not) |
 
    A plain `sed` over the patch text covers both the `diff --git` paths and the `import` lines.
    Check the patch for any OTHER `apps.`/`libs.` module that the change introduced — the map above
@@ -136,8 +136,9 @@ The old suite is alive and must stay green. One-time setup of the throwaway work
   "fix" them.
 
 ### The migration file
-- Name it so it collides with NOTHING: `master` already occupies `017`–`023` in the `call_bot`
-  namespace, production has applied up to `016`. Use **`024_phone_limit_10.sql`**.
+- Name it so it collides with NOTHING: `master` already occupies `017` and `019`–`023` in the
+  `call_bot` namespace (`018` is a historical gap — do NOT fill it, a future master migration may),
+  production has applied up to `016`. Use **`024_phone_limit_10.sql`**.
 - The file must exist on BOTH branches at the same path (`db/migrations/call_bot/`) with
   **byte-identical content**. `applied_migrations` is keyed by (namespace, filename): a same-named
   file with different content would never re-run on production and the schemas would silently
@@ -163,6 +164,14 @@ Design only. Produce `docs/development/plans/2026-07-30-obzvon-add-dedup-design.
   batch is exhausted or the previous holder has her card open;
 - phone merge semantics and the ⭐ invariant (LOCKED §6), including the **open question**: what to
   do when a merge would exceed ten numbers — refuse the save, or keep the first ten;
+- **the edit path `PUT /form/{contact_id}`** — it writes phones with no duplicate check at all, so
+  the guard test cannot go green without it; decide its rule (refuse a number that lives on another
+  live card, with the same «two different cards» message as LOCKED §8) and keep its REPLACE
+  semantics, which are correct there;
+- **the trashed-number rule** — restore, create fresh, or refuse; today the manual-add flow has no
+  answer and the intake path has a dedicated trash lookup to model on;
+- which reader serves the digit-keyed lookup — reuse `libs/ad_intake/repo.py` or promote a shared
+  one; `get_existing_phones` is currently dead and is the natural home;
 - the 5 → 10 change and its migration;
 - Georgia: the five places plus the authored `ge.svg`;
 - the test plan, INCLUDING which of those tests exist in `main`'s old layout;
@@ -179,16 +188,65 @@ Design only. Produce `docs/development/plans/2026-07-30-obzvon-add-dedup-design.
    that is being replaced.
 4. `apps/call_bot/api/routes/webapp/contact.py:33-85` + `apps/call_bot/services/contact_form_service.py:150-218`
    — the save path that has no phone check at all and always INSERTs.
-5. `apps/call_bot/services/disposition_service.py:101-137` — `_apply_pipeline_disposition`: the
+5. `apps/call_bot/api/routes/webapp/form.py:56-105` + `apps/call_bot/services/contact_form_service.py:117-161`
+   — the EDIT path, the second unchecked phone writer.
+6. `libs/ad_intake/repo.py:45-81` — `find_live_contact_by_phone_on_conn` and
+   `find_trashed_contact_by_phone_on_conn`: the lookup shape the обзвон flow should have had, plus
+   the only existing answer to «what if the number is in the trash».
+7. `apps/call_bot/services/disposition_service.py:101-137` — `_apply_pipeline_disposition`: the
    existing status + pipeline-event + marker transaction. The adopt path is modelled on it.
-6. `db/migrations/call_bot/016_assign_batch_excludes_fresh_ads.sql` — the return-to-queue predicate
+8. `db/migrations/call_bot/016_assign_batch_excludes_fresh_ads.sql` — the return-to-queue predicate
    and the field reset on re-assignment.
-7. `db/migrations/call_bot/014_contact_phones_unique.sql` — the digit-keyed uniqueness that already
+9. `db/migrations/call_bot/014_contact_phones_unique.sql` — the digit-keyed uniqueness that already
    exists per contact, and the digit key itself (`regexp_replace(phone,'\D','','g')`).
-8. `.claude/rules/dev-setup.md` → «Parallel sessions» — every stage of this phase runs in its own
+10. `.claude/rules/dev-setup.md` → «Parallel sessions» — every stage of this phase runs in its own
    worktree while `conveyor-2-fix-3` owns the main checkout.
 
 ## GOTCHAS
+- **There are THREE writers of `contact_phones`, not one.** Found on a second sweep 2026-07-30,
+  after the first pass had named only the create endpoint:
+  1. `contact_form_service.create_contact` (`POST /api/webapp/contact`) — line 201, no phone check;
+  2. **`contact_form_service.update_form` (`PUT /api/webapp/form/{contact_id}`) — line 158, ALSO
+     no phone-ownership check.** It validates format and that the caller owns the card
+     (`contact.assigned_to != telegram_id` → `AccessDeniedError`, line 134) and nothing else. A
+     manager editing his own girl can type a number that belongs to ANOTHER live card, and the
+     result is two live cards sharing one number — the same defect as a twin, without creating a
+     card. The guard test («no phone on more than one live contact») goes red on it, so this path
+     MUST be in scope or the phase cannot go green.
+  3. `libs/ad_intake/repo.py:161` — the ad / WhatsApp intake.
+- **Merge semantics differ per path, do not unify them blindly.** ADOPT (an existing card taken
+  through the add flow) merges phones — LOCKED §6, nothing may be lost. EDIT (`update_form`)
+  legitimately REPLACES: the form is prefilled with the current numbers and the manager may be
+  deleting a wrong one on purpose. Applying merge semantics to the edit path would make deletion
+  impossible.
+- **`has_uz_phone` must be recomputed from the MERGED set.** `normalize_phones` returns it from the
+  phones it was handed (`contact_form_service.py:138,183`), which is correct where the list is
+  replaced wholesale. On the adopt path the entered numbers are only part of the final set — a
+  girl who keeps an Uzbek number in the base but is adopted with a Georgian one must not lose
+  `has_uz_phone=true`, or she silently drops out of обзвон eligibility.
+- **The correct lookup ALREADY EXISTS — reuse it, do not invent one.**
+  `libs/ad_intake/repo.py::find_live_contact_by_phone_on_conn` finds a live card by phone with NO
+  join to `managers`, which is exactly the shape the обзвон check is missing; its sibling
+  `find_trashed_contact_by_phone_on_conn` answers the same question for the trash. The обзвон
+  manual-add path re-implemented a narrower reader and got it wrong. Check the `dry` catalog before
+  writing a third one.
+- **The number may belong to a TRASHED card, and today nothing says what to do.** The intake path
+  has a dedicated trash lookup; the manual-add flow has no rule at all. Design must decide:
+  restore the trashed card, create a fresh one, or refuse and page the owner. Whatever it decides,
+  the digit-keyed lookup must be explicit about searching LIVE cards only — `contact_phones_trash`
+  is a separate table and a trashed twin is not a duplicate.
+- **`get_existing_phones` (`contact_phone_repo.py:148`) is DEAD** — declared in the protocol,
+  implemented, exercised only by `tests/apps/call_bot/repositories/test_contact_phone_repo.py`, and
+  called from no production code. Either it becomes the digit-keyed batch lookup this phase needs,
+  or it should go. Do not add a fourth phone reader beside it.
+- **Rendering for ANOTHER manager needs HIS language explicitly.** `_lang_var` is a ContextVar and a
+  background render inherits the CURRENT request's language — so re-rendering the previous holder's
+  list from inside the adopting manager's request would show him the adopter's language. The
+  established pattern is `apps/call_bot/services/webhook_card_renderer.py:115`, which sets
+  `_lang_var` from the stored per-contact state before rendering. Do the same.
+- **Clear the previous holder's `current_contact_id`** when the card he has open is taken away,
+  otherwise his session keeps pointing at a card that is no longer his and the behaviour-capture
+  middleware keeps stamping her id onto his events.
 - **The duplicate hole has TWO mouths, not one.** `find_owner_by_phone` INNER-JOINs `managers` on
   `contacts.assigned_to`, so every OWNERLESS card is invisible to it and the screen answers
   «Номер свободен». Ownerless is the queue's normal state: **2850 of 7339 production cards** at
@@ -249,16 +307,35 @@ Design only. Produce `docs/development/plans/2026-07-30-obzvon-add-dedup-design.
   change, so the two are independently revertible).
 - **Open question left for Design:** what happens when merging phones would exceed ten — refuse the
   save, or accept the first ten. The owner was asked and said it can be settled at Design.
+- **Open question left for Design: the trashed number.** The manual-add flow has no rule for a
+  number that belongs to a trashed card — restore it, create a fresh card, or refuse and page the
+  owner. Not raised with him yet; ask at Design.
+- **The edit path (`PUT /form/{contact_id}`) was missed on the first pass** and is now in SCOPE, but
+  its rule is only sketched (refuse a number living on another live card, reusing the LOCKED §8
+  message). Design owns the final wording and the exact check.
 - The **Georgian flag SVG has not been authored** — it must be drawn in the same circle-masked
   512×512 style as the existing seven.
 - The port rehearsal used a synthetic six-line patch, not the real change. It proves the mechanism
   and the path map; it does not prove that the real, larger patch applies. Step 4 of the recipe
   (`git apply --check`) is what proves that, and it must be run before anything is committed.
-- **selfheal journal: 0 observations journaled this session.** The breaker is `doors=closed`, and
-  the one estate defect found (the `process.md` deploy clause, see `## PORT TO main`) was reported
-  to the owner in chat and queued for Saturday instead.
+- **selfheal journal: 0 observations journaled this session.** The breaker is `doors=closed`, so
+  the two estate findings were written HERE and reported to the owner in chat instead: the
+  `process.md` deploy clause (see `## PORT TO main`), queued for Saturday, and the DEAD
+  `get_existing_phones` reader (ruler §4), which this phase is the natural occasion to either
+  revive as the digit-keyed lookup or delete.
 
 ## Self-review (mandatory)
+- **Missed until the owner asked for a re-check (the biggest one).** The first version of this
+  hand-off named ONE unchecked phone writer, the create endpoint. A sweep for every caller of
+  `replace_phones` / `replace_contact_phones` found three, and the second — `update_form` behind
+  `PUT /form/{contact_id}` — is just as unguarded and would have kept the acceptance test red
+  after a "finished" Execute. The habit that failed: reasoning about the flow the owner described
+  instead of enumerating every writer of the table being protected. For any guard-shaped task,
+  list the writers FIRST — one grep — then design.
+- **Also surfaced only on the re-check:** the trashed-number case (no rule anywhere in the add
+  flow), the existing correct lookup in `libs/ad_intake/repo.py` that should be reused instead of a
+  fourth reader, `get_existing_phones` being dead code, `has_uz_phone` needing recomputation from
+  the merged set, and the ContextVar language leak when re-rendering for another manager.
 - **Missed at first pass:** I described the pre-form ownership check as a working wall and proposed
   moving the guard into the save endpoint as the only fix. The backlog row — seeded earlier the
   same day — already showed the wall has a hole for ownerless cards (the INNER JOIN), which is the
