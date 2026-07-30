@@ -132,7 +132,7 @@
 | `inbox_answered_bookkeeping_failed` | ERROR | `mcp_producer_tools.py::_close_answered_inbox_item` — the answer delivered, the seen/answered bookkeeping broke | `contact_id`, `manager_id` |
 | `producer_tool_record_identity_answer_started` / `_completed` | INFO | same | `manager_id`, `contact_id`, `other_contact_id`, `answer` (`refuted`\|`pending`) — NOT confirm-gated (fix-3 §4.3) |
 | `producer_tool_send_event_write_failed` (reused by reschedule) | ERROR | same | the NEW send is committed but the superseding SENT_TO_LAB write failed — success returned, reconcile by hand |
-| `brain_dialog_outcome_mismatch` | ERROR | `potential...track_b.producer_dialog` | `flow_run_id`, `facts`, `payload` — the ✅ outcome contradicts the confirm's `[[FACTS:]]` |
+| `brain_dialog_outcome_mismatch` | ERROR | `potential...track_b.producer_dialog` | RETIRED with the ✅ model turn (fix-3 §4.6) — the FACTS cross-check that raised it is gone; kept here so an old log line is still readable |
 | `identity_search_completed` | INFO | `potential.services.identity_search` | + `suppressed_refuted` (1d: refuted-pair suppression count) |
 | `unseen_badge_failed` | WARNING | `call_bot.services.main_message_service` | `telegram_id` — the 💎 badge query blipped; anchor rendered without it |
 
@@ -241,3 +241,24 @@ entry (T12). Doctor-side donor-tool events live in
   (INFO) + `unfinished_confirm_stale` (ERROR) + `unfinished_confirm_sweep_failed`
   (ERROR) — the boot sweep, `apps/potential/services/stale_confirms.py`. A stale
   row means a process died mid-confirm and the card is lying; it pages.
+
+## fix-3 (conveyor-2-fix-3) — new events
+
+| Event | Level | Logger | Keys |
+|---|---|---|---|
+| `producer_tool_staged` | INFO | `potential.mcp_producer_tools` | `tool`, `contact_id`, `manager_id` — a write tool validated everything and PARKED on the compose turn (§4.6) |
+| `producer_press_completed` | INFO | `potential...track_b.producer_dialog` | `tools`, `flow_run_id`, `contact_id` — the ✅ press executed its staged list in code |
+| `producer_press_nothing_staged` | ERROR | same | a confirm was shown with NOTHING staged — a BRAIN defect; the manager is told nothing (owner) |
+| `producer_press_refused` | ERROR | same | `tool`, the verbatim refusal — a seatbelt fired at press time because state moved |
+| `producer_press_delivery_crashed` | ERROR | same | `tool` — the background delivery task died; the committed decision stands |
+| `mirror_push_started` / `mirror_push_completed` | INFO | `potential.services.mirror` | `contact_id`, `event_type`, `screen` |
+| `mirror_push_skipped` | DEBUG | same | `contact_id`, `reason` (`own_press` · `no_anchor` · `card_not_open` · `screen:<name>` · `no_list`) |
+| `mirror_push_failed` | ERROR | same | `contact_id`, `event_type` — a repaint died; the write it followed is committed and safe |
+| `mirror_lab_started` / `mirror_lab_completed` | INFO | same | `contact_id`, `send_id` — the identity repaint (item o) |
+| `mirror_lab_rebuild_started` / `mirror_lab_rebuild_completed` | INFO | same | `contact_id`, `send_id`, `program` — the announced-send program rebuild (item n) |
+| `mirror_lab_skipped` | DEBUG | same | `contact_id`, `reason` (`no_active_send` · `no_announced_send`) |
+| `mirror_lab_program_unknown` | WARNING | same | `contact_id`, `program` — `contacts.program_type` holds something the port cannot express |
+| `read_file_mrz_reread` | INFO | `libs.llm.mcp.tools.read_file` | the failing check members — ONE extra vision read (§4.1) |
+| `file_send_dispatched` | DEBUG | `libs.telegram.file_send` | `kind`, `chat_id` |
+| `file_send_photo_look_degraded` | WARNING | same | `reason` — the card falls back to a document post |
+| `submenu_doctor_2nd_blocked` | INFO | `potential...track_b.submenu_handler` | `telegram_id`, `contact_id`, `blocked_by` (§4.3) |

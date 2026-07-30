@@ -12,9 +12,14 @@ class LabNotLoadedError(LookupError): ...  # lab id not in the boot registry
 class LabDispatcher(Protocol):
     async def create_send(*, contact_id, lab_id, program: LabLinkProgram,
                           passport_file_id, passport_name,
-                          appointment_date, note_uz="") -> int: ...
+                          appointment_date) -> int: ...
     async def cancel_send(send_id, *, reason) -> None: ...   # 1d Task 10
-    async def deliver(*, lab_id, send_id, text_uz, files) -> int: ...
+    async def repaint_identity(send_id) -> None: ...         # fix-3 §4.8 (item o)
+    async def rebuild_send_program(send_id, program: LabLinkProgram) -> None: ...
+                                                             # fix-3 §4.14 (item n)
+    async def deliver(*, lab_id=None, send_id: int, text_uz, files,
+                      reply_to_message_id=None, sender_id=None,
+                      origin=None) -> int: ...
 
 class CandidateLabSink(Protocol):                            # 1d Task 6 — the REVERSE seam
     async def lab_came(*, contact_id, send_id, came_on) -> None: ...
@@ -36,8 +41,20 @@ topic. `reason="rescheduled"` DELETES the old board card outright (F2-35 — a
 replacement card follows right after, so history lives in the topic + DB, never
 a tombstone); any other reason keeps a tombstone edit — UZ caption
 `cancelled_by_manager` «❌ Bekor qilindi».
-`deliver` posts a manager message into the girl's topic (or the lab's general
-topic when `send_id is None` — `BoardService.deliver_message`).
+`deliver` posts a manager message into the GIRL'S topic
+(`BoardService.deliver_message`). fix-3 §4.19 (item t): `send_id` is REQUIRED —
+General carries board cards only, so there is no girl-less destination and the
+type says so; a caller with no send refuses BEFORE the port
+(`mcp_producer_tools._deliver_into_lab_topic` → `NOT_DISPATCHED_YET`;
+`apps/doctor/services/relay_executor._deliver_lab` → kept pending +
+`relay_lab_no_send`).
+
+`repaint_identity(send_id)` re-renders the board card + topic title after a
+transfer or a corrected passport name (fix-3 §4.8). `rebuild_send_program(
+send_id, program)` re-cuts an ANNOUNCED send for a new program — row, snapshot
+(`merge_snapshot_for_program`), board card, topic icon + title; the lab side
+refuses it for any non-announced send (fix-3 §4.14). Both are driven by
+`apps/potential/services/mirror.py`.
 
 ## Adapters — BOTH directions
 `CandidateLabSink` is the lab→potential half: implemented by
@@ -54,8 +71,9 @@ lab dialog feature (messages). Idempotency: SELECT-then-skip on
 Migration `lab/003_send_contact.sql` added the columns the port carries:
 `lab_sends.contact_id` (FK + index; `ON DELETE SET NULL` since
 `lab/004_send_contact_fk.sql` so `move_to_trash` never trips the FK),
-`appointment_date`, `note_uz` (the note rides the board caption as a `📝`
-line).
+`appointment_date`. The `note_uz` column that shipped with them was DROPPED
+end-to-end in fix-3 §4.2 (`db/migrations/lab/011_drop_note_uz.sql`) — the note
+existed nowhere but the board caption and the owner retired it whole.
 
 ## Consumer (potential side)
 `send_to_lab` (`apps/potential/mcp_producer_tools.py`) resolves `LabDispatcher`

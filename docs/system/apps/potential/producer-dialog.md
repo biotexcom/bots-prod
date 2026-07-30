@@ -75,64 +75,45 @@ deterministic frame described here.
    banner is sent and its ids recorded WHILE still content-blocked, THEN input
    reopens (no id-append race); a send failure is caught by the last-resort
    guard which reopens input — the manager is never stranded busy.
-4. **✅** (`on_confirm`): C7 snapshot via
-   `services/producer_outcome.py::ProducerOutcomeService.take_snapshot` (max
-   `candidate_events` id · `program_type` · max passport id — one service so
-   the handler stays ≤ 5 DI deps, handlers.md §2) → `confirm_turn` sets
-   `committing`, sends one `CONFIRMED` turn, then `outcome(contact_id, snap)`
-   re-reads the arms. **The arms** (`ProducerOutcomeService.outcome`): a new
-   `sent_to_lab` / link / reasoned-close event, a delivered girl-bound lab
-   question — `lab_message` with `direction=="manager"`, written ONLY by
-   `_run_deliver_to_topic` (fix-4 §4.1 DB arm; a `direction=="lab"` receive-loop
-   row is deliberately NOT an arm) — a changed program, a new passport row.
-   For the EVENT-LESS general deliver (C26 — a girl-less message has no DB home)
-   `outcome_ok` also honours `ToolContext.signals.deliver_committed`, a code-set
-   flag the deliver tool sets strictly AFTER `LabDispatcher.deliver` returns and
-   BEFORE the event append (so an append crash never turns a real delivery into a
-   failure banner); the rescue logs `brain_dialog_outcome_from_deliver_signal`.
-   Outcome present → `on_success`: fresh card +
-   `collapse_dialog` (edit last bot msg into the main card; dead edit → repost
-   via `repost_main_card_fresh`; delete the rest; `session.save_main_msg_id`)
-   + `state.clear()` (no post-outcome toast — see the ✅-toast rule below).
-   Outcome absent →
-   `brain_dialog_outcome_missing` (ERROR → topic) + banner + back to
-   `in_dialog`. On a transport error the snapshot is STILL checked first — a
-   tool may have committed before the stream died (no false banner). A broken
-   `on_success` AFTER a verified outcome (fetch/collapse/Redis failure) does
-   NOT show the failure banner (it would invite a duplicating re-✅): the
-   engine logs `brain_dialog_success_render_failed` (ERROR), sends
-   «✅ Сохранено, но экран не обновился — откройте карточку заново» and ends
-   the dialog (`state.clear()`).
-5. **◀** deletes `dialog_msg_ids` EXCLUDING the entry anchor, re-renders the
-   track-B submenu onto it, `state.set_state(None)`, `leave_claude_surface`.
+4. **✅** (`on_confirm`, rewritten in fix-3 §4.6): the press is CODE — no model
+   turn anywhere in it. Order: read FSM `staged_actions` → the weekday seatbelt
+   against the STAGED date (the one remaining model path, unchanged) →
+   `flash_press_toast` + keyboard strip → SYNC execution of the staged
+   state-writing tools in the code-pinned `PRESS_PRECEDENCE` order
+   (`link_by_passport` 0 · `set_switch_program` 1 · `send_to_lab` /
+   `reschedule_send` / `close_send` 2) through `PRODUCER_TOOL_RUNNERS`, each with
+   `confirmed=True` so its whole seatbelt ladder re-runs against CURRENT state →
+   `_collapse_to_card` (one edit: text + accordions + keyboard) → `state.clear()`
+   → the delivery-class tools (`DELIVERY_TOOLS`: `ask_lab`, `deliver_to_topic`,
+   `ask_doctor`, `deliver_to_doctor`) in ONE supervised background task, drained
+   in tests by `drain_pending_press_deliveries()`.
+   Nothing is said to the manager on either failure arm (owner 2026-07-30):
+   an empty `staged_actions` logs `producer_press_nothing_staged` (ERROR → error
+   topic; it is a BRAIN defect — the confirm was shown without the tool call its
+   own rules require), and a press-time refusal logs `producer_press_refused`
+   with the tool and its verbatim answer. Her signal is the fresh card.
+   The mirror skips its own push for the presser (`mirror_skip(tid)`), so the
+   card is not repainted underneath her finger.
+   RETIRED with this change: `ProducerOutcomeService` / `OutcomeSnapshot`,
+   `_facts_match` + the FACTS cross-check, `_run_confirm_behind_the_card` /
+   `fire_and_forget_confirm` / `drain_pending_confirms`, the
+   `unfinished_confirms` table (`db/migrations/potential/005_drop_unfinished_
+   confirms.sql`) and its boot sweep, and
+   `ProducerDialogTemplates.outcome_mismatch_banner`. `ToolContext.signals.
+   deliver_committed` survives as a code-set fact, but nothing reads it as an
+   outcome arm any more.
 
-**The DM write standard (fix-5 F2-37, T6 + T6b).** ✏️ is DELETED from every
-brain-dialog surface — it did nothing a manager could not already do. The rule
-the owner fixed, identically on BOTH text-input surfaces («в чем проблема везде
-одинаково?»): the previous message's buttons are removed, and the manager may
-simply WRITE at any moment. Typing is never blocked by a live confirm; a typed
-correction retires the previous confirm's buttons and starts the next turn.
-
-**Cancel while the brain thinks (fix-5 F2-39, T5; F2-44 RETIRED by fix-2).**
-The ◀ that F2-44 put ON the thinking bubble is GONE (ledger 2, owner «на
-бегающем тексте с тремя точками кнопка отмены не нужна там») — the progress
-bubble carries no keyboard at all, so during the busy window the manager has no
-way out until the turn ends. The window is bounded by `run_once` and every exit
-path in `_turn_task` / `_turn_task_body` restores `in_dialog`, so it is not a
-lock-in. The F2-39 half SURVIVES: a ◀ pressed on a screen that still HAS one
-(the confirm / question keyboards) ends the dialog rather than queuing behind
-the turn, and the in-flight turn's result is discarded instead of landing on a
 screen the manager has left.
 
 ## Structural markers (1d Task 3)
 Besides `[[CONFIRM]]`/`[[TOAST:]]` the engine parses two more whole-line
 markers (constants `FACTS_PREFIX`/`PHOTO_PREFIX` in `brain_dialog.py`,
 drift-pinned to `ai/common/rules/dialog-output.md`):
-- `[[FACTS: {json}]]` — stashed as FSM `confirm_facts`; after a ✅ dispatch/
-  reschedule the adapter cross-checks `appointment_date`/`lab_id`/`program`
-  against the committed `SENT_TO_LAB` payload (`_facts_match`) — a mismatch
-  logs `brain_dialog_outcome_mismatch` (ERROR), banners
-  (`ProducerDialogTemplates.outcome_mismatch_banner`) and skips the collapse.
+- `[[FACTS: {json}]]` — stashed as FSM `confirm_facts`. On THIS surface the
+  cross-check is gone with the model turn (fix-3 §4.6): what the tool STAGED is
+  what ✅ commits, so the marker carries only the keys the surface's own rules
+  still name (the Reason Quality `important` flag). The group surfaces keep
+  their own contract.
 - `[[PHOTO: <file_id>]]` — the reply rides as a photo with an HTML caption
   (≤ 1024; overflow → bare photo + text follow-up). WHITELISTED: only ids the
   turn's `search_identity` put into `ToolSignals.photo_file_ids` (persisted to
@@ -177,7 +158,7 @@ passport row carries a DOB, so `contact_passports.dob` (the age gate) and
   `mcp_tool_crashed` with its traceback (never misdiagnosed). Then
   `LabDispatcher.create_send` (the `libs/lab_link` port) + the `SENT_TO_LAB`
   event (payload: send_id, lab_id, program, appointment_date, is_retake,
-  passport_id, full_ru, full_uz, note_uz); an event-write failure AFTER the
+  passport_id, full_ru, full_uz); an event-write failure AFTER the
   committed send returns success + pages the topic
   (`producer_tool_send_event_write_failed`) — never a retry duplicate; finally
   the dispatched program is persisted via `ProgramTypeSetter` when it differs
@@ -231,9 +212,11 @@ passport row carries a DOB, so `contact_passports.dob` (the age gate) and
   `close_send` cancels with `reason="closed_by_manager"` and writes the
   after-red `ACTION_CANCELLED(no_show, supersedes_send_id)`;
   `deliver_to_topic` translates nothing itself — it posts the brain's UZ text
-  via `LabDispatcher.deliver` and writes `lab_message(direction="manager")`
-  (general-topic form = `general: true` + `lab_id`: deliver-only, NO event —
-  see `lab-receive.md`).
+  via `LabDispatcher.deliver` and writes `lab_message(direction="manager")`.
+  fix-3 §4.19 (item t): there is ONE destination — the girl's own topic — and
+  it exists only from her dispatch, so a girl with no live send is refused with
+  `NOT_DISPATCHED_YET`; the `general` / `lab_id` arguments are gone from the
+  schema.
 - The age wall (1d Task 16 / fix-3 §4.5): `send_to_lab`/`reschedule_send`/
   `set_switch_program` refuse ANY program when she is over
   `SURROGATE_AGE_MAX_INCLUSIVE = 40` (passport DOB first, anketa age
@@ -244,9 +227,9 @@ passport row carries a DOB, so `contact_passports.dob` (the age gate) and
   `CardMode.AGE_STOP` (two-tier, card-only — see `card-modes.md`).
 - `ToolSignals` carries ONLY code-set facts: the `photo_file_ids` whitelist
   (design F7) and `deliver_committed` (fix-4 §4.1 — set by `deliver_to_topic`
-  after a successful dispatch, read by `outcome_ok` for the event-less general
-  deliver). A committed DB trace OR this code-set signal is the truth for
-  commits — never the brain's reply text.
+  after a successful dispatch; its outcome-arm reader died with the model turn
+  in fix-3 §4.6). A committed DB trace is the truth for commits — never the
+  brain's reply text.
 
 ## `deliver_to_doctor` (f7 §4.11)
 
@@ -328,42 +311,25 @@ All confirm-gated and girl-from-context:
   the enum and in `question_state.py`'s READ branch so pre-change rows keep
   folding (`database.md` §19); nothing writes it.
 - `ask_lab` (`::_run_ask_lab`, fix-5 T12) — the LAB's mirror: a question that
-  needs an ANSWER, tracked on the card until the lab replies. `general=true` +
-  a `lab_id` sends it to the lab's General topic, where it writes no event and
-  touches no card. It shares its delivery body with `deliver_to_topic`
-  (`_deliver_into_lab_topic`).
+  needs an ANSWER, tracked on the card until the lab replies. It shares its
+  delivery body with `deliver_to_topic` (`_deliver_into_lab_topic`), and since
+  fix-3 §4.19 it has the same single destination: her own topic, or a refusal
+  when she has no live send.
 
 `deliver_to_doctor` and `deliver_to_topic` are UNCHANGED — they still serve
 plain, untracked messages. Detail: `system/apps/doctor/questions.md` +
 `system/apps/potential/track-b.md`.
 
-## fix-2 — the instant ✅ (ledger 5, §4.11)
+## fix-2 — the instant ✅ (ledger 5, §4.11) — RETIRED by fix-3 §4.6
 
-`on_confirm` order: weekday seatbelt → toast + keyboard strip → SYNCHRONOUS
-`unfinished_confirms` INSERT → collapse into the fresh card + `save_main_msg_id`
-→ supervised background `confirm_turn`. The card is alive under her finger
-before the model turn even starts (owner: «сейчас он отрабатывает, а потом
-перерисовывает — а это неправильно»).
-
-- The INSERT failing aborts the instant path back to the old awaited flow — the
-  net may never make ✅ less safe than it was.
-- The background turn runs with `BrainTurnDeps.silent=True` →
-  `SessionRoute.silent` → `run_once` posts no «⏳ Запускаюсь…»: that bubble under
-  an already-finished card would read as if the bot were still deciding.
-- The redraw runs TWICE by design: once instantly (buttons alive), once in
-  `_on_success` (the real post-commit state). The dialog's `state.clear()` happens
-  at the END — the background turn still needs the stashed `confirm_facts` for
-  its cross-check.
-- A FAILING redraw pages `confirm_instant_redraw_failed` and the work proceeds:
-  the redraw is her «done» signal, not the commit.
-- On a facts MISMATCH the card is refreshed too, then the honest banner — telling
-  her «проверьте» over a pre-commit card would be the false screen.
-- `services/stale_confirms.py::page_stale_confirms` runs at boot beside the
-  migrations and pages every row a dead process left behind.
-
-The handler's six services ride ONE Dishka key
-(`providers/confirm_deps.py::ProducerConfirmDeps`) — it was at the handlers.md §2
-five-`FromDishka` cap and `container.get` in business code is forbidden (DI §5).
+The instant press shipped in fix-2 as: seatbelt → toast + strip → a synchronous
+`unfinished_confirms` INSERT (the crash net) → collapse → a supervised
+background `confirm_turn`. fix-3 §4.6 removed the model turn from the press
+entirely, so the net has nothing to protect: the tools now COMMIT synchronously
+in the handler and the only crash window (post-commit, pre-redraw) self-heals on
+the next card open. The table, the sweep and the background turn are deleted;
+the instant-card behaviour the owner asked for («сейчас он отрабатывает, а потом
+перерисовывает — а это неправильно») is unchanged and now unconditional.
 
 ## fix-2 — the conversation thread replaces the inbox (§4.5, ledger 8/9)
 

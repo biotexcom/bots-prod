@@ -10,7 +10,7 @@ description: Use when the lab operator (or the owner) asks about the analyses bo
 > NO code, NO variable names, NO database columns, NO programming terms.
 > Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
-The lab is a private Telegram group with topics. One permanent main topic — 🧪 Analyses (label in §"All strings") — is the **board**: a card appears there for every woman the clinic sends for analyses. The operator confirms whether she came, and opens a personal topic for her when needed. This same main topic also holds the **general questions** a manager asks that are not about one specific woman — there is no separate "general questions" topic. Everything on the board is in Uzbek; the buttons are blue.
+The lab is a private Telegram group with topics. One permanent main topic — 🧪 Analyses (label in §"All strings") — is the **board**: a card appears there for every woman the clinic sends for analyses. The operator confirms whether she came, and opens a personal topic for her when needed. Nothing else lives in that main topic: any message a person writes there is deleted at once, with a short reminder to write in the woman's own topic instead. A manager's question always arrives in HER topic — and that topic exists only after she has been sent to the lab. Everything on the board is in Uzbek; the buttons are blue.
 
 ---
 

@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: b02a42f9a · symbols 947 · documented 251 · undocumented 696 -->
+<!-- generated: b8e68c7e5 · symbols 947 · documented 251 · undocumented 696 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`

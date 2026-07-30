@@ -174,18 +174,12 @@ reply at the end, or silence on a reuse/fork):
    `VideoExtractError` (or any error) falls through the existing `except Exception`
    catch-all → parked for retry (the video branch never raises into its caller).
 
-**General-thread file (f8c row 30, `intake_general_file`).** A file dropped in the lab
-General thread (no girl) never journals + never slots. `apps/lab/features/board/
-handlers.py::on_premature_file` routes a `thread_id is None | GENERAL_THREAD_ID` drop
-to a supervised fire-and-forget `intake_general_file(*, group_id, message_id, from_id,
-file_id, file_kind, mime, caption, ts)` (`lab_general_file_received` at the handler,
-then `lab_general_file_captured`): total-capture (never journaled — the UI never waits)
-+ a `[file f<id>] <category>` marker line pushed into the General observer via the
-`conductor`, so the operator reads it as part of a message (a capture failure degrades
-to `[file] unclassified` with `lab_general_file_capture_failed`; no conductor →
-`lab_general_file_no_conductor`; a task failure → `lab_general_file_task_failed`). The
-`ts` is stamped by the handler with `now_tashkent()`
-(business clock; the timezone registry row is the existing Tashkent business-logic row).
+**General-thread file — RETIRED (fix-3 §4.19, item t).** The General thread carries
+board cards only: `TopicGroupGuard` deletes a file dropped there before any handler
+sees it, and `on_premature_file` keeps only a defensive early return for
+`thread_id is None | GENERAL_THREAD_ID`. `LabIntakeService.intake_general_file`, its
+supervised spawner and the five `lab_general_file_*` events are deleted (grep empty).
+Files are eaten in the GIRL'S topic, where the sorter lives.
 
 `record(*, send_id, inp: SlottingInput, operator_id, file_kind=None,
 blood_type=None) -> dict` — the tool's CODE write-path (ф3 added the enum-validated
@@ -566,10 +560,9 @@ the Claude fallback reader as `vision_montage_started` / `vision_montage_complet
 (`libs/vision/claude_reader.py`; montage byte size only — NEVER raw frames/bytes);
 the intake service adds the total-capture `file_captured` event. f8c (silent intake):
 `lab_intake_outcome_posted`, `lab_known_file_reused`, `lab_glance_forked`,
-`lab_glance_no_conductor`, `lab_glance_evaluated`, and the General-thread
-`lab_general_file_received` / `lab_general_file_captured` /
-`lab_general_file_capture_failed` / `lab_general_file_no_conductor` /
-`lab_general_file_task_failed` — all in `logging-events.md`. `lab_orphan_sweep_started`
+`lab_glance_no_conductor`, `lab_glance_evaluated` — all in `logging-events.md`
+(the five General-thread `lab_general_file_*` events retired with the path in
+fix-3 §4.19). `lab_orphan_sweep_started`
 / `lab_orphan_sweep_completed` (+ `lab_orphan_sweep_unlink_failed`). Per-file flow carries
 `flow_run_id`; behavioural capture is inherited from `BehaviourLogMiddleware`. Raw
 bytes are NEVER logged (facts summary + parse flag only); PII (name) is logged in

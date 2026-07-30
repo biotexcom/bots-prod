@@ -41,7 +41,7 @@ Tables live in the `call_bot` schema; tracked under namespace `lab` in
 `passport_file_id`, `status` (`announced` / `arrived` / `no_show` / `cancelled`),
 `board_message_id`, `topic_thread_id` (NULL when no live topic), `snapshot` jsonb,
 `created_at`, `last_activity_at`, plus the 1c dispatch link (mig 003):
-`contact_id` (FK → `contacts`), `appointment_date`, `note_uz`. Indexes:
+`contact_id` (FK → `contacts`), `appointment_date`. Indexes:
 `lab_id`, `status`, `contact_id` (003), `topic_thread_id` (008), the partial
 sweep index `(status, last_activity_at) WHERE topic_thread_id IS NOT NULL`,
 and the partial watchman index `(created_at) WHERE board_message_id IS NULL`
@@ -75,16 +75,32 @@ slot / anketa). The panel program glyph is per-program (🤰 / 👑 (ф4) / 👶
 fix-2: 👶 replaces 🥚 everywhere).
 
 **F2-34+доп — the header date:** a live card (`announced`/`arrived`) shows
-`send.appointment_date`; a closed card (`no_show`/`cancelled`) shows the
-terminal event's date (`LabRepository.closed_at`, Tashkent-local) — never the
-send date once a real appointment/close date is known.
+`send.appointment_date`.
 
-| Status | Card line | Keyboard (board) |
+**fix-3 §4.17 (item r) — the collapsed card is THREE ZONES** (`intake_render`:
+`_header_name` · `_state_zone` · the manager line), with the date INSIDE the
+state line, no middle dots and no parenthesised dates:
+
+| Status | Collapsed card | Keyboard (board) |
 |---|---|---|
-| `announced` | header + `🤰 · ⏳ Kutyapmiz` | `[📋][📂 Mavzu]` · `[✅][❌]` |
-| `arrived` (no file) | header + `🤰 · ✅ Keldi · ⏳ natijani kutyapmiz` | `[📋][📂 Mavzu]` |
-| `arrived` (collecting) | header + `🤰 · 🟡 Yig'yapman N/M` + ✅/⬜ blocks when expanded | `[📋][📂 Mavzu]` |
-| `no_show` / `cancelled` | header + `🤰 · ❌ Kelmadi` / `🤰 · ❌ Bekor qilindi` | `[]` — ALWAYS empty (F2-40: no recreate button, ever, regardless of any past `topic_created` event) |
+| `announced` | `<b>🤰 Surname I.</b>` · RU «Ждём 25 июля» / UZ «25 iyul kutyapmiz» · manager | `[📋][📂 Mavzu]` · `[✅][❌]` |
+| `arrived` (nothing in yet) | header · `⬜⬜⬜⬜⬜⬜⬜⬜  RU «0 из 35» / UZ «0 / 35»` + RU «Пришла 27 июля» / UZ «27 iyul keldi» · manager | `[📋][📂 Mavzu]` |
+| `arrived` (filling) | header · `🟩🟩🟩⬜⬜⬜⬜⬜  12 / 35` + the came line; ✅/⬜ checklist blocks when expanded | `[📋][📂 Mavzu]` |
+| collected | header · full bar + RU «Всё собрано 30 июля» / UZ «Hammasi yig'ildi 30 iyul» · manager | `[📋][📂 Mavzu]` |
+| `no_show` / `cancelled` | header · RU «❌ Не пришла 25 июля» / UZ «❌ Kelmadi 25 iyul» — or RU «❌ Отменено 26 июля» / UZ «❌ Bekor qilindi 26 iyul» — and NO bar | `[]` — ALWAYS empty (F2-40: no recreate button, ever, regardless of any past `topic_created` event) |
+
+The bar is `intake_render.progress_bar(filled, total)`: 8 cells, `filled/total`
+scaled, one filled slot always lights one cell, `total == 0` renders no bar. The
+counter beneath carries the real number.
+
+**fix-3 §4.10 (item j) — the header date is the date of the DEFINING FACT**,
+resolved once per render by `apps/lab/features/board/card_dates.py::
+card_dates_for` into a frozen `CardDates(closed_at, came_on)`: waiting → the
+planned `appointment_date` · ARRIVED → the CAME day (`LabRepository.came_at`,
+Tashkent) · COLLECTED → `snapshot.collected_at` · NO_SHOW → the MISSED
+`appointment_date` (never the press day; `closed_at` only as a fallback) ·
+CANCELLED → `closed_at`. The cancelled tombstone renders the SAME card with its
+keyboard stripped.
 
 The card caption is rendered as **Telegram HTML**: the header is bold, every
 per-verdict status word is bold (F2-50, all 12 `_STATUS_LINES` — the one
@@ -144,10 +160,16 @@ a confirm row; `cxl` restores it; `arr_ok` → `mark_came`, `nsh_ok` → `mark_n
 - **Create / rebuild** (`board_service.open_topic`): `ensure_personal_topic`
   returns the live thread (Redis cache) or creates one (SET-NX lock serializes a
   race), passing the program icon (`PROGRAM_TOPIC_ICON`: 🤰/🤰/👶 by program, fix-2
-  §4.12). Both first-create AND post-sweep rebuild post the passport photo with the
-  **pinned unified card** (`card_caption` **collapsed** — fix-2a item 5 — + topic
-  keyboard), pin it, persist its id via `set_header_message_id`, then bind the thread
-  (`set_topic_thread` → `topic_created` / `topic_restored`). The topic title glyph
+  §4.12), and the press then BINDS it (`set_topic_thread` → `topic_created` /
+  `topic_restored`) and returns. fix-3 §4.16 (item q): the pinned unified card
+  that anchors the topic (`card_caption` **collapsed** — fix-2a item 5 — + topic
+  keyboard, pinned, its id persisted via `set_header_message_id`) is posted
+  BEHIND the press by `fire_topic_anchor` → `BoardService.ensure_topic_anchor`,
+  which is idempotent on `snapshot.header_message_id`. The watchman sweep
+  re-attempts every bound-but-anchorless topic
+  (`LabRepository.pending_anchor_sends`) and pages ONCE past ten minutes
+  (`lab_topic_anchor_stuck`); a delivery into a topic whose anchor has not
+  landed drops its native reply quote (`lab_deliver_quote_dropped`). The topic title glyph
   reads **status + slot completeness** (fix-2a item 10, `render.status_glyph`):
   ⏳ announced · 🔵 arrived+incomplete · 🟢 arrived+complete · ❌ no-show/cancelled —
   `⏳/🔵/🟢/❌ Фамилия И.О. (Manager)`, clamped to 128 chars, NO file counter.
@@ -213,8 +235,10 @@ real lab = a `lab_partners` row + an enrolled operator
 a dedicated `board_topic_id` topic: at startup `board/setup()` → `_bootstrap_boards`
 renames Telegram's built-in **General** topic (`message_thread_id = 1`,
 `GENERAL_THREAD_ID` in `libs/topics/topic_service.py`) to the board title via
-`bootstrap_board` → `GroupSender.edit_general_forum_topic`, and (re)posts + pins the
-board header there (failure-isolated — a misconfigured group never breaks startup).
+`bootstrap_board` → `GroupSender.edit_general_forum_topic` (failure-isolated — a
+misconfigured group never breaks startup). fix-3 §4.18 (item s) deleted the
+instruction post that used to follow it: the rename is the WHOLE bootstrap now,
+and a restart adds nothing to the operators' screen.
 New girl cards post to thread 1; the guard + handlers compare against
 `GENERAL_THREAD_ID`. The `board_topic_id` / `general_topic_id` columns stay
 (backward-read, no writer).
@@ -224,10 +248,13 @@ New girl cards post to thread 1; the guard + handlers compare against
 `TopicGroupGuard` (MED0) on the lab router: `is_allowed(chat_id, user_id)`
 resolves the operator manager from the container per check and applies
 `lab_surface_allowed` (owner bypass; otherwise `laboratory` role bound to this
-`lab_id`). The board/General thread (thread 1) holds bot cards AND the girl-less general Q&A
-(fix-2a items 13/15): the guard PASSES an allowed operator's TEXT there (→ dialog
-general-question handling) while a stray FILE is rejected (cards only, C9) with a
-self-deleting hint. The board is deliberately NOT a Telegram-closed topic. The
+`lab_id`). fix-3 §4.19 (item t): the board/General thread holds BOT CARDS ONLY —
+the guard deletes EVERY human message there, text or media, allowed operator
+included, and replies with a self-deleting hint that names where it belongs
+(`TopicGroupTemplates.write_in_girl_topic()` RU «Пишите в топик девушки» / UZ
+«Faqat qizning mavzusida yozing — u yerga yozing»); a non-operator still gets
+`no_access`. The `board_files_pass` flag and the girl-less general Q&A that
+used to live here are gone with it (`general_message_deleted` at INFO). The board is deliberately NOT a Telegram-closed topic. The
 trainee dialing surface is restricted to the `trainee` role so a `laboratory`
 operator can never reach it.
 
@@ -285,23 +312,22 @@ terminal close, no replacement) keeps the tombstone edit
 (`BoardTemplates.cancelled_by_manager()` «❌ Bekor qilindi»). The `reason`
 set is the closed `LabCancelReason` Literal (`libs/lab_link`).
 
-`BoardService.deliver_message(*, lab_id, send_id, text_uz, files)` posts a
-manager message into the girl's topic, or — `send_id=None` — into the General
-«Анализы» thread (fix-2a item 15: `GENERAL_THREAD_ID`; the separate
-«❓ Общие вопросы» topic + `_ensure_general_topic` / `set_general_topic_id` are
-retired). Producer tool `deliver_to_topic(general=true)` keeps its contract; only
-its resolved target thread changed.
+`BoardService.deliver_message(*, lab_id=None, send_id: int, text_uz, files, …)`
+posts a manager message into the GIRL'S topic. fix-3 §4.19 narrowed `send_id` to
+required: the General destination is gone, so `deliver_to_topic` / `ask_lab`
+refuse (`NOT_DISPATCHED_YET`) for a girl with no live send, and the doctor relay
+keeps its proposal pending with a `relay_lab_no_send` page.
 
 ## Lab dialog (Q&A composer, 1d Task 15 · conductor ф5а · observer f7)
 
-`apps/lab/features/dialog/` — operator TEXT in a girl's topic (or the General
-«Анализы» thread, `GENERAL_THREAD_ID` — fix-2a item 15) is ENQUEUE-ONLY on the
+`apps/lab/features/dialog/` — operator TEXT in a GIRL'S topic is ENQUEUE-ONLY on the
 per-topic conductor (`system/libs/flows/topic-turns.md`); the batch runner
 (`runner.py::build_lab_batch_runner`) composes ONE turn per burst on the
 `brain_dialog` engine (`LabDialogProcessManager`,
 `RedisSessionStore(surface="lab")`, `LabOperatorPool`; provider
-`apps/lab/providers/dialog.py`). `dialog_key` = `send.id` (girl topic) or
-`-lab_id` (general). First-turn prompt: `ROLE: lab-dialog` + PLACE + the
+`apps/lab/providers/dialog.py`). `dialog_key` = `send.id`; the general key
+`-lab_id` died with the General questions (fix-3 §4.19), and a line that still
+reaches the runner from General is dropped LOUD (`topic_batch_dropped_general`). First-turn prompt: `ROLE: lab-dialog` + PLACE + the
 observer STATE lines for THIS topic (f7 — `runner.py::_with_observer_head`;
 see `system/apps/doctor/observer.md`) + ОЖИДАЕТСЯ + INPUT (raw lines with
 inline reply quotes). Observer semantics (f7): `observer=True` deps (an unsure
@@ -316,11 +342,11 @@ non-operator press → `lab_press_refused_not_operator` + a no-access toast,
 buttons survive (the never-called `_require_lab_operator` twin was deleted in
 fix-2, grep empty). `_confirm_gate` resolves the pressed row by its OWN
 message id (`pending_by_msg_id`); a superseded press with a newer pending row →
-outdated toast + strip (`observer_outdated_press`). **f8c (Task 12):** a General-thread
-✅ (`thread_id=None`) on a `RELAY_OUT` row is NO LONGER ignored — it runs
-`_run_general_relay` (recipient resolution → refusal `relay_no_recipient` toast if
-unresolved, else delete-at-press + delivery under the topic lock; see
-`system/apps/doctor/observer.md` §f8c). The GIRL-topic confirm is pure-code committed
+outdated toast + strip (`observer_outdated_press`). A General-thread ✅
+(`thread_id=None`) is ignored with `lab_confirm_general_ignored`: fix-3 §4.19
+retired the relay press path (`_run_general_relay`, `_general_relay_body`,
+`_resolve_relay_target` and the three relay dataclasses are deleted) together
+with the questions that used to arrive there. The GIRL-topic confirm is pure-code committed
 on ✅ under the topic lock (`run_exclusive` — commit-what-is-on-screen): f8a §4.3
 SINK-FIRST — `[[FACTS: {"text_ru": …}]]` writes to the sink as `lab_message`
 (girl topics only) BEFORE any group edit, so the manager's badge lights first;
@@ -344,10 +370,10 @@ would answer a second time and raise. `force_uz()` is hoisted above the gate so
 every string the press shows an operator is Uzbek. The handler's five
 `FromDishka` deps ride ONE key, `apps/lab/providers/confirm_deps.py::LabConfirmDeps`
 (the arg cap; suppressing the lint is ratchet-blocked). Files keep the intake path
-(the board router wins first-match; the dialog handles TEXT only). **f8c (row 30):** a
-file in the General thread is NOT a girl-topic intake — the board router hands it to
-`LabIntakeService.intake_general_file` (girl-less total-capture + a `[file f<id>]`
-glance marker pushed into the General observer; see `intake.md` §3). Router
+(the board router wins first-match; the dialog handles TEXT only). fix-3 §4.19: a
+file in the General thread is deleted by the guard — `intake_general_file` and its
+supervised spawner are gone, and the board handler keeps only a defensive early
+return. Files are eaten in the girl's topic, where the sorter lives. Router
 priority: `lab_board=0`, `lab_dialog=1`.
 
 ## Logging

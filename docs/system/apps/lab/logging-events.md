@@ -113,8 +113,7 @@ Files in the General thread (`board/handlers.py` → `lab_intake_service.py::int
 | `lab_general_file_received` | INFO | `file_id`, `file_kind` — (row 30) an operator's file in the General thread; captured + glanced girl-lessly (never journaled), not the girl-topic intake |
 | `lab_general_file_captured` | INFO | `surface`, `contact_id`, `files_row_id`, `category` — the shared bare-capture seam captured + classified the General file |
 | `lab_general_file_capture_failed` | ERROR | `surface`, `chat_id`, `thread_id`, `contact_id` — the General file capture raised; the marker degrades to `[file] unclassified`, the thread stays observed |
-| `lab_general_file_no_conductor` | WARNING | `file_id` — the General file path is unwired (no conductor); no-op |
-| `lab_general_file_task_failed` | ERROR | `error` — the supervised General-file glance task died |
+| `lab_general_file_*` (5 events) | — | RETIRED in fix-3 §4.19 (item t): General is board-only, the file path is deleted (grep empty) |
 | `lab_general_relay_delivered` | INFO | `pid`, `recipient`, `sent`, `edited` — (row 29) a General relay ✅ delivered to the resolved manager DM / doctor topic / doctor-group General |
 | `lab_general_relay_failed` | ERROR | `pid`, `recipient` — the General relay delivery raised after the keyboard was stripped; the error topic pages, recovery is a manual owner op (no retry UX) |
 | `lab_general_relay_already_committed` | INFO | `pid` — a second press queued behind an in-flight relay body found the dialog already closed |
@@ -221,3 +220,18 @@ surfaces; a lab group turn FAILS and retries the same way). Lab-flow rows:
 | event | level | where |
 |---|---|---|
 | `delivered_ref_record_failed` | ERROR | `libs/flows/delivered_refs.py::record_delivered_ref` — `apps/lab/services/board_service.py::deliver_message` writes one `manager_msg` ref (+ a `file` ref per file) for every delivery; a write failure only costs the reply-resolution fallback, never the delivery (C15) — but it PAGES (post-work: an outage at WARNING was invisible). General deliveries store `thread_id=NULL` (C4). |
+
+## fix-3 (conveyor-2-fix-3) — new events
+
+| Event | Level | Keys |
+|---|---|---|
+| `general_message_deleted` | INFO | `chat_id`, `user_id`, `allowed`, `content_type` — every human message on the board thread is deleted (§4.19); logger `libs.middleware.feature.topic_group_guard` |
+| `lab_topic_anchor_inline_attempt_failed` | WARNING | `send_id`, `error` — the background anchor hit a transient; the sweep owns the retry (§4.16) |
+| `lab_topic_anchor_sweep_item_failed` | ERROR | `send_id` — one row's anchor re-attempt raised; the rest of the sweep continues |
+| `lab_topic_anchor_stuck` | ERROR (then INFO) | `send_id`, `pending_for_s` — a bound topic with no anchor past 10 min, paged ONCE |
+| `lab_topic_anchor_skipped` / `lab_topic_anchor_present` | DEBUG | `send_id` — nothing to anchor / already anchored (idempotent) |
+| `lab_deliver_quote_dropped` | DEBUG | `send_id`, `thread_id` — the native reply quote was dropped because the anchor had not landed |
+| `lab_rebuild_program_started` / `_completed` | INFO | `send_id`, `was`, `program` — an ANNOUNCED send re-cut for a new program (§4.14) |
+| `lab_rebuild_program_refused` | INFO | `send_id`, `status` — the lab-side belt: a non-announced send is never re-cut |
+| `lab_rebuild_program_noop` / `_gone` / `_lab_missing` | DEBUG / WARNING | `send_id` |
+| `topic_batch_dropped_general` | ERROR | `chat_id`, `lines` — a line reached the batch runner from General; it should have been deleted by the guard |

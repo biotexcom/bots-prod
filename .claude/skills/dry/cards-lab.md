@@ -3,6 +3,7 @@
 ## Contents
 - `apps.lab.features.board.card_ops` — the ONE lab checklist-card post/edit site
 - `apps.lab.services.board_service` — pinned passport-card topic anchor
+- `apps.lab.features.board.card_dates` — the date a card's header shows
 
 ### apps.lab.features.board.card_ops
 `apps/lab/features/board/card_ops.py`
@@ -30,7 +31,11 @@
   personal topic — `post_topic_anchor(send, cfg, thread_id, snapshot, manager,
   *, restored)` is THE reuse surface, called from `open_topic`'s
   create/rebuild (F2-32: the ONLY topic-open path — eager creation at
-  `create_send` was retired fix-3). A method never gets its own
+  `create_send` was retired fix-3). fix-3 §4.16 split the press from the
+  anchor: `open_topic` creates + BINDS and returns, and
+  `ensure_topic_anchor(send_id)` — idempotent on `snapshot.header_message_id` —
+  is the surface the background task AND the watchman sweep both call. A method
+  never gets its own
   card key — it is documented here, inside its module's card. f7: `deliver`
   is the second reuse surface — a named UZ message into the girl's lab topic
   (doctor relays ride it; `lab_id` optional, resolved from `send_id` when the
@@ -42,5 +47,19 @@
   the anchor is persisted as the topic header (repo side) so callers never
   hand-manage message ids.
 - **NOT for / do not merge with:** —
+
+### apps.lab.features.board.card_dates
+`apps/lab/features/board/card_dates.py`
+**Card scope:** paths `apps/lab/features/board/card_dates.py` · verified fix-3 T11
+- **Use when:** anything renders a lab checklist card and needs the date its
+  header shows — `card_dates_for(repo, send)` is THE resolver (fix-3 §4.10):
+  it decides which `lab_events` row a given status needs, converts to the
+  operator's Tashkent day, and hands back a frozen `CardDates(closed_at,
+  came_on)` that rides through `card_ops` into `card_caption`.
+- **Extension points:** a new status arm belongs INSIDE `card_dates_for`, never
+  at a call site — five render sites share it.
+- **NOT for / do not merge with:** the COLLECTED day, which the snapshot
+  already stamps (`LabSnapshot.collected_at`) — a second source for one fact
+  could only ever disagree with it.
 - **Example** (from `open_topic`):
   `await self.post_topic_anchor(send, cfg, thread_id, snapshot, manager, restored=prior)`

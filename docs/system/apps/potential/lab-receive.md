@@ -72,15 +72,32 @@ identity-check-pending line visible on the main card
 different person" answer is `record_identity_answer(answer="refuted")`
 → `identity_refuted` (clears the line + suppresses the pair).
 
-## General-topic boundary (1d scope)
-`candidate_events.contact_id` is NOT NULL — a girl-less general-topic message
-has no event home, so general-topic Q&A is DELIVER-ONLY: the manager's
-question reaches the lab's general topic (`deliver_to_topic` with
-`general: true` + `lab_id` — the girl's id is CODE-supplied via
-`ToolContext.contact_id`, never a model arg;
-mig `call_bot/020_lab_general_topic.sql` persists the topic id); the lab's
-composed reply is posted into the topic but writes NO sink event and lights
-NO badge. Lab-initiated routing («send to all managers or one») is Conveyor-2.
+## General-topic boundary — CLOSED (fix-3 §4.19, item t)
+There is no girl-less lane any more. `candidate_events.contact_id` is NOT NULL,
+and rather than keeping an event-less side channel the owner closed the door:
+General carries board cards only, so every lab question rides the GIRL'S topic
+and a girl with no live send is refused (`NOT_DISPATCHED_YET`) — her topic is
+born with her dispatch. The `general` / `lab_id` tool arguments, the girl-less
+`deliver`, and the whole lab General dialog are deleted. Lab-initiated routing
+(«send to all managers or one») is Conveyor-2.
+
+## The instant mirror (fix-3 §4.8, items h+o)
+Every successful `candidate_events` append fires ONE hook —
+`apps/potential/services/mirror.py::MirrorService.on_event` — wrapped around all
+three write paths (`MirrorEventWriter`, the lab sink, the doctor sink). It
+repaints what is ON SCREEN right now, from FRESH state, and never fails the
+write it followed:
+- MANAGER half — resolve `contacts.assigned_to`, read her
+  `RedisPotentialSession` handler state, and re-render the screen she is on by
+  NAME (`card` · `submenu_a` · `submenu_b` · `list`); `dialog` is never painted
+  over, and the presser's own event is skipped (`mirror_skip`).
+- LAB half — `contact_reassigned` → `LabDispatcher.repaint_identity`;
+  `program_switched` with an ANNOUNCED send → `rebuild_send_program` (the
+  program is read fresh from `contacts.program_type`).
+Events: `mirror_push_started` / `mirror_push_completed` (INFO),
+`mirror_push_skipped` (DEBUG), `mirror_push_failed` (exception),
+`mirror_lab_started` / `mirror_lab_completed`, `mirror_lab_rebuild_started` /
+`mirror_lab_rebuild_completed`, `mirror_lab_program_unknown` (WARNING).
 
 ## Tests
 Fold: `tests/apps/potential/services/track_state/test_compute_analyses_receive.py`
