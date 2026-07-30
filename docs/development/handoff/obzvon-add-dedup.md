@@ -139,6 +139,10 @@ All from the owner, in chat, 2026-07-30. Do NOT re-litigate; do NOT re-ask at De
       confirmed on all 9 production rows) and `format_full_text_block` picks the right one by
       `_lang_var` with a cross-language fallback. Nothing to author.
     - **the date** — see item 12.
+    The history block is the strictest case of this rule and the owner said so explicitly
+    («история может быть на узбекском полностью, всё»): for an Uzbek trainee the header, the month
+    name, the disposition label and the reason text switch TOGETHER. A block that is half Russian
+    is a defect, not a rough edge — the UZ mockup in the SCREEN section is the acceptance shape.
 15. **Drop all FOUR "one decision per girl" unique indexes** (owner 2026-07-30: «снимаем»). They
     live in `db/migrations/potential/001_init.sql:37-52`, created in one block, one per event type:
     `contact_joined_program` · `contact_archived` · `contact_not_joined_program` ·
@@ -230,6 +234,23 @@ by `md_to_telegram_html` («**аденомиоз матки**», «**гипот�
 ▏Также отягощают анамнез гипотиреоз, повышенные
 ▏трансаминазы и изменения в коагулограмме.
 ```
+
+**The SAME block for an Uzbek trainee — every part of it, not just the labels** (owner
+2026-07-30: «история может быть на узбекском полностью, всё»). Header, month name, disposition
+label and the reason text all switch together; the «ещё» affordance is Telegram's own UI and is
+localised by the client, not by us. Real `full_uz` of the same production event:
+```
+♻️ Tarix
+▏19 iyun 2026 — 👎 Qiziq emas
+▏
+▏28 iyul 2026 — 🗑 Arxiv: Bemorda juda aniq ifodalangan
+▏bachadon adenomiozi — UZI videoyozuvi (sifatsiz
+▏bajarilgan) bo'yicha uni dasturga olib bo'lmaydi.  ⌄
+```
+Sources, none of them invented: month names from `libs/telegram/calendar.py::_MONTHS["uz"]`
+(`iyun`, `iyul`, …); disposition labels from
+`apps/call_bot/features/trainee/templates/disposition.py` («👎 Qiziq emas», «👨 Erkak»); the reason
+from the event's own `full_uz`, which every one of the 9 production archives carries.
 
 **A short archive reason needs no special case** — it is simply a short entry inside the same
 block (contact 3966, 2026-07-17): `17 июля 2026 — 🗑 Архив: Пока не хочет участвовать в программе.`
