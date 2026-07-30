@@ -169,4 +169,10 @@ class LabProvider(Provider):
             board=board,
             photo_source=photo_source,
         )
-        return LabSendWatchmanService(repo, send_service.ensure_send_surface)
+        return LabSendWatchmanService(
+            repo,
+            send_service.ensure_send_surface,
+            # fix-3 §4.16: the sweep also finishes topics the press bound and
+            # left anchorless.
+            ensure_anchor=board.ensure_topic_anchor,
+        )

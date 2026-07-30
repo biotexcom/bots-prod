@@ -26,7 +26,7 @@ _NAME = "Rahmonova Oygul Anvarovna"
 _TOTAL = len(build_initial_snapshot(LabProgram.SURROGATE, None).slots)
 
 
-def _snapshot(program: LabProgram, *, filled: int = 0, collected: bool = False):  # noqa: ANN202
+def _snapshot(program: LabProgram, *, filled: int = 0, collected: bool = False):
     snap = build_initial_snapshot(program, _NAME)
     slots = [
         s.model_copy(update={"filled": i < filled}) for i, s in enumerate(snap.slots)

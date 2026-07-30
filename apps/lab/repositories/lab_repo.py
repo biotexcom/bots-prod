@@ -267,6 +267,27 @@ class LabRepository:
             for r in rows
         ]
 
+    async def pending_anchor_sends(self, cutoff: datetime) -> list[PendingSurfaceRow]:
+        """fix-3 §4.16: topics the press BOUND whose anchor card never landed.
+
+        The anchor's id lives in the snapshot jsonb (`header_message_id`), so
+        the predicate reads it there; a terminal send is skipped — nobody pins
+        a card into a topic that is already being swept."""
+        rows = await self._pool.fetch(
+            "SELECT id, lab_id, created_at FROM call_bot.lab_sends "
+            "WHERE topic_thread_id IS NOT NULL "
+            "AND snapshot->>'header_message_id' IS NULL "
+            "AND status IN ('announced', 'arrived') "
+            "AND created_at <= $1 ORDER BY id",
+            cutoff,
+        )
+        return [
+            PendingSurfaceRow(
+                id=r["id"], lab_id=r["lab_id"], created_at=r["created_at"]
+            )
+            for r in rows
+        ]
+
     async def mark_topic_swept(self, send_id: int) -> None:
         """NULL the thread + append `topic_deleted` (the sweep write-port target)."""
         async with self._pool.acquire() as conn, conn.transaction():

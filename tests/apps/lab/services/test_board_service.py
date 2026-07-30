@@ -14,6 +14,7 @@ from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
+from apps.lab.services.lab_send_watchman import drain_pending_anchor_tasks
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
 from tests.apps.lab.services.conftest import _instant
@@ -61,9 +62,11 @@ async def test_first_open_posts_and_pins_passport(
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
-    repo.get.return_value = make_lab_send(
-        send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=None
-    )
+    repo.get.side_effect = [
+        make_lab_send(send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=None),
+        # fix-3 §4.16: the background anchor re-reads the row the press bound.
+        make_lab_send(send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=88),
+    ]
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, "X")
     repo.has_event.return_value = False  # no prior topic_created → first create
     bot = AsyncMock(spec=Bot)
@@ -73,6 +76,7 @@ async def test_first_open_posts_and_pins_passport(
 
     svc = _service(registry, repo, bot, topics)
     thread = await svc.open_topic(5, operator_id=111)
+    await drain_pending_anchor_tasks()
 
     assert thread == 88
     # the pinned anchor IS the unified card: photo + card caption + keyboard
@@ -97,7 +101,11 @@ async def test_open_topic_posts_collapsed_card(
     send = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=None
     )
-    repo.get.return_value = send
+    repo.get.side_effect = [
+        send,
+        # fix-3 §4.16: the background anchor re-reads the row the press bound.
+        make_lab_send(send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=88),
+    ]
     snap = build_initial_snapshot(LabProgram.SURROGATE, "X")
     repo.read_snapshot.return_value = snap
     repo.manager_pseudonym.return_value = None
@@ -109,6 +117,7 @@ async def test_open_topic_posts_collapsed_card(
 
     svc = _service(registry, repo, bot, topics)
     await svc.open_topic(5, operator_id=111)
+    await drain_pending_anchor_tasks()
 
     force_uz()
     caption = bot.send_photo.call_args.kwargs["caption"]
@@ -132,6 +141,7 @@ async def test_open_existing_live_topic_does_not_repost(
 
     svc = _service(registry, repo, bot, topics)
     thread = await svc.open_topic(5, operator_id=111)
+    await drain_pending_anchor_tasks()
 
     assert thread == 88
     bot.send_photo.assert_not_awaited()
@@ -146,9 +156,11 @@ async def test_open_after_sweep_rebuilds_and_marks_restored(
     # and re-pins — no separate passport-files replay (the card IS the anchor).
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
-    repo.get.return_value = make_lab_send(
-        send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=None
-    )
+    repo.get.side_effect = [
+        make_lab_send(send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=None),
+        # fix-3 §4.16: the background anchor re-reads the row the press bound.
+        make_lab_send(send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=88),
+    ]
     snap = build_initial_snapshot(LabProgram.SURROGATE, "X")
     snap = snap.model_copy(
         update={
@@ -167,6 +179,7 @@ async def test_open_after_sweep_rebuilds_and_marks_restored(
 
     svc = _service(registry, repo, bot, topics)
     thread = await svc.open_topic(5, operator_id=111)
+    await drain_pending_anchor_tasks()
 
     assert thread == 99
     bot.send_photo.assert_awaited_once()

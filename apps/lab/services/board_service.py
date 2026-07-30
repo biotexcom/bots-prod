@@ -42,6 +42,7 @@ from apps.lab.features.board.render import jump_link as _jump_link
 from apps.lab.models.enums import LabEventType
 from apps.lab.models.send import LabSend
 from apps.lab.repositories.lab_repo import LabRepository
+from apps.lab.services.lab_send_watchman import fire_topic_anchor
 from libs.flows.delivered_refs import (
     DeliveredKind,
     DeliveredRefsRepo,
@@ -123,6 +124,19 @@ class BoardService:
             )
         else:
             thread_id = await self.open_topic(send_id, operator_id=0)
+            if reply_to_message_id is not None:
+                snapshot = await self._repo.read_snapshot(send_id)
+                if snapshot.header_message_id is None:
+                    # fix-3 §4.16: the topic was born a moment ago and its anchor
+                    # is still in flight — quoting a message Telegram has not
+                    # seen 400s the whole delivery. Drop the quote, keep the
+                    # message (the rebuilt-topic branch below does the same).
+                    logger.debug(
+                        "lab_deliver_quote_dropped",
+                        send_id=send_id,
+                        thread_id=thread_id,
+                    )
+                    reply_to_message_id = None
             try:
                 msg_id, file_msg_ids = await self._post(
                     cfg, thread_id, text_uz, files, reply_to=reply_to_message_id
@@ -220,10 +234,16 @@ class BoardService:
     async def open_topic(self, send_id: int, *, operator_id: int) -> int:
         """Ensure the personal topic exists (create / rebuild) and return its id.
 
-        The pinned unified card IS the topic anchor (fix-2 §4.11B): both first
-        create AND a post-sweep rebuild post the passport photo with the current
-        checklist-card caption + keyboard, pin it, and persist its id as the
-        `header_message_id` the intake sync edits."""
+        fix-3 §4.16 (item q): the press path is create + BIND + return — two
+        sub-second calls. The pinned unified card that anchors the topic
+        (fix-2 §4.11B) is posted BEHIND it by a supervised task, re-attempted by
+        the watchman sweep, because it downloads and re-uploads a passport and
+        was holding the operator's press for the whole chain.
+
+        Binding before the heavy post is what makes that safe (`architecture.md`
+        — a created topic is bound to its entity BEFORE heavy posting): an
+        anchor that fails leaves a bound, usable topic instead of an orphan the
+        next press would duplicate."""
         with bound_contextvars(flow_run_id=str(uuid4())):
             logger.info("lab_topic_opened_started", send_id=send_id)
             prior = await self._repo.has_event(send_id, LabEventType.TOPIC_CREATED)
@@ -252,20 +272,46 @@ class BoardService:
                 )
                 return thread_id
 
-            await self.post_topic_anchor(
-                send, cfg, thread_id, snapshot, manager, restored=prior
-            )
-            # Bind the thread AFTER the anchor — post_topic_anchor itself never
-            # binds, so topic_created is emitted exactly once.
+            # Bind FIRST (fix-3 §4.16), then let the anchor land behind the
+            # press. `topic_created` still fires exactly once — this is the only
+            # `set_topic_thread` on the path.
             await self._repo.set_topic_thread(
                 send_id, thread_id, restored=prior, created_by=operator_id
             )
+            fire_topic_anchor(self.ensure_topic_anchor, send_id=send_id)
             logger.info(
                 "lab_topic_opened_completed",
                 send_id=send_id,
                 action="rebuild" if prior else "create",
             )
             return thread_id
+
+    async def ensure_topic_anchor(self, send_id: int) -> None:
+        """Post + pin the topic's anchor card, ONCE (fix-3 §4.16).
+
+        Idempotent by persisted state — a send whose snapshot already carries a
+        `header_message_id` is done, so the background attempt, the watchman
+        sweep and a second press can all run this without ever pinning a second
+        card. Called only after the thread is bound.
+        """
+        send = await self._repo.get(send_id)
+        if send is None or send.topic_thread_id is None:
+            logger.debug("lab_topic_anchor_skipped", send_id=send_id)
+            return
+        snapshot = await self._repo.read_snapshot(send_id)
+        if snapshot.header_message_id is not None:
+            logger.debug("lab_topic_anchor_present", send_id=send_id)
+            return
+        cfg = self._registry.get(send.lab_id)
+        if cfg is None:
+            logger.warning("lab_topic_anchor_lab_missing", send_id=send_id)
+            return
+        force_uz()
+        manager = await self._repo.manager_pseudonym(send_id)
+        prior = await self._repo.has_event(send_id, LabEventType.TOPIC_RESTORED)
+        await self.post_topic_anchor(
+            send, cfg, send.topic_thread_id, snapshot, manager, restored=prior
+        )
 
     async def post_topic_anchor(
         self,

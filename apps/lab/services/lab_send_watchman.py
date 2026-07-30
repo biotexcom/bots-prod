@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import structlog
 from aiogram.exceptions import (
@@ -94,31 +94,88 @@ async def drain_pending_surface_tasks() -> None:
         await asyncio.gather(*_SURFACE_TASKS, return_exceptions=True)
 
 
+_ANCHOR_TASKS: set[asyncio.Task[None]] = set()
+
+
+async def _attempt_anchor(
+    ensure_anchor: Callable[[int], Awaitable[None]], send_id: int
+) -> None:
+    try:
+        await ensure_anchor(send_id)
+    except _TRANSIENT as exc:
+        # Attempt one never pages: the topic is already bound and usable, and
+        # the sweep owns the escalation (the F2-29 surface contract, verbatim).
+        logger.warning(
+            "lab_topic_anchor_inline_attempt_failed", send_id=send_id, error=str(exc)
+        )
+
+
+def fire_topic_anchor(
+    ensure_anchor: Callable[[int], Awaitable[None]], *, send_id: int
+) -> None:
+    """Supervised fire-and-forget — the 📂 press never waits on the anchor card
+    (fix-3 §4.16); the topic it just bound is already usable."""
+    task = asyncio.create_task(
+        _attempt_anchor(ensure_anchor, send_id), name=f"lab-anchor-{send_id}"
+    )
+    _ANCHOR_TASKS.add(task)
+    task.add_done_callback(_ANCHOR_TASKS.discard)
+    task.add_done_callback(_log_surface_task)
+
+
+async def drain_pending_anchor_tasks() -> None:
+    """E2E teardown (testing.md §21)."""
+    if _ANCHOR_TASKS:
+        await asyncio.gather(*_ANCHOR_TASKS, return_exceptions=True)
+
+
 class LabSendWatchmanService:
     """Re-attempts every send whose board card never landed; pages the error
     topic once per row past the 10-minute stale window (F2-01)."""
 
-    __slots__ = ("_ensure_surface", "_pages", "_repo")
+    __slots__ = (
+        "_anchor_pages",
+        "_ensure_anchor",
+        "_ensure_surface",
+        "_pages",
+        "_repo",
+    )
 
     def __init__(
         self,
         repo: LabRepository,
         ensure_surface: Callable[[int], Awaitable[None]],
+        *,
+        ensure_anchor: Callable[[int], Awaitable[None]] | None = None,
     ) -> None:
         self._repo = repo
         self._ensure_surface = ensure_surface
+        # fix-3 §4.16: the second thing that can be missing — a bound topic
+        # whose anchor card never landed. Optional so a container without the
+        # board service still sweeps the board cards.
+        self._ensure_anchor = ensure_anchor
         self._pages: dict[int, str] = {}
+        self._anchor_pages: dict[int, str] = {}
 
     def _page_row(
-        self, key: int, event: str, *, reason: str, exc: bool = False, **fields: object
+        self,
+        pages: dict[int, str],
+        key: int,
+        event: str,
+        *,
+        reason: str,
+        exc: bool = False,
+        **fields: object,
     ) -> None:
         # doctor_dispatch._page_row's exc contract: the FIRST page of a caught
         # exception carries the traceback (logger.exception), repeats stay INFO
         # with exc_info so the content is never reduced to a bare class name.
-        if self._pages.get(key) == reason:
+        # `pages` is the re-arm state of ONE sweep half (board card / anchor) —
+        # a row can be pending in both without either muting the other.
+        if pages.get(key) == reason:
             logger.info(event, reason=reason, exc_info=exc or None, **fields)
             return
-        self._pages[key] = reason
+        pages[key] = reason
         if exc:
             logger.exception(event, reason=reason, **fields)
         else:
@@ -140,6 +197,7 @@ class LabSendWatchmanService:
                 # Sweep-item isolation, mirrors doctor_dispatch.py's per-row
                 # catch: one row's failure must never abort the rest.
                 self._page_row(
+                    self._pages,
                     row.id,
                     "lab_send_surface_sweep_item_failed",
                     reason=type(exc).__name__,
@@ -153,6 +211,7 @@ class LabSendWatchmanService:
                 self._pages.pop(row.id, None)
             elif now - row.created_at > _STALE_AFTER:
                 self._page_row(
+                    self._pages,
                     row.id,
                     "lab_send_surface_stuck",
                     reason="stuck",
@@ -161,7 +220,46 @@ class LabSendWatchmanService:
                 )
         pending_ids = {r.id for r in rows}
         self._pages = {k: v for k, v in self._pages.items() if k in pending_ids}
+        await self._sweep_anchors(now)
         logger.info(
             "lab_send_surface_sweep_completed", posted=posted, pending=len(rows)
         )
         return posted
+
+    async def _sweep_anchors(self, now: datetime) -> None:
+        """fix-3 §4.16: a topic bound by the press whose anchor card never
+        landed. Same shape as the board-card half — re-attempt every row past
+        the in-flight window, page ONCE per row past the stale window."""
+        if self._ensure_anchor is None:
+            return
+        rows = await self._repo.pending_anchor_sends(now - _IN_FLIGHT_WINDOW)
+        for row in rows:
+            try:
+                await self._ensure_anchor(row.id)
+                snapshot = await self._repo.read_snapshot(row.id)
+            except Exception as exc:
+                self._page_row(
+                    self._anchor_pages,
+                    row.id,
+                    "lab_topic_anchor_sweep_item_failed",
+                    reason=type(exc).__name__,
+                    error=str(exc),
+                    exc=True,
+                    send_id=row.id,
+                )
+                continue
+            if snapshot.header_message_id is not None:
+                self._anchor_pages.pop(row.id, None)
+            elif now - row.created_at > _STALE_AFTER:
+                self._page_row(
+                    self._anchor_pages,
+                    row.id,
+                    "lab_topic_anchor_stuck",
+                    reason="stuck",
+                    send_id=row.id,
+                    pending_for_s=int((now - row.created_at).total_seconds()),
+                )
+        pending_ids = {r.id for r in rows}
+        self._anchor_pages = {
+            k: v for k, v in self._anchor_pages.items() if k in pending_ids
+        }
