@@ -55,6 +55,10 @@ class SendServiceLabDispatcher:
         """Repaint the board card + topic title after a transfer / name fix."""
         await self._send_service.repaint_identity(send_id)
 
+    async def rebuild_send_program(self, send_id: int, program: LabLinkProgram) -> None:
+        """Re-cut an announced send's panel for her new program (fix-3 §4.14)."""
+        await self._send_service.rebuild_send_program(send_id, LabProgram(program))
+
     async def deliver(
         self,
         *,

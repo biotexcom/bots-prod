@@ -111,6 +111,21 @@ def build_initial_snapshot(
     )
 
 
+def merge_snapshot_for_program(snap: LabSnapshot, program: LabProgram) -> LabSnapshot:
+    """Re-cut the panel for a NEW program (fix-3 §4.14), keeping what survives.
+
+    A slot the new panel still asks for travels whole — the operator's fills are
+    hers, not the program's. A slot the new panel does not ask for drops, and a
+    new requirement joins empty. The result carries the new program and the new
+    panel's own order, so every counter and render follows it.
+    """
+    by_id = {slot.panel_item: slot for slot in snap.slots}
+    slots = [
+        by_id.get(item.id) or Slot(panel_item=item.id) for item in panel_items(program)
+    ]
+    return snap.model_copy(update={"program": program, "slots": slots})
+
+
 def deviations(snap: LabSnapshot) -> list[tuple[str, Parameter]]:
     """Derived view: every filled slot's parameter whose flag is not normal,
     paired with its slot's panel_item id. Surfaced to the manager in LAB3."""

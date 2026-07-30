@@ -202,12 +202,15 @@ async def test_the_writer_fires_the_mirror_after_a_successful_append() -> None:
 async def test_a_failed_append_fires_nothing() -> None:
     mirror = MagicMock()
     repo = MirrorEventWriter(AsyncMock(), mirror=mirror)
-    with patch(
-        "apps.potential.repositories.candidate_events_repo."
-        "CandidateEventsRepository.append",
-        new_callable=AsyncMock,
-        side_effect=RuntimeError("FK violation"),
-    ), contextlib.suppress(RuntimeError):
+    with (
+        patch(
+            "apps.potential.repositories.candidate_events_repo."
+            "CandidateEventsRepository.append",
+            new_callable=AsyncMock,
+            side_effect=RuntimeError("FK violation"),
+        ),
+        contextlib.suppress(RuntimeError),
+    ):
         await repo.append(
             contact_id=_CONTACT,
             event_type=EventType.SENT_TO_LAB,
@@ -249,10 +252,14 @@ async def test_the_lab_sink_fires_the_mirror_on_its_raw_insert() -> None:
 
 
 def _lab_service(
-    *, lab: AsyncMock | None, active_send_id: int | None = 9
+    *,
+    lab: AsyncMock | None,
+    active_send_id: int | None = 9,
+    announced: dict[str, Any] | None = None,
 ) -> MirrorService:
     pool = AsyncMock()
     pool.fetchval.side_effect = [None, active_send_id]  # assigned_to, then send id
+    pool.fetchrow.return_value = announced  # the announced send + her program
     session = AsyncMock()
     settings = MagicMock()
     settings.call.webapp_url = ""
@@ -303,3 +310,47 @@ async def test_an_ordinary_event_never_repaints_the_lab() -> None:
 async def test_a_container_without_the_lab_port_still_pushes_the_manager() -> None:
     svc = _lab_service(lab=None)
     await svc.on_event(_CONTACT, "contact_reassigned", {})  # must not raise
+
+
+# ---- item n: a switch before «Пришла» re-cuts the announced send -------------
+
+
+async def test_a_program_switch_rebuilds_her_announced_send() -> None:
+    lab = AsyncMock()
+    svc = _lab_service(lab=lab, announced={"send_id": 9, "program_type": "donor"})
+
+    await svc.on_event(_CONTACT, "program_switched", {})
+
+    lab.rebuild_send_program.assert_awaited_once_with(9, "donor")
+    lab.repaint_identity.assert_not_awaited()
+
+
+async def test_a_program_switch_without_an_announced_send_is_quiet() -> None:
+    # She came already (or was never dispatched): the tool refuses the switch
+    # after arrival, and a finished send is nobody's to re-cut.
+    lab = AsyncMock()
+    svc = _lab_service(lab=lab, announced=None)
+
+    await svc.on_event(_CONTACT, "program_switched", {})
+
+    lab.rebuild_send_program.assert_not_awaited()
+
+
+async def test_a_program_the_lab_does_not_know_is_never_pushed() -> None:
+    lab = AsyncMock()
+    svc = _lab_service(lab=lab, announced={"send_id": 9, "program_type": "донор"})
+
+    with structlog.testing.capture_logs() as logs:
+        await svc.on_event(_CONTACT, "program_switched", {})
+
+    lab.rebuild_send_program.assert_not_awaited()
+    assert any(entry["event"] == "mirror_lab_program_unknown" for entry in logs)
+
+
+async def test_a_transfer_never_rebuilds_the_panel() -> None:
+    lab = AsyncMock()
+    svc = _lab_service(lab=lab)
+
+    await svc.on_event(_CONTACT, "contact_reassigned", {})
+
+    lab.rebuild_send_program.assert_not_awaited()

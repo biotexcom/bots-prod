@@ -17,7 +17,8 @@ from aiogram.exceptions import (
 )
 
 from apps.lab.config import LabConfig
-from apps.lab.features.board.render import force_uz, topic_title
+from apps.lab.features.board.panels import panel_items
+from apps.lab.features.board.render import PROGRAM_TOPIC_ICON, force_uz, topic_title
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import LabProgram
 from apps.lab.models.send import LabSend
@@ -842,6 +843,83 @@ async def test_repaint_identity_redraws_the_card_and_renames_the_topic(
     bot.edit_message_caption.assert_awaited_once()
     bot.edit_forum_topic.assert_awaited_once()
     assert "Дана" in bot.edit_forum_topic.await_args.kwargs["name"]
+
+
+async def test_rebuild_send_program_recuts_the_panel_card_and_topic(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    """fix-3 §4.14: she switched program while the send is still ANNOUNCED —
+    the panel, the board card and the topic follow her, without a re-dispatch."""
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.side_effect = [
+        make_lab_send(
+            send_id=5,
+            lab_id=LAB_ID,
+            status="announced",
+            program="donor",
+            board_message_id=42,
+            topic_thread_id=7,
+        ),
+        make_lab_send(  # re-read AFTER the column moved
+            send_id=5,
+            lab_id=LAB_ID,
+            status="announced",
+            program="surrogate",
+            board_message_id=42,
+            topic_thread_id=7,
+        ),
+    ]
+    repo.read_snapshot.return_value = build_initial_snapshot(
+        LabProgram.DONOR, "KARIMOVA AZIZA"
+    )
+    repo.manager_pseudonym.return_value = "Дана"
+    bot = AsyncMock(spec=Bot)
+    svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
+
+    await svc.rebuild_send_program(5, LabProgram.SURROGATE)
+
+    repo.set_program.assert_awaited_once_with(5, LabProgram.SURROGATE)
+    saved = repo.set_snapshot.await_args.args[1]
+    assert saved.program is LabProgram.SURROGATE
+    assert [s.panel_item for s in saved.slots] == [
+        item.id for item in panel_items(LabProgram.SURROGATE)
+    ]
+    bot.edit_message_caption.assert_awaited_once()
+    assert (
+        bot.edit_forum_topic.await_args.kwargs["icon_custom_emoji_id"]
+        == PROGRAM_TOPIC_ICON["surrogate"]
+    )
+
+
+async def test_rebuild_send_program_never_touches_a_send_she_came_to(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # The producer tool refuses the switch after «Пришла»; this is the lab-side
+    # belt — a filled panel is never re-cut under the operator's hands.
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="arrived", program="donor"
+    )
+    bot = AsyncMock(spec=Bot)
+    svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
+
+    await svc.rebuild_send_program(5, LabProgram.SURROGATE)
+
+    repo.set_program.assert_not_awaited()
+    repo.set_snapshot.assert_not_awaited()
+
+
+async def test_rebuild_send_program_on_a_vanished_send_is_quiet(
+    registry: dict[int, LabConfig],
+) -> None:
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = None
+    bot = AsyncMock(spec=Bot)
+    svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
+
+    await svc.rebuild_send_program(404, LabProgram.SURROGATE)  # must not raise
+
+    repo.set_program.assert_not_awaited()
 
 
 async def test_repaint_identity_on_a_vanished_send_is_quiet(

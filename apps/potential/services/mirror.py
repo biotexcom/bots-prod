@@ -24,7 +24,7 @@ import contextlib
 from collections.abc import Iterator
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, get_args
 
 import structlog
 
@@ -37,6 +37,7 @@ from apps.potential.repositories.redis_potential_session import (
 from apps.potential.services.track_state.filter_migration import (
     parse_filter_or_default,
 )
+from libs.lab_link import LabLinkProgram
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -64,6 +65,11 @@ _mirror_skip_manager: ContextVar[int | None] = ContextVar(
 # her manager's pseudonym (a transfer) and her passport name (a corrected read).
 # Both are printed on the board card AND in the topic title (item o).
 _IDENTITY_EVENTS: Final = frozenset({"contact_reassigned"})
+
+# Item n: a switch BEFORE she comes re-cuts the announced send's panel; after
+# arrival the producer tool refuses the switch outright (§4.14).
+_PROGRAM_SWITCHED: Final = "program_switched"
+_LAB_PROGRAMS: Final = frozenset(get_args(LabLinkProgram.__value__))
 
 # Every screen carries its OWN name now (owner 2026-07-30), so the mirror
 # repaints exactly what she is reading — and stays out of the one screen where
@@ -148,15 +154,68 @@ class MirrorService:
     async def _push_lab(
         self, deps: MirrorDeps, contact_id: int, event_type: str
     ) -> None:
-        """Item o: the lab's board card and topic title carry her manager and
-        her name — a transfer or a name fix must repaint them where they stand.
+        """The lab half: what changed on the potential side, repainted there.
+
+        Two arms — her IDENTITY (item o: manager pseudonym, passport name, both
+        printed on the board card and in the topic title) and her PROGRAM (item
+        n: an announced send follows the switch instead of being re-dispatched).
 
         Reschedule and cancel are NOT here on purpose: they already rebuild the
         surface through cancel_send + create_send. Doctor surfaces are out of
         scope entirely (owner: «врачей не трогай вообще»).
         """
-        if event_type not in _IDENTITY_EVENTS or deps.lab is None:
+        if deps.lab is None:
             return
+        if event_type in _IDENTITY_EVENTS:
+            await self._repaint_identity(deps, contact_id)
+        elif event_type == _PROGRAM_SWITCHED:
+            await self._rebuild_program(deps, contact_id)
+
+    async def _rebuild_program(self, deps: MirrorDeps, contact_id: int) -> None:
+        """Item n: her new program re-cuts the panel of a send she has not come
+        to yet. Read FRESH (the tool commits the column before the event), so
+        two quick switches never leave the lab on the older one."""
+        assert deps.lab is not None  # narrowed by the caller
+        row = await deps.pool.fetchrow(
+            """
+            SELECT s.id AS send_id, c.program_type
+            FROM call_bot.lab_sends s
+            JOIN call_bot.contacts c ON c.id = s.contact_id
+            WHERE s.contact_id = $1 AND s.status = 'announced'
+            ORDER BY s.id DESC LIMIT 1
+            """,
+            contact_id,
+        )
+        if row is None:
+            logger.debug(
+                "mirror_lab_skipped", contact_id=contact_id, reason="no_announced_send"
+            )
+            return
+        program = str(row["program_type"] or "")
+        if program not in _LAB_PROGRAMS:
+            # A program the port cannot express — the lab would raise on the
+            # coercion, so the panel keeps what it has and the owner is paged.
+            logger.warning(
+                "mirror_lab_program_unknown", contact_id=contact_id, program=program
+            )
+            return
+        send_id = int(row["send_id"])
+        logger.info(
+            "mirror_lab_rebuild_started",
+            contact_id=contact_id,
+            send_id=send_id,
+            program=program,
+        )
+        await deps.lab.rebuild_send_program(send_id, program)  # type: ignore[arg-type]
+        logger.info(
+            "mirror_lab_rebuild_completed",
+            contact_id=contact_id,
+            send_id=send_id,
+            program=program,
+        )
+
+    async def _repaint_identity(self, deps: MirrorDeps, contact_id: int) -> None:
+        assert deps.lab is not None  # narrowed by the caller
         send_id = await deps.pool.fetchval(
             """
             SELECT id FROM call_bot.lab_sends

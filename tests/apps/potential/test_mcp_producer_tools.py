@@ -133,6 +133,9 @@ def _passport_row(
 def _card(*, kind: TrackBStageKind, age: int | None = 24) -> MagicMock:
     card = MagicMock()
     card.analyses.kind = kind
+    # fix-3 §4.14: she has NOT come to the lab by default — a bare MagicMock
+    # attribute is truthy, and it would falsely trip the after-came switch gate.
+    card.analyses.came_on = None
     card.contact.age = age
     card.contact.date_of_birth = None
     card.contact.program_type = None
@@ -475,6 +478,64 @@ async def test_send_to_lab_implicit_switch_writes_event(
     ]
     assert len(switched) == 1
     assert switched[0].kwargs["payload"]["decided_by"] == "manager"
+
+
+async def test_switch_refused_after_she_came_to_the_lab(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # fix-3 §4.14: from arrival the panel is already being filled — a switch
+    # would re-cut it under the operator's hands. Finish or cancel the visit
+    # first; the refusal names the day she came.
+    card = _card(kind=TrackBStageKind.ACTIVE)
+    card.contact.program_type = "donor"
+    card.analyses.came_on = date(2026, 7, 30)
+    mocks.fetcher.fetch_card.return_value = card
+
+    out = await tools["set_switch_program"].run(
+        {"program": "surrogate", "full_ru": "передумала", "full_uz": "fikri o'zgardi"},
+        _ctx(container),
+    )
+
+    text = out["content"][0]["text"]
+    assert "refused" in text
+    assert "2026-07-30" in text
+    mocks.setter.set_program_type.assert_not_awaited()
+
+
+async def test_switch_after_came_stages_nothing_on_a_compose_turn(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # The gate sits ABOVE the stage point — a refused switch never parks.
+    card = _card(kind=TrackBStageKind.ACTIVE)
+    card.contact.program_type = "donor"
+    card.analyses.came_on = date(2026, 7, 30)
+    mocks.fetcher.fetch_card.return_value = card
+    staging = _Staging()
+
+    out = await tools["set_switch_program"].run(
+        {"program": "surrogate", "full_ru": "передумала", "full_uz": "fikri o'zgardi"},
+        _ctx(container, confirmed=False, staging=staging),
+    )
+
+    assert "refused" in out["content"][0]["text"]
+    assert staging.items == []
+
+
+async def test_switch_before_she_came_still_goes_through(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # An ANNOUNCED send is still switchable — the lab rebuilds it (§4.14).
+    card = _card(kind=TrackBStageKind.ACTIVE)
+    card.contact.program_type = "donor"
+    mocks.fetcher.fetch_card.return_value = card
+
+    out = await tools["set_switch_program"].run(
+        {"program": "surrogate", "full_ru": "передумала", "full_uz": "fikri o'zgardi"},
+        _ctx(container),
+    )
+
+    assert out["content"][0]["text"] == "program set: surrogate"
+    mocks.setter.set_program_type.assert_awaited_once()
 
 
 async def test_switch_invalid_decided_by_refuses(

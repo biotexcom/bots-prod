@@ -33,6 +33,7 @@ from apps.lab.features.board.card_ops import (
     post_card_photo,
 )
 from apps.lab.features.board.render import (
+    PROGRAM_TOPIC_ICON,
     force_uz,
     jump_link,
     program_emoji,
@@ -41,7 +42,7 @@ from apps.lab.features.board.render import (
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import LabProgram, LabSendStatus
 from apps.lab.models.send import LabSend
-from apps.lab.models.snapshot import build_initial_snapshot
+from apps.lab.models.snapshot import build_initial_snapshot, merge_snapshot_for_program
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.lab_send_watchman import fire_lab_surface
 from libs.core.date_format import format_day_month
@@ -365,12 +366,16 @@ class SendService:
             None,
         )
 
-    async def _rename_topic(self, send: LabSend, cfg: LabConfig) -> None:
+    async def _rename_topic(
+        self, send: LabSend, cfg: LabConfig, *, icon: str | None = None
+    ) -> None:
         """board ↔ topic sync: the personal topic title carries her name, her
         manager and her state, so every one of those changing repaints it.
 
-        Rename-only — OMIT icon_custom_emoji_id (None = keep the program icon;
-        "" would strip it). A no-op rename is quiet (design §4.12).
+        Rename-only by default — an OMITTED icon_custom_emoji_id keeps the
+        program icon ("" would strip it). A program switch (fix-3 §4.14) is the
+        one caller that passes a new `icon`. A no-op rename is quiet (design
+        §4.12).
         """
         if send.topic_thread_id is None:
             return
@@ -385,7 +390,10 @@ class SendService:
         )
         try:
             await self._sender.edit_forum_topic(
-                cfg.group_id, send.topic_thread_id, name=title
+                cfg.group_id,
+                send.topic_thread_id,
+                name=title,
+                icon_custom_emoji_id=icon,
             )
             logger.info("lab_topic_renamed", send_id=send.id, title=title)
         except TelegramBadRequest as exc:
@@ -422,6 +430,51 @@ class SendService:
         await self._edit_board_card(cfg.group_id, send)
         await self._rename_topic(send, cfg)
         logger.info("lab_repaint_identity_completed", send_id=send_id)
+
+    async def rebuild_send_program(self, send_id: int, program: LabProgram) -> None:
+        """fix-3 §4.14 (item n): she switched program while the send is still
+        ANNOUNCED — the send follows her instead of being re-dispatched.
+
+        Three surfaces move together: the row's program, its panel snapshot
+        (re-cut by `merge_snapshot_for_program`), and what the lab sees — the
+        board card and the topic's icon + title. From ARRIVED the switch is
+        already refused on the manager side; the status check here is the
+        lab-side belt, so a filled panel can never be re-cut mid-collection.
+        """
+        send = await self._repo.get(send_id)
+        if send is None:
+            logger.debug("lab_rebuild_program_gone", send_id=send_id)
+            return
+        if send.status is not LabSendStatus.ANNOUNCED:
+            logger.info(
+                "lab_rebuild_program_refused", send_id=send_id, status=send.status
+            )
+            return
+        if send.program is program:
+            logger.debug("lab_rebuild_program_noop", send_id=send_id)
+            return
+        cfg = self._registry.get(send.lab_id)
+        if cfg is None:
+            logger.warning("lab_rebuild_program_lab_missing", send_id=send_id)
+            return
+        logger.info(
+            "lab_rebuild_program_started",
+            send_id=send_id,
+            was=send.program,
+            program=program,
+        )
+        await self._repo.set_program(send_id, program)
+        snapshot = await self._repo.read_snapshot(send_id)
+        await self._repo.set_snapshot(
+            send_id, merge_snapshot_for_program(snapshot, program)
+        )
+        fresh = await self._repo.get(send_id)
+        if fresh is None:  # deleted between the two reads — nothing to repaint
+            logger.warning("lab_rebuild_program_gone", send_id=send_id)
+            return
+        await self._edit_board_card(cfg.group_id, fresh)
+        await self._rename_topic(fresh, cfg, icon=PROGRAM_TOPIC_ICON.get(program))
+        logger.info("lab_rebuild_program_completed", send_id=send_id, program=program)
 
     async def _edit_board_card(
         self,

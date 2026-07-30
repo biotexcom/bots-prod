@@ -14,6 +14,7 @@ from typing import Any
 from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.enums import EventType
 from apps.potential.services.track_state.question_state import (
+    QuestionPerformer,
     QuestionStateKind,
     compute_question_state,
 )
@@ -255,3 +256,37 @@ def test_ruling_on_an_older_question_leaves_the_new_one_open() -> None:
     q = compute_question_state(events)
     assert q.kind is QuestionStateKind.OPEN
     assert q.ask_event_id == 12
+
+
+def test_a_program_switch_leaves_an_open_doctor_question_where_it_stands() -> None:
+    """fix-3 §4.14, owner verbatim: «вопрос врачу не снимается!».
+
+    A switch moves the program column, nothing else: the doctor she already
+    asked is still owed his answer, and the NEW program's doctor is a separate,
+    immediately allowed ask. This is a GUARD — the fold has no switch arm, and
+    it must never grow one.
+    """
+    asked = [_question_ev(id=10, program="surrogate")]
+    switch = _ev(
+        11,
+        EventType.PROGRAM_SWITCHED,
+        {
+            "program": "donor",
+            "prev_program": "surrogate",
+            "decided_by": "manager",
+            "full_ru": "хочет быть донором",
+            "full_uz": "donor bo'lishni xohlaydi",
+        },
+    )
+
+    before = compute_question_state(asked).for_performer(QuestionPerformer.DOCTOR_1ST)
+    after = compute_question_state([*asked, switch]).for_performer(
+        QuestionPerformer.DOCTOR_1ST
+    )
+
+    assert after == before
+    assert after.kind is QuestionStateKind.OPEN
+    second = compute_question_state([*asked, switch]).for_performer(
+        QuestionPerformer.DOCTOR_2ND
+    )
+    assert second.kind is not QuestionStateKind.OPEN

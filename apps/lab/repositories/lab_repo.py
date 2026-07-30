@@ -175,6 +175,16 @@ class LabRepository:
                 conn, send_id=send_id, event_type=event, created_by=created_by
             )
 
+    async def set_program(self, send_id: int, program: str) -> None:
+        """fix-3 §4.14: her program changed before she came — the send follows
+        it (the panel snapshot is re-cut by the caller in the same step)."""
+        await self._pool.execute(
+            "UPDATE call_bot.lab_sends "
+            "SET program=$2, last_activity_at=now() WHERE id=$1",
+            send_id,
+            program,
+        )
+
     async def touch_activity(self, send_id: int) -> None:
         await self._pool.execute(
             "UPDATE call_bot.lab_sends SET last_activity_at=now() WHERE id=$1", send_id

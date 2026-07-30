@@ -886,6 +886,18 @@ async def _run_set_switch_program(args: dict[str, Any], ctx: ToolContext) -> Too
         )
         if block is not None:
             return _refuse(ctx, "set_switch_program", contact_id, block)
+        came_on = card.analyses.came_on
+        if card.analyses.kind is TrackBStageKind.ACTIVE and came_on is not None:
+            # fix-3 §4.14: the lab is already filling her panel — a switch would
+            # re-cut it mid-collection. The legal paths are finishing the panel
+            # or cancelling the visit; both close this send first.
+            return _refuse(
+                ctx,
+                "set_switch_program",
+                contact_id,
+                f"already came on {came_on}",
+                reply=ProducerMsg.switch_after_came(came_on),
+            )
         prev_program = card.contact.program_type
         if (
             prev_program is not None

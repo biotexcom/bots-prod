@@ -106,6 +106,15 @@ class ProducerMsg:
     def program_set(program: object) -> str:
         return f"program set: {program}"
 
+    @staticmethod
+    def switch_after_came(came_on: object) -> str:
+        """fix-3 §4.14: from her arrival the panel is being filled — re-cutting
+        it under the operator's hands is closed until the visit ends."""
+        return (
+            f"refused: she already came to the lab on {came_on} — "
+            "finish or cancel the visit first"
+        )
+
     # -- reschedule_send ------------------------------------------------------
     NEW_DATE_ISO = "error: new_date must be ISO YYYY-MM-DD"
     RESCHEDULE_STAGE_NOT_ACTIVE = (
