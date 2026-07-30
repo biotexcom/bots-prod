@@ -76,10 +76,12 @@ EXPLICITLY flagged, never a silent default. The §6 GROUND-TRUTH gate enforces t
     surfaced red only at Execute)
 - **Reuse our own code:** grep the repo (the concept / verb) before authoring — reuse > rewrite.
 - **Catalog check (MANDATORY):** read ALL the `dry` skill's card shards
-  (`.claude/skills/dry/cards-*.md`) + `docs/system/dry-registry.md` + the
-  `docs/system/dry-symbols/` shard(s) for the touched packages; the plan carries a ledger
-  line "catalog checked: cards read <the cards-*.md filenames>; nearest X, Y; why not
-  reused" (or "reused: X"). A plan without it fails the REUSE-CATALOG gate. RE-RUN the reuse probe
+  (`.claude/skills/dry/cards-*.md`) + `docs/system/dry-registry.md` IN FULL. The
+  `docs/system/dry-symbols/` shards are GREP-ON-DEMAND, never a full read (generated indexes,
+  thousands of lines — owner 2026-07-30): grep the shards of the packages the plan CHANGES
+  for the plan's concepts/new symbol names; read only the hits. The plan carries a ledger line
+  "catalog checked: cards read <the cards-*.md filenames>; symbol shards grepped: <queries>;
+  nearest X, Y; why not reused" (or "reused: X"). A plan without it fails the REUSE-CATALOG gate. RE-RUN the reuse probe
   (`uv run python -m tooling.dry.probe.reuse_probe "<concepts>"`) if Plan introduces ANY
   component/concept the design's probe report did not cover — the REUSE-CATALOG ledger line
   cites the design's probe report (or the re-run).

@@ -173,6 +173,15 @@ moved files. `grep -rn` each OLD path repo-wide and count EVERY reference site �
 `pyproject.toml`, compose comments) + docs citations — as part of the change.
 Under-counting reference sites (esp. tests that SKIP today so the stale ref hides) is a recurring
 defect; surface the full count here so Plan can task each repoint (see `dev-plan` §3 path-grep).
+**Deletion completeness — when the design deletes OR retires SYMBOLS** (any deletable named
+symbol — e.g. a function, class, tool, column, event; "retire" = stop using, same duty as
+delete): for EVERY symbol the design's deletion/retired list names, `grep -rn "<symbol>"`
+repo-wide and enumerate its reference sites IN THE DOC — production code, tests, drift-locks,
+docs — each with a fate: dies with the symbol / stays (state why) / repoints to a named
+replacement. A symbol with an un-enumerated reference site must NOT stay on the deletion list —
+the symbol-level twin of the path-grep above (owner 2026-07-30; proven same day: fix-3's design
+listed `confirm_turn` as retired while the doctor press path still called it — caught only at
+Plan).
 **Decision-reversal sweep** — when a core decision changes mid-design, `grep -rn` the superseded
 choice across THIS doc + every linked doc (foundation / hand-off) + memory, and update EVERY site;
 a stale contradictory reference is a defect.
