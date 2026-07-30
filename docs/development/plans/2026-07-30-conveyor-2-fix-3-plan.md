@@ -803,6 +803,34 @@ class MirrorService:
 **DoD:** the E2E foreign-event repaint passes; the press path's own event does not double-edit
 (skip contextvar test); no write path can fail because of a mirror failure.
 
+**Execute amendments (2026-07-30, session A):**
+- A1 **Screen routing narrowed to the MAIN CARD.** The plan's screen names
+  (`card`/`track_b_menu`/`list`) do not exist; the live values written by
+  `set_current_screen` are `{main, card, submenu}`. `submenu` is written by BOTH
+  track-A and track-B sub-cards, so a repaint there could replace the sub-card the
+  manager is reading with the OTHER track's screen — it is skipped with a debug line
+  (her next open reads fresh DB). The list screen writes no value at all, so it is
+  covered by the same skip. Item (h)'s live complaint — «карточка не
+  перерисовывается» — is fully closed; extending to the sub-card needs a per-track
+  screen value first (carried to the hand-off).
+- A2 **MirrorProvider depends on the CONTAINER alone**, and resolves each push's deps
+  (pool · bot · session · CardFetcher · settings) inside a request scope opened in the
+  provider — the composition root, where `container.get` is sanctioned (DI §5/§6, and
+  the `container.get` drift-guard excludes `/providers/`). The first shape injected an
+  APP-scope card fetcher into the provider and broke the graph of a dozen partial test
+  containers that assemble the sinks; this shape drops into any container in one line.
+- A3 **Dishka binds ONE factory per type** (proven by a run probe): a protocol already
+  bound at REQUEST through the repo's `AnyOf` CANNOT also be bound at APP — the REQUEST
+  binding wins and the APP lookup fails at graph build. That is why `contact.py` splits
+  `ContactByIdReader` (APP) from `ContactByIdAnyReader` (REQUEST); DI rule 11's «same
+  Protocol at two scopes» holds only for DIFFERENT keys. A2 avoids the question entirely.
+- A4 `MirrorEventWriter` is a SUBCLASS of `CandidateEventsRepository`, not a delegating
+  wrapper: the provider's `AnyOf` includes the CONCRETE repository, so the single object
+  handed out must really be one.
+- A5 The 10 partial test containers that assemble `LabSinkProvider`/`DoctorSinkProvider`/
+  `CandidateEventsProvider` gained `MirrorProvider()` (the plan's own instruction for a
+  `GraphMissingFactoryError`).
+
 ### Task 9 — mirror, lab half (design 4.8 item o)
 
 **Files:**
