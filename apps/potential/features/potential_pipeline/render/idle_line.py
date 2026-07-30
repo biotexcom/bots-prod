@@ -10,6 +10,19 @@ from apps.potential.features.potential_pipeline.render.action_icon import Action
 from apps.potential.features.potential_pipeline.render.full_text_block import (
     format_full_text_block,
 )
+from apps.potential.features.potential_pipeline.render.track_b_analyses_line import (
+    build_analyses_lines,
+)
+from apps.potential.features.potential_pipeline.render.track_b_doctor_1st_line import (
+    build_doctor_1st_lines,
+)
+from apps.potential.features.potential_pipeline.render.track_b_doctor_2nd_line import (
+    build_doctor_2nd_lines,
+)
+from apps.potential.features.potential_pipeline.render.track_b_treatment_line import (
+    build_treatment_lines,
+)
+from apps.potential.features.potential_pipeline.render.track_line import TrackLine
 from apps.potential.features.potential_pipeline.render.weekday import (
     format_day_month_short,
 )
@@ -28,6 +41,18 @@ _CLOSED_B: Final[tuple[TrackBStageKind, ...]] = (
     TrackBStageKind.CLOSED_SUCCESS,
     TrackBStageKind.CLOSED_NEGATIVE,
 )
+
+
+def _card_full(lines: list[TrackLine]) -> tuple[str, str]:
+    """The accordion the CARD draws for this stage (fix-3 §4.9, item i).
+
+    The sleeping row reads it from the card's own builder instead of the state
+    field, because they are not always the same text: the lab's bare-fact
+    auto-close has NO brain-composed reason, and the card supplies the fact
+    itself. Reading the empty field left the 💤 row silent about a girl who did
+    not come. Empty when the stage draws no line at all.
+    """
+    return (lines[0].full_ru, lines[0].full_uz) if lines else ("", "")
 
 
 def _bkind(k: TrackBStageKind) -> TrackStateKind:
@@ -116,51 +141,59 @@ def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:  # noqa:
     # double-close then honestly resolves to "last actually-closed wins".
     a = row.analyses
     if a.kind in _CLOSED_B and a.closed_at is not None:
+        full_ru, full_uz = _card_full(build_analyses_lines(a, today))
         candidates.append(
             _IdleCandidate(
                 a.closed_at,
                 a.closed_event_id,
                 _bkind(a.kind),
                 ActionIcon.ANALYSES.value,
-                a.full_ru,
-                a.full_uz,
+                full_ru,
+                full_uz,
                 reason_code=a.closed_reason_code,
             )
         )
     t = row.treatment
     if t.kind in _CLOSED_B and t.closed_at is not None:
+        full_ru, full_uz = _card_full(build_treatment_lines(t, today))
         candidates.append(
             _IdleCandidate(
                 t.closed_at,
                 t.closed_event_id,
                 _bkind(t.kind),
                 ActionIcon.TREATMENT.value,
-                t.full_ru,
-                t.full_uz,
+                full_ru,
+                full_uz,
             )
         )
     d1 = row.doctor_1st
     if d1.kind in _CLOSED_B and d1.closed_at is not None:
+        full_ru, full_uz = _card_full(
+            build_doctor_1st_lines(d1, row.treatment, today, row.verdict_plan)
+        )
         candidates.append(
             _IdleCandidate(
                 d1.closed_at,
                 d1.closed_event_id,
                 _bkind(d1.kind),
                 ActionIcon.DOCTOR_1ST.value,
-                d1.full_ru,
-                d1.full_uz,
+                full_ru,
+                full_uz,
             )
         )
     d2 = row.doctor_2nd
     if d2.kind in _CLOSED_B and d2.closed_at is not None:
+        full_ru, full_uz = _card_full(
+            build_doctor_2nd_lines(d2, today, row.verdict_plan)
+        )
         candidates.append(
             _IdleCandidate(
                 d2.closed_at,
                 d2.closed_event_id,
                 _bkind(d2.kind),
                 ActionIcon.DOCTOR_2ND.value,
-                d2.donor_full_ru or "",
-                d2.donor_full_uz or "",
+                full_ru,
+                full_uz,
             )
         )
     if row.track_c.kind in _CLOSED and row.track_c.closed_at is not None:

@@ -117,18 +117,18 @@ def _count_overdue_tracks(row: CandidateRow, today: date) -> int:
 
 def plan_hint_for_row(row: CandidateRow) -> tuple[str, str]:
     """ф6 §4.3-E: the row's remaining-plan hint as (full_ru, full_uz) Markdown,
-    ('', '') when nothing remains. When a partial re-take is ACTIVE, the hint
-    LEADS with the bold «Сдаёт: {labels}.» line (omitted when its text is empty,
-    Clarify 1). Both doctors' steps merge into ONE icon per type — fix-4 F2-08
-    retired the per-doctor attribution this used to switch on."""
-    hint_ru, hint_uz = plan_hint_texts(row.verdict_plan.remaining())
-    a = row.analyses
-    if a.kind is TrackBStageKind.ACTIVE and a.is_retake and a.full_ru:
-        bold_ru = f"**Сдаёт: {a.full_ru}.**"
-        bold_uz = f"**Topshiradi: {a.full_uz or a.full_ru}.**"
-        hint_ru = f"{bold_ru}\n{hint_ru}" if hint_ru else bold_ru
-        hint_uz = f"{bold_uz}\n{hint_uz}" if hint_uz else bold_uz
-    return hint_ru, hint_uz
+    ('', '') when nothing remains. Both doctors' steps merge into ONE icon per
+    type — fix-4 F2-08 retired the per-doctor attribution this used to switch on.
+
+    fix-3 §4.9 (item i): the bold «Сдаёт: …» line a re-take used to lead with is
+    GONE. Its only source was `AnalysesState.full_ru` — the very text the row's
+    accordion already shows — so every retake row said the same sentence twice.
+    An accordion never repeats what its own line already carries; naming the
+    individual analyses again would need a source that records WHICH ones she is
+    re-taking, and no such record exists today (the lab send always carries the
+    whole program panel).
+    """
+    return plan_hint_texts(row.verdict_plan.remaining())
 
 
 def format_candidate_view(  # noqa: C901, PLR0912

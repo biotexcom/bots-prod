@@ -1056,6 +1056,30 @@ nothing to name → no line; full suite; commit `fix3(T13): list↔card accordio
 **DoD:** parity drift-test green over every constructor; the 🔴 no-show list row carries the
 card's fact accordion.
 
+**Execute amendments (2026-07-30, session B — the file list did not survive the code):**
+- D1 **The channel switch is unnecessary; the SOURCE was the defect.** `templates/list.py`'s
+  `state_lines` branch already passes a `<blockquote expandable>` through untouched
+  (`list.py:158`), and `format_full_text_block` emits byte-identically to the `view` branch —
+  so an idle row was never missing the CHANNEL. It was missing the TEXT: `build_idle_line`
+  read `AnalysesState.full_ru`, which the lab's bare-fact auto-close leaves EMPTY, while the
+  card's own builder supplies `ReceiveTemplates.lab_no_show_fact()`. Fixed where the divergence
+  is: the four track-B candidates now take their accordion from the CARD builders
+  (`_card_full`), the list composing nothing of its own (F2-24's rule, extended to idle). The
+  other five constructors in the new drift-lock were already in agreement.
+- D2 **`format_candidate_state_lines` has NO production caller** (tests only) — the plan's
+  «returns the idle line's expandable through the CandidateListView channel» describes a
+  function nothing renders. It keeps working through the same fixed `build_idle_line`; whether
+  it should exist at all is a Post-work question, not a render change.
+- D3 **`retake_labels` CANNOT be derived — the «Сдаёт:» garnish is deleted instead.** The
+  design sources it from «the send's snapshot slot displays», but a retake send is created with
+  the FULL program panel (`create_send` → `build_initial_snapshot`), every slot empty and
+  nameless; `is_retake` means only «a previous stage closed». So the snapshot cannot say WHICH
+  analyses she is re-taking — the only text that ever could was `AnalysesState.full_ru`, i.e.
+  the accordion the garnish duplicated (the live DUP this item is about). `plan_hint_for_row`
+  therefore drops the line entirely (the design's own «nothing to name → no line»), and NO
+  speculative `retake_labels` field is added. Naming the analyses again needs a real record
+  written at compose time — an OWNER decision (🟡), not an Execute invention.
+
 ### Task 14 — program_switched joins the visible accordion (design 4.12) [P]
 
 **Files:** `apps/potential/services/track_state/compute_analyses.py` (+`PROGRAM_SWITCHED` arm:

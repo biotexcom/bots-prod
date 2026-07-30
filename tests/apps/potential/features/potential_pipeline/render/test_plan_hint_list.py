@@ -78,7 +78,12 @@ def test_active_b_row_gains_plan_hint_expandable() -> None:
     assert "пересдать мазок." in joined
 
 
-def test_retake_main_line_hint_leads_with_bold_sdaet() -> None:
+def test_a_retake_row_never_echoes_its_own_accordion() -> None:
+    """fix-3 §4.9 (item i): «Сдаёт: …» was built from `AnalysesState.full_ru` —
+    the SAME text the row's own accordion already shows, so every retake row
+    said everything twice (the live DUP). The garnish is gone: the accordion
+    states what she is re-taking, in the words it was written in.
+    """
     row = _row(
         analyses=AnalysesState(
             kind=TrackBStageKind.ACTIVE,
@@ -93,8 +98,10 @@ def test_retake_main_line_hint_leads_with_bold_sdaet() -> None:
     )
     view = format_candidate_view(row, _TODAY)
     assert view is not None
-    hint = next(e for e in view.expandables if "Сдаёт" in e.full_ru)
-    assert hint.full_ru.startswith("**Сдаёт: кровь на ХГЧ.**")
+    joined = "\n".join(e.full_ru for e in view.expandables)
+    assert "Сдаёт" not in joined
+    assert joined.count("кровь на ХГЧ") <= 1  # the accordion, and only there
+    assert "пересдать мазок." in joined  # the plan hint itself still rides
 
 
 def test_all_steps_started_no_hint_entry() -> None:
