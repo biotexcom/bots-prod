@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: f6da344f2 · symbols 172 · documented 169 · undocumented 3 -->
+<!-- generated: f1c69d112 · symbols 172 · documented 169 · undocumented 3 -->
 
 ## all
 `all_in_norm() -> str` — The clean-summary verdict. · `apps/doctor/features/board/templates.py:116`

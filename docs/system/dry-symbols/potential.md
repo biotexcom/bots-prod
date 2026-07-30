@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: f6da344f2 · symbols 941 · documented 250 · undocumented 691 -->
+<!-- generated: f1c69d112 · symbols 941 · documented 250 · undocumented 691 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -660,7 +660,7 @@
 `record_verdict_treatment(contact_id, telegram_id, previous_analysis_event_id, original_lang, normalized_by_llm, treatment_end_date, full_ru, full_uz) -> tuple[int, int]` · `apps/potential/services/protocols.py:192`
 
 ## register
-`register() -> None` · `apps/potential/mcp_producer_tools.py:2086`
+`register() -> None` · `apps/potential/mcp_producer_tools.py:2102`
 `register() -> None` · `apps/potential/mcp_tools.py:181`
 
 ## render
@@ -1106,7 +1106,7 @@
 `DASH = '—'` · `apps/potential/services/report/templates/detail.py:19`
 `DEAD_END_POPUP = {0: ListTemplates.popup_already_first_page, -1: ListTemplate…` · `apps/potential/features/potential_pipeline/render/keyboard_parts.py:21`
 `DEFAULT_FILE_KIND = 'document'` · `apps/potential/services/track_state/conversation_state.py:42`
-`DELIVERY_TOOLS = frozenset({'ask_lab', 'deliver_to_topic', 'ask_doctor', 'del…` · `apps/potential/mcp_producer_tools.py:2081`
+`DELIVERY_TOOLS = frozenset({'ask_lab', 'deliver_to_topic', 'ask_doctor', 'del…` · `apps/potential/mcp_producer_tools.py:2097`
 `DOC_TYPES = frozenset(get_args(PassportDocType.__value__))` · `apps/potential/repositories/passport_repo.py:19`
 `DONOR_AGE_MAX_INCLUSIVE = 31` · `apps/potential/common/constants.py:8`
 `FLEW_RU = '🛫 улетели'` · `apps/potential/services/report/templates/summary.py:19`
@@ -1115,9 +1115,9 @@
 `PAGE_SIZE = 5` · `apps/potential/common/constants.py:5`
 `PASSPORT_FRESH_DAYS = 60` · `apps/potential/common/constants.py:14`
 `POPUP_MAX_LEN = 200` · `apps/potential/common/constants.py:22`
-`PRESS_PRECEDENCE = {'link_by_passport': 0, 'set_switch_program': 1, 'send_to_la…` · `apps/potential/mcp_producer_tools.py:2065`
-`PRODUCER_TOOL_RUNNERS = {'link_by_passport': _run_link_by_passport, 'send_to_lab': _…` · `apps/potential/mcp_producer_tools.py:2050`
-`STAGEABLE_TOOLS = frozenset({'link_by_passport', 'send_to_lab', 'reschedule_se…` · `apps/potential/mcp_producer_tools.py:299`
+`PRESS_PRECEDENCE = {'link_by_passport': 0, 'set_switch_program': 1, 'send_to_la…` · `apps/potential/mcp_producer_tools.py:2081`
+`PRODUCER_TOOL_RUNNERS = {'link_by_passport': _run_link_by_passport, 'send_to_lab': _…` · `apps/potential/mcp_producer_tools.py:2066`
+`STAGEABLE_TOOLS = frozenset({'link_by_passport', 'send_to_lab', 'reschedule_se…` · `apps/potential/mcp_producer_tools.py:300`
 `STOP_BLOCKED_ACTIONS = frozenset({CardAction.PERIOD, CardAction.PERIOD_MENU, CardAc…` · `apps/potential/features/potential_pipeline/callbacks.py:171`
 `SURROGATE_AGE_MAX_INCLUSIVE = 40` · `apps/potential/common/constants.py:10`
 `THINK_HARD_LINE = "Think hard about this turn: it carries a file — read it car…` · `apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py:94`

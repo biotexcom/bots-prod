@@ -62,6 +62,7 @@ from libs.doctor_link import (
     DoctorDispatcher,
     QuestionAsk,
 )
+from libs.files.pdf_preview import first_page_jpeg, is_pdf
 from libs.files.repo import FilesRepository
 from libs.flows.observer_proposals import ProposalPressSide
 from libs.lab_link import LabDispatcher, LabLinkProgram, LabNotLoadedError
@@ -682,9 +683,15 @@ async def _reupload_document_as_photo(
     """F2-28 owner rule: a passport sent as an uncompressed DOCUMENT is
     re-uploaded as a PHOTO at save — every downstream post keeps photo
     semantics; the manager never cares which checkbox she used. Bytes come
-    fresh from Telegram; the flash message is deleted at once. Non-image
-    mime (a rare PDF scan) → None: keep the document id, degrade loudly."""
-    if mime is not None and not mime.startswith("image/"):
+    fresh from Telegram; the flash message is deleted at once.
+
+    fix-3 (owner 2026-07-30, «на карточке паспорт должен быть фото»): a PDF
+    scan is no longer refused — its first page is RENDERED and that picture
+    becomes the stored photo, so the lab board, the doctor's card and the
+    identity confrontation all get a FACE without each wiring bytes of its own.
+    The PDF itself stays in the archive untouched. Anything that is neither an
+    image nor a PDF → None: keep the document id, degrade loudly."""
+    if mime is not None and not (mime.startswith("image/") or is_pdf(mime)):
         logger.warning(
             "passport_photo_normalize_failed", reason="non_image_mime", **log_extra
         )
@@ -697,10 +704,19 @@ async def _reupload_document_as_photo(
     except (TelegramBadRequest, TelegramNetworkError) as e:
         logger.warning("passport_photo_normalize_failed", reason=str(e), **log_extra)
         return None
+    data = buf.getvalue()
+    if is_pdf(mime):
+        rendered = first_page_jpeg(data)
+        if rendered is None:
+            logger.warning(
+                "passport_photo_normalize_failed", reason="pdf_render", **log_extra
+            )
+            return None
+        data = rendered
     # fix-3 §4.4: the bytes→photo_id trick has ONE home now (the board card's
     # photo-look arm needs the same move at post time).
     photo_id = await upload_bytes_as_photo(
-        ctx.bot, ctx.telegram_id, buf.getvalue(), filename="passport.jpg"
+        ctx.bot, ctx.telegram_id, data, filename="passport.jpg"
     )
     if photo_id is None:
         logger.warning("passport_photo_normalize_failed", reason="upload", **log_extra)

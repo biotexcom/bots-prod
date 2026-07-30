@@ -9,6 +9,7 @@
 - `libs.providers.observer_proposals` — DI wiring for the proposal fate repo
 - `libs.flows.*` — observer proposals · deliveries map · topic-turn queue → `cards-libs-flows.md`
 - `libs.providers.delivered_refs` — DI wiring for the deliveries-map repo
+- `libs.files.pdf_preview` — a PDF's first page as a JPEG (a passport must show a FACE)
 - `libs.files.markers` — brain-facing glance marker for a captured bare file
 - `libs.files.bare_capture` — shared bare-file capture→glance seam (doctor + lab General)
 - `libs.files.link_tokens` — temporary file links for the conversation thread
@@ -105,6 +106,29 @@
   fate repo — a distinct APP singleton over the same Pool).
 - **Example:** resolved via `get_libs_providers()`; consumers inject
   `DeliveredRefsRepo`.
+
+### libs.files.pdf_preview
+`libs/files/pdf_preview.py`
+**Card scope:** paths `libs/files/pdf_preview.py` · verified `HEAD`
+- **Use when:** a PDF must be SHOWN as a picture — `first_page_jpeg(data)` renders
+  page 1 at 2× and returns JPEG bytes, `None` when the file cannot be drawn
+  (encrypted, corrupt, empty). Owner's rule 2026-07-30: a PASSPORT on a card is
+  always a FACE, whatever it arrived as; analyses inside a topic stay whatever
+  they arrived as. Two consumers today: the save-time passport normalize
+  (`mcp_producer_tools._reupload_document_as_photo` — the RENDERING becomes the
+  stored photo id, so every later surface gets a face for free) and the display
+  arm (`libs.telegram.file_send.send_as_photo_or_document`, for ids stored
+  before this shipped).
+- **Extension points:** `is_pdf(mime)` is the ONE place the mime string is
+  spelled. Render scale / JPEG quality / the Telegram side-sum cap are module
+  constants — a second page or a multi-page contact sheet would be a new
+  function here, never a flag on this one.
+- **NOT for / do not merge with:** vision READING of a document
+  (`libs.llm.engine.document_reader` — that extracts facts, this draws pixels);
+  the archive copy (the original PDF stays in GCS untouched — this is a preview,
+  never a replacement).
+- **Example** (a PDF passport at save): `data = first_page_jpeg(raw) or raw` →
+  `upload_bytes_as_photo(...)`.
 
 ### libs.files.markers
 `libs/files/markers.py`

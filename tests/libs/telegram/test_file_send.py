@@ -173,15 +173,16 @@ async def test_document_with_image_mime_is_reuploaded_as_a_photo() -> None:
     api.send_document.assert_not_awaited()
 
 
-async def test_non_image_mime_goes_out_as_a_document_without_fetching() -> None:
+async def test_an_undrawable_mime_goes_out_as_a_document_without_fetching() -> None:
+    # Neither an image nor a PDF — nothing to draw, so no bytes are even read.
     api = _api()
-    fetch = AsyncMock(return_value=b"pdf")
+    fetch = AsyncMock(return_value=b"zip")
     await send_as_photo_or_document(
         cast(FileSendApi, api),
         7,
         _DOC_ID,
         thread_id=3,
-        mime="application/pdf",
+        mime="application/zip",
         fetch_bytes=fetch,
         opts=SendOpts(caption="cap"),
     )
@@ -299,3 +300,53 @@ async def test_upload_bytes_degrades_on_a_telegram_refusal(exc: Exception) -> No
     bot = AsyncMock()
     bot.send_photo.side_effect = exc
     assert await upload_bytes_as_photo(bot, 42, b"jpeg-bytes") is None
+
+
+# ---- owner 2026-07-30: паспорт на карточке — всегда картинка -----------------
+
+_PDF = (
+    b"%PDF-1.4\n"
+    b"1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
+    b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+    b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]/Contents 4 0 R"
+    b"/Resources<</Font<</F1 5 0 R>>>>>>endobj\n"
+    b"4 0 obj<</Length 44>>stream\n"
+    b"BT /F1 24 Tf 20 40 Td (PASSPORT) Tj ET\n"
+    b"endstream endobj\n"
+    b"5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n"
+    b"trailer<</Root 1 0 R>>\n"
+)
+
+
+async def test_a_pdf_passport_is_drawn_and_sent_as_a_photo() -> None:
+    # A PDF cannot be re-uploaded into a photo — its first page is RENDERED,
+    # and that picture is what the card shows.
+    api = _api()
+    await send_as_photo_or_document(
+        cast(FileSendApi, api),
+        7,
+        _DOC_ID,
+        thread_id=3,
+        mime="application/pdf",
+        fetch_bytes=AsyncMock(return_value=_PDF),
+        opts=SendOpts(caption="cap"),
+    )
+    sent = api.send_photo.await_args.args[1]
+    assert isinstance(sent, BufferedInputFile)
+    assert sent.data.startswith(b"\xff\xd8\xff")  # a real JPEG, not the PDF
+    api.send_document.assert_not_awaited()
+
+
+async def test_an_undrawable_pdf_degrades_to_the_document() -> None:
+    api = _api()
+    await send_as_photo_or_document(
+        cast(FileSendApi, api),
+        7,
+        _DOC_ID,
+        thread_id=3,
+        mime="application/pdf",
+        fetch_bytes=AsyncMock(return_value=b"not really a pdf"),
+        opts=SendOpts(caption="cap"),
+    )
+    api.send_photo.assert_not_awaited()
+    api.send_document.assert_awaited_once()

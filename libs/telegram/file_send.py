@@ -29,6 +29,8 @@ import structlog
 from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
 from aiogram.types import BufferedInputFile
 
+from libs.files.pdf_preview import first_page_jpeg, is_pdf
+
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
@@ -214,10 +216,12 @@ async def send_as_photo_or_document(
     Four steps, knowledge first and guessing last:
     1. the id is a photo id → send it (the normal case — F2-28 normalizes a
        document passport to a photo at save time);
-    2. the stored mime says it is NOT an image → send the document, no doomed
-       photo call;
+    2. the stored mime is neither an image NOR a PDF → send the document, no
+       doomed photo call;
     3. an image behind a non-photo id → re-upload the bytes so the card renders
-       a picture (the save-time rule applied again at post time);
+       a picture (the save-time rule applied again at post time); a PDF scan →
+       its FIRST PAGE is rendered and that picture rides out instead (owner
+       2026-07-30: «на карточке паспорт должен быть фото, не документ»);
     4. nothing known → TRY the photo, and degrade to the document only when
        Telegram itself says the id is of the wrong type. Any other 400 (a bad
        caption, an over-long text) PROPAGATES — degrading there would mask a
@@ -226,6 +230,8 @@ async def send_as_photo_or_document(
     `fetch_bytes` returns None when the bytes cannot be had: the closure owns
     its own error handling, which keeps this module storage-agnostic."""
     is_image = mime is not None and mime.startswith("image/")
+    # A PDF cannot become a photo by re-upload — its first page is DRAWN.
+    drawable = is_image or is_pdf(mime)
     if resolve_kind(file_id, stored_kind=None, mime=None) == "photo":
         return await send_file(
             api, chat_id, file_id, "photo", thread_id=thread_id, opts=opts
@@ -241,8 +247,10 @@ async def send_as_photo_or_document(
             logger.warning(
                 "file_send_photo_look_degraded", reason=str(exc), chat_id=chat_id
             )
-    elif is_image and fetch_bytes is not None:
+    elif drawable and fetch_bytes is not None:
         data = await fetch_bytes()
+        if data is not None and is_pdf(mime):
+            data = first_page_jpeg(data)  # None → the document post below
         if data is None:
             logger.warning(
                 "file_send_photo_look_degraded", reason="no_bytes", chat_id=chat_id
