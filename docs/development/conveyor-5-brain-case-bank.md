@@ -953,3 +953,30 @@ validation of what the eye claims to have read.
   to the brain next to a mandatory-ask duty, the brain will explain to the
   human — mark WHY-clauses as unquotable.
 - **Application vehicle:** conveyor-2-fix-3 item (g) (owner 2026-07-30).
+
+## C34 — AFTER-ARRIVAL cancel/reschedule: name the fact out loud, raise the reason bar (owner 2026-07-30)
+- **Surface:** potential-normalizer (producer). **Live context:** the girl
+  ARRIVED (LAB_CAME 30.07, lab pressed «Пришла»), the manager then cancelled
+  the analyses action — the brain cancelled calmly. It DOES see the fact
+  (STATE «analyses: … (came 30.07, waiting)» — `advisor_context.py:334-336`;
+  HISTORY «came to the lab on …» — `:275`) but never said it.
+- **Owner ruling (verbatim):** «точно должен указать что она в лаборатории и
+  должна быть важная причина в таком случае». The force-majeure RIGHT itself
+  stays untouched — cancel AND reschedule after arrival remain allowed (the
+  owner liked the cancel working; the illness re-booking earlier the same
+  night was a de-facto after-came reschedule and went through fine).
+- **Cure (brain text — principles, no canned lines):** when cancelling or
+  rescheduling an analyses action for a girl whose state carries `came_on`
+  (she is at the lab / mid-submission): (1) the confirm NAMES the fact in the
+  brain's own words («она уже в лаборатории с сегодняшнего дня — точно
+  отменяем?» / «переносим остаток на …?»); (2) the reason bar RISES — this
+  situation expects a weighty reason: hold the answer to the Reason Quality
+  bar in this context (one push-back if it is noise — the existing
+  one-question discipline), and file it with `important=true` so the card
+  accordion shows it.
+- **Judge grades (code-checkable + one wording check):** on an after-came
+  cancel/reschedule hold-out — the confirm mentions the lab-presence fact,
+  and the recorded reason carries `important=true`.
+- **Class:** situational awareness in confirms — the brain must SAY the state
+  fact that makes the action unusual, not merely know it.
+- **Application vehicle:** conveyor-2-fix-3 item (k) (owner 2026-07-30).
