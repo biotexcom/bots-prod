@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 776e0f0c0 · symbols 941 · documented 250 · undocumented 691 -->
+<!-- generated: f6da344f2 · symbols 941 · documented 250 · undocumented 691 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -19,7 +19,7 @@
 `append(contact_id, event_type, payload, created_by) -> int` — Append the event, then repaint whoever is looking at her. · `apps/potential/adapters/mirror_writer.py:37`
 `append(contact_id, event_type, payload, created_by) -> int` · `apps/potential/repositories/candidate_events_repo.py:80`
 `append(contact_id, event_type, payload, created_by) -> int` · `apps/potential/repositories/protocols.py:23`
-`append(tool, args) -> None` — Park one validated action for the coming ✅. · `apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py:266`
+`append(tool, args) -> None` — Park one validated action for the coming ✅. · `apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py:265`
 `append_many(events) -> list[int]` — Append the batch, then repaint once per girl it touched. · `apps/potential/adapters/mirror_writer.py:79`
 `append_many(events) -> list[int]` — Atomic batch insert. · `apps/potential/repositories/candidate_events_repo.py:196`
 `append_many(events) -> list[int]` · `apps/potential/repositories/protocols.py:52`
@@ -1075,7 +1075,7 @@
 `FilterCountsService` · `apps/potential/services/filter_counts_service.py:44`
 `FinalePreconditionsNotMet` — Finale-write blocked by stale-keyboard re-check. · `apps/potential/errors.py:65`
 `FinaleService` — Track-finalization writes for the [🏁 Финал] sub-card (Phase S6.6/7). · `apps/potential/services/finale_service.py:54`
-`FsmStagingStore` — The producer dialog's compose-turn parking spot (fix-3 §4.6). · `apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py:250`
+`FsmStagingStore` — The producer dialog's compose-turn parking spot (fix-3 §4.6). · `apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py:249`
 `IdentitySearchService` · `apps/potential/services/identity_search.py:143`
 `LabPartnersReader` · `apps/potential/repositories/lab_partners_reader.py:23`
 `ListPageService` · `apps/potential/services/list_service.py:56`
@@ -1120,5 +1120,5 @@
 `STAGEABLE_TOOLS = frozenset({'link_by_passport', 'send_to_lab', 'reschedule_se…` · `apps/potential/mcp_producer_tools.py:299`
 `STOP_BLOCKED_ACTIONS = frozenset({CardAction.PERIOD, CardAction.PERIOD_MENU, CardAc…` · `apps/potential/features/potential_pipeline/callbacks.py:171`
 `SURROGATE_AGE_MAX_INCLUSIVE = 40` · `apps/potential/common/constants.py:10`
-`THINK_HARD_LINE = "Think hard about this turn: it carries a file — read it car…` · `apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py:95`
+`THINK_HARD_LINE = "Think hard about this turn: it carries a file — read it car…` · `apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py:94`
 `THREAD_REPOST_DEBOUNCE_S = 3.0` · `apps/potential/features/potential_pipeline/handlers/track_b/thread.py:68`

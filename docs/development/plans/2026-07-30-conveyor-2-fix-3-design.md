@@ -235,11 +235,14 @@ Mechanism (option A, §2):
   CURRENT state (a state change between confirm and press refuses cleanly) → instant
   collapse-to-card (`_collapse_to_card`, one edit: full text + accordions + keyboard, change
   4.13) → `state.clear()`. No `confirm_turn`, no `run_once("CONFIRMED")`, no model anywhere in
-  the path. Empty `staged_actions` on a ✅ (defensive: engine restart between confirm and press)
-  → toast «Сессия устарела — повтори» + collapse; never silent. Multi-tool presses stay
-  non-transactional exactly as today's CONFIRMED turn was (link commits, send may refuse): the
-  refusal toast + fresh card surface the partial state, and a re-entered dialog stages only the
-  remaining action (send_to_lab resolves the already-saved passport itself).
+  the path. Empty `staged_actions` on a ✅ → `logger.error` to the error topic + collapse, and
+  NOTHING said to the manager (owner 2026-07-30, superseding this section's original toast:
+  «мне надо в еррор топик слать чтобы я починил», «менеджер не исправит ничего»). The case is a
+  BRAIN defect — the brain showed a confirm without the tool call its own rules require — so it
+  belongs to the person who can repair it. Multi-tool presses stay non-transactional exactly as
+  today's CONFIRMED turn was (link commits, send may refuse): the fresh card surfaces the partial
+  state, and a re-entered dialog stages only the remaining action (send_to_lab resolves the
+  already-saved passport itself).
 - **Sync/async split.** Event-committing tools (`send_to_lab`, `reschedule_send`, `close_send`,
   `set_switch_program`, `link_by_passport`) execute SYNCHRONOUSLY in the press handler — their DB
   writes are milliseconds and their Telegram half is already backgrounded
@@ -250,8 +253,12 @@ Mechanism (option A, §2):
   card line appears when the event lands and change 4.8's push repaints the open card that same
   second. A delivery failure pages the topic only (4.5) and never erases a committed decision.
 - **Press-time refusal surfacing.** A staged tool that refuses at press (state drifted) →
-  bilingual toast «Не получилось — состояние карточки изменилось, открой карточку заново» /
-  UZ twin + `logger.error` + collapse; the card shows the real state.
+  `logger.error` (tool + verbatim refusal) to the error topic + collapse, and NOTHING said to
+  the manager (owner 2026-07-30, superseding this section's original toast). The refusal itself
+  is CORRECT behaviour — a seatbelt firing after the lab or the doctor moved first — so there is
+  nothing for her to repair; the fresh card states the real state, and the owner gets the
+  diagnosis. Both user-facing strings (`press_session_stale`, `press_state_drifted`) are
+  DELETED, not reworded.
 - **Retired by this change** (the deletion dividend): `confirm_turn`/`_confirm_turn_body`
   (`brain_dialog.py:864-998`; the group runners keep their OWN press path — unchanged),
   `ProducerOutcomeService` + `OutcomeSnapshot`/`ConfirmOutcome` (`producer_outcome.py`),

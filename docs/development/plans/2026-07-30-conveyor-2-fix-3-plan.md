@@ -468,7 +468,9 @@ pin each gate ABOVE the stage point.
   passes `staging=` into ToolContext)
 - Modify: `apps/potential/providers/confirm_deps.py` (fields per Clarify 9)
 - Modify: `libs/templates/flows.py` (+2 bilingual strings: `press_session_stale`,
-  `press_state_drifted`)
+  `press_state_drifted`) — **SUPERSEDED by the Execute amendment at the end of this task:
+  both strings are DELETED, the press says NOTHING to the manager and pages the error topic.
+  Every mention of these two toasts below is dead text, kept only as the trail of the decision.**
 - Test: `tests/apps/potential/features/potential_pipeline/handlers/track_b/
   test_producer_dialog.py` + `tests/apps/potential/scenarios/test_producer_dialog_e2e.py`
 
@@ -545,6 +547,16 @@ async def test_delivery_class_runs_in_background_after_redraw(dp, holder): ...
 
 **DoD:** the E2E dead-model test passes; press → committed rows + full-card redraw in one
 edit; no `confirm_turn`/`run_once("CONFIRMED")` call remains in `producer_dialog.py`.
+
+**Execute amendment (owner 2026-07-30, AFTER the session-A checkpoint):** both press-time
+user-facing strings are DELETED — `press_session_stale` and `press_state_drifted` are gone from
+`libs/templates/flows.py`, and neither branch says anything to the manager. Empty staged →
+`logger.error("producer_press_nothing_staged")`; a press-time refusal keeps its existing
+`logger.error("producer_press_refused")`. Both reach the error topic (ERROR+ is the handler's
+level, `telegram_error_handler.py:18`); the manager's only signal is the fresh card. Owner's
+reasoning, verbatim: «менеджер не исправит ничего… мне надо в еррор топик слать чтобы я починил».
+The design's §4.6 paragraphs were amended in the same commit so the spec cannot outlive the
+decision.
 **Risk:** double-press → `ThrottleMiddleware` (1s TTL) + empty-staged stale toast on the
 second press (state cleared) — pinned by a re-press test.
 

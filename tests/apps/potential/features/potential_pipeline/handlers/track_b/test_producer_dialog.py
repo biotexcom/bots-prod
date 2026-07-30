@@ -506,11 +506,12 @@ async def test_press_executes_staged_sync_actions_with_no_model_turn(
     assert any(e["event"] == "producer_press_completed" for e in logs)
 
 
-async def test_press_with_nothing_staged_says_so_and_collapses(
+async def test_press_with_nothing_staged_pages_the_owner_and_says_nothing(
     state: FSMContext, app_container: AsyncContainer
 ) -> None:
-    """The engine restarted between the confirm and the press: never silent,
-    never a half-run — say it, redraw her card, end the dialog."""
+    """A confirm shown with nothing staged is a BRAIN defect (owner
+    2026-07-30): only the owner can repair it, so it pages the error topic at
+    ERROR and the manager gets no text — her fresh card is the whole truth."""
     await _seed_entry(state, AsyncMock())  # no staged_actions
     cb = _cb(msg_id=610)
     cb_answer = MagicMock()
@@ -519,18 +520,24 @@ async def test_press_with_nothing_staged_says_so_and_collapses(
         state, app_container, cb=cb, callback_answer=cb_answer
     )
 
-    cb.answer.assert_awaited_once_with(text="Сессия устарела — повтори")
+    cb.answer.assert_not_awaited()  # no text on the button
+    cb.bot.send_message.assert_not_awaited()  # and none in the chat
     collapse.assert_awaited_once()
     assert await state.get_state() is None
-    assert any(e["event"] == "producer_press_nothing_staged" for e in logs)
+    assert any(
+        e["event"] == "producer_press_nothing_staged" and e["log_level"] == "error"
+        for e in logs
+    )
 
 
-async def test_press_refusal_stops_the_rest_and_surfaces_the_real_state(
+async def test_press_refusal_stops_the_rest_and_pages_the_owner(
     state: FSMContext, app_container: AsyncContainer
 ) -> None:
-    """State drifted between the confirm and the press: the refusal is logged,
-    the later actions are dropped (whatever committed above STANDS — grill
-    §5.1), the fresh card is drawn and a transient note explains it."""
+    """State drifted between the confirm and the press: the refusal pages the
+    error topic with the tool and its exact words, the later actions are
+    dropped (whatever committed above STANDS — grill §5.1), and the fresh card
+    is her only signal — she cannot fix a race, the owner can (owner
+    2026-07-30)."""
     await _seed_entry(state, AsyncMock())
     await state.update_data(staged_actions=[_STAGED_LINK, _STAGED_SEND])
     calls: list[str] = []
@@ -544,8 +551,7 @@ async def test_press_refusal_stops_the_rest_and_surfaces_the_real_state(
         for e in logs
     )
     collapse.assert_awaited_once()
-    texts = [c.kwargs.get("text", "") for c in cb.bot.send_message.call_args_list]
-    assert any("состояние карточки изменилось" in t for t in texts)
+    cb.bot.send_message.assert_not_awaited()  # nothing said to the manager
 
 
 async def test_a_refusal_drops_the_later_staged_actions(

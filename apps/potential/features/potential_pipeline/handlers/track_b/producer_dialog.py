@@ -69,7 +69,7 @@ from libs.flows.brain_dialog import (
     feed_input,
 )
 from libs.flows.dialog_collapse import CollapsePolicy, collapse_dialog
-from libs.flows.press_toast import answer_once, flash_press_toast
+from libs.flows.press_toast import flash_press_toast
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.llm.capture.model import DialogMeta, DialogOutcome
 from libs.llm.engine.claude_runner import leave_claude_surface
@@ -79,7 +79,6 @@ from libs.models.manager import Manager
 from libs.telegram.colored_button import styled_button
 from libs.telegram.delete_messages import delete_messages_chunked
 from libs.telegram.edit_message import edit_message
-from libs.telegram.schedule_delete import schedule_delete
 from libs.templates.flows import FlowPrompts
 
 if TYPE_CHECKING:
@@ -304,12 +303,6 @@ def _is_refusal(result: ToolResult) -> bool:
     content = result.get("content") or []
     text = str(content[0].get("text", "")) if content else ""
     return text.startswith(("refused:", "error:"))
-
-
-# How long the «state drifted» note stays beside the fresh card before it is
-# swept (the unified transient-reply rule, middleware.md §11 — a little longer
-# than a validation echo, since she has a card to read next to it).
-_DRIFT_NOTE_TTL_S = 5.0
 
 
 def _press_mirror_guard(tid: int) -> AbstractContextManager[None]:
@@ -667,10 +660,13 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
             )
 
         if not staged:
-            # Defensive: the engine restarted between the confirm and the press,
-            # so the intent is gone. Never silent — say it and show her card.
-            logger.warning("producer_press_nothing_staged", **log_extra)
-            await answer_once(cb, callback_answer, FlowPrompts.press_session_stale())
+            # A confirm was shown with NOTHING staged: the brain skipped the tool
+            # call its own rules require. That is a defect of the BRAIN, and only
+            # the owner can repair it — so it pages the error topic at ERROR and
+            # says nothing to the manager (owner 2026-07-30: «мне надо в еррор
+            # топик слать, чтобы я починил, не менеджер»). A line she cannot act
+            # on is noise; her fresh card below is the whole truth she needs.
+            logger.error("producer_press_nothing_staged", **log_extra)
             await _redraw_now(_collapse_to_card, log_extra)
             await state.clear()
             await leave_claude_surface(tid, (process_manager,), operator_id=tid)
@@ -760,13 +756,10 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
             operator_id=tid,
             capture_outcome=DialogOutcome.CONFIRMED,
         )
-        if drifted:
-            # The toast window is already spent on the [[TOAST:]] line, so the
-            # refusal travels as a transient message beside the fresh card.
-            sent = await bot.send_message(
-                chat_id=tid, text=FlowPrompts.press_state_drifted()
-            )
-            schedule_delete(bot, tid, [sent.message_id], delay=_DRIFT_NOTE_TTL_S)
+        # A drifted press is silent for her too (owner 2026-07-30): the refusal
+        # already paged the error topic above with the tool and its exact words,
+        # and the fresh card beside her states the real state. She cannot fix a
+        # race between the lab and her own press — the owner can.
         logger.info(
             "producer_press_completed",
             tools=[a["tool"] for a in staged],
