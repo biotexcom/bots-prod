@@ -1077,8 +1077,11 @@ card's fact accordion.
   analyses she is re-taking — the only text that ever could was `AnalysesState.full_ru`, i.e.
   the accordion the garnish duplicated (the live DUP this item is about). `plan_hint_for_row`
   therefore drops the line entirely (the design's own «nothing to name → no line»), and NO
-  speculative `retake_labels` field is added. Naming the analyses again needs a real record
-  written at compose time — an OWNER decision (🟡), not an Execute invention.
+  speculative `retake_labels` field is added. Naming the analyses again needs the SEND itself to
+  carry only what she re-takes — i.e. partial re-take, which is Конвейер-4's scope («Другое —
+  пересдача / внешний консультант», `2026-07-02-conduit-0-foundation-design.md:70`, and §305
+  «Исполнение пересдачи — Конвейер-1/4»). Owner 2026-07-30: «это конвеер 4 посмотри» — so this
+  is routed, not open.
 
 ### Task 14 — program_switched joins the visible accordion (design 4.12) [P]
 

@@ -102,9 +102,13 @@ did NOT run (below), and the phase's close-out.
   surface in Post-work's `/lint`; they are not a fix-3 regression.
 - **No E2E proves the lab→manager repaint through the real mock server** — the mirror is covered
   by unit tests + the graph tests. A scenario-level proof belongs to Post-work.
-- **«Сдаёт: …» is deleted, not re-sourced (T13/D3).** Nothing in the data records WHICH analyses a
-  re-take covers; naming them again needs a record written at compose time — an OWNER decision,
-  carried as a 🟡.
+- **«Сдаёт: …» is deleted, not re-sourced (T13/D3) — and the re-source belongs to CONVEYOR-4.**
+  Nothing in the data records WHICH analyses a re-take covers, because a re-take send still
+  carries the whole program panel. Naming them needs partial re-take itself, which is
+  Конвейер-4's scope («Другое — пересдача / внешний консультант»,
+  `2026-07-02-conduit-0-foundation-design.md:70`; §305 «Исполнение пересдачи — Конвейер-1/4»).
+  NOT an open owner question and NOT a fix-3 residue to chase — owner, 2026-07-30: «это
+  конвеер 4 посмотри».
 - `format_candidate_state_lines` (`render/formatting.py`) has NO production caller — tests only
   (T13/D2). Whether it should exist is a Post-work question.
 - The mirror never repaints `SCREEN_DIALOG` by design; `submenu_a`/`submenu_b` are repainted per
