@@ -918,3 +918,38 @@ deleted 2026-07-28 `contact_passports` row carried the same 43-char MRZ.
 **Class:** vision-transcription grounding — same family as C14 (no verdict
 without reading) one level deeper: no ESCALATION without deterministic
 validation of what the eye claims to have read.
+
+## C33 — RATIONALE LEAK: the brain quotes its own storage mechanics to the human («её сохраняем в карточке») (live acceptance 2026-07-30)
+- **Surface:** potential-normalizer (producer, analyses reschedule DM). **Live
+  verbatims (03:01–03:03 Tashkent):** turn 1 — «⚠️ На какое именно число
+  переносим? „Через день" от текущей записи 31 июля — это 2 августа
+  (воскресенье), но лаборатория в воскресенье может не работать; уточни дату.
+  И назови причину переноса — **её сохраняем в карточке**.» · manager: «в
+  субботу» · turn 2 — «💬 На субботу 1 августа — принято. Назови только
+  причину переноса, **её сохраняем в карточке**.»
+- **What is RIGHT here:** the date arithmetic + the Sunday-lab doubt
+  (context-smart), and the reason duty itself — C8's cure working exactly as
+  designed (ask ONE short question when no reason was given).
+- **What is WRONG (owner: «текст тупой для человеческого разговора… просто
+  узнать причину по-человечески»):** the rules teach the brain WHY reasons
+  matter — «Every saved reason is read later…» (`5-reason-quality.md:32`),
+  «Every reason is STORED…» (`:76`), «the card keeps it forever»
+  (`8-producer.md:161`) — and the brain parrots that internal rationale to the
+  human, TWICE, plus the clerk-speak «принято». No RU example is hardcoded
+  anywhere (brains are English-only): this is the proven rationale/example
+  anchoring mechanism, not a template.
+- **Cure (brain text):** one principle — internal mechanics (what is stored,
+  where, why) are NEVER spoken to a human; ask for the reason the way a live
+  colleague would («А что случилось, почему переносим?» — own words, dialog
+  language, fresh each time); a re-ask never re-attaches the rationale. Sweep
+  the reason/storage rationale lines so they read as background knowledge the
+  brain must not quote — the same treatment the file-number vocabulary got in
+  C2 (numbers live in tool calls only).
+- **Owner note:** «и не только здесь такой бред был» — the polygon measures
+  rationale-leak frequency across ALL surfaces (rides the S6 human-toned
+  item), not just this line.
+- **Class:** rationale/mechanics leak into human text — sibling of C4 (taxonomy
+  leak) and C2 (internal ids). When auditing a brain: whatever a rule EXPLAINS
+  to the brain next to a mandatory-ask duty, the brain will explain to the
+  human — mark WHY-clauses as unquotable.
+- **Application vehicle:** conveyor-2-fix-3 item (g) (owner 2026-07-30).
