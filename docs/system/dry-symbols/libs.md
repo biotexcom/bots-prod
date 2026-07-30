@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 2db58d6e9 · symbols 686 · documented 409 · undocumented 277 -->
+<!-- generated: 11d8a2666 · symbols 688 · documented 411 · undocumented 277 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -16,6 +16,7 @@
 
 ## append
 `append(key, entries) -> None` · `libs/llm/engine/redis_session_store.py:52`
+`append(tool, args) -> None` — Park one `{tool, args}` action for the coming press. · `libs/llm/mcp/registry.py:111`
 `append_dialog_msgs(state, msg_ids) -> None` — Track BOT messages for the eventual collapse; the LAST bot message is · `libs/flows/brain_dialog.py:308`
 
 ## brain
@@ -73,7 +74,7 @@
 `clear(telegram_id) -> None` — Boundary cleanup (design §2.3): pointer + every transcript key of the · `libs/llm/engine/redis_session_store.py:96`
 `clear_all(bot, chat_id) -> int` — Delete all tracked messages and clear the list. Returns count. · `libs/telegram/message_tracker.py:50`
 `clear_memory(telegram_id) -> None` — Boundary deletion (design §2.3): transcript keys + session pointer. · `libs/llm/engine/claude_process_manager.py:329`
-`clear_registry() -> None` — Test-only: reset the module-level registry between tests. · `libs/llm/mcp/registry.py:197`
+`clear_registry() -> None` — Test-only: reset the module-level registry between tests. · `libs/llm/mcp/registry.py:224`
 
 ## close
 `close(dialog_id, outcome) -> None` — Idempotent: first terminal verdict wins (outcome IS NULL guard). · `libs/llm/capture/repo.py:81`
@@ -341,7 +342,7 @@
 `register_runner(surface, runner) -> None` — Bind a surface's batch runner — the conductor calls it per topic. · `libs/flows/topic_turns.py:297`
 `register_surface(cfg) -> None` · `libs/llm/engine/normalizer_surface.py:69`
 `register_text_step(router, step, anchor, on_done, on_anchor_lost) -> None` — Register the message handler for one `TextStep` on `router`. · `libs/flows/text_step.py:68`
-`register_tool(tool) -> None` · `libs/llm/mcp/registry.py:179`
+`register_tool(tool) -> None` · `libs/llm/mcp/registry.py:206`
 
 ## relay
 `relay_no_manager() -> str` — Appended to the proposal when the girl has no assigned manager at ✅ · `libs/templates/observer.py:45`
@@ -483,7 +484,7 @@
 
 ## other verbs
 `age_from_dob(dob, today) -> int` — Full years elapsed since `dob` on the Tashkent business day. The ONE · `libs/models/age.py:16`
-`all_tools() -> tuple[AssistantTool, ...]` — Immutable snapshot of registered tools (registration order). · `libs/llm/mcp/registry.py:192`
+`all_tools() -> tuple[AssistantTool, ...]` — Immutable snapshot of registered tools (registration order). · `libs/llm/mcp/registry.py:219`
 `answer_once(cb, callback_answer, text) -> None` — Show `text` on the pressed button — exactly one `answerCallbackQuery`. · `libs/flows/press_toast.py:23`
 `arm_delete_timer(group_id, key, seconds) -> None` — Redis fast-path marker (design §3.4). The sweep is the DB-fallback + · `libs/topics/topic_service.py:290`
 `banner_or(fallback) -> str` — The user banner: the category's shared text, or `fallback` when the · `libs/templates/claude_banners.py:43`
@@ -587,7 +588,7 @@
 `AdDedupMatch` — An existing live contact found by phone at submit time. · `libs/ad_intake/models.py:19`
 `AdIntakeRepo` · `libs/ad_intake/protocols.py:12`
 `AdPoolSourcesReader` — BatchService — which ad sources this manager's pool flags cover (AD4). · `libs/repositories/protocols.py:31`
-`AssistantTool` — A thin tool wrapper (umbrella design): name + description + JSON input · `libs/llm/mcp/registry.py:160`
+`AssistantTool` — A thin tool wrapper (umbrella design): name + description + JSON input · `libs/llm/mcp/registry.py:187`
 `BareFileJob` — One inbound bare file's identity — the seam's whole input. · `libs/files/bare_capture.py:35`
 `BatchInfo` — The conductor's per-batch context handed to the runner. · `libs/flows/topic_turns.py:163`
 `BlobStore` · `libs/storage/blob.py:9`
@@ -690,6 +691,7 @@
 `SessionRoute` — How a `run_once` turn is placed — beyond the bare `chat_id` (ф5а). · `libs/llm/engine/claude_runner.py:124`
 `SheetSpec` · `libs/reporting/workbook.py:88`
 `SpeakerRole` — Who wrote a relayed/prefixed line, as brains and the speech composer read · `libs/models/enums.py:21`
+`StagingStore` — Where a tool parks a VALIDATED but uncommitted action until the ✅ press · `libs/llm/mcp/registry.py:101`
 `StepValue` — Validator result: parsed value when `ok`, else bilingual error text. · `libs/flows/text_step.py:36`
 `StreamEvent` · `libs/llm/engine/claude_process_manager.py:75`
 `Suggestion` · `libs/flows/preconfirm.py:53`
@@ -699,9 +701,9 @@
 `TextStep` — One validated text-input step. · `libs/flows/text_step.py:44`
 `ThreadSpeech` — Strings the thread MESSAGE itself renders (the buttons live per-app). · `libs/templates/thread_speech.py:14`
 `ToolClaim` — One 'said it did X' claim and the tool calls that prove X happened. · `libs/llm/hooks/claim_guard.py:62`
-`ToolContext` — Per-request identity handed to a tool at call time. Carries everything a · `libs/llm/mcp/registry.py:93`
-`ToolResult` — The MCP content dict a tool returns. `content` is the SDK text-block list; · `libs/llm/mcp/registry.py:22`
-`ToolSignals` — Mutable side-channel carrying CODE-set delivery-truth signals from a tool · `libs/llm/mcp/registry.py:45`
+`ToolContext` — Per-request identity handed to a tool at call time. Carries everything a · `libs/llm/mcp/registry.py:116`
+`ToolResult` — The MCP content dict a tool returns. `content` is the SDK text-block list; · `libs/llm/mcp/registry.py:30`
+`ToolSignals` — Mutable side-channel carrying CODE-set delivery-truth signals from a tool · `libs/llm/mcp/registry.py:53`
 `TopicGroupTemplates` · `libs/templates/topic_group.py:10`
 `TopicKey` — A group topic: (chat, thread). The General thread has no id → slot 0. · `libs/flows/topic_turns.py:113`
 `TopicLine` — One buffered human line, JSON-round-tripped through the Redis LIST. · `libs/flows/topic_turns.py:125`

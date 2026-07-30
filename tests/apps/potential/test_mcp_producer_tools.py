@@ -179,12 +179,23 @@ def tools(container: AsyncContainer) -> dict[str, Any]:
     return {t.name: t for t in all_tools()}
 
 
+class _Staging:
+    """A list-backed `StagingStore` — fix-3 §4.6's compose-turn parking spot."""
+
+    def __init__(self) -> None:
+        self.items: list[dict[str, Any]] = []
+
+    async def append(self, tool: str, args: dict[str, Any]) -> None:
+        self.items.append({"tool": tool, "args": args})
+
+
 def _ctx(
     container: AsyncContainer,
     *,
     file_id: str | None = None,
     confirmed: bool = True,
     contact_id: int | None = 101,
+    staging: _Staging | None = None,
 ) -> ToolContext:
     # confirmed=True default: these tests exercise the ✅-turn behaviour; the
     # pre-✅ refusal has its own parametrized test below (№16a).
@@ -199,6 +210,7 @@ def _ctx(
         file_id=file_id,
         confirmed=confirmed,
         contact_id=contact_id,
+        staging=staging,
     )
 
 
@@ -1085,12 +1097,17 @@ async def test_reschedule_bad_date_refuses(
 async def test_reschedule_requires_confirmed(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
+    # fix-3 §4.6: the ladder now runs BEFORE the ✅ gate, so the card must pass
+    # it for the gate to be what refuses (an EMPTY fold would refuse earlier,
+    # for a different and no longer interesting reason).
+    mocks.fetcher.fetch_card.return_value = _active_card()
     out = await tools["reschedule_send"].run(
-        {"new_date": "2026-07-15"},
+        {"new_date": "2026-07-15", "full_ru": "перенесла", "full_uz": "ko'chirdi"},
         _ctx(container, confirmed=False),
     )
     assert out.get("is_error") is True
     assert "not confirmed" in out["content"][0]["text"]
+    mocks.dispatcher.cancel_send.assert_not_awaited()
 
 
 async def test_close_active_cancels_send_and_writes_reasoned_close(
@@ -1759,3 +1776,158 @@ async def test_photo_passport_is_untouched(
 
     cast(AsyncMock, ctx.bot.send_photo).assert_not_awaited()
     assert mocks.apply.apply.await_args.kwargs["telegram_file_id"] == "photo_1"
+
+
+# ---- fix-3 §4.6: staged tool calls — validate on compose, commit on ✅ --------
+
+
+async def test_unconfirmed_send_to_lab_stages_instead_of_refusing(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    staging = _Staging()
+    out = await tools["send_to_lab"].run(
+        _send_args(), _ctx(container, confirmed=False, staging=staging)
+    )
+
+    assert "staged" in out["content"][0]["text"]
+    assert staging.items == [{"tool": "send_to_lab", "args": _send_args()}]
+    mocks.dispatcher.create_send.assert_not_awaited()  # no side effect on compose
+    mocks.events.append.assert_not_awaited()
+
+
+async def test_unconfirmed_send_to_lab_with_an_active_send_refuses_before_staging(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # The whole point of staging: the seatbelts fire on the COMPOSE turn, so a
+    # refusal reaches the manager BEFORE a confirm is shown.
+    mocks.fetcher.fetch_card.return_value = _card(kind=TrackBStageKind.ACTIVE)
+    staging = _Staging()
+
+    out = await tools["send_to_lab"].run(
+        _send_args(), _ctx(container, confirmed=False, staging=staging)
+    )
+
+    assert "refused" in out["content"][0]["text"]
+    assert staging.items == []
+
+
+async def test_unconfirmed_link_by_passport_stages_and_touches_nothing(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    staging = _Staging()
+    out = await tools["link_by_passport"].run(
+        _link_args(),
+        _ctx(container, file_id="tg-passport-1", confirmed=False, staging=staging),
+    )
+
+    assert "staged" in out["content"][0]["text"]
+    assert staging.items == [{"tool": "link_by_passport", "args": _link_args()}]
+    mocks.apply.apply.assert_not_awaited()
+
+
+async def test_unconfirmed_set_switch_program_stages(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    staging = _Staging()
+    out = await tools["set_switch_program"].run(
+        {"program": "surrogate"}, _ctx(container, confirmed=False, staging=staging)
+    )
+
+    assert "staged" in out["content"][0]["text"]
+    assert staging.items == [
+        {"tool": "set_switch_program", "args": {"program": "surrogate"}}
+    ]
+    mocks.setter.set_program_type.assert_not_awaited()
+
+
+async def test_unconfirmed_reschedule_stages_without_cancelling(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.fetcher.fetch_card.return_value = _active_card()
+    staging = _Staging()
+    args = {"new_date": "2026-07-15", "full_ru": "перенесла", "full_uz": "ko'chirdi"}
+
+    out = await tools["reschedule_send"].run(
+        args, _ctx(container, confirmed=False, staging=staging)
+    )
+
+    assert "staged" in out["content"][0]["text"]
+    assert staging.items == [{"tool": "reschedule_send", "args": args}]
+    mocks.dispatcher.cancel_send.assert_not_awaited()
+
+
+async def test_unconfirmed_close_send_stages_without_cancelling(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.fetcher.fetch_card.return_value = _active_card()
+    staging = _Staging()
+    args = {"full_ru": "не пришла", "full_uz": "kelmadi"}
+
+    out = await tools["close_send"].run(
+        args, _ctx(container, confirmed=False, staging=staging)
+    )
+
+    assert "staged" in out["content"][0]["text"]
+    assert staging.items == [{"tool": "close_send", "args": args}]
+    mocks.dispatcher.cancel_send.assert_not_awaited()
+    mocks.events.append.assert_not_awaited()
+
+
+async def test_unconfirmed_deliver_to_topic_stages_without_posting(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.fetcher.fetch_card.return_value = _active_card()
+    staging = _Staging()
+
+    out = await tools["deliver_to_topic"].run(
+        {"text_uz": "Savol?"}, _ctx(container, confirmed=False, staging=staging)
+    )
+
+    assert "staged" in out["content"][0]["text"]
+    assert staging.items == [
+        {"tool": "deliver_to_topic", "args": {"text_uz": "Savol?"}}
+    ]
+    mocks.dispatcher.deliver.assert_not_awaited()
+
+
+async def test_unconfirmed_deliver_to_doctor_stages_without_posting(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    staging = _Staging()
+    args = {"text_ru": "Вопрос", "doctor": 1}
+
+    out = await tools["deliver_to_doctor"].run(
+        args, _ctx(container, confirmed=False, staging=staging)
+    )
+
+    assert "staged" in out["content"][0]["text"]
+    assert staging.items == [{"tool": "deliver_to_doctor", "args": args}]
+    mocks.doctor_dispatcher.deliver_manager_message.assert_not_awaited()
+
+
+async def test_a_tool_without_a_staging_store_keeps_the_hard_refusal(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # Staging is OPT-IN per surface (grill §5.11): flipping the meaning of
+    # `confirmed=False` globally would make a future write tool COMMIT on a
+    # compose turn by omission.
+    out = await tools["send_to_lab"].run(_send_args(), _ctx(container, confirmed=False))
+
+    assert out.get("is_error") is True
+    assert "not confirmed" in out["content"][0]["text"]
+    mocks.dispatcher.create_send.assert_not_awaited()
+
+
+async def test_a_confirmed_turn_commits_and_stages_nothing(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # The press re-runs the tool body with confirmed=True — byte-identical to
+    # today's behaviour, and nothing is parked a second time.
+    staging = _Staging()
+
+    await tools["send_to_lab"].run(
+        _send_args(), _ctx(container, confirmed=True, staging=staging)
+    )
+
+    mocks.dispatcher.create_send.assert_awaited_once()
+    assert staging.items == []

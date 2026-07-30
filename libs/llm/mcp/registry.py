@@ -9,7 +9,15 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Literal, NewType, NotRequired, TypedDict
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Literal,
+    NewType,
+    NotRequired,
+    Protocol,
+    TypedDict,
+)
 
 if TYPE_CHECKING:
     from aiogram import Bot
@@ -90,6 +98,21 @@ class ToolSignals:
     question_event_id: int | None = None
 
 
+class StagingStore(Protocol):
+    """Where a tool parks a VALIDATED but uncommitted action until the ✅ press
+    executes it (fix-3 §4.6).
+
+    A surface that supplies one lets its write tools run their whole validation
+    ladder on the compose turn and stage the action instead of refusing — so a
+    seatbelt fires BEFORE the manager sees a confirm, and the press itself needs
+    no model turn. A surface that supplies None keeps the hard «not confirmed»
+    refusal: staging is opt-in per tool AND per surface."""
+
+    async def append(self, tool: str, args: dict[str, Any]) -> None:
+        """Park one `{tool, args}` action for the coming press."""
+        ...
+
+
 @dataclass(frozen=True, slots=True)
 class ToolContext:
     """Per-request identity handed to a tool at call time. Carries everything a
@@ -152,6 +175,10 @@ class ToolContext:
     # stdlib type, NOT a project import — the monorepo boundary holds): a typo is a
     # type error at the producer, never a silently-dropped ladder tick.
     on_stage: Callable[[ToolLadderStage], None] | None = None
+    # fix-3 §4.6: the compose-turn parking spot for validated write actions.
+    # None (every surface but the producer dialog) = no staging, so an
+    # unconfirmed write tool keeps refusing exactly as before.
+    staging: StagingStore | None = None
 
 
 type ToolRun = Callable[[dict[str, Any], ToolContext], Awaitable[ToolResult]]

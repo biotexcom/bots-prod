@@ -19,7 +19,7 @@ from collections.abc import Sequence
 from dataclasses import asdict
 from datetime import date
 from io import BytesIO
-from typing import Any, NamedTuple, get_args
+from typing import Any, Final, NamedTuple, get_args
 
 import structlog
 from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
@@ -280,10 +280,9 @@ def _error(text: str) -> ToolResult:
 
 def _not_confirmed(ctx: ToolContext, tool: str) -> ToolResult | None:
     """№16a seatbelt: write-INTENT tools run ONLY on the ✅ turn (the adapter
-    sets `confirmed=True` there and nowhere else). Applied FIRST in every
-    write-intent tool. (fix-2: the old read-acknowledgement exception died
-    with `mark_messages_seen` — reading belongs to the manager's read button
-    on the thread, never to the brain.)"""
+    sets `confirmed=True` there and nowhere else). (fix-2: the old
+    read-acknowledgement exception died with `mark_messages_seen` — reading
+    belongs to the manager's read button on the thread, never to the brain.)"""
     if not ctx.confirmed:
         logger.info(
             f"producer_tool_{tool}_refused",
@@ -292,6 +291,51 @@ def _not_confirmed(ctx: ToolContext, tool: str) -> ToolResult | None:
         )
         return _error(ProducerMsg.NOT_CONFIRMED)
     return None
+
+
+# The write tools that declare a STAGE POINT — the line after their whole
+# validation ladder and before their first side effect (fix-3 §4.6). Staging is
+# OPT-IN per tool by design (grill §5.11): a tool absent from this set keeps the
+# hard refusal, so a future write tool can never COMMIT on a compose turn just
+# because nobody thought about it. `record_identity_answer` / `search_identity` /
+# `read_file` are press-free and belong to neither list.
+STAGEABLE_TOOLS: Final[frozenset[str]] = frozenset(
+    {
+        "link_by_passport",
+        "send_to_lab",
+        "reschedule_send",
+        "close_send",
+        "set_switch_program",
+        "ask_lab",
+        "deliver_to_topic",
+        "ask_doctor",
+        "deliver_to_doctor",
+    }
+)
+
+
+async def _stage_or_refuse(
+    ctx: ToolContext, tool: str, args: dict[str, Any]
+) -> ToolResult | None:
+    """The ✅ gate, at the STAGE POINT rather than at the top of the tool.
+
+    Confirmed turn → None: the tool falls through to its side effect, byte
+    identical to the pre-fix-3 behaviour. Unconfirmed on a surface that stages →
+    park `{tool, args}` and answer `staged`; the ✅ press then executes the
+    parked list in CODE, with no model turn in the path. Unconfirmed anywhere
+    else → the old hard refusal."""
+    if ctx.confirmed:
+        return None
+    if tool not in STAGEABLE_TOOLS or ctx.staging is None:
+        return _not_confirmed(ctx, tool)
+    await ctx.staging.append(tool, args)
+    logger.info(
+        "producer_tool_staged",
+        tool=tool,
+        manager_id=ctx.telegram_id,
+        contact_id=ctx.contact_id,
+    )
+    return _text(ProducerMsg.staged(tool))
 
 
 def _no_contact(ctx: ToolContext, tool: str) -> ToolResult | None:
@@ -462,8 +506,6 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
         contact_id=ctx.contact_id,
         args=args,
     )
-    if (refusal := _not_confirmed(ctx, "send_to_lab")) is not None:
-        return refusal
     if (refusal := _no_contact(ctx, "send_to_lab")) is not None:
         return refusal
     assert ctx.contact_id is not None  # narrowed by _no_contact
@@ -525,6 +567,10 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
             return _refuse(
                 ctx, "send_to_lab", contact_id, ProducerMsg.lab_unknown(lab_id)
             )
+        # STAGE POINT — every seatbelt above has passed; nothing has been
+        # written yet (fix-3 §4.6).
+        if (staged := await _stage_or_refuse(ctx, "send_to_lab", args)) is not None:
+            return staged
         note_uz = str(args.get("note_uz", "") or "")
         dispatcher = await req.get(LabDispatcher)
         try:
@@ -676,8 +722,6 @@ async def _run_link_by_passport(args: dict[str, Any], ctx: ToolContext) -> ToolR
         contact_id=ctx.contact_id,
         args=args,
     )
-    if (refusal := _not_confirmed(ctx, "link_by_passport")) is not None:
-        return refusal
     if (refusal := _no_contact(ctx, "link_by_passport")) is not None:
         return refusal
     assert ctx.contact_id is not None  # narrowed by _no_contact
@@ -721,6 +765,12 @@ async def _run_link_by_passport(args: dict[str, Any], ctx: ToolContext) -> ToolR
                 contact_id=contact_id,
                 telegram_file_id=ctx.file_id,
             )
+        # STAGE POINT — args, dob and the file row are checked; the re-upload
+        # below is already a side effect (fix-3 §4.6).
+        if (
+            staged := await _stage_or_refuse(ctx, "link_by_passport", args)
+        ) is not None:
+            return staged
         passport_file_id = ctx.file_id
         if ctx.file_kind == "document":
             normalized = await _reupload_document_as_photo(
@@ -793,8 +843,6 @@ async def _run_set_switch_program(args: dict[str, Any], ctx: ToolContext) -> Too
         contact_id=ctx.contact_id,
         args=args,
     )
-    if (refusal := _not_confirmed(ctx, "set_switch_program")) is not None:
-        return refusal
     if (refusal := _no_contact(ctx, "set_switch_program")) is not None:
         return refusal
     assert ctx.contact_id is not None  # narrowed by _no_contact
@@ -837,6 +885,11 @@ async def _run_set_switch_program(args: dict[str, Any], ctx: ToolContext) -> Too
             # §D-4.6 discipline: a program CHANGE is always reasoned, both
             # languages; the first set needs none.
             return _error(ProducerMsg.SWITCH_REASON_REQUIRED)
+        # STAGE POINT — the program gate and the reason belt have passed.
+        if (
+            staged := await _stage_or_refuse(ctx, "set_switch_program", args)
+        ) is not None:
+            return staged
         setter = await req.get(ProgramTypeSetter)
         updated = await setter.set_program_type(
             contact_id=contact_id,
@@ -930,8 +983,6 @@ async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolRe
         contact_id=ctx.contact_id,
         args=args,
     )
-    if (refusal := _not_confirmed(ctx, "reschedule_send")) is not None:
-        return refusal
     if (refusal := _no_contact(ctx, "reschedule_send")) is not None:
         return refusal
     assert ctx.contact_id is not None  # narrowed by _no_contact
@@ -982,6 +1033,10 @@ async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolRe
             refusal := _reschedule_preflight(ctx, args, contact_id, row, card)
         ) is not None:
             return refusal
+        # STAGE POINT — the preflight (age block + reason belt) has passed and
+        # the live send is still untouched.
+        if (staged := await _stage_or_refuse(ctx, "reschedule_send", args)) is not None:
+            return staged
         dispatcher = await req.get(LabDispatcher)
         await dispatcher.cancel_send(state.send_id, reason="rescheduled")
         try:
@@ -1058,8 +1113,6 @@ async def _run_close_send(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         contact_id=ctx.contact_id,
         args=args,
     )
-    if (refusal := _not_confirmed(ctx, "close_send")) is not None:
-        return refusal
     if (refusal := _no_contact(ctx, "close_send")) is not None:
         return refusal
     assert ctx.contact_id is not None  # narrowed by _no_contact
@@ -1104,6 +1157,10 @@ async def _run_close_send(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
                 "nothing to close",
                 reply=ProducerMsg.NOTHING_TO_CLOSE,
             )
+        # STAGE POINT — the pending-verdict seatbelt and the state checks have
+        # passed; the cancel below is the first side effect.
+        if (staged := await _stage_or_refuse(ctx, "close_send", args)) is not None:
+            return staged
         if is_active and state.send_id is not None:
             dispatcher = await req.get(LabDispatcher)
             await dispatcher.cancel_send(state.send_id, reason="closed_by_manager")
@@ -1268,8 +1325,6 @@ async def _run_deliver_to_doctor(args: dict[str, Any], ctx: ToolContext) -> Tool
         contact_id=ctx.contact_id,
         args=args,
     )
-    if (refusal := _not_confirmed(ctx, "deliver_to_doctor")) is not None:
-        return refusal
     contact_id = ctx.contact_id
     if contact_id is None:
         return _error(ProducerMsg.NO_CONTACT_IN_CONTEXT)
@@ -1280,6 +1335,9 @@ async def _run_deliver_to_doctor(args: dict[str, Any], ctx: ToolContext) -> Tool
     if doctor_raw not in (1, 2):
         return _error(ProducerMsg.DOCTOR_BAD_ARG)
     duty = "surrogate_verdict" if doctor_raw == 1 else "donor_verdict"
+    # STAGE POINT — every argument is validated; the post below is the side effect.
+    if (staged := await _stage_or_refuse(ctx, "deliver_to_doctor", args)) is not None:
+        return staged
     async with ctx.container() as req:
         managers = await req.get(ManagerAuthChecker)
         manager = await managers.get_by_telegram_id(ctx.telegram_id)
@@ -1462,8 +1520,6 @@ async def _run_ask_doctor(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         contact_id=ctx.contact_id,
         args=args,
     )
-    if (refusal := _not_confirmed(ctx, "ask_doctor")) is not None:
-        return refusal
     if (refusal := _no_contact(ctx, "ask_doctor")) is not None:
         return refusal
     contact_id = ctx.contact_id
@@ -1492,6 +1548,10 @@ async def _run_ask_doctor(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         )
         if block is not None:
             return _refuse(ctx, "ask_doctor", contact_id, block)
+        # STAGE POINT — the age/program gate has passed; the doctor is not
+        # bothered until the press.
+        if (staged := await _stage_or_refuse(ctx, "ask_doctor", args)) is not None:
+            return staged
         managers = await req.get(ManagerAuthChecker)
         manager = await managers.get_by_telegram_id(ctx.telegram_id)
         name = manager.pseudonym if manager is not None else str(ctx.telegram_id)
@@ -1707,8 +1767,6 @@ async def _run_ask_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         contact_id=ctx.contact_id,
         args=args,
     )
-    if (refusal := _not_confirmed(ctx, "ask_lab")) is not None:
-        return refusal
     parsed = _parse_lab_ask_args(args)
     if not isinstance(parsed, _LabAskArgs):
         return parsed
@@ -1738,6 +1796,10 @@ async def _run_ask_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
             send_id, send_lab_id = _latest_send_target(card)
             if send_lab_id is not None:
                 lab_id = send_lab_id
+        # STAGE POINT — the per-performer belt has passed and the target is
+        # resolved; the lab hears nothing until the press.
+        if (staged := await _stage_or_refuse(ctx, "ask_lab", args)) is not None:
+            return staged
         posted = await _deliver_into_lab_topic(
             req,
             ctx,
@@ -1798,8 +1860,6 @@ async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolR
         contact_id=ctx.contact_id,
         args=args,
     )
-    if (refusal := _not_confirmed(ctx, "deliver")) is not None:
-        return refusal
     text_uz = str(args.get("text_uz", "") or "")
     if not text_uz.strip():
         return _error(ProducerMsg.TEXT_UZ_REQUIRED)
@@ -1827,6 +1887,12 @@ async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolR
             send_id, send_lab_id = _latest_send_target(card)
             if send_lab_id is not None:
                 lab_id = send_lab_id
+        # STAGE POINT — arguments checked and the target resolved; nothing is
+        # posted until the press.
+        if (
+            staged := await _stage_or_refuse(ctx, "deliver_to_topic", args)
+        ) is not None:
+            return staged
         posted = await _deliver_into_lab_topic(
             req,
             ctx,

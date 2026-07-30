@@ -142,11 +142,22 @@ def tools(container: AsyncContainer) -> dict[str, Any]:
     return {t.name: t for t in all_tools()}
 
 
+class _Staging:
+    """A list-backed `StagingStore` — fix-3 §4.6's compose-turn parking spot."""
+
+    def __init__(self) -> None:
+        self.items: list[dict[str, Any]] = []
+
+    async def append(self, tool: str, args: dict[str, Any]) -> None:
+        self.items.append({"tool": tool, "args": args})
+
+
 def _ctx(
     container: AsyncContainer,
     *,
     confirmed: bool = True,
     file_id: str | None = None,
+    staging: _Staging | None = None,
 ) -> ToolContext:
     return ToolContext(
         telegram_id=777,
@@ -156,6 +167,7 @@ def _ctx(
         contact_id=101,
         confirmed=confirmed,
         file_id=file_id,
+        staging=staging,
     )
 
 
@@ -398,3 +410,19 @@ async def test_a_girl_with_no_workup_keeps_the_card_and_passport_package(
     ask = mocks.doctor_dispatcher.ask_question.await_args.args[0]
     assert ask.send_id is None
     assert ask.supplement == ""
+
+
+async def test_unconfirmed_ask_doctor_stages_after_the_program_gate(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """fix-3 §4.6: the age/program gate answers on the COMPOSE turn; the doctor
+    is bothered only by the ✅ press."""
+    staging = _Staging()
+
+    result = await tools["ask_doctor"].run(
+        _args(), _ctx(container, confirmed=False, staging=staging)
+    )
+
+    assert "staged" in result["content"][0]["text"]
+    assert staging.items == [{"tool": "ask_doctor", "args": _args()}]
+    mocks.doctor_dispatcher.ask_question.assert_not_awaited()

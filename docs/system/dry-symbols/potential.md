@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 2db58d6e9 · symbols 935 · documented 243 · undocumented 692 -->
+<!-- generated: 11d8a2666 · symbols 937 · documented 244 · undocumented 693 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -297,7 +297,7 @@
 `doctor_verdict(record) -> None` — Append the girl's `doctor_verdict` event (append-only; a later verdict · `apps/potential/adapters/doctor_sink.py:55`
 
 ## donor
-`donor_age_exceeds(age, limit) -> str` · `apps/potential/mcp_producer_messages.py:210`
+`donor_age_exceeds(age, limit) -> str` · `apps/potential/mcp_producer_messages.py:217`
 `donor_switch_after_reject(events) -> bool` — True iff a PROGRAM_SWITCHED{program:donor, decided_by:doctor} exists with · `apps/potential/services/program_age_block.py:278`
 `donor_verdict_ok_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:198`
 `donor_verdict_rejected_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:206`
@@ -464,8 +464,8 @@
 `lab_message(contact_id, send_id, text_uz, text_ru, file_ids, reply_to_message_id, created_by) -> None` · `apps/potential/adapters/lab_sink.py:233`
 `lab_no_show(contact_id, send_id, on_date) -> None` · `apps/potential/adapters/lab_sink.py:127`
 `lab_no_show_fact() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:214`
-`lab_not_loaded(lab_id) -> str` · `apps/potential/mcp_producer_messages.py:62`
-`lab_unknown(lab_id) -> str` · `apps/potential/mcp_producer_messages.py:58`
+`lab_not_loaded(lab_id) -> str` · `apps/potential/mcp_producer_messages.py:69`
+`lab_unknown(lab_id) -> str` · `apps/potential/mcp_producer_messages.py:65`
 
 ## label
 `label_age() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:34`
@@ -620,7 +620,7 @@
 
 ## program
 `program_label(col) -> str` · `apps/potential/services/report/templates/summary.py:139`
-`program_set(program) -> str` · `apps/potential/mcp_producer_messages.py:98`
+`program_set(program) -> str` · `apps/potential/mcp_producer_messages.py:105`
 `program_switched_by_doctor(contact_id, program, prev_program, motivation, created_by, dialog_id) -> int` — f7 §4.6: the doctor-decided program switch — flips the contact's · `apps/potential/adapters/doctor_sink.py:358`
 `program_token(program_type) -> str` · `apps/potential/services/report/templates/detail.py:24`
 
@@ -638,7 +638,7 @@
 
 ## question
 `question_package(contact_id) -> QuestionPackage` — fix-5 F2-68 case-1: what a doctor-bound QUESTION carries beside the · `apps/potential/services/doctor_dispatch.py:553`
-`question_sent(message_id) -> str` — The ask_doctor success line — the posted question's message id. · `apps/potential/mcp_producer_messages.py:182`
+`question_sent(message_id) -> str` — The ask_doctor success line — the posted question's message id. · `apps/potential/mcp_producer_messages.py:189`
 
 ## read
 `read_label() -> str` — [Прочитано] — closes the round; the next message starts fresh. · `apps/potential/features/potential_pipeline/templates/thread_templates.py:19`
@@ -664,7 +664,7 @@
 `record_verdict_treatment(contact_id, telegram_id, previous_analysis_event_id, original_lang, normalized_by_llm, treatment_end_date, full_ru, full_uz) -> tuple[int, int]` · `apps/potential/services/protocols.py:192`
 
 ## register
-`register() -> None` · `apps/potential/mcp_producer_tools.py:1988`
+`register() -> None` · `apps/potential/mcp_producer_tools.py:2054`
 `register() -> None` · `apps/potential/mcp_tools.py:181`
 
 ## render
@@ -702,8 +702,8 @@
 `reschedule_waiting(contact_id, telegram_id, previous_event_id, new_expected_date, full_ru, full_uz, important) -> int` · `apps/potential/services/protocols.py:103`
 
 ## rescheduled
-`rescheduled(new_send_id) -> str` · `apps/potential/mcp_producer_messages.py:118`
-`rescheduled_event_write_failed(new_send_id) -> str` · `apps/potential/mcp_producer_messages.py:122`
+`rescheduled(new_send_id) -> str` · `apps/potential/mcp_producer_messages.py:125`
+`rescheduled_event_write_failed(new_send_id) -> str` · `apps/potential/mcp_producer_messages.py:129`
 
 ## return
 `return_custom_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:318`
@@ -721,12 +721,12 @@
 
 ## send
 `send_id_int(payload) -> int | None` — Parse `send_id` off a SENT_TO_DOCTOR payload; garbage/absent → None (never · `apps/potential/services/track_state/doctor_dispatch_fold.py:14`
-`send_passport_stale(read_date) -> str` · `apps/potential/mcp_producer_messages.py:47`
+`send_passport_stale(read_date) -> str` · `apps/potential/mcp_producer_messages.py:54`
 
 ## sent
-`sent(send_id) -> str` · `apps/potential/mcp_producer_messages.py:69`
-`sent_event_not_found(send_id) -> str` · `apps/potential/mcp_producer_messages.py:110`
-`sent_event_write_failed(send_id) -> str` · `apps/potential/mcp_producer_messages.py:73`
+`sent(send_id) -> str` · `apps/potential/mcp_producer_messages.py:76`
+`sent_event_not_found(send_id) -> str` · `apps/potential/mcp_producer_messages.py:117`
+`sent_event_write_failed(send_id) -> str` · `apps/potential/mcp_producer_messages.py:80`
 
 ## set
 `set(telegram_id, locked) -> None` · `apps/potential/repositories/redis_obzvon_lock.py:35`
@@ -782,8 +782,8 @@
 `treatment_supplement_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:159`
 
 ## unknown
-`unknown_doc_type(doc_type) -> str` · `apps/potential/mcp_producer_messages.py:87`
-`unknown_program(program, programs) -> str` · `apps/potential/mcp_producer_messages.py:54`
+`unknown_doc_type(doc_type) -> str` · `apps/potential/mcp_producer_messages.py:94`
+`unknown_program(program, programs) -> str` · `apps/potential/mcp_producer_messages.py:61`
 
 ## verdict
 `verdict_label_for(verdict, has_treatment, has_retake) -> VerdictLabel | None` — Map a folded verdict + its plan to the label — ONE pure function, so the · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:338`
@@ -806,20 +806,20 @@
 `accepts(previous_event_id) -> bool` · `apps/potential/services/track_state/analysis.py:34`
 `add_to_pipeline_on_conn(conn, contact_id, disposition, created_by) -> int` — Write `added_to_pipeline` inside the caller's transaction. · `apps/potential/repositories/candidate_events_repo.py:153`
 `apply(contact_id, surname, given_name, patronymic, dob, passport_no, doc_type, mrz, telegram_file_id, file_row_id, created_by) -> tuple[int, bool | None]` — INSERT passport row; UPDATE contacts SET name=«Фамилия Имя · `apps/potential/services/passport_service.py:43`
-`ask_kind_unknown(kind, allowed) -> str` — The ask_doctor `kind` is outside the closed set — name the options. · `apps/potential/mcp_producer_messages.py:187`
+`ask_kind_unknown(kind, allowed) -> str` — The ask_doctor `kind` is outside the closed set — name the options. · `apps/potential/mcp_producer_messages.py:194`
 `auto_stop_reason(trigger) -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:194`
 `blood_type_verified(contact_id, value, file_id) -> None` — Overwrite contacts.blood_type + write an idempotent audit event (ф3 §4.5). · `apps/potential/adapters/lab_sink.py:187`
 `cancelled(events, reason) -> bool` · `apps/potential/services/report/event_query.py:83`
 `case_brain_facts(contact_id) -> CaseBrainFacts` — The girl's DOCTOR-scope history + her donor age-gate line, as text. · `apps/potential/adapters/doctor_history.py:37`
 `category_label_for_header(category_value) -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:74`
 `clear_thread_msg_id(tid, contact_id, performer) -> None` — Forget one performer's thread — the message is gone from screen. · `apps/potential/repositories/redis_potential_session.py:147`
-`close_pending_verdict(which) -> str` — The bilingual close-refusal shown while a doctor verdict is pending. · `apps/potential/mcp_producer_messages.py:138`
+`close_pending_verdict(which) -> str` — The bilingual close-refusal shown while a doctor verdict is pending. · `apps/potential/mcp_producer_messages.py:145`
 `column_headers() -> list[str]` · `apps/potential/services/report/templates/headers.py:20`
 `conduit_gates_for_card(card) -> ConduitGates` — The card-scoped wire: fold-derived states + the one events-derived flag. · `apps/potential/services/program_age_block.py:303`
 `conv_col() -> str` · `apps/potential/services/report/templates/summary.py:101`
 `could_not_process() -> str` · `apps/potential/flows/normalizer_templates.py:10`
 `days_word(n) -> str` · `apps/potential/features/potential_pipeline/render/relative_date.py:8`
-`delivered(message_id) -> str` · `apps/potential/mcp_producer_messages.py:155`
+`delivered(message_id) -> str` · `apps/potential/mcp_producer_messages.py:162`
 `deviation_line(d) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:231`
 `dispatch_one(contact_id, send_id) -> bool` — True = SENT_TO_DOCTOR now exists (dispatched or already there). · `apps/potential/services/doctor_dispatch.py:242`
 `disposition(events) -> str | None` · `apps/potential/services/report/event_query.py:97`
@@ -852,7 +852,7 @@
 `notify(contact_id, performer) -> None` — Post (or re-post) this performer's round to the girl's manager. · `apps/potential/services/thread_notify.py:74`
 `now_bucket(item, folded) -> FunnelColumn | NowBucket | None` — Classify a girl into EXACTLY ONE current-state bucket for the `now` · `apps/potential/services/report/girl_sort.py:92`
 `page_stale_confirms(pool) -> int` — Page every confirm left in flight by a dead process. Returns the count. · `apps/potential/services/stale_confirms.py:30`
-`passport_unavailable(passport_id) -> str` · `apps/potential/mcp_producer_messages.py:114`
+`passport_unavailable(passport_id) -> str` · `apps/potential/mcp_producer_messages.py:121`
 `pre_entry_decision(ruling) -> tuple[int, int | None]` — f9 §4.6 step 1: append the pre-entry ruling. · `apps/potential/adapters/doctor_sink.py:150`
 `programs_sheet_title() -> str` · `apps/potential/services/report/templates/summary.py:85`
 `recompute(telegram_id) -> bool` — Fold the roster, refresh the cache, return the new flag. · `apps/potential/services/obzvon_gate_service.py:79`
@@ -875,12 +875,13 @@
 `show_stage2_calendar(bot, ctx, cancel_label, card_fetcher, lang, track_context, full_ru_override, full_uz_override, telegram_id, entity_id, send_new, title_text) -> Message | None` · `apps/potential/features/potential_pipeline/render/flow_screen.py:170`
 `sort_report_items(items, now, folded) -> list[_Item]` · `apps/potential/services/report/girl_sort.py:183`
 `sources_sheet_title() -> str` · `apps/potential/services/report/templates/summary.py:81`
+`staged(tool) -> str` — fix-3 §4.6: the action passed every check and is parked for the ✅ — · `apps/potential/mcp_producer_messages.py:32`
 `stale(older_than_s) -> list[UnfinishedConfirmRow]` — Traces older than `older_than_s` — the startup sweep's input. · `apps/potential/repositories/unfinished_confirms_repo.py:85`
 `status_circle(expected, today, prev_close) -> str` · `apps/potential/features/potential_pipeline/render/track_line.py:176`
 `strip_confirm_line(text) -> str` — Safety net: the normalizer prompt no longer appends a confirmation line, · `apps/potential/flows/text_input_cli.py:94`
 `sub_icon(sub) -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:52`
 `success(name) -> str` · `apps/potential/features/potential_pipeline/templates/transfer.py:30`
-`surrogate_age_blocked(age) -> str` · `apps/potential/mcp_producer_messages.py:206`
+`surrogate_age_blocked(age) -> str` · `apps/potential/mcp_producer_messages.py:213`
 `take_snapshot(contact_id) -> OutcomeSnapshot` · `apps/potential/services/producer_outcome.py:52`
 `taking_analyses() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:188`
 `total_row() -> str` · `apps/potential/services/report/templates/summary.py:105`
@@ -1117,6 +1118,7 @@
 `PAGE_SIZE = 5` · `apps/potential/common/constants.py:5`
 `PASSPORT_FRESH_DAYS = 60` · `apps/potential/common/constants.py:14`
 `POPUP_MAX_LEN = 200` · `apps/potential/common/constants.py:22`
+`STAGEABLE_TOOLS = frozenset({'link_by_passport', 'send_to_lab', 'reschedule_se…` · `apps/potential/mcp_producer_tools.py:302`
 `STALE_AFTER_SECONDS = 120` · `apps/potential/services/stale_confirms.py:27`
 `STOP_BLOCKED_ACTIONS = frozenset({CardAction.PERIOD, CardAction.PERIOD_MENU, CardAc…` · `apps/potential/features/potential_pipeline/callbacks.py:171`
 `SURROGATE_AGE_MAX_INCLUSIVE = 40` · `apps/potential/common/constants.py:10`

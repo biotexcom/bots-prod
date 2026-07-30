@@ -149,11 +149,22 @@ def tools(container: AsyncContainer) -> dict[str, Any]:
     return {t.name: t for t in all_tools()}
 
 
+class _Staging:
+    """A list-backed `StagingStore` — fix-3 §4.6's compose-turn parking spot."""
+
+    def __init__(self) -> None:
+        self.items: list[dict[str, Any]] = []
+
+    async def append(self, tool: str, args: dict[str, Any]) -> None:
+        self.items.append({"tool": tool, "args": args})
+
+
 def _ctx(
     container: AsyncContainer,
     *,
     confirmed: bool = True,
     contact_id: int | None = 101,
+    staging: _Staging | None = None,
 ) -> ToolContext:
     return ToolContext(
         telegram_id=777,
@@ -162,6 +173,7 @@ def _ctx(
         container=container,
         contact_id=contact_id,
         confirmed=confirmed,
+        staging=staging,
     )
 
 
@@ -272,3 +284,20 @@ async def test_it_is_confirm_gated_like_every_other_write(
 
     assert result.get("is_error")
     mocks.lab_dispatcher.deliver.assert_not_awaited()
+
+
+async def test_unconfirmed_ask_lab_stages_after_its_belt(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """fix-3 §4.6: the per-performer belt and the target resolve run on the
+    COMPOSE turn; the lab hears nothing until the ✅ press."""
+    staging = _Staging()
+
+    out = await tools["ask_lab"].run(
+        _args(), _ctx(container, confirmed=False, staging=staging)
+    )
+
+    assert "staged" in out["content"][0]["text"]
+    assert staging.items == [{"tool": "ask_lab", "args": _args()}]
+    mocks.lab_dispatcher.deliver.assert_not_awaited()
+    mocks.events.append.assert_not_awaited()

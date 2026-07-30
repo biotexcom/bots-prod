@@ -29,6 +29,13 @@ class ProducerMsg:
         "a girl's 🧪 dialog (developers notified)"
     )
 
+    @staticmethod
+    def staged(tool: str) -> str:
+        """fix-3 §4.6: the action passed every check and is parked for the ✅ —
+        the press commits it in code, so the confirm text must describe exactly
+        what was staged."""
+        return f"staged: {tool} — will commit on ✅"
+
     # -- send_to_lab ----------------------------------------------------------
     SEND_BAD_ARGS = (
         "error: bad arguments — lab_id must be an integer, "
