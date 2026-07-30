@@ -184,8 +184,6 @@ def card_caption(
     status_parts = [_status_line(send, snapshot)]
     if manager:
         status_parts.append(md_to_telegram_html(f"**{manager}**"))
-    if send.note_uz:
-        status_parts.append(f"\U0001f4dd {md_to_telegram_html(send.note_uz)}")
     status = "\n".join(status_parts)
     blocks = checklist_blocks(snapshot) if expanded else ()
     full = compose_card_body(header=header, status=status, blocks=blocks)

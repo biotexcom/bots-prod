@@ -31,7 +31,6 @@ _SEND_DEFAULTS: dict[str, Any] = {
     "snapshot": None,
     "contact_id": None,
     "appointment_date": None,
-    "note_uz": None,
 }
 
 
@@ -57,7 +56,6 @@ def make_lab_send() -> Callable[..., LabSend]:
                 "snapshot": vals["snapshot"] or {},
                 "contact_id": vals["contact_id"],
                 "appointment_date": vals["appointment_date"],
-                "note_uz": vals["note_uz"],
                 "created_at": created,
                 "last_activity_at": created,
             }

@@ -86,7 +86,6 @@ class LabRepository:
         passport_file_id: str,
         contact_id: int | None = None,
         appointment_date: date | None = None,
-        note_uz: str | None = None,
     ) -> int:
         """INSERT a send (status announced) + its `announced` event, atomically."""
         async with self._pool.acquire() as conn, conn.transaction():
@@ -94,15 +93,14 @@ class LabRepository:
                 """
                 INSERT INTO call_bot.lab_sends
                     (lab_id, program, passport_file_id, contact_id,
-                     appointment_date, note_uz)
-                VALUES ($1, $2, $3, $4, $5, $6) RETURNING id
+                     appointment_date)
+                VALUES ($1, $2, $3, $4, $5) RETURNING id
                 """,
                 lab_id,
                 program,
                 passport_file_id,
                 contact_id,
                 appointment_date,
-                note_uz,
             )
             await self._insert_event(
                 conn,

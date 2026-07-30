@@ -95,10 +95,6 @@ _SEND_SCHEMA: dict[str, Any] = {
             "type": "string",
             "description": "when she goes to the lab, ISO YYYY-MM-DD",
         },
-        "note_uz": {
-            "type": "string",
-            "description": "the manager's note to the lab, Uzbek (omit if none)",
-        },
         "full_ru": {"type": "string"},
         "full_uz": {"type": "string"},
         "plan_step": {
@@ -572,7 +568,6 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
         # written yet (fix-3 §4.6).
         if (staged := await _stage_or_refuse(ctx, "send_to_lab", args)) is not None:
             return staged
-        note_uz = str(args.get("note_uz", "") or "")
         dispatcher = await req.get(LabDispatcher)
         try:
             send_id = await dispatcher.create_send(
@@ -582,7 +577,6 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
                 passport_file_id=row.telegram_file_id,
                 passport_name=f"{row.surname} {row.given_name}",
                 appointment_date=appointment,
-                note_uz=note_uz,
             )
         except LabNotLoadedError:
             # Review [6]: the lab passed the LIVE-table seatbelt but is absent
@@ -613,7 +607,6 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
                     "passport_id": row.id,
                     "full_ru": str(args.get("full_ru", "") or ""),
                     "full_uz": str(args.get("full_uz", "") or ""),
-                    "note_uz": note_uz,
                     # ф6 T11: link this send to the doctor plan step it executes.
                     **_resolve_plan_stamp(
                         args,
@@ -1048,7 +1041,6 @@ async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolRe
                 passport_file_id=row.telegram_file_id,
                 passport_name=f"{row.surname} {row.given_name}",
                 appointment_date=new_date,
-                note_uz="",
             )
         except LabNotLoadedError:
             logger.error(
@@ -1070,7 +1062,6 @@ async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolRe
             "passport_id": passport_id,
             "full_ru": str(args.get("full_ru", "") or ""),
             "full_uz": str(args.get("full_uz", "") or ""),
-            "note_uz": "",
             "supersedes_send_id": state.send_id,
         }
         # fix-6 T5: the brain's materiality judgment, only when it made one —

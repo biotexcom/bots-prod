@@ -103,26 +103,13 @@ def test_card_caption_escapes_manager_angle(
     assert "a<b>" not in cap  # the raw (unescaped) pseudonym never appears
 
 
-def test_card_caption_escapes_note_angle(
-    make_lab_send: Callable[..., LabSend],
-) -> None:
-    # The producer's free-text note is the OTHER user field on the HTML caption:
-    # a literal <, >, & must be escaped, or post_card_photo 400s on create and
-    # every later repaint silently no-ops (edit errors are suppressed by design).
-    send = make_lab_send(status="announced", note_uz="a<b>&")
-    snap = build_initial_snapshot(send.program, "X")
-    cap = card_caption(send, snap, expanded=False, manager=None)
-    assert "a&lt;b&gt;&amp;" in cap
-    assert "a<b>" not in cap  # the raw (unescaped) note never appears
-
-
 def test_card_caption_degrade_is_html(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
-    # An over-budget note degrades to the header + «✅ collected N» + missing ⬜
-    # lines; the header (F2-60's ONE date-carrying line) survives every degrade
-    # — only the note + manager line drop, and only the header stays bold (C2).
-    send = make_lab_send(program=LabProgram.SURROGATE_DONOR, note_uz="N" * 900)
+    # An over-budget caption degrades to the header + «✅ collected N» + missing
+    # ⬜ lines; the header (F2-60's ONE date-carrying line) survives every
+    # degrade — only the manager line drops, and only the header stays bold (C2).
+    send = make_lab_send(program=LabProgram.SURROGATE_DONOR)
     snap = build_initial_snapshot(LabProgram.SURROGATE_DONOR, "X")
     snap = snap.model_copy(
         update={
@@ -132,7 +119,7 @@ def test_card_caption_degrade_is_html(
             ]
         }
     )
-    cap = card_caption(send, snap, expanded=True, manager="Иван")
+    cap = card_caption(send, snap, expanded=True, manager="Иван" * 500)
     assert BoardTemplates.collected_short(1) in cap
     assert cap.count("<b>") == 1  # only the header stays bold
 

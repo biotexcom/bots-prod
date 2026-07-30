@@ -31,10 +31,8 @@ from apps.lab.models.snapshot import build_initial_snapshot
 )
 @given(
     program=st.sampled_from(list(LabProgram)),
-    note_len=st.integers(min_value=0, max_value=4000),
-    # item 14 surface: HTML escape INFLATES the note (&→&amp; ×5 UTF-16 units)
-    # and the manager line adds <b>…</b> + its own escaped free text.
-    note_char=st.sampled_from("Ж<>&"),
+    # item 14 surface: HTML escape INFLATES free text (&→&amp; ×5 UTF-16
+    # units) and the manager line adds <b>…</b> around its own escaped text.
     manager=st.one_of(st.none(), st.text(alphabet="Иv<>&", max_size=64)),
     expanded=st.booleans(),
     fill_seed=st.integers(min_value=0, max_value=2**16),
@@ -42,17 +40,13 @@ from apps.lab.models.snapshot import build_initial_snapshot
 def test_card_caption_never_exceeds_budget(
     make_lab_send: Callable[..., LabSend],
     program: LabProgram,
-    note_len: int,
-    note_char: str,
     manager: str | None,
     expanded: bool,
     fill_seed: int,
 ) -> None:
-    send = make_lab_send(
-        program=program.value,
-        status="arrived",
-        note_uz=note_char * note_len,
-    )
+    # fix-3 §4.2 dropped the note dimension with the note itself; the manager
+    # pseudonym + the checklist remain the free-text pressure on the budget.
+    send = make_lab_send(program=program.value, status="arrived")
     snap = build_initial_snapshot(program, "Familiya Ism")
     new_slots = [
         s.model_copy(update={"filled": bool(fill_seed >> i & 1)})
@@ -62,6 +56,5 @@ def test_card_caption_never_exceeds_budget(
     cap = card_caption(send, snap, expanded=expanded, manager=manager)
     assert _utf16_len(cap) <= CAPTION_BUDGET, (
         f"OVERFLOW {_utf16_len(cap)} > {CAPTION_BUDGET} "
-        f"program={program} note_len={note_len} note_char={note_char!r} "
-        f"manager={manager!r} expanded={expanded}"
+        f"program={program} manager={manager!r} expanded={expanded}"
     )

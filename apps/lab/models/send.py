@@ -26,6 +26,5 @@ class LabSend(BaseModel):
     # contact and carries the appointment date + the manager's lab note.
     contact_id: int | None = None
     appointment_date: date | None = None
-    note_uz: str | None = None
     created_at: datetime
     last_activity_at: datetime

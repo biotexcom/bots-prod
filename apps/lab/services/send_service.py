@@ -129,7 +129,6 @@ class SendService:
         passport_name: str | None = None,
         contact_id: int | None = None,
         appointment_date: date | None = None,
-        note_uz: str | None = None,
     ) -> int:
         """Insert a send and seed its typed snapshot (program + passport_name +
         one empty slot per panel item) so the first intake's STATE is complete
@@ -150,7 +149,6 @@ class SendService:
                 passport_file_id=passport_file_id,
                 contact_id=contact_id,
                 appointment_date=appointment_date,
-                note_uz=note_uz,
             )
             snapshot = build_initial_snapshot(program, passport_name)
             await self._repo.set_snapshot(send_id, snapshot)

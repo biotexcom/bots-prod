@@ -86,7 +86,6 @@ class LabDispatcher(Protocol):
         passport_file_id: str,
         passport_name: str,
         appointment_date: date,
-        note_uz: str = "",
     ) -> int: ...
     async def cancel_send(self, send_id: int, *, reason: LabCancelReason) -> None: ...
     async def deliver(

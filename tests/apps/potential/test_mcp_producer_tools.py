@@ -219,7 +219,6 @@ def _send_args(**over: Any) -> dict[str, Any]:
         "lab_id": 1,
         "program": "surrogate",
         "appointment_date": "2026-07-10",
-        "note_uz": "och qoringa",
         "full_ru": "сдаёт завтра",
         "full_uz": "ertaga topshiradi",
     }
@@ -301,7 +300,6 @@ async def test_send_to_lab_happy_path(
         "passport_id": 44,
         "full_ru": "сдаёт завтра",
         "full_uz": "ertaga topshiradi",
-        "note_uz": "och qoringa",
     }
 
 

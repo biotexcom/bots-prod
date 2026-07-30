@@ -23,7 +23,6 @@ async def test_adapter_satisfies_port_and_forwards() -> None:
         passport_file_id="pX",
         passport_name="KARIMOVA AZIZA",
         appointment_date=date(2026, 7, 10),
-        note_uz="och qoringa keling",
     )
     assert send_id == 9
     svc.create_send.assert_awaited_once_with(
@@ -33,11 +32,10 @@ async def test_adapter_satisfies_port_and_forwards() -> None:
         passport_name="KARIMOVA AZIZA",
         contact_id=101,
         appointment_date=date(2026, 7, 10),
-        note_uz="och qoringa keling",
     )
 
 
-async def test_adapter_default_note() -> None:
+async def test_adapter_coerces_the_program_at_the_edge() -> None:
     svc = AsyncMock(spec=SendService)
     svc.create_send.return_value = 1
     dispatcher = SendServiceLabDispatcher(svc)
@@ -49,7 +47,6 @@ async def test_adapter_default_note() -> None:
         passport_name="X Y",
         appointment_date=date(2026, 7, 9),
     )
-    assert svc.create_send.await_args.kwargs["note_uz"] == ""
     assert svc.create_send.await_args.kwargs["program"] is LabProgram.DONOR
 
 

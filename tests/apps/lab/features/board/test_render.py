@@ -6,7 +6,6 @@ from datetime import UTC, datetime
 import pytest
 
 from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
-from apps.lab.features.board.intake_render import card_caption
 from apps.lab.features.board.panels import panel_items
 from apps.lab.features.board.render import (
     base_caption,
@@ -21,7 +20,6 @@ from apps.lab.features.board.render import (
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import LabProgram, LabSendStatus
 from apps.lab.models.send import LabSend
-from apps.lab.models.snapshot import build_initial_snapshot
 from libs.core.i18n import _lang_var
 
 
@@ -281,24 +279,6 @@ def test_glyph_maps_cover_every_enum_member() -> None:
     assert all(status_glyph(s, collected=True) for s in LabSendStatus)
     assert set(PROGRAM_TOPIC_ICON) == set(LabProgram)
     assert all(program_emoji(p) for p in LabProgram)
-
-
-def test_card_caption_appends_note_line_when_set(
-    make_lab_send: Callable[..., LabSend],
-) -> None:
-    # 1c §4.10: the manager's lab note rides the card caption.
-    send = make_lab_send(note_uz="och qoringa keling")
-    snap = build_initial_snapshot(send.program, None)
-    cap = card_caption(send, snap, expanded=False, manager=None)
-    assert "\U0001f4dd och qoringa keling" in cap
-
-
-def test_card_caption_no_note_line_when_absent(
-    make_lab_send: Callable[..., LabSend],
-) -> None:
-    send = make_lab_send()
-    snap = build_initial_snapshot(send.program, None)
-    assert "\U0001f4dd" not in card_caption(send, snap, expanded=False, manager=None)
 
 
 def test_topic_title_fallback_date_is_tashkent_not_utc(

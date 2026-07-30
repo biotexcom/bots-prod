@@ -38,7 +38,6 @@ class SendServiceLabDispatcher:
         passport_file_id: str,
         passport_name: str,
         appointment_date: date,
-        note_uz: str = "",
     ) -> int:
         return await self._send_service.create_send(
             lab_id=lab_id,
@@ -47,7 +46,6 @@ class SendServiceLabDispatcher:
             passport_name=passport_name,
             contact_id=contact_id,
             appointment_date=appointment_date,
-            note_uz=note_uz,
         )
 
     async def cancel_send(self, send_id: int, *, reason: LabCancelReason) -> None:

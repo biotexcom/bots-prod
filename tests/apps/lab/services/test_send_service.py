@@ -502,12 +502,10 @@ async def test_create_send_forwards_contact_link_fields(
         passport_name="KARIMOVA AZIZA",
         contact_id=101,
         appointment_date=date(2026, 7, 10),
-        note_uz="och qoringa keling",
     )
     kwargs = repo.create_send.await_args.kwargs
     assert kwargs["contact_id"] == 101
     assert kwargs["appointment_date"] == date(2026, 7, 10)
-    assert kwargs["note_uz"] == "och qoringa keling"
 
 
 async def test_create_send_unchanged_call_still_works(
