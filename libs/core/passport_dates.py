@@ -15,6 +15,13 @@ from libs.models.age import age_from_dob
 
 # TD3 (2×44 passport booklet) data-line shape; spans per libs/core/mrz.py.
 _MRZ_TD3_LINE2 = re.compile(r"^[A-Z0-9<]{44}$")
+# A MRZ-SHAPED line of any plausible length (fix-3 §4.1). The 44-exact matcher
+# above is right for reading DATES out of a strip — a wrong-length line has no
+# trustworthy spans — but it is blind to exactly the case C32 was about: an eye
+# that dropped a character. The validator must SEE that line to be able to say
+# «your reading is broken», so the candidate scan is deliberately looser.
+_MRZ_CANDIDATE = re.compile(r"^[A-Z0-9<]{25,50}$")
+_TD3_LINE_LEN = 44
 _DOB_SPAN = slice(13, 19)
 _EXPIRY_SPAN = slice(21, 27)
 
@@ -69,6 +76,26 @@ def passport_date_checks(
         issue_in_future=(issue > today) if issue is not None else None,
         date_order_ok=order_ok,
     )
+
+
+def mrz_candidate_line(fields: dict[str, str]) -> str | None:
+    """The RAW MRZ data line a read produced, whatever length it came out at.
+
+    Prefers a 44-char line (a TD3 data line, the shape the check digits are
+    defined over); otherwise the longest MRZ-shaped line, so a misread still
+    reaches `verify_td3` and comes back red. None = the read transcribed no
+    strip at all — absence is a fact, not a failure."""
+    best: str | None = None
+    for value in fields.values():
+        for raw_line in str(value).splitlines():
+            line = raw_line.strip()
+            if not _MRZ_CANDIDATE.match(line):
+                continue
+            if len(line) == _TD3_LINE_LEN:
+                return line
+            if best is None or len(line) > len(best):
+                best = line
+    return best
 
 
 def _from_mrz(

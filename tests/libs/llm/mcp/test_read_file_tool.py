@@ -1,6 +1,7 @@
 import importlib
 import json
 from collections.abc import Callable
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 from libs.llm.engine.document_reader import DocumentFacts
@@ -73,6 +74,7 @@ async def test_read_file_fires_reading_stage(
     stages: list[str] = []
     base = make_tool_context(role=None, surface=Surface.LAB_OPERATOR, file_id="F1")
     ctx = dataclasses.replace(base, on_stage=stages.append)
+    assert isinstance(ctx.container, MagicMock)  # conftest builds a MagicMock container
     ctx.container.get = AsyncMock(return_value=svc)
 
     await tool.run({"prompt": "read it"}, ctx)
@@ -171,3 +173,100 @@ def test_read_file_registered_for_manager_analyses() -> None:
 
     tool = next(t for t in all_tools() if t.name == "read_file")
     assert Surface.MANAGER_ANALYSES in tool.surfaces
+
+
+# ---- fix-3 §4.1 (C32): the MRZ is validated at READ time ---------------------
+
+_MISREAD = "AC19315751UZB9210273F2905244271092054009784"  # 43 chars — the C32 eye
+_TRUE = "AC19315751UZB9210273F29052244271092054009784"  # 44 chars — ground truth
+
+
+def _passport(mrz: str) -> DocumentFacts:
+    return DocumentFacts(
+        doc_type="passport",
+        fields={"mrz": mrz, "surname": "SARTBAEVA"},
+        parse_ok=True,
+        raw="{}",
+    )
+
+
+async def _read(
+    make_tool_context: Callable[..., ToolContext], svc: AsyncMock
+) -> dict[str, Any]:
+    import libs.llm.mcp.tools.read_file as rf
+
+    clear_registry()
+    importlib.reload(rf)
+    tool = next(t for t in all_tools() if t.name == "read_file")
+    ctx = make_tool_context(role=None, surface=Surface.MANAGER_ANALYSES, file_id="F1")
+    assert isinstance(ctx.container, MagicMock)
+    ctx.container.get = AsyncMock(return_value=svc)
+    result = await tool.run({"prompt": "read the passport"}, ctx)
+    clear_registry()
+    return dict(json.loads(result["content"][0]["text"]))
+
+
+async def test_a_green_mrz_reads_once(
+    make_tool_context: Callable[..., ToolContext],
+) -> None:
+    svc = AsyncMock()
+    svc.read.return_value = _passport(_TRUE)
+
+    payload = await _read(make_tool_context, svc)
+
+    assert payload["mrz_checks"] == {
+        "present": True,
+        "shape_ok": True,
+        "doc_number_ok": True,
+        "dob_ok": True,
+        "expiry_ok": True,
+        "composite_ok": True,
+        "all_ok": True,
+    }
+    assert svc.read.await_count == 1
+
+
+async def test_a_failing_mrz_triggers_exactly_one_re_read(
+    make_tool_context: Callable[..., ToolContext],
+) -> None:
+    # C32: the first read is one character short — the arithmetic says so, and
+    # the tool asks the eye to look again ONCE. The re-read wins.
+    svc = AsyncMock()
+    svc.read.side_effect = [_passport(_MISREAD), _passport(_TRUE)]
+
+    payload = await _read(make_tool_context, svc)
+
+    assert svc.read.await_count == 2
+    assert payload["fields"]["mrz"] == _TRUE
+    assert payload["mrz_checks"]["all_ok"] is True
+    # the retry prompt NAMES what failed, so the eye knows where to look
+    assert "44" in svc.read.await_args.kwargs["prompt"]
+
+
+async def test_a_repeated_misread_ships_the_first_read_with_red_checks(
+    make_tool_context: Callable[..., ToolContext],
+) -> None:
+    # A systematic misread does not cure itself (C32) — cap at one retry and
+    # hand the brain an HONEST failed validation instead of a silent guess.
+    svc = AsyncMock()
+    svc.read.side_effect = [_passport(_MISREAD), _passport(_MISREAD)]
+
+    payload = await _read(make_tool_context, svc)
+
+    assert svc.read.await_count == 2
+    assert payload["mrz_checks"]["shape_ok"] is False
+    assert payload["mrz_checks"]["all_ok"] is False
+
+
+async def test_a_passport_without_an_mrz_is_a_fact_not_a_failure(
+    make_tool_context: Callable[..., ToolContext],
+) -> None:
+    svc = AsyncMock()
+    svc.read.return_value = DocumentFacts(
+        doc_type="passport", fields={"surname": "SARTBAEVA"}, parse_ok=True, raw="{}"
+    )
+
+    payload = await _read(make_tool_context, svc)
+
+    assert payload["mrz_checks"] == {"present": False}
+    assert svc.read.await_count == 1  # nothing to re-read

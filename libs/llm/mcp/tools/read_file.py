@@ -20,7 +20,8 @@ from typing import Any
 
 import structlog
 
-from libs.core.passport_dates import passport_date_checks
+from libs.core.mrz import verify_td3
+from libs.core.passport_dates import mrz_candidate_line, passport_date_checks
 from libs.core.timezone import business_today
 from libs.llm.engine.document_reader import DocumentReaderService
 from libs.llm.mcp.registry import AssistantTool, ToolContext, ToolResult, register_tool
@@ -38,6 +39,47 @@ _INPUT_SCHEMA: dict[str, Any] = {
     },
     "required": ["prompt"],
 }
+
+
+_TD3_LINE_LEN = 44
+
+# Named to the eye, not to us: «line 2 must be exactly 44 chars» is the one
+# instruction that fixes a dropped character (C32).
+_REREAD_SUFFIX = (
+    "\nThe MRZ line failed its check digits on: {failing}. Re-read the MRZ strip "
+    "character by character; line 2 must be exactly 44 characters."
+)
+
+
+def _mrz_checks(fields: dict[str, str]) -> dict[str, Any]:
+    """The machine's own arithmetic over the strip the eye transcribed.
+
+    A red block does NOT mean the document is false — it means the READING is
+    (fix-3 §4.1, case-bank C32: a one-character misread had the brain calling a
+    valid passport forged). No strip at all → `{"present": False}`; absence is
+    a fact, not a failure."""
+    line = mrz_candidate_line(fields)
+    if line is None:
+        return {"present": False}
+    shape_ok = len(line) == _TD3_LINE_LEN
+    verdict = verify_td3(line)  # a wrong-length line comes back all-False
+    return {
+        "present": True,
+        "shape_ok": shape_ok,
+        "doc_number_ok": verdict.doc_number_ok,
+        "dob_ok": verdict.dob_ok,
+        "expiry_ok": verdict.expiry_ok,
+        "composite_ok": verdict.composite_ok,
+        "all_ok": shape_ok and verdict.ok,
+    }
+
+
+def _failing_members(checks: dict[str, Any]) -> str:
+    return ", ".join(
+        name
+        for name in ("shape", "doc_number", "dob", "expiry", "composite")
+        if checks.get(f"{name}_ok") is False
+    )
 
 
 async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
@@ -59,6 +101,34 @@ async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         "parse_ok": facts.parse_ok,
     }
     if facts.doc_type == "passport":
+        mrz = _mrz_checks(facts.fields)
+        if mrz["present"] and not mrz["all_ok"]:
+            # ONE re-read, naming what failed. Capped at one on purpose: C32
+            # proved a systematic misread repeats, and a loop would burn vision
+            # calls to arrive at the same red block.
+            logger.info(
+                "read_file_mrz_reread",
+                failing=_failing_members(mrz),
+                telegram_id=ctx.telegram_id,
+            )
+            again = await service.read(
+                telegram_id=ctx.telegram_id,
+                prompt=str(args.get("prompt", ""))
+                + _REREAD_SUFFIX.format(failing=_failing_members(mrz)),
+                file_id=ctx.file_id,
+                surface=ctx.surface or Surface.DOCUMENT_READER,
+            )
+            again_mrz = _mrz_checks(again.fields)
+            if again_mrz["all_ok"]:
+                # The second reading validates — it replaces the first entirely.
+                facts, mrz = again, again_mrz
+                payload |= {
+                    "doc_type": facts.doc_type,
+                    "fields": facts.fields,
+                    "structured": facts.structured,
+                    "parse_ok": facts.parse_ok,
+                }
+        payload["mrz_checks"] = mrz
         checks = passport_date_checks(facts.fields, today=business_today())
         if checks is not None:
             # fix-1 #2: relative-date facts computed by CODE — the brain
