@@ -1,6 +1,6 @@
 ---
 name: lab-general-board
-description: Use when the lab operator (or the owner) asks about the analyses board — the card that appears for every woman sent to the lab, the "came" / "did not come" confirm, the checklist toggle, opening her personal topic, what happens on a no-show, the 12-hour topic cleanup, and who is allowed to press the buttons.
+description: Use when the lab operator (or the owner) asks about the analyses board — the card that appears for every woman sent to the lab, its progress bar and counter, the day written in the state line, the "came" / "did not come" confirm, a cancelled visit, the checklist toggle, opening her personal topic, what happens on a no-show, the 12-hour topic cleanup, and who is allowed to press the buttons.
 ---
 
 # Analyses board (lab side)
@@ -14,31 +14,59 @@ The lab is a private Telegram group with topics. One permanent main topic — �
 
 ---
 
-## 1. The board card — three states
+## 1. The board card — three zones, five states
 
-Each card is a passport photo with a one-line caption and a row of buttons. The caption uses the program glyph 🤰, the round date, and a short status. The three states:
+Each card is a passport photo with a caption in three short zones, read top to bottom:
+
+1. **Who** — the program glyph and her name in bold: 🤰 Surname I.
+2. **How far along** — one state line with the day of the fact written inside it. Once she has arrived, a progress bar of her collected analyses sits above this line, with a counter such as 12 / 35 right under the bar.
+3. **Whose** — the manager this woman belongs to.
+
+The five states of the middle zone:
 
 ```
-🤰 · 📅 12 June · ⏳ Waiting
-[📋 List]
+🤰 Surname I.
+Waiting 25 July
+Manager: Aziza
+[📋 List]   [📂 Topic]
 [✅ Came]   [❌ Did not come]
 ```
 
 ```
-🤰 · ✅ Came · ⏳ waiting for results · 12 June
+🤰 Surname I.
+🟩🟩🟩⬜⬜⬜⬜⬜  12 / 35
+Came 27 July
+Manager: Aziza
 [📋 List]   [📂 Topic]
 ```
 
 ```
-🤰 · ❌ Did not come · 12 June
-[📂 Topic]
+🤰 Surname I.
+🟩🟩🟩🟩🟩🟩🟩🟩  35 / 35
+All collected 30 July
+Manager: Aziza
+[📋 List]   [📂 Topic]
 ```
 
-- **State 1 — Waiting.** She has been sent but has not arrived yet. Three buttons: 📋 List, ✅ Came, ❌ Did not come.
-- **State 2 — Came, waiting for results.** She arrived; the lab is collecting her analyses. Two buttons: 📋 List and 📂 Topic.
-- **State 3 — Did not come (final).** She never arrived. The 📂 Topic button stays ONLY if a personal topic had already been opened for her (so her earlier history can be reopened); otherwise the card has no buttons. This card is final — a later visit appears as a brand-new card.
+```
+🤰 Surname I.
+❌ Did not come 25 July
+Manager: Aziza
+```
 
-The button labels (📋 List, ✅ Came, …) and the caption words (⏳ Waiting, ✅ Came · ⏳ waiting for results, ❌ Did not come) are listed in §"All strings".
+```
+🤰 Surname I.
+❌ Cancelled 26 July
+Manager: Aziza
+```
+
+- **Waiting.** She has been sent but has not arrived. Buttons: 📋 List, 📂 Topic, ✅ Came, ❌ Did not come.
+- **Came.** She arrived; the analyses are being collected. The bar and its counter grow as slots fill. Buttons: 📋 List and 📂 Topic.
+- **All collected.** Every analysis in her list is in — the bar is full. Buttons: 📋 List and 📂 Topic.
+- **Did not come (final).** She never arrived. No bar, and **no buttons at all** — a final card is never pressed again. A later visit appears as a brand-new card.
+- **Cancelled (final).** The clinic called the visit off. Same shape as a no-show card: no bar, no buttons.
+
+**The day in the line is always the day of the FACT, never the day a button was pressed:** ⏳ Waiting shows the day she is expected, ✅ Came the day she actually came, ✅ All collected the day collection finished, ❌ Did not come the missed appointment day, ❌ Cancelled the day of the decision. The exact wording of every state line is in §"All strings".
 
 ---
 
@@ -54,7 +82,7 @@ There are three programs, with different checklists:
 | Surrogate + donor | the surrogate panel plus the donor-only items |
 | Donor | the short donor panel |
 
-In this version every checklist item is shown plain (no green ticks yet — marking collected analyses comes later). Each item is a square ⬜ followed by the analysis name.
+In the open checklist a collected analysis shows a green tick ✅ and a missing one a square ⬜, each followed by the analysis name. When the checklist is closed, the card still shows how far along she is — the progress bar with its counter (see §1) stays visible on every Came and All-collected card.
 
 ---
 
@@ -70,9 +98,9 @@ In this version every checklist item is shown plain (no green ticks yet — mark
 [❌ Yes, did not come]   [◀ No]
 ```
 
-- ◀ No restores the original action row (📋 List + ✅ Came + ❌ Did not come). Nothing is saved.
-- ✅ Yes, came → the card becomes **State 2** (Came, waiting for results). If a personal topic was already open for her, its title updates to show she arrived.
-- ❌ Yes, did not come → the card becomes **State 3** (final). If a personal topic was open, it is **deleted immediately**.
+- ◀ No restores the original action row (📋 List + 📂 Topic + ✅ Came + ❌ Did not come). Nothing is saved.
+- ✅ Yes, came → the card becomes the **Came** card (§1). If a personal topic was already open for her, its title updates to show she arrived.
+- ❌ Yes, did not come → the card becomes the final **❌ Did not come** card. If a personal topic was open, it is **deleted immediately**.
 
 During the confirm there is no 📋 List button.
 
@@ -84,7 +112,7 @@ During the confirm there is no 📋 List button.
 
 If the topic was cleaned up earlier (see §6) and the operator presses 📂 Topic again, the bot **rebuilds it from scratch** — the same passport photo is re-posted — so nothing is ever lost. Pressing 📂 Topic twice quickly, or two operators pressing at the same time, still results in a single topic.
 
-If a file is dropped into a personal topic **before** the woman has been marked as ✅ Came, the bot replies with the 🔴 "she has not arrived yet" message (§"All strings"). Reading and checking real documents is part of a later version; for now the board only tracks came / did not come and keeps the topic.
+If a file is dropped into a personal topic **before** the woman has been marked as ✅ Came, the bot replies with the 🔴 "she has not arrived yet" message (§"All strings"). Once she has arrived, files dropped into her topic are read and filed into her checklist — the file replies and statuses have their own description outside this document.
 
 ---
 
@@ -94,9 +122,9 @@ When the operator confirms ❌ Yes, did not come:
 
 - the card turns into the final ❌ Did not come card;
 - if a personal topic existed, it is deleted right away;
-- the 📂 Topic button remains only when a topic had been opened, so her earlier history can still be rebuilt and viewed.
+- the card keeps **no buttons at all** — a final card (no-show or cancelled) is never pressed again.
 
-A no-show card is never revived. If the woman comes another day, the clinic sends her again and a fresh card appears.
+A no-show card is never revived. If the woman comes another day, the clinic sends her again and a fresh card appears. A ❌ Cancelled card (the clinic called the visit off) closes the same way: final, no bar, no buttons.
 
 ---
 
@@ -135,18 +163,25 @@ Every on-screen word lives here once. Body sections above refer to them by emoji
 | Yes, did not come | `❌ Да, не пришла` | `❌ Ha, kelmadi` |
 | No (back out of confirm) | `◀ Нет` | `◀ Yo'q` |
 | Topic | `📂 Топик` | `📂 Mavzu` |
-| Open topic (jump button) | `📂 Открыть топик →` | `📂 Mavzuni ochish →` |
 
-### Captions and messages
+### State lines (the sample day stands for the real day of the fact)
+
+| Meaning | RU | UZ |
+|---|---|---|
+| Waiting (the expected day) | `Ждём 25 июля` | `25 iyul kutyapmiz` |
+| Came (the day she came) | `Пришла 27 июля` | `27 iyul keldi` |
+| All collected (the day collection finished) | `Всё собрано 30 июля` | `Hammasi yig'ildi 30 iyul` |
+| Did not come (the missed day) | `❌ Не пришла 25 июля` | `❌ Kelmadi 25 iyul` |
+| Cancelled (the decision day) | `❌ Отменено 26 июля` | `❌ Bekor qilindi 26 iyul` |
+| Counter under the progress bar | `12 из 35` | `12 / 35` |
+| Collected summary (only when a long card is trimmed) | `✅ Собрано 12` | `✅ Yig'ildi 12` |
+
+### Other messages
 
 | Meaning | RU | UZ |
 |---|---|---|
 | Board topic name | `🧪 Анализы` | `🧪 Tahlillar` |
-| Waiting (state 1 tail) | `⏳ Ждём` | `⏳ Kutyapmiz` |
-| Came, waiting for results (state 2) | `✅ Пришла · ⏳ ждём результаты` | `✅ Keldi · ⏳ natijani kutyapmiz` |
-| Did not come (state 3) | `❌ Не пришла` | `❌ Kelmadi` |
 | She has not arrived yet | `🔴 Девушка ещё не пришла` | `🔴 Qiz hali kelmadi` |
-| Jump-message text | `📂 Топик готов` | `📂 Mavzu tayyor` |
 
 ### Access hints (shared group guard)
 

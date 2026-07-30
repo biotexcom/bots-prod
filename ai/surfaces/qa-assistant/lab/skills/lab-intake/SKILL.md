@@ -1,6 +1,6 @@
 ---
 name: lab-intake
-description: Use when the lab operator (or the owner) asks about uploading analysis RESULT FORMS or an ultrasound VIDEO into a woman's topic — what the short reply under each file means, the Uploading / Checking stages, why a form is accepted / accepted-as-old / rejected (different name, too old, not in her list) / duplicate / not-a-result, why a video is filed into the SPECIFIC ultrasound slot for the region it shows (or asked to be resent when the region is unclear) or rejected as not-an-ultrasound, why a donor's pelvic ultrasound with no antral-follicle count is not counted and asked to be re-sent, how the registration questionnaire is uploaded as several pages, how an ultrasound conclusion and a blood group reach the manager, the N/M progress counter, when the list turns green "Collected", and what happens when the reader is busy and the file waits.
+description: Use when the lab operator (or the owner) asks about uploading analysis RESULT FORMS or an ultrasound VIDEO into a woman's topic — what the short reply under each file means, the Uploading / Checking stages, why a form is accepted / accepted-as-old / rejected (different name, too old, not in her list) / duplicate / not-a-result, why a video is filed into the SPECIFIC ultrasound slot for the region it shows (or asked to be resent when the region is unclear) or rejected as not-an-ultrasound, why a donor's pelvic ultrasound with no antral-follicle count is not counted and asked to be re-sent, how the registration questionnaire is uploaded as several pages, how an ultrasound conclusion and a blood group reach the manager, the progress bar with its N/M counter, when the card closes with "All collected", and what happens when the reader is busy and the file waits.
 ---
 
 # Uploading analysis results (lab side)
@@ -88,17 +88,18 @@ One form may also fill **several** slots at once (e.g. one ultrasound photo or v
 
 ---
 
-## 6. The progress counter (her topic header + the board card)
+## 6. The progress bar (her card in the topic + the board card)
 
-While results are coming in, a single progress line shows how much of her list is done. It moves through three shapes:
+While results are coming in, the card shows a progress bar with a counter under it, above the state line:
 
 ```
-🤰 · ⏳ Checking 0/11      ← reading the first files
-🤰 · 🟡 Collecting 6/11    ← some slots filled, more to go
-🤰 · 🟢 Collected 11/11    ← every slot filled and confirmed
+🤰 Surname I.
+🟩🟩🟩⬜⬜⬜⬜⬜  6 / 11     ← some slots filled, more to go
+Came 27 July
+Manager: Aziza
 ```
 
-The same counter is mirrored on her board card, so the board shows progress at a glance without opening the topic. The numbers come straight from her required list — `N` filled out of `M` total.
+The bar always has eight cells; the counter under it carries the exact numbers, straight from her required list — `N` filled out of `M` total. The same card appears on the board and pinned in her topic, so the board shows progress at a glance without opening the topic.
 
 ---
 
@@ -114,7 +115,7 @@ If, after many automatic tries, a file still cannot be read, the team is notifie
 
 ## 8. When the list is complete — «Collected»
 
-When every slot in her required list is filled, the bot does a **final check** that each slot is closed by the *right* analysis (no mis-filing) and only then turns the header **🟢 Collected M/M**. It is not a bare count — it is a confirmed completion. After that, the lab's part for her is done. The lab is never told where the analyses go next or what is decided about her — that is handled outside the lab.
+When every slot in her required list is filled, the bot does a **final check** that each slot is closed by the *right* analysis (no mis-filing) and only then closes the card: the bar fills completely and the state line turns into ✅ All collected with the day collection finished (§"All strings"). It is not a bare count — it is a confirmed completion. After that, the lab's part for her is done. The lab is never told where the analyses go next or what is decided about her — that is handled outside the lab.
 
 ---
 
@@ -163,13 +164,12 @@ Every on-screen word lives here once. Body sections above refer to them by emoji
 | Could not read | `⚠️ Не удалось прочитать` | `⚠️ O'qib bo'lmadi` |
 | Waiting to be processed (queued) | `⏳ Ожидает обработки` | `⏳ Tanishishni kutmoqda` |
 
-### Progress header
+### Progress on the card (the sample numbers/day stand for the real ones)
 
 | State | RU | UZ |
 |---|---|---|
-| Checking N/M | `⏳ Проверяю N/M` | `⏳ Tekshiraman N/M` |
-| Collecting N/M | `🟡 Собираю N/M` | `🟡 Yig'yapman N/M` |
-| Collected M/M | `🟢 Собрано M/M` | `🟢 Yig'ildi M/M` |
+| Counter under the progress bar | `6 из 11` | `6 / 11` |
+| All collected (the day collection finished) | `Всё собрано 30 июля` | `Hammasi yig'ildi 30 iyul` |
 
 ### Other messages
 

@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: df4a95aa4 · symbols 692 · documented 415 · undocumented 277 -->
+<!-- generated: 21bf64597 · symbols 692 · documented 415 · undocumented 277 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -471,7 +471,7 @@
 `track_named(name, message_id) -> None` — Store a message ID under a name and add to bulk list. · `libs/telegram/message_tracker.py:65`
 
 ## transcribe
-`transcribe(data, mime, contact_id, surface) -> str | None` — Delegate — one call, one llm_usage row, None on failure. · `libs/vision/transcribe.py:99`
+`transcribe(data, mime, contact_id, surface) -> str | None` — Delegate — one call, one llm_usage row, None on failure. · `libs/vision/transcribe.py:100`
 `transcribe_audio(client, data, mime, model, recorder, contact_id, surface) -> str | None` — The transcript text, or None on APIError / blocked / empty (the caller · `libs/vision/transcribe.py:39`
 
 ## use
@@ -737,7 +737,7 @@
 
 ## services
 `AdIntakeRepository` · `libs/ad_intake/repo.py:24`
-`AudioTranscriber` — The DI bundle over `transcribe_audio` (client + model + recorder). · `libs/vision/transcribe.py:87`
+`AudioTranscriber` — The DI bundle over `transcribe_audio` (client + model + recorder). · `libs/vision/transcribe.py:88`
 `BehaviourLogMiddleware` — Central raw capture: button_pressed / message_received / popup_shown. · `libs/middleware/dispatcher/behaviour_log.py:44`
 `BrainDialogsRepo` — asyncpg writes for brain_dialogs (+turns); raises — the recorder swallows. · `libs/llm/capture/repo.py:29`
 `CachedManagerLookup` — Resolve a manager by telegram_id with a 60s positive+negative cache. · `libs/telegram/manager_lookup.py:22`

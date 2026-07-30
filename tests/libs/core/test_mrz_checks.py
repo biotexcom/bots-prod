@@ -42,3 +42,43 @@ def test_no_mrz_at_all_is_none() -> None:
 def test_prose_is_not_mistaken_for_a_strip() -> None:
     # Lower case, spaces and punctuation are not MRZ alphabet.
     assert mrz_candidate_line({"note": "passport is fine, no remarks at all"}) is None
+
+
+# --- property surface (Post-work test-quality pass) -------------------------
+
+from hypothesis import given, settings  # noqa: E402
+from hypothesis import strategies as st  # noqa: E402
+
+_MRZ_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ<"
+
+
+@settings(max_examples=200, deadline=None)
+@given(
+    fields=st.dictionaries(
+        st.text(max_size=10),
+        st.text(alphabet=st.characters(blacklist_categories=["Cs"]), max_size=120),
+        max_size=6,
+    )
+)
+def test_candidate_extraction_never_raises_and_returns_a_clean_line(
+    fields: dict[str, str],
+) -> None:
+    line = mrz_candidate_line(fields)
+    if line is not None:
+        assert line == line.strip()
+        assert 25 <= len(line) <= 50
+        assert all(c in _MRZ_ALPHABET for c in line)
+
+
+@settings(max_examples=100, deadline=None)
+@given(
+    noise=st.text(alphabet=_MRZ_ALPHABET, min_size=25, max_size=50),
+    exact=st.text(alphabet=_MRZ_ALPHABET, min_size=44, max_size=44),
+)
+def test_a_44_char_line_always_wins_over_any_other_candidate(
+    noise: str, exact: str
+) -> None:
+    if len(noise) == 44:
+        noise = noise[:43]  # keep the competitor NOT 44-exact
+    line = mrz_candidate_line({"a": noise, "b": exact})
+    assert line == exact

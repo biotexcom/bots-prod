@@ -55,7 +55,7 @@ class FileClassifier:
     async def classify(
         self, *, gs_uri: str, mime: str, contact_id: int | None
     ) -> FileCategory:
-        contents = [
+        contents: list[types.PartUnion] = [
             types.Part.from_uri(file_uri=gs_uri, mime_type=mime),
             _PROMPT,
         ]

@@ -108,9 +108,6 @@ def test_pm_s11_1_all_track_state_kinds_have_list_handling() -> None:
     """
     from datetime import date, datetime, timedelta
 
-    from apps.potential.features.potential_pipeline.render.formatting import (
-        format_candidate_state_lines,
-    )
     from apps.potential.models.enums import CardMode
     from apps.potential.models.list_page import CandidateRow
     from apps.potential.models.period_enums import CokeKind, PeriodKind
@@ -123,6 +120,9 @@ def test_pm_s11_1_all_track_state_kinds_have_list_handling() -> None:
         compute_priority_group,
     )
     from apps.potential.services.track_state.sort_key import compute_sort_key
+    from tests.apps.potential.features.potential_pipeline.render.state_line_helper import (  # noqa: E501
+        format_candidate_state_lines,
+    )
 
     today = date(2026, 4, 27)
     period_coke_states: list[tuple[PeriodState, CokeState]] = [

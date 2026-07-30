@@ -36,4 +36,3 @@ class ProducerProvider(Provider):
     @provide
     def lab_partners_reader(self, pool: asyncpg.Pool) -> LabPartnersReader:
         return LabPartnersReader(pool)
-

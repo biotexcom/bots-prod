@@ -50,11 +50,12 @@ async def transcribe_audio(
     degrades honestly). One llm_usage row per response (usage_to_cost — the
     gemini_reader precedent); the client retries 408/429/5xx natively — no
     stamina wrap."""
-    contents = [types.Part.from_bytes(data=data, mime_type=mime), _PROMPT]
+    contents: list[types.PartUnion] = [
+        types.Part.from_bytes(data=data, mime_type=mime),
+        _PROMPT,
+    ]
     try:
-        resp = await client.aio.models.generate_content(
-            model=model, contents=contents
-        )
+        resp = await client.aio.models.generate_content(model=model, contents=contents)
     except errors.APIError as exc:
         logger.warning(
             "transcribe_gemini_api_error",

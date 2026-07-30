@@ -8,7 +8,6 @@ from datetime import date
 
 from apps.potential.common.constants import COKE_COURSE_DAYS
 from apps.potential.features.potential_pipeline.render.action_icon import ActionIcon
-from apps.potential.features.potential_pipeline.render.idle_line import build_idle_line
 from apps.potential.features.potential_pipeline.render.track_a_list_line import (
     build_track_a_list_line,
 )
@@ -222,38 +221,6 @@ def format_candidate_view(  # noqa: C901, PLR0912
         is_overdue=hidden_overdue > 0,
         expandables=expandables,
     )
-
-
-def format_candidate_state_lines(
-    row: CandidateRow,
-    today: date | None = None,
-    *,
-    filter_: FilterCategory | None = None,
-) -> list[str]:
-    if today is None:
-        today = business_today()
-
-    group = row.priority_group
-
-    if group == PriorityGroup.NEW:
-        return ["🆕"]
-
-    if group == PriorityGroup.IDLE:
-        line, short = build_idle_line(row, today)
-        result = [line]
-        if short:
-            result.append(short)
-        return result
-
-    view = format_candidate_view(row, today, filter_=filter_)
-    if view is None:
-        line, short = build_idle_line(row, today)
-        result = [line]
-        if short:
-            result.append(short)
-        return result
-
-    return [view.main_line]
 
 
 def _bmi_icon(bmi: float) -> str:

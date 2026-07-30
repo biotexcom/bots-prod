@@ -119,7 +119,7 @@ class GeminiVisionReader:
             logger.warning("vision_gemini_no_gs_uri", tid=telegram_id, surface=surface)
             # NOT infra (§D-4.14): the re-upload job heals a NULL gs_uri.
             return DocumentFacts.unreadable()
-        contents = [
+        contents: list[types.PartUnion] = [
             types.Part.from_uri(file_uri=ref.gs_uri, mime_type=ref.mime),
             f"{NEUTRAL_VISION_PROMPT}\n\n{prompt}",
         ]

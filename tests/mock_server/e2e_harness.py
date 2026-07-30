@@ -39,6 +39,7 @@ from apps.doctor.features import auto_discover as auto_discover_doctor
 from apps.doctor.providers import get_all_providers as get_doctor_providers
 from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.potential.adapters.lab_sink import EventCandidateLabSink
+from apps.potential.services.mirror import MirrorService
 from apps.potential.features import auto_discover as auto_discover_potential
 from apps.potential.providers import get_all_providers as get_potential_providers
 from apps.potential.providers.normalizer import (
@@ -135,9 +136,11 @@ class E2ETestProvider(Provider):
         return self._unitalk_mock
 
     @provide(scope=Scope.APP)
-    def lab_sink(self, pool: asyncpg.Pool) -> CandidateLabSink:
+    def lab_sink(self, pool: asyncpg.Pool, mirror: MirrorService) -> CandidateLabSink:
         # ф4: dispatch-less sink — e2e_bot never exercises the doctor conveyor.
-        return EventCandidateLabSink(pool)
+        # fix-3 §4.8: the MIRROR stays real, so a lab-side write repaints the
+        # manager's open card through the container (test_mirror_repaint_e2e).
+        return EventCandidateLabSink(pool, mirror=mirror)
 
     @provide(scope=Scope.APP)
     def unitalk_service(

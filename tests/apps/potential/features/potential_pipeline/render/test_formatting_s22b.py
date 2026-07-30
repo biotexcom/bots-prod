@@ -10,9 +10,6 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
-from apps.potential.features.potential_pipeline.render.formatting import (
-    format_candidate_state_lines,
-)
 from apps.potential.models.analyses_state import AnalysesState
 from apps.potential.models.enums import (
     CardMode,
@@ -31,6 +28,9 @@ from apps.potential.models.track_state import (
 )
 from apps.potential.models.treatment_state import TreatmentState
 from libs.core.i18n import _lang_var
+from tests.apps.potential.features.potential_pipeline.render.state_line_helper import (
+    format_candidate_state_lines,
+)
 
 TODAY = date(2026, 5, 12)
 
