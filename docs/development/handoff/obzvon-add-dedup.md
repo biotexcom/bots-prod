@@ -130,7 +130,34 @@ All from the owner, in chat, 2026-07-30. Do NOT re-litigate; do NOT re-ask at De
       confirmed on all 9 production rows) and `format_full_text_block` picks the right one by
       `_lang_var` with a cross-language fallback. Nothing to author.
     - **the date** — see item 12.
-14. **Delivery:** the dev cycle runs on `master`; production gets ONE port commit on `main`. The
+15. **Drop all FOUR "one decision per girl" unique indexes** (owner 2026-07-30: «снимаем»). They
+    live in `db/migrations/potential/001_init.sql:37-52`, created in one block, one per event type:
+    `contact_joined_program` · `contact_archived` · `contact_not_joined_program` ·
+    `contact_returned_to_queue`. They encode "a girl finalises once in her life", which reality
+    contradicts — she enters Потенциальные, falls through, is returned to обзвон, is called again,
+    enters again. A NEW migration drops them. Their real job — stopping a double-tap from writing
+    the same event twice — moves into the service as a domain check: **refuse only when a return
+    already happened AFTER the girl's LAST `added_to_pipeline`**. That distinguishes a stale-button
+    double-tap from a legitimate second lap; a unique index cannot.
+16. **The «↩️ В обзвон» failure path behaves exactly like «🗑 Архив»** (owner-approved
+    2026-07-30, with the Telegram mockups drawn in chat). Today they diverge:
+    - archive on failure (`archive_flow.py:895-924`) → re-fetches the card, re-renders it, keeps
+      the confirmation screens, and `logger.exception` reaches the error topic. Correct;
+    - return on the lock trip (`callback_service.py:120-133` → `return_flow.py:786-791`) →
+      `logger.info` only, then falls THROUGH to the success path: success toast, screens deleted,
+      girl dropped from the Redis batches, list re-posted. The girl never moved — the whole screen
+      lies, not just the text.
+    Done means: on any failure the return keeps the card on screen and re-renders it, does NOT
+    navigate to the list, does NOT delete the confirmation screens, and pages the error topic.
+17. **A self-dismissing toast replaces the modal alert — on BOTH buttons** (owner 2026-07-30:
+    «для обзвона и архива!»). Today the archive failure uses `show_alert=True`, a modal the
+    manager must close by hand. Both failure surfaces become `show_alert=False` — which is also
+    what `.claude/rules/middleware.md` §5 already mandates for a denied callback.
+18. **A mid-flight abort pages the error topic too.** If the network dies AFTER the DB commit, the
+    girl is returned in the database but never removed from the Redis batches and the list is never
+    re-posted — the manager keeps seeing a ghost until he re-opens the list. That path must reach
+    the error topic like every other prod-reachable failure.
+19. **Delivery:** the dev cycle runs on `master`; production gets ONE port commit on `main`. The
     conveyor work on `master` must NOT reach production. See the next section.
 
 ## SCREEN — the exact surface, owner-approved 2026-07-30
@@ -175,6 +202,57 @@ Expanded, the accordion shows the whole reason with its bold terms («**аден
 20 июня 2026 — 🗑 Архив: кесаревы
 20 июня 2026 — 🗑 Архив: нет детей
 ```
+
+## PRODUCTION DATA OPERATIONS — two jobs, owner-ordered 2026-07-30, NOTHING executed yet
+The owner kept these deliberately separate: «я хочу чёткое разделение — дубли и те что в архив
+попали с потенциальных». Both run only after LOCKED §15 ships (the lock drop), and each one is
+shown to him command-by-command before it executes. This session touched production only with
+read queries and one `BEGIN … ROLLBACK` rehearsal.
+
+### Job A — the duplicate twins (12 cards)
+Yesterday's hand-cleanup moved 12 twins to trash with `trash_reason='duplicate'`, but their
+journals stayed on the trashed ids. Three of them carry events; the live twin of each is a poorer
+card:
+
+| trashed | girl | events | live twin | its events |
+|---|---|---|---|---|
+| 8394 | Бурханова Шахноза | 9 | 24249 (hot) | 2 |
+| 24177 | Дилдора | 4 | 3679 (warm) | 6 |
+| 24209 | Жураева Мухаббат | 4 | 24142 (hot) | 4 |
+
+Steps: (1) re-point those **17 events** at the live contact id — they sort by `created_at`, so the
+timeline reassembles itself; (2) delete all 12 trash rows. **Phone safety verified** — all 13
+phones of the 12 twins already exist on live cards, so nothing is lost by deleting them.
+The rehearsal proved pairs 1 and 3 move cleanly and pair 2 (Дилдора) trips
+`idx_unique_contact_returned_to_queue` — hence the ordering.
+
+### Job B — the two girls the owner pulled back out of the archive
+Owner picked them off the list of all 9 archive decisions: **Davlatova Sarvinoz** (contact 2233,
++998975452770, archived 2026-06-08, «Пока не хочет участвовать в программе — муж не дал
+разрешения») and **Чарос** (contact 3966, +998947679795, archived 2026-07-17, «Пока не хочет
+участвовать в программе»). Both are non-medical refusals; the owner left every doctor-driven
+archive alone.
+Per girl: (1) remove the `contact_archived` event — his ruling, «в истории не должно быть архива»,
+and it is also what keeps her out of the обзвон queue; (2) write a `contact_returned_to_queue`
+event **carrying the SAME reason text that the archive carried** — his ruling, «текст причины уже
+в архиве», so no new wording is invented; (3) move the card out of `contacts_trash` back into
+`contacts` so she reaches the calling queue. Step 2 needs LOCKED §15 first: both girls already own
+a return event.
+
+### Evidence gathered 2026-07-30 — do not re-derive it
+- 108 return-to-queue events exist; **every girl has exactly one** — the index allows no more.
+- The prod container log, ~960 000 lines covering 2026-06-19 → 2026-07-30, contains **zero**
+  `contact_returned_to_queue_already_returned` lines: no manager has hit the wall yet.
+- The first girl who will is **Zamira, contact 3446, hot** — she entered Потенциальные on 3 April,
+  again on 2 June (returned that same day), and a third time on 27 July. A rollback-tested INSERT
+  of a second return event for her was refused by the index.
+- Only two girls have ever re-entered the pipeline after a return: 3966 (since archived) and 3446.
+- `deleteMessages` is already covered by `TelegramTransientRetryMiddleware`
+  (`libs/telegram/transient_retry.py`), so the "stale button survives a network blip" window is
+  narrow; the suppressed errors are only `TelegramBadRequest` / `TelegramNotFound`, i.e. the cases
+  where there is nothing left to delete.
+- A fast double-tap is already covered twice: `ThrottleMiddleware` holds the key for the duration
+  of the handler (1 s TTL as a crash net) and `events_isolation` serialises the second press.
 
 ## PORT TO `main` — the delivery protocol (READ THIS EVERY STAGE)
 Written out in full because every stage is a fresh session and this is the part that gets
@@ -282,6 +360,8 @@ Design only. Produce `docs/development/plans/2026-07-30-obzvon-add-dedup-design.
   the guard test cannot go green without it; decide its rule (refuse a number that lives on another
   live card, with the same «two different cards» message as LOCKED §8) and keep its REPLACE
   semantics, which are correct there;
+- the lock drop of LOCKED §15 and the domain check that replaces it, the two failure surfaces of
+  §16–§18, and the ORDER of the two production data jobs against them;
 - the trashed-number path of LOCKED §10 — a new card beside the trash row, the
   `manual_add_trash_resurfaced` log line, and the history block that explains the empty card;
 - the query that builds the history block: it spans the live card's events AND every trash row
@@ -419,6 +499,13 @@ Design only. Produce `docs/development/plans/2026-07-30-obzvon-add-dedup-design.
 ## NOT DONE / residual (mandatory)
 - No design, no plan, no code. This session investigated production and rehearsed the port; that
   is all.
+- **Neither production data job ran.** Job A and Job B are written down, rehearsed where possible,
+  and waiting for the owner's go — he said «я не хочу сейчас». The only writes this session made to
+  production were inside a transaction that was rolled back; the counts were re-read afterwards and
+  matched.
+- **The domain check replacing the four indexes is described, not designed.** "Refuse a return that
+  already happened after the last `added_to_pipeline`" is the rule; where it lives and how it is
+  tested is Design's call.
 - The **global unique phone index** is deliberately NOT in this phase (owner: separate later
   change, so the two are independently revertible).
 - **Open question left for Design:** what happens when merging phones would exceed ten — refuse the
@@ -447,6 +534,15 @@ Design only. Produce `docs/development/plans/2026-07-30-obzvon-add-dedup-design.
   revive as the digit-keyed lookup or delete.
 
 ## Self-review (mandatory)
+- **The rollback rehearsal earned its keep, twice.** Running the event move inside
+  `BEGIN … ROLLBACK` before proposing it caught the unique index that would have failed the job
+  halfway; running a second one against Zamira turned "I think a second return is impossible" into
+  a quoted refusal from the database. Neither was expensive. Make the rehearsal the default for any
+  production data job, not the exception.
+- **I twice proposed a change before checking what depended on it** — first "remove `dead_number`
+  from the enum" (it is still used by the trash-block renderer), then "delete the archive event and
+  move the card back" (which loses the reason why she returned; the owner caught it). Both times a
+  single grep or a moment of asking "what reads this?" would have prevented an owner correction.
 - **The screen was designed twice.** The first cut showed the girl's story in every branch,
   including «in somebody's обзвон list». The owner rejected it in one sentence — a manager who
   reads about another manager's queue hesitates and does not add the girl. The lesson is not about
