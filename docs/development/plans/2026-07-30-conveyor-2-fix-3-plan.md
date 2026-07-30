@@ -945,6 +945,23 @@ findings, never let the reader edit); full suite; commit
 `fix3(T11): date parity — came/collected derives + board arms`.
 **DoD:** the (j) table holds on both renders; timezone.md matches the code in the same commit.
 
+**Execute amendments (2026-07-30, session B — reality differed from the file list):**
+- B1 **The COLLECTED day is NOT a new query.** `LabSnapshot.collected_at` is written by
+  `record_collected` in the same step as the COLLECTED lab_event
+  (`lab_intake_service.py:400`, `now_tashkent()`), and the renderer already holds the
+  snapshot — a second source for one fact could only ever disagree with it. So only
+  `LabRepository.came_at` is added (neither the send row nor the snapshot carries a came
+  date); the collected arm reads `snapshot.collected_at`. A snapshot collected before that
+  field existed carries `None` and falls down the same ladder (came day → appointment date →
+  created day).
+- B2 **The header's date inputs ride ONE frozen `CardDates(closed_at, came_on)`**
+  (`apps/lab/features/board/card_dates.py` + `card_dates_for(repo, send)`), replacing the
+  `closed_at` parameter rather than adding a second one beside it. FIVE render sites need the
+  same status→which-date rule (`send_service._edit_board_card` + `ensure_send_surface`,
+  `board_service.toggle_list`/`toggle_topic_card`/`post_topic_anchor`,
+  `lab_intake_service._sync_card`/`_recreate_card`), so the rule-of-three extraction gives
+  item (j) exactly one home; `board_service._closed_date` folds into it.
+
 ### Task 12 — lab board progress-bar layout (design 4.17, depends T11)
 
 **Files:**
