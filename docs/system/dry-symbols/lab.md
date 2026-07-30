@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 6a6c38ebc · symbols 174 · documented 94 · undocumented 80 -->
+<!-- generated: 776e0f0c0 · symbols 176 · documented 96 · undocumented 80 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:175`
@@ -17,7 +17,7 @@
 
 ## cancel
 `cancel_send(send_id, reason) -> None` · `apps/lab/adapters/lab_link.py:51`
-`cancel_send(send_id, reason) -> None` — 1d №6 + F2-35: cancel a send (reschedule re-dispatch / reasoned · `apps/lab/services/send_service.py:305`
+`cancel_send(send_id, reason) -> None` — 1d №6 + F2-35: cancel a send (reschedule re-dispatch / reasoned · `apps/lab/services/send_service.py:277`
 
 ## card
 `card_caption(send, snapshot, expanded, manager, closed_at) -> str` — The ONE checklist-card caption — board and pinned topic share this render. · `apps/lab/features/board/intake_render.py:158`
@@ -46,7 +46,7 @@
 `create_send(lab_id, program, passport_file_id, passport_name, contact_id, appointment_date) -> int` — Insert a send and seed its typed snapshot (program + passport_name + · `apps/lab/services/send_service.py:123`
 
 ## deliver
-`deliver(lab_id, send_id, text_uz, files, reply_to_message_id, sender_id, origin) -> int` · `apps/lab/adapters/lab_link.py:54`
+`deliver(lab_id, send_id, text_uz, files, reply_to_message_id, sender_id, origin) -> int` · `apps/lab/adapters/lab_link.py:58`
 `deliver_message(lab_id, send_id, text_uz, files, reply_to_message_id, sender_id, origin) -> int` — 1d №6b: post a manager message (already name-prefixed by the · `apps/lab/services/board_service.py:92`
 
 ## drain
@@ -85,7 +85,7 @@
 `mark_dead(queue_id) -> None` · `apps/lab/repositories/lab_repo.py:510`
 `mark_done(queue_id) -> None` · `apps/lab/repositories/lab_repo.py:505`
 `mark_no_show(send_id, created_by) -> None` · `apps/lab/repositories/lab_repo.py:135`
-`mark_no_show(send_id, operator_id) -> None` · `apps/lab/services/send_service.py:270`
+`mark_no_show(send_id, operator_id) -> None` · `apps/lab/services/send_service.py:242`
 `mark_topic_swept(send_id) -> None` — NULL the thread + append `topic_deleted` (the sweep write-port target). · `apps/lab/repositories/lab_repo.py:248`
 
 ## not
@@ -109,6 +109,11 @@
 ## refresh
 `refresh_board_keyboard(send_id, force_no_topic) -> None` — Repaint the board card's keyboard from current state — the Mavzu button · `apps/lab/services/board_service.py:314`
 `refresh_processing_deadline(queue_id, next_attempt_at) -> bool` — CAS: re-arm the crash deadline of a still-unclaimed attempt-0 · `apps/lab/repositories/lab_repo.py:488`
+
+## repaint
+`repaint_from_trail(send_id, file_id, group_id, thread_id, reply_id, operator_id) -> RepaintOutcome` — #12C: a queued row whose file ALREADY has a trail is a RENDER debt, not · `apps/lab/services/lab_intake_service.py:891`
+`repaint_identity(send_id) -> None` — Repaint the board card + topic title after a transfer / name fix. · `apps/lab/adapters/lab_link.py:54`
+`repaint_identity(send_id) -> None` — fix-3 §4.8 (item o): her identity changed on the potential side — a · `apps/lab/services/send_service.py:403`
 
 ## run
 `run_intake_poller_once(app) -> None` — One pass of the intake retry poller (registered in scheduled_jobs.py). · `apps/lab/services/intake_queue_poller.py:260`
@@ -179,7 +184,6 @@
 `redue(queue_id, next_attempt_at, category) -> None` — Re-arm the existing journal row after a failed run — flips a born- · `apps/lab/repositories/lab_repo.py:443`
 `register() -> None` · `apps/lab/mcp_tools.py:320`
 `registry_from_partners(rows) -> LabRegistry` — Map active `lab_partners` rows to the in-process registry · `apps/lab/config.py:34`
-`repaint_from_trail(send_id, file_id, group_id, thread_id, reply_id, operator_id) -> RepaintOutcome` — #12C: a queued row whose file ALREADY has a trail is a RENDER debt, not · `apps/lab/services/lab_intake_service.py:891`
 `retry_seconds(category) -> int` — The single source of truth for the re-due interval per retry category — · `apps/lab/services/intake_queue_poller.py:43`
 `send_id_from_key(key) -> int` — Inverse of the `send:{id}` topic key — used by the sweep writeback. · `apps/lab/services/topic_sweep_source.py:23`
 `submit_file(intake, sender, send_id, group_id, thread_id, file_id, file_kind, mime, source_message_id, operator_id) -> None` — Journal the drop (durable BEFORE any buffering — restart-safe), then · `apps/lab/features/board/intake_batch.py:120`

@@ -40,6 +40,7 @@ if TYPE_CHECKING:
     )
     from apps.potential.services.protocols import CardFetcher
     from libs.core.config import Settings
+    from libs.lab_link import LabDispatcher
 
 logger = structlog.get_logger(__name__)
 
@@ -48,6 +49,11 @@ logger = structlog.get_logger(__name__)
 _mirror_skip_manager: ContextVar[int | None] = ContextVar(
     "_mirror_skip_manager", default=None
 )
+
+# What the LAB surfaces carry about a girl that the potential side can change:
+# her manager's pseudonym (a transfer) and her passport name (a corrected read).
+# Both are printed on the board card AND in the topic title (item o).
+_IDENTITY_EVENTS: Final = frozenset({"contact_reassigned"})
 
 # Screens rendered ONTO the same anchor message as the main card. "submenu" is
 # deliberately absent: both track-A and track-B sub-cards write that one value,
@@ -86,6 +92,9 @@ class MirrorDeps:
     session: RedisPotentialSession
     card_fetcher: CardFetcher
     settings: Settings
+    # None in a container without the lab providers (unit graphs) — the lab
+    # half then simply does not fire.
+    lab: LabDispatcher | None = None
 
 
 type MirrorDepsFactory = Callable[[], AbstractAsyncContextManager[MirrorDeps]]
@@ -120,6 +129,36 @@ class MirrorService:
     async def _push(self, contact_id: int, event_type: str) -> None:
         async with self._deps() as deps:
             await self._push_with(deps, contact_id, event_type)
+            await self._push_lab(deps, contact_id, event_type)
+
+    async def _push_lab(
+        self, deps: MirrorDeps, contact_id: int, event_type: str
+    ) -> None:
+        """Item o: the lab's board card and topic title carry her manager and
+        her name — a transfer or a name fix must repaint them where they stand.
+
+        Reschedule and cancel are NOT here on purpose: they already rebuild the
+        surface through cancel_send + create_send. Doctor surfaces are out of
+        scope entirely (owner: «врачей не трогай вообще»).
+        """
+        if event_type not in _IDENTITY_EVENTS or deps.lab is None:
+            return
+        send_id = await deps.pool.fetchval(
+            """
+            SELECT id FROM call_bot.lab_sends
+            WHERE contact_id = $1 AND status IN ('announced', 'arrived')
+            ORDER BY id DESC LIMIT 1
+            """,
+            contact_id,
+        )
+        if send_id is None:
+            logger.debug(
+                "mirror_lab_skipped", contact_id=contact_id, reason="no_active_send"
+            )
+            return
+        logger.info("mirror_lab_started", contact_id=contact_id, send_id=send_id)
+        await deps.lab.repaint_identity(int(send_id))
+        logger.info("mirror_lab_completed", contact_id=contact_id, send_id=send_id)
 
     async def _push_with(
         self, deps: MirrorDeps, contact_id: int, event_type: str

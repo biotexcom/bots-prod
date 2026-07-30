@@ -21,11 +21,21 @@ from contextlib import asynccontextmanager
 import asyncpg
 from aiogram import Bot
 from dishka import AsyncContainer, Provider, Scope, provide
+from dishka.exceptions import NoFactoryError
 
 from apps.potential.repositories.redis_potential_session import RedisPotentialSession
 from apps.potential.services.mirror import MirrorDeps, MirrorService
 from apps.potential.services.protocols import CardFetcher
 from libs.core.config import Settings
+from libs.lab_link import LabDispatcher
+
+
+async def _optional_lab(req: AsyncContainer) -> LabDispatcher | None:
+    """The lab port, or None in a container that has no lab providers."""
+    try:
+        return await req.get(LabDispatcher)
+    except NoFactoryError:
+        return None
 
 
 class MirrorProvider(Provider):
@@ -44,6 +54,10 @@ class MirrorProvider(Provider):
                     # shape, whoever asks for it.
                     card_fetcher=await req.get(CardFetcher),
                     settings=await req.get(Settings),
+                    # Resolved leniently: a unit graph that assembles the sinks
+                    # without the lab providers still gets a working manager
+                    # half, and the lab half simply stays off there.
+                    lab=await _optional_lab(req),
                 )
 
         return MirrorService(deps=_deps)

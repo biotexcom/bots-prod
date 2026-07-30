@@ -51,6 +51,10 @@ class SendServiceLabDispatcher:
     async def cancel_send(self, send_id: int, *, reason: LabCancelReason) -> None:
         await self._send_service.cancel_send(send_id, reason=reason)
 
+    async def repaint_identity(self, send_id: int) -> None:
+        """Repaint the board card + topic title after a transfer / name fix."""
+        await self._send_service.repaint_identity(send_id)
+
     async def deliver(
         self,
         *,

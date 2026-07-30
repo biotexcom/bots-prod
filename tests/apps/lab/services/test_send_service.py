@@ -814,3 +814,44 @@ async def test_mark_came_refetch_feeds_the_topic_rename(
 
     board.open_topic.assert_awaited_once()
     bot.edit_forum_topic.assert_awaited()  # rename fired off the FRESH thread
+
+
+async def test_repaint_identity_redraws_the_card_and_renames_the_topic(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    """fix-3 §4.8 (item o): her manager and her name are printed on BOTH the
+    board card and the topic title, so a transfer or a corrected passport read
+    repaints both where they stand — no state transition involved."""
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5,
+        lab_id=LAB_ID,
+        status="arrived",
+        board_message_id=42,
+        topic_thread_id=7,
+    )
+    repo.read_snapshot.return_value = build_initial_snapshot(
+        LabProgram.SURROGATE, "KARIMOVA AZIZA"
+    )
+    repo.manager_pseudonym.return_value = "Дана"
+    bot = AsyncMock(spec=Bot)
+    svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
+
+    await svc.repaint_identity(5)
+
+    bot.edit_message_caption.assert_awaited_once()
+    bot.edit_forum_topic.assert_awaited_once()
+    assert "Дана" in bot.edit_forum_topic.await_args.kwargs["name"]
+
+
+async def test_repaint_identity_on_a_vanished_send_is_quiet(
+    registry: dict[int, LabConfig],
+) -> None:
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = None
+    bot = AsyncMock(spec=Bot)
+    svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
+
+    await svc.repaint_identity(404)  # must not raise
+
+    bot.edit_message_caption.assert_not_awaited()

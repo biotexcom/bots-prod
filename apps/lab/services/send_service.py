@@ -227,35 +227,7 @@ class SendService:
                 assert send is not None
         cfg = self._registry[send.lab_id]
         await self._edit_board_card(cfg.group_id, send)
-        if send.topic_thread_id is not None:
-            # board ↔ topic sync: reflect arrival in the personal topic title.
-            # Rename-only — OMIT icon_custom_emoji_id (None = keep the program icon;
-            # "" would strip it). A no-op rename is quiet (design §4.12).
-            force_uz()
-            snapshot = await self._repo.read_snapshot(send_id)
-            manager = await self._repo.manager_pseudonym(send_id)
-            title = topic_title(
-                send,
-                passport_name=snapshot.passport_name,
-                manager=manager,
-                collected=snapshot.collected,
-            )
-            try:
-                await self._sender.edit_forum_topic(
-                    cfg.group_id, send.topic_thread_id, name=title
-                )
-                logger.info("lab_topic_renamed", send_id=send_id, title=title)
-            except TelegramBadRequest as exc:
-                # Both server spellings («… is not modified» / TOPIC_NOT_MODIFIED).
-                low = exc.message.lower()
-                if "not modified" in low or "not_modified" in low:
-                    logger.debug("lab_topic_rename_noop", send_id=send_id)
-                else:
-                    logger.warning("lab_board_edit_failed", error=exc.message)
-            except (TelegramNotFound, TelegramForbiddenError) as exc:
-                # The topic may have been swept between fetch and edit — the DB
-                # transition already landed, so a lost title repaint is non-fatal.
-                logger.warning("lab_board_edit_failed", error=exc.message)
+        await self._rename_topic(send, cfg)
         if self._sink is not None and send.contact_id is not None:
             await self._report_milestone(
                 send_id,
@@ -392,6 +364,64 @@ class SendService:
             body,
             None,
         )
+
+    async def _rename_topic(self, send: LabSend, cfg: LabConfig) -> None:
+        """board ↔ topic sync: the personal topic title carries her name, her
+        manager and her state, so every one of those changing repaints it.
+
+        Rename-only — OMIT icon_custom_emoji_id (None = keep the program icon;
+        "" would strip it). A no-op rename is quiet (design §4.12).
+        """
+        if send.topic_thread_id is None:
+            return
+        force_uz()
+        snapshot = await self._repo.read_snapshot(send.id)
+        manager = await self._repo.manager_pseudonym(send.id)
+        title = topic_title(
+            send,
+            passport_name=snapshot.passport_name,
+            manager=manager,
+            collected=snapshot.collected,
+        )
+        try:
+            await self._sender.edit_forum_topic(
+                cfg.group_id, send.topic_thread_id, name=title
+            )
+            logger.info("lab_topic_renamed", send_id=send.id, title=title)
+        except TelegramBadRequest as exc:
+            # Both server spellings («… is not modified» / TOPIC_NOT_MODIFIED).
+            low = exc.message.lower()
+            if "not modified" in low or "not_modified" in low:
+                logger.debug("lab_topic_rename_noop", send_id=send.id)
+            else:
+                logger.warning("lab_board_edit_failed", error=exc.message)
+        except (TelegramNotFound, TelegramForbiddenError) as exc:
+            # The topic may have been swept between fetch and edit — the DB
+            # transition already landed, so a lost title repaint is non-fatal.
+            logger.warning("lab_board_edit_failed", error=exc.message)
+
+    async def repaint_identity(self, send_id: int) -> None:
+        """fix-3 §4.8 (item o): her identity changed on the potential side — a
+        transfer to another manager, or a corrected passport name. Both are
+        printed on the board card AND in the topic title, so both repaint from
+        current state.
+
+        Best-effort by construction: the card/title helpers already swallow and
+        warn on a stale surface, and a missing send is a debug line — a repaint
+        must never fail the write that triggered it.
+        """
+        send = await self._repo.get(send_id)
+        if send is None:
+            logger.debug("lab_repaint_identity_gone", send_id=send_id)
+            return
+        cfg = self._registry.get(send.lab_id)
+        if cfg is None:
+            logger.warning("lab_repaint_identity_lab_missing", send_id=send_id)
+            return
+        logger.info("lab_repaint_identity_started", send_id=send_id)
+        await self._edit_board_card(cfg.group_id, send)
+        await self._rename_topic(send, cfg)
+        logger.info("lab_repaint_identity_completed", send_id=send_id)
 
     async def _edit_board_card(
         self,

@@ -194,3 +194,63 @@ async def test_the_lab_sink_fires_the_mirror_on_its_raw_insert() -> None:
     )
 
     mirror.fire.assert_called_once_with(_CONTACT, "lab_came", payload)
+
+
+# ---- item o: the LAB half — board card + topic title follow her identity -----
+
+
+def _lab_service(
+    *, lab: AsyncMock | None, active_send_id: int | None = 9
+) -> MirrorService:
+    pool = AsyncMock()
+    pool.fetchval.side_effect = [None, active_send_id]  # assigned_to, then send id
+    session = AsyncMock()
+    settings = MagicMock()
+    settings.call.webapp_url = ""
+
+    @contextlib.asynccontextmanager
+    async def _deps() -> AsyncIterator[MirrorDeps]:
+        yield MirrorDeps(
+            pool=pool,
+            bot=AsyncMock(),
+            session=session,
+            card_fetcher=AsyncMock(),
+            settings=settings,
+            lab=lab,
+        )
+
+    return MirrorService(deps=_deps)
+
+
+async def test_a_transfer_repaints_the_lab_board_and_topic() -> None:
+    lab = AsyncMock()
+    svc = _lab_service(lab=lab)
+
+    await svc.on_event(_CONTACT, "contact_reassigned", {})
+
+    lab.repaint_identity.assert_awaited_once_with(9)
+
+
+async def test_a_girl_with_no_active_send_leaves_the_lab_alone() -> None:
+    lab = AsyncMock()
+    svc = _lab_service(lab=lab, active_send_id=None)
+
+    await svc.on_event(_CONTACT, "contact_reassigned", {})
+
+    lab.repaint_identity.assert_not_awaited()
+
+
+async def test_an_ordinary_event_never_repaints_the_lab() -> None:
+    # A reschedule already rebuilds the surface through cancel+create; only
+    # IDENTITY changes need this arm.
+    lab = AsyncMock()
+    svc = _lab_service(lab=lab)
+
+    await svc.on_event(_CONTACT, "sent_to_lab", {})
+
+    lab.repaint_identity.assert_not_awaited()
+
+
+async def test_a_container_without_the_lab_port_still_pushes_the_manager() -> None:
+    svc = _lab_service(lab=None)
+    await svc.on_event(_CONTACT, "contact_reassigned", {})  # must not raise

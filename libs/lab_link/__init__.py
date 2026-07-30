@@ -88,6 +88,10 @@ class LabDispatcher(Protocol):
         appointment_date: date,
     ) -> int: ...
     async def cancel_send(self, send_id: int, *, reason: LabCancelReason) -> None: ...
+    # fix-3 §4.8 (item o): the girl's IDENTITY changed on the potential side —
+    # a transfer to another manager, or a corrected passport name. The lab's
+    # board card and topic title carry both, so they repaint from state.
+    async def repaint_identity(self, send_id: int) -> None: ...
     async def deliver(
         self,
         *,
