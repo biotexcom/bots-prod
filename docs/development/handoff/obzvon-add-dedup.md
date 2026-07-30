@@ -111,8 +111,26 @@ All from the owner, in chat, 2026-07-30. Do NOT re-litigate; do NOT re-ask at De
     buttons have never been pressed in production.
 12. **Dates carry the YEAR, always** (owner 2026-07-30: «и давай год ставить»): `28 июля 2026`.
     No «г.», no dot after the year. Business time is Tashkent, like every manager-facing date
-    (`.claude/rules/timezone.md`).
-13. **Delivery:** the dev cycle runs on `master`; production gets ONE port commit on `main`. The
+    (`.claude/rules/timezone.md`). **The month name follows the reader's language** — an Uzbek
+    trainee reads `28 iyul 2026`. Take the month names from the existing bilingual dictionary
+    `libs/telegram/calendar.py::_MONTHS`; do not author a second one.
+13. **EVERY string on this screen is bilingual RU/UZ — owner 2026-07-30, no exceptions.** The
+    project rule (`.claude/rules/templates.md` §11) already demands `_t(ru, uz)` plus a test that
+    asserts the UZ branch; this item exists because the screen is assembled from four different
+    sources and each one has to be checked:
+    - **fixed labels** — new pairs to author: «♻️ Она уже была в базе» / «♻️ U allaqachon bazada
+      bo'lgan» · «🗑 Архив» / «🗑 Arxiv» · «🗑 Архив: возраст» / «🗑 Arxiv: yosh» ·
+      «🗑 Архив: кесаревы» / «🗑 Arxiv: kesarcha» · «🗑 Архив: нет детей» / «🗑 Arxiv: bolalar
+      yo'q». Drafts only — Design finalises the Uzbek with the same care as any manager-facing
+      text.
+    - **disposition labels** («👎 Не интересно», «👨 Мужчина») — already bilingual in
+      `apps/call_bot/features/trainee/templates/disposition.py`; REUSE them, never retype the
+      Russian.
+    - **the archive reason text** — already stored bilingual on the event (`full_ru` + `full_uz`,
+      confirmed on all 9 production rows) and `format_full_text_block` picks the right one by
+      `_lang_var` with a cross-language fallback. Nothing to author.
+    - **the date** — see item 12.
+14. **Delivery:** the dev cycle runs on `master`; production gets ONE port commit on `main`. The
     conveyor work on `master` must NOT reach production. See the next section.
 
 ## SCREEN — the exact surface, owner-approved 2026-07-30
