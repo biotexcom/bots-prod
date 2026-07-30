@@ -124,6 +124,26 @@ class FlowPrompts:
         return _t(ru="⏳ Выполняю…", uz="⏳ Bajaryapman…")
 
     @staticmethod
+    def press_session_stale() -> str:
+        """✅ pressed with nothing staged (fix-3 §4.6) — the engine restarted
+        between the confirm and the press, so there is nothing to commit. Say
+        so instead of pretending the press worked."""
+        return _t(
+            ru="Сессия устарела — повтори",
+            uz="Sessiya eskirdi — qaytadan bajaring",
+        )
+
+    @staticmethod
+    def press_state_drifted() -> str:
+        """A staged action re-validated at press time and REFUSED — her card
+        changed between the confirm and the press (fix-3 §4.6). The fresh card
+        beside this line shows the real state."""
+        return _t(
+            ru="Не получилось — состояние карточки изменилось, открой карточку заново",
+            uz="Bajarilmadi — karta holati oʻzgardi, kartani qaytadan oching",
+        )
+
+    @staticmethod
     def brain_saved_screen_stale() -> str:
         """✅ outcome IS committed but the success render (collapse / fresh
         card) broke — tell the truth instead of the failure banner, so the

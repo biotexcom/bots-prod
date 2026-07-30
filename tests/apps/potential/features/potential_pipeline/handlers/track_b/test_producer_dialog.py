@@ -6,7 +6,6 @@ covered by tests/libs/flows/test_brain_dialog.py)."""
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import MutableMapping
 from datetime import UTC, datetime
 from pathlib import Path
@@ -24,13 +23,12 @@ from dishka import AsyncContainer, Provider, Scope, make_async_container, provid
 
 from apps.potential.features.potential_pipeline.handlers.track_b.producer_dialog import (  # noqa: E501
     create_producer_dialog_router,
-    drain_pending_confirms,
+    drain_pending_press_deliveries,
     enter_producer_dialog,
 )
 from apps.potential.models.analyses_state import AnalysesState
-from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.card_data import PotentialCardData
-from apps.potential.models.enums import CardMode, EventType, TrackStateKind
+from apps.potential.models.enums import CardMode, TrackStateKind
 from apps.potential.models.track_state import (
     CokeState,
     OtherTrackState,
@@ -316,8 +314,6 @@ async def test_first_text_turn_builds_c16_blocks(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
-            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
-            await drain_pending_confirms()
     assert feed.await_args is not None
     prompt = feed.await_args.kwargs["prompt"]
     for block in ("ROLE:", "HISTORY:", "STATE:", "LABS:", "TODAY:", "INPUT:"):
@@ -344,8 +340,6 @@ async def test_second_turn_sends_input_only(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
-            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
-            await drain_pending_confirms()
     assert feed.await_args is not None
     prompt = feed.await_args.kwargs["prompt"]
     assert prompt == "INPUT: лучше в четверг"
@@ -399,65 +393,36 @@ async def test_capture_failure_banners_and_does_not_feed(
     assert any(e["event"] == "producer_capture_failed" for e in logs)
 
 
-async def test_confirm_snapshots_then_calls_confirm_turn(
-    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
-) -> None:
-    await _seed_entry(state, AsyncMock())
-    router = create_producer_dialog_router()
-    handler = _handler(router.callback_query, "on_confirm")
-    cb = _cb(msg_id=610)
-    async with app_container() as req:
-        with patch(f"{_MODULE}.confirm_turn", AsyncMock()) as confirm:
-            await handler(
-                cb,
-                state=state,
-                callback_answer=MagicMock(),
-                trainee=_manager_row(),
-                dishka_container=req,
-            )
-            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
-            await drain_pending_confirms()
-    confirm.assert_awaited_once()
-    assert confirm.await_args is not None
-    outcome_ok = confirm.await_args.kwargs["outcome_ok"]
-    # snapshot taken with no events → outcome absent
-    assert await outcome_ok() is False
-    # a NEW SENT_TO_LAB row after the snapshot → outcome present (C7)
-    mocks.events.get_for_contact.return_value = [
-        CandidateEvent(
-            id=1,
-            contact_id=101,
-            event_type=EventType.SENT_TO_LAB,
-            payload={},
-            created_at=datetime(2026, 7, 4, tzinfo=UTC),
-            created_by=77,
-        )
-    ]
-    assert await outcome_ok() is True
-
-
 async def test_on_confirm_toolcontext_confirmed(
     state: FSMContext, app_container: AsyncContainer
 ) -> None:
-    # №16a: ONLY the ✅ turn's ToolContext carries confirmed=True — the write
-    # tools refuse on any other turn.
+    # №16a: the press IS the confirmed turn — every staged tool re-runs its
+    # ladder with confirmed=True, and staging is over (a tool called here must
+    # commit, never re-park).
     await _seed_entry(state, AsyncMock())
+    await state.update_data(staged_actions=[{"tool": "link_by_passport", "args": {}}])
+    seen: list[Any] = []
+
+    async def _run(args: dict[str, Any], ctx: Any) -> dict[str, Any]:
+        seen.append(ctx)
+        return {"content": [{"type": "text", "text": "ok"}]}
+
     router = create_producer_dialog_router()
     handler = _handler(router.callback_query, "on_confirm")
-    cb = _cb(msg_id=610)
-    async with app_container() as req:
-        with patch(f"{_MODULE}.confirm_turn", AsyncMock()) as confirm:
+    with (
+        patch.dict(f"{_MODULE}.PRODUCER_TOOL_RUNNERS", {"link_by_passport": _run}),
+        patch(f"{_MODULE}.collapse_dialog", AsyncMock()),
+    ):
+        async with app_container() as req:
             await handler(
-                cb,
+                _cb(msg_id=610),
                 state=state,
                 callback_answer=MagicMock(),
                 trainee=_manager_row(),
                 dishka_container=req,
             )
-            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
-            await drain_pending_confirms()
-    assert confirm.await_args is not None
-    assert confirm.await_args.kwargs["tool_context"].confirmed is True
+    assert seen[0].confirmed is True
+    assert seen[0].staging is None
 
 
 async def test_feed_input_toolcontext_not_confirmed(
@@ -474,47 +439,57 @@ async def test_feed_input_toolcontext_not_confirmed(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
-            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
-            await drain_pending_confirms()
     assert feed.await_args is not None
     assert feed.await_args.kwargs["tool_context"].confirmed is False
 
 
-# ---- Task 3 (1d): the [[FACTS:]] outcome cross-check (№16b) ------------------
+# ---- fix-3 §4.6: the ✅ press executes STAGED actions, in code ---------------
 
-_SENT_PAYLOAD = {
-    "appointment_date": "2026-07-10",
-    "lab_id": 1,
-    "program": "surrogate",
+_STAGED_LINK = {"tool": "link_by_passport", "args": {"surname": "К"}}
+_STAGED_SEND = {
+    "tool": "send_to_lab",
+    "args": {"lab_id": 1, "program": "surrogate", "appointment_date": "2026-07-10"},
 }
+_STAGED_ASK_LAB = {"tool": "ask_lab", "args": {"text_ru": "?", "text_uz": "?"}}
 
 
-def _sent_event(payload: dict[str, Any]) -> CandidateEvent:
-    return CandidateEvent(
-        id=1,
-        contact_id=101,
-        event_type=EventType.SENT_TO_LAB,
-        payload=payload,
-        created_at=datetime(2026, 7, 5, tzinfo=UTC),
-        created_by=77,
-    )
+def _tool_result(text: str, *, is_error: bool = False) -> dict[str, Any]:
+    out: dict[str, Any] = {"content": [{"type": "text", "text": text}]}
+    if is_error:
+        out["is_error"] = True
+    return out
 
 
-async def _fake_confirm_turn(deps: Any, **kwargs: Any) -> None:
-    # Drives the REAL outcome_ok/on_success closures (the unit under test is
-    # the adapter's cross-check, not the engine).
-    assert await kwargs["outcome_ok"]() is True
-    await kwargs["on_success"]()
+def _recording_runner(calls: list[str], name: str, reply: str = "ok") -> Any:
+    async def _run(args: dict[str, Any], ctx: Any) -> dict[str, Any]:
+        calls.append(name)
+        return _tool_result(reply)
+
+    return _run
 
 
-async def _run_confirm(
-    state: FSMContext, app_container: AsyncContainer
+def _runners(calls: list[str], **replies: str) -> dict[str, Any]:
+    """A PRODUCER_TOOL_RUNNERS stand-in recording call ORDER (the code-pinned
+    precedence is the unit under test), each tool answering `replies[tool]`."""
+    return {
+        tool: _recording_runner(calls, tool, replies.get(tool, "ok"))
+        for tool in ("link_by_passport", "send_to_lab", "ask_lab", "close_send")
+    }
+
+
+async def _press(
+    state: FSMContext,
+    app_container: AsyncContainer,
+    *,
+    runners: dict[str, Any] | None = None,
+    cb: MagicMock | None = None,
+    callback_answer: MagicMock | None = None,
 ) -> tuple[MagicMock, AsyncMock, list[MutableMapping[str, Any]]]:
     router = create_producer_dialog_router()
     handler = _handler(router.callback_query, "on_confirm")
-    cb = _cb(msg_id=610)
+    cb = cb or _cb(msg_id=610)
     with (
-        patch(f"{_MODULE}.confirm_turn", _fake_confirm_turn),
+        patch.dict(f"{_MODULE}.PRODUCER_TOOL_RUNNERS", runners or {}, clear=False),
         patch(f"{_MODULE}.collapse_dialog", AsyncMock()) as collapse,
         structlog.testing.capture_logs() as logs,
     ):
@@ -522,93 +497,131 @@ async def _run_confirm(
             await handler(
                 cb,
                 state=state,
+                callback_answer=callback_answer or MagicMock(),
+                trainee=_manager_row(),
+                dishka_container=req,
+            )
+    return cb, collapse, logs
+
+
+async def test_press_executes_staged_sync_actions_with_no_model_turn(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """The whole point of §4.6: ✅ commits without the model. The process
+    manager is a mock that must never be touched — and the CODE-pinned
+    precedence runs the passport before the send even though the brain staged
+    them the other way round (grill §5.10)."""
+    await _seed_entry(state, AsyncMock())
+    await state.update_data(staged_actions=[_STAGED_SEND, _STAGED_LINK])
+    calls: list[str] = []
+
+    _, collapse, logs = await _press(state, app_container, runners=_runners(calls))
+
+    assert calls == ["link_by_passport", "send_to_lab"]
+    mocks.process_manager.send.assert_not_called()
+    collapse.assert_awaited_once()
+    assert await state.get_state() is None
+    assert any(e["event"] == "producer_press_completed" for e in logs)
+
+
+async def test_press_with_nothing_staged_says_so_and_collapses(
+    state: FSMContext, app_container: AsyncContainer
+) -> None:
+    """The engine restarted between the confirm and the press: never silent,
+    never a half-run — say it, redraw her card, end the dialog."""
+    await _seed_entry(state, AsyncMock())  # no staged_actions
+    cb = _cb(msg_id=610)
+    cb_answer = MagicMock()
+
+    _, collapse, logs = await _press(
+        state, app_container, cb=cb, callback_answer=cb_answer
+    )
+
+    cb.answer.assert_awaited_once_with(text="Сессия устарела — повтори")
+    collapse.assert_awaited_once()
+    assert await state.get_state() is None
+    assert any(e["event"] == "producer_press_nothing_staged" for e in logs)
+
+
+async def test_press_refusal_stops_the_rest_and_surfaces_the_real_state(
+    state: FSMContext, app_container: AsyncContainer
+) -> None:
+    """State drifted between the confirm and the press: the refusal is logged,
+    the later actions are dropped (whatever committed above STANDS — grill
+    §5.1), the fresh card is drawn and a transient note explains it."""
+    await _seed_entry(state, AsyncMock())
+    await state.update_data(staged_actions=[_STAGED_LINK, _STAGED_SEND])
+    calls: list[str] = []
+    runners = _runners(calls, send_to_lab="refused: analyses stage already active")
+
+    cb, collapse, logs = await _press(state, app_container, runners=runners)
+
+    assert calls == ["link_by_passport", "send_to_lab"]
+    assert any(
+        e["event"] == "producer_press_refused" and e["log_level"] == "error"
+        for e in logs
+    )
+    collapse.assert_awaited_once()
+    texts = [c.kwargs.get("text", "") for c in cb.bot.send_message.call_args_list]
+    assert any("состояние карточки изменилось" in t for t in texts)
+
+
+async def test_a_refusal_drops_the_later_staged_actions(
+    state: FSMContext, app_container: AsyncContainer
+) -> None:
+    await _seed_entry(state, AsyncMock())
+    await state.update_data(staged_actions=[_STAGED_LINK, _STAGED_SEND])
+    calls: list[str] = []
+    runners = _runners(calls, link_by_passport="refused: dob missing")
+
+    await _press(state, app_container, runners=runners)
+
+    assert calls == ["link_by_passport"]  # the send never ran
+
+
+async def test_delivery_class_runs_in_the_background_after_the_redraw(
+    state: FSMContext, app_container: AsyncContainer
+) -> None:
+    """A delivery IS a group post on the 20/min budget — the press must not
+    wait for it, and the card must already be redrawn when it starts."""
+    await _seed_entry(state, AsyncMock())
+    await state.update_data(staged_actions=[_STAGED_SEND, _STAGED_ASK_LAB])
+    calls: list[str] = []
+    router = create_producer_dialog_router()
+    handler = _handler(router.callback_query, "on_confirm")
+    # The drain runs INSIDE the patch: the background task outlives the press,
+    # and a restored runner map would let it hit the real tool.
+    with (
+        patch.dict(f"{_MODULE}.PRODUCER_TOOL_RUNNERS", _runners(calls)),
+        patch(f"{_MODULE}.collapse_dialog", AsyncMock()) as collapse,
+    ):
+        async with app_container() as req:
+            await handler(
+                _cb(msg_id=610),
+                state=state,
                 callback_answer=MagicMock(),
                 trainee=_manager_row(),
                 dishka_container=req,
             )
-            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
-            await drain_pending_confirms()
-    return cb, collapse, logs
+            assert calls == ["send_to_lab"]  # the ask has NOT run yet
+            collapse.assert_awaited_once()  # ...and the card is already drawn
+            await drain_pending_press_deliveries()
+    assert calls == ["send_to_lab", "ask_lab"]
 
 
-async def test_confirm_facts_mismatch_shows_honest_banner(
-    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+async def test_a_second_press_finds_nothing_staged(
+    state: FSMContext, app_container: AsyncContainer
 ) -> None:
+    """Double-press safety: the first press clears the FSM, so the second one
+    takes the «session stale» arm instead of committing twice."""
     await _seed_entry(state, AsyncMock())
-    await state.update_data(
-        confirm_facts='{"appointment_date": "2026-07-11", "lab_id": 1,'
-        ' "program": "surrogate"}'
-    )
-    mocks.events.get_for_contact.side_effect = [[], [_sent_event(_SENT_PAYLOAD)]]
-    cb, collapse, logs = await _run_confirm(state, app_container)
-    # fix-2 ledger 5: the card IS refreshed — the instant path already put a
-    # pre-commit card on screen, and telling her «проверьте» over a stale one
-    # would be the false screen. The banner carries the truth.
-    assert collapse.await_count == 2
-    texts = [c.kwargs.get("text", "") for c in cb.bot.send_message.call_args_list]
-    assert any("проверьте" in t for t in texts)  # honest banner, not failure
-    assert any(
-        e["event"] == "brain_dialog_outcome_mismatch" and e["log_level"] == "error"
-        for e in logs
-    )
-    assert await state.get_state() is None  # dialog ended — no duplicating re-✅
+    await state.update_data(staged_actions=[_STAGED_LINK])
+    calls: list[str] = []
 
+    await _press(state, app_container, runners=_runners(calls))
+    await _press(state, app_container, runners=_runners(calls))
 
-async def test_missing_facts_on_dispatch_errors(
-    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
-) -> None:
-    # A dispatch confirm WITHOUT its [[FACTS:]] line is a contract violation —
-    # same honest-banner path (the send happened; never a false failure).
-    await _seed_entry(state, AsyncMock())
-    mocks.events.get_for_contact.side_effect = [[], [_sent_event(_SENT_PAYLOAD)]]
-    _cb, collapse, logs = await _run_confirm(state, app_container)
-    # fix-2 ledger 5: the instant card, then the post-commit refresh — the
-    # banner, not a stale screen, is what tells her something is off.
-    assert collapse.await_count == 2
-    assert any(e["event"] == "brain_dialog_outcome_mismatch" for e in logs)
-    assert await state.get_state() is None
-
-
-async def test_confirm_facts_match_collapses(
-    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
-) -> None:
-    await _seed_entry(state, AsyncMock())
-    await state.update_data(
-        confirm_facts='{"appointment_date": "2026-07-10", "lab_id": 1,'
-        ' "program": "surrogate"}'
-    )
-    mocks.events.get_for_contact.side_effect = [[], [_sent_event(_SENT_PAYLOAD)]]
-    _cb, collapse, logs = await _run_confirm(state, app_container)
-    # fix-2 ledger 5: TWO collapses by design — the instant one puts a live
-    # card under her finger, the second refreshes it once the work landed.
-    assert collapse.await_count == 2
-    assert not any(e["event"] == "brain_dialog_outcome_mismatch" for e in logs)
-
-
-async def test_non_dispatch_confirm_skips_facts_check(
-    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
-) -> None:
-    # A link/program-only ✅ (outcome ok, sent False) has no FACTS contract —
-    # the collapse proceeds without a banner.
-    await _seed_entry(state, AsyncMock())
-    mocks.events.get_for_contact.side_effect = [
-        [],
-        [
-            CandidateEvent(
-                id=1,
-                contact_id=101,
-                event_type=EventType.CONTACT_LINK_SUSPECTED,
-                payload={},
-                created_at=datetime(2026, 7, 5, tzinfo=UTC),
-                created_by=77,
-            )
-        ],
-    ]
-    _cb, collapse, logs = await _run_confirm(state, app_container)
-    # fix-2 ledger 5: TWO collapses by design — the instant one puts a live
-    # card under her finger, the second refreshes it once the work landed.
-    assert collapse.await_count == 2
-    assert not any(e["event"] == "brain_dialog_outcome_mismatch" for e in logs)
+    assert calls == ["link_by_passport"]
 
 
 # ---- Task 13: the weekday seatbelt on the confirm --------------------------
@@ -617,20 +630,30 @@ async def test_non_dispatch_confirm_skips_facts_check(
 async def test_weekday_seatbelt_refuses_mismatched_confirm(
     state: FSMContext, app_container: AsyncContainer
 ) -> None:
-    # FACTS puts the date on a Saturday, but the manager typed «в эту пятницу»:
-    # the belt refuses the commit and hands the brain a SEATBELT directive to
-    # re-resolve — confirm_turn never runs, the dialog stays open.
+    # The STAGED date is a Saturday, but the manager typed «в эту пятницу»: the
+    # belt refuses the commit and hands the brain a SEATBELT directive to
+    # re-resolve — nothing is executed, the dialog stays open. fix-3 §4.6: the
+    # belt reads what will be COMMITTED (the staged args), not [[FACTS:]].
     await _seed_entry(state, AsyncMock())
     await state.update_data(
-        confirm_facts='{"appointment_date": "2026-07-18", "lab_id": 1,'
-        ' "program": "surrogate"}',
+        staged_actions=[
+            {
+                "tool": "send_to_lab",
+                "args": {
+                    "lab_id": 1,
+                    "program": "surrogate",
+                    "appointment_date": "2026-07-18",
+                },
+            }
+        ],
         last_input_text="отправь её в эту пятницу",
     )
     router = create_producer_dialog_router()
     handler = _handler(router.callback_query, "on_confirm")
     cb = _cb(msg_id=610)
+    calls: list[str] = []
     with (
-        patch(f"{_MODULE}.confirm_turn", AsyncMock()) as confirm,
+        patch.dict(f"{_MODULE}.PRODUCER_TOOL_RUNNERS", _runners(calls)),
         patch(f"{_MODULE}.feed_input", AsyncMock()) as feed,
         structlog.testing.capture_logs() as logs,
     ):
@@ -642,9 +665,7 @@ async def test_weekday_seatbelt_refuses_mismatched_confirm(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
-            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
-            await drain_pending_confirms()
-    confirm.assert_not_awaited()
+    assert calls == []  # nothing committed
     feed.assert_awaited_once()
     assert feed.await_args is not None
     assert feed.await_args.kwargs["prompt"].startswith("SEATBELT: ")
@@ -657,19 +678,29 @@ async def test_weekday_seatbelt_refuses_mismatched_confirm(
 async def test_weekday_seatbelt_passes_matching_confirm(
     state: FSMContext, app_container: AsyncContainer
 ) -> None:
-    # 2026-07-17 IS a Friday — the named weekday matches → the normal confirm
-    # runs, no seatbelt feed.
+    # 2026-07-17 IS a Friday — the named weekday matches → the staged action
+    # commits, no seatbelt feed.
     await _seed_entry(state, AsyncMock())
     await state.update_data(
-        confirm_facts='{"appointment_date": "2026-07-17", "lab_id": 1,'
-        ' "program": "surrogate"}',
+        staged_actions=[
+            {
+                "tool": "send_to_lab",
+                "args": {
+                    "lab_id": 1,
+                    "program": "surrogate",
+                    "appointment_date": "2026-07-17",
+                },
+            }
+        ],
         last_input_text="отправь её в эту пятницу",
     )
     router = create_producer_dialog_router()
     handler = _handler(router.callback_query, "on_confirm")
     cb = _cb(msg_id=610)
+    calls: list[str] = []
     with (
-        patch(f"{_MODULE}.confirm_turn", AsyncMock()) as confirm,
+        patch.dict(f"{_MODULE}.PRODUCER_TOOL_RUNNERS", _runners(calls)),
+        patch(f"{_MODULE}.collapse_dialog", AsyncMock()),
         patch(f"{_MODULE}.feed_input", AsyncMock()) as feed,
     ):
         async with app_container() as req:
@@ -680,9 +711,7 @@ async def test_weekday_seatbelt_passes_matching_confirm(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
-            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
-            await drain_pending_confirms()
-    confirm.assert_awaited_once()
+    assert calls == ["send_to_lab"]
     feed.assert_not_awaited()
 
 
@@ -730,22 +759,19 @@ async def test_confirm_flashes_brain_toast_instantly(
     # answered the INSTANT the button is pressed (the answer window dies
     # during the model turn); the deferred middleware answer is disabled.
     await _seed_entry(state, AsyncMock())
-    await state.update_data(confirm_toast="Отправляю в лабораторию…")
-    router = create_producer_dialog_router()
-    handler = _handler(router.callback_query, "on_confirm")
+    await state.update_data(
+        confirm_toast="Отправляю в лабораторию…", staged_actions=[_STAGED_LINK]
+    )
     cb = _cb(msg_id=610)
     cb_answer = MagicMock()
-    async with app_container() as req:
-        with patch(f"{_MODULE}.confirm_turn", AsyncMock()):
-            await handler(
-                cb,
-                state=state,
-                callback_answer=cb_answer,
-                trainee=_manager_row(),
-                dishka_container=req,
-            )
-            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
-            await drain_pending_confirms()
+    calls: list[str] = []
+    await _press(
+        state,
+        app_container,
+        runners=_runners(calls),
+        cb=cb,
+        callback_answer=cb_answer,
+    )
     cb.answer.assert_awaited_once_with(text="Отправляю в лабораторию…")
     cb_answer.disable.assert_called_once()
     # the pressed confirm's buttons vanish immediately (no dead [✅] hanging
@@ -759,20 +785,10 @@ async def test_confirm_toast_falls_back_when_brain_skipped_it(
     state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
 ) -> None:
     await _seed_entry(state, AsyncMock())  # no confirm_toast in FSM
-    router = create_producer_dialog_router()
-    handler = _handler(router.callback_query, "on_confirm")
+    await state.update_data(staged_actions=[_STAGED_LINK])
     cb = _cb(msg_id=610)
-    async with app_container() as req:
-        with patch(f"{_MODULE}.confirm_turn", AsyncMock()):
-            await handler(
-                cb,
-                state=state,
-                callback_answer=MagicMock(),
-                trainee=_manager_row(),
-                dishka_container=req,
-            )
-            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
-            await drain_pending_confirms()
+    calls: list[str] = []
+    await _press(state, app_container, runners=_runners(calls), cb=cb)
     cb.answer.assert_awaited_once_with(text="⏳ Выполняю…")
 
 
@@ -784,7 +800,6 @@ async def test_advisor_context_failure_degrades_not_dead_ends(
 ) -> None:
     # History is an enhancement: a DB blip in the advisor context must log +
     # feed the turn with empty HISTORY, never kill the dialog.
-    import asyncpg
 
     await _seed_entry(state, AsyncMock())
     mocks.advisor.build_advisor_context.side_effect = asyncpg.PostgresError("blip")
@@ -801,8 +816,6 @@ async def test_advisor_context_failure_degrades_not_dead_ends(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
-            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
-            await drain_pending_confirms()
     feed.assert_awaited_once()
     assert feed.await_args is not None
     prompt = feed.await_args.kwargs["prompt"]
@@ -833,8 +846,6 @@ async def test_document_input_captures_with_document_mime(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
-            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
-            await drain_pending_confirms()
     capture_kwargs = mocks.capture.capture.await_args.kwargs
     assert capture_kwargs["mime"] == "application/pdf"
     assert capture_kwargs["file_id"] == "pdf-file-1"
@@ -865,8 +876,6 @@ async def test_capture_failure_reply_updates_ledger_anchor(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
-            # fix-2 ledger 5: the turn now runs BEHIND the redrawn card.
-            await drain_pending_confirms()
     feed.assert_not_awaited()  # the turn is NOT sent on capture failure
     data = await state.get_data()
     assert data["last_bot_msg_id"] == 700
@@ -945,161 +954,14 @@ async def test_cancel_from_the_thinking_state_closes_the_action(
     assert await state.get_state() is None
 
 
-# ---- fix-2 ledger 5: the card is redrawn BEFORE the work --------------------
-
-
-async def test_the_card_is_redrawn_before_the_brain_turn_resolves(
-    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
-) -> None:
-    """Owner: «сейчас он отрабатывает, а потом перерисовывает — а это
-    неправильно». The manager must get a live card at once, not after the
-    model turn. Asserted by ORDER, not by wall-clock."""
-    await _seed_entry(state, AsyncMock())
-    order: list[str] = []
-    gate = asyncio.Event()
-
-    async def _blocking_turn(deps: Any, **kwargs: Any) -> None:
-        order.append("turn_started")
-        await gate.wait()
-        order.append("turn_finished")
-
-    async def _record_collapse(*a: Any, **k: Any) -> None:
-        order.append("card_redrawn")
-
-    router = create_producer_dialog_router()
-    handler = _handler(router.callback_query, "on_confirm")
-    with (
-        patch(f"{_MODULE}.confirm_turn", _blocking_turn),
-        patch(f"{_MODULE}.collapse_dialog", _record_collapse),
-    ):
-        async with app_container() as req:
-            await handler(
-                _cb(msg_id=610),
-                state=state,
-                callback_answer=MagicMock(),
-                trainee=_manager_row(),
-                dishka_container=req,
-            )
-            # the press has RETURNED and the turn has not finished
-            await asyncio.sleep(0)
-            assert order[0] == "card_redrawn"
-            assert "turn_finished" not in order
-            gate.set()
-            await drain_pending_confirms()
-    assert order == ["card_redrawn", "turn_started", "turn_finished"]
-
-
-async def test_the_press_opens_and_closes_its_crash_trace(
-    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
-) -> None:
-    """§4.11: one row says «a confirm is in flight» until the work lands, so a
-    killed process can be found and repainted on the next boot.
-
-    NOTE (post-work reviewer): under the default `_Mocks` (no dispatch event
-    seeded) the real `confirm_turn` takes its EXCEPTION path here — the
-    delete this asserts is the `finally` leg. The success-path delete rides
-    the E2E producer scenario; do not "fix" the mocks without keeping a
-    deliberate raise-path test."""
-    await _seed_entry(state, AsyncMock())
-    await _run_confirm(state, app_container)
-    insert = mocks.unfinished.insert.await_args
-    assert insert is not None
-    assert insert.kwargs["contact_id"] == 101
-    assert insert.kwargs["manager_id"] == 77
-    assert insert.kwargs["confirm_msg_id"] == 610
-    mocks.unfinished.delete.assert_awaited_once_with(4242)
-
-
-async def test_a_delete_failure_after_the_work_is_a_warning_not_a_crash(
-    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
-) -> None:
-    """A finished confirm whose trace-row delete hiccups must SAY so — the
-    surviving row reads as a dead process at the next boot sweep otherwise
-    (post-work reviewer finding: the suppress used to be silent)."""
-    await _seed_entry(state, AsyncMock())
-    mocks.unfinished.delete.side_effect = asyncpg.PostgresError("down")
-    _, _, logs = await _run_confirm(state, app_container)
-    assert any(
-        e["event"] == "unfinished_confirm_delete_failed" and e["row_id"] == 4242
-        for e in logs
-    )
-
-
-async def test_a_dead_trace_falls_back_to_the_awaited_flow(
-    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
-) -> None:
-    """The net must never make ✅ LESS safe: if the row cannot be opened, the
-    press runs the old awaited flow instead of redrawing on a promise."""
-    await _seed_entry(state, AsyncMock())
-    mocks.unfinished.insert.side_effect = asyncpg.PostgresError("down")
-    order: list[str] = []
-
-    async def _turn(deps: Any, **kwargs: Any) -> None:
-        order.append("turn")
-
-    async def _collapse(*a: Any, **k: Any) -> None:
-        order.append("card")
-
-    router = create_producer_dialog_router()
-    handler = _handler(router.callback_query, "on_confirm")
-    with (
-        patch(f"{_MODULE}.confirm_turn", _turn),
-        patch(f"{_MODULE}.collapse_dialog", _collapse),
-        structlog.testing.capture_logs() as logs,
-    ):
-        async with app_container() as req:
-            await handler(
-                _cb(msg_id=610),
-                state=state,
-                callback_answer=MagicMock(),
-                trainee=_manager_row(),
-                dishka_container=req,
-            )
-    # the turn ran INLINE and no card was promised ahead of it
-    assert order == ["turn"]
-    assert any(e["event"] == "unfinished_confirm_insert_failed" for e in logs)
-    mocks.unfinished.delete.assert_not_awaited()
-
-
-async def test_the_confirm_turn_runs_without_the_thinking_bubble(
-    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
-) -> None:
-    """§4.11: «⏳ Запускаюсь…» under an already-finished card would read as if
-    the bot were still deciding."""
-    await _seed_entry(state, AsyncMock())
-    seen: list[bool] = []
-
-    async def _turn(deps: Any, **kwargs: Any) -> None:
-        seen.append(deps.silent)
-
-    router = create_producer_dialog_router()
-    handler = _handler(router.callback_query, "on_confirm")
-    with (
-        patch(f"{_MODULE}.confirm_turn", _turn),
-        patch(f"{_MODULE}.collapse_dialog", AsyncMock()),
-    ):
-        async with app_container() as req:
-            await handler(
-                _cb(msg_id=610),
-                state=state,
-                callback_answer=MagicMock(),
-                trainee=_manager_row(),
-                dishka_container=req,
-            )
-            await drain_pending_confirms()
-    assert seen == [True]
-
-
 async def test_a_failing_redraw_never_costs_the_commit(
     state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
 ) -> None:
     """D5: the redraw is her «done» signal, not the commit. If it breaks, the
-    press still does its job — and the failure PAGES."""
+    staged actions have ALREADY committed — and the failure PAGES."""
     await _seed_entry(state, AsyncMock())
-    ran: list[str] = []
-
-    async def _turn(deps: Any, **kwargs: Any) -> None:
-        ran.append("turn")
+    await state.update_data(staged_actions=[_STAGED_LINK])
+    calls: list[str] = []
 
     async def _boom(*a: Any, **k: Any) -> None:
         raise TelegramNetworkError(method=MagicMock(), message="down")
@@ -1107,7 +969,7 @@ async def test_a_failing_redraw_never_costs_the_commit(
     router = create_producer_dialog_router()
     handler = _handler(router.callback_query, "on_confirm")
     with (
-        patch(f"{_MODULE}.confirm_turn", _turn),
+        patch.dict(f"{_MODULE}.PRODUCER_TOOL_RUNNERS", _runners(calls)),
         patch(f"{_MODULE}.collapse_dialog", _boom),
         structlog.testing.capture_logs() as logs,
     ):
@@ -1119,8 +981,7 @@ async def test_a_failing_redraw_never_costs_the_commit(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
-            await drain_pending_confirms()
-    assert ran == ["turn"]
+    assert calls == ["link_by_passport"]
     assert any(
         e["event"] == "confirm_instant_redraw_failed" and e["log_level"] == "error"
         for e in logs

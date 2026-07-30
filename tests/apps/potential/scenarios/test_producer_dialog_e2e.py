@@ -1,11 +1,12 @@
-"""E2E — the buttonless brain-conducted producer (1c §4.4).
+"""E2E — the buttonless brain-conducted producer (1c §4.4, fix-3 §4.6).
 
-Happy path: open card → 🧪 → type the request → the mocked brain answers with
-a confirm + [[CONFIRM]] → ✅ → the mock's CONFIRMED turn invokes the REAL
-send_to_lab tool (real services + real PG underneath) → lab board photo hits
-the mock server, SENT_TO_LAB persisted, dialog collapses to the main card.
-Failure path: the ✅ turn does NOTHING → the C7 outcome seatbelt banners and
-reopens input (`brain_dialog_outcome_missing` at ERROR)."""
+Happy path: open card → 🧪 → type the request → the mocked brain CALLS the real
+`send_to_lab` on its compose turn (validated + STAGED, nothing committed) and
+answers with a confirm + [[CONFIRM]] → ✅ → CODE executes the staged action
+with the process manager DEAD (real services + real PG underneath) → lab board
+photo hits the mock server, SENT_TO_LAB persisted, dialog collapses to the main
+card. Stale path: a ✅ with nothing staged says «сессия устарела» and writes
+nothing."""
 
 from __future__ import annotations
 
@@ -44,17 +45,10 @@ pytestmark = [
 _TID = 70_007
 
 
-def _confirm_reply(lab_id: int) -> str:
-    # The dispatch confirm carries the REQUIRED [[FACTS:]] line (№16b,
-    # dialog-output.md) — the adapter cross-checks it against the committed
-    # SENT_TO_LAB payload after ✅.
-    facts = (
-        f'{{"appointment_date": "2026-07-10", "lab_id": {lab_id},'
-        f' "program": "surrogate"}}'
-    )
-    return (
-        f"Отправляю **Анну** в Zilola на 2026-07-10.\n[[FACTS: {facts}]]\n[[CONFIRM]]"
-    )
+def _confirm_reply() -> str:
+    # fix-3 §4.6: the confirm describes what the tool already STAGED — the
+    # [[FACTS:]] cross-check died with the model turn on this surface.
+    return "Отправляю **Анну** в Zilola на 2026-07-10.\n[[CONFIRM]]"
 
 
 async def _seed_lab(pool: asyncpg.Pool) -> int:
@@ -111,34 +105,28 @@ async def _seed_girl(pool: asyncpg.Pool) -> tuple[int, int]:
     return contact.id, passport_id
 
 
-def _brain(
-    *, contact_id: int, lab_id: int, passport_id: int, act_on_confirm: bool
-) -> Any:
-    """The mocked manager-operator: turn 1 → confirm text; the CONFIRMED turn
-    invokes the REAL send_to_lab tool function (simulating the brain's tool
-    call) when `act_on_confirm`."""
+def _brain(*, lab_id: int, stage: bool) -> Any:
+    """The mocked manager-operator. On its COMPOSE turn it calls the REAL
+    `send_to_lab`, which validates everything and stages the action (fix-3
+    §4.6), then shows the confirm. There is no CONFIRMED turn any more — the
+    press is code."""
 
     async def _send(chat_id: int, prompt: str, **kw: Any) -> AsyncIterator[StreamEvent]:
         await asyncio.sleep(0)
-        if prompt == "CONFIRMED":
-            if act_on_confirm:
-                tool = next(t for t in all_tools() if t.name == "send_to_lab")
-                out = await tool.run(
-                    {
-                        "contact_id": contact_id,
-                        "lab_id": lab_id,
-                        "program": "surrogate",
-                        "appointment_date": "2026-07-10",
-                        "passport_id": passport_id,
-                        "full_ru": "сдаёт на суррогатство",
-                        "full_uz": "",
-                    },
-                    kw["tool_context"],
-                )
-                assert "sent:" in out["content"][0]["text"], out
-            yield StreamEvent(kind="end", text="готово")
-            return
-        yield StreamEvent(kind="end", text=_confirm_reply(lab_id))
+        if stage:
+            tool = next(t for t in all_tools() if t.name == "send_to_lab")
+            out = await tool.run(
+                {
+                    "lab_id": lab_id,
+                    "program": "surrogate",
+                    "appointment_date": "2026-07-10",
+                    "full_ru": "сдаёт на суррогатство",
+                    "full_uz": "",
+                },
+                kw["tool_context"],
+            )
+            assert "staged:" in out["content"][0]["text"], out
+        yield StreamEvent(kind="end", text=_confirm_reply())
 
     return _send
 
@@ -161,23 +149,33 @@ async def test_producer_happy_path_sends_to_lab(  # type: ignore[no-untyped-def]
     del seeded_trainee
     await run_migrations(test_pool)
     lab_id = await _seed_lab(test_pool)
-    contact_id, passport_id = await _seed_girl(test_pool)
+    contact_id, _passport_id = await _seed_girl(test_pool)
 
     container = e2e_bot.dispatcher["dishka_container"]
     pm = await container.get(NormalizerProcessManager)
-    pm.send = _brain(
-        contact_id=contact_id,
-        lab_id=lab_id,
-        passport_id=passport_id,
-        act_on_confirm=True,
-    )
+    pm.send = _brain(lab_id=lab_id, stage=True)
     pm.is_alive = lambda _tid: True
 
     await _enter_dialog_and_type(e2e_bot, contact_id)
     # the brain's confirm card is on screen with [✅ Подтверждаю]
     convo = e2e_bot.get_conversation()
     assert any("Отправляю" in (m.text or "") for m in convo), [m.text for m in convo]
+    # nothing is committed until the press
+    assert (
+        await test_pool.fetchval(
+            "SELECT count(*) FROM call_bot.candidate_events "
+            "WHERE contact_id = $1 AND event_type = 'sent_to_lab'",
+            contact_id,
+        )
+        == 0
+    )
 
+    # fix-3 §4.6: the press must not need the model at all — kill it first.
+    async def _dead(*_a: Any, **_kw: Any) -> AsyncIterator[StreamEvent]:
+        raise AssertionError("the ✅ press must not run a model turn")
+        yield  # pragma: no cover  — makes this an async generator
+
+    pm.send = _dead
     await e2e_bot.click_button(FlowStepCb(step=FlowStepAction.CONFIRM).pack())
 
     # 1. the SENT_TO_LAB event row exists with the full payload
@@ -220,34 +218,30 @@ async def test_producer_happy_path_sends_to_lab(  # type: ignore[no-untyped-def]
     assert drow["flow_run_id"]  # the FSM-persisted uuid, non-empty
 
 
-async def test_producer_confirm_without_outcome_banners(  # type: ignore[no-untyped-def]
+async def test_a_press_with_nothing_staged_is_honest(  # type: ignore[no-untyped-def]
     e2e_bot,
     seeded_trainee,
     test_pool: asyncpg.Pool,
 ) -> None:
+    """fix-3 §4.6: the brain showed a confirm but staged nothing (a restarted
+    engine, a brain that forgot the tool). The press says «сессия устарела»,
+    writes nothing, and never pretends it worked."""
     del seeded_trainee
     await run_migrations(test_pool)
     lab_id = await _seed_lab(test_pool)
-    contact_id, passport_id = await _seed_girl(test_pool)
+    contact_id, _passport_id = await _seed_girl(test_pool)
 
     container = e2e_bot.dispatcher["dishka_container"]
     pm = await container.get(NormalizerProcessManager)
-    pm.send = _brain(
-        contact_id=contact_id,
-        lab_id=lab_id,
-        passport_id=passport_id,
-        act_on_confirm=False,  # the ✅ turn does NOTHING → outcome missing
-    )
+    pm.send = _brain(lab_id=lab_id, stage=False)  # confirm shown, nothing staged
     pm.is_alive = lambda _tid: True
 
     await _enter_dialog_and_type(e2e_bot, contact_id)
     with structlog.testing.capture_logs() as logs:
         await e2e_bot.click_button(FlowStepCb(step=FlowStepAction.CONFIRM).pack())
-    assert any(
-        e["event"] == "brain_dialog_outcome_missing" and e["log_level"] == "error"
-        for e in logs
-    ), [e["event"] for e in logs]
-    # no SENT_TO_LAB row was written
+    assert any(e["event"] == "producer_press_nothing_staged" for e in logs), [
+        e["event"] for e in logs
+    ]
     count = await test_pool.fetchval(
         """
         SELECT count(*) FROM call_bot.candidate_events
@@ -256,34 +250,26 @@ async def test_producer_confirm_without_outcome_banners(  # type: ignore[no-unty
         contact_id,
     )
     assert count == 0
-    # the banner reopened the dialog (error text visible in chat)
-    convo = e2e_bot.get_conversation()
-    assert any("Не получилось обработать" in (m.text or "") for m in convo), [
-        m.text for m in convo
-    ]
 
 
 def _deliver_brain(*, lab_id: int, general: bool) -> Any:
-    """Turn 1 → a deliver confirm; the CONFIRMED turn invokes the REAL
-    deliver_to_topic tool (fix-4 §4.1)."""
+    """The compose turn calls the REAL deliver_to_topic, which validates and
+    STAGES it (fix-3 §4.6); the ✅ press runs it in the background."""
 
     async def _send(chat_id: int, prompt: str, **kw: Any) -> AsyncIterator[StreamEvent]:
         await asyncio.sleep(0)
-        if prompt == "CONFIRMED":
-            tool = next(t for t in all_tools() if t.name == "deliver_to_topic")
-            # lab_id in BOTH shapes: the seeded girl has no active send, so
-            # _latest_send_target finds none and the tool needs the arg.
-            args: dict[str, Any] = {
-                "text_uz": "Savol bor?",
-                "text_ru": "Вопрос",
-                "lab_id": lab_id,
-            }
-            if general:
-                args["general"] = True
-            out = await tool.run(args, kw["tool_context"])
-            assert "delivered" in out["content"][0]["text"], out
-            yield StreamEvent(kind="end", text="готово")
-            return
+        tool = next(t for t in all_tools() if t.name == "deliver_to_topic")
+        # lab_id in BOTH shapes: the seeded girl has no active send, so
+        # _latest_send_target finds none and the tool needs the arg.
+        args: dict[str, Any] = {
+            "text_uz": "Savol bor?",
+            "text_ru": "Вопрос",
+            "lab_id": lab_id,
+        }
+        if general:
+            args["general"] = True
+        out = await tool.run(args, kw["tool_context"])
+        assert "staged:" in out["content"][0]["text"], out
         yield StreamEvent(
             kind="end",
             text="Передаю вопрос лаборатории.\n[[TOAST: Отправляю…]]\n[[CONFIRM]]",

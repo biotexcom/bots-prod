@@ -10,10 +10,10 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import dataclasses
 import json
 import tempfile
 from collections.abc import Awaitable, Callable, Coroutine
+from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -48,13 +48,15 @@ from apps.potential.features.potential_pipeline.render.sub_track_b_menu import (
 from apps.potential.features.potential_pipeline.templates.analysis_templates import (
     ProducerDialogTemplates,
 )
+from apps.potential.mcp_producer_tools import (
+    DELIVERY_TOOLS,
+    PRESS_PRECEDENCE,
+    PRODUCER_TOOL_RUNNERS,
+)
 from apps.potential.providers.confirm_deps import ProducerConfirmDeps
 from apps.potential.providers.normalizer import NormalizerProcessManager
 from apps.potential.repositories.unfinished_confirms_repo import (
     UnfinishedConfirmsRepo,
-)
-from apps.potential.services.producer_outcome import (
-    ConfirmOutcome,
 )
 from apps.potential.services.producer_state import ProducerStateSource
 from apps.potential.services.protocols import (
@@ -71,16 +73,17 @@ from libs.flows.brain_dialog import (
     feed_input,
 )
 from libs.flows.dialog_collapse import CollapsePolicy, collapse_dialog
-from libs.flows.press_toast import flash_press_toast
+from libs.flows.press_toast import answer_once, flash_press_toast
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
-from libs.llm.capture.model import DialogMeta
+from libs.llm.capture.model import DialogMeta, DialogOutcome
 from libs.llm.engine.claude_runner import leave_claude_surface
-from libs.llm.mcp.registry import ToolContext
+from libs.llm.mcp.registry import ToolContext, ToolResult
 from libs.models.enums import FileSource, Surface
 from libs.models.manager import Manager
 from libs.telegram.colored_button import styled_button
 from libs.telegram.delete_messages import delete_messages_chunked
 from libs.telegram.edit_message import edit_message
+from libs.telegram.schedule_delete import schedule_delete
 from libs.templates.flows import FlowPrompts
 
 if TYPE_CHECKING:
@@ -352,6 +355,134 @@ async def _run_confirm_behind_the_card(
             )
 
 
+class FsmStagingStore:
+    """The producer dialog's compose-turn parking spot (fix-3 §4.6).
+
+    Every staging turn REPLACES the list: the manager's latest message is the
+    only intent that may still be pressed, exactly the stale-overwrite rule
+    `confirm_toast` already follows. One store lives for one turn, so it knows
+    its own first append — no read-modify-write race with the engine (the
+    `normalizing` content block serializes the turn anyway).
+    """
+
+    __slots__ = ("_state", "_turn")
+
+    def __init__(self, state: FSMContext) -> None:
+        self._state = state
+        self._turn: list[dict[str, Any]] | None = None
+
+    async def append(self, tool: str, args: dict[str, Any]) -> None:
+        """Park one validated action for the coming ✅."""
+        if self._turn is None:
+            self._turn = []  # first stage of THIS turn — the old list dies here
+        self._turn.append({"tool": tool, "args": args})
+        await self._state.update_data(staged_actions=list(self._turn))
+
+
+def _staged_actions(data: dict[str, Any]) -> list[dict[str, Any]]:
+    """The parked actions, in the CODE-pinned execution order (grill §5.10 —
+    the brain's staging order is advisory). Unknown tool names are dropped
+    loudly: a press may run only what this build knows how to run."""
+    raw = data.get("staged_actions") or []
+    actions: list[dict[str, Any]] = []
+    for item in raw:
+        tool = str(item.get("tool", "")) if isinstance(item, dict) else ""
+        if tool not in PRODUCER_TOOL_RUNNERS:
+            logger.error("producer_press_unknown_tool", tool=tool)
+            continue
+        actions.append({"tool": tool, "args": dict(item.get("args") or {})})
+    return sorted(actions, key=lambda a: PRESS_PRECEDENCE[a["tool"]])
+
+
+def _staged_appointment_date(actions: list[dict[str, Any]]) -> str:
+    """The date the press is about to COMMIT — what the weekday seatbelt must
+    check (grill §5.12: two stashes must not disagree about one date, so the
+    staged args are the single truth; `[[FACTS:]]` no longer decides here)."""
+    for action in actions:
+        if action["tool"] in ("send_to_lab", "reschedule_send"):
+            args = action["args"]
+            return str(args.get("appointment_date") or args.get("new_date") or "")
+    return ""
+
+
+def _is_refusal(result: ToolResult) -> bool:
+    """A tool answered «no» — a refused/error result, not a commit."""
+    if result.get("is_error"):
+        return True
+    content = result.get("content") or []
+    text = str(content[0].get("text", "")) if content else ""
+    return text.startswith(("refused:", "error:"))
+
+
+# How long the «state drifted» note stays beside the fresh card before it is
+# swept (the unified transient-reply rule, middleware.md §11 — a little longer
+# than a validation echo, since she has a card to read next to it).
+_DRIFT_NOTE_TTL_S = 5.0
+
+
+def _press_mirror_guard(tid: int) -> AbstractContextManager[None]:
+    """Suppress the instant mirror for the presser's OWN events — she is
+    already getting a full redraw from this handler, and a second edit would
+    repaint the card underneath her. Task 8 replaces this with the real
+    ContextVar; until then the press simply has nothing to suppress."""
+    return contextlib.nullcontext()
+
+
+_press_delivery_tasks: set[asyncio.Task[None]] = set()
+
+
+def fire_and_forget_press_deliveries(
+    coro: Coroutine[Any, Any, None], *, tid: int
+) -> None:
+    """Run the delivery-class staged actions behind the redrawn card —
+    SUPERVISED (named task + strong reference + done-callback), so a crash
+    pages the error topic instead of vanishing with the task."""
+    task = asyncio.create_task(coro, name=f"press-deliveries-{tid}")
+    _press_delivery_tasks.add(task)
+    task.add_done_callback(_press_delivery_tasks.discard)
+    task.add_done_callback(lambda t: _on_press_delivery_done(tid, t))
+
+
+def _on_press_delivery_done(tid: int, task: asyncio.Task[None]) -> None:
+    if not task.cancelled() and (exc := task.exception()) is not None:
+        logger.error("press_delivery_crashed", tid=tid, exc_info=exc)
+
+
+async def drain_pending_press_deliveries() -> None:
+    """Await every delivery running behind a card — the tests' flush."""
+    if _press_delivery_tasks:
+        await asyncio.gather(*_press_delivery_tasks, return_exceptions=True)
+
+
+async def _run_press_deliveries(
+    actions: list[dict[str, Any]],
+    ctx: ToolContext,
+    log_extra: dict[str, Any],
+) -> None:
+    """Post the delivery-class actions, one after another, on the group budget.
+
+    A failure here PAGES and nothing else (design §4.5, owner ruling): the
+    manager's signal is the card line — present = it landed, absent = a retry
+    is safe, because nothing was committed.
+    """
+    for action in actions:
+        tool = action["tool"]
+        try:
+            result = await PRODUCER_TOOL_RUNNERS[tool](action["args"], ctx)
+        except Exception:
+            # Per-item boundary in a supervised background loop: one dead
+            # delivery must not swallow the rest of the manager's press.
+            logger.exception("producer_press_delivery_crashed", tool=tool, **log_extra)
+            continue
+        if _is_refusal(result):
+            logger.error(
+                "producer_press_delivery_refused",
+                tool=tool,
+                reply=result["content"][0]["text"],
+                **log_extra,
+            )
+
+
 def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
     router = Router(name="producer_dialog")
 
@@ -487,6 +618,9 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
             # never passes it. 0 = the FSM scratch is gone — pass None so the
             # tool refuses loudly instead of FK-crashing on 0.
             contact_id=contact_id or None,
+            # fix-3 §4.6: a write tool on THIS turn validates and parks its
+            # action here instead of refusing; ✅ then commits it in code.
+            staging=FsmStagingStore(state),
         )
         deps = _brain_deps(
             bot=msg.bot,
@@ -519,31 +653,23 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
         bot = cb.bot
         tid = cb.from_user.id
         # fix-2 T19: the six services ride ONE key (handlers.md §2 cap).
-        process_manager = confirm_deps.process_manager
-        outcome_service = confirm_deps.outcome_service
+        process_manager = confirm_deps.process_manager  # the seatbelt turn only
         card_fetcher = confirm_deps.card_fetcher
         session = confirm_deps.session
         settings = confirm_deps.settings
-        unfinished = confirm_deps.unfinished
         data = await state.get_data()
         contact_id = int(data.get("contact_id", 0))
         flow_run_id = str(data.get("flow_run_id", ""))
         log_extra = {"flow_run_id": flow_run_id, "contact_id": contact_id}
 
-        # T13 seatbelt (Clarify 5): if the manager named a weekday that clashes
-        # with the date on [[FACTS]], refuse this commit and hand the brain a
-        # SEATBELT directive to re-resolve — one extra confirm turn (G6). A
-        # missing / broken FACTS date skips the belt (the №16b cross-check owns
-        # the post-send truth).
-        iso_date = ""
-        facts_raw = data.get("confirm_facts")
-        if facts_raw:
-            try:
-                facts = json.loads(str(facts_raw))
-            except ValueError:
-                facts = None
-            if isinstance(facts, dict):
-                iso_date = str(facts.get("appointment_date") or "")
+        staged = _staged_actions(data)
+
+        # T13 seatbelt: if the manager named a weekday that clashes with the
+        # date the press is about to COMMIT, refuse and hand the brain a
+        # SEATBELT directive to re-resolve — the ONE model path left on this
+        # press. The date comes from the STAGED args (grill §5.12), not from
+        # `[[FACTS:]]`: what will be committed is what must be checked.
+        iso_date = _staged_appointment_date(staged)
         directive = (
             weekday_mismatch(str(data.get("last_input_text") or ""), iso_date)
             if iso_date
@@ -595,66 +721,11 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
             )
             return
 
-        # The ✅ toast fires NOW ([[TOAST: …]], owner decision 2026-07-04):
-        # waiting for the outcome would miss Telegram's seconds-long answer
-        # window; the redrawn card is the "all done" signal.
-        await flash_press_toast(cb, callback_answer, data)
-        # The pressed confirm's buttons vanish immediately (owner 2026-07-04):
-        # a dead [✅] hanging through the model turn invites a second press.
-        if cb.message is not None:
-            with contextlib.suppress(TelegramBadRequest):
-                await bot.edit_message_reply_markup(
-                    chat_id=tid,
-                    message_id=cb.message.message_id,
-                    reply_markup=None,
-                )
-
-        # C7 outcome snapshot — three values BEFORE the CONFIRMED turn.
-        snapshot = await outcome_service.take_snapshot(contact_id)
-
-        app_container = dishka_container.parent_container or dishka_container
-        tool_context = ToolContext(
-            telegram_id=tid,
-            role=trainee.role,
-            bot=bot,
-            container=app_container,
-            surface=Surface.MANAGER_ANALYSES,
-            file_id=(str(data["last_file_id"]) if data.get("last_file_id") else None),
-            reply_to_message_id=(
-                int(data["reply_to_message_id"])
-                if data.get("reply_to_message_id")
-                else None
-            ),
-            # №16a: ONLY the ✅ turn unlocks the write tools.
-            confirmed=True,
-            # CODE-supplied girl id (finding #1): tools key on it, the brain
-            # never passes it. 0 = the FSM scratch is gone — pass None so the
-            # tool refuses loudly instead of FK-crashing on 0.
-            contact_id=contact_id or None,
-        )
-        # The verified outcome is kept for _on_success (№16b): the FACTS
-        # cross-check needs the committed SENT_TO_LAB payload, not a re-read.
-        outcome_box: list[ConfirmOutcome] = []
-
-        async def outcome_ok() -> bool:
-            out = await outcome_service.outcome(contact_id, snapshot)
-            if not out.ok and tool_context.signals.deliver_committed:
-                # fix-4 §4.1: the event-less GENERAL deliver — the code-set
-                # post-success signal is as model-proof as a DB row (set by
-                # our tool strictly after the Telegram call returned).
-                logger.info("brain_dialog_outcome_from_deliver_signal", **log_extra)
-                out = ConfirmOutcome(ok=True, sent=False)
-            outcome_box.append(out)
-            return out.ok
-
         async def _collapse_to_card() -> None:
             """Redraw the dialog into her fresh card and bind the anchor.
 
-            fix-2 ledger 5: this runs BEFORE the heavy work now. Everything the
-            card line and its ▸ need was composed before the confirm screen was
-            shown — pressing ✅ only commits it (owner: «тогда этот текст уже
-            готов заранее»), so the redraw needs no outcome. `_on_success` calls
-            the SAME helper, so there is one collapse, not two.
+            ONE edit carrying text + accordions + keyboard (§4.13): the card
+            the manager reads after a press is never assembled in two steps.
             """
             fresh_card = await card_fetcher.fetch_card(
                 contact_id=contact_id, telegram_id=tid
@@ -704,99 +775,112 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
                 ),
             )
 
-        async def _on_success() -> None:
-            out = outcome_box[-1] if outcome_box else None
-            if out is not None and out.sent:
-                d0 = await state.get_data()
-                facts_raw = d0.get("confirm_facts")
-                if not _facts_match(facts_raw, out.sent_payload):
-                    # The send COMMITTED — never a false failure banner (it
-                    # would invite a duplicating re-✅); tell the truth, end
-                    # the dialog, page the topic (§D-4.16).
-                    payload = out.sent_payload or {}
-                    logger.error(
-                        "brain_dialog_outcome_mismatch",
-                        facts=facts_raw,
-                        payload_slice={
-                            k: payload.get(k)
-                            for k in ("appointment_date", "lab_id", "program")
-                        },
-                        **log_extra,
-                    )
-                    # The instant path already put a PRE-commit card on screen;
-                    # the send has since committed, so refresh it before the
-                    # banner — otherwise she is told «проверьте» while looking
-                    # at a card that predates what she is being asked to check.
-                    await _redraw_now(_collapse_to_card, log_extra)
-                    await bot.send_message(
-                        chat_id=tid,
-                        text=ProducerDialogTemplates.outcome_mismatch_banner(),
-                    )
-                    await state.clear()
-                    return
-            await _collapse_to_card()
-            # The dialog ends HERE, not at the redraw: the instant path redraws
-            # first and the background turn still needs the stashed
-            # `confirm_facts` for its cross-check (clearing early silently
-            # turned every instant confirm into a facts MISMATCH).
+        if not staged:
+            # Defensive: the engine restarted between the confirm and the press,
+            # so the intent is gone. Never silent — say it and show her card.
+            logger.warning("producer_press_nothing_staged", **log_extra)
+            await answer_once(cb, callback_answer, FlowPrompts.press_session_stale())
+            await _redraw_now(_collapse_to_card, log_extra)
             await state.clear()
-
-            # No post-outcome toast: the answer window died during the model
-            # turn (the instant [[TOAST: …]] above replaced it — owner
-            # decision 2026-07-04); the fresh card IS the success signal.
-
-        # fix-2 ledger 5 (owner: «сразу перерисовывать последнее сообщение в
-        # карточку … сейчас он отрабатывает, а потом перерисовывает — а это
-        # неправильно»). The card is redrawn BEFORE the work, so her buttons
-        # are alive at once and the heavy turn runs behind it.
-        #
-        # The trace is the crash net: a dead process cannot page the error
-        # topic and a restarted one remembers nothing, so one row says «a
-        # confirm was in flight» until the work lands (design §4.11). Opening
-        # it is SYNCHRONOUS and its failure ABORTS the instant path — the net
-        # must never make ✅ less safe than it was.
-        row_id: int | None = None
-        try:
-            row_id = await unfinished.insert(
-                contact_id=contact_id,
-                manager_id=tid,
-                facts=_facts_dict(data.get("confirm_facts")),
-                confirm_msg_id=cb.message.message_id if cb.message else 0,
-            )
-        except (asyncpg.PostgresError, asyncpg.InterfaceError):
-            logger.exception("unfinished_confirm_insert_failed", **log_extra)
-
-        deps = _brain_deps(
-            bot=bot,
-            manager=process_manager,
-            state=state,
-            tid=tid,
-            flow_run_id=flow_run_id,
-            contact_id=contact_id,
-        )
-        if row_id is None:
-            # No net → the old AWAITED flow, unchanged. Slower, never wrong.
-            await confirm_turn(
-                deps,
-                tool_context=tool_context,
-                outcome_ok=outcome_ok,
-                on_success=_on_success,
-                log_extra=log_extra,
-            )
+            await leave_claude_surface(tid, (process_manager,), operator_id=tid)
             return
 
-        await _redraw_now(_collapse_to_card, log_extra)
-        fire_and_forget_confirm(
-            _run_confirm_behind_the_card(
-                dataclasses.replace(deps, silent=True),
-                tool_context=tool_context,
-                outcome_ok=outcome_ok,
-                on_success=_on_success,
-                unfinished=unfinished,
-                row_id=row_id,
-                log_extra=log_extra,
+        # The ✅ toast fires NOW ([[TOAST: …]], owner decision 2026-07-04) and
+        # the pressed buttons vanish with it: a dead [✅] invites a second press.
+        await flash_press_toast(cb, callback_answer, data)
+        if cb.message is not None:
+            with contextlib.suppress(TelegramBadRequest):
+                await bot.edit_message_reply_markup(
+                    chat_id=tid,
+                    message_id=cb.message.message_id,
+                    reply_markup=None,
+                )
+
+        app_container = dishka_container.parent_container or dishka_container
+        tool_context = ToolContext(
+            telegram_id=tid,
+            role=trainee.role,
+            bot=bot,
+            container=app_container,
+            surface=Surface.MANAGER_ANALYSES,
+            file_id=(str(data["last_file_id"]) if data.get("last_file_id") else None),
+            file_kind=(
+                str(data["last_file_kind"]) if data.get("last_file_kind") else None
             ),
-            tid=tid,
+            reply_to_message_id=(
+                int(data["reply_to_message_id"])
+                if data.get("reply_to_message_id")
+                else None
+            ),
+            # The press IS the confirmed turn — every staged tool re-runs its
+            # validation ladder against CURRENT state and then commits.
+            confirmed=True,
+            # Staging is over: a tool called here must commit, never re-park.
+            staging=None,
+            # CODE-supplied girl id (finding #1): tools key on it, the brain
+            # never passes it. 0 = the FSM scratch is gone — pass None so the
+            # tool refuses loudly instead of FK-crashing on 0.
+            contact_id=contact_id or None,
+        )
+
+        logger.info(
+            "producer_press_started",
+            tools=[a["tool"] for a in staged],
+            **log_extra,
+        )
+        sync_actions = [a for a in staged if a["tool"] not in DELIVERY_TOOLS]
+        delivery_actions = [a for a in staged if a["tool"] in DELIVERY_TOOLS]
+        drifted = False
+        with _press_mirror_guard(tid):
+            for action in sync_actions:
+                result = await PRODUCER_TOOL_RUNNERS[action["tool"]](
+                    action["args"], tool_context
+                )
+                if _is_refusal(result):
+                    # Multi-tool presses are non-transactional BY DESIGN (grill
+                    # §5.1): whatever committed above STANDS, the rest is
+                    # dropped, and a re-entered dialog stages only the
+                    # remainder. Her fresh card below shows what is real.
+                    logger.error(
+                        "producer_press_refused",
+                        tool=action["tool"],
+                        reply=result["content"][0]["text"],
+                        **log_extra,
+                    )
+                    drifted = True
+                    break
+            if not drifted and delivery_actions:
+                # The action IS a group post on the 20/min budget — it must
+                # never make the press wait (design §4.6).
+                fire_and_forget_press_deliveries(
+                    _run_press_deliveries(delivery_actions, tool_context, log_extra),
+                    tid=tid,
+                )
+
+        await _redraw_now(_collapse_to_card, log_extra)
+        await state.clear()
+        # The press IS the end of the dialog: with the model turn gone, nothing
+        # else stops the process, clears its memory or closes the ф2 capture
+        # frame — the lab press's own exit, reused (`capture_outcome` locked to
+        # confirmed, exactly what `confirm_turn` used to write).
+        await leave_claude_surface(
+            tid,
+            (process_manager,),
+            operator_id=tid,
+            capture_outcome=DialogOutcome.CONFIRMED,
+        )
+        if drifted:
+            # The toast window is already spent on the [[TOAST:]] line, so the
+            # refusal travels as a transient message beside the fresh card.
+            sent = await bot.send_message(
+                chat_id=tid, text=FlowPrompts.press_state_drifted()
+            )
+            schedule_delete(bot, tid, [sent.message_id], delay=_DRIFT_NOTE_TTL_S)
+        logger.info(
+            "producer_press_completed",
+            tools=[a["tool"] for a in staged],
+            drifted=drifted,
+            **log_extra,
         )
 
     @router.callback_query(

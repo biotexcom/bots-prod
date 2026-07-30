@@ -51,7 +51,7 @@ async def _drain_potential_renders() -> None:
     not pull these modules. Split out of `_drain_all_renders` when that
     function outgrew the statement cap."""
     from apps.potential.features.potential_pipeline.handlers.track_b.producer_dialog import (  # noqa: E501
-        drain_pending_confirms,
+        drain_pending_press_deliveries,
     )
     from apps.potential.features.potential_pipeline.handlers.track_b.thread import (
         drain_thread_reposts,
@@ -139,7 +139,7 @@ async def _drain_potential_renders() -> None:
     # fix-2 §4.5: the debounced thread repost is a fire-and-forget poster too.
     await drain_thread_reposts()
     # fix-2 §4.11: the confirm turn runs BEHIND the redrawn card.
-    await drain_pending_confirms()
+    await drain_pending_press_deliveries()
 
 
 logger = logging.getLogger("mock_server.client")

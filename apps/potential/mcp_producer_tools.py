@@ -69,6 +69,7 @@ from libs.llm.mcp.registry import (
     AssistantTool,
     ToolContext,
     ToolResult,
+    ToolRun,
     all_tools,
     register_tool,
 )
@@ -2049,6 +2050,46 @@ async def _run_record_identity_answer(
         if answer == "refuted"
         else ProducerMsg.IDENTITY_RECORDED
     )
+
+
+# The ✅ press executes staged actions through THIS map — never a registry
+# lookup by string at press time, so what a press can run is fixed at import
+# (fix-3 §4.6). Keys are the staged tool names; the bodies are the same ones the
+# brain calls, re-run with `confirmed=True`.
+PRODUCER_TOOL_RUNNERS: Final[dict[str, ToolRun]] = {
+    "link_by_passport": _run_link_by_passport,
+    "send_to_lab": _run_send_to_lab,
+    "reschedule_send": _run_reschedule_send,
+    "close_send": _run_close_send,
+    "set_switch_program": _run_set_switch_program,
+    "ask_lab": _run_ask_lab,
+    "deliver_to_topic": _run_deliver_to_topic,
+    "ask_doctor": _run_ask_doctor,
+    "deliver_to_doctor": _run_deliver_to_doctor,
+}
+
+# Execution ORDER at the press, pinned in code (grill §5.10: the brain's staging
+# order is advisory — a send composed before its passport must still run after
+# it). Equal ranks keep the brain's order (a stable sort).
+PRESS_PRECEDENCE: Final[dict[str, int]] = {
+    "link_by_passport": 0,  # the passport the rest resolves
+    "set_switch_program": 1,  # the program a send is dispatched under
+    "send_to_lab": 2,  # state writes
+    "reschedule_send": 2,
+    "close_send": 2,
+    "ask_lab": 3,  # delivery class — always last
+    "deliver_to_topic": 3,
+    "ask_doctor": 3,
+    "deliver_to_doctor": 3,
+}
+
+# Whose ACTION is a group post on the 20/min GroupSender budget: these run in
+# ONE supervised background task after the card is redrawn, so the press never
+# waits on a queue (design §4.6 sync/async split). Everything else commits
+# synchronously — DB milliseconds, with its own Telegram half already behind.
+DELIVERY_TOOLS: Final[frozenset[str]] = frozenset(
+    {"ask_lab", "deliver_to_topic", "ask_doctor", "deliver_to_doctor"}
+)
 
 
 def register() -> None:
