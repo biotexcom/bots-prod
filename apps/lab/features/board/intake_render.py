@@ -151,13 +151,10 @@ def _defining_day(
     return send.appointment_date or fallback
 
 
-def _header_name(send: LabSend, snapshot: LabSnapshot) -> str:
+def _header_name(send: LabSend, snapshot: LabSnapshot, *, created_day: date) -> str:
     """Zone 1 (fix-3 §4.17): her program and her short name — nothing else.
     Nameless (the passport has not been read yet) she is known by her send
     day, which is what the operator has to go on."""
-    # timezone.md #1: the created_at fallback is a manager-facing day —
-    # convert the UTC timestamptz to the Tashkent business day first.
-    created_day = send.created_at.astimezone(TASHKENT).date()
     name = (
         short_name(snapshot.passport_name)
         if snapshot.passport_name
@@ -218,8 +215,10 @@ def card_caption(
     `card_dates_for`; an arm that does not apply to this status is ignored.
     """
     force_uz()
-    header = bold_card_header(_header_name(send, snapshot))
+    # timezone.md #1: the created_at fallback is a manager-facing day — convert
+    # the UTC timestamptz to the Tashkent business day first.
     created_day = send.created_at.astimezone(TASHKENT).date()
+    header = bold_card_header(_header_name(send, snapshot, created_day=created_day))
     status_parts = _state_zone(
         send, snapshot, day=_defining_day(send, snapshot, dates, fallback=created_day)
     )

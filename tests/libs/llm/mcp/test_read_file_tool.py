@@ -248,14 +248,18 @@ async def test_a_repeated_misread_ships_the_first_read_with_red_checks(
 ) -> None:
     # A systematic misread does not cure itself (C32) — cap at one retry and
     # hand the brain an HONEST failed validation instead of a silent guess.
+    # Post-work (test-analyzer gap 7): the two failed reads DIFFER, so this
+    # test can tell «kept the first» from «silently adopted the second».
+    second_misread = _MISREAD[:-1] + "0"
     svc = AsyncMock()
-    svc.read.side_effect = [_passport(_MISREAD), _passport(_MISREAD)]
+    svc.read.side_effect = [_passport(_MISREAD), _passport(second_misread)]
 
     payload = await _read(make_tool_context, svc)
 
     assert svc.read.await_count == 2
     assert payload["mrz_checks"]["shape_ok"] is False
     assert payload["mrz_checks"]["all_ok"] is False
+    assert payload["fields"]["mrz"] == _MISREAD  # the FIRST read is what ships
 
 
 async def test_a_passport_without_an_mrz_is_a_fact_not_a_failure(

@@ -22,11 +22,16 @@ differ — the recorded wrong-abstraction tripwire).
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Protocol
 
 import structlog
-from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramNetworkError,
+    TelegramServerError,
+)
 from aiogram.types import BufferedInputFile
 
 from libs.files.pdf_preview import first_page_jpeg, is_pdf
@@ -250,7 +255,8 @@ async def send_as_photo_or_document(
     elif drawable and fetch_bytes is not None:
         data = await fetch_bytes()
         if data is not None and is_pdf(mime):
-            data = first_page_jpeg(data)  # None → the document post below
+            # CPU-bound render — off the event loop (single-worker uvicorn).
+            data = await asyncio.to_thread(first_page_jpeg, data)  # None → doc post
         if data is None:
             logger.warning(
                 "file_send_photo_look_degraded", reason="no_bytes", chat_id=chat_id
@@ -265,7 +271,11 @@ async def send_as_photo_or_document(
                     thread_id=thread_id,
                     opts=opts,
                 )
-            except (TelegramBadRequest, TelegramNetworkError) as exc:
+            except (
+                TelegramBadRequest,
+                TelegramNetworkError,
+                TelegramServerError,
+            ) as exc:
                 logger.warning(
                     "file_send_photo_look_degraded", reason=str(exc), chat_id=chat_id
                 )
@@ -290,7 +300,7 @@ async def upload_bytes_as_photo(
             photo=BufferedInputFile(data, filename=filename),
             disable_notification=True,
         )
-    except (TelegramBadRequest, TelegramNetworkError) as exc:
+    except (TelegramBadRequest, TelegramNetworkError, TelegramServerError) as exc:
         logger.warning("file_send_photo_upload_failed", reason=str(exc))
         return None
     if not sent.photo:  # a send_photo reply always carries sizes
@@ -299,7 +309,7 @@ async def upload_bytes_as_photo(
     photo_id = str(sent.photo[-1].file_id)
     try:
         await bot.delete_message(chat_id, sent.message_id)
-    except (TelegramBadRequest, TelegramNetworkError) as exc:
+    except (TelegramBadRequest, TelegramNetworkError, TelegramServerError) as exc:
         # The id is already ours — an undeleted carrier is cosmetic, never a
         # reason to lose the normalized photo.
         logger.warning("file_send_photo_flash_undeleted", reason=str(exc))

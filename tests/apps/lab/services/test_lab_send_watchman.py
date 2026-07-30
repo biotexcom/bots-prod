@@ -149,3 +149,37 @@ async def test_sweep_item_failure_logs_the_error_content(
     ev = next(e for e in logs if e["event"] == "lab_send_surface_sweep_item_failed")
     assert ev["error"] == "boom"
     assert ev["log_level"] == "error"
+
+
+async def test_anchor_sweep_isolates_a_failing_row(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    """Post-work (test-analyzer gap 6): one row's anchor failure must page and
+    move on — the twin of the board-card sweep's per-row isolation. Without
+    the catch, a single poisoned row starves every later anchor each tick."""
+    sid1 = await _seed_pending_send(db_pool, minutes_ago=3)
+    sid2 = await _seed_pending_send(db_pool, minutes_ago=3)
+    repo = LabRepository(db_pool)
+    for sid in (sid1, sid2):
+        await repo.set_board_message_id(sid, 42)  # board half: already posted
+        await repo.set_topic_thread(sid, 700 + sid, restored=False, created_by=1)
+
+    anchored: list[int] = []
+
+    async def _ensure_anchor(send_id: int) -> None:
+        if send_id == sid1:
+            raise ValueError("anchor boom")
+        anchored.append(send_id)
+
+    async def _no_surface(send_id: int) -> None:
+        raise AssertionError("surface sweep must not run — boards are posted")
+
+    svc = LabSendWatchmanService(repo, _no_surface, ensure_anchor=_ensure_anchor)
+
+    with capture_logs() as logs:
+        await svc.run_sweep_once()
+
+    assert anchored == [sid2]  # the healthy row still got its anchor
+    ev = next(e for e in logs if e["event"] == "lab_topic_anchor_sweep_item_failed")
+    assert ev["error"] == "anchor boom"
+    assert ev["log_level"] == "error"

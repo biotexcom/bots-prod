@@ -13,7 +13,7 @@ Redis uses redis-py's built-in reconnection.
 
 from __future__ import annotations
 
-from typing import Final, TypedDict
+from typing import Final, Literal, TypedDict, cast
 
 from redis.asyncio import Redis
 
@@ -26,11 +26,15 @@ _TTL_SECONDS: Final[int] = 30 * 86400
 # так далее»). One value per screen is what lets the instant mirror repaint the
 # right thing — and, just as important, KEEP OUT of the brain dialog: repainting
 # a card over a live conversation would be worse than not repainting at all.
-SCREEN_LIST: Final[str] = "list"
-SCREEN_CARD: Final[str] = "card"
-SCREEN_SUBMENU_A: Final[str] = "submenu_a"
-SCREEN_SUBMENU_B: Final[str] = "submenu_b"
-SCREEN_DIALOG: Final[str] = "dialog"
+# The closed screen vocabulary (fix-3 Post-work, type-design finding): a writer
+# with a stray name is now a mypy error at the WRITE site, not a runtime skip.
+type Screen = Literal["list", "card", "submenu_a", "submenu_b", "dialog"]
+
+SCREEN_LIST: Final[Screen] = "list"
+SCREEN_CARD: Final[Screen] = "card"
+SCREEN_SUBMENU_A: Final[Screen] = "submenu_a"
+SCREEN_SUBMENU_B: Final[Screen] = "submenu_b"
+SCREEN_DIALOG: Final[Screen] = "dialog"
 
 
 class PotentialUIState(TypedDict):
@@ -39,7 +43,7 @@ class PotentialUIState(TypedDict):
     opened_contact_id: int | None
     search_query: str | None
     sub_filter: str | None
-    current_screen: str | None
+    current_screen: Screen | None
 
 
 def _key(tid: int) -> str:
@@ -92,7 +96,8 @@ class RedisPotentialSession:
             opened_contact_id=int(opened) if opened else None,
             search_query=raw.get("search_query") or None,
             sub_filter=raw.get("sub_filter") or None,
-            current_screen=raw.get("current_screen") or None,
+            # Boundary cast: Redis only ever receives the constants above.
+            current_screen=cast("Screen | None", raw.get("current_screen") or None),
         )
 
     async def get_ui_state(self, tid: int) -> PotentialUIState:
@@ -162,7 +167,7 @@ class RedisPotentialSession:
         """Forget one performer's thread — the message is gone from screen."""
         await self._redis.hdel(_thread_key(tid, contact_id), performer)  # type: ignore[misc]
 
-    async def set_current_screen(self, tid: int, screen: str | None) -> None:
+    async def set_current_screen(self, tid: int, screen: Screen | None) -> None:
         await self._redis.hset(_key(tid), "current_screen", screen or "")  # type: ignore[misc]
 
     async def unlink(self, tid: int) -> None:

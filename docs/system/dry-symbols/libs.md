@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 21bf64597 · symbols 692 · documented 415 · undocumented 277 -->
+<!-- generated: c4ba14a58 · symbols 693 · documented 416 · undocumented 277 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -365,7 +365,7 @@
 `resolve(token) -> LinkTarget | None` — The token's target, or None when it is unknown, expired or killed. · `libs/files/link_tokens.py:79`
 `resolve_confirm_files(resolver, facts, log_extra) -> list[FilePair]` — The confirm's subject files via the seam's resolver ([] = text-only · `libs/flows/group_confirm.py:224`
 `resolve_delivered_refs(repo, chat_id, message_ids, log_extra) -> dict[int, DeliveredRef]` — Degrading READ twin of `record_delivered_ref` (post-work reviewer · `libs/flows/delivered_refs.py:213`
-`resolve_kind(file_id, stored_kind, mime) -> FileKind` — Which send method this file_id may ride. · `libs/telegram/file_send.py:139`
+`resolve_kind(file_id, stored_kind, mime) -> FileKind` — Which send method this file_id may ride. · `libs/telegram/file_send.py:144`
 `resolve_pending_row(proposals, data, chat_id, thread_id) -> ProposalRow | None` — f7 §4.5 step 1: the FSM stash first, the topic's latest pending row as · `libs/flows/observer_proposals.py:837`
 
 ## retry
@@ -385,23 +385,23 @@
 ## send
 `send(telegram_id, question, remember, on_init, tool_context, media, capture) -> AsyncGenerator[StreamEvent]` · `libs/llm/engine/claude_process_manager.py:475`
 `send_and_track(bot, chat_id, text, message_thread_id, kwargs) -> int` — Send a message and track its ID. Returns message_id. · `libs/telegram/message_tracker.py:34`
-`send_as_photo_or_document(api, chat_id, file_id, thread_id, mime, fetch_bytes, opts) -> Message` — Post a file that WANTS to look like a photo (a card's passport image). · `libs/telegram/file_send.py:204`
+`send_as_photo_or_document(api, chat_id, file_id, thread_id, mime, fetch_bytes, opts) -> Message` — Post a file that WANTS to look like a photo (a card's passport image). · `libs/telegram/file_send.py:209`
 `send_document(chat_id, document, message_thread_id, caption, parse_mode) -> Message` · `libs/topics/topic_service.py:107`
-`send_document(chat_id, document, message_thread_id, caption, parse_mode, reply_markup, reply_parameters) -> Message` — Post any file as a document — the kind that accepts every id. · `libs/telegram/file_send.py:109`
+`send_document(chat_id, document, message_thread_id, caption, parse_mode, reply_markup, reply_parameters) -> Message` — Post any file as a document — the kind that accepts every id. · `libs/telegram/file_send.py:114`
 `send_document(chat_id, document, message_thread_id, caption, parse_mode, reply_markup, reply_parameters) -> Message` · `libs/telegram/group_sender.py:174`
-`send_file(api, chat_id, file_id, kind, thread_id, opts) -> Message` — Post one file by its KIND — the 3-way method dispatch every surface · `libs/telegram/file_send.py:159`
+`send_file(api, chat_id, file_id, kind, thread_id, opts) -> Message` — Post one file by its KIND — the 3-way method dispatch every surface · `libs/telegram/file_send.py:164`
 `send_llm_text(bot, chat_id, text, reply_markup, message_thread_id, sender, reply_parameters) -> list[Message]` — Send `text` (LLM Markdown) as one or more HTML messages. Returns every · `libs/telegram/llm_message.py:124`
 `send_media_group(chat_id, media, message_thread_id, reply_parameters) -> list[Message]` — Post an album (2–10 items) as one paced group send. Telegram album · `libs/telegram/group_sender.py:224`
 `send_message(chat_id, message_thread_id, text, parse_mode, reply_markup) -> Message` · `libs/topics/topic_service.py:76`
 `send_message(chat_id, message_thread_id, text, parse_mode, reply_markup, reply_parameters) -> Message` · `libs/telegram/group_sender.py:126`
 `send_named_dm(bot, chat_id, text, files) -> list[int]` — Deliver `text` + `files` as a named DM per locked rule 8. Returns the · `libs/telegram/dm_files.py:34`
 `send_photo(chat_id, photo, message_thread_id, caption, parse_mode, reply_markup) -> Message` · `libs/topics/topic_service.py:86`
-`send_photo(chat_id, photo, message_thread_id, caption, parse_mode, reply_markup, reply_parameters) -> Message` — Post a photo (a photo file_id, or fresh bytes). · `libs/telegram/file_send.py:81`
+`send_photo(chat_id, photo, message_thread_id, caption, parse_mode, reply_markup, reply_parameters) -> Message` — Post a photo (a photo file_id, or fresh bytes). · `libs/telegram/file_send.py:86`
 `send_photo(chat_id, photo, message_thread_id, caption, parse_mode, reply_markup, reply_parameters) -> Message` · `libs/telegram/group_sender.py:149`
 `send_text() -> str` · `libs/templates/content_filter.py:24`
 `send_text_formal() -> str` — Polite вы-form variant for PUBLIC text steps (ad intake). · `libs/templates/content_filter.py:31`
 `send_video(chat_id, video, message_thread_id, caption, parse_mode) -> Message` · `libs/topics/topic_service.py:97`
-`send_video(chat_id, video, message_thread_id, caption, parse_mode, reply_markup, reply_parameters) -> Message` — Post a video (a video file_id, or fresh bytes). · `libs/telegram/file_send.py:95`
+`send_video(chat_id, video, message_thread_id, caption, parse_mode, reply_markup, reply_parameters) -> Message` — Post a video (a video file_id, or fresh bytes). · `libs/telegram/file_send.py:100`
 `send_video(chat_id, video, message_thread_id, caption, parse_mode, reply_markup, reply_parameters) -> Message` · `libs/telegram/group_sender.py:199`
 
 ## set
@@ -583,7 +583,7 @@
 `unmapped_cyrillic(text) -> str` — The Cyrillic characters this guard would DROP rather than transliterate. · `libs/core/uzbek_latin.py:99`
 `unreadable(cause, raw) -> DocumentFacts` — The ONE unreadable constructor (owner proposal #4 — was 10 · `libs/llm/engine/document_reader.py:74`
 `unuploaded(older_than_minutes, limit) -> list[FileRecord]` — Rows whose GCS upload failed (gs_uri IS NULL) and are old enough · `libs/files/repo.py:112`
-`upload_bytes_as_photo(bot, chat_id, data, filename) -> str | None` — Turn raw image bytes into a PHOTO file_id, leaving no trace. · `libs/telegram/file_send.py:277`
+`upload_bytes_as_photo(bot, chat_id, data, filename) -> str | None` — Turn raw image bytes into a PHOTO file_id, leaving no trace. · `libs/telegram/file_send.py:287`
 `usage_to_cost(usage, model) -> CostBreakdown` — cost = (prompt-cached)*in + cached*cache + (candidates+thoughts)*out, · `libs/llm/gemini/cost.py:27`
 `validate_window(start, end) -> None` — Guard a free-text (Claude-parsed) window. Raises ValueError on a · `libs/reporting/report_window.py:52`
 `with_dots(text, tick) -> str` — Walking-dots suffix: `.` → `..` → `...` cycling with the tick counter. · `libs/templates/waiting_phrases.py:52`
@@ -638,7 +638,7 @@
 `FileRecord` · `libs/files/model.py:15`
 `FileRef` · `libs/topics/topic_service.py:118`
 `FileRef` — A vision handle for one captured file (NOT the DB row — that is · `libs/vision/reader.py:22`
-`FileSendApi` — The bot-shaped transport subset this module drives — satisfied by · `libs/telegram/file_send.py:74`
+`FileSendApi` — The bot-shaped transport subset this module drives — satisfied by · `libs/telegram/file_send.py:79`
 `FileSource` — Which surface an inbound file arrived through. Stored as text in · `libs/models/enums.py:68`
 `FlowPrompts` — Bilingual prompt strings for text-input + date-picker flows. · `libs/templates/flows.py:21`
 `FlowStepAction` · `libs/flows/text_input_llm.py:50`
@@ -660,6 +660,7 @@
 `ManagerRoleReader` — BatchService — get active managers for position calc. · `libs/repositories/protocols.py:24`
 `ManagerSeat` — A round-robin candidate: who, what name, last ad-lead assignment. · `libs/ad_intake/models.py:10`
 `MediaAttachment` — One in-memory file handed DIRECTLY to the model as a streaming-input · `libs/llm/engine/claude_process_manager.py:81`
+`MrzChecksPayload` — The `mrz_checks` block of the tool payload (fix-3 Post-work: a typo in · `libs/llm/mcp/tools/read_file.py:54`
 `MrzVerdict` · `libs/core/mrz.py:17`
 `ObserverProposalKind` — What the observer proposed — the fate table's analytics key. · `libs/flows/observer_proposals.py:49`
 `ObserverSeam` — The GROUP-observer bundle (f8b design §4.7): the engine consumes · `libs/flows/brain_dialog.py:131`
@@ -693,7 +694,7 @@
 `SaveContext` — Data passed to preconfirm SAVE handler (archive/return flows). · `libs/flows/text_input_llm.py:60`
 `ScheduledJob` · `libs/scheduler/scheduler.py:24`
 `SelfReportCheck` — The brain's own `[[SELF: …]]` facts vs what its reply actually did. · `libs/llm/hooks/claim_guard.py:83`
-`SendOpts` — How the message carrying the file is decorated — one value the photo and · `libs/telegram/file_send.py:124`
+`SendOpts` — How the message carrying the file is decorated — one value the photo and · `libs/telegram/file_send.py:129`
 `SessionRoute` — How a `run_once` turn is placed — beyond the bare `chat_id` (ф5а). · `libs/llm/engine/claude_runner.py:124`
 `SheetSpec` · `libs/reporting/workbook.py:88`
 `SpeakerRole` — Who wrote a relayed/prefixed line, as brains and the speech composer read · `libs/models/enums.py:21`

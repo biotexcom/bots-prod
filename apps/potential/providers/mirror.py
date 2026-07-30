@@ -38,6 +38,17 @@ async def _optional_lab(req: AsyncContainer) -> LabDispatcher | None:
         return None
 
 
+async def _optional_list(req: AsyncContainer) -> ListPageFetcher | None:
+    """The list fetcher, or None in a container without the list provider —
+    the LIST screen then skips quietly, exactly as `MirrorDeps` documents.
+    (fix-3 Post-work: a bare resolve here killed BOTH mirror halves in any
+    partial container, not just the list screen.)"""
+    try:
+        return await req.get(ListPageFetcher)
+    except NoFactoryError:
+        return None
+
+
 class MirrorProvider(Provider):
     scope = Scope.APP
 
@@ -54,7 +65,7 @@ class MirrorProvider(Provider):
                     # shape, whoever asks for it.
                     card_fetcher=await req.get(CardFetcher),
                     settings=await req.get(Settings),
-                    list_fetcher=await req.get(ListPageFetcher),
+                    list_fetcher=await _optional_list(req),
                     # Resolved leniently: a unit graph that assembles the sinks
                     # without the lab providers still gets a working manager
                     # half, and the lab half simply stays off there.

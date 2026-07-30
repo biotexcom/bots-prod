@@ -272,6 +272,7 @@ def create_thread_router() -> Router:
         state: FSMContext,
         card_fetcher: FromDishka[CardFetcher],
         process_manager: FromDishka[NormalizerProcessManager],
+        trainee_session: FromDishka[RedisPotentialSession],
     ) -> None:
         """[Ответить] — bind the manager's next text to this conversation.
 
@@ -300,6 +301,7 @@ def create_thread_router() -> Router:
             card=card,
             bot=cb.bot,
             manager=process_manager,
+            session=trainee_session,
             reply_to_message_id=anchor,
         )
         logger.info(

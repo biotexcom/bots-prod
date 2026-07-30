@@ -1298,13 +1298,16 @@ async def test_deliver_prefixes_manager_name(
     assert text == compose_relayed_speech(SpeakerRole.MANAGER, "Дана", "Savol?")
 
 
-async def test_deliver_general_needs_lab_id(
+async def test_deliver_before_dispatch_names_the_send_first_path(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
+    # Post-work rename+reword: the old refusal told the brain to «specify a
+    # lab» — an argument fix-3 removed from both schemas. The refusal now
+    # names the real path (her topic is born with the dispatch).
     mocks.fetcher.fetch_card.return_value = _card(kind=TrackBStageKind.EMPTY)
     out = await tools["deliver_to_topic"].run({"text_uz": "Savol?"}, _ctx(container))
     assert "refused" in out["content"][0]["text"]
-    assert "specify a lab" in out["content"][0]["text"]
+    assert "send her to the lab first" in out["content"][0]["text"]
     mocks.dispatcher.deliver.assert_not_awaited()
 
 
@@ -1785,17 +1788,56 @@ async def test_document_passport_is_reuploaded_as_photo(
 async def test_non_image_document_keeps_its_id_with_warning(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    mocks.files.by_telegram_file_id.return_value = MagicMock(
-        id=33, mime="application/pdf"
-    )
+    # Post-work repair: this used to pass mime="application/pdf", which since
+    # fix-3 exercises the PDF-render branch (and only "passed" because the
+    # unconfigured download mock yielded empty bytes) — a genuinely non-image,
+    # non-PDF mime is refused OUTRIGHT, before any download.
+    mocks.files.by_telegram_file_id.return_value = MagicMock(id=33, mime="audio/mpeg")
     ctx = _doc_ctx(container)
 
     with structlog.testing.capture_logs() as logs:
         await tools["link_by_passport"].run(_link_args(), ctx)
 
     assert mocks.apply.apply.await_args.kwargs["telegram_file_id"] == "document_9"
-    assert any(e["event"] == "passport_photo_normalize_failed" for e in logs)
+    assert any(
+        e["event"] == "passport_photo_normalize_failed"
+        and e.get("reason") == "non_image_mime"
+        for e in logs
+    )
     cast(AsyncMock, ctx.bot.send_photo).assert_not_awaited()
+    cast(AsyncMock, ctx.bot.download).assert_not_awaited()
+
+
+async def test_a_pdf_passport_is_rendered_into_the_stored_photo(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """fix-3 §4.4 (owner: «на карточке паспорт должен быть фото»): a PDF scan's
+    FIRST PAGE becomes the stored photo id — real PDF bytes through the real
+    renderer, not a mocked degrade."""
+    from tests.libs.files.test_pdf_preview import _PDF
+
+    mocks.files.by_telegram_file_id.return_value = MagicMock(
+        id=33, mime="application/pdf"
+    )
+    ctx = _doc_ctx(container)
+    cast(AsyncMock, ctx.bot.get_file).return_value = MagicMock(file_path="p")
+
+    async def _download(file: Any, destination: Any) -> None:
+        del file
+        destination.write(_PDF)
+
+    cast(AsyncMock, ctx.bot.download).side_effect = _download
+    sent = MagicMock(message_id=5)
+    sent.photo = [MagicMock(file_id="photo_fresh")]
+    cast(AsyncMock, ctx.bot.send_photo).return_value = sent
+
+    await tools["link_by_passport"].run(_link_args(), ctx)
+
+    assert mocks.apply.apply.await_args.kwargs["telegram_file_id"] == "photo_fresh"
+    send_call = cast(AsyncMock, ctx.bot.send_photo).await_args
+    assert send_call is not None
+    uploaded = send_call.kwargs["photo"]
+    assert uploaded.data[:3] == b"\xff\xd8\xff"  # a rendered JPEG, not the PDF
 
 
 async def test_reupload_refusal_degrades_to_the_original_id(

@@ -23,7 +23,7 @@ class LabSend(BaseModel):
     topic_thread_id: int | None
     snapshot: dict[str, Any]
     # 1c §4.10 (mig lab/003): the producer's dispatch links the send to its
-    # contact and carries the appointment date + the manager's lab note.
+    # contact and carries the appointment date (the lab note died in fix-3 T6).
     contact_id: int | None = None
     appointment_date: date | None = None
     created_at: datetime

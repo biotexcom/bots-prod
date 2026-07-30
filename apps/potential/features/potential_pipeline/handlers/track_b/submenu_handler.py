@@ -190,6 +190,7 @@ def create_analyses_menu_router() -> Router:  # noqa: C901, PLR0915
             card=card,
             bot=cb.bot,
             manager=process_manager,
+            session=session,
         )
 
     # ── 🥼 1-й врач ─────────────────────────────────────────────────────
@@ -234,6 +235,7 @@ def create_analyses_menu_router() -> Router:  # noqa: C901, PLR0915
             card=card,
             bot=cb.bot,
             manager=process_manager,
+            session=session,
         )
 
     # ── 🤒 Лечение ──────────────────────────────────────────────────────
@@ -376,6 +378,7 @@ def create_analyses_menu_router() -> Router:  # noqa: C901, PLR0915
             card=card,
             bot=cb.bot,
             manager=process_manager,
+            session=session,
         )
 
     return router

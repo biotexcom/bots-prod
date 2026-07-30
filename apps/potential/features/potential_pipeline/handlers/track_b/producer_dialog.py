@@ -12,7 +12,6 @@ import asyncio
 import contextlib
 import tempfile
 from collections.abc import Awaitable, Callable, Coroutine
-from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -158,7 +157,7 @@ async def enter_producer_dialog(
     card: PotentialCardData,
     bot: Bot,
     manager: NormalizerProcessManager,
-    session: RedisPotentialSession | None = None,
+    session: RedisPotentialSession,
     reply_to_message_id: int | None = None,
 ) -> None:
     """Entry (design §4.1): catch-all cleanup → FSM scratch → edit the card
@@ -166,8 +165,9 @@ async def enter_producer_dialog(
 
     `session` names the DIALOG screen (fix-3 §4.8): the instant mirror must
     never repaint a card over a live conversation, and it decides that by the
-    screen's NAME rather than by luck. Optional so light unit tests that only
-    exercise the entry render stay light — production always passes it."""
+    screen's NAME rather than by luck. REQUIRED on purpose — an optional
+    default let every production call site skip it, and the guard never armed
+    (fix-3 Post-work, code-reviewer finding 1)."""
     assert cb.from_user is not None
     assert cb.message is not None
     from apps.potential.features.potential_pipeline.render.header import (
@@ -194,8 +194,7 @@ async def enter_producer_dialog(
             "reply_to_message_id": reply_to_message_id,
         }
     )
-    if session is not None:
-        await session.set_current_screen(tid, SCREEN_DIALOG)
+    await session.set_current_screen(tid, SCREEN_DIALOG)
     header = build_subcard_header(card, program_type=card.contact.program_type)
     body = FlowPrompts.brain_entry_prompt()
     # fix-2 §4.9 (ledger 8): the «💬 есть ответ — спроси меня» hint is GONE.
@@ -316,13 +315,6 @@ def _is_refusal(result: ToolResult) -> bool:
     content = result.get("content") or []
     text = str(content[0].get("text", "")) if content else ""
     return text.startswith(("refused:", "error:"))
-
-
-def _press_mirror_guard(tid: int) -> AbstractContextManager[None]:
-    """Suppress the instant mirror for the presser's OWN events — this handler
-    already redraws her card, and a second edit would repaint it underneath her
-    finger. The LAB fan-out still fires: her reschedule must repaint the board."""
-    return mirror_skip(tid)
 
 
 _press_delivery_tasks: set[asyncio.Task[None]] = set()
@@ -732,11 +724,30 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
         sync_actions = [a for a in staged if a["tool"] not in DELIVERY_TOOLS]
         delivery_actions = [a for a in staged if a["tool"] in DELIVERY_TOOLS]
         drifted = False
-        with _press_mirror_guard(tid):
+        # Suppress the instant mirror for the presser's OWN events — this
+        # handler already redraws her card, and a second edit would repaint it
+        # underneath her finger. The LAB fan-out still fires: her reschedule
+        # must repaint the board.
+        with mirror_skip(tid):
             for action in sync_actions:
-                result = await PRODUCER_TOOL_RUNNERS[action["tool"]](
-                    action["args"], tool_context
-                )
+                try:
+                    result = await PRODUCER_TOOL_RUNNERS[action["tool"]](
+                        action["args"], tool_context
+                    )
+                except Exception:
+                    # A raising tool gets the SAME graceful stop as a refusing
+                    # one (fix-3 Post-work): the page below replaces the
+                    # middleware propagation this catch removes, and the tail
+                    # (redraw · state.clear · leave surface) MUST still run —
+                    # without it she is stranded in a dialog whose keyboard the
+                    # press already stripped.
+                    logger.exception(
+                        "producer_press_tool_crashed",
+                        tool=action["tool"],
+                        **log_extra,
+                    )
+                    drifted = True
+                    break
                 if _is_refusal(result):
                     # Multi-tool presses are non-transactional BY DESIGN (grill
                     # §5.1): whatever committed above STANDS, the rest is

@@ -135,7 +135,8 @@ class RelayExecutor:
         self, *, row: ProposalRow, presser_id: int, topic: TopicCase
     ) -> bool:
         """Deliver the relay; True = delivered (fate written), False = kept
-        pending with its buttons (G7 retry)."""
+        pending — with NO group retry affordance (the press already stripped
+        the keyboard; recovery is a manual owner op, cf. the module head)."""
         payload = parse_payload(row.kind, row.payload)
         if not isinstance(payload, RelayOutPayload):
             # A non-relay payload reaching the relay executor is a routing bug —

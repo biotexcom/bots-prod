@@ -23,7 +23,8 @@ type LabCancelReason = Literal["rescheduled", "closed_by_manager"]
 class RelayOrigin:
     """f8c R4: where a doctor question delivered into the lab came FROM, so the
     lab's answer can route back to that doctor. Written onto the delivered
-    `manager_msg` ref; resolved by the lab General commit path (Task 12).
+    `manager_msg` ref; read when the lab's girl-topic answer resolves its
+    addressee (the old General commit path died with fix-3 §4.19).
     `contact_id`+`duty` present → girl-bound doctor delivery; else
     `doctor_group_id` present → a girl-less post into that group's General
     thread (the R4 legal target). Stdlib-only (port drift-lock)."""

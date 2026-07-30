@@ -40,6 +40,7 @@ from apps.potential.repositories.lab_partners_reader import LabPartnersReader, L
 from apps.potential.repositories.passport_repo import PassportRepository
 from apps.potential.repositories.protocols import EventReader, ProgramTypeWriter
 from apps.potential.repositories.redis_potential_session import (
+    SCREEN_DIALOG,
     RedisPotentialSession,
 )
 from apps.potential.services.producer_state import ProducerStateSource
@@ -249,7 +250,9 @@ def _handler(router_event: Any, name: str) -> Any:
     raise AssertionError(f"handler {name} not found")
 
 
-async def _seed_entry(state: FSMContext, bot: AsyncMock) -> None:
+async def _seed_entry(
+    state: FSMContext, bot: AsyncMock, session: AsyncMock | None = None
+) -> None:
     cb = _cb()
     cb.bot = bot
     await enter_producer_dialog(
@@ -259,7 +262,20 @@ async def _seed_entry(state: FSMContext, bot: AsyncMock) -> None:
         card=_card(),
         bot=bot,
         manager=AsyncMock(spec=NormalizerProcessManager),
+        # REQUIRED since Post-work: the optional default let production skip
+        # the DIALOG screen-name write and the mirror painted over dialogs.
+        session=session or AsyncMock(),
     )
+
+
+async def test_entry_names_the_dialog_screen_for_the_mirror(
+    state: FSMContext,
+) -> None:
+    """fix-3 Post-work (code-reviewer critical): entry MUST write SCREEN_DIALOG,
+    or the instant mirror repaints a card over the live brain conversation."""
+    session = AsyncMock()
+    await _seed_entry(state, AsyncMock(), session=session)
+    session.set_current_screen.assert_awaited_once_with(77, SCREEN_DIALOG)
 
 
 async def test_entry_renders_header_prompt_and_single_back(
@@ -506,6 +522,59 @@ async def test_press_executes_staged_sync_actions_with_no_model_turn(
     assert any(e["event"] == "producer_press_completed" for e in logs)
 
 
+async def test_press_survives_a_crashing_tool_and_still_cleans_up(
+    state: FSMContext, app_container: AsyncContainer
+) -> None:
+    """Post-work (silent-failure finding 1): a RAISING tool gets the same
+    graceful stop as a refusing one — later actions dropped, the crash paged,
+    and the tail (redraw · clear · leave) still runs so she is never stranded
+    in a dialog whose keyboard the press already stripped."""
+    await _seed_entry(state, AsyncMock())
+    await state.update_data(staged_actions=[_STAGED_LINK, _STAGED_SEND])
+    calls: list[str] = []
+    runners = _runners(calls)
+
+    async def _boom(args: dict[str, Any], ctx: Any) -> dict[str, Any]:
+        calls.append("link_by_passport")
+        raise RuntimeError("db down")
+
+    runners["link_by_passport"] = _boom
+
+    _, collapse, logs = await _press(state, app_container, runners=runners)
+
+    assert calls == ["link_by_passport"]  # the later action was dropped
+    collapse.assert_awaited_once()  # the card still redrew
+    assert await state.get_state() is None  # FSM never stranded
+    assert any(
+        e["event"] == "producer_press_tool_crashed" and e["tool"] == "link_by_passport"
+        for e in logs
+    )
+
+
+async def test_an_unknown_staged_tool_is_dropped_and_the_rest_still_runs(
+    state: FSMContext, app_container: AsyncContainer
+) -> None:
+    """Post-work (test-analyzer gap 2): a stale/hallucinated tool name in the
+    staged blob — a retired tool surviving a deploy, a brain typo — must be
+    dropped LOUDLY by `_staged_actions`, never reach the runner lookup as a
+    KeyError, and must not take the legitimate actions down with it."""
+    await _seed_entry(state, AsyncMock())
+    await state.update_data(
+        staged_actions=[{"tool": "retired_tool", "args": {}}, _STAGED_LINK]
+    )
+    calls: list[str] = []
+
+    _, collapse, logs = await _press(state, app_container, runners=_runners(calls))
+
+    assert calls == ["link_by_passport"]  # the real action still ran
+    assert any(
+        e["event"] == "producer_press_unknown_tool" and e["tool"] == "retired_tool"
+        for e in logs
+    )
+    collapse.assert_awaited_once()
+    assert await state.get_state() is None
+
+
 async def test_press_with_nothing_staged_pages_the_owner_and_says_nothing(
     state: FSMContext, app_container: AsyncContainer
 ) -> None:
@@ -727,6 +796,36 @@ async def test_cancel_deletes_all_but_entry_and_rerenders_submenu(
     assert rerender.call_args.kwargs["msg_id"] == 500
     assert await state.get_state() is None
     assert any(e["event"] == "brain_dialog_cancelled" for e in logs)
+
+
+async def test_cancel_with_the_card_gone_skips_the_rerender_and_says_so(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """Post-work (test-analyzer gap 3): the girl vanished (trash/transfer)
+    while the dialog was open — cancel must NOT try to render a submenu for a
+    card that no longer exists, and the log must carry card_gone=True."""
+    await _seed_entry(state, AsyncMock())
+    await state.update_data(dialog_msg_ids=[500, 600])
+    router = create_producer_dialog_router()
+    handler = _handler(router.callback_query, "on_cancel")
+    cb = _cb(msg_id=600)
+    with (
+        patch(f"{_MODULE}.delete_messages_chunked", AsyncMock()),
+        patch(f"{_MODULE}.fire_and_forget_sub_track_b_menu_render") as rerender,
+        patch(
+            "apps.potential.services.safe_fetch.safe_fetch_card",
+            AsyncMock(return_value=None),
+        ),
+        structlog.testing.capture_logs() as logs,
+    ):
+        async with app_container() as req:
+            await handler(cb, state=state, dishka_container=req)
+    rerender.assert_not_called()
+    assert await state.get_state() is None
+    assert any(
+        e["event"] == "brain_dialog_cancelled" and e.get("card_gone") is True
+        for e in logs
+    )
 
 
 async def test_submenu_empty_stage_enters_dialog() -> None:

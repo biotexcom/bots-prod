@@ -148,6 +148,25 @@ async def test_the_list_repaints_the_page_she_is_reading() -> None:
     assert render.call_args.kwargs["msg_id"] == 500
 
 
+async def test_a_container_without_the_list_provider_skips_the_list_quietly() -> None:
+    """Post-work (test-analyzer gap 5): list_fetcher=None is the DOCUMENTED
+    degrade — the LIST screen skips with a debug reason, never an ERROR page."""
+    svc = _service(
+        current_screen=SCREEN_LIST, opened_contact_id=None, list_fetcher=None
+    )
+    with (
+        patch(f"{_LIST}.fire_and_forget_list_render") as render,
+        structlog.testing.capture_logs() as logs,
+    ):
+        await svc.on_event(_CONTACT, "lab_came", {})
+    render.assert_not_called()
+    assert any(
+        e["event"] == "mirror_push_skipped" and e.get("reason") == "no_list"
+        for e in logs
+    )
+    assert not any(e["event"] == "mirror_push_failed" for e in logs)
+
+
 async def test_an_unassigned_girl_gets_nothing() -> None:
     svc = _service(manager_id=None)
     with patch(f"{_MODULE}.fire_and_forget_card_render") as render:
@@ -246,6 +265,33 @@ async def test_the_lab_sink_fires_the_mirror_on_its_raw_insert() -> None:
     )
 
     mirror.fire.assert_called_once_with(_CONTACT, "lab_came", payload)
+
+
+async def test_the_doctor_sink_fires_the_mirror_on_a_program_switch() -> None:
+    """Post-work (reviewer finding 2): the doctor-decided switch is the SAME
+    event type the manager-side switch mirrors — both write paths must repaint
+    her card and rebuild the announced panel, not just one of them."""
+    from apps.potential.adapters.doctor_sink import EventCandidateDoctorSink
+
+    mirror = MagicMock()
+    pool = AsyncMock()
+    pool.fetchval.return_value = 41  # the inserted event id
+    sink = EventCandidateDoctorSink(pool, AsyncMock(), mirror=mirror)
+
+    await sink.program_switched_by_doctor(
+        contact_id=_CONTACT,
+        program="donor",
+        prev_program="surrogate",
+        motivation="age",
+        created_by=1,
+        dialog_id=None,
+    )
+
+    mirror.fire.assert_called_once_with(
+        _CONTACT,
+        "program_switched",
+        {"program": "donor", "prev_program": "surrogate"},
+    )
 
 
 # ---- item o: the LAB half — board card + topic title follow her identity -----

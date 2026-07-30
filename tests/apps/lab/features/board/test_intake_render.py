@@ -164,6 +164,10 @@ def test_card_caption_collapsed_has_no_blank_line_after_status(
         ("arrived", "2026-07-25", None, "2026-07-27", "27 iyul"),  # the came day
         ("no_show", "2026-07-20", "2026-07-23", None, "20 iyul"),  # the MISSED day
         ("cancelled", "2026-07-20", "2026-07-23", None, "23 iyul"),  # the cancel day
+        # Post-work (test-analyzer gap 4): the cancel row's `cancelled` event
+        # lookup came back empty — the header falls through to the planned day
+        # instead of blanking (the docstring's «next-best known day» promise).
+        ("cancelled", "2026-07-20", None, None, "20 iyul"),
     ],
 )
 def test_card_header_date_by_status(

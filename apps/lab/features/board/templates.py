@@ -147,12 +147,6 @@ class BoardTemplates:
         # Degrade-path summary line (design §4.11C) — count only, no total.
         return _t(ru=f"✅ Собрано {n}", uz=f"✅ Yig'ildi {n}")
 
-    # ---- formatter -------------------------------------------------------
-    @staticmethod
-    def card_line(*parts: str) -> str:
-        """Join non-empty caption parts with the ` · ` separator."""
-        return " · ".join(p for p in parts if p)
-
 
 # Per-verdict status lines. Kept as a dispatch dict so `status_line` is total over
 # FileVerdict (a new verdict without a line fails the verdict-coverage test).

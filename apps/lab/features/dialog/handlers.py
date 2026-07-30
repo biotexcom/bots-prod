@@ -272,8 +272,8 @@ async def _confirm_gate(
     data: dict[str, Any],
 ) -> tuple[LabConfig, int | None, int, ProposalPressSide, ProposalRow | None] | None:
     """The ✅ press gate (f8a §4.1 + §4.4): a live config; operator-only buttons;
-    the General thread (F-2A-1: thread_id=None) commits a resolvable RELAY_OUT
-    row (f8c row 29); anything else there is a logged drop, not a crash;
+    a General-thread press (thread_id=None) is a logged drop — fix-3 §4.19 made
+    General board-only, so nothing is pressable there any more;
     an outdated press (a DIFFERENT proposal is pending than the pressed message)
     strips + toasts «⬇️ Устарело …». Resolves the pending row by the PRESSED
     message first (Amendment 1). Returns (cfg, thread_id, presser_id, proposals,

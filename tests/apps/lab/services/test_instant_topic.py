@@ -11,8 +11,10 @@ anchor is a supervised background task, re-attempted by the watchman sweep.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -174,3 +176,41 @@ async def test_a_topic_stuck_without_its_anchor_pages_once(
         e["event"] == "lab_topic_anchor_stuck" and e["log_level"] == "error"
         for e in second
     )
+
+
+async def test_two_concurrent_anchor_attempts_pin_one_card(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    """Post-work (reviewer finding 3): the press-fired attempt and a watchman
+    tick can overlap — the per-send lock makes read-then-post atomic, so the
+    slow first poster never lets the second one also see «no anchor yet»."""
+    send = make_lab_send(send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=33)
+    repo = _repo_for(send)
+    header: dict[str, int | None] = {"mid": None}
+
+    async def _read(send_id: int) -> Any:
+        del send_id
+        return build_initial_snapshot(LabProgram.SURROGATE, "X").model_copy(
+            update={"header_message_id": header["mid"]}
+        )
+
+    async def _set_header(send_id: int, message_id: int) -> None:
+        del send_id
+        header["mid"] = message_id
+
+    repo.read_snapshot.side_effect = _read
+    repo.set_header_message_id.side_effect = _set_header
+    bot = AsyncMock(spec=Bot)
+
+    async def _slow_send(*args: Any, **kwargs: Any) -> Any:
+        await asyncio.sleep(0.02)  # long enough for the rival to run its read
+        return MagicMock(message_id=71)
+
+    bot.send_photo.side_effect = _slow_send
+    topics = AsyncMock(spec=TopicService)
+    board = _board(registry, repo, bot, topics)
+
+    await asyncio.gather(board.ensure_topic_anchor(5), board.ensure_topic_anchor(5))
+
+    assert bot.send_photo.await_count == 1  # ONE pinned card, ever
+    repo.set_header_message_id.assert_awaited_once()

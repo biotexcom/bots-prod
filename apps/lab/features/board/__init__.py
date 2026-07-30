@@ -1,9 +1,9 @@
 """Lab board feature — `setup(container)` builds the group-scoped router.
 
 The router is filtered to the bound lab group(s) and guarded by `TopicGroupGuard`
-(operator-only; on the General/board thread bot cards + operator TEXT pass —
-text flows to the general-Q&A dialog (C9) — while stray files are deleted). An
-unbound bot (empty registry) builds
+(operator-only; the General/board thread is BOARD-ONLY since fix-3 §4.19 —
+every human message there, text or file, operator included, is deleted with a
+transient «write in the girl's topic» hint). An unbound bot (empty registry) builds
 a router that matches no chats. `is_allowed` checks the `lab_partner_operators`
 whitelist first (1c §4.9 — operators have no managers row), then falls back to
 an active-OWNER manager check.
@@ -47,8 +47,8 @@ async def setup(container: AsyncContainer) -> Router:
 
     is_allowed = _make_is_allowed(container, registry)
     for cfg in registry.values():
-        # item 13: the board lives in General (thread 1); the guard rejects stray
-        # files there (cards only) while general Q&A text falls through to dialog.
+        # item 13 + fix-3 §4.19: the board lives in General (thread 1); the
+        # guard deletes EVERY human message there — General is cards-only.
         guard = TopicGroupGuard(
             is_allowed,
             group_id=cfg.group_id,

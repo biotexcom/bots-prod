@@ -11,6 +11,7 @@ just touched (no re-post). All renders run hard-UZ.
 
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
@@ -56,6 +57,11 @@ from libs.topics.topic_service import (
 )
 
 logger = structlog.get_logger(__name__)
+
+# fix-3 Post-work (reviewer finding 3): per-send anchor locks. MODULE-level on
+# purpose — request-scoped service instances must still share one lock per
+# send. Entries drop the moment nobody holds them (bounded by in-flight sends).
+_ANCHOR_LOCKS: dict[int, asyncio.Lock] = {}
 
 
 class BoardService:
@@ -285,8 +291,20 @@ class BoardService:
         Idempotent by persisted state — a send whose snapshot already carries a
         `header_message_id` is done, so the background attempt, the watchman
         sweep and a second press can all run this without ever pinning a second
-        card. Called only after the thread is bound.
+        card. Called only after the thread is bound. The per-send lock makes
+        the read-then-post ATOMIC (fix-3 Post-work, reviewer finding 3): the
+        press-fired task and a sweep tick run in one process, and without it
+        both could see «no anchor yet» before either persisted one.
         """
+        lock = _ANCHOR_LOCKS.setdefault(send_id, asyncio.Lock())
+        try:
+            async with lock:
+                await self._ensure_topic_anchor_locked(send_id)
+        finally:
+            if not lock.locked():
+                _ANCHOR_LOCKS.pop(send_id, None)
+
+    async def _ensure_topic_anchor_locked(self, send_id: int) -> None:
         send = await self._repo.get(send_id)
         if send is None or send.topic_thread_id is None:
             logger.debug("lab_topic_anchor_skipped", send_id=send_id)

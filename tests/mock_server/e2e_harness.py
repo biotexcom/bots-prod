@@ -39,13 +39,13 @@ from apps.doctor.features import auto_discover as auto_discover_doctor
 from apps.doctor.providers import get_all_providers as get_doctor_providers
 from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.potential.adapters.lab_sink import EventCandidateLabSink
-from apps.potential.services.mirror import MirrorService
 from apps.potential.features import auto_discover as auto_discover_potential
 from apps.potential.providers import get_all_providers as get_potential_providers
 from apps.potential.providers.normalizer import (
     NormalizerProcessManager,
     TreatmentNormalizerProcessManager,
 )
+from apps.potential.services.mirror import MirrorService
 from apps.qa.features import auto_discover as auto_discover_qa
 from apps.qa.providers import get_all_providers as get_qa_providers
 from apps.qa.repositories.redis_qa_session import RedisQASession

@@ -10,9 +10,6 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
-from apps.potential.features.potential_pipeline.render.formatting import (
-    format_candidate_state_lines,
-)
 from apps.potential.models.analyses_state import AnalysesState
 from apps.potential.models.doctor_2nd_state import Doctor2ndState
 from apps.potential.models.enums import (
@@ -31,6 +28,9 @@ from apps.potential.models.track_state import (
 )
 from apps.potential.models.treatment_state import TreatmentState
 from libs.core.i18n import _lang_var
+from tests.apps.potential.features.potential_pipeline.render.state_line_helper import (
+    format_candidate_state_lines,
+)
 
 TODAY = date(2026, 5, 6)
 
@@ -42,7 +42,7 @@ def _reset_lang() -> Generator[None]:
     _lang_var.reset(token)
 
 
-def _row(
+def _row(  # noqa: PLR0913 — a stub row carries one optional slot per track state
     *,
     period: PeriodState | None = None,
     coke: CokeState | None = None,

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
-from typing import Any
+from typing import Any, TypedDict
 
 import structlog
 
@@ -51,7 +51,20 @@ _REREAD_SUFFIX = (
 )
 
 
-def _mrz_checks(fields: dict[str, str]) -> dict[str, Any]:
+class MrzChecksPayload(TypedDict, total=False):
+    """The `mrz_checks` block of the tool payload (fix-3 Post-work: a typo in
+    the writer or either reader is a mypy error now, not a silent None)."""
+
+    present: bool
+    shape_ok: bool
+    doc_number_ok: bool
+    dob_ok: bool
+    expiry_ok: bool
+    composite_ok: bool
+    all_ok: bool
+
+
+def _mrz_checks(fields: dict[str, str]) -> MrzChecksPayload:
     """The machine's own arithmetic over the strip the eye transcribed.
 
     A red block does NOT mean the document is false — it means the READING is
@@ -74,7 +87,7 @@ def _mrz_checks(fields: dict[str, str]) -> dict[str, Any]:
     }
 
 
-def _failing_members(checks: dict[str, Any]) -> str:
+def _failing_members(checks: MrzChecksPayload) -> str:
     return ", ".join(
         name
         for name in ("shape", "doc_number", "dob", "expiry", "composite")

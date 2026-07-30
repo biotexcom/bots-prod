@@ -166,7 +166,10 @@ class ProducerMsg:
     # -- deliver_to_topic -----------------------------------------------------
     TEXT_UZ_REQUIRED = "error: text_uz is required — the message in Uzbek"
     DELIVER_IDS_INT = "error: lab_id must be an integer"
-    NOT_DISPATCHED_YET = "refused: she has not been dispatched yet — specify a lab"
+    NOT_DISPATCHED_YET = (
+        "refused: she has not been dispatched yet — her lab topic is born with "
+        "the dispatch, so send her to the lab first"
+    )
 
     @staticmethod
     def delivered(message_id: object) -> str:

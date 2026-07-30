@@ -75,9 +75,7 @@ def test_a_fill_survives_iff_the_new_panel_still_asks_for_it(
     new=st.sampled_from(list(LabProgram)),
     fill_seed=st.integers(min_value=0, max_value=2**40),
 )
-def test_merge_is_idempotent(
-    old: LabProgram, new: LabProgram, fill_seed: int
-) -> None:
+def test_merge_is_idempotent(old: LabProgram, new: LabProgram, fill_seed: int) -> None:
     snap = _with_fill_pattern(build_initial_snapshot(old, None), fill_seed)
     once = merge_snapshot_for_program(snap, new)
     assert merge_snapshot_for_program(once, new) == once

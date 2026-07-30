@@ -13,6 +13,7 @@ brain's pre-composed [[TOAST: …]], flashed on press."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 from collections.abc import Sequence
@@ -21,6 +22,7 @@ from datetime import date
 from io import BytesIO
 from typing import Any, Final, NamedTuple, get_args
 
+import stamina
 import structlog
 from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
 from dishka import AsyncContainer
@@ -685,17 +687,26 @@ async def _reupload_document_as_photo(
             "passport_photo_normalize_failed", reason="non_image_mime", **log_extra
         )
         return None
+    buf = BytesIO()
     try:
         assert ctx.file_id is not None
-        file = await ctx.bot.get_file(ctx.file_id)
-        buf = BytesIO()
-        await ctx.bot.download(file, destination=buf)
+        # `bot.download` is outside the session-level retry middleware — the
+        # stamina mini-retry is the house precedent (fix-3 Post-work; values
+        # mirror lab_intake_service's download wrap).
+        async for attempt_ctx in stamina.retry_context(
+            on=TelegramNetworkError, attempts=3, timeout=10.0
+        ):
+            with attempt_ctx:
+                buf = BytesIO()
+                file = await ctx.bot.get_file(ctx.file_id)
+                await ctx.bot.download(file, destination=buf)
     except (TelegramBadRequest, TelegramNetworkError) as e:
         logger.warning("passport_photo_normalize_failed", reason=str(e), **log_extra)
         return None
     data = buf.getvalue()
     if is_pdf(mime):
-        rendered = first_page_jpeg(data)
+        # CPU-bound render — off the event loop (single-worker uvicorn).
+        rendered = await asyncio.to_thread(first_page_jpeg, data)
         if rendered is None:
             logger.warning(
                 "passport_photo_normalize_failed", reason="pdf_render", **log_extra
@@ -1765,28 +1776,27 @@ async def _run_ask_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     text_ru, text_uz = parsed
     if (refusal := _no_contact(ctx, "ask_lab")) is not None:
         return refusal
+    assert ctx.contact_id is not None  # narrowed by _no_contact
     contact_id = ctx.contact_id
     async with ctx.container() as req:
-        send_id: int | None = None
         lab_id: int | None = None
-        if contact_id is not None:
-            fetcher = await req.get(CardFetcher)
-            card = await fetcher.fetch_card(
-                contact_id=contact_id, telegram_id=ctx.telegram_id
+        fetcher = await req.get(CardFetcher)
+        card = await fetcher.fetch_card(
+            contact_id=contact_id, telegram_id=ctx.telegram_id
+        )
+        # The belt is PER-PERFORMER: an open question to a DOCTOR says
+        # nothing about the lab, and blocking one on the other is exactly
+        # the single-anchor bug the T10 fold retired.
+        open_at_lab = compute_question_state(card.events).for_performer(
+            QuestionPerformer.LAB
+        )
+        if open_at_lab.kind is QuestionStateKind.OPEN:
+            return _refuse(
+                ctx, "ask_lab", contact_id, ProducerMsg.LAB_QUESTION_ALREADY_OPEN
             )
-            # The belt is PER-PERFORMER: an open question to a DOCTOR says
-            # nothing about the lab, and blocking one on the other is exactly
-            # the single-anchor bug the T10 fold retired.
-            open_at_lab = compute_question_state(card.events).for_performer(
-                QuestionPerformer.LAB
-            )
-            if open_at_lab.kind is QuestionStateKind.OPEN:
-                return _refuse(
-                    ctx, "ask_lab", contact_id, ProducerMsg.LAB_QUESTION_ALREADY_OPEN
-                )
-            send_id, send_lab_id = _latest_send_target(card)
-            if send_lab_id is not None:
-                lab_id = send_lab_id
+        send_id, send_lab_id = _latest_send_target(card)
+        if send_lab_id is not None:
+            lab_id = send_lab_id
         # STAGE POINT — the per-performer belt has passed and the target is
         # resolved; the lab hears nothing until the press.
         if (staged := await _stage_or_refuse(ctx, "ask_lab", args)) is not None:
@@ -1804,33 +1814,32 @@ async def _run_ask_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
             return posted
         topic_message_id, lab_id, name, file_ids = posted
         ctx.signals.delivered_message_id = topic_message_id
-        if contact_id is not None:
-            # Send-then-record (the repo-wide deliver precedent): a crash in
-            # THIS append leaves the lab already asked but the ask un-belted —
-            # the retry the manager is told to make can post a duplicate. Known
-            # trade-off; a repeat «the lab got it twice» report is this window.
-            events = await req.get(EventWriter)
-            await events.append(
-                contact_id=contact_id,
-                event_type=EventType.LAB_MESSAGE,
-                payload={
-                    "dialog_id": ctx.signals.dialog_id,
-                    "direction": "manager",
-                    "section": "analyses",
-                    "send_id": send_id,
-                    "lab_id": lab_id,
-                    # fix-2 C14/C22: the lab lane needs no inference.
-                    "performer": ConversationPerformer.LAB.value,
-                    "file_kinds": _file_kinds_of(ctx),
-                    "text_ru": text_ru,
-                    "text_uz": text_uz,
-                    "sender_name": name,
-                    "file_ids": file_ids,
-                    "topic_message_id": topic_message_id,
-                    "question": dict(_LAB_ASK_QUESTION),
-                },
-                created_by=ctx.telegram_id,
-            )
+        # Send-then-record (the repo-wide deliver precedent): a crash in THIS
+        # append leaves the lab already asked but the ask un-belted — the
+        # retry the manager is told to make can post a duplicate. Known
+        # trade-off; a repeat «the lab got it twice» report is this window.
+        events = await req.get(EventWriter)
+        await events.append(
+            contact_id=contact_id,
+            event_type=EventType.LAB_MESSAGE,
+            payload={
+                "dialog_id": ctx.signals.dialog_id,
+                "direction": "manager",
+                "section": "analyses",
+                "send_id": send_id,
+                "lab_id": lab_id,
+                # fix-2 C14/C22: the lab lane needs no inference.
+                "performer": ConversationPerformer.LAB.value,
+                "file_kinds": _file_kinds_of(ctx),
+                "text_ru": text_ru,
+                "text_uz": text_uz,
+                "sender_name": name,
+                "file_ids": file_ids,
+                "topic_message_id": topic_message_id,
+                "question": dict(_LAB_ASK_QUESTION),
+            },
+            created_by=ctx.telegram_id,
+        )
     logger.info(
         "producer_tool_ask_lab_completed",
         manager_id=ctx.telegram_id,
@@ -1856,18 +1865,17 @@ async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolR
     # board-only, so a message has nowhere else to go and her id is CODE-supplied.
     if (refusal := _no_contact(ctx, "deliver")) is not None:
         return refusal
+    assert ctx.contact_id is not None  # narrowed by _no_contact
     contact_id = ctx.contact_id
     async with ctx.container() as req:
-        send_id: int | None = None
         lab_id: int | None = None
-        if contact_id is not None:
-            fetcher = await req.get(CardFetcher)
-            card = await fetcher.fetch_card(
-                contact_id=contact_id, telegram_id=ctx.telegram_id
-            )
-            send_id, send_lab_id = _latest_send_target(card)
-            if send_lab_id is not None:
-                lab_id = send_lab_id
+        fetcher = await req.get(CardFetcher)
+        card = await fetcher.fetch_card(
+            contact_id=contact_id, telegram_id=ctx.telegram_id
+        )
+        send_id, send_lab_id = _latest_send_target(card)
+        if send_lab_id is not None:
+            lab_id = send_lab_id
         # STAGE POINT — arguments checked and the target resolved; nothing is
         # posted until the press.
         if (
@@ -1886,29 +1894,28 @@ async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolR
         if not isinstance(posted, _LabPost):
             return posted
         topic_message_id, lab_id, _name, file_ids = posted
-        if contact_id is not None:
-            events = await req.get(EventWriter)
-            await events.append(
-                contact_id=contact_id,
-                event_type=EventType.LAB_MESSAGE,
-                payload={
-                    "dialog_id": ctx.signals.dialog_id,  # ф2 two-way link
-                    "direction": "manager",
-                    "section": "analyses",
-                    "send_id": send_id,
-                    "lab_id": lab_id,
-                    # fix-2 C14/C22: the lab lane needs no inference.
-                    "performer": ConversationPerformer.LAB.value,
-                    "file_kinds": _file_kinds_of(ctx),
-                    "text_uz": text_uz,
-                    "text_ru": str(args.get("text_ru", "") or ""),
-                    "file_ids": file_ids,
-                    # C12: the posted topic message id — the lab's native
-                    # reply resolves the Q↔A pair through it.
-                    "topic_message_id": topic_message_id,
-                },
-                created_by=ctx.telegram_id,
-            )
+        events = await req.get(EventWriter)
+        await events.append(
+            contact_id=contact_id,
+            event_type=EventType.LAB_MESSAGE,
+            payload={
+                "dialog_id": ctx.signals.dialog_id,  # ф2 two-way link
+                "direction": "manager",
+                "section": "analyses",
+                "send_id": send_id,
+                "lab_id": lab_id,
+                # fix-2 C14/C22: the lab lane needs no inference.
+                "performer": ConversationPerformer.LAB.value,
+                "file_kinds": _file_kinds_of(ctx),
+                "text_uz": text_uz,
+                "text_ru": str(args.get("text_ru", "") or ""),
+                "file_ids": file_ids,
+                # C12: the posted topic message id — the lab's native
+                # reply resolves the Q↔A pair through it.
+                "topic_message_id": topic_message_id,
+            },
+            created_by=ctx.telegram_id,
+        )
     logger.info(
         "producer_tool_deliver_completed",
         manager_id=ctx.telegram_id,

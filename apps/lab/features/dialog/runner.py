@@ -236,9 +236,9 @@ async def _resolve_lab_replies(
     key: TopicKey,
     lines: tuple[TopicLine, ...],
 ) -> dict[int, DeliveredRef]:
-    """f8b row 17 / C13 + f8c row 29: reply→file resolution on GIRL topics AND the
-    General thread (General now has a deliveries map — lab answers + delivered
-    doctor questions). One batch round-trip when a reply is present."""
+    """f8b row 17 / C13: reply→file resolution on GIRL topics (fix-3 §4.19
+    dropped General lines above this point — they never reach here). One batch
+    round-trip when a reply is present."""
     reply_ids = [
         ln.reply_to_message_id for ln in lines if ln.reply_to_message_id is not None
     ]
@@ -282,10 +282,9 @@ async def _lab_observer_seam(
     lines: tuple[TopicLine, ...],
     reply_targets: frozenset[int],
 ) -> ObserverSeam | None:
-    """The observer seam (f8b T2 + f8c row 29): ONE strip callback feeds both the
-    fate hook's seams and the engine's observer seam. Built for GIRL topics AND
-    the girl-less General thread (contact_id None there) — General is a full
-    observer room minus girl-bound tools, so its relays raise proposals too."""
+    """The observer seam (f8b T2): ONE strip callback feeds both the fate
+    hook's seams and the engine's observer seam. GIRL topics only — fix-3
+    §4.19's early drop means a General line never reaches this builder."""
     strip_cb = build_strip_keyboard_cb(await request.get(GroupSender), key.chat_id)
 
     async def _pending_files() -> list[PendingGlanceFile]:
@@ -382,16 +381,16 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
             )
             first_turn = not data.get("first_turn_done")
             if first_turn:
-                # f8c row 29: the observer STATE head runs for General too (it is a
-                # full observer room minus girl-bound tools).
+                # The observer STATE head on the first turn (girl topics only —
+                # General lines were dropped above, fix-3 §4.19).
                 place = await _with_observer_head(
                     place, await request.get(ProposalStateReader), key
                 )
             expected = await _lab_expected_line(
                 data, send=send, first_turn=first_turn, thread_id=thread_id
             )
-            # f8b row 17 / C13 + f8c row 29: reply→file resolution runs on GIRL
-            # topics AND General (which now has a deliveries map). One round-trip.
+            # f8b row 17 / C13: reply→file resolution on girl topics — General
+            # lines never reach here (fix-3 §4.19 drop above). One round-trip.
             resolved = await _resolve_lab_replies(request, key, lines)
             prompt = _compose_prompt(
                 place,

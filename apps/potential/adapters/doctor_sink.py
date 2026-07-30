@@ -411,4 +411,13 @@ class EventCandidateDoctorSink:
             program=program,
             prev_program=prev_program,
         )
+        # fix-3 Post-work (reviewer finding 2): the manager-side switch fires
+        # the mirror through MirrorEventWriter — the doctor-decided switch must
+        # repaint her open card AND rebuild the announced send's panel the same
+        # second, or the two write paths of ONE event type disagree.
+        self._fire_mirror(
+            contact_id,
+            EventType.PROGRAM_SWITCHED.value,
+            {"program": program, "prev_program": prev_program},
+        )
         return event_id

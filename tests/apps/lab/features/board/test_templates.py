@@ -41,11 +41,9 @@ def test_collected_short_uz_branch() -> None:
     assert BoardTemplates.collected_short(7) == "✅ Собрано 7"
 
 
-def test_card_line_joins_nonempty_parts() -> None:
-    assert BoardTemplates.card_line("🤰", "12 iyun", "⏳ Kutyapmiz") == (
-        "🤰 · 12 iyun · ⏳ Kutyapmiz"
-    )
-    assert BoardTemplates.card_line("🤰", "", "❌ Kelmadi") == "🤰 · ❌ Kelmadi"
+# `card_line` (the ` · ` joiner) died in fix-3 Post-work: zero production
+# callers after the three-zone rewrite, and its middle-dot separators are the
+# exact style §4.17 banned.
 
 
 def test_download_and_dead_letter_lines_uz() -> None:
