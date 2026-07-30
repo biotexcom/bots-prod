@@ -342,6 +342,44 @@ to the board sends as a photo (re-upload) or degrades to `send_document` — nev
 **Risk/rollback:** consumer reroute regressions → the task's per-surface tests; revert = drop
 the module + restore call sites (one commit).
 
+**Execute amendments (2026-07-30, session A — reality differed from the interface block):**
+- A1 **Transport port.** `send_file`/`send_as_photo_or_document` type their transport as a NEW
+  narrow `FileSendApi` Protocol declared IN `file_send.py`, not `topic_service.GroupApi`:
+  `GroupApi.send_video`/`send_document` declare no `reply_markup` (`topic_service.py:97,107`),
+  which the photo-look DEGRADE requires (it must keep the card's caption AND keyboard).
+  Consequence: the planned `ValueError` on video+keyboard is DROPPED — a video may legally
+  carry a keyboard and both real transports (`GroupSender:199`, aiogram `Bot`) accept one; its
+  test becomes «video keeps its keyboard». `thread_id` is `int` (every consumer is a
+  thread-addressed group send; DM file sends keep `libs/telegram/dm_files.py`).
+- A2 `upload_bytes_as_photo` owns the flash-message DELETE (it created that message; leaving it
+  on the manager's screen is never wanted) and returns the new photo file_id. The call site
+  keeps its non-image-mime gate + its own logging.
+- A3 The photo-look byte source is TELEGRAM (`bot.get_file` + `bot.download`), not GCS-first:
+  identical outcome for a passport, no `google.*` import inside `apps/lab`, and it is exactly
+  the mechanism `_reupload_document_as_photo` already runs in production. `BlobStore` is NOT
+  wired into the lab services (Clarify 8's seam is unchanged — `file_send` stays
+  storage-agnostic; only the closure's implementation is simpler).
+- A4 The photo-look deps ride ONE injected `PassportPhotoSource` (`apps/lab/services/
+  passport_photo_source.py` — files repo + bot) instead of three ctor kwargs per service.
+  `post_card_photo` takes `photo_source` as a REQUIRED keyword (explicit at every call site, so
+  it cannot be forgotten); the SERVICES hold it as an optional ctor kwarg (default `None` →
+  no re-upload, the kind is still resolved → still no crash), so the ~14 test construction
+  sites enumerated by the plan's blast-grep stay untouched.
+- A5 A THIRD `post_card_photo` call site exists — `apps/lab/services/lab_intake_service.py:1537`
+  (`_recreate_card`); the plan named only board_service + send_service.
+- A6 Guard-test hit list (step 3's enumeration) + dispositions. REROUTED to `file_send`:
+  `apps/lab/services/board_service.py::_post` · `apps/lab/features/dialog/handlers.py:486`
+  (2-way, silently lacked video) · `apps/doctor/adapters/doctor_link.py:370` (same) ·
+  `apps/doctor/services/board_service.py::_send_by_kind` · both card_ops (lab WITH a photo
+  source, doctor WITHOUT — the doctor card resolves by id prefix, which already turns its
+  identical latent crash into a document post). ALLOWLIST (libs only, each a legitimate home):
+  `file_send.py` · `group_sender.py` (the transport itself) · `media_albums.py` ·
+  `dm_files.py` · `topic_service.py` (Clarify 15) · `group_confirm.py` ·
+  `brain_dialog.py::_send_photo` (RESIDUAL: its `[[PHOTO:]]` id is whitelisted from in-dialog
+  captures, and its DM branch has no thread id, so the group-shaped `send_file` does not fit —
+  carried to the hand-off). Fresh-upload sites (`BufferedInputFile`/`FSInputFile` in the same
+  call) are exempt STRUCTURALLY by the AST walk, never by module allowlist.
+
 ### Task 2 — staged tool calls: `_stage_or_refuse` + stage points (design 4.6 tool half)
 
 **Files:**
