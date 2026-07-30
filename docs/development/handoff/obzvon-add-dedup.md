@@ -26,18 +26,27 @@ All from the owner, in chat, 2026-07-30. Do NOT re-litigate; do NOT re-ask at De
 
 1. **Adoption, not refusal.** A number already in the base must be addable to Потенциальные by the
    manager in front of the girl. The existing card is REUSED (updated), never duplicated.
-2. **No new wording where an existing string fits.** The screen after the phone prompt branches on
-   the girl's live state, and three of the four branches keep today's strings:
-   - **a call is in progress on THIS girl** → do not touch her. NEW text (approved):
-     «📞 Ей сейчас звонит {имя} — попробуй через пару минут» /
-     «📞 Unga hozir {имя} qo'ng'iroq qilyapti — bir necha daqiqadan keyin urinib ko'ring».
-   - **she sits in someone's обзвон list, no call in progress** — whether or not a disposition was
-     already set → TAKE her, and hand the previous holder a replacement card (see 4).
-   - **she is already in Потенциальные** → unchanged behaviour, existing strings: his own →
-     «✅ Она уже в твоём списке»; another manager's → «⚠️ Закреплён за {имя}». Pulling a girl out
-     of another manager's Потенциальные is the transfer flow and is OUT of this phase.
-   - **anything else** (called, disposition set, nobody working her) → today's «✅ Номер свободен»
-     + «➕ Создать анкету», i.e. the manager walks the ordinary form.
+2. **The screen branches on the girl's LIVE state, and reuses today's strings wherever one fits.**
+   Six branches, in evaluation order — the first match wins:
+   1. **A call is in progress on THIS girl** (per-contact Redis state: `started_at` set, no
+      `result`) → refuse, do not touch her. NEW text, owner-approved:
+      «📞 Ей сейчас звонит {имя} — попробуй через пару минут» /
+      «📞 Unga hozir {имя} qo'ng'iroq qilyapti — bir necha daqiqadan keyin urinib ko'ring».
+      Buttons: `[◀ Отмена]` only.
+   2. **She is ACTIVE in the adding manager's own Потенциальные** → existing string
+      «✅ Она уже в твоём списке», `[◀ Отмена]` only.
+   3. **She is ACTIVE in ANOTHER manager's Потенциальные** → existing string
+      «⚠️ Закреплён за {имя}», `[◀ Отмена]` only. Pulling a girl out of another manager's
+      Потенциальные is the transfer flow and is OUT of this phase.
+   4. **She has any HISTORY** (archived out of Потенциальные, or a trash row, or an обзвон
+      «👎 Не интересно» / «👨 Мужчина») → the HISTORY BLOCK (item 11) + `[◀ Отмена]`
+      `[➕ Создать анкету]`.
+   5. **She sits in somebody's обзвон list** — called or not, disposition set or not, and with no
+      history worth showing → today's «✅ Номер свободен» + `[◀ Отмена]` `[➕ Создать анкету]`.
+      **The screen deliberately says nothing about the other manager.** Owner ruling, verbatim:
+      «если ещё не звонили тогда надо номер свободен, зачем другой текст, она подумает какая-то
+      фигня и не добавит». The take-and-replace of item 3–4 happens silently, on save.
+   6. **Nothing found at all** → «✅ Номер свободен» + the same two buttons.
 3. **The previous holder is told nothing.** No toast, no message. His list is simply re-rendered.
    If he is standing on her card at that moment, re-render him to the list. Same when no
    replacement card was available — the list is one card shorter and that is fine.
@@ -59,8 +68,95 @@ All from the owner, in chat, 2026-07-30. Do NOT re-litigate; do NOT re-ask at De
    «⚠️ Raqamlar ikki xil anketaga olib boradi. Dasturchiga yubordim — u hal qiladi».
    Automatic merging of two people is forbidden — it destroys data.
 9. **Georgia (+995) is supported** in the manual flow. Five places, including a NEW flag asset.
-10. **Delivery:** the dev cycle runs on `master`; production gets ONE port commit on `main`. The
+10. **A TRASHED number gets a NEW card — the trashed row is never restored.** Owner-approved
+    2026-07-30 on the precedent already in the codebase: `libs/ad_intake/service.py:143-157` does
+    exactly this (a fresh signal on a trashed number creates a new card and logs
+    `ad_lead_trash_resurfaced`; it does not resurrect). Ours logs `manual_add_trash_resurfaced`
+    with the trashed contact id. Rationale: no restore machinery exists, the old journal survives
+    on the trash row (migration `005` dropped the CASCADE and keeps the same id), and the two
+    surfaces then behave identically. The girl's history is still SHOWN — item 11.
+    **Rule of thumb for the whole phase: a LIVE card is adopted, a TRASHED card is not — a new
+    card is created beside it.**
+11. **The HISTORY BLOCK — what the manager sees when the number has a past.** Header
+    «♻️ Она уже была в базе», then one line per event, oldest first.
+    **What goes IN — and nothing else:**
+    - every ARCHIVE out of Потенциальные (`contact_archived`);
+    - from обзвон, only the two dispositions where somebody actually spoke to her:
+      «👎 Не интересно» and «👨 Мужчина».
+    **What stays OUT** (owner ruling — these tell the manager nothing): returns to the обзвон
+    queue (`contact_returned_to_queue` — 108 of them on production vs 9 archives, they would bury
+    the screen), and every not-reached disposition: «📵 Не дозвонилась», «☎️ Занято»,
+    «📴 Абонент выключен», «⏳ Абонент недоступен», «🔒 Номер заблокирован»,
+    «🚫 Номер не существует», «❌ Неправильно набранный номер», «🔁 Не поговорили»,
+    «🔇 Ничего не слышно». Owner verbatim: «занято это не архив, только случаи когда дозвонилась».
+    **Line shapes:**
+    - an обзвон line has no text: `19 июня 2026 — 👎 Не интересно`;
+    - an archive by CRITERION (👴 Возраст / ✂️ Кесарево / 👶 Без детей) is one line, no accordion:
+      `20 июня 2026 — 🗑 Архив: возраст`;
+    - an archive with a TEXT reason (the ready reason picked out of history, or the manager's own)
+      is ALWAYS an accordion, even when the text is one short sentence — owner ruling, verbatim:
+      «давай архив всегда експандбл если текст, а не кесарево или возраст или детей нет»:
+      ```
+      28 июля 2026 — 🗑 Архив
+      ▏У пациентки очень выраженный аденомиоз матки — по
+      ▏видеозаписи УЗИ (выполненного некачественно) брать
+      ▏её в программу нельзя.                    ⌄ ещё
+      ```
+    Reuse `apps/potential/features/potential_pipeline/render/full_text_block.py::format_full_text_block`
+    — it picks `full_ru` / `full_uz` by the reader's language, escapes, and renders the `**bold**`
+    the brain writes. `parse_mode="HTML"` is mandatory on that render (`templates.md` §13).
+    Production evidence the texts are human sentences and not codes — all 9 archive events carry a
+    written `full_ru` + `full_uz` (e.g. «Пока не хочет участвовать в программе — муж не дал
+    разрешения.»), and `criteria_matched` is empty in every one of them, i.e. the three criterion
+    buttons have never been pressed in production.
+12. **Dates carry the YEAR, always** (owner 2026-07-30: «и давай год ставить»): `28 июля 2026`.
+    No «г.», no dot after the year. Business time is Tashkent, like every manager-facing date
+    (`.claude/rules/timezone.md`).
+13. **Delivery:** the dev cycle runs on `master`; production gets ONE port commit on `main`. The
     conveyor work on `master` must NOT reach production. See the next section.
+
+## SCREEN — the exact surface, owner-approved 2026-07-30
+Every mockup below is drawn from REAL production rows, so the shapes are not hypothetical.
+
+**Nothing found, or she is merely sitting in somebody's обзвон list** — the ordinary screen:
+```
+✅ Номер свободен
+[◀ Отмена]  [➕ Создать анкету]
+```
+
+**A call is running on her right now:**
+```
+📞 Ей сейчас звонит Nigora — попробуй через пару минут
+[◀ Отмена]
+```
+
+**She has a past** (contact 24067's real archive text, 2026-07-28, collapsed to three lines):
+```
+♻️ Она уже была в базе
+
+19 июня 2026 — 👎 Не интересно
+28 июля 2026 — 🗑 Архив
+▏У пациентки очень выраженный аденомиоз матки — по
+▏видеозаписи УЗИ (выполненного некачественно) брать
+▏её в программу нельзя.                    ⌄ ещё
+
+[◀ Отмена]  [➕ Создать анкету]
+```
+Expanded, the accordion shows the whole reason with its bold terms («**аденомиоз матки**»,
+«**гипотиреоз**», «**трансаминазы**», «**коагулограмме**») — `md_to_telegram_html` renders them.
+
+**A short archive reason is STILL an accordion** (contact 3966, 2026-07-17):
+```
+17 июля 2026 — 🗑 Архив
+▏Пока не хочет участвовать в программе.
+```
+
+**An archive by criterion has no accordion:**
+```
+20 июня 2026 — 🗑 Архив: возраст
+20 июня 2026 — 🗑 Архив: кесаревы
+20 июня 2026 — 🗑 Архив: нет детей
+```
 
 ## PORT TO `main` — the delivery protocol (READ THIS EVERY STAGE)
 Written out in full because every stage is a fresh session and this is the part that gets
@@ -156,8 +252,8 @@ this phase.
 
 ## SCOPE of next step
 Design only. Produce `docs/development/plans/2026-07-30-obzvon-add-dedup-design.md` covering:
-- the state machine of the post-phone screen (four branches of LOCKED §2) and which existing
-  strings serve which branch;
+- the state machine of the post-phone screen (the six ordered branches of LOCKED §2), which
+  existing string serves which branch, and where the history block of LOCKED §11 is composed;
 - the adopt-vs-insert transaction (LOCKED §5): where the digit-keyed lookup lives, what is locked,
   what is written, what the pipeline event carries;
 - take-and-replace (LOCKED §3–4): which Redis keys move, who re-renders, what happens when the
@@ -168,8 +264,10 @@ Design only. Produce `docs/development/plans/2026-07-30-obzvon-add-dedup-design.
   the guard test cannot go green without it; decide its rule (refuse a number that lives on another
   live card, with the same «two different cards» message as LOCKED §8) and keep its REPLACE
   semantics, which are correct there;
-- **the trashed-number rule** — restore, create fresh, or refuse; today the manual-add flow has no
-  answer and the intake path has a dedicated trash lookup to model on;
+- the trashed-number path of LOCKED §10 — a new card beside the trash row, the
+  `manual_add_trash_resurfaced` log line, and the history block that explains the empty card;
+- the query that builds the history block: it spans the live card's events AND every trash row
+  carrying the same number, since a resurfaced girl's past lives on the old id;
 - which reader serves the digit-keyed lookup — reuse `libs/ad_intake/repo.py` or promote a shared
   one; `get_existing_phones` is currently dead and is the natural home;
 - the 5 → 10 change and its migration;
@@ -307,9 +405,15 @@ Design only. Produce `docs/development/plans/2026-07-30-obzvon-add-dedup-design.
   change, so the two are independently revertible).
 - **Open question left for Design:** what happens when merging phones would exceed ten — refuse the
   save, or accept the first ten. The owner was asked and said it can be settled at Design.
-- **Open question left for Design: the trashed number.** The manual-add flow has no rule for a
-  number that belongs to a trashed card — restore it, create a fresh card, or refuse and page the
-  owner. Not raised with him yet; ask at Design.
+- **Open question left for Design: the trash-reason vocabulary drift.** The code enum
+  `TrashReason` (`apps/call_bot/models/enums.py:75`) declares `dead_number`, which has ZERO rows in
+  production, while production carries two values the enum does not know — `duplicate` (12 rows)
+  and `archived_by_manager` (9 rows), both written by hand-run operations. The history block
+  cannot label those 21 cards until the two lists agree. Proposal put to the owner: add both to
+  the enum, drop `dead_number`. Awaiting his word.
+- **UZ wording** for the new strings (the call-in-progress refusal, the history header, the
+  «two different cards» refusal, the edit-path refusal) is drafted only where quoted in LOCKED;
+  Design finalises every RU/UZ pair and the templates test that asserts the UZ branch.
 - **The edit path (`PUT /form/{contact_id}`) was missed on the first pass** and is now in SCOPE, but
   its rule is only sketched (refuse a number living on another live card, reusing the LOCKED §8
   message). Design owns the final wording and the exact check.
@@ -325,6 +429,12 @@ Design only. Produce `docs/development/plans/2026-07-30-obzvon-add-dedup-design.
   revive as the digit-keyed lookup or delete.
 
 ## Self-review (mandatory)
+- **The screen was designed twice.** The first cut showed the girl's story in every branch,
+  including «in somebody's обзвон list». The owner rejected it in one sentence — a manager who
+  reads about another manager's queue hesitates and does not add the girl. The lesson is not about
+  wording: I had been designing for the developer's model of the data instead of the manager's
+  moment. When a surface decision is about what somebody DOES next, state the moment first («он
+  стоит перед девушкой, ему надо её завести»), then pick what to show.
 - **Missed until the owner asked for a re-check (the biggest one).** The first version of this
   hand-off named ONE unchecked phone writer, the create endpoint. A sweep for every caller of
   `replace_phones` / `replace_contact_phones` found three, and the second — `update_form` behind
