@@ -42,10 +42,6 @@ from apps.potential.repositories.protocols import EventReader, ProgramTypeWriter
 from apps.potential.repositories.redis_potential_session import (
     RedisPotentialSession,
 )
-from apps.potential.repositories.unfinished_confirms_repo import (
-    UnfinishedConfirmsRepo,
-)
-from apps.potential.services.producer_outcome import ProducerOutcomeService
 from apps.potential.services.producer_state import ProducerStateSource
 from apps.potential.services.protocols import (
     AdvisorContextSource,
@@ -112,8 +108,6 @@ class _Mocks:
         self.doctor_link = AsyncMock(spec=DoctorDispatcher)
         self.doctor_link.doctor_names.return_value = {}
         self.settings = settings
-        self.unfinished = AsyncMock(spec=UnfinishedConfirmsRepo)
-        self.unfinished.insert.return_value = 4242
 
 
 class _Deps(Provider):
@@ -162,15 +156,13 @@ class _Deps(Provider):
         return self._m.settings
 
     @provide(scope=Scope.REQUEST)
-    def confirm_deps(self, outcome: ProducerOutcomeService) -> ProducerConfirmDeps:
-        # fix-2 T19: the ✅ handler's six services ride ONE key.
+    def confirm_deps(self) -> ProducerConfirmDeps:
+        # fix-2 T19 / fix-3 §4.6: the ✅ handler's four services ride ONE key.
         return ProducerConfirmDeps(
             process_manager=self._m.process_manager,
-            outcome_service=outcome,
             card_fetcher=self._m.fetcher,
             session=self._m.session,
             settings=self._m.settings,
-            unfinished=self._m.unfinished,
         )
 
     @provide(scope=Scope.REQUEST)
@@ -182,16 +174,6 @@ class _Deps(Provider):
         # The REAL coordinator over the mocked sources — the STATE blocks are
         # composed by shipped code, not stubbed.
         return ProducerStateSource(labs=self._m.labs, doctors=self._m.doctor_link)
-
-    @provide(scope=Scope.REQUEST)
-    def outcome(self) -> ProducerOutcomeService:
-        # REAL service over the mocks — the C7 outcome arms are exercised, not
-        # stubbed (Post-work review: the passport/link arms were untested).
-        return ProducerOutcomeService(
-            events=self._m.events,
-            program=self._m.program,
-            passports=self._m.passports,
-        )
 
 
 @pytest.fixture

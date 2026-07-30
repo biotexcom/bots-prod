@@ -36,7 +36,6 @@ from apps.lab.features import auto_discover as discover_lab_features
 from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.potential.features import auto_discover as discover_potential_features
 from apps.potential.providers import get_all_providers as get_potential_providers
-from apps.potential.services.stale_confirms import page_stale_confirms
 from apps.qa.features import auto_discover as discover_qa_features
 from apps.qa.providers import get_all_providers as get_qa_providers
 from db.migrate import run_migrations
@@ -253,16 +252,6 @@ async def _boot_infra(container: AsyncContainer, settings: Settings) -> Bot:
     setup_telegram_error_handler(
         bot, settings.error_topic_group_id, settings.error_topic_id
     )
-    # fix-2 §4.11: the instant-✅ path redraws the card BEFORE the work, so a
-    # process killed in that window leaves a card claiming something the DB
-    # never got. Nothing else can report it — a dead process cannot page and a
-    # fresh one remembers nothing — so the leftovers are read at boot and
-    # paged. MUST run AFTER setup_telegram_error_handler: its ERROR pages are
-    # the whole point, and logging dispatches only to handlers attached at
-    # emission time (post-work reviewer finding — the sweep used to page into
-    # the void, before the handler existed). No replay: the owner re-presses
-    # ✅ himself.
-    await page_stale_confirms(pool)
     await setup_bot_info(
         bot,
         name=t.bot_name(),

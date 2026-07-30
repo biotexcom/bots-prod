@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import json
 import tempfile
 from collections.abc import Awaitable, Callable, Coroutine
 from contextlib import AbstractContextManager
@@ -55,9 +54,6 @@ from apps.potential.mcp_producer_tools import (
 )
 from apps.potential.providers.confirm_deps import ProducerConfirmDeps
 from apps.potential.providers.normalizer import NormalizerProcessManager
-from apps.potential.repositories.unfinished_confirms_repo import (
-    UnfinishedConfirmsRepo,
-)
 from apps.potential.services.producer_state import ProducerStateSource
 from apps.potential.services.protocols import (
     AdvisorContextSource,
@@ -69,7 +65,6 @@ from libs.flows.brain_dialog import (
     BrainTurnDeps,
     DialogTarget,
     append_dialog_msgs,
-    confirm_turn,
     feed_input,
 )
 from libs.flows.dialog_collapse import CollapsePolicy, collapse_dialog
@@ -114,25 +109,6 @@ def _entry_keyboard() -> InlineKeyboardMarkup:
         style="primary",
     )
     return InlineKeyboardMarkup(inline_keyboard=[[back]])
-
-
-def _facts_match(facts_raw: object, payload: dict[str, Any] | None) -> bool:
-    """№16b cross-check: the confirm's [[FACTS:]] line must match the committed
-    SENT_TO_LAB payload on the cheap keys. A missing line / bad JSON on a
-    dispatch is a contract violation = mismatch (manager must re-check)."""
-    if payload is None:
-        return False
-    facts = _facts_dict(facts_raw)
-    if facts is None:
-        return False
-    try:
-        return (
-            str(facts["appointment_date"]) == str(payload.get("appointment_date"))
-            and int(facts["lab_id"]) == int(payload.get("lab_id", -1))
-            and str(facts["program"]) == str(payload.get("program"))
-        )
-    except (KeyError, TypeError, ValueError):
-        return False
 
 
 def _scratch_path(file_id: str) -> Path:
@@ -247,32 +223,15 @@ def _first_turn_prompt(
     )
 
 
-# -- fix-2 §4.11: the confirm that runs BEHIND the card ------------------------
-
-_confirm_tasks: dict[int, asyncio.Task[None]] = {}
-
-
-def _facts_dict(raw: object) -> dict[str, Any] | None:
-    """The stashed `[[FACTS:]]` blob as a dict, or None when it is not one."""
-    if not raw:
-        return None
-    try:
-        parsed = json.loads(str(raw))
-    except ValueError:
-        return None
-    return parsed if isinstance(parsed, dict) else None
-
-
 async def _redraw_now(
     collapse: Callable[[], Awaitable[None]], log_extra: dict[str, Any]
 ) -> None:
-    """Redraw the card BEFORE the work — and never let that cost the commit.
+    """Redraw the card — and never let that cost the commit.
 
     The redraw is the manager's «done» signal, not the commit itself. If it
-    fails, the press must still do its job: aborting here would make ✅ LESS
-    reliable than the old awaited flow, which is the one thing the net may not
-    do. So the failure PAGES (D5 — never silent) and the work proceeds; the
-    startup sweep repaints whatever is left lying.
+    fails, the press has still done its job: aborting here would make ✅ LESS
+    reliable, which is the one thing this path may not do. So the failure
+    PAGES (D5 — never silent) and the press finishes.
     """
     try:
         await collapse()
@@ -282,77 +241,9 @@ async def _redraw_now(
         TelegramNetworkError,
         TelegramServerError,
     ):
-        # Forbidden included (post-work reviewer finding): a manager who
-        # blocked the bot must not abort the commit — without it the raise
-        # skipped fire_and_forget_confirm and the pressed ✅ did NOTHING.
+        # Forbidden included: a manager who blocked the bot must not abort the
+        # rest of the press.
         logger.exception("confirm_instant_redraw_failed", **log_extra)
-
-
-def _on_confirm_task_done(tid: int, task: asyncio.Task[None]) -> None:
-    _confirm_tasks.pop(tid, None)
-    if not task.cancelled() and (exc := task.exception()) is not None:
-        logger.error("confirm_behind_card_crashed", tid=tid, exc_info=exc)
-
-
-def fire_and_forget_confirm(coro: Coroutine[Any, Any, None], *, tid: int) -> None:
-    """Run the confirm turn behind the already-redrawn card — SUPERVISED.
-
-    Named task + strong reference + done-callback (the house pattern): a bare
-    `create_task` could be garbage-collected mid-turn and would swallow its own
-    exception.
-    """
-    task = asyncio.create_task(coro, name=f"confirm-behind-card-{tid}")
-    _confirm_tasks[tid] = task
-    task.add_done_callback(lambda t: _on_confirm_task_done(tid, t))
-
-
-async def drain_pending_confirms() -> None:
-    """Await every confirm running behind a card — the tests' flush."""
-    if _confirm_tasks:
-        await asyncio.gather(*_confirm_tasks.values(), return_exceptions=True)
-
-
-async def _run_confirm_behind_the_card(
-    deps: BrainTurnDeps,
-    *,
-    tool_context: ToolContext,
-    outcome_ok: Callable[[], Awaitable[bool]],
-    on_success: Callable[[], Awaitable[None]],
-    unfinished: UnfinishedConfirmsRepo,
-    row_id: int,
-    log_extra: dict[str, Any],
-) -> None:
-    """The heavy turn, with the crash trace closed either way.
-
-    Success → the row is deleted and `on_success` finishes the bookkeeping.
-    Failure → the error topic is paged FIRST (grill §5.2 ordering: page before
-    anything else, so a repaint that itself fails cannot hide the original),
-    then the row is deleted — it exists to survive a CRASH window, and a
-    handled failure needs no leftover.
-    """
-    try:
-        await confirm_turn(
-            deps,
-            tool_context=tool_context,
-            outcome_ok=outcome_ok,
-            on_success=on_success,
-            log_extra=log_extra,
-        )
-    except Exception:
-        # The card already shows a committed-looking state — this MUST page.
-        logger.exception("confirm_behind_card_failed", row_id=row_id, **log_extra)
-        raise
-    finally:
-        try:
-            await unfinished.delete(row_id)
-        except (asyncpg.PostgresError, asyncpg.InterfaceError):
-            # Never fail a finished confirm on cleanup — but say so, or the
-            # surviving row reads as a CRASH at the next boot sweep
-            # (post-work reviewer finding: the silent suppress made a
-            # delete hiccup indistinguishable from a dead process).
-            logger.warning(
-                "unfinished_confirm_delete_failed", row_id=row_id, **log_extra
-            )
 
 
 class FsmStagingStore:

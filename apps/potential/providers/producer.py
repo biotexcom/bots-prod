@@ -12,10 +12,8 @@ from dishka import Provider, Scope, provide
 import apps.potential.mcp_producer_tools  # noqa: F401 — registration trigger
 from apps.potential.repositories.lab_partners_reader import LabPartnersReader
 from apps.potential.repositories.passport_repo import PassportRepository
-from apps.potential.repositories.protocols import EventReader, ProgramTypeWriter
 from apps.potential.services.identity_search import IdentitySearchService
 from apps.potential.services.passport_service import PassportApplyService
-from apps.potential.services.producer_outcome import ProducerOutcomeService
 
 
 class ProducerProvider(Provider):
@@ -39,13 +37,3 @@ class ProducerProvider(Provider):
     def lab_partners_reader(self, pool: asyncpg.Pool) -> LabPartnersReader:
         return LabPartnersReader(pool)
 
-    @provide
-    def producer_outcome(
-        self,
-        events: EventReader,
-        program: ProgramTypeWriter,
-        passports: PassportRepository,
-    ) -> ProducerOutcomeService:
-        return ProducerOutcomeService(
-            events=events, program=program, passports=passports
-        )
