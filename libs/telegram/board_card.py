@@ -88,12 +88,14 @@ def card_button_rows(
     return [[toggle, topic]]
 
 
-def bold_card_header(name: str, date_str: str) -> str:
+def bold_card_header(name: str, date_str: str = "") -> str:
     """The card's ONE header line: bold `{name} {date}` — F2-60. `name` is the
     surname+initials form (`short_name`) or — no passport name yet — a
-    formatted fallback date; `date_str` is the caller's chosen date (today
-    only lab's visit/close dates; the doctor's dispatch-date wiring is fix-4)."""
-    return f"<b>{_html.escape(f'{name} {date_str}')}</b>"
+    formatted fallback date; `date_str` is the caller's chosen date (the
+    doctor's dispatch date). An EMPTY `date_str` renders the name alone: the
+    lab card moved its date into the state line (fix-3 §4.17), and a trailing
+    space inside the bold tag is not a header."""
+    return f"<b>{_html.escape(f'{name} {date_str}' if date_str else name)}</b>"
 
 
 def compose_card_body(*, header: str, status: str, blocks: tuple[str, ...]) -> str:

@@ -99,20 +99,6 @@ def program_emoji(program: LabProgram) -> str:
     return PROGRAM_EMOJI[program]
 
 
-def base_caption(send: LabSend) -> str:
-    force_uz()
-    emoji = program_emoji(send.program)
-    if send.status is LabSendStatus.ARRIVED:
-        return BoardTemplates.card_line(emoji, BoardTemplates.arrived_waiting_results())
-    if send.status is LabSendStatus.NO_SHOW:
-        return BoardTemplates.card_line(emoji, BoardTemplates.not_came())
-    if send.status is LabSendStatus.CANCELLED:
-        # Generic repaint fallback — the per-reason word is written by
-        # SendService.cancel_send at cancel time (1d №6).
-        return BoardTemplates.card_line(emoji, BoardTemplates.cancelled_by_manager())
-    return BoardTemplates.card_line(emoji, BoardTemplates.waiting())
-
-
 def _btn(text: str, act: LabCardAction, sid: int) -> InlineKeyboardButton:
     return styled_button(text, LabCardCb(act=act, sid=sid).pack(), style="primary")
 

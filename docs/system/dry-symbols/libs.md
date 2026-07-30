@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: ba5a05c22 · symbols 691 · documented 414 · undocumented 277 -->
+<!-- generated: 89794ef53 · symbols 691 · documented 414 · undocumented 277 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -83,7 +83,7 @@
 `close_meta(meta, outcome) -> None` — Close via the SAME `meta.registry_key` open() registered under (ф3 · `libs/llm/capture/recorder.py:209`
 
 ## compose
-`compose_card_body(header, status, blocks) -> str` — The shared F2-60 layout: header, blank line, status, blank line, then · `libs/telegram/board_card.py:99`
+`compose_card_body(header, status, blocks) -> str` — The shared F2-60 layout: header, blank line, status, blank line, then · `libs/telegram/board_card.py:101`
 `compose_relayed_speech(role, name, text) -> str` — HTML body for one relayed human message; caller sends with HTML. · `libs/telegram/speech.py:30`
 `compose_thread_header(display_name, role_label) -> str` — The conversation thread's bold header: «💬 <b>Name</b> (role)». · `libs/telegram/speech.py:47`
 `compose_thread_line(author, body_html) -> str` — One line of the thread: «— Ты: …» for the manager, «— Name: …» else. · `libs/telegram/speech.py:57`

@@ -51,17 +51,6 @@ class BoardTemplates:
 
     # ---- caption fragments ----------------------------------------------
     @staticmethod
-    def waiting() -> str:
-        return _t(ru="⏳ Ждём", uz="⏳ Kutyapmiz")
-
-    @staticmethod
-    def arrived_waiting_results() -> str:
-        return _t(
-            ru="✅ Пришла · ⏳ ждём результаты",
-            uz="✅ Keldi · ⏳ natijani kutyapmiz",
-        )
-
-    @staticmethod
     def not_arrived_yet() -> str:
         # 🔴 reply when a file is dropped in a personal topic before arrival.
         return _t(ru="🔴 Девушка ещё не пришла", uz="🔴 Qiz hali kelmadi")
@@ -136,18 +125,39 @@ class BoardTemplates:
             ),
         )
 
-    # ---- intake: aggregate header states (board caption ↔ topic header) --
-    @staticmethod
-    def checking_header(n: int, m: int) -> str:
-        return _t(ru=f"⏳ Проверяю {n}/{m}", uz=f"⏳ Tekshiraman {n}/{m}")
+    # ---- the collapsed card's state line (fix-3 §4.17, item r) -----------
+    # One line, one fact, the date INSIDE it — no middle dots, no parentheses.
 
     @staticmethod
-    def collecting_header(n: int, m: int) -> str:
-        return _t(ru=f"🟡 Собираю {n}/{m}", uz=f"🟡 Yig'yapman {n}/{m}")
+    def waiting_line(date_str: str) -> str:
+        """She is expected on this day — the card's state before she arrives."""
+        return _t(ru=f"Ждём {date_str}", uz=f"{date_str} kutyapmiz")
 
     @staticmethod
-    def collected_header(m: int) -> str:
-        return _t(ru=f"🟢 Собрано {m}/{m}", uz=f"🟢 Yig'ildi {m}/{m}")
+    def came_line(date_str: str) -> str:
+        """She arrived on this day; the panel above is still filling."""
+        return _t(ru=f"Пришла {date_str}", uz=f"{date_str} keldi")
+
+    @staticmethod
+    def collected_line(date_str: str) -> str:
+        """The collection finished on this day — the panel is complete."""
+        return _t(ru=f"Всё собрано {date_str}", uz=f"Hammasi yig'ildi {date_str}")
+
+    @staticmethod
+    def no_show_line(date_str: str) -> str:
+        """She did not come on the day she was due (never the press day)."""
+        return _t(ru=f"❌ Не пришла {date_str}", uz=f"❌ Kelmadi {date_str}")
+
+    @staticmethod
+    def cancelled_line(date_str: str) -> str:
+        """The send was cancelled on this day — the decision is the fact."""
+        return _t(ru=f"❌ Отменено {date_str}", uz=f"❌ Bekor qilindi {date_str}")
+
+    @staticmethod
+    def bar_counter(filled: int, total: int) -> str:
+        """The number under the progress bar — the bar shows the shape, this
+        line carries the truth (8 cells cannot express 34 slots exactly)."""
+        return _t(ru=f"{filled} из {total}", uz=f"{filled} / {total}")
 
     @staticmethod
     def collected_short(n: int) -> str:

@@ -16,7 +16,6 @@ from typing import TYPE_CHECKING, Literal
 from apps.lab.features.board.card_dates import NO_CARD_DATES, CardDates
 from apps.lab.features.board.panels import panel_items
 from apps.lab.features.board.render import (
-    base_caption,
     force_uz,
     program_emoji,
     short_name,
@@ -64,21 +63,6 @@ def _counts(snapshot: LabSnapshot) -> tuple[int, int]:
     return filled, len(snapshot.slots)
 
 
-def header_state(snapshot: LabSnapshot) -> str:
-    """The aggregate header's state line (no program emoji), from the snapshot."""
-    filled, total = _counts(snapshot)
-    if snapshot.collected:
-        return BoardTemplates.collected_header(total)
-    if filled == 0:
-        return BoardTemplates.checking_header(filled, total)
-    return BoardTemplates.collecting_header(filled, total)
-
-
-def header_caption(send: LabSend, snapshot: LabSnapshot) -> str:
-    """The `🤰 · <state> N/M` line shared by the board card and the topic header."""
-    return BoardTemplates.card_line(program_emoji(send.program), header_state(snapshot))
-
-
 def _utf16_len(s: str) -> int:
     """Caption length as Telegram counts it — UTF-16 code units (emoji = 2)."""
     return len(s.encode("utf-16-le")) // 2
@@ -98,12 +82,46 @@ def panel_marks(snapshot: LabSnapshot) -> str:
     return "\n".join(lines)
 
 
-def _status_line(send: LabSend, snapshot: LabSnapshot) -> str:
-    # ARRIVED-with-trail shows the live N/M header; every other state (incl.
-    # ARRIVED-no-file-yet) keeps today's base wording (clarify C4).
-    if send.status is LabSendStatus.ARRIVED and snapshot.trail:
-        return header_caption(send, snapshot)
-    return base_caption(send)
+_BAR_CELLS = 8
+
+
+def progress_bar(filled: int, total: int) -> str:
+    """The collection's shape in 8 cells (fix-3 §4.17): 🟩 filled, ⬜ pending.
+
+    Scaled, not exact — 34 slots do not fit 8 cells, so the counter beneath
+    carries the number. One filled slot always lights ONE cell: the design's
+    «empty until the first result» means an empty bar is a statement, and a
+    result that rounds to zero must not go on making it.
+    """
+    if total <= 0:
+        return ""  # a program with no panel must not divide
+    green = 0 if filled <= 0 else max(1, round(filled / total * _BAR_CELLS))
+    green = min(green, _BAR_CELLS)
+    return "🟩" * green + "⬜" * (_BAR_CELLS - green)
+
+
+def _state_zone(send: LabSend, snapshot: LabSnapshot, *, day: date) -> list[str]:
+    """Zone 2 (fix-3 §4.17): what this card asserts right now, dated.
+
+    Terminal states are ONE line and no bar — the collection is over, and a bar
+    frozen at 3/34 would only invite the question «is it still filling?».
+    """
+    day_str = format_day_month(day)
+    if send.status is LabSendStatus.NO_SHOW:
+        return [BoardTemplates.no_show_line(day_str)]
+    if send.status is LabSendStatus.CANCELLED:
+        return [BoardTemplates.cancelled_line(day_str)]
+    if send.status is not LabSendStatus.ARRIVED:
+        return [BoardTemplates.waiting_line(day_str)]
+    filled, total = _counts(snapshot)
+    bar = progress_bar(filled, total)
+    tail = (
+        BoardTemplates.collected_line(day_str)
+        if snapshot.collected
+        else BoardTemplates.came_line(day_str)
+    )
+    counter = f"{bar}  {BoardTemplates.bar_counter(filled, total)}" if bar else ""
+    return [line for line in (counter, tail) if line]
 
 
 def _defining_day(
@@ -133,10 +151,10 @@ def _defining_day(
     return send.appointment_date or fallback
 
 
-def _header_name_and_date(
-    send: LabSend, snapshot: LabSnapshot, *, dates: CardDates
-) -> tuple[str, str]:
-    """Her short name (or, nameless, the send day) plus the §4.10 date."""
+def _header_name(send: LabSend, snapshot: LabSnapshot) -> str:
+    """Zone 1 (fix-3 §4.17): her program and her short name — nothing else.
+    Nameless (the passport has not been read yet) she is known by her send
+    day, which is what the operator has to go on."""
     # timezone.md #1: the created_at fallback is a manager-facing day —
     # convert the UTC timestamptz to the Tashkent business day first.
     created_day = send.created_at.astimezone(TASHKENT).date()
@@ -145,8 +163,7 @@ def _header_name_and_date(
         if snapshot.passport_name
         else format_day_month(created_day)
     )
-    day = _defining_day(send, snapshot, dates, fallback=created_day)
-    return name, format_day_month(day)
+    return f"{program_emoji(send.program)} {name}"
 
 
 def _block(
@@ -187,23 +204,25 @@ def card_caption(
 ) -> str:
     """The ONE checklist-card caption — board and pinned topic share this render.
 
-    Rendered as Telegram HTML (item 14, F2-60): a bold `{name} {date}` header
-    is the ONE line every card carries; the status/verdict line (+ manager +
-    note) follows on its own blank-line-separated block; expanded appends the
-    3 checklist blocks (analyses / УЗИ / anketa), each blank-line separated.
-    Every embedded free field (pseudonym, note) is escaped via
+    Three zones (fix-3 §4.17, item r), rendered as Telegram HTML: her program
+    and short name in bold · what the card asserts, dated, with a progress bar
+    above it from the moment she arrives · her manager last. Expanded appends
+    the 3 checklist blocks (analyses / УЗИ / anketa), each blank-line separated
+    and byte-unchanged. Every embedded free field (pseudonym) is escaped via
     `md_to_telegram_html` so a literal `<`/`&` is never an injection/parse risk.
-    If a long note ever pushes the caption over budget, degrade deterministically
-    to the header + «✅ Yig'ildi N» + the missing-⬜ lines only (design §4.11C) —
-    never a silent edit failure. `manager=None` (tests/legacy callers) → no
-    manager line. `dates` (fix-3 §4.10) carries the two days that are not on the
-    send row — callers resolve them once via `card_dates_for`; an arm that does
-    not apply to this status is simply ignored.
+    If the checklist ever pushes the caption over budget, degrade
+    deterministically to the header + «✅ Yig'ildi N» + the missing-⬜ lines
+    only (design §4.11C) — never a silent edit failure. `manager=None`
+    (tests/legacy callers) → no manager line. `dates` (fix-3 §4.10) carries the
+    two days that are not on the send row — callers resolve them once via
+    `card_dates_for`; an arm that does not apply to this status is ignored.
     """
     force_uz()
-    name, date_str = _header_name_and_date(send, snapshot, dates=dates)
-    header = bold_card_header(name, date_str)
-    status_parts = [_status_line(send, snapshot)]
+    header = bold_card_header(_header_name(send, snapshot))
+    created_day = send.created_at.astimezone(TASHKENT).date()
+    status_parts = _state_zone(
+        send, snapshot, day=_defining_day(send, snapshot, dates, fallback=created_day)
+    )
     if manager:
         status_parts.append(md_to_telegram_html(f"**{manager}**"))
     status = "\n".join(status_parts)

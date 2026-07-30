@@ -64,10 +64,13 @@ def test_overflow_degrades_to_missing_only(
     assert cap.count("✅ ") == 1  # no per-item ✅ lines survive the degrade
 
 
-def test_arrived_no_trail_keeps_waiting_wording(
+def test_arrived_with_nothing_in_yet_shows_an_empty_bar(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
+    # fix-3 §4.17 replaced the «✅ Keldi · ⏳ natijani kutyapmiz» wording: from
+    # arrival the card carries the bar, empty until the first result lands.
     send = make_lab_send(status=LabSendStatus.ARRIVED)
     snap = build_initial_snapshot(send.program, "X")
     cap = card_caption(send, snap, expanded=False, manager=None)
-    assert "natijani kutyapmiz" in cap
+    assert "⬜⬜⬜⬜⬜⬜⬜⬜" in cap
+    assert "natijani kutyapmiz" not in cap

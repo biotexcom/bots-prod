@@ -27,11 +27,10 @@ def test_button_labels_ru_branch() -> None:
 
 
 def test_caption_fragments_uz() -> None:
+    # fix-3 §4.17 retired the middle-dot state fragments («⏳ Kutyapmiz», «✅
+    # Keldi · ⏳ natijani kutyapmiz») with the layout that used them; the
+    # per-file reply fragment stays.
     _lang_var.set("uz")
-    assert BoardTemplates.waiting() == "⏳ Kutyapmiz"
-    assert (
-        BoardTemplates.arrived_waiting_results() == "✅ Keldi · ⏳ natijani kutyapmiz"
-    )
     assert BoardTemplates.not_arrived_yet() == "🔴 Qiz hali kelmadi"
 
 

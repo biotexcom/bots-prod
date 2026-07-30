@@ -8,7 +8,6 @@ import pytest
 from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
 from apps.lab.features.board.panels import panel_items
 from apps.lab.features.board.render import (
-    base_caption,
     card_keyboard,
     confirm_keyboard,
     jump_link,
@@ -33,15 +32,6 @@ def test_panel_counts() -> None:
     assert len(panel_items(LabProgram.SURROGATE)) == 35
     assert len(panel_items(LabProgram.SURROGATE_DONOR)) == 37
     assert len(panel_items(LabProgram.DONOR)) == 12
-
-
-def test_base_caption_states(make_lab_send: Callable[..., LabSend]) -> None:
-    waiting = base_caption(make_lab_send(status="announced"))
-    assert waiting.startswith("🤰")
-    arrived = base_caption(make_lab_send(status="arrived"))
-    assert "✅" in arrived
-    no_show = base_caption(make_lab_send(status="no_show"))
-    assert "❌" in no_show
 
 
 def test_confirm_came_row(make_lab_send: Callable[..., LabSend]) -> None:

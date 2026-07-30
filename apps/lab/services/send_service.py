@@ -33,21 +33,19 @@ from apps.lab.features.board.card_ops import (
     edit_card_caption_raw,
     post_card_photo,
 )
+from apps.lab.features.board.intake_render import card_caption
 from apps.lab.features.board.render import (
     PROGRAM_TOPIC_ICON,
     force_uz,
     jump_link,
-    program_emoji,
     topic_title,
 )
-from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import LabProgram, LabSendStatus
 from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import build_initial_snapshot, merge_snapshot_for_program
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.lab_send_watchman import fire_lab_surface
-from libs.core.date_format import format_day_month
-from libs.core.timezone import TASHKENT, business_today
+from libs.core.timezone import business_today
 from libs.lab_link import CandidateLabSink, LabCancelReason, LabNotLoadedError
 from libs.telegram.delete_messages import delete_messages_chunked
 from libs.telegram.group_sender import GroupSender
@@ -337,29 +335,30 @@ class SendService:
     async def _tombstone_board_card(
         self, cfg: LabConfig, send: LabSend, send_id: int
     ) -> None:
-        """Cancelled-card tombstone: «❌ Bekor qilindi» + close date, keyboard
-        stripped. Routes through card_ops (dry pilot rule) — the helper owns
-        the _EDIT_ERRORS suppress+warn; body is HTML-safe (emoji + fixed
-        template word + date, no free field; fix-2a §4.14)."""
+        """Cancelled-card tombstone: the SAME three-zone card (fix-3 §4.17), now
+        stating «❌ Bekor qilindi» + the close date, with the keyboard stripped —
+        a live keyboard on a cancelled row could resurrect it via mark_came.
+
+        The caller fetched `send` BEFORE `mark_cancelled` landed, so the status
+        is re-stamped here; every free field the caption embeds is escaped by
+        `card_caption` itself (fix-2a §4.14). Routes through card_ops (dry pilot
+        rule) — the helper owns the _EDIT_ERRORS suppress+warn."""
         assert send.board_message_id is not None  # gated by the caller
         force_uz()
-        word = BoardTemplates.cancelled_by_manager()
-        closed_at = await self._repo.closed_at(send_id)
-        close_date = (
-            closed_at.astimezone(TASHKENT).date()
-            if closed_at
-            else send.created_at.astimezone(TASHKENT).date()
-        )
-        body = BoardTemplates.card_line(
-            program_emoji(send.program),
-            word,
-            format_day_month(close_date),
-        )
+        cancelled = send.model_copy(update={"status": LabSendStatus.CANCELLED})
+        snapshot = await self._repo.read_snapshot(send_id)
+        manager = await self._repo.manager_pseudonym(send_id)
         await edit_card_caption_raw(
             self._sender,
             cfg.group_id,
             send.board_message_id,
-            body,
+            card_caption(
+                cancelled,
+                snapshot,
+                expanded=False,
+                manager=manager,
+                dates=await card_dates_for(self._repo, cancelled),
+            ),
             None,
         )
 

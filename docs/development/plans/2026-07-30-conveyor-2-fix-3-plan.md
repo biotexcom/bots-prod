@@ -996,6 +996,27 @@ bar); budget property re-run (bar ≈ 16 UTF-16 units — assert worst case ≤ 
 implement; full suite; commit `fix3(T12): lab board 3-zone progress-bar layout`.
 **DoD:** collapsed captions match the mockups; expanded checklist blocks byte-unchanged.
 
+**Execute amendments (2026-07-30, session B):**
+- C1 **One filled slot always lights ONE cell.** The plan's bare
+  `round(filled / total * 8)` renders 1/35 as an EMPTY bar — indistinguishable from «nothing
+  yet», while the design says the bar is «EMPTY until the first result». `progress_bar` keeps
+  the rounding but floors a non-zero fill at one green cell.
+- C2 **The retired layout is DELETED, not left dead.** Clarify 16 said `_status_line` /
+  `header_caption` / `header_state` are REPLACED; with the 3-zone card shipped, they and their
+  only remaining callees (`render.base_caption`, `BoardTemplates.waiting` /
+  `arrived_waiting_results` / `checking_header` / `collecting_header` / `collected_header`)
+  had no prod caller left, so they are removed with their tests (selfheal ruler §4 DEAD).
+  `card_line`, `collected_short`, `not_came`, `cancelled_by_manager`, `not_arrived_yet` stay —
+  buttons, the degrade path and the per-file replies still use them.
+- C3 **The cancelled tombstone renders the SAME card.** `_tombstone_board_card` composed its
+  own middle-dot body (`🤰 · ❌ Bekor qilindi · 25 iyun`) — the one board card that would have
+  survived item (r) in the old style, and a cancelled card IS one of the mockup's five states.
+  It now calls `card_caption` with the status re-stamped CANCELLED (the caller fetched the row
+  before `mark_cancelled` landed) and keeps its keyboard strip.
+- C4 Test note for the next session: the ⬜ glyph is now shared by the progress bar and the
+  checklist, so «is the panel expanded?» is asserted via `_has_checklist` (a line STARTING
+  with «⬜ » / «✅ »), never the bare glyph.
+
 ### Task 13 — list↔card accordion parity (design 4.9) [P]
 
 **Files:**

@@ -23,6 +23,13 @@ GROUP_ID = -1001234567890
 BOARD_TOPIC_ID = 2
 
 
+def _has_checklist(caption: str) -> bool:
+    """Is the expanded panel in this caption? A checklist line is «✅/⬜ name»
+    at the START of a line — the fix-3 §4.17 progress bar is a bare 8-cell run,
+    so the glyph alone no longer tells the two apart."""
+    return any(line.startswith(("⬜ ", "✅ ")) for line in caption.splitlines())
+
+
 @pytest.fixture
 def registry() -> dict[int, LabConfig]:
     return {
@@ -71,7 +78,8 @@ async def test_first_open_posts_and_pins_passport(
     # the pinned anchor IS the unified card: photo + card caption + keyboard
     bot.send_photo.assert_awaited_once()
     assert bot.send_photo.call_args.kwargs["reply_markup"] is not None
-    assert "⬜" not in bot.send_photo.call_args.kwargs["caption"]  # item 5: collapsed
+    # item 5: collapsed — the panel appears only behind [📋]
+    assert not _has_checklist(bot.send_photo.call_args.kwargs["caption"])
     bot.pin_chat_message.assert_awaited_once()
     repo.set_header_message_id.assert_awaited_once_with(5, 70)
     repo.set_topic_thread.assert_awaited_once_with(
@@ -105,7 +113,7 @@ async def test_open_topic_posts_collapsed_card(
     force_uz()
     caption = bot.send_photo.call_args.kwargs["caption"]
     assert caption == card_caption(send, snap, expanded=False, manager=None)
-    assert "⬜" not in caption  # collapsed — no ⬜ panel until [📋]
+    assert not _has_checklist(caption)  # collapsed — no checklist line until [📋]
 
 
 async def test_open_existing_live_topic_does_not_repost(
@@ -164,7 +172,7 @@ async def test_open_after_sweep_rebuilds_and_marks_restored(
     bot.send_photo.assert_awaited_once()
     # item 5: the rebuilt card opens collapsed — the restored marks live in the
     # snapshot (restored=True below), not the caption, until [📋] expands.
-    assert "⬜" not in bot.send_photo.call_args.kwargs["caption"]
+    assert not _has_checklist(bot.send_photo.call_args.kwargs["caption"])
     bot.pin_chat_message.assert_awaited_once()
     repo.set_header_message_id.assert_awaited_once_with(5, 71)
     repo.set_topic_thread.assert_awaited_once_with(5, 99, restored=True, created_by=111)
@@ -294,7 +302,7 @@ async def test_toggle_list_reveals_panel_item(
     svc = _service(registry, repo, AsyncMock(), AsyncMock())
 
     cap, _kb = await svc.toggle_list(5, show=True)
-    assert "⬜" in cap  # a checklist item appeared
+    assert _has_checklist(cap)  # a checklist item appeared
 
 
 async def test_toggle_list_persists_expand_state(
@@ -328,7 +336,7 @@ async def test_toggle_topic_card_has_topic_scope_and_no_mavzu(
     svc = _service(registry, repo, AsyncMock(), AsyncMock())
 
     cap, kb = await svc.toggle_topic_card(5, show=True)
-    assert "⬜" in cap
+    assert _has_checklist(cap)
     (toggle,) = kb.inline_keyboard[0]  # single-button row — no Mavzu in a topic
     assert toggle.callback_data is not None
     assert LabCardCb.unpack(toggle.callback_data).act is LabCardAction.TOPIC_LIST_HIDE
@@ -389,7 +397,7 @@ async def test_toggle_list_show_none_restores_persisted_state_without_write(
     cap, kb = await svc.toggle_list(5)
 
     repo.set_board_expanded.assert_not_awaited()
-    assert "⬜" in cap  # rendered in the persisted EXPANDED state
+    assert _has_checklist(cap)  # rendered in the persisted EXPANDED state
     toggle = kb.inline_keyboard[0][0]
     assert toggle.callback_data is not None
     assert LabCardCb.unpack(toggle.callback_data).act is LabCardAction.LIST_HIDE

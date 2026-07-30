@@ -607,6 +607,8 @@ async def test_cancel_send_reasoned_close_shows_by_manager_word(
         send_id=5, lab_id=LAB_ID, status="announced", board_message_id=42
     )
     repo.closed_at.return_value = None
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, "X")
+    repo.manager_pseudonym.return_value = None
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
     svc = _service(registry, repo, bot, topics)
@@ -618,7 +620,9 @@ async def test_cancel_send_reasoned_close_shows_by_manager_word(
     )
     force_uz()
     caption = bot.edit_message_caption.call_args.kwargs["caption"]
-    assert BoardTemplates.cancelled_by_manager() in caption
+    # fix-3 §4.17: the tombstone is the same three-zone card, so the cancelled
+    # word now rides its dated state line.
+    assert BoardTemplates.cancelled_line("12 iyun") in caption
 
 
 # ---- 1d Task 7: CandidateLabSink wiring (frozen clock — drift-lock #16) -----

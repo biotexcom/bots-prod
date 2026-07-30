@@ -18,7 +18,9 @@ from aiogram.exceptions import (
 )
 
 from apps.lab.config import LabConfig
+from apps.lab.models.enums import LabProgram
 from apps.lab.models.send import LabSend
+from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.send_service import SendService
 from libs.telegram.group_sender import GroupSender
@@ -56,6 +58,9 @@ async def test_cancel_send_closed_by_manager_marks_and_repaints(
     # still tombstones the card in place — "rescheduled" deletes it instead
     # (test_reschedule_deletes_the_old_board_card below).
     repo = AsyncMock(spec=LabRepository)
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
+    repo.manager_pseudonym.return_value = None
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="announced", board_message_id=100
     )
@@ -82,6 +87,9 @@ async def test_cancel_send_close_reason_caption(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
+    repo.manager_pseudonym.return_value = None
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="announced", board_message_id=100
     )
@@ -98,6 +106,9 @@ async def test_cancel_send_idempotent(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
+    repo.manager_pseudonym.return_value = None
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(send_id=5, lab_id=LAB_ID, status="cancelled")
     bot = AsyncMock(spec=Bot)
     svc = _service(repo, bot, AsyncMock(spec=TopicService))
@@ -114,6 +125,9 @@ async def test_cancel_deletes_live_topic(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
+    repo.manager_pseudonym.return_value = None
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=42
     )
@@ -134,6 +148,9 @@ async def test_reschedule_deletes_the_old_board_card(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
+    repo.manager_pseudonym.return_value = None
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="announced", board_message_id=42
     )
@@ -150,6 +167,9 @@ async def test_closed_by_manager_still_tombstones_the_card(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
+    repo.manager_pseudonym.return_value = None
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="announced", board_message_id=42
     )
@@ -182,6 +202,9 @@ async def test_reschedule_card_delete_transient_never_fails_the_cancel(
     # a lost replacement is not). All 4 added types pinned (cf. edfba072 —
     # BadRequest/Forbidden alone is the proven-too-narrow set).
     repo = AsyncMock(spec=LabRepository)
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
+    repo.manager_pseudonym.return_value = None
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="announced", board_message_id=100
     )
@@ -213,6 +236,9 @@ async def test_tombstone_fallback_close_date_is_tashkent(
         send_id=5, lab_id=LAB_ID, status="announced", board_message_id=100
     ).model_copy(update={"created_at": datetime(2026, 6, 11, 21, 0, tzinfo=UTC)})
     repo = AsyncMock(spec=LabRepository)
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
+    repo.manager_pseudonym.return_value = None
+    repo.came_at.return_value = None
     repo.get.return_value = send
     repo.closed_at.return_value = None
     bot = AsyncMock(spec=Bot)
