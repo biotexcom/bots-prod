@@ -157,7 +157,25 @@ All from the owner, in chat, 2026-07-30. Do NOT re-litigate; do NOT re-ask at De
     girl is returned in the database but never removed from the Redis batches and the list is never
     re-posted — the manager keeps seeing a ghost until he re-opens the list. That path must reach
     the error topic like every other prod-reachable failure.
-19. **Delivery:** the dev cycle runs on `master`; production gets ONE port commit on `main`. The
+20. **Ten phones is the ceiling and nothing fails at it** (owner 2026-07-30: «оставить 10 и не
+    трогать»). When merging the entered numbers into an existing card would push the total past
+    ten, the surplus is simply not added — no refusal, no error, no message. The card keeps ten.
+21. **Trash reasons stay TWO separate enums that are combined where a check needs both** (owner
+    2026-07-30: «в коде есть два класса енумов, потом они объединяются»). Origin is the reason
+    they differ: the first set is what a trainee presses in обзвон, the second is what the system
+    writes when a girl leaves Потенциальные. Concretely:
+    - `TrashReason` (`apps/call_bot/models/enums.py:75`) is UNCHANGED — five values, and
+      `dead_number` STAYS (it has zero production rows but the trash-block renderer still maps it,
+      guarded by `tests/apps/call_bot/features/trainee/test_render_card_trash.py`);
+    - a second enum is added for the pipeline side, holding `archived_by_manager` (9 production
+      rows, written by `apps/potential/services/archive_service.py:120` and never declared until
+      now);
+    - wherever "is this a valid trash reason" is asked, the union of the two is used.
+    - `duplicate` is NOT declared: Job A deletes all 12 rows that carry it, so after the job the
+      value has no rows and no future writer.
+    The trash column itself is untouched — one text column, no migration, no second column: the
+    word already tells you which side wrote it.
+22. **Delivery:** the dev cycle runs on `master`; production gets ONE port commit on `main`. The
     conveyor work on `master` must NOT reach production. See the next section.
 
 ## SCREEN — the exact surface, owner-approved 2026-07-30
@@ -226,17 +244,24 @@ phones of the 12 twins already exist on live cards, so nothing is lost by deleti
 The rehearsal proved pairs 1 and 3 move cleanly and pair 2 (Дилдора) trips
 `idx_unique_contact_returned_to_queue` — hence the ordering.
 
-### Job B — the two girls the owner pulled back out of the archive
-Owner picked them off the list of all 9 archive decisions: **Davlatova Sarvinoz** (contact 2233,
-+998975452770, archived 2026-06-08, «Пока не хочет участвовать в программе — муж не дал
-разрешения») and **Чарос** (contact 3966, +998947679795, archived 2026-07-17, «Пока не хочет
-участвовать в программе»). Both are non-medical refusals; the owner left every doctor-driven
-archive alone.
+### Job B — the three girls the owner pulled back out of the archive
+Owner picked them off the list of all 9 archive decisions; every doctor-driven archive he left
+alone, so all three are non-medical:
+
+| contact | girl | phone | archived | the reason recorded then |
+|---|---|---|---|---|
+| 2233 | Davlatova Sarvinoz | +998975452770 | 2026-06-08 | «Пока не хочет участвовать в программе — муж не дал разрешения» |
+| 3966 | Чарос | +998947679795 | 2026-07-17 | «Пока не хочет участвовать в программе» |
+| 24045 | Alimova Mohichehra | +998502102477 | 2026-06-22 | «У девушки пока нет средств на лечение, поэтому временно не может лечиться — возвращается в очередь обзвона. После того как найдутся средства и гинеколог проведёт лечение, она сможет продолжить участие в программе» |
+
+The third one is the case where the recorded text SAYS «возвращается в очередь обзвона» and the
+manager pressed 🗑 Архив instead of ↩️ В обзвон — the archive contradicted its own reason, and she
+has been unreachable since.
 Per girl: (1) remove the `contact_archived` event — his ruling, «в истории не должно быть архива»,
 and it is also what keeps her out of the обзвон queue; (2) write a `contact_returned_to_queue`
 event **carrying the SAME reason text that the archive carried** — his ruling, «текст причины уже
 в архиве», so no new wording is invented; (3) move the card out of `contacts_trash` back into
-`contacts` so she reaches the calling queue. Step 2 needs LOCKED §15 first: both girls already own
+`contacts` so she reaches the calling queue. Step 2 needs LOCKED §15 first: all three already own
 a return event.
 
 ### Evidence gathered 2026-07-30 — do not re-derive it
@@ -354,8 +379,7 @@ Design only. Produce `docs/development/plans/2026-07-30-obzvon-add-dedup-design.
   what is written, what the pipeline event carries;
 - take-and-replace (LOCKED §3–4): which Redis keys move, who re-renders, what happens when the
   batch is exhausted or the previous holder has her card open;
-- phone merge semantics and the ⭐ invariant (LOCKED §6), including the **open question**: what to
-  do when a merge would exceed ten numbers — refuse the save, or keep the first ten;
+- phone merge semantics and the ⭐ invariant (LOCKED §6 and §20);
 - **the edit path `PUT /form/{contact_id}`** — it writes phones with no duplicate check at all, so
   the guard test cannot go green without it; decide its rule (refuse a number that lives on another
   live card, with the same «two different cards» message as LOCKED §8) and keep its REPLACE
@@ -508,14 +532,6 @@ Design only. Produce `docs/development/plans/2026-07-30-obzvon-add-dedup-design.
   tested is Design's call.
 - The **global unique phone index** is deliberately NOT in this phase (owner: separate later
   change, so the two are independently revertible).
-- **Open question left for Design:** what happens when merging phones would exceed ten — refuse the
-  save, or accept the first ten. The owner was asked and said it can be settled at Design.
-- **Open question left for Design: the trash-reason vocabulary drift.** The code enum
-  `TrashReason` (`apps/call_bot/models/enums.py:75`) declares `dead_number`, which has ZERO rows in
-  production, while production carries two values the enum does not know — `duplicate` (12 rows)
-  and `archived_by_manager` (9 rows), both written by hand-run operations. The history block
-  cannot label those 21 cards until the two lists agree. Proposal put to the owner: add both to
-  the enum, drop `dead_number`. Awaiting his word.
 - **UZ wording** for the new strings (the call-in-progress refusal, the history header, the
   «two different cards» refusal, the edit-path refusal) is drafted only where quoted in LOCKED;
   Design finalises every RU/UZ pair and the templates test that asserts the UZ branch.
