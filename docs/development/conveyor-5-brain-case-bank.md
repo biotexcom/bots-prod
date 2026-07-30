@@ -952,6 +952,11 @@ validation of what the eye claims to have read.
   leak) and C2 (internal ids). When auditing a brain: whatever a rule EXPLAINS
   to the brain next to a mandatory-ask duty, the brain will explain to the
   human — mark WHY-clauses as unquotable.
+- **Second sighting (same night, 00:36:30, program-SWITCH flow):** «❓ Почему
+  меняем программу с суррогатной на донора? Нужна причина — **она сохранится
+  в карточке**.» — the identical storage-rationale tail in a DIFFERENT flow,
+  confirming the owner's «и не только здесь такой бред был»: the cure must
+  sweep EVERY ask site of this brain, not the reschedule wording alone.
 - **Application vehicle:** conveyor-2-fix-3 item (g) (owner 2026-07-30).
 
 ## C34 — AFTER-ARRIVAL cancel/reschedule: name the fact out loud, raise the reason bar (owner 2026-07-30)
