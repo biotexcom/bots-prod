@@ -164,16 +164,16 @@ class TopicService:
 
     async def bootstrap_board(self, *, group_id: int, board_name: str) -> int:
         """Rename the built-in General topic to the board name (item 13) and return
-        its thread id (GENERAL_THREAD_ID). The board + the girl-less general
-        questions both live in this one main topic — reverses the old «hide General
-        + create a dedicated board topic» intent."""
+        its thread id (GENERAL_THREAD_ID). The board lives in this one main topic —
+        reverses the old «hide General + create a dedicated board topic» intent.
+        Since fix-3 §4.18 the rename is the WHOLE bootstrap: no instruction post
+        follows it."""
         try:
             await self._bot.edit_general_forum_topic(chat_id=group_id, name=board_name)
         except TelegramBadRequest as exc:
             # Telegram 400s an edit that changes nothing (cf. the lab's
             # edit_forum_topic rename handling) — every boot after the first is
-            # exactly that. A benign noop must not abort the caller's bootstrap
-            # (it would skip the header re-post behind one isolation catch).
+            # exactly that. A benign noop must not abort the caller's bootstrap.
             # Both server spellings («message is not modified» / TOPIC_NOT_MODIFIED).
             low = exc.message.lower()
             if "not modified" not in low and "not_modified" not in low:

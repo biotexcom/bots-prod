@@ -52,11 +52,6 @@ class DoctorBoardTemplates:
         return _t(ru="📋 Скрыть", uz="📋 Yashirish")
 
     @staticmethod
-    def board_header() -> str:
-        """The one-line pinned board header."""
-        return _t(ru="🥼 Доска заключений", uz="🥼 Xulosalar doskasi")
-
-    @staticmethod
     def uzi_header() -> str:
         """The УЗИ summary's header word (bold applied by the composer). Lost
         its trailing colon in fix-4 — the head line reads «УЗИ — видео + …»."""

@@ -61,23 +61,6 @@ class BoardTemplates:
         # have no HTML). Hard-UZ on screen.
         return _t(ru="🧪 Анализы", uz="🧪 Tahlillar")
 
-    @staticmethod
-    def board_header() -> str:
-        return _t(
-            ru=(
-                "🧪 <b>Анализы</b>\n\n"
-                "Здесь появляется карточка на каждую девушку, отправленную "
-                "на анализы. Отметьте «✅ Пришла» или «❌ Не пришла» и "
-                "откройте топик кнопкой «📂 Топик»."
-            ),
-            uz=(
-                "🧪 <b>Tahlillar</b>\n\n"
-                "Bu yerda tahlilga yuborilgan har bir qiz uchun karta "
-                "paydo bo'ladi. «✅ Keldi» yoki «❌ Kelmadi» deb belgilang "
-                "va «📂 Mavzu» tugmasi bilan mavzuni oching."
-            ),
-        )
-
     # ---- intake: per-file status lines (design §3) ----------------------
     @staticmethod
     def status_line(verdict: FileVerdict) -> str:

@@ -53,30 +53,22 @@ async def setup(container: AsyncContainer) -> Router:
 async def _bootstrap_boards(
     container: AsyncContainer, registry: DoctorRegistry
 ) -> None:
-    """Once per doctor group at startup: rename General → «Заключения» and re-post
-    the pinned board header. The rename is idempotent; the header is re-posted +
-    re-pinned each startup (a benign duplicate, matching the lab board precedent —
-    not deduped). A misconfigured group is logged + skipped, never breaking startup."""
+    """Once per doctor group at startup: rename General → «Заключения».
+
+    fix-3 §4.18 (item s): the pinned instruction post is GONE here too — same
+    reason as the lab board, and the doctor group had it re-posted on every
+    restart. The rename is idempotent and silent; a misconfigured group is
+    logged + skipped, never breaking startup."""
     from apps.doctor.features.board.render import force_ru
     from apps.doctor.features.board.templates import DoctorBoardTemplates
-    from libs.telegram.group_sender import GroupSender
     from libs.topics.topic_service import TopicService
 
     topics = await container.get(TopicService)
-    sender = await container.get(GroupSender)
     force_ru()
     title = DoctorBoardTemplates.board_topic_title()
-    header = DoctorBoardTemplates.board_header()
     for group_id in registry.group_ids():
         try:
             await topics.bootstrap_board(group_id=group_id, board_name=title)
-            msg = await sender.send_message(
-                group_id,
-                message_thread_id=GENERAL_THREAD_ID,
-                text=header,
-                parse_mode="HTML",
-            )
-            await sender.pin_chat_message(group_id, msg.message_id)
             logger.info("doctor_board_bootstrapped", group_id=group_id)
         except Exception:
             logger.exception("doctor_board_bootstrap_failed", group_id=group_id)

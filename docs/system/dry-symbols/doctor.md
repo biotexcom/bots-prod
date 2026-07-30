@@ -1,14 +1,13 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 88eccda72 · symbols 172 · documented 169 · undocumented 3 -->
+<!-- generated: 398b56e7f · symbols 171 · documented 168 · undocumented 3 -->
 
 ## all
-`all_in_norm() -> str` — The clean-summary verdict. · `apps/doctor/features/board/templates.py:116`
-`all_zones_clean() -> str` — The clean-ultrasound verdict. · `apps/doctor/features/board/templates.py:73`
+`all_in_norm() -> str` — The clean-summary verdict. · `apps/doctor/features/board/templates.py:111`
+`all_zones_clean() -> str` — The clean-ultrasound verdict. · `apps/doctor/features/board/templates.py:68`
 
 ## board
 `board_caption(program, girl_name, passport_name, dispatch_date, status, blocks) -> str` — The doctor card body (F2-60), composed through the SHARED layout core: · `apps/doctor/features/board/render.py:77`
-`board_header() -> str` — The one-line pinned board header. · `apps/doctor/features/board/templates.py:54`
 `board_topic_title() -> str` — The renamed General-topic title for the doctor board. · `apps/doctor/features/board/templates.py:34`
 
 ## build
@@ -85,10 +84,10 @@
 `list_show() -> str` — The 📋 show-checklist button label. · `apps/doctor/features/board/templates.py:44`
 
 ## no
-`no_echo_pathology() -> str` — The tail of the clean-zones line. · `apps/doctor/features/board/templates.py:89`
-`no_endometrium_warn() -> str` — Warning when the endometrium measurement is missing from the бланк. · `apps/doctor/features/board/templates.py:173`
-`no_follicles_warn() -> str` — Warning when the follicles are missing from the pelvic бланк — the · `apps/doctor/features/board/templates.py:162`
-`no_uzi_conclusion_warn() -> str` — Warning when a УЗИ video arrives without a sonographer's бланк. · `apps/doctor/features/board/templates.py:154`
+`no_echo_pathology() -> str` — The tail of the clean-zones line. · `apps/doctor/features/board/templates.py:84`
+`no_endometrium_warn() -> str` — Warning when the endometrium measurement is missing from the бланк. · `apps/doctor/features/board/templates.py:168`
+`no_follicles_warn() -> str` — Warning when the follicles are missing from the pelvic бланк — the · `apps/doctor/features/board/templates.py:157`
+`no_uzi_conclusion_warn() -> str` — Warning when a УЗИ video arrives without a sonographer's бланк. · `apps/doctor/features/board/templates.py:149`
 
 ## nurse
 `nurse_id_of_group(group_db_id, telegram_id) -> int | None` — The `nurses.id` of an active nurse of this group, or None (ф5 rights: · `apps/doctor/repositories/registry_repo.py:91`
@@ -128,19 +127,19 @@
 `set_topic_thread(case_id, thread_id, created_by) -> None` — Bind the personal topic thread + append a TOPIC_CREATED event. · `apps/doctor/repositories/case_repo.py:193`
 
 ## status
-`status_approved() -> str` — `approved` with no treatment prescribed. · `apps/doctor/features/board/templates.py:192`
-`status_approved_treatment() -> str` — `approved` that carries a treatment plan. · `apps/doctor/features/board/templates.py:197`
-`status_cure_first() -> str` — `cure_first` — treat her before the programme decision. · `apps/doctor/features/board/templates.py:205`
-`status_preliminary() -> str` — `preliminary_approved` (F2-67) — fits, on an incomplete panel. · `apps/doctor/features/board/templates.py:210`
-`status_rejected() -> str` — `rejected`. · `apps/doctor/features/board/templates.py:215`
-`status_waiting() -> str` — No committed verdict yet — she is waiting on the doctor. · `apps/doctor/features/board/templates.py:187`
+`status_approved() -> str` — `approved` with no treatment prescribed. · `apps/doctor/features/board/templates.py:187`
+`status_approved_treatment() -> str` — `approved` that carries a treatment plan. · `apps/doctor/features/board/templates.py:192`
+`status_cure_first() -> str` — `cure_first` — treat her before the programme decision. · `apps/doctor/features/board/templates.py:200`
+`status_preliminary() -> str` — `preliminary_approved` (F2-67) — fits, on an incomplete panel. · `apps/doctor/features/board/templates.py:205`
+`status_rejected() -> str` — `rejected`. · `apps/doctor/features/board/templates.py:210`
+`status_waiting() -> str` — No committed verdict yet — she is waiting on the doctor. · `apps/doctor/features/board/templates.py:182`
 
 ## tail
-`tail_cure() -> str` — Caption tail of a `cure_first` verdict. · `apps/doctor/features/board/templates.py:232`
-`tail_fits() -> str` — Caption tail of an `approved` verdict with no plan. · `apps/doctor/features/board/templates.py:222`
-`tail_fits_plan() -> str` — Caption tail of an `approved` verdict that carries treatment. · `apps/doctor/features/board/templates.py:227`
-`tail_preliminary() -> str` — Caption tail of a `preliminary_approved` verdict (fix-4 F2-67). · `apps/doctor/features/board/templates.py:237`
-`tail_reject() -> str` — Caption tail of a `rejected` verdict. · `apps/doctor/features/board/templates.py:242`
+`tail_cure() -> str` — Caption tail of a `cure_first` verdict. · `apps/doctor/features/board/templates.py:227`
+`tail_fits() -> str` — Caption tail of an `approved` verdict with no plan. · `apps/doctor/features/board/templates.py:217`
+`tail_fits_plan() -> str` — Caption tail of an `approved` verdict that carries treatment. · `apps/doctor/features/board/templates.py:222`
+`tail_preliminary() -> str` — Caption tail of a `preliminary_approved` verdict (fix-4 F2-67). · `apps/doctor/features/board/templates.py:232`
+`tail_reject() -> str` — Caption tail of a `rejected` verdict. · `apps/doctor/features/board/templates.py:237`
 
 ## topic
 `topic_btn() -> str` — The 📂 open-personal-topic button label. · `apps/doctor/features/board/templates.py:39`
@@ -155,20 +154,20 @@
 `verdict_tail(kind, has_plan) -> str` — The caption tail a decided card wears (§4.8-4): `· 🟢 Подходит` · · `apps/doctor/features/board/render.py:244`
 
 ## other verbs
-`analyses_header() -> str` — The one analyses summary's header word. · `apps/doctor/features/board/templates.py:103`
-`analysis_category(category) -> str` — A summary heading, by `AnalysisCategory` VALUE (a plain str keeps · `apps/doctor/features/board/templates.py:134`
-`anketa_header() -> str` — The анкета delivery-caption header. · `apps/doctor/features/board/templates.py:94`
+`analyses_header() -> str` — The one analyses summary's header word. · `apps/doctor/features/board/templates.py:98`
+`analysis_category(category) -> str` — A summary heading, by `AnalysisCategory` VALUE (a plain str keeps · `apps/doctor/features/board/templates.py:129`
+`anketa_header() -> str` — The анкета delivery-caption header. · `apps/doctor/features/board/templates.py:89`
 `apply_to_snapshot(case_id, mutate) -> DoctorCaseSnapshot` — Atomic read-modify-write in ONE txn under the row's `FOR UPDATE` lock. · `apps/doctor/repositories/case_repo.py:165`
 `ask_question(ask) -> int` — f9 §4.3: the manager's doctor-bound question about the girl. · `apps/doctor/adapters/doctor_link.py:278`
 `card_keyboard(case_id, place, jump_url, expanded) -> InlineKeyboardMarkup` — The doctor card keyboard. `place="topic"` omits the 📂 Топик button (the · `apps/doctor/features/board/render.py:170`
 `category_of(slot_id) -> AnalysisCategory` — The heading a slot belongs under. An unknown id lands in OTHER and pages · `apps/doctor/services/analysis_categories.py:96`
 `designated_presser_for(topic) -> DesignatedPresser | None` — The case DUTY doctor as the row-stamped designated presser (f8a) — · `apps/doctor/services/dialog_service.py:121`
-`deviations_count(n) -> str` — «⚠️ 2 отклонения» — the deviating-summary verdict. · `apps/doctor/features/board/templates.py:121`
+`deviations_count(n) -> str` — «⚠️ 2 отклонения» — the deviating-summary verdict. · `apps/doctor/features/board/templates.py:116`
 `dispatch_case(contact_id, program, send_id, girl_name, manager, duty, supplement, round_kind) -> DispatchResult` — Route + deliver one girl to her doctor. Raises DoctorNotConfiguredError · `apps/doctor/adapters/doctor_link.py:125`
 `evidence_pairs(topic, file_nos) -> list[FilePair]` — Resolve decision-basis file NUMBERS to `(file_id, kind)` pairs from · `apps/doctor/services/dialog_service.py:306`
 `execute(row, presser_id, topic) -> bool` — Deliver the relay; True = delivered (fate written), False = kept · `apps/doctor/services/relay_executor.py:131`
 `expected_line_for(topic) -> str` — ф6 T14: the ОЖИДАЕТСЯ line for the capture context — same snapshot + · `apps/doctor/services/dialog_service.py:294`
-`findings_count(n) -> str` — «⚠️ 2 с находками» — the with-findings ultrasound verdict. · `apps/doctor/features/board/templates.py:81`
+`findings_count(n) -> str` — «⚠️ 2 с находками» — the with-findings ultrasound verdict. · `apps/doctor/features/board/templates.py:76`
 `force_ru() -> None` — The doctor group surface renders in Russian for everyone (D4). · `apps/doctor/features/board/render.py:52`
 `group_ids() -> frozenset[int]` — Every configured doctor Telegram group id. · `apps/doctor/config.py:57`
 `handle_media(msg, state, seam) -> None` — Dispatch an inbound non-text message (f7 §4.13 + f8b §4.9): voice → · `apps/doctor/features/dialog/media.py:228`
@@ -177,26 +176,26 @@
 `load() -> DoctorRegistry` — Snapshot every active group + active-doctor duty into a DoctorRegistry. · `apps/doctor/repositories/registry_repo.py:24`
 `mark_topic_swept(case_id) -> None` — NULL the thread + append TOPIC_SWEPT (the sweep write-port target). · `apps/doctor/repositories/case_repo.py:212`
 `next_file_no(snap) -> int` — The next append-only file ordinal: max(existing) + 1, or 1 when empty. · `apps/doctor/models/snapshot.py:173`
-`norm_prefix() -> str` — The «— норма 3.9–5.6» reference prefix on a deviation line. · `apps/doctor/features/board/templates.py:129`
+`norm_prefix() -> str` — The «— норма 3.9–5.6» reference prefix on a deviation line. · `apps/doctor/features/board/templates.py:124`
 `observer_surface(topic) -> str` — The fate-table surface tag of this topic's case (f7 §4.8). · `apps/doctor/services/dialog_service.py:156`
 `panel_filename(label_ru, kind, index, paged) -> str` — The name a delivered file wears in the doctor's topic (F2-55-доп-2). · `apps/doctor/services/delivery.py:79`
-`positions_count(n) -> str` — «28 позиций» — how many panel positions the summary covers. · `apps/doctor/features/board/templates.py:108`
+`positions_count(n) -> str` — «28 позиций» — how many panel positions the summary covers. · `apps/doctor/features/board/templates.py:103`
 `press_actor_for(topic, telegram_id) -> DoctorActor | None` — WHO MAY PRESS this topic's decision buttons (f8a §4.1): the group's · `apps/doctor/services/dialog_service.py:110`
 `primary_for(duty) -> DutyRow | None` — The single active primary duty holder, or None (registry mis-seed). · `apps/doctor/config.py:50`
 `program_emoji(program) -> str` — 🤰 surrogate · 👑 surrogate+donor · 👶 donor (unknown → 🩺). · `apps/doctor/features/board/render.py:57`
 `read_snapshot(case_id) -> DoctorCaseSnapshot` — Validate the typed snapshot off the jsonb column (DB = source of truth). · `apps/doctor/repositories/case_repo.py:155`
-`recommended_prefix() -> str` — The «Рекомендовано:» finding-recommendation prefix. · `apps/doctor/features/board/templates.py:149`
+`recommended_prefix() -> str` — The «Рекомендовано:» finding-recommendation prefix. · `apps/doctor/features/board/templates.py:144`
 `record_round(case_id, send_id, round_no, board_mid, topic_mid, posted, kind, dispatch_date) -> None` — The ONE file_no assignment site (per-case append-only ordinals frozen · `apps/doctor/services/board_service.py:1511`
 `refresh_board_keyboard(case_id, force_no_topic) -> None` — Repaint the board card keyboard — the 📂 button flips 🟢↔🔵 as the topic · `apps/doctor/services/board_service.py:1594`
 `repaint_question_stage(case_id, glyph) -> None` — Flip the question-stage glyph on both cards and the topic title · `apps/doctor/services/board_service.py:1122`
 `round_for_send(snap, send_id) -> CaseRound | None` — The round already recorded for `send_id`, or None (idempotent re-entry). · `apps/doctor/models/snapshot.py:159`
 `routing_duty_for_doctor(doctor_id) -> DoctorDutyKind | None` — The case's routing duty = the doctor's VERDICT duty (ф5 fold · `apps/doctor/config.py:125`
-`sheets_count(n) -> str` — «3 листа» — the questionnaire album's page count. · `apps/doctor/features/board/templates.py:141`
+`sheets_count(n) -> str` — «3 листа» — the questionnaire album's page count. · `apps/doctor/features/board/templates.py:136`
 `speaker_prefix(speaker, text, message_id, stamp) -> str` — `[HH:MM #id] Name (role): text` when `message_id` is given (the batched · `apps/doctor/services/speakers.py:73`
 `toggle_list(case_id, show, cs, thread_id) -> tuple[str, InlineKeyboardMarkup]` — Recompute the card caption + keyboard with the checklist toggled. · `apps/doctor/services/board_service.py:1624`
-`uzi_header() -> str` — The УЗИ summary's header word (bold applied by the composer). Lost · `apps/doctor/features/board/templates.py:59`
+`uzi_header() -> str` — The УЗИ summary's header word (bold applied by the composer). Lost · `apps/doctor/features/board/templates.py:54`
 `verdicts_committed(case_id) -> list[CommittedVerdict]` — Every round's latest committed verdict, ordered by round (ф6 T10 · `apps/doctor/repositories/case_repo.py:305`
-`video_plus_conclusions(n) -> str` — «видео + 5 заключений» — what the one ultrasound album contains. · `apps/doctor/features/board/templates.py:65`
+`video_plus_conclusions(n) -> str` — «видео + 5 заключений» — what the one ultrasound album contains. · `apps/doctor/features/board/templates.py:60`
 
 ## types
 `AnalysisCategory` — A summary heading. English values (the house enum doctrine); the RU/UZ · `apps/doctor/services/analysis_categories.py:23`

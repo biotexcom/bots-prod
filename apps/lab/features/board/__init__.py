@@ -65,30 +65,23 @@ async def setup(container: AsyncContainer) -> Router:
 async def _bootstrap_boards(
     container: AsyncContainer, registry: dict[int, LabConfig]
 ) -> None:
-    """Item 13: once per lab group at startup, rename General → the board name and
-    (re)post the pinned board header into thread 1. Idempotent (a rename is a no-op
-    when unchanged; a re-posted header each restart is benign for a low-restart
-    lab). A misconfigured group NEVER breaks startup — logged + skipped."""
+    """Item 13: once per lab group at startup, rename General → the board name.
+
+    fix-3 §4.18 (item s): the pinned instruction post is GONE. It explained
+    buttons the operators press every day, it was re-posted and re-pinned on
+    every restart, and it sat above the cards it was explaining. The rename is
+    the whole bootstrap now — idempotent, silent. A misconfigured group NEVER
+    breaks startup: logged + skipped."""
     from apps.lab.features.board.render import force_uz
     from apps.lab.features.board.templates import BoardTemplates
-    from libs.telegram.group_sender import GroupSender
     from libs.topics.topic_service import TopicService
 
     topics = await container.get(TopicService)
-    sender = await container.get(GroupSender)
     force_uz()
     title = BoardTemplates.board_topic_title()
-    header = BoardTemplates.board_header()
     for cfg in registry.values():
         try:
             await topics.bootstrap_board(group_id=cfg.group_id, board_name=title)
-            msg = await sender.send_message(
-                cfg.group_id,
-                message_thread_id=GENERAL_THREAD_ID,
-                text=header,
-                parse_mode="HTML",
-            )
-            await sender.pin_chat_message(cfg.group_id, msg.message_id)
             logger.info("lab_board_bootstrapped", group_id=cfg.group_id)
         except Exception:
             logger.exception("lab_board_bootstrap_failed", group_id=cfg.group_id)
