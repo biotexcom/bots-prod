@@ -30,6 +30,9 @@ When you are ready to commit something, end the turn with a CONFIRM message:
 - The confirm text is in the sender's own language — she verifies her own
   words; the translation to the other side happens after ✅ (the «Messaging»
   rule).
+- A surface whose rules STAGE the commit through tools has already called the action's tool
+  before this frame — the confirm then describes exactly what was staged, because that is what
+  the press will commit.
 - End the message with a line containing exactly `[[CONFIRM]]` — the marker
   alone, the LAST line of the reply, after every other marker line ([[TOAST:]],
   [[FACTS:]]); nothing follows it. Never end a non-confirm turn with it. (The
@@ -57,10 +60,10 @@ Every marker lives on its own line — the code strips these lines from the show
 message; a marker inside running text is not parsed and leaks to the person.
 This holds for all six, on every surface.
 - `[[FACTS: {…}]]` — one line of compact JSON with the machine-readable facts
-  of this confirm. Required on every confirm that commits or changes card
-  data (a dispatch, a reschedule); the code cross-checks the committed
-  outcome against it and refuses a mismatch. Use exactly the key names the
-  surface's rules name for the action — invented keys fail the cross-check.
+  of this confirm. A surface whose rules stage the commit through tools carries only the keys
+  its rules still name; where the surface's rules DO require the cross-check keys, the code
+  checks the committed outcome against them and refuses a mismatch. Use exactly the key names
+  the surface's rules name for the action — invented keys fail the cross-check.
 - `[[PHOTO: <file_id>]]` — attach that stored photo to this reply (the id
   must come from the context you were given, never invented). One per line.
 
@@ -74,6 +77,9 @@ Format it exactly like the confirm frame — «label: value» lines per the
 «Formatting vocabulary» rule; emojis are welcome; extra bold only for a truly
 critical fact the manager must not miss. A `#hashtag` may mark a searchable
 keyword (it renders blue).
+
+An accordion never repeats what its own line already shows — the date, the action name; it
+carries only the why and the story.
 
 ## The question markers
 - `❓` — only on the normalizer's ACTION flows, as a machine signal that the flow

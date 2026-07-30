@@ -25,12 +25,16 @@ def _brain_texts() -> dict[str, str]:
 
 def test_producer_confirm_rule_names_the_three_facts() -> None:
     """Frame B (ledger 1): the confirm is ONE sentence carrying the program,
-    the lab and the weekday date — and the machine-checked FACTS contract.
-    A wording drift that drops the contract line silently breaks the code's
-    cross-check, so the contract is pinned here."""
+    the lab and the weekday date.
+
+    fix-3 §4.6 replaced the machine-checked 3-key `[[FACTS:]]` contract with the
+    STAGED promise — the tool ran before the confirm, so what was staged is what
+    ✅ commits. That promise is pinned here in the contract's place: a wording
+    drift that loses it would leave the confirm describing something the press
+    never committed."""
     src = _PRODUCER.read_text(encoding="utf-8")
     assert "## The confirm — one human sentence" in src
-    assert '[[FACTS: {"appointment_date": "YYYY-MM-DD", "lab_id": N' in src
+    assert "What you staged is exactly what ✅ will commit" in src
     for fact in ("the program", "the lab", "the date WITH its weekday"):
         assert fact in src, fact
 

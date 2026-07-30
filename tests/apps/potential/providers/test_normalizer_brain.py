@@ -231,8 +231,9 @@ def test_the_brain_never_names_the_retired_cancel_tool() -> None:
         "repeat_cesarean",
         "full_ru",
         "full_uz",
-        # fix-6 T3/T5: the lab ask's target and the reschedule importance flag.
-        "lab_id",
+        # fix-6 T5: the reschedule importance flag. `lab_id` left this list in
+        # fix-3 §4.19 — the lab ask has ONE destination (her own topic, resolved
+        # from her live send), so the model names no lab at all.
         "important",
     ],
 )

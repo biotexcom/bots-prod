@@ -1334,3 +1334,18 @@ No orphan requirement; no orphan task (T15 serves 4.13; T21 serves the phase bar
 - [x] REUSE-CATALOG: PASS — the §3 ledger names all 8 card shards + registry + 4 symbol
   shards read; nearest components and reuse/not-reuse verdicts stated; probe = the design's
   2026-07-30 run, coverage confirmed; the FilePair dry-backlog row folds into T1.
+
+### Task 19 — Execute amendments (2026-07-30, session C)
+
+- E1 **Two design verbatims carried Cyrillic that a GREEN guard forbids.** The brains are
+  English-only (`tests/apps/doctor/test_brain_contract.py::test_operator_brains_are_pure_english`,
+  memory `feedback_brains_english_only_enums`), so §4.15's «не пришла: <reason> — перезаписана»
+  ships as «did not come: <reason> — re-booked» (still an IN MEANING example, the brain still
+  writes the manager's language), §4.19's «в тему девушки» as «the girl's own topic at the lab»,
+  and §4.7's «words like "принято"» as «bare acknowledgement words of the "noted / accepted"
+  kind». The MEANING is verbatim; the alphabet obeys the guard. Nothing else was re-drafted.
+- E2 **Two drift-locks re-pinned in the same task** (Clarify 5 + the T18 fallout):
+  `test_brain_rules_drift.py::test_producer_confirm_rule_names_the_three_facts` now pins the
+  STAGED promise («What you staged is exactly what ✅ will commit») in the retired 3-key
+  `[[FACTS:]]` contract's place; `test_normalizer_brain.py`'s question-argument list drops
+  `lab_id`, which left the tool schema with the General destination (§4.19).

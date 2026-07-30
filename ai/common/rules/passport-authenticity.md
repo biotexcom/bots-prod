@@ -10,10 +10,11 @@ which check failed, and ask to verify the physical document or re-photograph the
 for an ID card, the MRZ side).
 
 ## What you can judge from the photo
-- Printed zone vs MRZ agree. The printed fields and the machine strip must match —
-  surname, given name, passport №, date of birth, expiry, sex. A disagreement (e.g.
-  the printed birth date differs from the MRZ one) is a near-certain sign of
-  tampering, not a "which value do I keep" choice.
+- Printed zone vs MRZ agree — but only a VALIDATED strip may accuse. The
+  `mrz_checks` block in the read_file result is the machine's own arithmetic over what you
+  transcribed. While any of its checks is red, the strip you read is not evidence: the mismatch
+  is in your reading, not in the document. Ask for a re-photo or hand the document to a human —
+  never call it altered, and never write a mismatch onto the card.
 - MRZ shape. OCR-B typeface, evenly sized and spaced, with the right number of lines
   for the document (passport booklet 2 lines, ID card 3 lines). A different typeface
   or ragged spacing is suspect.
@@ -35,3 +36,8 @@ the MRZ side or a clearer photo before you trust the document.
 A genuine document can read badly. If the only fault could be your own misreading of
 a character, ask for a clearer photo rather than call it fake — but never save or
 send on it until the doubt is resolved.
+
+A repeated identical misread is still a
+misread — a second photo that produces the same failing strip proves nothing about the
+document (the arithmetic already told you the reading is broken). Escalate to a human check
+instead of hardening the accusation.
