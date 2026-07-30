@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: cb8cf5844 · symbols 929 · documented 238 · undocumented 691 -->
+<!-- generated: c4452fab6 · symbols 931 · documented 240 · undocumented 691 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -571,6 +571,8 @@
 `popup_dif_surrogate_pre_entry() -> str` — f9 §4.7 (owner-APPROVED 2026-07-20): сурмама closed before analyses. · `apps/potential/features/potential_pipeline/templates/main_card.py:299`
 `popup_dif_verdict_pending() -> str` — §4.16-D: ДИФ closed while the doctor verdict is still pending. · `apps/potential/features/potential_pipeline/templates/main_card.py:256`
 `popup_doctor_rejected() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:206`
+`popup_donor_blocked_age() -> str` — fix-3 §4.3: the 🥼🥼 button is painted danger for a donor-blocked · `apps/potential/features/potential_pipeline/templates/track_b_menu.py:37`
+`popup_donor_blocked_doctor() -> str` — fix-3 §4.3: the same gate's other arm — the 2nd doctor already · `apps/potential/features/potential_pipeline/templates/track_b_menu.py:46`
 `popup_door_age_surrogate() -> str` — F2-65: the surrogate door closed by age (mirrors the shipped donor pair). · `apps/potential/features/potential_pipeline/templates/main_card.py:167`
 `popup_door_doctor_refused(reason) -> str` — F2-65: a door closed by a doctor's ruling — his own words, clipped to · `apps/potential/features/potential_pipeline/templates/main_card.py:158`
 `popup_door_full_stop() -> str` — F2-65: the girl is finished — every dispatch-shaped action is closed. · `apps/potential/features/potential_pipeline/templates/main_card.py:178`

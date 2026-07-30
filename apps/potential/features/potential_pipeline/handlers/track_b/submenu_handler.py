@@ -316,6 +316,7 @@ def create_analyses_menu_router() -> Router:  # noqa: C901, PLR0915
     async def on_doctor_2nd_stage(
         cb: CallbackQuery,
         state: FSMContext,
+        callback_answer: CallbackAnswer,
         card_fetcher: FromDishka[CardFetcher],
         session: FromDishka[RedisPotentialSession],
         process_manager: FromDishka[NormalizerProcessManager],
@@ -339,6 +340,28 @@ def create_analyses_menu_router() -> Router:  # noqa: C901, PLR0915
         # the 🧪 stage already enters (the 1c §4.4 precedent). What the manager
         # does here is CORRESPONDENCE with the doctor, and every tool it needs
         # already exists — the conveyor writes the verdict itself.
+        block = card.age_block
+        if block is not None and block.donor_blocked:
+            # fix-3 §4.3: the button is already painted danger for this girl —
+            # opening a doctor dialog on a closed donor programme only wastes
+            # the doctor's time. A self-dismissing toast, never a modal
+            # (middleware.md §5), and no entry.
+            from apps.potential.features.potential_pipeline.templates.track_b_menu import (  # noqa: E501
+                TrackBMenuTemplates,
+            )
+
+            callback_answer.text = (
+                TrackBMenuTemplates.popup_donor_blocked_doctor()
+                if block.donor_blocked_by == "doctor"
+                else TrackBMenuTemplates.popup_donor_blocked_age()
+            )
+            logger.info(
+                "submenu_doctor_2nd_blocked",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+                blocked_by=block.donor_blocked_by,
+            )
+            return
         from apps.potential.features.potential_pipeline.handlers.track_b.producer_dialog import (  # noqa: E501
             enter_producer_dialog,
         )
