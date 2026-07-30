@@ -14,6 +14,7 @@ from dishka import Provider, Scope, provide
 
 from apps.potential.adapters.lab_sink import EventCandidateLabSink
 from apps.potential.services.doctor_dispatch import DoctorDispatchService
+from apps.potential.services.mirror import MirrorService
 from apps.potential.services.thread_notify import ThreadNotifier
 from libs.lab_link import CandidateLabSink
 
@@ -27,9 +28,10 @@ class LabSinkProvider(Provider):
         pool: asyncpg.Pool,
         doctor_dispatch: DoctorDispatchService,
         threads: ThreadNotifier,
+        mirror: MirrorService,
     ) -> CandidateLabSink:
         # ф4: inject the conveyor dispatch trigger so «собрано» reaches the doctor.
         # Change 17: and the thread notifier, so the lab's answer reaches HER.
         return EventCandidateLabSink(
-            pool, doctor_dispatch=doctor_dispatch, threads=threads
+            pool, doctor_dispatch=doctor_dispatch, threads=threads, mirror=mirror
         )

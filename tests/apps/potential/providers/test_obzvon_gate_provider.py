@@ -12,6 +12,7 @@ from redis.asyncio import Redis
 
 from apps.potential.providers.candidate_events import CandidateEventsProvider
 from apps.potential.providers.contact_potential import ContactPotentialProvider
+from apps.potential.providers.mirror import MirrorProvider
 from apps.potential.providers.obzvon_gate import ObzvonGateProvider
 from apps.potential.services.obzvon_gate_service import ObzvonGateService
 from libs.repositories.protocols import ObzvonGateReader
@@ -37,6 +38,7 @@ async def container() -> AsyncIterator[AsyncContainer]:
         _StubInfra(),
         ContactPotentialProvider(),
         CandidateEventsProvider(),
+        MirrorProvider(),  # fix-3 §4.8: the events writer's repaint hook
         ObzvonGateProvider(),
     )
     yield c

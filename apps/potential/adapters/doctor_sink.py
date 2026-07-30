@@ -22,6 +22,7 @@ from apps.potential.services.doctor_dispatch import (
     DoctorDispatchService,
     fire_forward,
 )
+from apps.potential.services.mirror import MirrorService
 from apps.potential.services.thread_notify import ThreadNotifier, fire_thread_notify
 from apps.potential.services.track_state.conversation_state import (
     DEFAULT_FILE_KIND,
@@ -38,19 +39,30 @@ logger = structlog.get_logger(__name__)
 class EventCandidateDoctorSink:
     """Insert `doctor_verdict` rows into the girl's event history."""
 
-    __slots__ = ("_dispatch", "_pool", "_threads")
+    __slots__ = ("_dispatch", "_mirror", "_pool", "_threads")
 
     def __init__(
         self,
         pool: asyncpg.Pool,
         dispatch: DoctorDispatchService,
         threads: ThreadNotifier | None = None,
+        mirror: MirrorService | None = None,
     ) -> None:
         self._pool = pool
         self._dispatch = dispatch
         # Change 17: default None keeps every unit-test construction site valid
         # (the doctor_dispatch precedent).
         self._threads = threads
+        # fix-3 §4.8: the THIRD candidate_events write path — a doctor verdict
+        # must repaint the manager's open card the second it lands. None (unit
+        # tests) = no push. Doctor GROUP surfaces stay untouched (owner).
+        self._mirror = mirror
+
+    def _fire_mirror(
+        self, contact_id: int, event_type: str, payload: dict[str, Any]
+    ) -> None:
+        if self._mirror is not None:
+            self._mirror.fire(contact_id, event_type, payload)
 
     async def doctor_verdict(self, record: DoctorVerdictRecord) -> None:
         """Append the girl's `doctor_verdict` event (append-only; a later verdict
@@ -100,6 +112,7 @@ class EventCandidateDoctorSink:
             payload,
             record.created_by,
         )
+        self._fire_mirror(record.contact_id, EventType.DOCTOR_VERDICT.value, payload)
         logger.info(
             "doctor_sink_verdict_written",
             contact_id=record.contact_id,

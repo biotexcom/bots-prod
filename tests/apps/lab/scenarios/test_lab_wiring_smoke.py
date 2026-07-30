@@ -15,6 +15,7 @@ from apps.lab.features import auto_discover as discover_lab_features
 from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.lab.services.send_service import SendService
 from apps.potential.providers.lab_sink import LabSinkProvider
+from apps.potential.providers.mirror import MirrorProvider
 from apps.potential.providers.potential_session import PotentialSessionProvider
 from apps.potential.providers.thread_notify import ThreadNotifyProvider
 from apps.potential.services.doctor_dispatch import DoctorDispatchService
@@ -88,7 +89,8 @@ async def test_lab_providers_resolve_in_container(settings: Settings) -> None:
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _Infra)
         DeliveredRefsProvider(),  # f8b deliveries map (Pool from _Infra)
         TopicTurnsProvider(),  # ф5а conductor (setup registers the lab runner)
-        LabSinkProvider(),  # C-Exec-4
+        LabSinkProvider(),
+        MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook  # C-Exec-4
         *get_lab_providers(),
     )
     try:
@@ -117,7 +119,8 @@ async def test_discover_lab_features_returns_board_router(settings: Settings) ->
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _Infra)
         DeliveredRefsProvider(),  # f8b deliveries map (Pool from _Infra)
         TopicTurnsProvider(),  # ф5а conductor (setup registers the lab runner)
-        LabSinkProvider(),  # C-Exec-4
+        LabSinkProvider(),
+        MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook  # C-Exec-4
         *get_lab_providers(),
     )
     try:

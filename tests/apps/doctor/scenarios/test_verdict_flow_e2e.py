@@ -45,6 +45,7 @@ from apps.potential.models.enums import EventType, TrackBStageKind
 from apps.potential.providers.doctor_dispatch import DoctorDispatchProvider
 from apps.potential.providers.doctor_sink import DoctorSinkProvider
 from apps.potential.providers.lab_sink import LabSinkProvider
+from apps.potential.providers.mirror import MirrorProvider
 from apps.potential.providers.potential_session import PotentialSessionProvider
 from apps.potential.providers.thread_notify import ThreadNotifyProvider
 from apps.potential.repositories.candidate_events_repo import CandidateEventsRepository
@@ -166,7 +167,9 @@ def _container(
         DialogCaptureProvider(),
         TopicTurnsProvider(),  # ф5а: the real conductor under test
         LabSinkProvider(),
+        MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook
         DoctorSinkProvider(),
+        MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook
         DoctorDispatchProvider(),
         *get_lab_providers(),
         ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)

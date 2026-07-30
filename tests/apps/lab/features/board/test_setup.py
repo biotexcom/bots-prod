@@ -13,6 +13,7 @@ from redis.asyncio import Redis
 from apps.lab.features.board import setup
 from apps.lab.providers import get_all_providers
 from apps.potential.providers.lab_sink import LabSinkProvider
+from apps.potential.providers.mirror import MirrorProvider
 from apps.potential.providers.potential_session import PotentialSessionProvider
 from apps.potential.providers.thread_notify import ThreadNotifyProvider
 from apps.potential.services.doctor_dispatch import DoctorDispatchService
@@ -72,7 +73,8 @@ def _container(settings: Settings) -> AsyncContainer:
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
         DeliveredRefsProvider(),
         TopicTurnsProvider(),  # f8b deliveries map (Pool from _TestInfra)
-        LabSinkProvider(),  # C-Exec-4
+        LabSinkProvider(),
+        MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook  # C-Exec-4
         *get_all_providers(),
     )
 

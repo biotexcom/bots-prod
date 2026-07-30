@@ -54,6 +54,7 @@ from apps.potential.mcp_producer_tools import (
 )
 from apps.potential.providers.confirm_deps import ProducerConfirmDeps
 from apps.potential.providers.normalizer import NormalizerProcessManager
+from apps.potential.services.mirror import mirror_skip
 from apps.potential.services.producer_state import ProducerStateSource
 from apps.potential.services.protocols import (
     AdvisorContextSource,
@@ -312,11 +313,10 @@ _DRIFT_NOTE_TTL_S = 5.0
 
 
 def _press_mirror_guard(tid: int) -> AbstractContextManager[None]:
-    """Suppress the instant mirror for the presser's OWN events — she is
-    already getting a full redraw from this handler, and a second edit would
-    repaint the card underneath her. Task 8 replaces this with the real
-    ContextVar; until then the press simply has nothing to suppress."""
-    return contextlib.nullcontext()
+    """Suppress the instant mirror for the presser's OWN events — this handler
+    already redraws her card, and a second edit would repaint it underneath her
+    finger. The LAB fan-out still fires: her reschedule must repaint the board."""
+    return mirror_skip(tid)
 
 
 _press_delivery_tasks: set[asyncio.Task[None]] = set()

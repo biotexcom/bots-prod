@@ -20,6 +20,7 @@ from apps.doctor.providers.operator import DoctorOperatorProcessManager
 from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.potential.providers.doctor_dispatch import DoctorDispatchProvider
 from apps.potential.providers.lab_sink import LabSinkProvider
+from apps.potential.providers.mirror import MirrorProvider
 from apps.potential.providers.potential_session import PotentialSessionProvider
 from apps.potential.providers.thread_notify import ThreadNotifyProvider
 from libs.core.config import Settings
@@ -120,6 +121,7 @@ async def test_container_resolves_the_doctor_operator_manager(
         ClaudePoolProvider(),
         DialogCaptureProvider(),
         LabSinkProvider(),
+        MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook
         DoctorDispatchProvider(),
         *get_lab_providers(),  # TopicService et al. — the ф4 graph precedent
         ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
@@ -148,6 +150,7 @@ async def test_surface_row_is_equality_pinned(settings: Settings) -> None:
         ClaudePoolProvider(),
         DialogCaptureProvider(),
         LabSinkProvider(),
+        MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook
         DoctorDispatchProvider(),
         *get_lab_providers(),  # TopicService et al. — the ф4 graph precedent
         ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)

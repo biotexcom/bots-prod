@@ -98,6 +98,7 @@ async def _drain_potential_renders() -> None:
     from apps.potential.features.potential_pipeline.render.sub_treatment import (
         drain_pending_sub_treatment_renders,
     )
+    from apps.potential.services.mirror import drain_pending_mirror_pushes
 
     await drain_pending_list_renders()
     await drain_pending_card_renders()
@@ -140,6 +141,7 @@ async def _drain_potential_renders() -> None:
     await drain_thread_reposts()
     # fix-2 §4.11: the confirm turn runs BEHIND the redrawn card.
     await drain_pending_press_deliveries()
+    await drain_pending_mirror_pushes()
 
 
 logger = logging.getLogger("mock_server.client")

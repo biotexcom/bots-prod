@@ -19,6 +19,7 @@ from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.send_service import SendService
 from apps.potential.providers.doctor_dispatch import DoctorDispatchProvider
 from apps.potential.providers.lab_sink import LabSinkProvider
+from apps.potential.providers.mirror import MirrorProvider
 from apps.potential.providers.potential_session import PotentialSessionProvider
 from apps.potential.providers.thread_notify import ThreadNotifyProvider
 from libs.core.config import Settings
@@ -117,6 +118,7 @@ async def test_group_sender_resolves_at_app_scope(settings: Settings) -> None:
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
         LabSinkProvider(),
+        MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook
         *get_all_providers(),
         DoctorDispatchProvider(),
         ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
@@ -140,7 +142,8 @@ async def test_container_resolves_lab_services(settings: Settings) -> None:
         _TestInfra(settings),
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
-        LabSinkProvider(),  # C-Exec-4
+        LabSinkProvider(),
+        MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook  # C-Exec-4
         *get_all_providers(),
         DoctorDispatchProvider(),
         ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
@@ -194,7 +197,8 @@ async def test_lab_intake_service_wires_operator_brain(settings: Settings) -> No
         _TestInfra(settings),
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
-        LabSinkProvider(),  # C-Exec-4
+        LabSinkProvider(),
+        MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook  # C-Exec-4
         *get_all_providers(),
         DoctorDispatchProvider(),
         ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
@@ -244,7 +248,8 @@ async def test_lab_dialog_manager_distinct_key_lab_namespace(
         _TestInfra(settings),
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
-        LabSinkProvider(),  # C-Exec-4
+        LabSinkProvider(),
+        MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook  # C-Exec-4
         *get_all_providers(),
         DoctorDispatchProvider(),
         ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
@@ -312,6 +317,7 @@ async def test_lab_send_watchman_page_state_survives_across_sweeps(
         ClaudePoolProvider(),
         DialogCaptureProvider(),
         LabSinkProvider(),
+        MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook
         *get_all_providers(),
         DoctorDispatchProvider(),
         ObserverProposalsProvider(),

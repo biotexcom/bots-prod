@@ -1,0 +1,196 @@
+"""The instant mirror, manager half (fix-3 §4.8).
+
+Live 2026-07-30: the lab pressed «Пришла», the row landed — and the manager's
+open card kept showing yesterday until she left it and came back.
+"""
+
+from __future__ import annotations
+
+import contextlib
+from collections.abc import AsyncIterator
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import structlog.testing
+
+from apps.potential.adapters.mirror_writer import MirrorEventWriter
+from apps.potential.models.enums import EventType
+from apps.potential.services.mirror import (
+    MirrorDeps,
+    MirrorService,
+    drain_pending_mirror_pushes,
+    mirror_skip,
+)
+
+_MODULE = "apps.potential.features.potential_pipeline.render.main_card"
+_MANAGER = 77
+_CONTACT = 101
+
+
+def _service(
+    *,
+    manager_id: int | None = _MANAGER,
+    main_msg_id: int | None = 500,
+    opened_contact_id: int | None = _CONTACT,
+    current_screen: str | None = "card",
+    card_fetcher: AsyncMock | None = None,
+) -> MirrorService:
+    pool = AsyncMock()
+    pool.fetchval.return_value = manager_id
+    session = AsyncMock()
+    session.get_handler_state.return_value = (
+        main_msg_id,
+        {
+            "page": 0,
+            "filter": None,
+            "opened_contact_id": opened_contact_id,
+            "search_query": None,
+            "sub_filter": None,
+            "current_screen": current_screen,
+        },
+    )
+    fetcher = card_fetcher or AsyncMock()
+    fetcher.fetch_card.return_value = MagicMock()
+    settings = MagicMock()
+    settings.call.webapp_url = ""
+
+    @contextlib.asynccontextmanager
+    async def _deps() -> AsyncIterator[MirrorDeps]:
+        yield MirrorDeps(
+            pool=pool,
+            bot=AsyncMock(),
+            session=session,
+            card_fetcher=fetcher,
+            settings=settings,
+        )
+
+    return MirrorService(deps=_deps)
+
+
+async def test_an_open_card_is_repainted_where_it_stands() -> None:
+    svc = _service()
+    with patch(f"{_MODULE}.fire_and_forget_card_render") as render:
+        await svc.on_event(_CONTACT, "lab_came", {})
+    render.assert_called_once()
+    assert render.call_args.args[1] == _MANAGER
+    assert render.call_args.kwargs["msg_id"] == 500
+
+
+async def test_a_manager_looking_at_another_girl_gets_nothing() -> None:
+    svc = _service(opened_contact_id=999)
+    with patch(f"{_MODULE}.fire_and_forget_card_render") as render:
+        await svc.on_event(_CONTACT, "lab_came", {})
+    render.assert_not_called()
+
+
+async def test_a_closed_screen_gets_nothing() -> None:
+    svc = _service(main_msg_id=None)
+    with patch(f"{_MODULE}.fire_and_forget_card_render") as render:
+        await svc.on_event(_CONTACT, "lab_came", {})
+    render.assert_not_called()
+
+
+async def test_a_sub_card_screen_is_left_alone() -> None:
+    # Both tracks write "submenu", so a repaint could replace the sub-card she
+    # is reading with the other track's screen. Her next open reads fresh DB.
+    svc = _service(current_screen="submenu")
+    with patch(f"{_MODULE}.fire_and_forget_card_render") as render:
+        await svc.on_event(_CONTACT, "lab_came", {})
+    render.assert_not_called()
+
+
+async def test_an_unassigned_girl_gets_nothing() -> None:
+    svc = _service(manager_id=None)
+    with patch(f"{_MODULE}.fire_and_forget_card_render") as render:
+        await svc.on_event(_CONTACT, "lab_came", {})
+    render.assert_not_called()
+
+
+async def test_the_pressers_own_event_is_skipped() -> None:
+    # Her press handler already redraws the card; a second edit would repaint
+    # it underneath her finger.
+    svc = _service()
+    with (
+        patch(f"{_MODULE}.fire_and_forget_card_render") as render,
+        mirror_skip(_MANAGER),
+    ):
+        await svc.on_event(_CONTACT, "sent_to_lab", {})
+    render.assert_not_called()
+
+
+async def test_a_mirror_failure_never_reaches_the_writer() -> None:
+    # The event is already committed — a broken repaint may cost pixels, never
+    # a lab press or a doctor verdict.
+    fetcher = AsyncMock()
+    fetcher.fetch_card.side_effect = RuntimeError("render is down")
+    svc = _service(card_fetcher=fetcher)
+    with structlog.testing.capture_logs() as logs:
+        await svc.on_event(_CONTACT, "lab_came", {})  # must not raise
+    assert any(
+        e["event"] == "mirror_push_failed" and e["log_level"] == "error" for e in logs
+    )
+
+
+async def test_the_writer_fires_the_mirror_after_a_successful_append() -> None:
+    mirror = MagicMock()
+    repo = MirrorEventWriter(AsyncMock(), mirror=mirror)
+    with patch(
+        "apps.potential.repositories.candidate_events_repo."
+        "CandidateEventsRepository.append",
+        new_callable=AsyncMock,
+        return_value=7,
+    ):
+        got = await repo.append(
+            contact_id=_CONTACT,
+            event_type=EventType.SENT_TO_LAB,
+            payload={"send_id": 9},
+            created_by=_MANAGER,
+        )
+    assert got == 7
+    mirror.fire.assert_called_once_with(_CONTACT, "sent_to_lab", {"send_id": 9})
+
+
+async def test_a_failed_append_fires_nothing() -> None:
+    mirror = MagicMock()
+    repo = MirrorEventWriter(AsyncMock(), mirror=mirror)
+    with patch(
+        "apps.potential.repositories.candidate_events_repo."
+        "CandidateEventsRepository.append",
+        new_callable=AsyncMock,
+        side_effect=RuntimeError("FK violation"),
+    ), contextlib.suppress(RuntimeError):
+        await repo.append(
+            contact_id=_CONTACT,
+            event_type=EventType.SENT_TO_LAB,
+            payload={},
+            created_by=_MANAGER,
+        )
+    mirror.fire.assert_not_called()
+
+
+async def test_fire_is_supervised_and_drainable() -> None:
+    svc = _service()
+    with patch(f"{_MODULE}.fire_and_forget_card_render") as render:
+        svc.fire(_CONTACT, "lab_came", {})
+        await drain_pending_mirror_pushes()
+    render.assert_called_once()
+
+
+async def test_the_lab_sink_fires_the_mirror_on_its_raw_insert() -> None:
+    from apps.potential.adapters.lab_sink import EventCandidateLabSink
+
+    mirror = MagicMock()
+    pool = AsyncMock()
+    sink = EventCandidateLabSink(pool, mirror=mirror)
+    payload: dict[str, Any] = {"send_id": 9}
+
+    # the private write choke point IS the unit under test here
+    await sink._append(
+        contact_id=_CONTACT,
+        event_type=EventType.LAB_CAME,
+        payload=payload,
+        created_by=1,
+        send_id=9,
+    )
+
+    mirror.fire.assert_called_once_with(_CONTACT, "lab_came", payload)

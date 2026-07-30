@@ -27,12 +27,13 @@ from apps.potential.services.track_state.conversation_state import (
 
 if TYPE_CHECKING:
     from apps.potential.services.doctor_dispatch import DoctorDispatchService
+    from apps.potential.services.mirror import MirrorService
 
 logger = structlog.get_logger(__name__)
 
 
 class EventCandidateLabSink:
-    __slots__ = ("_doctor_dispatch", "_pool", "_threads")
+    __slots__ = ("_doctor_dispatch", "_mirror", "_pool", "_threads")
 
     def __init__(
         self,
@@ -40,6 +41,7 @@ class EventCandidateLabSink:
         *,
         doctor_dispatch: DoctorDispatchService | None = None,
         threads: ThreadNotifier | None = None,
+        mirror: MirrorService | None = None,
     ) -> None:
         # ф4: the conveyor dispatch trigger (C14 — default None keeps every
         # existing construction site + unit test unchanged). Change 17 adds the
@@ -48,6 +50,10 @@ class EventCandidateLabSink:
         self._pool = pool
         self._doctor_dispatch = doctor_dispatch
         self._threads = threads
+        # fix-3 §4.8: this sink is the SECOND of the three candidate_events
+        # write paths — «Пришла» arrives here, so the manager's open card must
+        # repaint from here too. None (unit tests) = no push.
+        self._mirror = mirror
 
     async def _milestone_exists(
         self, contact_id: int, event_type: EventType, send_id: int
@@ -91,6 +97,8 @@ class EventCandidateLabSink:
             send_id=send_id,
             event_type=event_type.value,
         )
+        if self._mirror is not None:
+            self._mirror.fire(contact_id, event_type.value, payload)
 
     async def _write_milestone(
         self,

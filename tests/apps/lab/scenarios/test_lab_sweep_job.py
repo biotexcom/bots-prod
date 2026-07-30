@@ -17,6 +17,7 @@ from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.potential.providers.lab_sink import LabSinkProvider
+from apps.potential.providers.mirror import MirrorProvider
 from apps.potential.providers.potential_session import PotentialSessionProvider
 from apps.potential.providers.thread_notify import ThreadNotifyProvider
 from apps.potential.services.doctor_dispatch import DoctorDispatchService
@@ -163,7 +164,8 @@ async def test_sweep_deletes_idle_writes_back_skips_fresh_and_noshow(
         ObserverProposalsProvider(),  # f7 sweep expiry dep (Pool from _Infra)
         DeliveredRefsProvider(),
         TopicTurnsProvider(),  # f8b deliveries map (Pool from _Infra)
-        LabSinkProvider(),  # C-Exec-4
+        LabSinkProvider(),
+        MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook  # C-Exec-4
         *get_lab_providers(),
     )
     app = MagicMock()
