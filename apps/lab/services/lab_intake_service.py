@@ -36,6 +36,7 @@ from aiogram.types import ReplyParameters
 from structlog.contextvars import bound_contextvars
 
 from apps.lab.config import LabConfig
+from apps.lab.features.board.card_dates import card_dates_for
 from apps.lab.features.board.card_ops import edit_card_caption, post_card_photo
 from apps.lab.features.board.intake_render import file_reply
 from apps.lab.features.board.panels import BLOOD_SLOT_ID, UZI_VIDEO_SLOT_ID
@@ -1452,6 +1453,7 @@ class LabIntakeService:
         strip the buttons."""
         send = await self._send(send_id)
         manager = await self._repo.manager_pseudonym(send_id)
+        dates = await card_dates_for(self._repo, send)
         force_uz()
         # A card repaint that fails must NOT be silent (code-review F1): the shared
         # helper suppresses only benign edit errors and logs `lab_card_sync_failed`
@@ -1466,6 +1468,7 @@ class LabIntakeService:
             expanded=True,
             jump_url=None,
             manager=manager,
+            dates=dates,
             log_event="lab_card_sync_failed",
         )
         board_ok = send.board_message_id is not None and await edit_card_caption(
@@ -1478,6 +1481,7 @@ class LabIntakeService:
             expanded=snapshot.board_expanded,
             jump_url=jump_url_for(group_id, send),
             manager=manager,
+            dates=dates,
             log_event="lab_card_sync_failed",
         )
         # fix-4 F2-62, the lab half the owner asked for: a twin that no longer
@@ -1549,6 +1553,7 @@ class LabIntakeService:
             # fix-3 §4.4: this service already holds both halves of the photo
             # source, so the re-created twin keeps the photo look too.
             photo_source=PassportPhotoSource(files=self._files, bot=self._bot),
+            dates=await card_dates_for(self._repo, send),
         )
         if is_topic:
             # Bind FIRST: a pin failure must not orphan the fresh post — with

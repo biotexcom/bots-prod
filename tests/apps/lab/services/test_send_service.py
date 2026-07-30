@@ -69,6 +69,7 @@ async def test_create_send_posts_board_photo(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.create_send.return_value = 5
     # The just-INSERTED row: no board card yet, and it carries the passport
     # file_id create_send was called with (ensure_send_surface reads the ROW —
@@ -109,6 +110,7 @@ async def test_board_card_post_rides_the_sender(
     # A 429 on the board-card photo post must be absorbed by the sender and
     # retried transparently, never raised into create_send.
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.create_send.return_value = 5
     # The just-INSERTED row: no board card yet, and it carries the passport
     # file_id create_send was called with (ensure_send_surface reads the ROW —
@@ -146,6 +148,7 @@ async def test_create_send_returns_before_the_surface_post_lands(
     # F2-29: the manager's confirm never waits on the board-card POST — a
     # network blip/hang during send_photo must not block create_send.
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.create_send.return_value = 5
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="announced", board_message_id=None
@@ -181,6 +184,7 @@ async def test_create_send_never_creates_a_topic(
     # card; the personal topic is created lazily by one of the 3 triggers
     # (Keldi / first delivered question / the blue Mavzu button).
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.create_send.return_value = 5
     repo.get.return_value = make_lab_send(
         send_id=5,
@@ -219,6 +223,7 @@ async def test_mark_came_creates_the_topic_when_none_exists(
 ) -> None:
     # F2-32 trigger #1 ("Keldi"): arrival lazily opens the topic if none exists.
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -242,6 +247,7 @@ async def test_mark_came_skips_open_topic_when_one_already_exists(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -265,6 +271,7 @@ async def test_create_send_logs_started_and_completed(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.create_send.return_value = 5
     repo.get.return_value = make_lab_send(send_id=5, lab_id=LAB_ID, status="announced")
     bot = AsyncMock(spec=Bot)
@@ -285,6 +292,7 @@ async def test_mark_came_edits_board_card(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -311,6 +319,7 @@ async def test_mark_came_syncs_existing_topic(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     send = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -341,6 +350,7 @@ async def test_mark_came_topic_rename_graceful_when_topic_swept(
     # error-handling.md §5: the topic may be swept between fetch and edit. The DB
     # transition already landed, so a lost title repaint must NOT propagate.
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -366,6 +376,7 @@ async def test_mark_no_show_deletes_live_topic(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -392,6 +403,7 @@ async def test_mark_no_show_no_topic_no_delete(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -421,6 +433,7 @@ async def test_mark_no_show_delete_failure_keeps_topic_mark_but_shows_no_button(
     # append-only topic_created event can no longer force it True, closing the
     # reproduced thread-442 bug where a stale event outlived a successful sweep).
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -489,6 +502,7 @@ async def test_create_send_forwards_contact_link_fields(
 ) -> None:
     # 1c §4.10 / mig lab/003: the producer's dispatch carries the contact link.
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.create_send.return_value = 6
     repo.get.return_value = make_lab_send(send_id=6, lab_id=LAB_ID)
     bot = AsyncMock(spec=Bot)
@@ -514,6 +528,7 @@ async def test_create_send_unchanged_call_still_works(
 ) -> None:
     # Existing callers pass no new args — params must default.
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.create_send.return_value = 7
     repo.get.return_value = make_lab_send(send_id=7, lab_id=LAB_ID)
     bot = AsyncMock(spec=Bot)
@@ -536,6 +551,7 @@ async def test_cancel_send_idempotent_when_already_cancelled(
     # A double reschedule/close (brain retry, concurrent operator) must NOT
     # re-run the DB transition, topic delete, or board repaint.
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="cancelled", board_message_id=42
     )
@@ -556,6 +572,7 @@ async def test_cancel_send_reschedule_deletes_board_card_and_topic(
     # F2-35: a reschedule deletes the OLD board card (a replacement follows
     # right after) AND its live topic — no tombstone caption anymore.
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -585,6 +602,7 @@ async def test_cancel_send_reasoned_close_shows_by_manager_word(
     # «cancelled by manager» via the tombstone edit (F2-35: only "rescheduled"
     # deletes the card instead).
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="announced", board_message_id=42
     )
@@ -635,6 +653,7 @@ async def test_mark_came_calls_sink(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", contact_id=101
     )
@@ -652,6 +671,7 @@ async def test_mark_no_show_calls_sink(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="no_show", contact_id=101
     )
@@ -672,6 +692,7 @@ async def test_null_contact_skips_sink(
 ) -> None:
     # A pre-1c send has no linked girl — nothing to report back.
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", contact_id=None
     )
@@ -691,6 +712,7 @@ async def test_sink_failure_never_breaks_lab_ui(
     # §D-5.1 accepted residual: the milestone is replayable from lab_events —
     # a sink outage pages the topic but leaves the operator flow intact.
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", contact_id=101
     )
@@ -715,6 +737,7 @@ async def test_send_service_without_sink_still_works(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", contact_id=101
     )
@@ -740,6 +763,7 @@ async def test_mark_came_topic_open_failure_degrades_and_still_repaints(
     # the sink milestone (the retired eager path's "never fails the send"
     # contract, carried forward to the lazy trigger).
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -769,6 +793,7 @@ async def test_mark_came_repaint_honors_persisted_expand_state(
     # F2-54: a status-transition repaint must keep the operator's opened
     # checklist open — expanded state is persisted, not hardcoded collapsed.
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -804,6 +829,7 @@ async def test_mark_came_refetch_feeds_the_topic_rename(
     )
     fresh = stale.model_copy(update={"topic_thread_id": 77})
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.side_effect = [stale, fresh]
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.manager_pseudonym.return_value = None
@@ -824,6 +850,7 @@ async def test_repaint_identity_redraws_the_card_and_renames_the_topic(
     board card and the topic title, so a transfer or a corrected passport read
     repaints both where they stand — no state transition involved."""
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -851,6 +878,7 @@ async def test_rebuild_send_program_recuts_the_panel_card_and_topic(
     """fix-3 §4.14: she switched program while the send is still ANNOUNCED —
     the panel, the board card and the topic follow her, without a re-dispatch."""
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.side_effect = [
         make_lab_send(
             send_id=5,
@@ -897,6 +925,7 @@ async def test_rebuild_send_program_never_touches_a_send_she_came_to(
     # The producer tool refuses the switch after «Пришла»; this is the lab-side
     # belt — a filled panel is never re-cut under the operator's hands.
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", program="donor"
     )
@@ -913,6 +942,7 @@ async def test_rebuild_send_program_on_a_vanished_send_is_quiet(
     registry: dict[int, LabConfig],
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = None
     bot = AsyncMock(spec=Bot)
     svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
@@ -926,6 +956,7 @@ async def test_repaint_identity_on_a_vanished_send_is_quiet(
     registry: dict[int, LabConfig],
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = None
     bot = AsyncMock(spec=Bot)
     svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))

@@ -27,6 +27,7 @@ from redis.exceptions import RedisError
 from structlog.contextvars import bound_contextvars
 
 from apps.lab.config import LabConfig
+from apps.lab.features.board.card_dates import card_dates_for
 from apps.lab.features.board.card_ops import (
     edit_card_caption,
     edit_card_caption_raw,
@@ -198,6 +199,7 @@ class SendService:
                 jump_url=None,
                 manager=manager,
                 photo_source=self._photo_source,
+                dates=await card_dates_for(self._repo, send),
             )
             board_message_id = msg.message_id
             await self._repo.set_board_message_id(send_id, board_message_id)
@@ -256,14 +258,9 @@ class SendService:
                     group_id=cfg.group_id, key=f"send:{send_id}"
                 )
                 await self._repo.mark_topic_swept(send_id)
-        closed_at = await self._repo.closed_at(send_id)
         send = await self._repo.get(send_id)
         assert send is not None
-        await self._edit_board_card(
-            cfg.group_id,
-            send,
-            closed_at=closed_at.astimezone(TASHKENT).date() if closed_at else None,
-        )
+        await self._edit_board_card(cfg.group_id, send)
         if self._sink is not None and send.contact_id is not None:
             await self._report_milestone(
                 send_id,
@@ -476,13 +473,7 @@ class SendService:
         await self._rename_topic(fresh, cfg, icon=PROGRAM_TOPIC_ICON.get(program))
         logger.info("lab_rebuild_program_completed", send_id=send_id, program=program)
 
-    async def _edit_board_card(
-        self,
-        group_id: int,
-        send: LabSend,
-        *,
-        closed_at: date | None = None,
-    ) -> None:
+    async def _edit_board_card(self, group_id: int, send: LabSend) -> None:
         if send.board_message_id is None:
             # A send whose card was never persisted (half-completed create_send) —
             # nothing to repaint; surface the inconsistency rather than no-op.
@@ -511,6 +502,6 @@ class SendService:
             # expand state — never a hardcoded collapse.
             expanded=snapshot.board_expanded,
             jump_url=jump_url,
-            closed_at=closed_at,
+            dates=await card_dates_for(self._repo, send),
             manager=manager,
         )

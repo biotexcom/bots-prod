@@ -4,11 +4,17 @@ from datetime import UTC, date, datetime
 
 import pytest
 
+from apps.lab.features.board.card_dates import CardDates
 from apps.lab.features.board.intake_render import card_caption, file_reply
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabProgram
 from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import build_initial_snapshot
+from apps.potential.features.potential_pipeline.render.track_b_analyses_line import (
+    build_analyses_lines,
+)
+from apps.potential.models.analyses_state import AnalysesState
+from apps.potential.models.enums import ReasonCode, TrackBStageKind
 from libs.core.i18n import _lang_var
 
 
@@ -151,10 +157,13 @@ def test_card_caption_collapsed_has_no_blank_line_after_status(
 
 
 @pytest.mark.parametrize(
-    ("status", "appointment", "closed", "expected_fragment"),
+    ("status", "appointment", "closed", "came", "expected_fragment"),
     [
-        ("arrived", "2026-07-25", None, "25 iyul"),  # live -> visit date
-        ("no_show", "2026-07-20", "2026-07-23", "23 iyul"),  # closed -> close date
+        # fix-3 §4.10 — every surface shows the date of the DEFINING FACT.
+        ("announced", "2026-07-25", None, None, "25 iyul"),  # the planned day
+        ("arrived", "2026-07-25", None, "2026-07-27", "27 iyul"),  # the came day
+        ("no_show", "2026-07-20", "2026-07-23", None, "20 iyul"),  # the MISSED day
+        ("cancelled", "2026-07-20", "2026-07-23", None, "23 iyul"),  # the cancel day
     ],
 )
 def test_card_header_date_by_status(
@@ -162,17 +171,112 @@ def test_card_header_date_by_status(
     status: str,
     appointment: str,
     closed: str | None,
+    came: str | None,
     expected_fragment: str,
 ) -> None:
     send = make_lab_send(
         status=status, appointment_date=date.fromisoformat(appointment)
     )
     snapshot = build_initial_snapshot(send.program, "X")
-    closed_at = date.fromisoformat(closed) if closed else None
     caption = card_caption(
-        send, snapshot, expanded=False, manager=None, closed_at=closed_at
+        send,
+        snapshot,
+        expanded=False,
+        manager=None,
+        dates=CardDates(
+            closed_at=date.fromisoformat(closed) if closed else None,
+            came_on=date.fromisoformat(came) if came else None,
+        ),
     )
     assert expected_fragment in caption
+
+
+def test_an_arrived_card_falls_back_to_the_visit_day_until_the_came_day_is_known(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    # A came-date lookup that finds nothing (legacy row, event gap) must not
+    # blank the header — it falls back down the same ladder.
+    send = make_lab_send(status="arrived", appointment_date=date(2026, 7, 25))
+    snapshot = build_initial_snapshot(send.program, "X")
+
+    caption = card_caption(send, snapshot, expanded=False, manager=None)
+
+    assert "25 iyul" in caption
+
+
+def test_a_collected_card_shows_the_day_the_collection_finished(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    # Owner in-session 2026-07-30: COLLECTED shows the last result's day — the
+    # snapshot stamps it when the operator closes the panel.
+    send = make_lab_send(status="arrived", appointment_date=date(2026, 7, 25))
+    snapshot = build_initial_snapshot(send.program, "X").model_copy(
+        update={
+            "collected": True,
+            "collected_at": datetime(2026, 7, 29, 20, 0, tzinfo=UTC),  # 30th in UZ
+        }
+    )
+
+    caption = card_caption(
+        send,
+        snapshot,
+        expanded=False,
+        manager=None,
+        dates=CardDates(came_on=date(2026, 7, 27)),
+    )
+
+    assert "30 iyul" in caption
+
+
+def test_a_no_show_without_a_visit_date_still_shows_the_close_day(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    # `appointment_date` is nullable (legacy/test sends) — the close day is the
+    # documented fallback, never a crash.
+    send = make_lab_send(status="no_show", appointment_date=None)
+    snapshot = build_initial_snapshot(send.program, "X")
+
+    caption = card_caption(
+        send,
+        snapshot,
+        expanded=False,
+        manager=None,
+        dates=CardDates(closed_at=date(2026, 7, 23)),
+    )
+
+    assert "23 iyul" in caption
+
+
+def test_an_evening_no_show_press_shows_the_missed_day_on_both_surfaces(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    """fix-3 §4.10: she was due on the 30th, the lab pressed «Не пришла» on the
+    31st. Both the lab board and the manager's card name the MISSED day — the
+    press day is bookkeeping, not the fact."""
+    missed, pressed = date(2026, 7, 30), date(2026, 7, 31)
+    send = make_lab_send(status="no_show", appointment_date=missed)
+    snapshot = build_initial_snapshot(send.program, "X")
+
+    board = card_caption(
+        send,
+        snapshot,
+        expanded=False,
+        manager=None,
+        dates=CardDates(closed_at=pressed),
+    )
+    manager = build_analyses_lines(
+        AnalysesState(
+            kind=TrackBStageKind.CLOSED_NEGATIVE,
+            appointment_date=missed,
+            closed_at=pressed,
+            closed_reason_code=ReasonCode.LAB_NO_SHOW.value,
+        ),
+        today=pressed,
+    )
+
+    assert "30 iyul" in board
+    assert "31" not in board.splitlines()[0]
+    assert "30" in manager[0].text
 
 
 def test_header_fallback_date_is_tashkent_not_utc(

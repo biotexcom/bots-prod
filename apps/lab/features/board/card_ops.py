@@ -12,7 +12,6 @@ text keeps a None parse mode at its own sites (frozen by the T2 drift-lock).
 
 from __future__ import annotations
 
-from datetime import date
 from functools import partial
 from typing import TYPE_CHECKING
 
@@ -23,6 +22,7 @@ from aiogram.exceptions import (
     TelegramNotFound,
 )
 
+from apps.lab.features.board.card_dates import NO_CARD_DATES, CardDates
 from apps.lab.features.board.intake_render import card_caption
 from apps.lab.features.board.render import CardPlace, card_keyboard
 from libs.telegram.file_send import SendOpts, send_as_photo_or_document
@@ -62,7 +62,7 @@ async def post_card_photo(  # noqa: PLR0913
     jump_url: str | None,
     manager: str | None,
     photo_source: PassportPhotoSource | None,
-    closed_at: date | None = None,
+    dates: CardDates = NO_CARD_DATES,
 ) -> Message:
     """Post the passport photo as a checklist card (caption + keyboard) — the ONE
     place a card is created (board create + topic create/rebuild).
@@ -87,7 +87,7 @@ async def post_card_photo(  # noqa: PLR0913
         ),
         opts=SendOpts(
             caption=card_caption(
-                send, snapshot, expanded=expanded, manager=manager, closed_at=closed_at
+                send, snapshot, expanded=expanded, manager=manager, dates=dates
             ),
             reply_markup=card_keyboard(
                 send,
@@ -112,7 +112,7 @@ async def edit_card_caption(  # noqa: PLR0913
     expanded: bool,
     jump_url: str | None,
     manager: str | None,
-    closed_at: date | None = None,
+    dates: CardDates = NO_CARD_DATES,
     log_event: str = "lab_board_edit_failed",
 ) -> bool:
     """Repaint a live card's caption + keyboard in ONE edit (a markup-less caption
@@ -125,9 +125,7 @@ async def edit_card_caption(  # noqa: PLR0913
         sender,
         group_id,
         message_id,
-        card_caption(
-            send, snapshot, expanded=expanded, manager=manager, closed_at=closed_at
-        ),
+        card_caption(send, snapshot, expanded=expanded, manager=manager, dates=dates),
         card_keyboard(
             send,
             place=place,

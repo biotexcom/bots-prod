@@ -211,6 +211,18 @@ class LabRepository:
         )
         return created_at
 
+    async def came_at(self, send_id: int) -> datetime | None:
+        """The CAME event's timestamp (fix-3 §4.10): from her arrival the card
+        header shows the day she CAME, not the day she was expected. Derived
+        from `lab_events` — `mark_came` already writes the row, so no column."""
+        created_at: datetime | None = await self._pool.fetchval(
+            "SELECT created_at FROM call_bot.lab_events "
+            "WHERE send_id=$1 AND event_type='came' "
+            "ORDER BY id DESC LIMIT 1",
+            send_id,
+        )
+        return created_at
+
     async def passport_files(self, send_id: int) -> list[FileRef]:
         """Files to re-post on rebuild (LAB1: just the passport photo)."""
         row = await self._pool.fetchrow(

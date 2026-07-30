@@ -13,6 +13,7 @@ import html as _html
 from datetime import date
 from typing import TYPE_CHECKING, Literal
 
+from apps.lab.features.board.card_dates import NO_CARD_DATES, CardDates
 from apps.lab.features.board.panels import panel_items
 from apps.lab.features.board.render import (
     base_caption,
@@ -105,13 +106,37 @@ def _status_line(send: LabSend, snapshot: LabSnapshot) -> str:
     return base_caption(send)
 
 
+def _defining_day(
+    send: LabSend, snapshot: LabSnapshot, dates: CardDates, *, fallback: date
+) -> date:
+    """fix-3 §4.10 (item j): the date of the fact this card currently asserts.
+
+    | waiting / announced | the planned visit day     |
+    | ARRIVED             | the day she CAME          |
+    | COLLECTED           | the day collection ENDED  |
+    | NO_SHOW             | the MISSED visit day      |
+    | CANCELLED           | the day it was cancelled  |
+
+    Each arm falls through to the next-best known day rather than blanking the
+    header: a card with no date is worse than a card with an older one.
+    """
+    if snapshot.collected and snapshot.collected_at is not None:
+        return snapshot.collected_at.astimezone(TASHKENT).date()
+    if send.status is LabSendStatus.CANCELLED:
+        return dates.closed_at or send.appointment_date or fallback
+    if send.status is LabSendStatus.NO_SHOW:
+        # The press day is bookkeeping — she failed to come on the day she was
+        # DUE, and an evening press must not move that fact to the next day.
+        return send.appointment_date or dates.closed_at or fallback
+    if send.status is LabSendStatus.ARRIVED:
+        return dates.came_on or send.appointment_date or fallback
+    return send.appointment_date or fallback
+
+
 def _header_name_and_date(
-    send: LabSend, snapshot: LabSnapshot, *, closed_at: date | None
+    send: LabSend, snapshot: LabSnapshot, *, dates: CardDates
 ) -> tuple[str, str]:
-    """F2-34+доп: a live card (ANNOUNCED/ARRIVED) shows the visit
-    (`appointment_date`) date; a closed card (NO_SHOW/CANCELLED) shows the
-    date it was CLOSED (`closed_at`, the terminal event's timestamp) —
-    never the send date once a real appointment/close date is known."""
+    """Her short name (or, nameless, the send day) plus the §4.10 date."""
     # timezone.md #1: the created_at fallback is a manager-facing day —
     # convert the UTC timestamptz to the Tashkent business day first.
     created_day = send.created_at.astimezone(TASHKENT).date()
@@ -120,11 +145,8 @@ def _header_name_and_date(
         if snapshot.passport_name
         else format_day_month(created_day)
     )
-    if send.status in (LabSendStatus.NO_SHOW, LabSendStatus.CANCELLED):
-        date_str = format_day_month(closed_at or created_day)
-    else:
-        date_str = format_day_month(send.appointment_date or created_day)
-    return name, date_str
+    day = _defining_day(send, snapshot, dates, fallback=created_day)
+    return name, format_day_month(day)
 
 
 def _block(
@@ -161,7 +183,7 @@ def card_caption(
     *,
     expanded: bool,
     manager: str | None,
-    closed_at: date | None = None,
+    dates: CardDates = NO_CARD_DATES,
 ) -> str:
     """The ONE checklist-card caption — board and pinned topic share this render.
 
@@ -174,12 +196,12 @@ def card_caption(
     If a long note ever pushes the caption over budget, degrade deterministically
     to the header + «✅ Yig'ildi N» + the missing-⬜ lines only (design §4.11C) —
     never a silent edit failure. `manager=None` (tests/legacy callers) → no
-    manager line. `closed_at` (F2-34+доп) is the terminal event's date for a
-    NO_SHOW/CANCELLED send — callers resolve it via `LabRepository.closed_at`;
-    a live send ignores it.
+    manager line. `dates` (fix-3 §4.10) carries the two days that are not on the
+    send row — callers resolve them once via `card_dates_for`; an arm that does
+    not apply to this status is simply ignored.
     """
     force_uz()
-    name, date_str = _header_name_and_date(send, snapshot, closed_at=closed_at)
+    name, date_str = _header_name_and_date(send, snapshot, dates=dates)
     header = bold_card_header(name, date_str)
     status_parts = [_status_line(send, snapshot)]
     if manager:

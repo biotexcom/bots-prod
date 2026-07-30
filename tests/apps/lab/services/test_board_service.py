@@ -53,6 +53,7 @@ async def test_first_open_posts_and_pins_passport(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=None
     )
@@ -84,6 +85,7 @@ async def test_open_topic_posts_collapsed_card(
     # item 5: the pinned topic card opens with the analyses list HIDDEN; the
     # [📋] toggle (unchanged) expands it on demand.
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     send = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=None
     )
@@ -110,6 +112,7 @@ async def test_open_existing_live_topic_does_not_repost(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=88
     )
@@ -134,6 +137,7 @@ async def test_open_after_sweep_rebuilds_and_marks_restored(
     # A rebuild restores the card in the CURRENT state (marks from the snapshot)
     # and re-pins — no separate passport-files replay (the card IS the anchor).
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=None
     )
@@ -174,6 +178,7 @@ async def test_post_topic_anchor_pins_and_persists(
     # The caller owns the set_topic_thread bind (so topic_created fires once), so
     # the anchor never binds.
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     send = make_lab_send(send_id=5, lab_id=LAB_ID, status="arrived")
     snap = build_initial_snapshot(LabProgram.SURROGATE, "X")
     bot = AsyncMock(spec=Bot)
@@ -199,6 +204,7 @@ async def test_create_passes_program_icon(
 ) -> None:
     # A DONOR send's topic is created with the 👶 program icon (design §4.12).
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -228,6 +234,7 @@ async def test_refresh_board_keyboard_blue_after_sweep(
     from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
 
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -255,6 +262,7 @@ async def test_refresh_board_keyboard_force_no_topic_flips_blue_before_null(
     from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
 
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -277,6 +285,7 @@ async def test_toggle_list_reveals_panel_item(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="announced", program=LabProgram.DONOR
     )
@@ -292,6 +301,7 @@ async def test_toggle_list_persists_expand_state(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="announced", program=LabProgram.DONOR
     )
@@ -310,6 +320,7 @@ async def test_toggle_topic_card_has_topic_scope_and_no_mavzu(
     from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
 
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", program=LabProgram.DONOR
     )
@@ -331,6 +342,7 @@ async def test_refresh_board_keyboard_honors_persisted_expand_state(
     from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
 
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -359,6 +371,7 @@ async def test_toggle_list_show_none_restores_persisted_state_without_write(
     from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
 
     repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
