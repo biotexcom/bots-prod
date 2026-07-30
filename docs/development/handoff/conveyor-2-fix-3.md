@@ -80,12 +80,14 @@ did NOT run (below), and the phase's close-out.
 - `others/` is GITIGNORED — the T17 sweep script is not in the repo; the prod recipe is below.
 
 ## DEPLOY NOTES (carry to the merge)
-- **Instruction-post sweep, prod half (T17).** The code no longer posts them, but the pinned
-  instruction message already sits in every prod lab + doctor group. After the merge, run the
-  one-time sweep with the PROD env over each group id
-  (`SELECT group_id FROM call_bot.lab_partners` + `SELECT tg_group_id FROM call_bot.doctor_groups`):
-  unpin + delete the bot's own pinned message in each. Dev was swept 2026-07-30 (lab
-  -1004370414350 msg 568, doctors -1004395148425 msg 2326 / -1004349282840 msg 604).
+- **The instruction-post sweep has NO prod half — CORRECTED by the owner 2026-07-30.** The
+  earlier note here claimed a pinned instruction message «already sits in every prod lab +
+  doctor group». It does not: prod (`main`) is at `6478d6c4c` (2026-06-19, 1961 commits behind
+  `master`), so the whole medtrack conveyor — lab groups, doctor groups, their boards — has
+  never run there. Nothing was ever posted, so nothing needs deleting. When the big bang lands,
+  the shipped code posts no instruction at all, so the message can never appear.
+  DEV was swept on 2026-07-30 (lab -1004370414350 msg 568, doctors -1004395148425 msg 2326 /
+  -1004349282840 msg 604) — that was the only place it existed.
 - Nothing else in this phase needs a deploy-time action; the two drop migrations from session A
   apply automatically at startup.
 
