@@ -20,8 +20,10 @@ from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_send_watchman import LabSendWatchmanService
+from apps.lab.services.passport_photo_source import PassportPhotoSource
 from apps.lab.services.send_service import SendService
 from apps.lab.services.topic_sweep_source import LabOverdueTopicSource
+from libs.files.repo import FilesRepository
 from libs.flows.delivered_refs import DeliveredRefsRepo
 from libs.lab_link import CandidateLabSink, CollectedSetReader, LabDispatcher
 from libs.telegram.group_sender import GroupSender
@@ -60,6 +62,14 @@ class LabProvider(Provider):
         return LabRepository(pool)
 
     @provide(scope=Scope.APP)
+    def passport_photo_source(
+        self, pool: asyncpg.Pool, bot: Bot
+    ) -> PassportPhotoSource:
+        # APP scope: stateless over the shared Pool + Bot, and the watchman
+        # (also APP) posts board cards outside any request.
+        return PassportPhotoSource(files=FilesRepository(pool), bot=bot)
+
+    @provide(scope=Scope.APP)
     def collected_set_reader(self, pool: asyncpg.Pool) -> CollectedSetReader:
         # APP scope: the doctor dispatch reads it outside any request (sink f&f /
         # sweep) — pool-only, the LabSinkProvider / DI §15 precedent.
@@ -75,6 +85,7 @@ class LabProvider(Provider):
         bot: Bot,
         sink: CandidateLabSink,
         board_service: BoardService,
+        photo_source: PassportPhotoSource,
     ) -> SendService:
         # The sink port is resolvable at REQUEST scope because LabSinkProvider
         # registers it at APP scope (Task 6, Gemini F1 note). board_service backs
@@ -90,6 +101,7 @@ class LabProvider(Provider):
             bot=bot,
             sink=sink,
             board=board_service,
+            photo_source=photo_source,
         )
 
     @provide(scope=Scope.REQUEST)
@@ -100,6 +112,7 @@ class LabProvider(Provider):
         sender: GroupSender,
         registry: dict[int, LabConfig],
         delivered: DeliveredRefsRepo,
+        photo_source: PassportPhotoSource,
     ) -> BoardService:
         return BoardService(
             repo=repo,
@@ -107,6 +120,7 @@ class LabProvider(Provider):
             sender=sender,
             registry=registry,
             delivered=delivered,
+            photo_source=photo_source,
         )
 
     @provide(scope=Scope.REQUEST)
@@ -125,6 +139,7 @@ class LabProvider(Provider):
         bot: Bot,
         sink: CandidateLabSink,
         delivered: DeliveredRefsRepo,
+        photo_source: PassportPhotoSource,
     ) -> LabSendWatchmanService:
         # F2-29: binds the WATCHMAN to send_service's bound method, not the
         # SendService instance itself — lab_send_watchman.py never imports
@@ -142,6 +157,7 @@ class LabProvider(Provider):
             sender=sender,
             registry=registry,
             delivered=delivered,
+            photo_source=photo_source,
         )
         send_service = SendService(
             repo=repo,
@@ -151,5 +167,6 @@ class LabProvider(Provider):
             bot=bot,
             sink=sink,
             board=board,
+            photo_source=photo_source,
         )
         return LabSendWatchmanService(repo, send_service.ensure_send_surface)

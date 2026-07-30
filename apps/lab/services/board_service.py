@@ -25,6 +25,7 @@ from libs.models.enums import FileKind
 if TYPE_CHECKING:
     from apps.lab.models.send import LabSend
     from apps.lab.models.snapshot import LabSnapshot
+    from apps.lab.services.passport_photo_source import PassportPhotoSource
     from libs.lab_link import RelayOrigin
 
 from apps.lab.config import LabConfig
@@ -47,6 +48,7 @@ from libs.flows.delivered_refs import (
     DeliveredRefsRepo,
     record_delivered_ref,
 )
+from libs.telegram.file_send import send_file
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import (
     GENERAL_THREAD_ID,
@@ -58,7 +60,14 @@ logger = structlog.get_logger(__name__)
 
 
 class BoardService:
-    __slots__ = ("_delivered", "_registry", "_repo", "_sender", "_topics")
+    __slots__ = (
+        "_delivered",
+        "_photo_source",
+        "_registry",
+        "_repo",
+        "_sender",
+        "_topics",
+    )
 
     def __init__(
         self,
@@ -68,12 +77,17 @@ class BoardService:
         sender: GroupSender,
         registry: dict[int, LabConfig],
         delivered: DeliveredRefsRepo,
+        photo_source: PassportPhotoSource | None = None,
     ) -> None:
         self._repo = repo
         self._topics = topic_service
         self._sender = sender
         self._registry = registry
         self._delivered = delivered
+        # fix-3 §4.4: lets the topic anchor re-upload a document-typed passport
+        # as a photo. Optional so light unit tests stay light — without it the
+        # card still posts (as a document), it just loses the photo look.
+        self._photo_source = photo_source
 
     async def deliver_message(
         self,
@@ -185,14 +199,11 @@ class BoardService:
         """Returns (text message id, file message ids in posted order)."""
         file_msg_ids: list[int] = []
         for file_id, kind in files:
-            if kind == "photo":
-                sent = await self._sender.send_photo(
-                    cfg.group_id, file_id, message_thread_id=thread_id
-                )
-            else:
-                sent = await self._sender.send_document(
-                    cfg.group_id, file_id, message_thread_id=thread_id
-                )
+            # fix-3 §4.4: the ONE kind dispatch — this loop used to send every
+            # non-photo as a document, so a relayed VIDEO 400'd on arrival.
+            sent = await send_file(
+                self._sender, cfg.group_id, file_id, kind, thread_id=thread_id
+            )
             file_msg_ids.append(int(sent.message_id))
         msg = await self._sender.send_message(
             cfg.group_id,
@@ -284,6 +295,7 @@ class BoardService:
             expanded=False,
             jump_url=None,
             manager=manager,
+            photo_source=self._photo_source,
         )
         await self._sender.pin_chat_message(
             cfg.group_id, msg.message_id, disable_notification=True

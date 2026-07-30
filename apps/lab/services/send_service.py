@@ -54,6 +54,7 @@ from libs.topics.topic_service import GENERAL_THREAD_ID, TopicService
 if TYPE_CHECKING:
     from apps.lab.models.snapshot import LabSnapshot
     from apps.lab.services.board_service import BoardService
+    from apps.lab.services.passport_photo_source import PassportPhotoSource
 
 logger = structlog.get_logger(__name__)
 
@@ -73,7 +74,16 @@ _TOPIC_OPEN_ERRORS = (
 
 
 class SendService:
-    __slots__ = ("_board", "_bot", "_registry", "_repo", "_sender", "_sink", "_topics")
+    __slots__ = (
+        "_board",
+        "_bot",
+        "_photo_source",
+        "_registry",
+        "_repo",
+        "_sender",
+        "_sink",
+        "_topics",
+    )
 
     def __init__(
         self,
@@ -85,6 +95,7 @@ class SendService:
         bot: Bot,
         sink: CandidateLabSink | None = None,
         board: BoardService | None = None,
+        photo_source: PassportPhotoSource | None = None,
     ) -> None:
         self._repo = repo
         self._sender = sender
@@ -97,6 +108,8 @@ class SendService:
         # stay light (None → the trigger no-ops, matching create_send's
         # never-fail-the-send spirit).
         self._board = board
+        # fix-3 §4.4: the board card's photo-look source (see BoardService).
+        self._photo_source = photo_source
 
     async def _report_milestone(self, send_id: int, call: Awaitable[None]) -> None:
         """Await one sink call AFTER the lab's own transaction committed
@@ -185,6 +198,7 @@ class SendService:
                 expanded=False,
                 jump_url=None,
                 manager=manager,
+                photo_source=self._photo_source,
             )
             board_message_id = msg.message_id
             await self._repo.set_board_message_id(send_id, board_message_id)

@@ -3,6 +3,7 @@
 ## Contents
 - `libs.telegram.group_sender` — the ONE flood-aware forum-group send/edit gateway
 - `libs.telegram.direct_address` — «is the bot being addressed» predicate for group dialogs
+- `libs.telegram.file_send` — the ONE type-aware single-file send (kind→method + photo look)
 - `libs.telegram.media_albums` — file→album build/partition/post over GroupSender
 - `libs.telegram.dm_files` — named-DM composer (locked rule 8; doctor + lab relays)
 - `libs.telegram.board_card` — forum-card geometry core (lab + doctor board renders)
@@ -55,6 +56,36 @@
   batching decision inside an already-matched handler).
 - **Example** (both dialog handlers):
   `await conductor.submit(key, line, urgent=await is_direct_address(msg))`.
+
+### libs.telegram.file_send
+`libs/telegram/file_send.py`
+**Card scope:** paths `libs/telegram/file_send.py` · verified `HEAD`
+- **Use when:** posting ONE stored/relayed file into a group — `send_file(api,
+  chat_id, file_id, kind, thread_id=…, opts=SendOpts(...))` is the 3-way
+  kind→method dispatch (photo→sendPhoto · video→sendVideo · document→
+  sendDocument) over a `FileSendApi`-shaped transport (`GroupSender` or raw
+  `Bot`). `resolve_kind(file_id, stored_kind=…, mime=…)` answers WHICH method an
+  id may ride (stored truth → mime family → id prefix → document). A CARD that
+  wants a picture uses `send_as_photo_or_document(...)`: a photo id goes
+  straight out, an image behind a document id is re-uploaded from `fetch_bytes`,
+  and anything else degrades to a document post with the SAME `SendOpts`
+  (caption + keyboard). `upload_bytes_as_photo(bot, chat_id, data)` mints a photo
+  file_id from raw bytes and deletes its own carrier message.
+- **Extension points:** `SendOpts` (frozen: caption / parse_mode / reply_markup /
+  reply_parameters) is the decoration value both arms post with — a new Telegram
+  field is added there, not as another parameter. `FileSendApi` is the narrow
+  transport port; a new transport satisfies it structurally.
+- **NOT for / do not merge with:** `libs.telegram.media_albums.input_media_for`
+  (that table dispatches InputMedia CLASSES for an ALBUM — one concept each);
+  `libs.telegram.dm_files` (DM caption/album rules differ — the recorded
+  wrong-abstraction tripwire); fresh-upload sites that already hold
+  `BufferedInputFile`/`FSInputFile` bytes and know their kind.
+- **Guard:** `tests/libs/telegram/test_file_send_guard.py` walks every
+  `apps/**`+`libs/**` module and reds a hardcoded single-kind send of a stored
+  file id outside its (libs-only) allowlist — the 2026-07-30 «can't use file of
+  type Document as Photo» board crash cannot come back by copy-paste.
+- **Example** (lab board card): `await post_card_photo(sender, …,
+  photo_source=self._photo_source)` → `send_as_photo_or_document`.
 
 ### libs.telegram.media_albums
 `libs/telegram/media_albums.py`

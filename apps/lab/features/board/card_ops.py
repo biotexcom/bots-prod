@@ -13,6 +13,7 @@ text keeps a None parse mode at its own sites (frozen by the T2 drift-lock).
 from __future__ import annotations
 
 from datetime import date
+from functools import partial
 from typing import TYPE_CHECKING
 
 import structlog
@@ -24,12 +25,14 @@ from aiogram.exceptions import (
 
 from apps.lab.features.board.intake_render import card_caption
 from apps.lab.features.board.render import CardPlace, card_keyboard
+from libs.telegram.file_send import SendOpts, send_as_photo_or_document
 
 if TYPE_CHECKING:
     from aiogram.types import InlineKeyboardMarkup, Message
 
     from apps.lab.models.send import LabSend
     from apps.lab.models.snapshot import LabSnapshot
+    from apps.lab.services.passport_photo_source import PassportPhotoSource
     from libs.telegram.group_sender import GroupSender
 
 logger = structlog.get_logger(__name__)
@@ -58,25 +61,43 @@ async def post_card_photo(  # noqa: PLR0913
     expanded: bool,
     jump_url: str | None,
     manager: str | None,
+    photo_source: PassportPhotoSource | None,
     closed_at: date | None = None,
 ) -> Message:
     """Post the passport photo as a checklist card (caption + keyboard) — the ONE
-    place a card is created (board create + topic create/rebuild)."""
-    return await sender.send_photo(
+    place a card is created (board create + topic create/rebuild).
+
+    The passport id is USUALLY a photo id (F2-28 normalizes a document upload at
+    save), but when that declined the card must still appear: fix-3 §4.4 routes
+    every card post through the photo-look sender, which re-uploads an image
+    document as a photo and otherwise degrades to a document post carrying the
+    same caption and keyboard. `photo_source` is the byte/mime source; None (a
+    surface that holds no files repo) simply skips the re-upload — it never
+    reinstates the old `can't use file of type Document as Photo` crash."""
+    return await send_as_photo_or_document(
+        sender,
         group_id,
         photo,
-        message_thread_id=thread_id,
-        caption=card_caption(
-            send, snapshot, expanded=expanded, manager=manager, closed_at=closed_at
+        thread_id=thread_id,
+        mime=await photo_source.mime_of(photo) if photo_source is not None else None,
+        fetch_bytes=(
+            partial(photo_source.fetch_bytes, photo)
+            if photo_source is not None
+            else None
         ),
-        reply_markup=card_keyboard(
-            send,
-            place=place,
-            expanded=expanded,
-            collected=snapshot.collected,
-            jump_url=jump_url,
+        opts=SendOpts(
+            caption=card_caption(
+                send, snapshot, expanded=expanded, manager=manager, closed_at=closed_at
+            ),
+            reply_markup=card_keyboard(
+                send,
+                place=place,
+                expanded=expanded,
+                collected=snapshot.collected,
+                jump_url=jump_url,
+            ),
+            parse_mode=_CARD_PARSE_MODE,
         ),
-        parse_mode=_CARD_PARSE_MODE,
     )
 
 

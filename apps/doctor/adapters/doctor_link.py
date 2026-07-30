@@ -36,6 +36,7 @@ from libs.flows.delivered_refs import (
     record_delivered_ref,
 )
 from libs.models.enums import SpeakerRole
+from libs.telegram.file_send import resolve_kind, send_file
 from libs.telegram.speech import compose_relayed_speech
 
 if TYPE_CHECKING:
@@ -366,14 +367,15 @@ class BoardDoctorDispatcher:
         # f8c: `file` (single, legacy) + `files` (N, lab General relay) — each
         # posts per-kind + a FILE ref, before the text (the single-file contract).
         for file_id, kind in files:
-            if kind == "photo":
-                file_msg = await self._sender.send_photo(
-                    cfg.tg_group_id, file_id, message_thread_id=thread_id
-                )
-            else:
-                file_msg = await self._sender.send_document(
-                    cfg.tg_group_id, file_id, message_thread_id=thread_id
-                )
+            # fix-3 §4.4: the ONE kind dispatch — a relayed VIDEO used to fall
+            # into the document arm and 400 on arrival.
+            file_msg = await send_file(
+                self._sender,
+                cfg.tg_group_id,
+                file_id,
+                resolve_kind(file_id, stored_kind=kind, mime=None),
+                thread_id=thread_id,
+            )
             await record_delivered_ref(
                 self._delivered,
                 chat_id=cfg.tg_group_id,

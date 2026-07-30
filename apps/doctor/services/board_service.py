@@ -86,6 +86,7 @@ from libs.flows.delivered_refs import (
 )
 from libs.lab_link import LabLinkProgram
 from libs.models.enums import FileKind
+from libs.telegram.file_send import SendOpts, send_file
 from libs.telegram.markdown_html import md_to_telegram_html
 from libs.telegram.media_albums import FilePair, post_file_albums
 from libs.topics.topic_service import GENERAL_THREAD_ID, TopicService, is_thread_gone
@@ -1457,35 +1458,19 @@ class DoctorBoardService:
         file_id: str | FSInputFile,
         caption: str | None,
     ) -> Message:
-        """The ONE kind→method dispatch for a single file. Anything that is not a
-        photo or a video goes as a document (a PDF blank is the common case).
+        """One file out by its kind. Anything that is not a photo or a video goes
+        as a document (a PDF blank is the common case).
 
-        The branch stays explicit rather than a dict of bound methods: aiogram
-        names the file parameter differently per method (photo / video / document),
-        so a dict collapses them to an untypable union.
+        The dispatch itself lives in `libs.telegram.file_send` (fix-3 §4.4) — the
+        ONE table every surface shares; this wrapper only binds the group config.
         """
-        if kind == "photo":
-            return await self._sender.send_photo(
-                cfg.tg_group_id,
-                file_id,
-                message_thread_id=thread_id,
-                caption=caption,
-                parse_mode="HTML",
-            )
-        if kind == "video":
-            return await self._sender.send_video(
-                cfg.tg_group_id,
-                file_id,
-                message_thread_id=thread_id,
-                caption=caption,
-                parse_mode="HTML",
-            )
-        return await self._sender.send_document(
+        return await send_file(
+            self._sender,
             cfg.tg_group_id,
             file_id,
-            message_thread_id=thread_id,
-            caption=caption,
-            parse_mode="HTML",
+            kind,
+            thread_id=thread_id,
+            opts=SendOpts(caption=caption, parse_mode="HTML"),
         )
 
     async def _post_single(

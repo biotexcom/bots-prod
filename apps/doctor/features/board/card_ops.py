@@ -17,6 +17,8 @@ from aiogram.exceptions import (
     TelegramNotFound,
 )
 
+from libs.telegram.file_send import SendOpts, send_as_photo_or_document
+
 if TYPE_CHECKING:
     from aiogram.types import InlineKeyboardMarkup, Message, ReplyParameters
 
@@ -43,15 +45,24 @@ async def post_card_photo(
 ) -> Message:
     """Post the passport photo as the doctor board/topic card (caption + kb).
     `reply_parameters` chains a secondary round's card to the previous round's
-    (ф6 §4.8-3)."""
-    return await sender.send_photo(
+    (ф6 §4.8-3).
+
+    fix-3 §4.4: a passport that rode a DOCUMENT file_id used to 400 here exactly
+    as it did on the lab board. This surface holds no files repo, so it cannot
+    re-upload the bytes for the photo look — it degrades to a document post
+    carrying the same caption and keyboard, which is a card either way."""
+    return await send_as_photo_or_document(
+        sender,
         group_id,
         photo,
-        message_thread_id=thread_id,
-        caption=caption,
-        reply_markup=kb,
-        parse_mode=_CARD_PARSE_MODE,
-        reply_parameters=reply_parameters,
+        thread_id=thread_id,
+        mime=None,
+        opts=SendOpts(
+            caption=caption,
+            reply_markup=kb,
+            parse_mode=_CARD_PARSE_MODE,
+            reply_parameters=reply_parameters,
+        ),
     )
 
 

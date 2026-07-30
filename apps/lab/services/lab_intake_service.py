@@ -45,6 +45,7 @@ from apps.lab.models.enums import FileVerdict, LabEventType
 from apps.lab.models.snapshot import FileTrail, finding_entries
 from apps.lab.models.snapshot import deviations as snapshot_deviations
 from apps.lab.services.intake_queue_poller import RETRY_TRANSIENT_S, retry_seconds
+from apps.lab.services.passport_photo_source import PassportPhotoSource
 from apps.lab.services.slotting import SlottingInput, apply_slotting, is_complete
 from libs.core.timezone import business_today, now_tashkent
 from libs.core.uzbek_latin import guard_uzbek_latin
@@ -1545,6 +1546,9 @@ class LabIntakeService:
             expanded=is_topic,
             jump_url=None if is_topic else jump_url_for(group_id, send),
             manager=manager,
+            # fix-3 §4.4: this service already holds both halves of the photo
+            # source, so the re-created twin keeps the photo look too.
+            photo_source=PassportPhotoSource(files=self._files, bot=self._bot),
         )
         if is_topic:
             # Bind FIRST: a pin failure must not orphan the fresh post — with

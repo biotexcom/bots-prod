@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 import structlog
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
-from aiogram.types import InlineKeyboardMarkup
+from aiogram.types import BufferedInputFile, InlineKeyboardMarkup
 
 from apps.lab.features.board.card_ops import (
     edit_card_caption_raw,
@@ -110,6 +110,7 @@ async def test_post_card_photo_builds_card(
         expanded=False,
         jump_url=None,
         manager=None,
+        photo_source=None,
     )
 
     assert msg.message_id == 70
@@ -121,3 +122,39 @@ async def test_post_card_photo_builds_card(
     assert kwargs["message_thread_id"] == 9
     assert kwargs["photo"] == "pX"
     await sender.stop()
+
+
+async def test_post_card_photo_reuploads_a_document_passport_for_the_photo_look(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    """fix-3 §4.4: the card wants a picture. A passport stored as an image
+    DOCUMENT is re-uploaded from its bytes, so the board still shows a photo
+    instead of 400-ing on «can't use file of type Document as Photo»."""
+    force_uz()
+    send = make_lab_send(send_id=5, program="surrogate", status="announced")
+    snap = build_initial_snapshot(LabProgram.SURROGATE, "X")
+    bot = AsyncMock(spec=Bot)
+    bot.send_photo.return_value = MagicMock(message_id=70)
+    sender = GroupSender(bot, sleeper=_instant)
+    source = AsyncMock()
+    source.mime_of.return_value = "image/jpeg"
+    source.fetch_bytes.return_value = b"jpeg-bytes"
+
+    await post_card_photo(
+        sender,
+        group_id=-100,
+        thread_id=9,
+        photo="BQACAgIAAxkBAAI-doc",
+        send=send,
+        snapshot=snap,
+        place="board",
+        expanded=False,
+        jump_url=None,
+        manager=None,
+        photo_source=source,
+    )
+    await sender.stop()
+
+    source.fetch_bytes.assert_awaited_once_with("BQACAgIAAxkBAAI-doc")
+    assert isinstance(bot.send_photo.await_args.kwargs["photo"], BufferedInputFile)
+    assert bot.send_photo.await_args.kwargs["reply_markup"] is not None

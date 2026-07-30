@@ -13,7 +13,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
 from aiogram.methods import SendMessage
 
 from apps.lab.config import LabConfig
@@ -65,9 +65,14 @@ async def test_half_send_is_resumable(
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.manager_pseudonym.return_value = None
     bot = AsyncMock(spec=Bot)
-    bot.send_photo.side_effect = TelegramBadRequest(
-        method=SendMessage(chat_id=1, text="x"),
-        message="can't use file of type Document as Photo",
+    # fix-3 §4.4: a WRONG-TYPE refusal no longer strands the card (it degrades
+    # to a document — see the test below), so the resume path is pinned with a
+    # failure that really does leave nothing posted.
+    bot.send_photo.side_effect = TelegramNetworkError(
+        method=SendMessage(chat_id=1, text="x"), message="connection reset"
+    )
+    bot.send_document.side_effect = TelegramNetworkError(
+        method=SendMessage(chat_id=1, text="x"), message="connection reset"
     )
     svc = _service(repo, bot, AsyncMock(spec=TopicService))
 
@@ -80,10 +85,40 @@ async def test_half_send_is_resumable(
     repo.set_board_message_id.assert_not_awaited()  # the half-send persists
 
     bot.send_photo.side_effect = None
+    bot.send_document.side_effect = None
     bot.send_photo.return_value = MagicMock(message_id=44)
 
     await svc.ensure_send_surface(5)
 
+    repo.set_board_message_id.assert_awaited_once_with(5, 44)
+
+
+async def test_a_document_typed_passport_still_gets_its_board_card(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    """fix-3 §4.4, the live 2026-07-30 crash: the passport rode a DOCUMENT
+    file_id, `sendPhoto` answered «can't use file of type Document as Photo»,
+    and the girl never got a board card. The card now degrades to a document
+    post — same caption, same keyboard, card present."""
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="announced", board_message_id=None
+    )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
+    repo.manager_pseudonym.return_value = None
+    bot = AsyncMock(spec=Bot)
+    bot.send_photo.side_effect = TelegramBadRequest(
+        method=SendMessage(chat_id=1, text="x"),
+        message="can't use file of type Document as Photo",
+    )
+    bot.send_document.return_value = MagicMock(message_id=44)
+    svc = _service(repo, bot, AsyncMock(spec=TopicService))
+
+    await svc.ensure_send_surface(5)
+
+    bot.send_document.assert_awaited_once()
+    assert bot.send_document.await_args.kwargs["caption"]  # the card caption
+    assert bot.send_document.await_args.kwargs["reply_markup"] is not None
     repo.set_board_message_id.assert_awaited_once_with(5, 44)
 
 

@@ -13,7 +13,6 @@ brain's pre-composed [[TOAST: …]], flashed on press."""
 
 from __future__ import annotations
 
-import contextlib
 import json
 import re
 from collections.abc import Sequence
@@ -24,7 +23,6 @@ from typing import Any, NamedTuple, get_args
 
 import structlog
 from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
-from aiogram.types import BufferedInputFile
 from dishka import AsyncContainer
 
 from apps.potential.common.constants import (
@@ -76,6 +74,7 @@ from libs.llm.mcp.registry import (
 )
 from libs.models.enums import SpeakerRole, Surface
 from libs.repositories.protocols import ManagerAuthChecker
+from libs.telegram.file_send import upload_bytes_as_photo
 from libs.telegram.speech import compose_relayed_speech
 
 logger = structlog.get_logger(__name__)
@@ -655,21 +654,16 @@ async def _reupload_document_as_photo(
         file = await ctx.bot.get_file(ctx.file_id)
         buf = BytesIO()
         await ctx.bot.download(file, destination=buf)
-        sent = await ctx.bot.send_photo(
-            chat_id=ctx.telegram_id,
-            photo=BufferedInputFile(buf.getvalue(), filename="passport.jpg"),
-            disable_notification=True,
-        )
-        if not sent.photo:  # a send_photo reply always carries sizes
-            logger.warning(
-                "passport_photo_normalize_failed", reason="no_photo_sizes", **log_extra
-            )
-            return None
-        photo_id = str(sent.photo[-1].file_id)
-        with contextlib.suppress(TelegramBadRequest):
-            await ctx.bot.delete_message(ctx.telegram_id, sent.message_id)
     except (TelegramBadRequest, TelegramNetworkError) as e:
         logger.warning("passport_photo_normalize_failed", reason=str(e), **log_extra)
+        return None
+    # fix-3 §4.4: the bytes→photo_id trick has ONE home now (the board card's
+    # photo-look arm needs the same move at post time).
+    photo_id = await upload_bytes_as_photo(
+        ctx.bot, ctx.telegram_id, buf.getvalue(), filename="passport.jpg"
+    )
+    if photo_id is None:
+        logger.warning("passport_photo_normalize_failed", reason="upload", **log_extra)
         return None
     logger.info("passport_photo_normalized", photo_id=photo_id, **log_extra)
     return photo_id

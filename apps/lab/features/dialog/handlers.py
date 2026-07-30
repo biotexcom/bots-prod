@@ -71,6 +71,7 @@ from libs.llm.engine.claude_runner import leave_claude_surface
 from libs.models.enums import SpeakerRole, Surface
 from libs.telegram.direct_address import is_direct_address
 from libs.telegram.dm_files import send_named_dm
+from libs.telegram.file_send import send_file
 from libs.telegram.group_sender import GroupSender
 from libs.telegram.speech import compose_relayed_speech
 from libs.templates.observer import ObserverTemplates
@@ -482,14 +483,11 @@ async def _general_relay_body(
         )
         sent_ids = [msg.message_id]
         for file_id, kind in files:
-            if kind == "photo":
-                fmsg = await sender.send_photo(
-                    gid, file_id, message_thread_id=GENERAL_THREAD_ID
-                )
-            else:
-                fmsg = await sender.send_document(
-                    gid, file_id, message_thread_id=GENERAL_THREAD_ID
-                )
+            # fix-3 §4.4: the ONE kind dispatch — a relayed VIDEO used to fall
+            # into the document arm and 400 on arrival.
+            fmsg = await send_file(
+                sender, gid, file_id, kind, thread_id=GENERAL_THREAD_ID
+            )
             sent_ids.append(fmsg.message_id)
         answer_chat, answer_thread = gid, GENERAL_THREAD_ID
         origin_pid = target.origin.pid

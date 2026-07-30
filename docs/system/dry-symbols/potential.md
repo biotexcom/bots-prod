@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: f65a218df · symbols 935 · documented 243 · undocumented 692 -->
+<!-- generated: 2db58d6e9 · symbols 935 · documented 243 · undocumented 692 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -664,7 +664,7 @@
 `record_verdict_treatment(contact_id, telegram_id, previous_analysis_event_id, original_lang, normalized_by_llm, treatment_end_date, full_ru, full_uz) -> tuple[int, int]` · `apps/potential/services/protocols.py:192`
 
 ## register
-`register() -> None` · `apps/potential/mcp_producer_tools.py:1994`
+`register() -> None` · `apps/potential/mcp_producer_tools.py:1988`
 `register() -> None` · `apps/potential/mcp_tools.py:181`
 
 ## render
