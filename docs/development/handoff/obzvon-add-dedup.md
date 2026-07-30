@@ -109,11 +109,22 @@ All from the owner, in chat, 2026-07-30. Do NOT re-litigate; do NOT re-ask at De
       ▏аденомиоз матки — по видеозаписи УЗИ (выполненного
       ▏некачественно) брать её в программу нельзя.   ⌄ ещё
       ```
+    **Never hand-build the HTML — the converter already exists and is mandatory here.**
+    `libs/telegram/markdown_html.py::md_to_telegram_html` is the ONLY sanctioned way to turn a
+    stored reason into Telegram HTML. It escapes the whole string FIRST and only then emits its
+    own `<b>` / `<i>` / `<code>` tags, so a reason written by a doctor, a manager or the brain can
+    never break the message with a stray `<` or an unbalanced tag — the "can't parse entities"
+    class of production failure is impossible by construction. Subset it renders: `**bold**` ·
+    `*italic*` · `` `code` `` · `#`-headings (→ bold) · `[label](url)` restricted to `https://` and
+    `tg://user?id=`, every other scheme staying literal text as an injection guard. It does NOT do
+    `_underscore_` or `~~strike~~`. Every one of the 9 production archive reasons already carries
+    `**bold**` around its medical terms, so this is not a hypothetical.
     `apps/potential/features/potential_pipeline/render/full_text_block.py::format_full_text_block`
-    is the closest existing helper — it picks `full_ru` / `full_uz` by the reader's language,
-    escapes, and renders the `**bold**` the brain writes — but it wraps ONE text per block, so the
-    whole-history variant either extends it or borrows its body-conversion. `parse_mode="HTML"` is
-    mandatory on that render (`templates.md` §13).
+    is the closest existing wrapper — it picks `full_ru` / `full_uz` by the reader's language and
+    calls the converter — but it wraps ONE text per block, so the whole-history variant either
+    extends it or reuses `md_to_telegram_html` directly per entry while emitting a single
+    `<blockquote expandable>` around them all. `parse_mode="HTML"` is mandatory on that render
+    (`templates.md` §13).
     Production evidence the texts are human sentences and not codes — all 9 archive events carry a
     written `full_ru` + `full_uz` (e.g. «Пока не хочет участвовать в программе — муж не дал
     разрешения.»), and `criteria_matched` is empty in every one of them, i.e. the three criterion
@@ -460,7 +471,10 @@ Design only. Produce `docs/development/plans/2026-07-30-obzvon-add-dedup-design.
    and the field reset on re-assignment.
 9. `db/migrations/call_bot/014_contact_phones_unique.sql` — the digit-keyed uniqueness that already
    exists per contact, and the digit key itself (`regexp_replace(phone,'\D','','g')`).
-10. `.claude/rules/dev-setup.md` → «Parallel sessions» — every stage of this phase runs in its own
+10. `libs/telegram/markdown_html.py` — read the module docstring before rendering ANY stored
+   reason text. It is the mandatory converter (LOCKED §11) and its guarantees are the reason no
+   hand-rolled escaping is acceptable here.
+11. `.claude/rules/dev-setup.md` → «Parallel sessions» — every stage of this phase runs in its own
    worktree while `conveyor-2-fix-3` owns the main checkout.
 
 ## GOTCHAS
@@ -500,6 +514,13 @@ Design only. Produce `docs/development/plans/2026-07-30-obzvon-add-dedup-design.
   implemented, exercised only by `tests/apps/call_bot/repositories/test_contact_phone_repo.py`, and
   called from no production code. Either it becomes the digit-keyed batch lookup this phase needs,
   or it should go. Do not add a fourth phone reader beside it.
+- **Do not hand-escape and do not hand-build tags anywhere on this screen.** `md_to_telegram_html`
+  (`libs/telegram/markdown_html.py`) escapes first and emits only its own tags; anything assembled
+  by hand around a stored reason risks the «can't parse entities» failure the moment a doctor
+  writes an angle bracket. The owner asked for this to be written down so it is not rediscovered:
+  the helper exists, it is used by the Потенциальные cards already, and it covers `**bold**`,
+  `*italic*`, `` `code` ``, `#`-headings and scheme-whitelisted links — but NOT `_underscore_` or
+  `~~strike~~`.
 - **Rendering for ANOTHER manager needs HIS language explicitly.** `_lang_var` is a ContextVar and a
   background render inherits the CURRENT request's language — so re-rendering the previous holder's
   list from inside the adopting manager's request would show him the adopter's language. The
