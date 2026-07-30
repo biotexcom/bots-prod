@@ -15,6 +15,13 @@ import structlog.testing
 
 from apps.potential.adapters.mirror_writer import MirrorEventWriter
 from apps.potential.models.enums import EventType
+from apps.potential.repositories.redis_potential_session import (
+    SCREEN_CARD,
+    SCREEN_DIALOG,
+    SCREEN_LIST,
+    SCREEN_SUBMENU_A,
+    SCREEN_SUBMENU_B,
+)
 from apps.potential.services.mirror import (
     MirrorDeps,
     MirrorService,
@@ -23,6 +30,9 @@ from apps.potential.services.mirror import (
 )
 
 _MODULE = "apps.potential.features.potential_pipeline.render.main_card"
+_SUB_A = "apps.potential.features.potential_pipeline.render.sub_track_a_menu"
+_SUB_B = "apps.potential.features.potential_pipeline.render.sub_track_b_menu"
+_LIST = "apps.potential.features.potential_pipeline.render.list_view"
 _MANAGER = 77
 _CONTACT = 101
 
@@ -32,8 +42,9 @@ def _service(
     manager_id: int | None = _MANAGER,
     main_msg_id: int | None = 500,
     opened_contact_id: int | None = _CONTACT,
-    current_screen: str | None = "card",
+    current_screen: str | None = SCREEN_CARD,
     card_fetcher: AsyncMock | None = None,
+    list_fetcher: AsyncMock | None = None,
 ) -> MirrorService:
     pool = AsyncMock()
     pool.fetchval.return_value = manager_id
@@ -62,6 +73,7 @@ def _service(
             session=session,
             card_fetcher=fetcher,
             settings=settings,
+            list_fetcher=list_fetcher,
         )
 
     return MirrorService(deps=_deps)
@@ -90,13 +102,50 @@ async def test_a_closed_screen_gets_nothing() -> None:
     render.assert_not_called()
 
 
-async def test_a_sub_card_screen_is_left_alone() -> None:
-    # Both tracks write "submenu", so a repaint could replace the sub-card she
-    # is reading with the other track's screen. Her next open reads fresh DB.
-    svc = _service(current_screen="submenu")
+async def test_the_brain_dialog_is_never_painted_over() -> None:
+    # She is mid-sentence with the brain: a card painted over her conversation
+    # would be worse than a stale one (owner 2026-07-30).
+    svc = _service(current_screen=SCREEN_DIALOG)
     with patch(f"{_MODULE}.fire_and_forget_card_render") as render:
         await svc.on_event(_CONTACT, "lab_came", {})
     render.assert_not_called()
+
+
+async def test_the_track_b_sub_card_repaints_itself_not_the_card() -> None:
+    svc = _service(current_screen=SCREEN_SUBMENU_B)
+    with (
+        patch(f"{_SUB_B}.fire_and_forget_sub_track_b_menu_render") as sub_b,
+        patch(f"{_MODULE}.fire_and_forget_card_render") as card,
+    ):
+        await svc.on_event(_CONTACT, "lab_came", {})
+    sub_b.assert_called_once()
+    assert sub_b.call_args.kwargs["msg_id"] == 500
+    card.assert_not_called()
+
+
+async def test_the_track_a_sub_card_repaints_its_own_screen() -> None:
+    svc = _service(current_screen=SCREEN_SUBMENU_A)
+    with (
+        patch(f"{_SUB_A}.fire_and_forget_sub_track_a_menu_render") as sub_a,
+        patch(f"{_MODULE}.fire_and_forget_card_render") as card,
+    ):
+        await svc.on_event(_CONTACT, "came", {})
+    sub_a.assert_called_once()
+    card.assert_not_called()
+
+
+async def test_the_list_repaints_the_page_she_is_reading() -> None:
+    # On the list there is no opened girl — the page holds many, and the event
+    # belongs to one of them.
+    lister = AsyncMock()
+    svc = _service(
+        current_screen=SCREEN_LIST, opened_contact_id=None, list_fetcher=lister
+    )
+    with patch(f"{_LIST}.fire_and_forget_list_render") as render:
+        await svc.on_event(_CONTACT, "lab_came", {})
+    lister.fetch_page.assert_awaited_once()
+    render.assert_called_once()
+    assert render.call_args.kwargs["msg_id"] == 500
 
 
 async def test_an_unassigned_girl_gets_nothing() -> None:

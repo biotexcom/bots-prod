@@ -25,7 +25,7 @@ from dishka.exceptions import NoFactoryError
 
 from apps.potential.repositories.redis_potential_session import RedisPotentialSession
 from apps.potential.services.mirror import MirrorDeps, MirrorService
-from apps.potential.services.protocols import CardFetcher
+from apps.potential.services.protocols import CardFetcher, ListPageFetcher
 from libs.core.config import Settings
 from libs.lab_link import LabDispatcher
 
@@ -54,6 +54,7 @@ class MirrorProvider(Provider):
                     # shape, whoever asks for it.
                     card_fetcher=await req.get(CardFetcher),
                     settings=await req.get(Settings),
+                    list_fetcher=await req.get(ListPageFetcher),
                     # Resolved leniently: a unit graph that assembles the sinks
                     # without the lab providers still gets a working manager
                     # half, and the lab half simply stays off there.

@@ -18,7 +18,10 @@ from apps.potential.features.potential_pipeline.callbacks import (
 from apps.potential.features.potential_pipeline.render.sub_track_b_menu import (
     fire_and_forget_sub_track_b_menu_render,
 )
-from apps.potential.repositories.redis_potential_session import RedisPotentialSession
+from apps.potential.repositories.redis_potential_session import (
+    SCREEN_SUBMENU_B,
+    RedisPotentialSession,
+)
 from apps.potential.services.protocols import CardFetcher
 
 logger = structlog.get_logger(__name__)
@@ -37,7 +40,7 @@ async def _re_render_submenu(
     assert cb.message is not None
     telegram_id = cb.from_user.id
     contact_id = callback_data.contact_id
-    await session.set_current_screen(telegram_id, "submenu")
+    await session.set_current_screen(telegram_id, SCREEN_SUBMENU_B)
     card = await card_fetcher.fetch_card(
         contact_id=contact_id,
         telegram_id=telegram_id,

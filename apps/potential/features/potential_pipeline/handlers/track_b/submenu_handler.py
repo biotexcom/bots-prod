@@ -32,7 +32,10 @@ from apps.potential.features.potential_pipeline.templates.main_card import (
 )
 from apps.potential.models.enums import TrackBStageKind
 from apps.potential.providers.normalizer import NormalizerProcessManager
-from apps.potential.repositories.redis_potential_session import RedisPotentialSession
+from apps.potential.repositories.redis_potential_session import (
+    SCREEN_CARD,
+    RedisPotentialSession,
+)
 from apps.potential.services.protocols import CardFetcher
 from apps.potential.services.track_state.verdict_plan import PlanStep, VerdictPlanState
 from libs.core.config import Settings
@@ -110,7 +113,7 @@ def create_analyses_menu_router() -> Router:  # noqa: C901, PLR0915
         if contact_id is None:
             logger.warning("analyses_menu_back_no_contact", telegram_id=telegram_id)
             return
-        await session.set_current_screen(telegram_id, "card")
+        await session.set_current_screen(telegram_id, SCREEN_CARD)
         from apps.potential.services.safe_fetch import safe_fetch_card
 
         card = await safe_fetch_card(

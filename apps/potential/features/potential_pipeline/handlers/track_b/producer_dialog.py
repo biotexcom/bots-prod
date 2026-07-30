@@ -54,6 +54,11 @@ from apps.potential.mcp_producer_tools import (
 )
 from apps.potential.providers.confirm_deps import ProducerConfirmDeps
 from apps.potential.providers.normalizer import NormalizerProcessManager
+from apps.potential.repositories.redis_potential_session import (
+    SCREEN_CARD,
+    SCREEN_DIALOG,
+    RedisPotentialSession,
+)
 from apps.potential.services.mirror import mirror_skip
 from apps.potential.services.producer_state import ProducerStateSource
 from apps.potential.services.protocols import (
@@ -153,10 +158,16 @@ async def enter_producer_dialog(
     card: PotentialCardData,
     bot: Bot,
     manager: NormalizerProcessManager,
+    session: RedisPotentialSession | None = None,
     reply_to_message_id: int | None = None,
 ) -> None:
     """Entry (design §4.1): catch-all cleanup → FSM scratch → edit the card
-    message into header + the bold invitation + single [◀ Назад]."""
+    message into header + the bold invitation + single [◀ Назад].
+
+    `session` names the DIALOG screen (fix-3 §4.8): the instant mirror must
+    never repaint a card over a live conversation, and it decides that by the
+    screen's NAME rather than by luck. Optional so light unit tests that only
+    exercise the entry render stay light — production always passes it."""
     assert cb.from_user is not None
     assert cb.message is not None
     from apps.potential.features.potential_pipeline.render.header import (
@@ -183,6 +194,8 @@ async def enter_producer_dialog(
             "reply_to_message_id": reply_to_message_id,
         }
     )
+    if session is not None:
+        await session.set_current_screen(tid, SCREEN_DIALOG)
     header = build_subcard_header(card, program_type=card.contact.program_type)
     body = FlowPrompts.brain_entry_prompt()
     # fix-2 §4.9 (ledger 8): the «💬 есть ответ — спроси меня» hint is GONE.
@@ -669,6 +682,7 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
             logger.error("producer_press_nothing_staged", **log_extra)
             await _redraw_now(_collapse_to_card, log_extra)
             await state.clear()
+            await session.set_current_screen(tid, SCREEN_CARD)
             await leave_claude_surface(tid, (process_manager,), operator_id=tid)
             return
 
@@ -746,6 +760,7 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
 
         await _redraw_now(_collapse_to_card, log_extra)
         await state.clear()
+        await session.set_current_screen(tid, SCREEN_CARD)
         # The press IS the end of the dialog: with the model turn gone, nothing
         # else stops the process, clears its memory or closes the ф2 capture
         # frame — the lab press's own exit, reused (`capture_outcome` locked to
@@ -798,6 +813,8 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
         if to_delete:
             await delete_messages_chunked(cb.bot, tid, to_delete)
         await state.set_state(None)
+        # The screen goes back to the track-B sub-card the moment its render
+        # runs below — `sub_card_buttons` owns that name, one writer per screen.
         await leave_claude_surface(tid, (process_manager,), operator_id=tid)
         from apps.potential.services.safe_fetch import safe_fetch_card
 

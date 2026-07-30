@@ -28,6 +28,16 @@ from typing import TYPE_CHECKING, Any, Final
 
 import structlog
 
+from apps.potential.repositories.redis_potential_session import (
+    SCREEN_CARD,
+    SCREEN_LIST,
+    SCREEN_SUBMENU_A,
+    SCREEN_SUBMENU_B,
+)
+from apps.potential.services.track_state.filter_migration import (
+    parse_filter_or_default,
+)
+
 if TYPE_CHECKING:
     from collections.abc import Callable
     from contextlib import AbstractAsyncContextManager
@@ -38,7 +48,7 @@ if TYPE_CHECKING:
     from apps.potential.repositories.redis_potential_session import (
         RedisPotentialSession,
     )
-    from apps.potential.services.protocols import CardFetcher
+    from apps.potential.services.protocols import CardFetcher, ListPageFetcher
     from libs.core.config import Settings
     from libs.lab_link import LabDispatcher
 
@@ -55,11 +65,12 @@ _mirror_skip_manager: ContextVar[int | None] = ContextVar(
 # Both are printed on the board card AND in the topic title (item o).
 _IDENTITY_EVENTS: Final = frozenset({"contact_reassigned"})
 
-# Screens rendered ONTO the same anchor message as the main card. "submenu" is
-# deliberately absent: both track-A and track-B sub-cards write that one value,
-# so a repaint could replace the sub-card she is reading with a different
-# track's screen. Her next open reads fresh DB either way.
-_CARD_SCREENS: Final = frozenset({"main", "card"})
+# Every screen carries its OWN name now (owner 2026-07-30), so the mirror
+# repaints exactly what she is reading — and stays out of the one screen where
+# a repaint would be vandalism: the live conversation with the brain.
+_REPAINTABLE: Final = frozenset(
+    {SCREEN_CARD, SCREEN_SUBMENU_A, SCREEN_SUBMENU_B, SCREEN_LIST}
+)
 
 _MIRROR_TASKS: set[asyncio.Task[None]] = set()
 
@@ -92,6 +103,9 @@ class MirrorDeps:
     session: RedisPotentialSession
     card_fetcher: CardFetcher
     settings: Settings
+    # None in a container without the list provider — the LIST screen then
+    # simply does not repaint (every other screen still does).
+    list_fetcher: ListPageFetcher | None = None
     # None in a container without the lab providers (unit graphs) — the lab
     # half then simply does not fire.
     lab: LabDispatcher | None = None
@@ -174,13 +188,24 @@ class MirrorService:
             )
             return
         main_msg_id, ui = await deps.session.get_handler_state(int(manager_id))
-        if ui["opened_contact_id"] != contact_id or main_msg_id is None:
+        if main_msg_id is None:
+            logger.debug(
+                "mirror_push_skipped", contact_id=contact_id, reason="no_anchor"
+            )
+            return
+        on_list = ui["current_screen"] == SCREEN_LIST
+        if not on_list and ui["opened_contact_id"] != contact_id:
+            # She is reading ANOTHER girl — nothing of hers changed on screen.
+            # On the LIST there is no opened girl: the page holds many, and this
+            # event belongs to one of them, so the page is repainted.
             logger.debug(
                 "mirror_push_skipped", contact_id=contact_id, reason="card_not_open"
             )
             return
-        screen = ui["current_screen"]
-        if screen is not None and screen not in _CARD_SCREENS:
+        screen = ui["current_screen"] or SCREEN_CARD
+        if screen not in _REPAINTABLE:
+            # SCREEN_DIALOG lands here: she is mid-sentence with the brain and
+            # a card painted over that would be worse than a stale one.
             logger.debug(
                 "mirror_push_skipped", contact_id=contact_id, reason=f"screen:{screen}"
             )
@@ -194,20 +219,55 @@ class MirrorService:
         # Imported HERE, not at module level: the render package reaches the
         # producer dialog, which imports this module's `mirror_skip` — a
         # module-level import would close that cycle at boot.
+        from apps.potential.features.potential_pipeline.render.list_view import (
+            fire_and_forget_list_render,
+        )
         from apps.potential.features.potential_pipeline.render.main_card import (
             fire_and_forget_card_render,
         )
+        from apps.potential.features.potential_pipeline.render.sub_track_a_menu import (
+            fire_and_forget_sub_track_a_menu_render,
+        )
+        from apps.potential.features.potential_pipeline.render.sub_track_b_menu import (
+            fire_and_forget_sub_track_b_menu_render,
+        )
 
-        card = await deps.card_fetcher.fetch_card(
-            contact_id=contact_id, telegram_id=int(manager_id)
-        )
-        fire_and_forget_card_render(
-            deps.bot,
-            int(manager_id),
-            card,
-            msg_id=main_msg_id,
-            webapp_url=deps.settings.call.webapp_url or "",
-        )
+        manager = int(manager_id)
+        if screen == SCREEN_LIST:
+            if deps.list_fetcher is None:
+                logger.debug(
+                    "mirror_push_skipped", contact_id=contact_id, reason="no_list"
+                )
+                return
+            page = await deps.list_fetcher.fetch_page(
+                manager,
+                # the SAME string→enum normalisation the list handlers use, so
+                # a repaint can never show a differently-filtered page
+                filter_=parse_filter_or_default(ui["filter"]),
+                page=ui["page"],
+                search_query=ui["search_query"],
+            )
+            fire_and_forget_list_render(deps.bot, manager, page, msg_id=main_msg_id)
+        else:
+            card = await deps.card_fetcher.fetch_card(
+                contact_id=contact_id, telegram_id=manager
+            )
+            if screen == SCREEN_SUBMENU_A:
+                fire_and_forget_sub_track_a_menu_render(
+                    deps.bot, manager, card=card, msg_id=main_msg_id
+                )
+            elif screen == SCREEN_SUBMENU_B:
+                fire_and_forget_sub_track_b_menu_render(
+                    deps.bot, manager, card=card, msg_id=main_msg_id
+                )
+            else:
+                fire_and_forget_card_render(
+                    deps.bot,
+                    manager,
+                    card,
+                    msg_id=main_msg_id,
+                    webapp_url=deps.settings.call.webapp_url or "",
+                )
         logger.info(
             "mirror_push_completed",
             contact_id=contact_id,

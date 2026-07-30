@@ -37,7 +37,12 @@ from apps.potential.features.potential_pipeline.templates.main_card import (
 from apps.potential.models.card_data import PotentialCardData
 from apps.potential.models.enums import CardMode, TrackStateKind
 from apps.potential.models.period_enums import CokeKind as _CK
-from apps.potential.repositories.redis_potential_session import RedisPotentialSession
+from apps.potential.repositories.redis_potential_session import (
+    SCREEN_CARD,
+    SCREEN_SUBMENU_A,
+    SCREEN_SUBMENU_B,
+    RedisPotentialSession,
+)
 from apps.potential.services.program_age_block import (
     ConduitGates,
     GateCause,
@@ -326,7 +331,7 @@ async def handle_pot_card_action(  # noqa: C901, PLR0912, PLR0915
                 contact_id=contact_id,
             )
             return
-        await session.set_current_screen(telegram_id, "submenu")
+        await session.set_current_screen(telegram_id, SCREEN_SUBMENU_A)
         fire_and_forget_sub_track_a_menu_render(
             callback.bot,
             telegram_id,
@@ -373,7 +378,7 @@ async def handle_pot_card_action(  # noqa: C901, PLR0912, PLR0915
             )
             return
 
-        await session.set_current_screen(telegram_id, "submenu")
+        await session.set_current_screen(telegram_id, SCREEN_SUBMENU_B)
         fire_and_forget_sub_track_b_menu_render(
             callback.bot,
             telegram_id,
@@ -636,7 +641,7 @@ def create_card_router() -> Router:  # noqa: C901
             return
 
         if action == PeriodMenuAction.BACK:
-            await session.set_current_screen(telegram_id, "main")
+            await session.set_current_screen(telegram_id, SCREEN_CARD)
             card = await safe_fetch_card(
                 card_fetcher,
                 contact_id=contact_id,

@@ -33,7 +33,10 @@ from apps.potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
 from apps.potential.models.enums import FilterCategory
-from apps.potential.repositories.redis_potential_session import RedisPotentialSession
+from apps.potential.repositories.redis_potential_session import (
+    SCREEN_LIST,
+    RedisPotentialSession,
+)
 from apps.potential.services.protocols import CardFetcher, ListPageFetcher
 from apps.potential.services.track_state.filter_migration import parse_filter_or_default
 from libs.core.config import Settings
@@ -111,6 +114,9 @@ async def handle_pot_list_page(
         opened_contact_id=None,
         search_query=ui_state["search_query"],
     )
+    # fix-3 §4.8: she is standing on the LIST — name that screen so the mirror
+    # repaints the page she is reading instead of guessing.
+    await session.set_current_screen(telegram_id, SCREEN_LIST)
     fire_and_forget_list_render(
         callback.bot,
         telegram_id,
@@ -154,6 +160,9 @@ async def handle_pot_refresh(
         filter_=None,
         page=1,
     )
+    # fix-3 §4.8: she is standing on the LIST — name that screen so the mirror
+    # repaints the page she is reading instead of guessing.
+    await session.set_current_screen(telegram_id, SCREEN_LIST)
     fire_and_forget_list_render(
         callback.bot,
         telegram_id,

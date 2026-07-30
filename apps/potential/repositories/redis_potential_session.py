@@ -21,6 +21,18 @@ _PREFIX: Final[str] = "pot:session"
 _TTL_SECONDS: Final[int] = 30 * 86400
 
 
+# Every screen a manager can stand on, by its OWN name (fix-3, owner
+# 2026-07-30: «надо всё уметь различать — список, главная карточка, суб-меню и
+# так далее»). One value per screen is what lets the instant mirror repaint the
+# right thing — and, just as important, KEEP OUT of the brain dialog: repainting
+# a card over a live conversation would be worse than not repainting at all.
+SCREEN_LIST: Final[str] = "list"
+SCREEN_CARD: Final[str] = "card"
+SCREEN_SUBMENU_A: Final[str] = "submenu_a"
+SCREEN_SUBMENU_B: Final[str] = "submenu_b"
+SCREEN_DIALOG: Final[str] = "dialog"
+
+
 class PotentialUIState(TypedDict):
     page: int
     filter: str | None
