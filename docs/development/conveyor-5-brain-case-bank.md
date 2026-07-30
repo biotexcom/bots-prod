@@ -985,3 +985,30 @@ validation of what the eye claims to have read.
 - **Class:** situational awareness in confirms — the brain must SAY the state
   fact that makes the action unusual, not merely know it.
 - **Application vehicle:** conveyor-2-fix-3 item (k) (owner 2026-07-30).
+
+## C35 — AFTER a lab NO-SHOW: no move without the no-show reason; the accordion never repeats its line (owner 2026-07-30)
+- **Surface:** potential-normalizer (producer). **Live facts, same flow:**
+  (1) the lab pressed «Не пришла», the manager asked to re-book — the brain
+  rescheduled WITHOUT asking why she had not come (owner: «должен был, потому
+  что это весомо; без этого не пропустить дальше — только узнав причину, мог
+  продолжить»). (2) The new line read «🟡 🧪 31 июл. через 1 дн.» while its
+  expandable ended «…придёт **31 июля**.» — the date repeated from the line
+  (owner: «зачем писать дату в экспандбл, если она есть в активном
+  действии?»).
+- **The rule (owner; BOTH exits gated by the ONE question):** after a lab
+  no-show the brain FIRST gets the no-show reason («почему не пришла?») and
+  does not proceed without it — C8's one-short-question discipline, Reason
+  Quality bar. Then: RESCHEDULE exit → new booking, the active line's
+  accordion carries the story «не пришла: <причина> — перезаписана» (reason
+  first, re-book fact after, NO dates); CLOSE exit (she won't come) → the
+  reasoned close the code already waits for (the bare-fact 🔴 turns into the
+  standard ❌ — `track_b_analyses_line.py:104`), the closed line's accordion =
+  the no-show reason itself. The no-show reason and any later reschedule
+  reason are SEPARATE facts, never merged.
+- **General principle (C33 family, every surface):** an accordion NEVER
+  repeats what its own line already shows — the date, the action name; it
+  carries only the WHY/story.
+- **Judge grades (code-checkable):** a re-book or close after LAB_NO_SHOW
+  with no recorded no-show reason = red; the line's own date string appearing
+  inside its accordion = red.
+- **Application vehicle:** conveyor-2-fix-3 item (p) (owner 2026-07-30).
