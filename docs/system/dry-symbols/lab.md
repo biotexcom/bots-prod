@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 1179cabdd · symbols 183 · documented 108 · undocumented 75 -->
+<!-- generated: d5995a8ec · symbols 183 · documented 108 · undocumented 75 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:175`

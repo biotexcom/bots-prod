@@ -578,3 +578,80 @@ def test_sent_to_lab_closed_by_submission() -> None:
     assert result.kind == TrackBStageKind.CLOSED_SUCCESS
     assert result.is_retake is True
     assert result.submitted_at == date(2026, 5, 26)
+
+
+def test_a_program_switch_becomes_the_visible_reason_on_a_live_stage() -> None:
+    """fix-3 §4.12 (item l): the switch reason was written correctly and read by
+    nobody — «Хочет быть донором — нужны деньги.» sat in the event while the
+    card kept showing the dispatch sentence. It now overwrites the visible text
+    of the LIVE stage (and only that: dates, kind and send anchoring stand)."""
+    events = [
+        _ev(
+            EventType.SENT_TO_LAB,
+            {
+                "appointment_date": "2026-05-25",
+                "send_id": 7,
+                "full_ru": "сдаёт завтра",
+                "full_uz": "ertaga topshiradi",
+            },
+            ev_id=10,
+        ),
+        _ev(
+            EventType.PROGRAM_SWITCHED,
+            {
+                "program": "donor",
+                "prev_program": "surrogate",
+                "full_ru": "Хочет быть донором — нужны деньги.",
+                "full_uz": "Donor bo'lishni xohlaydi — pul kerak.",
+            },
+            ev_id=11,
+        ),
+    ]
+
+    state = compute_analyses(events, now=_NOW)
+
+    assert state.full_ru == "Хочет быть донором — нужны деньги."
+    assert state.full_uz == "Donor bo'lishni xohlaydi — pul kerak."
+    assert state.reason_important is True  # a switch is always material
+    assert state.kind is TrackBStageKind.ACTIVE
+    assert state.appointment_date == date(2026, 5, 25)
+    assert state.send_id == 7
+
+
+def test_a_reasonless_program_switch_leaves_the_line_alone() -> None:
+    # The first program SET carries no reason (only a change must) — it must not
+    # blank the stage's own sentence.
+    events = [
+        _ev(
+            EventType.SENT_TO_LAB,
+            {
+                "appointment_date": "2026-05-25",
+                "send_id": 7,
+                "full_ru": "сдаёт завтра",
+                "full_uz": "ertaga topshiradi",
+            },
+            ev_id=10,
+        ),
+        _ev(
+            EventType.PROGRAM_SWITCHED,
+            {"program": "donor", "prev_program": None, "full_ru": "", "full_uz": ""},
+            ev_id=11,
+        ),
+    ]
+
+    assert compute_analyses(events, now=_NOW).full_ru == "сдаёт завтра"
+
+
+def test_a_program_switch_without_a_live_stage_changes_nothing() -> None:
+    events = [
+        _ev(
+            EventType.PROGRAM_SWITCHED,
+            {"program": "donor", "full_ru": "передумала", "full_uz": "fikri"},
+            ev_id=11,
+        )
+    ]
+
+    state = compute_analyses(events, now=_NOW)
+
+    assert state.kind is TrackBStageKind.EMPTY
+    assert state.full_ru == ""

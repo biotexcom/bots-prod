@@ -313,6 +313,29 @@ def compute_analyses(  # noqa: C901, PLR0912, PLR0915
             )
             logger.debug("analyses_cancelled", event_id=ev.id, contact_id=ev.contact_id)
 
+        elif et == EventType.PROGRAM_SWITCHED:
+            # fix-3 §4.12 (item l): the switch reason is written on the event and
+            # was read by no line — the card kept showing the dispatch sentence
+            # while «Хочет быть донором — нужны деньги.» sat in history. It
+            # overwrites the VISIBLE TEXT of a live stage and nothing else: the
+            # program column stays the state authority, and kind / dates / send
+            # anchoring are untouched. A reasonless switch (the first SET) must
+            # not blank the sentence the stage already carries.
+            if state.kind is TrackBStageKind.ACTIVE and (
+                p.get("full_ru") or p.get("full_uz")
+            ):
+                state = replace(
+                    state,
+                    full_ru=str(p.get("full_ru", "")),
+                    full_uz=str(p.get("full_uz", "")),
+                    reason_important=True,  # a program switch is always material
+                )
+                logger.debug(
+                    "analyses_program_switched",
+                    event_id=ev.id,
+                    contact_id=ev.contact_id,
+                )
+
         elif et == EventType.CONTACT_REJECTED:
             if state.kind == TrackBStageKind.ACTIVE:
                 chain.reset()
