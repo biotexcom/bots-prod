@@ -341,8 +341,16 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
             thread_id = key.thread_id
             send: LabSend | None = None
             if thread_id is None or thread_id == GENERAL_THREAD_ID:
-                dialog_key = -cfg.lab_id  # C4: unique per manager instance
-                place = "general questions"
+                # fix-3 §4.19 (item t): General is board-only, so nothing should
+                # ever be batched from it. Reaching here means a line slipped
+                # past the guard — drop it LOUD rather than drive a dialog that
+                # no longer exists.
+                logger.error(
+                    "topic_batch_dropped_general",
+                    chat_id=key.chat_id,
+                    lines=[ln.text for ln in lines],
+                )
+                return TurnOutcome.DROPPED
             else:
                 send = await repo.by_thread(thread_id)
                 if send is None:

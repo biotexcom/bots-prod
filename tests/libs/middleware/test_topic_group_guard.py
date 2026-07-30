@@ -111,29 +111,33 @@ async def test_allowed_user_in_personal_topic_passes_through() -> None:
     msg.delete.assert_not_awaited()
 
 
-async def test_allowed_text_on_board_thread_passes_to_dialog() -> None:
-    # item 13/15: the board/General thread also hosts girl-less general Q&A — an
-    # allowed operator's TEXT falls through to the handler (dialog), NOT deleted.
+async def test_an_operators_text_on_the_board_is_deleted_and_pointed_home() -> None:
+    # fix-3 §4.19 (item t): General carries board CARDS and nothing else. Even
+    # an allowed operator's text is deleted — with the hint that names where it
+    # belongs, her topic — instead of falling through to a general dialog.
     guard = TopicGroupGuard(_allow(True), group_id=-100500, board_topic_id=2)
     msg = _message()
     msg.message_thread_id = 2  # the board/General thread
     handler = AsyncMock(return_value="ok")
+
     result = await guard(handler, msg, {})
-    assert result == "ok"
-    msg.delete.assert_not_awaited()
+
+    assert result is None
+    msg.delete.assert_awaited()
+    msg.answer.assert_awaited_once_with(TopicGroupTemplates.write_in_girl_topic())
+    handler.assert_not_called()
 
 
-async def test_file_on_board_thread_deleted_with_use_buttons_hint() -> None:
-    # A stray FILE on the board/General thread is rejected (cards only, C9) — with
-    # the softer "use the buttons" hint, NOT "no access".
-    guard = TopicGroupGuard(_allow(True), group_id=-100500, board_topic_id=2)
-    msg = _message(content_type="document")
-    msg.text = None  # a file (no text) — not general Q&A
+async def test_an_outsiders_text_on_the_board_still_says_no_access() -> None:
+    guard = TopicGroupGuard(_allow(False), group_id=-100500, board_topic_id=2)
+    msg = _message()
     msg.message_thread_id = 2
     handler = AsyncMock()
+
     await guard(handler, msg, {})
+
     msg.delete.assert_awaited()
-    msg.answer.assert_awaited_once_with(TopicGroupTemplates.use_buttons())
+    msg.answer.assert_awaited_once_with(TopicGroupTemplates.no_access())
     handler.assert_not_called()
 
 
@@ -147,30 +151,17 @@ def _media_message() -> AsyncMock:
     return msg
 
 
-async def test_media_on_board_thread_passes_when_files_allowed() -> None:
-    # f8c row 30: with board_files_pass=True an ALLOWED operator's media on the
-    # board/General thread reaches the handler (the lab General file path).
-    guard = TopicGroupGuard(
-        _allow(True), group_id=-100500, board_topic_id=2, board_files_pass=True
-    )
-    msg = _media_message()
-    handler = AsyncMock(return_value="ok")
-    result = await guard(handler, msg, {})
-    assert result == "ok"
-    msg.delete.assert_not_awaited()
-    handler.assert_awaited_once()
-
-
-async def test_media_on_board_thread_deleted_for_non_operator_even_with_pass() -> None:
-    # The files-pass is only for ALLOWED operators — a non-operator's media is still
-    # deleted (the access gate is untouched).
-    guard = TopicGroupGuard(
-        _allow(False), group_id=-100500, board_topic_id=2, board_files_pass=True
-    )
+async def test_media_on_the_board_is_deleted_like_everything_else() -> None:
+    # The lab General file path is gone with its input (fix-3 §4.19): files are
+    # eaten in the girl's topic, where the sorter lives.
+    guard = TopicGroupGuard(_allow(True), group_id=-100500, board_topic_id=2)
     msg = _media_message()
     handler = AsyncMock()
+
     await guard(handler, msg, {})
+
     msg.delete.assert_awaited()
+    msg.answer.assert_awaited_once_with(TopicGroupTemplates.write_in_girl_topic())
     handler.assert_not_called()
 
 

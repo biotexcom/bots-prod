@@ -218,17 +218,6 @@ _DELIVER_DOCTOR_SCHEMA: dict[str, Any] = {
 _DELIVER_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "general": {
-            "type": "boolean",
-            "description": (
-                "true = a GENERAL lab question NOT about this girl "
-                "(goes to the lab's general topic; lab_id then required)"
-            ),
-        },
-        "lab_id": {
-            "type": "integer",
-            "description": "required when general or she has no send",
-        },
         "text_uz": {"type": "string", "description": "the message, Uzbek"},
         "text_ru": {
             "type": "string",
@@ -1670,17 +1659,6 @@ _ASK_LAB_SCHEMA: dict[str, Any] = {
             "type": "string",
             "description": "the question as the LAB reads it, Uzbek",
         },
-        "general": {
-            "type": "boolean",
-            "description": (
-                "true = not about the open girl — it goes to the lab's General "
-                "topic and stays out of every card"
-            ),
-        },
-        "lab_id": {
-            "type": "integer",
-            "description": "general only: which lab to ask",
-        },
     },
     "required": ["text_ru", "text_uz"],
 }
@@ -1695,8 +1673,6 @@ class _LabAskArgs(NamedTuple):
 
     text_ru: str
     text_uz: str
-    general: bool
-    lab_id: int | None
 
 
 def _parse_lab_ask_args(args: dict[str, Any]) -> _LabAskArgs | ToolResult:
@@ -1708,12 +1684,7 @@ def _parse_lab_ask_args(args: dict[str, Any]) -> _LabAskArgs | ToolResult:
         return _error(ProducerMsg.TEXT_RU_REQUIRED)
     if not text_uz:
         return _error(ProducerMsg.TEXT_UZ_REQUIRED)
-    lab_raw = args.get("lab_id")
-    try:
-        lab_id = int(lab_raw) if lab_raw is not None else None
-    except (ValueError, TypeError):
-        return _error(ProducerMsg.DELIVER_IDS_INT)
-    return _LabAskArgs(text_ru, text_uz, bool(args.get("general")), lab_id)
+    return _LabAskArgs(text_ru, text_uz)
 
 
 class _LabPost(NamedTuple):
@@ -1738,15 +1709,16 @@ async def _deliver_into_lab_topic(
     """Post the manager's words into a lab topic — the ONE body `deliver` and
     `ask_lab` share (T12; they differ only in the event they then write).
 
-    Returns the refusal when there is nothing to post into: no live send and no
-    lab named by the model.
+    Returns the refusal when she has no live send: fix-3 §4.19 (owner) — her
+    topic is BORN with the dispatch, so before it there is nowhere to write.
+    The General thread is board-only and is not a fallback.
     """
-    if lab_id is None:
+    if send_id is None or lab_id is None:
         return _refuse(
             ctx,
             tool,
             contact_id,
-            "no send and no lab_id",
+            "not dispatched yet",
             reply=ProducerMsg.NOT_DISPATCHED_YET,
         )
     managers = await req.get(ManagerAuthChecker)
@@ -1790,14 +1762,13 @@ async def _run_ask_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     parsed = _parse_lab_ask_args(args)
     if not isinstance(parsed, _LabAskArgs):
         return parsed
-    text_ru, text_uz, general, lab_id = parsed
-    contact_id: int | None = None
-    if not general:
-        if (refusal := _no_contact(ctx, "ask_lab")) is not None:
-            return refusal
-        contact_id = ctx.contact_id
+    text_ru, text_uz = parsed
+    if (refusal := _no_contact(ctx, "ask_lab")) is not None:
+        return refusal
+    contact_id = ctx.contact_id
     async with ctx.container() as req:
         send_id: int | None = None
+        lab_id: int | None = None
         if contact_id is not None:
             fetcher = await req.get(CardFetcher)
             card = await fetcher.fetch_card(
@@ -1860,7 +1831,6 @@ async def _run_ask_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
                 },
                 created_by=ctx.telegram_id,
             )
-        # else: C26 — a girl-less ask is DELIVER-ONLY and touches no card.
     logger.info(
         "producer_tool_ask_lab_completed",
         manager_id=ctx.telegram_id,
@@ -1868,7 +1838,6 @@ async def _run_ask_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         lab_id=lab_id,
         send_id=send_id,
         topic_message_id=topic_message_id,
-        general=general,
     )
     return _text(ProducerMsg.question_sent(topic_message_id))
 
@@ -1883,22 +1852,14 @@ async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolR
     text_uz = str(args.get("text_uz", "") or "")
     if not text_uz.strip():
         return _error(ProducerMsg.TEXT_UZ_REQUIRED)
-    # `general: true` = NOT about this girl → the lab's general topic. The
-    # girl's id itself is CODE-supplied (ctx.contact_id) — the old "omit
-    # contact_id for general" contract is gone with the model arg.
-    general = bool(args.get("general"))
-    lab_raw = args.get("lab_id")
-    try:
-        lab_id = int(lab_raw) if lab_raw is not None else None
-    except (ValueError, TypeError):
-        return _error(ProducerMsg.DELIVER_IDS_INT)
-    contact_id: int | None = None
-    if not general:
-        if (refusal := _no_contact(ctx, "deliver")) is not None:
-            return refusal
-        contact_id = ctx.contact_id
+    # fix-3 §4.19: ONE destination — the girl's own topic. The General thread is
+    # board-only, so a message has nowhere else to go and her id is CODE-supplied.
+    if (refusal := _no_contact(ctx, "deliver")) is not None:
+        return refusal
+    contact_id = ctx.contact_id
     async with ctx.container() as req:
         send_id: int | None = None
+        lab_id: int | None = None
         if contact_id is not None:
             fetcher = await req.get(CardFetcher)
             card = await fetcher.fetch_card(
@@ -1948,8 +1909,6 @@ async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolR
                 },
                 created_by=ctx.telegram_id,
             )
-        # else: general-topic Q&A is DELIVER-ONLY in 1г (C26, owner-accepted)
-        # — a girl-less message has no event home (contact_id NOT NULL).
     logger.info(
         "producer_tool_deliver_completed",
         manager_id=ctx.telegram_id,
@@ -1957,7 +1916,6 @@ async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolR
         lab_id=lab_id,
         send_id=send_id,
         topic_message_id=topic_message_id,
-        general=general,
     )
     return _text(ProducerMsg.delivered(topic_message_id))
 
@@ -2217,10 +2175,9 @@ def register() -> None:
                 "Ask the LAB a question that needs an ANSWER (which tube, is "
                 "the sample usable, when is the result ready). Unlike "
                 "deliver_to_topic this one is tracked: the girl's card grows a "
-                "🧪 question line until the lab replies. Set general=true with "
-                "a lab_id for a question that is not about the open girl — it "
-                "goes to the lab's General topic and touches no card. Use "
-                "after the ✅ confirm."
+                "🧪 question line until the lab replies. It goes into HER "
+                "topic, which exists only once she is dispatched — before that "
+                "the tool refuses. Use after the ✅ confirm."
             ),
             input_schema=_ASK_LAB_SCHEMA,
             roles=frozenset(),
@@ -2243,11 +2200,10 @@ def register() -> None:
         AssistantTool(
             name="deliver_to_topic",
             description=(
-                "Post a message/question to the lab's topic in Uzbek (the "
-                "girl's topic when she has a send, else the general topic — "
-                "then lab_id is required). Pass general=true for a question "
-                "NOT about this girl. Use after the ✅ confirm. The last "
-                "dropped file rides along automatically."
+                "Post a message/question into the GIRL'S lab topic in Uzbek. "
+                "Her topic exists only once she is dispatched to a lab — "
+                "before that the tool refuses. Use after the ✅ confirm. The "
+                "last dropped file rides along automatically."
             ),
             input_schema=_DELIVER_SCHEMA,
             roles=frozenset(),

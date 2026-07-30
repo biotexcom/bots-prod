@@ -103,7 +103,10 @@ class LabDispatcher(Protocol):
         self,
         *,
         lab_id: int | None = None,  # f7: None → resolved from the send row
-        send_id: int | None,
+        # fix-3 §4.19 (item t): a delivery ALWAYS lands in a girl's topic — the
+        # General thread is board-only, so there is no girl-less destination
+        # left and the type says so.
+        send_id: int,
         text_uz: str,
         files: list[tuple[str, FileKind]],  # (file_id, snapshot 3-way kind)
         reply_to_message_id: int | None = None,  # f7: native quote anchor

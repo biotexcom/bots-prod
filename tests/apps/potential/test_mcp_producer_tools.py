@@ -1308,28 +1308,27 @@ async def test_deliver_general_needs_lab_id(
     mocks.dispatcher.deliver.assert_not_awaited()
 
 
-async def test_deliver_general_topic_writes_no_event(
+async def test_deliver_refuses_a_girl_who_was_never_dispatched(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    # C26 (owner-accepted): general-topic Q&A is DELIVER-ONLY in 1г — a
-    # girl-less message has no event home (contact_id NOT NULL).
+    # fix-3 §4.19 (owner): her topic is born with her dispatch, and General is
+    # board-only — so before the send there is nowhere to deliver.
     mocks.dispatcher.deliver.return_value = 334
     out = await tools["deliver_to_topic"].run(
-        {"general": True, "lab_id": 1, "text_uz": "Umumiy savol"}, _ctx(container)
+        {"text_uz": "Umumiy savol"}, _ctx(container)
     )
-    assert "is_error" not in out, out
-    assert mocks.dispatcher.deliver.await_args.kwargs["send_id"] is None
+    assert "refused" in out["content"][0]["text"]
+    mocks.dispatcher.deliver.assert_not_awaited()
     mocks.events.append.assert_not_awaited()
 
 
 async def test_deliver_sets_deliver_committed_signal(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
+    mocks.fetcher.fetch_card.return_value = _active_card()
     mocks.dispatcher.deliver.return_value = 333
     ctx = _ctx(container)
-    await tools["deliver_to_topic"].run(
-        {"text_uz": "Savol?", "general": True, "lab_id": 1}, ctx
-    )
+    await tools["deliver_to_topic"].run({"text_uz": "Savol?"}, ctx)
     assert ctx.signals.deliver_committed is True
 
 

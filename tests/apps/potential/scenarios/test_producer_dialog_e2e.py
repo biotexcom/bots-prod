@@ -65,6 +65,43 @@ async def _seed_lab(pool: asyncpg.Pool) -> int:
     return lab_id
 
 
+async def _seed_active_send(
+    pool: asyncpg.Pool, *, contact_id: int, lab_id: int
+) -> int:
+    """A live lab send + its SENT_TO_LAB event — fix-3 §4.19: a delivery needs
+    the girl's own topic, and her topic is born with the dispatch."""
+    from apps.lab.models.enums import LabProgram
+    from apps.lab.models.snapshot import build_initial_snapshot
+
+    snapshot = build_initial_snapshot(LabProgram.SURROGATE, "ANNA P").model_dump(
+        mode="json"
+    )
+    send_id: int = await pool.fetchval(
+        """
+        INSERT INTO call_bot.lab_sends
+            (lab_id, program, passport_file_id, contact_id, appointment_date,
+             topic_thread_id, snapshot)
+        VALUES ($1, 'surrogate', 'pX', $2, current_date, 4242, $3) RETURNING id
+        """,
+        lab_id,
+        contact_id,
+        snapshot,
+    )
+    await CandidateEventsRepository(pool).append(
+        contact_id=contact_id,
+        event_type=EventType.SENT_TO_LAB,
+        payload={
+            "appointment_date": date.today().isoformat(),
+            "send_id": send_id,
+            "lab_id": lab_id,
+            "full_ru": "",
+            "full_uz": "",
+        },
+        created_by=_TID,
+    )
+    return send_id
+
+
 async def _seed_girl(pool: asyncpg.Pool) -> tuple[int, int]:
     from tests.conftest import create_test_contact_pg
 
@@ -252,22 +289,32 @@ async def test_a_press_with_nothing_staged_is_honest(  # type: ignore[no-untyped
     assert count == 0
 
 
-def _deliver_brain(*, lab_id: int, general: bool) -> Any:
+def _refused_deliver_brain() -> Any:
+    """The compose turn calls deliver_to_topic for a girl with NO send — the
+    tool refuses, and the brain relays that instead of showing a confirm."""
+
+    async def _send(chat_id: int, prompt: str, **kw: Any) -> AsyncIterator[StreamEvent]:
+        await asyncio.sleep(0)
+        tool = next(t for t in all_tools() if t.name == "deliver_to_topic")
+        out = await tool.run(
+            {"text_uz": "Savol bor?", "text_ru": "Вопрос"}, kw["tool_context"]
+        )
+        assert "refused" in out["content"][0]["text"], out
+        yield StreamEvent(kind="end", text="Её ещё не отправили в лабораторию.")
+
+    return _send
+
+
+def _deliver_brain() -> Any:
     """The compose turn calls the REAL deliver_to_topic, which validates and
     STAGES it (fix-3 §4.6); the ✅ press runs it in the background."""
 
     async def _send(chat_id: int, prompt: str, **kw: Any) -> AsyncIterator[StreamEvent]:
         await asyncio.sleep(0)
         tool = next(t for t in all_tools() if t.name == "deliver_to_topic")
-        # lab_id in BOTH shapes: the seeded girl has no active send, so
-        # _latest_send_target finds none and the tool needs the arg.
-        args: dict[str, Any] = {
-            "text_uz": "Savol bor?",
-            "text_ru": "Вопрос",
-            "lab_id": lab_id,
-        }
-        if general:
-            args["general"] = True
+        # fix-3 §4.19: ONE destination — her own topic, resolved from her live
+        # send. The model names neither a lab nor a general flag any more.
+        args: dict[str, Any] = {"text_uz": "Savol bor?", "text_ru": "Вопрос"}
         out = await tool.run(args, kw["tool_context"])
         assert "staged:" in out["content"][0]["text"], out
         yield StreamEvent(
@@ -292,7 +339,8 @@ async def test_deliver_girl_bound_confirm_no_banner(  # type: ignore[no-untyped-
 
     container = e2e_bot.dispatcher["dishka_container"]
     pm = await container.get(NormalizerProcessManager)
-    pm.send = _deliver_brain(lab_id=lab_id, general=False)
+    await _seed_active_send(test_pool, contact_id=contact_id, lab_id=lab_id)
+    pm.send = _deliver_brain()
     pm.is_alive = lambda _tid: True
 
     await _enter_dialog_and_type(e2e_bot, contact_id)
@@ -311,25 +359,25 @@ async def test_deliver_girl_bound_confirm_no_banner(  # type: ignore[no-untyped-
         assert FlowPrompts.brain_could_not_process() not in (msg.text or "")
 
 
-async def test_deliver_general_confirm_no_banner(  # type: ignore[no-untyped-def]
+async def test_deliver_before_the_dispatch_is_refused_and_writes_nothing(  # type: ignore[no-untyped-def]
     e2e_bot,
     seeded_trainee,
     test_pool: asyncpg.Pool,
 ) -> None:
-    # general=True writes NO event (C26) — the outcome resolves via the
-    # code-set deliver_committed signal, never a banner.
+    # fix-3 §4.19 (item t): with General closed, a girl who has no send has no
+    # destination — the tool refuses on the COMPOSE turn, so nothing is staged
+    # and the press has nothing to commit.
     del seeded_trainee
     await run_migrations(test_pool)
-    lab_id = await _seed_lab(test_pool)
+    await _seed_lab(test_pool)
     contact_id, _pid = await _seed_girl(test_pool)
 
     container = e2e_bot.dispatcher["dishka_container"]
     pm = await container.get(NormalizerProcessManager)
-    pm.send = _deliver_brain(lab_id=lab_id, general=True)
+    pm.send = _refused_deliver_brain()
     pm.is_alive = lambda _tid: True
 
     await _enter_dialog_and_type(e2e_bot, contact_id)
-    await e2e_bot.click_button(FlowStepCb(step=FlowStepAction.CONFIRM).pack())
 
     count = await test_pool.fetchval(
         "SELECT count(*) FROM call_bot.candidate_events "
@@ -337,5 +385,3 @@ async def test_deliver_general_confirm_no_banner(  # type: ignore[no-untyped-def
         contact_id,
     )
     assert count == 0
-    for msg in e2e_bot.get_conversation():
-        assert FlowPrompts.brain_could_not_process() not in (msg.text or "")

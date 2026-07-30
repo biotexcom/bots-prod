@@ -54,7 +54,6 @@ async def setup(
             is_allowed,
             group_id=cfg.group_id,
             board_topic_id=GENERAL_THREAD_ID,
-            board_files_pass=True,
         )
         router.message.outer_middleware(guard)
         router.callback_query.outer_middleware(guard)

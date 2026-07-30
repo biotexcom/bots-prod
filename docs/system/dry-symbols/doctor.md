@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 398b56e7f · symbols 171 · documented 168 · undocumented 3 -->
+<!-- generated: 3d0cab3d7 · symbols 171 · documented 168 · undocumented 3 -->
 
 ## all
 `all_in_norm() -> str` — The clean-summary verdict. · `apps/doctor/features/board/templates.py:111`
@@ -165,7 +165,7 @@
 `deviations_count(n) -> str` — «⚠️ 2 отклонения» — the deviating-summary verdict. · `apps/doctor/features/board/templates.py:116`
 `dispatch_case(contact_id, program, send_id, girl_name, manager, duty, supplement, round_kind) -> DispatchResult` — Route + deliver one girl to her doctor. Raises DoctorNotConfiguredError · `apps/doctor/adapters/doctor_link.py:125`
 `evidence_pairs(topic, file_nos) -> list[FilePair]` — Resolve decision-basis file NUMBERS to `(file_id, kind)` pairs from · `apps/doctor/services/dialog_service.py:306`
-`execute(row, presser_id, topic) -> bool` — Deliver the relay; True = delivered (fate written), False = kept · `apps/doctor/services/relay_executor.py:131`
+`execute(row, presser_id, topic) -> bool` — Deliver the relay; True = delivered (fate written), False = kept · `apps/doctor/services/relay_executor.py:134`
 `expected_line_for(topic) -> str` — ф6 T14: the ОЖИДАЕТСЯ line for the capture context — same snapshot + · `apps/doctor/services/dialog_service.py:294`
 `findings_count(n) -> str` — «⚠️ 2 с находками» — the with-findings ultrasound verdict. · `apps/doctor/features/board/templates.py:76`
 `force_ru() -> None` — The doctor group surface renders in Russian for everyone (D4). · `apps/doctor/features/board/render.py:52`

@@ -11,9 +11,6 @@ need no explicit `callback.answer()`.
 
 from __future__ import annotations
 
-import asyncio
-from collections.abc import Coroutine
-
 import structlog
 from aiogram import F, Router, flags
 from aiogram.exceptions import (
@@ -42,7 +39,6 @@ from apps.lab.repositories.lab_repo import FileKind, LabRepository
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.send_service import SendService
-from libs.core.timezone import now_tashkent
 from libs.telegram.group_sender import GroupSender
 from libs.templates.topic_group import TopicGroupTemplates
 from libs.topics.topic_service import GENERAL_THREAD_ID
@@ -51,24 +47,6 @@ logger = structlog.get_logger(__name__)
 
 # Row 30: supervised fire-and-forget for the General-thread file glance (the UI
 # never waits) — strong-ref set + a done-callback that pages an escaped fault.
-_GENERAL_FILE_TASKS: set[asyncio.Task[None]] = set()
-
-
-def _spawn_general_file(coro: Coroutine[object, object, None]) -> None:
-    task = asyncio.create_task(coro)
-    _GENERAL_FILE_TASKS.add(task)
-    task.add_done_callback(_GENERAL_FILE_TASKS.discard)
-    task.add_done_callback(_log_general_file_task)
-
-
-def _log_general_file_task(task: asyncio.Task[None]) -> None:
-    if task.cancelled():
-        return
-    exc = task.exception()
-    if exc is not None:
-        logger.error("lab_general_file_task_failed", error=str(exc), exc_info=exc)
-
-
 def _extract_file(message: Message) -> tuple[str, FileKind, str] | None:
     """The downloadable file + its kind + its mime, or None for an unsupported
     type. The mime is threaded into capture / Gemini `Part.from_uri` (1a D3)."""
@@ -210,31 +188,10 @@ def create_board_router() -> Router:  # noqa: C901, PLR0915
         thread_id = message.message_thread_id
         if cfg is None:
             return
-        # Row 30: a file in the General thread is captured + glanced (girl-less) and
-        # lands as a marker line in the General observer — NOT the girl-topic intake.
-        # Supervised fire-and-forget (the UI never waits); never journaled.
+        # fix-3 §4.19 (item t): files are eaten in the GIRL's topic, where the
+        # sorter lives. A file on General is deleted by the guard before it gets
+        # here — this early return is the belt behind that brace.
         if thread_id is None or thread_id == GENERAL_THREAD_ID:
-            extracted = _extract_file(message)
-            if extracted is None:
-                return  # defensive: the F.photo|F.document|F.video filter excludes
-            file_id, file_kind, mime = extracted
-            assert message.from_user is not None
-            logger.info(
-                "lab_general_file_received", file_id=file_id, file_kind=file_kind
-            )
-            intake = await container.get(LabIntakeService)
-            _spawn_general_file(
-                intake.intake_general_file(
-                    group_id=message.chat.id,
-                    message_id=message.message_id,
-                    from_id=message.from_user.id,
-                    file_id=file_id,
-                    file_kind=file_kind,
-                    mime=mime,
-                    caption=message.caption,
-                    ts=now_tashkent().isoformat(),
-                )
-            )
             return
         send = await repo.by_thread(thread_id)
         force_uz()

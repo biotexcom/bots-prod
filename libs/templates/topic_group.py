@@ -18,6 +18,15 @@ class TopicGroupTemplates:
         return _t(ru="Пользуйтесь кнопками 👇", uz="Tugmalardan foydalaning 👇")
 
     @staticmethod
+    def write_in_girl_topic() -> str:
+        """fix-3 §4.19: General carries board cards only — the hint that names
+        where the message she just wrote actually belongs."""
+        return _t(
+            ru="Пишите в топик девушки",
+            uz="Faqat qizning mavzusida yozing — u yerga yozing",
+        )
+
+    @staticmethod
     def file_unavailable() -> str:
         # Posted by the system rebuild (no per-user lang context) → both
         # languages at once, unlike the per-actor guard hints above.

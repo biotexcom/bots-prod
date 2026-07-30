@@ -63,7 +63,7 @@ class SendServiceLabDispatcher:
         self,
         *,
         lab_id: int | None = None,
-        send_id: int | None,
+        send_id: int,
         text_uz: str,
         files: list[tuple[str, FileKind]],
         reply_to_message_id: int | None = None,

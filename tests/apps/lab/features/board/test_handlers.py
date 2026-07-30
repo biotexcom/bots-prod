@@ -317,42 +317,6 @@ async def test_premature_file_replies_not_arrived(
     holder.intake.intake_file.assert_not_called()
 
 
-async def test_general_thread_file_routes_to_general_intake(
-    dp: Dispatcher, holder: MockHolder, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # f8c row 30: a file in the General thread (thread_id None) is glanced via the
-    # girl-less General path — NOT the girl-topic intake, NOT a «not arrived» reply.
-    import asyncio
-    from datetime import datetime
-
-    from apps.lab.features.board import handlers as board_handlers
-    from libs.core.timezone import TASHKENT
-
-    # Freeze the business clock so the event stamp is deterministic (timezone.md /
-    # testing.md #16): the handler stamps `ts=now_tashkent()` on the General event.
-    frozen = datetime(2026, 7, 20, 9, 0, tzinfo=TASHKENT)
-    monkeypatch.setattr(board_handlers, "now_tashkent", lambda: frozen)
-
-    async with MockTelegramBot(
-        dp,
-        user_id=OPERATOR,
-        chat_id=GROUP_ID,
-        chat_type="supergroup",
-        message_thread_id=None,  # the General thread
-    ) as bot:
-        await bot.send_photo("gen-file")
-        while board_handlers._GENERAL_FILE_TASKS:  # drain the supervised task
-            await asyncio.gather(
-                *board_handlers._GENERAL_FILE_TASKS, return_exceptions=True
-            )
-            await asyncio.sleep(0)
-    holder.intake.intake_general_file.assert_called_once()
-    kwargs = holder.intake.intake_general_file.call_args.kwargs
-    assert kwargs["file_id"] == "gen-file"
-    assert kwargs["ts"] == frozen.isoformat()
-    holder.intake.intake_file.assert_not_called()
-
-
 async def test_file_in_arrived_topic_routes_to_intake(
     dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
 ) -> None:

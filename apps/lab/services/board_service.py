@@ -51,7 +51,6 @@ from libs.flows.delivered_refs import (
 from libs.telegram.file_send import send_file
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import (
-    GENERAL_THREAD_ID,
     TopicService,
     is_thread_gone,
 )
@@ -93,75 +92,69 @@ class BoardService:
         self,
         *,
         lab_id: int | None = None,
-        send_id: int | None,
+        send_id: int,
         text_uz: str,
         files: list[tuple[str, FileKind]],
         reply_to_message_id: int | None = None,
         sender_id: int | None = None,
         origin: RelayOrigin | None = None,
     ) -> int:
-        """1d №6b: post a manager message (already name-prefixed by the
-        caller) into the girl's topic (`send_id` set) or the General «Анализы»
-        board thread (`send_id` None — item 15). Media ride by their captured
-        KIND — a photo file_id cannot ride sendDocument. Returns the TEXT
-        message id (the C12 Q↔A pairing anchor). f8b row 16: writes one
-        MANAGER_MSG ref for the text + one FILE ref per file (`sender_id` =
-        the person whose words these are; General stores thread NULL — C4)."""
+        """1d №6b: post a manager message (already name-prefixed by the caller)
+        into the GIRL'S topic. Media ride by their captured KIND — a photo
+        file_id cannot ride sendDocument. Returns the TEXT message id (the C12
+        Q↔A pairing anchor). f8b row 16: writes one MANAGER_MSG ref for the text
+        + one FILE ref per file (`sender_id` = the person whose words these are).
+
+        fix-3 §4.19 (item t): there is no girl-less destination any more — the
+        General thread carries board cards only, so `send_id` is required and
+        the caller refuses before ever reaching here."""
         if lab_id is None:
             # f7: the doctor side knows only the round's send — resolve here.
-            assert send_id is not None, "deliver needs lab_id or send_id"
             send = await self._repo.get(send_id)
             assert send is not None, f"send {send_id} gone"
             lab_id = send.lab_id
         logger.info("lab_deliver_started", lab_id=lab_id, send_id=send_id)
         cfg = self._registry[lab_id]
         ref_thread_id: int | None = None
-        if send_id is None:
-            # item 15: girl-less questions land in the General «Анализы» thread (1),
-            # alongside the board — it cannot be deleted, so no rebuild path here.
-            msg_id, file_msg_ids = await self._post(
-                cfg, GENERAL_THREAD_ID, text_uz, files, reply_to=reply_to_message_id
-            )
-        else:
-            thread_id = await self.open_topic(send_id, operator_id=0)
-            if reply_to_message_id is not None:
-                snapshot = await self._repo.read_snapshot(send_id)
-                if snapshot.header_message_id is None:
-                    # fix-3 §4.16: the topic was born a moment ago and its anchor
-                    # is still in flight — quoting a message Telegram has not
-                    # seen 400s the whole delivery. Drop the quote, keep the
-                    # message (the rebuilt-topic branch below does the same).
-                    logger.debug(
-                        "lab_deliver_quote_dropped",
-                        send_id=send_id,
-                        thread_id=thread_id,
-                    )
-                    reply_to_message_id = None
-            try:
-                msg_id, file_msg_ids = await self._post(
-                    cfg, thread_id, text_uz, files, reply_to=reply_to_message_id
-                )
-            except TelegramBadRequest as exc:
-                if not is_thread_gone(exc):
-                    raise
-                # fix-3 §4.6 (F-Z4a): the 12h sweep / a hand-delete left a stale
-                # thread id — align DB truth, drop the Redis cache, rebuild 1:1 via
-                # the existing `prior` branch, redeliver ONCE. A second thread-gone
-                # propagates to the mcp_tool_crashed choke point.
-                logger.warning(
-                    "lab_deliver_thread_gone",
-                    lab_id=lab_id,
+        thread_id = await self.open_topic(send_id, operator_id=0)
+        if reply_to_message_id is not None:
+            snapshot = await self._repo.read_snapshot(send_id)
+            if snapshot.header_message_id is None:
+                # fix-3 §4.16: the topic was born a moment ago and its anchor
+                # is still in flight — quoting a message Telegram has not
+                # seen 400s the whole delivery. Drop the quote, keep the
+                # message (the rebuilt-topic branch below does the same).
+                logger.debug(
+                    "lab_deliver_quote_dropped",
                     send_id=send_id,
                     thread_id=thread_id,
                 )
-                await self._repo.mark_topic_swept(send_id)
-                await self._topics.forget_thread(
-                    group_id=cfg.group_id, key=f"send:{send_id}"
-                )
-                thread_id = await self.open_topic(send_id, operator_id=0)
-                # the rebuilt topic lost the anchor message — no native reply
-                msg_id, file_msg_ids = await self._post(cfg, thread_id, text_uz, files)
-            ref_thread_id = thread_id
+                reply_to_message_id = None
+        try:
+            msg_id, file_msg_ids = await self._post(
+                cfg, thread_id, text_uz, files, reply_to=reply_to_message_id
+            )
+        except TelegramBadRequest as exc:
+            if not is_thread_gone(exc):
+                raise
+            # fix-3 §4.6 (F-Z4a): the 12h sweep / a hand-delete left a stale
+            # thread id — align DB truth, drop the Redis cache, rebuild 1:1 via
+            # the existing `prior` branch, redeliver ONCE. A second thread-gone
+            # propagates to the mcp_tool_crashed choke point.
+            logger.warning(
+                "lab_deliver_thread_gone",
+                lab_id=lab_id,
+                send_id=send_id,
+                thread_id=thread_id,
+            )
+            await self._repo.mark_topic_swept(send_id)
+            await self._topics.forget_thread(
+                group_id=cfg.group_id, key=f"send:{send_id}"
+            )
+            thread_id = await self.open_topic(send_id, operator_id=0)
+            # the rebuilt topic lost the anchor message — no native reply
+            msg_id, file_msg_ids = await self._post(cfg, thread_id, text_uz, files)
+        ref_thread_id = thread_id
         for (file_id, kind), file_mid in zip(files, file_msg_ids, strict=True):
             await record_delivered_ref(
                 self._delivered,

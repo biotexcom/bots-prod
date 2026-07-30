@@ -53,7 +53,6 @@ from libs.lab_link import CandidateLabSink
 from libs.telegram.group_sender import GroupSender
 from libs.templates.flows import FlowPrompts
 from libs.templates.observer import ObserverTemplates
-from libs.topics.topic_service import GENERAL_THREAD_ID
 from tests.apps.lab.services.conftest import _instant
 from tests.mock_server.helpers import topic_storage_key
 
@@ -227,16 +226,6 @@ async def test_girl_topic_text_is_enqueued(
     assert isinstance(line, TopicLine)
     assert line.surface == "lab_operator"
     assert line.from_id == 9001
-
-
-async def test_general_topic_text_is_enqueued_without_a_send_lookup(
-    mocks: _Mocks,
-) -> None:
-    conductor = await _run_text(
-        mocks, _msg(thread_id=GENERAL_THREAD_ID), thread=GENERAL_THREAD_ID
-    )
-    conductor.submit.assert_awaited_once()
-    mocks.repo.by_thread.assert_not_awaited()
 
 
 async def test_dead_girl_topic_is_ignored(mocks: _Mocks) -> None:
@@ -455,74 +444,6 @@ async def test_first_batch_captures_the_expected_line(
     assert "ОЖИДАЕТСЯ: пусто ещё" in prompt  # rides the first-turn prompt
     deps = rtt.await_args.args[0]
     assert deps.capture_meta.context["expected"].startswith("ОЖИДАЕТСЯ: пусто ещё")
-
-
-async def test_general_batch_keys_negative_lab_id(mocks: _Mocks) -> None:
-    storage = MemoryStorage()
-    container = _runner_container(mocks, storage)
-    runner = build_lab_batch_runner(container)  # type: ignore[arg-type]
-    with patch(
-        "apps.lab.features.dialog.runner.run_topic_turn",
-        AsyncMock(return_value=TurnOutcome.POSTED),
-    ) as rtt:
-        await runner(
-            TopicKey(chat_id=GROUP_ID, thread_id=None),
-            (_line(600, "Umumiy savol"),),
-            BatchInfo(waited_s=0.0, rebuild_streak=0),
-        )
-    assert rtt.await_args is not None
-    assert rtt.await_args.args[0].dialog_key == -LAB_ID
-    mocks.repo.by_thread.assert_not_awaited()
-
-
-async def test_general_batch_builds_observer_seam(mocks: _Mocks) -> None:
-    # f8c row 29: the General thread is a full observer room (minus girl-bound
-    # tools) — its turns now carry an observer seam (was None) and the observer
-    # STATE head runs (proposal reader queried at thread None).
-    storage = MemoryStorage()
-    runner = build_lab_batch_runner(_runner_container(mocks, storage))  # type: ignore[arg-type]
-    with patch(
-        "apps.lab.features.dialog.runner.run_topic_turn",
-        AsyncMock(return_value=TurnOutcome.POSTED),
-    ) as rtt:
-        await runner(
-            TopicKey(chat_id=GROUP_ID, thread_id=None),
-            (_line(600, "Umumiy savol"),),
-            BatchInfo(waited_s=0.0, rebuild_streak=0),
-        )
-    assert rtt.await_args is not None
-    deps = rtt.await_args.args[0]
-    assert deps.observer_seam is not None
-    mocks.proposals.pending_for_topic.assert_awaited_with(GROUP_ID, None)
-
-
-async def test_general_reply_onto_delivered_file_resolves(mocks: _Mocks) -> None:
-    # f8c row 29: General now has a deliveries map — a reply onto a bot-delivered
-    # FILE resolves to a file reference (was raw-quote-only before).
-    mocks.delivered.get_many.return_value = {
-        555: DeliveredRef(
-            chat_id=GROUP_ID,
-            message_id=555,
-            thread_id=None,
-            kind=DeliveredKind.FILE,
-            ref={"file_no": 2, "label": "analysis_form"},
-        ),
-    }
-    storage = MemoryStorage()
-    runner = build_lab_batch_runner(_runner_container(mocks, storage))  # type: ignore[arg-type]
-    with patch(
-        "apps.lab.features.dialog.runner.run_topic_turn",
-        AsyncMock(return_value=TurnOutcome.POSTED),
-    ) as rtt:
-        await runner(
-            TopicKey(chat_id=GROUP_ID, thread_id=None),
-            (_line(601, "mana", reply="старое", reply_id=555),),
-            BatchInfo(waited_s=0.0, rebuild_streak=0),
-        )
-    assert rtt.await_args is not None
-    prompt = rtt.await_args.kwargs["prompt"]
-    assert "(reply to: file 2 — analysis_form)" in prompt
-    mocks.delivered.get_many.assert_awaited_once_with(GROUP_ID, [555])
 
 
 async def test_rebuild_prepends_and_reply_target_is_the_last_reply_line(
@@ -904,36 +825,6 @@ def _prow(pid: int, **over: Any) -> ProposalRow:
     return ProposalRow(**base)
 
 
-async def test_lab_both_topics_wire_the_observer_seam(
-    mocks: _Mocks, make_lab_send: Callable[..., LabSend]
-) -> None:
-    # f8c row 29: BOTH the girl topic AND the girl-less General thread wire the
-    # observer seam (fate hook + strip). General used to stay bare (C26 retired).
-    mocks.repo.by_thread.return_value = make_lab_send(
-        send_id=5,
-        lab_id=LAB_ID,
-        status="arrived",
-        topic_thread_id=THREAD,
-        contact_id=101,
-    )
-    rtt = await _run_batch(mocks, MemoryStorage(), (_line(600, "Ertaga keladi"),))
-    assert rtt.await_args is not None
-    assert rtt.await_args.args[0].observer_seam is not None  # girl topic
-    # the General thread now also wires it
-    runner = build_lab_batch_runner(_runner_container(mocks, MemoryStorage()))  # type: ignore[arg-type]
-    with patch(
-        "apps.lab.features.dialog.runner.run_topic_turn",
-        AsyncMock(return_value=TurnOutcome.POSTED),
-    ) as rtt_gen:
-        await runner(
-            TopicKey(chat_id=GROUP_ID, thread_id=None),
-            (_line(601, "Umumiy savol"),),
-            BatchInfo(waited_s=0.0, rebuild_streak=0),
-        )
-    assert rtt_gen.await_args is not None
-    assert rtt_gen.await_args.args[0].observer_seam is not None
-
-
 async def test_lab_state_lines_ride_first_turn_prompt(
     mocks: _Mocks, make_lab_send: Callable[..., LabSend]
 ) -> None:
@@ -1068,138 +959,6 @@ def _relay_row(pid: int) -> ProposalRow:
             "file_kinds": [],
         },
     )
-
-
-async def test_lab_general_relay_confirm_delivers_via_dm(mocks: _Mocks) -> None:
-    # Coverage review #2 (mutation-probed: the General branch of on_lab_confirm
-    # was dead in tests): a ✅ press in the General thread on a resolvable
-    # RELAY_OUT row must reach delivery — the asking manager's DM — and write
-    # the relay bookkeeping.
-    mocks.conductor = _real_conductor()
-    row = _relay_row(6)
-    mocks.proposals.pending_by_msg_id.return_value = row
-    mocks.proposals.get.return_value = row
-    mocks.proposals.chain_first_payload.return_value = {"body": "javob"}
-    mocks.delivered.recent_manager_senders.return_value = [4001]
-    cb = _cb()
-    cb.message.message_id = 610
-    cb.message.message_thread_id = None
-    state = _state(MemoryStorage(), thread=None)
-    await state.set_state(BrainDialogSG.in_dialog)
-    await state.set_data(
-        {"dialog_msg_ids": [600], "initiator_id": 9001, "pending_proposal_id": 6}
-    )
-    container = make_async_container(_Deps(mocks))
-    handler = _handler(create_lab_dialog_router().callback_query, "on_lab_confirm")
-    cb.bot = mocks.bot
-    try:
-        async with container() as req:
-            await handler(
-                cb,
-                state=state,
-                callback_answer=CallbackAnswer(answered=False),
-                dishka_container=req,
-            )
-            await _wait(lambda: mocks.proposals.record_relay_sent.await_count > 0)
-    finally:
-        await mocks.conductor.shutdown()
-        await container.close()
-    dm = mocks.bot.send_message.await_args
-    assert dm.kwargs["chat_id"] == 4001  # the asking manager's DM chat
-    assert "ответ" in dm.kwargs["text"]
-    relay = mocks.proposals.record_relay_sent.await_args.args[1]
-    assert relay["recipient"] == "manager"
-    # F2-53 §8: the pressed keyboard is stripped, no group message is deleted.
-    strip = mocks.bot.edit_message_reply_markup.await_args
-    assert strip.kwargs["message_id"] == 610 and strip.kwargs["reply_markup"] is None
-    mocks.bot.delete_messages.assert_not_awaited()
-
-
-async def test_lab_general_relay_confirm_refuses_without_recipient(
-    mocks: _Mocks,
-) -> None:
-    # The refusal twin: no reply-target ref and no recent asking manager → the
-    # press toasts relay_no_recipient and the screen + row SURVIVE (the refusal
-    # runs BEFORE delete-at-press).
-    mocks.conductor = _real_conductor()
-    row = _relay_row(7)
-    mocks.proposals.pending_by_msg_id.return_value = row
-    mocks.proposals.get.return_value = row
-    mocks.delivered.recent_manager_senders.return_value = []
-    cb = _cb()
-    cb.message.message_thread_id = None
-    state = _state(MemoryStorage(), thread=None)
-    await state.set_state(BrainDialogSG.in_dialog)
-    await state.set_data(
-        {"dialog_msg_ids": [600], "initiator_id": 9001, "pending_proposal_id": 7}
-    )
-    container = make_async_container(_Deps(mocks))
-    handler = _handler(create_lab_dialog_router().callback_query, "on_lab_confirm")
-    cb.bot = mocks.bot
-    try:
-        async with container() as req:
-            await handler(
-                cb,
-                state=state,
-                callback_answer=CallbackAnswer(answered=False),
-                dishka_container=req,
-            )
-            await asyncio.sleep(0.05)
-    finally:
-        await mocks.conductor.shutdown()
-        await container.close()
-    cb.answer.assert_awaited_once_with(text=ObserverTemplates.relay_no_recipient())
-    mocks.bot.delete_messages.assert_not_awaited()  # screen survives
-    mocks.proposals.set_fate.assert_not_awaited()  # row survives
-
-
-async def test_general_runner_pending_files_closure_reads_real_stash(
-    mocks: _Mocks,
-) -> None:
-    # Coverage review #3 (mutation-probed: the runner's _pending_files closure
-    # could return [] unnoticed): the LIVE seam built by the General runner must
-    # read the REAL FSM stash a glance fork wrote — a RELAY_OUT confirm raised
-    # through it carries the stashed file into the typed payload.
-    from libs.flows.brain_dialog import ReplyPosted
-
-    mocks.bot.id = 1  # the runner keys FSM state by bot.id — match _state's key
-    storage = MemoryStorage()
-    state = _state(storage, thread=None)
-    await state.update_data(
-        pending_files=[
-            {
-                "file_id": "G9",
-                "file_kind": "photo",
-                "category": "receipt",
-                "marker": "[file 1] receipt",
-            }
-        ]
-    )
-    runner = build_lab_batch_runner(_runner_container(mocks, storage))  # type: ignore[arg-type]
-    with patch(
-        "apps.lab.features.dialog.runner.run_topic_turn",
-        AsyncMock(return_value=TurnOutcome.POSTED),
-    ) as rtt_gen:
-        await runner(
-            TopicKey(chat_id=GROUP_ID, thread_id=None),
-            (_line(601, "Umumiy savol"),),
-            BatchInfo(waited_s=0.0, rebuild_streak=0),
-        )
-    assert rtt_gen.await_args is not None
-    seam = rtt_gen.await_args.args[0].observer_seam
-    assert seam is not None
-    await seam.on_reply_posted(
-        ReplyPosted(
-            body="Готово, передал врачу",
-            is_confirm=True,
-            facts_raw=(
-                '{"kind": "relay_out", "recipient": "doctor", "text_ru": "готово"}'
-            ),
-            msg_ids=(11,),
-        )
-    )
-    payload = mocks.proposals.insert_raise.await_args.kwargs["payload"]
-    assert payload.file_ids == ["G9"] and payload.file_kinds == ["photo"]
 
 
 async def test_lab_press_on_clarify_row_is_refused(mocks: _Mocks) -> None:
@@ -1443,42 +1202,6 @@ async def test_lab_confirm_toast_falls_back_when_the_brain_skipped_it(
     )
     cb.answer.assert_awaited_once_with(text=FlowPrompts.brain_doing())
     await mocks.conductor.shutdown()
-
-
-async def test_general_relay_press_also_toasts(mocks: _Mocks) -> None:
-    """The third outcome: a resolvable General relay commit answers too (the
-    unresolvable one keeps its own «нет адресата» refusal, asserted above)."""
-    mocks.conductor = _real_conductor()
-    row = _relay_row(11)
-    mocks.proposals.pending_by_msg_id.return_value = row
-    mocks.proposals.get.return_value = row
-    mocks.proposals.chain_first_payload.return_value = {"body": "javob"}
-    mocks.delivered.recent_manager_senders.return_value = [4001]
-    cb = _cb()
-    cb.message.message_thread_id = None
-    state = _state(MemoryStorage(), thread=None)
-    await state.set_state(BrainDialogSG.in_dialog)
-    await state.set_data(
-        {
-            "dialog_msg_ids": [600],
-            "initiator_id": 9001,
-            "pending_proposal_id": 11,
-            "confirm_toast": "Yetkazdim",
-        }
-    )
-    container = make_async_container(_Deps(mocks))
-    handler = _handler(create_lab_dialog_router().callback_query, "on_lab_confirm")
-    cb.bot = mocks.bot
-    answer = CallbackAnswer(answered=False)
-    try:
-        async with container() as req:
-            await handler(cb, state=state, callback_answer=answer, dishka_container=req)
-            await _wait(lambda: mocks.proposals.record_relay_sent.await_count > 0)
-    finally:
-        await mocks.conductor.shutdown()
-        await container.close()
-    cb.answer.assert_awaited_once_with(text="Yetkazdim")
-    assert answer.disabled is True
 
 
 def test_the_lab_confirm_handler_defers_the_middleware_answer() -> None:

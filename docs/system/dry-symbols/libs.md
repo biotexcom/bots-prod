@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 398b56e7f · symbols 691 · documented 414 · undocumented 277 -->
+<!-- generated: 3d0cab3d7 · symbols 692 · documented 415 · undocumented 277 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -168,7 +168,7 @@
 `file_marker_line(record_id, category) -> str` — The English glance marker for a captured bare file: `[file f{id}] · `libs/files/markers.py:18`
 `file_photo() -> str` — Word-link label for a photo. · `libs/templates/thread_speech.py:43`
 `file_record_from_row(row) -> FileRecord` · `libs/files/model.py:29`
-`file_unavailable() -> str` · `libs/templates/topic_group.py:20`
+`file_unavailable() -> str` · `libs/templates/topic_group.py:29`
 `file_video() -> str` — Word-link label for a video — it wears its own icon. · `libs/templates/thread_speech.py:48`
 
 ## find
@@ -464,7 +464,7 @@
 ## topic
 `topic_jump_button(label, jump_url, callback_data) -> InlineKeyboardButton` — The topic-jump button: 🟢 URL straight into the live topic when known, else · `libs/telegram/board_card.py:68`
 `topic_key_from_queue_name(name) -> TopicKey` — Decode `queue_key_for`'s format (the pair of the encoder above). · `libs/flows/topic_turns.py:188`
-`topic_opened() -> str` · `libs/templates/topic_group.py:26`
+`topic_opened() -> str` · `libs/templates/topic_group.py:35`
 
 ## track
 `track(message_id) -> None` — Add a message ID to the bulk tracked list. · `libs/telegram/message_tracker.py:27`
@@ -482,6 +482,10 @@
 `verify_mrz(mrz) -> MrzVerdict | None` — Dispatch by shape: 2×44 → TD3, 3×30 → TD1, else None (shape unknown, · `libs/core/mrz.py:83`
 `verify_td1(line1, line2) -> MrzVerdict` — Verify the first two lines of a 3×30 TD1 MRZ (line 3 has no digits). · `libs/core/mrz.py:69`
 `verify_td3(line2) -> MrzVerdict` — Verify the second (data) line of a 2×44 TD3 MRZ. · `libs/core/mrz.py:57`
+
+## write
+`write_confirmed_fate(proposals, row, presser_id, actor_role, effect_event_id) -> bool` — The shared CONFIRMED / EDITED_CONFIRMED fate write (post-work dedup — · `libs/flows/observer_proposals.py:860`
+`write_in_girl_topic() -> str` — fix-3 §4.19: General carries board cards only — the hint that names · `libs/templates/topic_group.py:20`
 
 ## other verbs
 `age_from_dob(dob, today) -> int` — Full years elapsed since `dob` on the Tashkent business day. The ONE · `libs/models/age.py:16`
@@ -515,7 +519,7 @@
 `fire_and_forget_stream(coro, tid, name) -> None` · `libs/llm/engine/claude_runner.py:64`
 `first_page_jpeg(data) -> bytes | None` — The PDF's first page as JPEG bytes, or None when it cannot be drawn. · `libs/files/pdf_preview.py:38`
 `flash_press_toast(cb, callback_answer, data) -> None` — Answer a ✅ press NOW with the brain's pre-composed `[[TOAST:]]` text. · `libs/flows/press_toast.py:43`
-`flood_wait(seconds) -> str` · `libs/templates/topic_group.py:31`
+`flood_wait(seconds) -> str` · `libs/templates/topic_group.py:40`
 `flush_pending_on_startup() -> None` — Re-run every topic that still has buffered lines after a restart (D2). · `libs/flows/topic_turns.py:347`
 `forget_thread(group_id, key) -> None` — Clear the Redis thread cache for a key (after a delete / sweep). · `libs/topics/topic_service.py:335`
 `gs_uris_chunk(after_id, limit) -> list[tuple[int, str]]` — Keyset page of (id, gs_uri) for the orphan sweep's DB set. · `libs/files/repo.py:131`
@@ -584,7 +588,6 @@
 `validate_window(start, end) -> None` — Guard a free-text (Claude-parsed) window. Raises ValueError on a · `libs/reporting/report_window.py:52`
 `with_dots(text, tick) -> str` — Walking-dots suffix: `.` → `..` → `...` cycling with the tick counter. · `libs/templates/waiting_phrases.py:52`
 `working_hours_elapsed(since, now) -> timedelta` — The wall time between `since` and `now` that fell inside the daily · `libs/flows/topic_turns.py:65`
-`write_confirmed_fate(proposals, row, presser_id, actor_role, effect_event_id) -> bool` — The shared CONFIRMED / EDITED_CONFIRMED fate write (post-work dedup — · `libs/flows/observer_proposals.py:860`
 `you() -> str` — How the manager's own lines are signed — «— Ты: …». · `libs/templates/thread_speech.py:18`
 
 ## types
@@ -772,7 +775,7 @@
 `TelegramErrorMiddleware` — Global middleware: Telegram API errors + unhandled exception logging. · `libs/middleware/dispatcher/error_handler.py:19`
 `TelegramTransientRetryMiddleware` — Session-level transient retry for idempotent Telegram calls. · `libs/telegram/transient_retry.py:81`
 `ThrottleMiddleware` — Block duplicate callback_query from same user+data within TTL. · `libs/middleware/dispatcher/throttle.py:19`
-`TopicGroupGuard` · `libs/middleware/feature/topic_group_guard.py:49`
+`TopicGroupGuard` · `libs/middleware/feature/topic_group_guard.py:44`
 `TopicService` · `libs/topics/topic_service.py:149`
 `TopicTurnConductor` — Process-local debounce timers + per-topic FIFO workers over the queue. · `libs/flows/topic_turns.py:278`
 `TopicTurnQueue` — Redis ops for the topic engine — the durable, restart-safe line buffer · `libs/flows/topic_turns.py:196`

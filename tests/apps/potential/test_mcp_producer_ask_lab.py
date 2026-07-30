@@ -263,18 +263,17 @@ async def test_an_open_LAB_question_does_not_block_a_doctor_ask(
     )
 
 
-async def test_a_girl_less_ask_reaches_the_general_topic_and_writes_no_event(
+async def test_a_girl_less_ask_is_refused_now_that_general_is_board_only(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    """C26 (owner-accepted): a girl-less message has no event home, so it is
-    deliver-only — and therefore cannot touch any card."""
-    result = await tools["ask_lab"].run(
-        _args(general=True, lab_id=7), _ctx(container, contact_id=None)
-    )
+    """fix-3 §4.19 (owner): every lab question rides a GIRL's topic, and her
+    topic is born with her dispatch — so a question about nobody has nowhere to
+    land. The General thread carries board cards only."""
+    result = await tools["ask_lab"].run(_args(), _ctx(container, contact_id=None))
 
-    mocks.lab_dispatcher.deliver.assert_awaited_once()
+    mocks.lab_dispatcher.deliver.assert_not_awaited()
     mocks.events.append.assert_not_awaited()
-    assert not result.get("is_error")
+    assert result.get("is_error")
 
 
 async def test_it_is_confirm_gated_like_every_other_write(

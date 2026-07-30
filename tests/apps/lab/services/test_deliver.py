@@ -1,4 +1,4 @@
-"""BoardService.deliver_message (1d №6b infra): girl-topic / general-topic
+"""BoardService.deliver_message (1d №6b infra): the girl-topic
 posting with media by kind — the Q&A transport half. Returns the TEXT
 message id (the C12 pairing anchor)."""
 
@@ -134,19 +134,6 @@ async def test_lab_deliver_records_text_and_files() -> None:
     assert msg_id == 901
 
 
-async def test_lab_deliver_general_records_thread_none() -> None:
-    # C4: General rows store thread_id=NULL (the wire truth — F-2A-1).
-    delivered = AsyncMock(spec=DeliveredRefsRepo)
-    svc, _bot = _service(
-        registry=_cfg(), topics=AsyncMock(spec=TopicService), delivered=delivered
-    )
-    await svc.deliver_message(
-        lab_id=LAB_ID, send_id=None, text_uz="Umumiy", files=[], sender_id=4001
-    )
-    msg_kw = delivered.record.await_args_list[-1].kwargs
-    assert msg_kw["thread_id"] is None
-
-
 async def test_lab_deliver_with_origin_merges_it_into_manager_ref() -> None:
     # f8c R4: a doctor question delivered into the lab carries its origin so the
     # lab's answer routes back (Task 12 latest_with_origin resolution).
@@ -159,14 +146,15 @@ async def test_lab_deliver_with_origin_merges_it_into_manager_ref() -> None:
     origin = RelayOrigin(
         pid=7, contact_id=99, case_id=3, duty="donor_verdict", doctor_group_id=-555
     )
-    await svc.deliver_message(
-        lab_id=LAB_ID,
-        send_id=None,
-        text_uz="Doktor savoli",
-        files=[],
-        sender_id=4001,
-        origin=origin,
-    )
+    with patch.object(BoardService, "open_topic", AsyncMock(return_value=555)):
+        await svc.deliver_message(
+            lab_id=LAB_ID,
+            send_id=5,
+            text_uz="Doktor savoli",
+            files=[],
+            sender_id=4001,
+            origin=origin,
+        )
     msg_kw = delivered.record.await_args_list[-1].kwargs
     assert msg_kw["kind"] is DeliveredKind.MANAGER_MSG
     assert msg_kw["ref"] == {
@@ -174,23 +162,6 @@ async def test_lab_deliver_with_origin_merges_it_into_manager_ref() -> None:
         "event_id": None,
         "origin": origin.dump(),
     }
-
-
-async def test_deliver_general_targets_general_thread() -> None:
-    # item 15: girl-less delivery lands in General; the separate «❓ Общие
-    # вопросы» topic + its persist are retired. General has no addressable
-    # thread id → the send goes out with message_thread_id=None (thread 1 is a
-    # myth the real API rejects; F-2A-1), NOT 1.
-    topics = AsyncMock(spec=TopicService)
-    svc, bot = _service(registry=_cfg(), topics=topics)
-
-    msg_id = await svc.deliver_message(
-        lab_id=LAB_ID, send_id=None, text_uz="Umumiy savol", files=[]
-    )
-
-    assert bot.send_message.await_args.kwargs["message_thread_id"] is None
-    topics.ensure_personal_topic.assert_not_awaited()  # no separate topic
-    assert msg_id == 901
 
 
 async def test_deliver_thread_gone_rebuilds_and_redelivers() -> None:
@@ -219,13 +190,3 @@ async def test_deliver_double_thread_gone_raises() -> None:
         pytest.raises(TelegramBadRequest),
     ):
         await svc.deliver_message(lab_id=LAB_ID, send_id=5, text_uz="Savol?", files=[])
-
-
-async def test_deliver_general_thread_gone_propagates() -> None:
-    # thread 1 (General) cannot be deleted — no rebuild path for send_id=None.
-    svc, bot = _service(registry=_cfg())
-    bot.send_message.side_effect = _thread_gone()
-    with pytest.raises(TelegramBadRequest):
-        await svc.deliver_message(
-            lab_id=LAB_ID, send_id=None, text_uz="Umumiy", files=[]
-        )

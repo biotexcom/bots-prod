@@ -117,9 +117,12 @@ class RelayExecutor:
                 sent_ids = []
             case "lab":
                 assigned_dm = None
-                sent_ids = [
-                    await self._deliver_lab(row, payload, topic, doctor_name, duty_row)
-                ]
+                lab_msg_id = await self._deliver_lab(
+                    row, payload, topic, doctor_name, duty_row
+                )
+                if lab_msg_id is None:
+                    return None
+                sent_ids = [lab_msg_id]
             case "doctor":
                 # Already refused by execute()'s LOUD guard before dispatch.
                 raise AssertionError("unreachable — doctor guard runs first")
@@ -285,12 +288,25 @@ class RelayExecutor:
         topic: TopicCase,
         doctor_name: str,
         duty_row: DutyRow | None,
-    ) -> int:
+    ) -> int | None:
         """The girl's LAB topic via the dispatcher (native reply to a p-anchor).
         The lab deliver seam writes the delivered_refs rows itself — the duty
-        doctor rides as `sender_id` (f8b row 16)."""
+        doctor rides as `sender_id` (f8b row 16).
+
+        None when this case has no lab round: fix-3 §4.19 closed the General
+        thread, so a girl who was never dispatched has NO lab destination. The
+        proposal is then KEPT PENDING (the `_deliver_manager` no-manager shape)
+        — the doctor's question is not lost, and the owner is paged."""
         snapshot = await self._case_repo.read_snapshot(topic.case.id)
         send_id = snapshot.rounds[-1].send_id if snapshot.rounds else None
+        if send_id is None:
+            logger.error(
+                "relay_lab_no_send",
+                pid=row.id,
+                case_id=topic.case.id,
+                contact_id=topic.case.contact_id,
+            )
+            return None
         reply_to: int | None = None
         ref = payload.answers_ref or ""
         if ref.startswith("p"):

@@ -41,13 +41,8 @@ def _chat_id(event: TelegramObject) -> int | None:
     return None
 
 
-def _has_media(msg: Message) -> bool:
-    """A photo / document / video — the media the lab General thread accepts."""
-    return bool(msg.photo) or msg.document is not None or msg.video is not None
-
-
 class TopicGroupGuard(BaseMiddleware):
-    __slots__ = ("_board_files_pass", "_board_topic_id", "_group_id", "_is_allowed")
+    __slots__ = ("_board_topic_id", "_group_id", "_is_allowed")
 
     def __init__(
         self,
@@ -55,15 +50,10 @@ class TopicGroupGuard(BaseMiddleware):
         *,
         group_id: int,
         board_topic_id: int,
-        board_files_pass: bool = False,
     ) -> None:
         self._is_allowed = is_allowed
         self._group_id = group_id
         self._board_topic_id = board_topic_id
-        # f8c row 30: when True, an ALLOWED operator's media on the board/General
-        # thread passes to the handler (the lab General file path) instead of being
-        # deleted. ONLY the lab features set it — the doctor group stays files-out.
-        self._board_files_pass = board_files_pass
         super().__init__()
 
     async def __call__(
@@ -136,33 +126,32 @@ class TopicGroupGuard(BaseMiddleware):
         chat_id = msg.chat.id
         user_id = msg.from_user.id if msg.from_user else 0
         allowed = await self._is_allowed(chat_id, user_id)
-        # The board/General thread (item 13) holds bot cards AND the girl-less
-        # general Q&A. An allowed operator's TEXT falls through to the dialog
-        # router's general-question handling (item 15); a stray FILE is rejected
-        # (cards only, C9) UNLESS `board_files_pass` admits media (f8c row 30 —
-        # lab General files); any non-operator message is denied. (Personal-topic
-        # content is agent-classified elsewhere — not this guard's job.)
+        # fix-3 §4.19 (item t): the board/General thread holds BOT CARDS ONLY.
+        # Every human message — text or media, operator or not — is deleted with
+        # a self-deleting hint, so nothing a person writes can sit above the
+        # cards. An operator is pointed at the girl's topic (where her words
+        # reach the manager); an outsider gets the access line. The girl-less
+        # general Q&A that used to live here is gone with its input.
+        # (Personal-topic content is agent-classified elsewhere — not this
+        # guard's job.)
         # F-2A-1: real General/board messages arrive with message_thread_id=None
         # (never 1), so `== self._board_topic_id (1)` alone never matched — also
         # accept None when the board lives in General.
         if msg.message_thread_id == self._board_topic_id or (
             self._board_topic_id == 1 and msg.message_thread_id is None
         ):
-            if allowed and (
-                msg.text is not None or (self._board_files_pass and _has_media(msg))
-            ):
-                return await handler(msg, data)
             hint = (
-                TopicGroupTemplates.use_buttons()
+                TopicGroupTemplates.write_in_girl_topic()
                 if allowed
                 else TopicGroupTemplates.no_access()
             )
             await self._delete_with_hint(msg, hint)
             logger.info(
-                "group_text_deleted",
+                "general_message_deleted",
                 chat_id=chat_id,
                 user_id=user_id,
                 allowed=allowed,
+                content_type=msg.content_type,
             )
             return None
         if not allowed:

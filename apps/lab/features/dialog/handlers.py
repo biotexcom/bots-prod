@@ -1,16 +1,16 @@
 """Lab Q&A composer — the lab-side `brain_dialog` adapter (1d Task 15; ф5а T10).
 
-An operator's TEXT message in a live girl-topic (or the general «Анализы» thread)
+An operator's TEXT message in a live girl-topic
 enters the dialog — the message IS the entry, no screen. Handlers are ENQUEUE-ONLY
 (§4.18-A6): the text handler resolves whether to accept the line, retires live
 keyboards (A4), and submits it to the per-topic conductor; the batch runner
 (`runner.py`) composes the prompt and drives the engine. On ✅ the commit is PURE
 CODE (C-Exec-6 — this surface has no MCP tools), run OFF-handler under the topic
-lock: post the body into the topic, write the sink event (girl topics only — the
-general topic is DELIVER-ONLY, C26), strip the pressed keyboard (F2-53 §8 —
-nothing is ever deleted, the dialog stays on screen).
+lock: post the body into the topic, write the sink event, strip the pressed
+keyboard (F2-53 §8 — nothing is ever deleted, the dialog stays on screen).
 
-Dialog keys (C4): girl topic → `send_id`; general topic → `-lab_id`.
+Dialog key (C4): the girl topic → `send_id`. The general key `-lab_id` died
+with the General questions (fix-3 §4.19).
 Media in topics keep the intake path (C-Exec-7 — board router wins first).
 """
 
@@ -18,11 +18,10 @@ from __future__ import annotations
 
 import contextlib
 import json
-from dataclasses import dataclass
-from typing import Any, assert_never
+from typing import Any
 
 import structlog
-from aiogram import Bot, F, Router, flags
+from aiogram import F, Router, flags
 from aiogram.exceptions import (
     TelegramBadRequest,
     TelegramNetworkError,
@@ -43,69 +42,28 @@ from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.core.timezone import now_tashkent
-from libs.doctor_link import DoctorDispatcher
 from libs.flows.brain_dialog import BrainDialogSG
-from libs.flows.delivered_refs import (
-    DeliveredKind,
-    DeliveredRef,
-    DeliveredRefsRepo,
-    record_delivered_ref,
-)
 from libs.flows.observer_proposals import (
     KEYBOARD_KINDS,
-    ObserverProposalKind,
-    PendingGlanceFile,
     ProposalPressSide,
     ProposalRow,
-    RelayOutPayload,
-    parse_payload,
     resolve_pending_row,
     write_confirmed_fate,
 )
 from libs.flows.press_toast import answer_once, flash_press_toast
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
-from libs.lab_link import CandidateLabSink, RelayOrigin
+from libs.lab_link import CandidateLabSink
 from libs.llm.capture.model import DialogOutcome
 from libs.llm.engine.claude_runner import leave_claude_surface
-from libs.models.enums import SpeakerRole, Surface
+from libs.models.enums import Surface
 from libs.telegram.direct_address import is_direct_address
-from libs.telegram.dm_files import send_named_dm
-from libs.telegram.file_send import send_file
 from libs.telegram.group_sender import GroupSender
-from libs.telegram.speech import compose_relayed_speech
 from libs.templates.observer import ObserverTemplates
 from libs.templates.topic_group import TopicGroupTemplates
 from libs.topics.topic_service import GENERAL_THREAD_ID
 
 logger = structlog.get_logger(__name__)
-
-
-@dataclass(frozen=True, slots=True)
-class _ManagerTarget:
-    """A resolved lab General relay to a manager DM (f8c row 29)."""
-
-    manager_id: int
-
-
-@dataclass(frozen=True, slots=True)
-class _DoctorTarget:
-    """A resolved lab General relay back to a doctor (f8c R4) — carries the
-    delivered question's parsed `RelayOrigin` (malformed blobs are refused at
-    the press gate by `_origin_of`, never mid-delivery)."""
-
-    origin: RelayOrigin
-
-
-@dataclass(frozen=True, slots=True)
-class _RelayPress:
-    """The gate's resolved General-relay press subject — the config, the fate
-    repo and the pressed row travel together through the press + delivery seams
-    (fix-2: keeps both under the handlers.md §2 arg cap without a `noqa`)."""
-
-    cfg: LabConfig
-    proposals: ProposalPressSide
-    row: ProposalRow
 
 
 async def _retire_live_keyboards(
@@ -146,10 +104,14 @@ def create_lab_dialog_router() -> Router:
         if cfg is None:
             return
         thread_id = msg.message_thread_id
-        # F-2A-1: real General messages arrive with message_thread_id=None. A girl
-        # topic with no live send is plain group chatter — ignore it.
-        is_girl_topic = thread_id is not None and thread_id != GENERAL_THREAD_ID
-        if is_girl_topic and await repo.by_thread(thread_id) is None:  # type: ignore[arg-type]
+        # fix-3 §4.19 (item t): only a GIRL's topic feeds the dialog — General
+        # is board-only and its messages are deleted by the guard before they
+        # reach here (this is the belt, not the braces). F-2A-1: real General
+        # messages arrive with message_thread_id=None.
+        if thread_id is None or thread_id == GENERAL_THREAD_ID:
+            return
+        if await repo.by_thread(thread_id) is None:
+            # A girl topic with no live send is plain group chatter.
             return
         force_uz()
         await _retire_live_keyboards(msg, state, sender)
@@ -226,19 +188,6 @@ async def _run_lab_confirm(
     if gate is None:
         return
     cfg, thread_id, presser_id, proposals, row = gate
-    if thread_id is None:
-        # f8c row 29: the General relay commit path (resolution → refusal or
-        # delivery) — a distinct shape from the girl-topic verdict below.
-        assert row is not None  # the gate guaranteed a RELAY_OUT row for General
-        await _run_general_relay(
-            cb,
-            state,
-            callback_answer,
-            _RelayPress(cfg=cfg, proposals=proposals, row=row),
-            deps,
-            dishka_container,
-        )
-        return
     # The toast fires NOW, before the commit body leaves for the topic lock —
     # the outcome lands a model-turn later, past Telegram's answer window.
     await flash_press_toast(cb, callback_answer, data)
@@ -315,216 +264,6 @@ async def _strip_confirm_keyboard(
     return True
 
 
-async def _resolve_relay_target(
-    payload: RelayOutPayload,
-    data: dict[str, Any],
-    delivered: DeliveredRefsRepo,
-    chat_id: int,
-) -> _ManagerTarget | _DoctorTarget | None:
-    """f8c row 29 recipient resolution. manager → the reply-target `manager_msg`
-    sender, else the thread's newest asking-manager; doctor → the reply-target
-    ref `origin`, else the thread's newest origin-carrying ref. `lab` (defensive)
-    and any unresolvable case → None (the press gate refuses politely)."""
-    reply_target = data.get("reply_target")
-    reply_ref: DeliveredRef | None = None
-    if reply_target is not None:
-        refs = await delivered.get_many(chat_id, [int(reply_target)])
-        reply_ref = refs.get(int(reply_target))
-    match payload.recipient:
-        case "manager":
-            if (
-                reply_ref is not None
-                and reply_ref.kind is DeliveredKind.MANAGER_MSG
-                and reply_ref.ref.get("sender_id") is not None
-            ):
-                return _ManagerTarget(manager_id=int(reply_ref.ref["sender_id"]))
-            recent = await delivered.recent_manager_senders(chat_id, None, limit=1)
-            return _ManagerTarget(manager_id=recent[0]) if recent else None
-        case "doctor":
-            origin = _origin_of(reply_ref)
-            if origin is None:
-                origin = _origin_of(await delivered.latest_with_origin(chat_id, None))
-            return _DoctorTarget(origin=origin) if origin is not None else None
-        case "lab":
-            return None  # defensive — a lab-addressed relay has no target here
-        case _:
-            assert_never(payload.recipient)
-
-
-def _origin_of(ref: DeliveredRef | None) -> RelayOrigin | None:
-    """The parsed R4 origin on a `manager_msg` ref, or None (absent/malformed)."""
-    if ref is None or ref.kind is not DeliveredKind.MANAGER_MSG:
-        return None
-    return RelayOrigin.parse(ref.ref.get("origin"))
-
-
-async def _run_general_relay(
-    cb: CallbackQuery,
-    state: FSMContext,
-    callback_answer: CallbackAnswer,
-    press: _RelayPress,
-    deps: LabConfirmDeps,
-    container: AsyncContainer,
-) -> None:
-    """f8c row 29 press side: resolve the recipient, refuse politely if it cannot
-    be resolved (screen + row survive), else strip-at-press and deliver under the
-    topic lock."""
-    assert cb.bot is not None
-    assert cb.message is not None
-    assert cb.from_user is not None
-    assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
-    cfg, row = press.cfg, press.row
-    bot = cb.bot
-    presser_id = cb.from_user.id
-    data = await state.get_data()
-    chat_id = cb.message.chat.id
-    payload = parse_payload(row.kind, row.payload)
-    if not isinstance(payload, RelayOutPayload):
-        logger.info("lab_general_relay_not_a_relay", pid=row.id)  # silent no-commit
-        return
-    delivered = await container.get(DeliveredRefsRepo)
-    target = await _resolve_relay_target(payload, data, delivered, chat_id)
-    if target is None:
-        await answer_once(cb, callback_answer, ObserverTemplates.relay_no_recipient())
-        logger.info(
-            "observer_relay_no_recipient",
-            pid=row.id,
-            recipient=payload.recipient,
-            manager_id=presser_id,
-        )
-        return  # the screen + row survive — the operator names the addressee
-    # Resolved: the press commits, so it answers with the brain's toast.
-    await flash_press_toast(cb, callback_answer, data)
-    # F2-53 §8: an unresolvable recipient already refused above (keyboard intact
-    # for the retry); a resolved one STRIPS the pressed keyboard through the
-    # flood-aware gateway (the lab hard-enforces F2-21), never deletes.
-    if await _strip_confirm_keyboard(deps.sender, cfg.group_id, cb.message.message_id):
-        logger.info("observer_confirm_keyboard_stripped", group_id=cfg.group_id)
-    key = TopicKey(chat_id=chat_id, thread_id=None)
-
-    async def _relay_body() -> None:
-        if await state.get_state() != BrainDialogSG.in_dialog.state:
-            logger.info("lab_general_relay_already_committed", pid=row.id)
-            return
-        try:
-            await _general_relay_body(
-                press, bot, presser_id, payload, target, container, deps.sender
-            )
-        except Exception:
-            # the screen was stripped at the press — a delivery failure pages the
-            # error topic and is recovered by a manual owner op (no retry UX).
-            logger.exception(
-                "lab_general_relay_failed", pid=row.id, recipient=payload.recipient
-            )
-        finally:
-            for entry in data.get("pending_files", []):
-                parsed = PendingGlanceFile.parse(entry)
-                logger.info(
-                    "lab_glance_evaluated",
-                    category=parsed.category if parsed else None,
-                    outcome="confirmed",
-                )
-            await state.update_data(pending_files=[])
-            await state.clear()
-            await leave_claude_surface(
-                -cfg.lab_id,
-                (deps.manager,),
-                operator_id=int(data.get("initiator_id") or presser_id),
-            )
-
-    deps.conductor.run_exclusive(key, _relay_body)
-
-
-async def _general_relay_body(
-    press: _RelayPress,
-    bot: Bot,
-    presser_id: int,
-    payload: RelayOutPayload,
-    target: _ManagerTarget | _DoctorTarget,
-    container: AsyncContainer,
-    sender: GroupSender,
-) -> None:
-    """Deliver the resolved lab General relay + write the bookkeeping (relay stamp,
-    LAB_ANSWER refs, the doctor's open-question close, confirmed fate)."""
-    cfg, proposals, row = press.cfg, press.proposals, press.row
-    text_ru = payload.text_ru or payload.text
-    files = list(zip(payload.file_ids, payload.file_kinds, strict=False))
-    delivered = await container.get(DeliveredRefsRepo)
-    # F2-45: the lab speaks with 🔬 + its own name (operators have no name column
-    # — migration 019 keys `lab_partner_operators` by (lab_id, telegram_id)).
-    body = compose_relayed_speech(SpeakerRole.LAB_OPERATOR, cfg.name, text_ru)
-    answer_chat: int | None = None
-    answer_thread: int | None = None
-    origin_pid: int | None = None
-    if isinstance(target, _ManagerTarget):
-        sent_ids = await send_named_dm(bot, target.manager_id, body, files)
-        answer_chat = target.manager_id  # the DM chat the answer lives in
-    elif target.origin.contact_id is not None and target.origin.duty is not None:
-        # girl-bound doctor delivery — the dispatcher owns the doctor group's refs.
-        dispatcher = await container.get(DoctorDispatcher)
-        mid = await dispatcher.deliver_manager_message(
-            contact_id=target.origin.contact_id,
-            duty=target.origin.duty,
-            text_ru=text_ru,
-            sender_name=cfg.name,
-            files=files,
-            sender_id=presser_id,
-            sender_role=SpeakerRole.LAB_OPERATOR,
-        )
-        sent_ids = [mid]
-        origin_pid = target.origin.pid
-    else:
-        # girl-less doctor delivery (R4 legal target): the doctor group's General.
-        # RelayOrigin.parse guarantees doctor_group_id on the non-girl-bound branch.
-        assert target.origin.doctor_group_id is not None
-        gid = target.origin.doctor_group_id
-        msg = await sender.send_message(
-            gid, message_thread_id=GENERAL_THREAD_ID, text=body, parse_mode="HTML"
-        )
-        sent_ids = [msg.message_id]
-        for file_id, kind in files:
-            # fix-3 §4.4: the ONE kind dispatch — a relayed VIDEO used to fall
-            # into the document arm and 400 on arrival.
-            fmsg = await send_file(
-                sender, gid, file_id, kind, thread_id=GENERAL_THREAD_ID
-            )
-            sent_ids.append(fmsg.message_id)
-        answer_chat, answer_thread = gid, GENERAL_THREAD_ID
-        origin_pid = target.origin.pid
-    await proposals.record_relay_sent(
-        row.id,
-        {
-            "recipient": payload.recipient,
-            "sent_msg_ids": sent_ids,
-            "sent_at": now_tashkent().isoformat(),
-        },
-    )
-    if answer_chat is not None:
-        for mid in sent_ids:
-            await record_delivered_ref(
-                delivered,
-                chat_id=answer_chat,
-                message_id=mid,
-                thread_id=answer_thread,
-                kind=DeliveredKind.LAB_ANSWER,
-                ref={"event_id": None, "pid": row.id},
-            )
-    if origin_pid is not None:
-        await proposals.record_relay_answered(int(origin_pid), sent_ids[0])
-    edited = await write_confirmed_fate(proposals, row, presser_id=presser_id)
-    # Re-assert the strip after the fate write (the T2 press-vs-turn race —
-    # see _run_lab_confirm's twin comment); idempotent.
-    if row.proposal_msg_id is not None:
-        await _strip_confirm_keyboard(sender, cfg.group_id, row.proposal_msg_id)
-    logger.info(
-        "lab_general_relay_delivered",
-        pid=row.id,
-        recipient=payload.recipient,
-        sent=len(sent_ids),
-        edited=edited,
-    )
-
-
 async def _confirm_gate(
     cb: CallbackQuery,
     callback_answer: CallbackAnswer,
@@ -571,16 +310,14 @@ async def _confirm_gate(
             "lab_press_refused_not_operator", lab_id=cfg.lab_id, manager_id=presser_id
         )
         return None
-    # 2. General thread (F-2A-1, thread_id None): a resolvable RELAY_OUT row is a
-    # relay commit (f8c row 29 — allowed); anything else is the logged drop.
+    # 2. General thread (F-2A-1, thread_id None): nothing is pressable there
+    # any more — fix-3 §4.19 made General board-only, so the relay commit path
+    # died with the questions that used to arrive on it.
     if thread_id is None:
-        relay_row = row or fallback
-        if relay_row is None or relay_row.kind is not ObserverProposalKind.RELAY_OUT:
-            logger.info(
-                "lab_confirm_general_ignored", lab_id=cfg.lab_id, manager_id=presser_id
-            )
-            return None
-        return cfg, thread_id, presser_id, proposals, relay_row
+        logger.info(
+            "lab_confirm_general_ignored", lab_id=cfg.lab_id, manager_id=presser_id
+        )
+        return None
     # 3. OUTDATED: a DIFFERENT proposal is pending than the pressed message.
     if row is None and fallback is not None:
         # Every lab group edit rides the GroupSender (drift-lock §5.10).
@@ -637,14 +374,16 @@ async def _commit_lab_verdict(
         facts = json.loads(str(data.get("confirm_facts") or "{}"))
         if isinstance(facts, dict):
             text_ru = str(facts.get("text_ru", "") or "")
-    send_id = data.get("send_id")
+    # fix-3 §4.19: every lab dialog now belongs to a girl's topic, so the FSM
+    # always carries her send — the surface key is that send id.
+    send_id = int(data["send_id"])
     contact_id = data.get("contact_id")
     flow_run_id = str(data.get("flow_run_id", ""))
     if contact_id is not None and send_id is not None:
         try:
             await sink.lab_message(
                 contact_id=int(contact_id),
-                send_id=int(send_id),
+                send_id=send_id,
                 text_uz=body,
                 text_ru=text_ru,
                 file_ids=[],
@@ -664,7 +403,7 @@ async def _commit_lab_verdict(
             )
             await state.clear()
             await leave_claude_surface(
-                (-cfg.lab_id if send_id is None else int(send_id)),
+                send_id,
                 (manager,),
                 operator_id=int(data.get("initiator_id") or cb.from_user.id),
             )
@@ -677,7 +416,7 @@ async def _commit_lab_verdict(
     )
     await state.clear()
     await leave_claude_surface(
-        (-cfg.lab_id if send_id is None else int(send_id)),
+        send_id,
         (manager,),
         operator_id=int(data.get("initiator_id") or cb.from_user.id),
         capture_outcome=DialogOutcome.CONFIRMED,
