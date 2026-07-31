@@ -1,6 +1,6 @@
 # dry symbols — call_bot — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 0ab35d5ed · symbols 348 · documented 205 · undocumented 143 -->
+<!-- generated: 0f6b6037e · symbols 350 · documented 207 · undocumented 143 -->
 
 ## apply
 `apply_disposition(contact_id, disposition, telegram_id, unitalk_state, seconds_talk, cause) -> None` — Apply disposition: trash, pipeline-entry (atomic), or plain status. · `apps/call_bot/services/disposition_service.py:57`
@@ -81,9 +81,9 @@
 `call_result_unknown() -> str` · `apps/call_bot/features/trainee/templates/contact_card.py:157`
 
 ## clear
-`clear_batch(telegram_id) -> None` — Clear the `batch` field only. All other session fields are preserved. · `apps/call_bot/repositories/redis_session.py:257`
+`clear_batch(telegram_id) -> None` — Clear the `batch` field only. All other session fields are preserved. · `apps/call_bot/repositories/redis_session.py:276`
 `clear_calling(telegram_id, contact_id) -> None` — Clear calling state for a contact (cancel/timeout). · `apps/call_bot/repositories/redis_call_state.py:293`
-`clear_cleanup_msg_ids(telegram_id) -> None` · `apps/call_bot/repositories/redis_session.py:217`
+`clear_cleanup_msg_ids(telegram_id) -> None` · `apps/call_bot/repositories/redis_session.py:236`
 
 ## contact
 `contact_card(name, city, age, height, weight, children_count, cesarean_count, blood_type, phones) -> str` · `apps/call_bot/features/trainee/templates/contact_card.py:30`
@@ -105,7 +105,7 @@
 `direct_call(sip, number, meta) -> None` — Initiate a direct call from SIP line to phone number. · `apps/call_bot/services/unitalk_service.py:66`
 
 ## drain
-`drain_legacy_keyboard_anchor(telegram_id) -> int | None` — One-shot S5b → S5c migration: read old anchor id and delete atomically. · `apps/call_bot/repositories/redis_session.py:234`
+`drain_legacy_keyboard_anchor(telegram_id) -> int | None` — One-shot S5b → S5c migration: read old anchor id and delete atomically. · `apps/call_bot/repositories/redis_session.py:253`
 `drain_pending_batch_renders() -> None` — Await all pending background batch render tasks. For tests only. · `apps/call_bot/features/trainee/render_batch.py:213`
 `drain_pending_potential_tab_renders() -> None` — Await all in-flight потенциальные tab renders. For tests only. · `apps/call_bot/services/tab_render_coordinator.py:78`
 `drain_pending_recomputes() -> None` — Await all pending recompute tasks. For tests + E2E teardown. · `apps/call_bot/features/trainee/gate_recompute.py:51`
@@ -131,22 +131,22 @@
 
 ## get
 `get_active_by_role(role) -> list[Manager]` · `apps/call_bot/repositories/manager_repo.py:33`
-`get_active_tab(telegram_id) -> ActiveTab | None` · `apps/call_bot/repositories/redis_session.py:132`
-`get_active_tab_and_current_contact(telegram_id) -> tuple[ActiveTab | None, int | None]` — Single HMGET used by webhook to decide whether to render. · `apps/call_bot/repositories/redis_session.py:243`
+`get_active_tab(telegram_id) -> ActiveTab | None` · `apps/call_bot/repositories/redis_session.py:135`
+`get_active_tab_and_current_contact(telegram_id) -> tuple[ActiveTab | None, int | None]` — Single HMGET used by webhook to decide whether to render. · `apps/call_bot/repositories/redis_session.py:262`
 `get_ad_pool_sources(telegram_id) -> frozenset[str]` · `apps/call_bot/repositories/manager_repo.py:58`
-`get_adding_contact(telegram_id) -> bool` · `apps/call_bot/repositories/redis_session.py:183`
+`get_adding_contact(telegram_id) -> bool` · `apps/call_bot/repositories/redis_session.py:202`
 `get_all() -> list[Manager]` · `apps/call_bot/repositories/manager_repo.py:41`
-`get_anchor_msg_id(telegram_id) -> int | None` · `apps/call_bot/repositories/redis_session.py:196`
+`get_anchor_msg_id(telegram_id) -> int | None` · `apps/call_bot/repositories/redis_session.py:215`
 `get_archive_history_by_contact(contact_id) -> ArchiveHistory | None` — Newest archive record matching this contact's phone(s) + total count. · `apps/call_bot/repositories/contact_phone_repo.py:140`
 `get_archive_history_by_contact(contact_id) -> ArchiveHistory | None` · `apps/call_bot/repositories/protocols.py:52`
 `get_assigned_contacts(telegram_id) -> list[Contact]` · `apps/call_bot/repositories/contact_repo.py:212`
 `get_assigned_contacts(telegram_id) -> list[Contact]` · `apps/call_bot/repositories/protocols.py:88`
 `get_assigned_ids(telegram_id) -> list[int]` · `apps/call_bot/repositories/contact_repo.py:203`
 `get_assigned_ids(telegram_id) -> list[int]` · `apps/call_bot/repositories/protocols.py:87`
-`get_batch(telegram_id) -> list[int] | None` — Get batch of contact IDs from Redis. Returns None if no batch stored. · `apps/call_bot/repositories/redis_session.py:97`
+`get_batch(telegram_id) -> list[int] | None` — Get batch of contact IDs from Redis. Returns None if no batch stored. · `apps/call_bot/repositories/redis_session.py:100`
 `get_batch(telegram_id, last_contact_id) -> BatchResult` — Atomically assign a batch (ad-priority first). Wraps around at end. · `apps/call_bot/services/batch_service.py:105`
 `get_batch(telegram_id, last_contact_id) -> BatchResult` · `apps/call_bot/services/protocols.py:45`
-`get_batch_ad_fresh(telegram_id) -> set[int]` · `apps/call_bot/repositories/redis_session.py:111`
+`get_batch_ad_fresh(telegram_id) -> set[int]` · `apps/call_bot/repositories/redis_session.py:114`
 `get_batch_states(telegram_id, contact_ids) -> dict[int, ContactState]` — Get call states for multiple contacts in a single hmget call. · `apps/call_bot/repositories/redis_call_state.py:256`
 `get_by_contact_id(contact_id) -> list[ContactPhone]` · `apps/call_bot/repositories/contact_phone_repo.py:130`
 `get_by_contact_id_on_conn(conn, contact_id) -> list[ContactPhone]` — This card's phones, read inside the caller's transaction (adopt-merge). · `apps/call_bot/repositories/contact_phone_repo.py:312`
@@ -160,16 +160,17 @@
 `get_call_history(phone, date_from, date_to) -> list[HistoryCallEntry]` — Fetch call history from Unitalk API. · `apps/call_bot/services/unitalk_service.py:145`
 `get_card_data(telegram_id, contact_id) -> CardData` · `apps/call_bot/services/protocols.py:76`
 `get_card_data(telegram_id, contact_id) -> CardData` — Fetch contact, call state, msg_id, phones, and archive in parallel. · `apps/call_bot/services/trainee_card_service.py:61`
-`get_cleanup_msg_ids(telegram_id) -> list[int]` · `apps/call_bot/repositories/redis_session.py:209`
-`get_current_contact_id(telegram_id) -> int | None` · `apps/call_bot/repositories/redis_session.py:160`
+`get_cleanup_msg_ids(telegram_id) -> list[int]` · `apps/call_bot/repositories/redis_session.py:228`
+`get_current_contact_id(telegram_id) -> int | None` · `apps/call_bot/repositories/redis_session.py:179`
 `get_form(contact_id, telegram_id) -> FormData` — Load contact + phones for the form. Checks access. · `apps/call_bot/services/contact_form_service.py:107`
 `get_form(contact_id, telegram_id) -> FormData` · `apps/call_bot/services/protocols.py:136`
 `get_form(contact_id, user, form_reader) -> FormData` — Return contact form data for editing. · `apps/call_bot/api/routes/webapp/form.py:41`
 `get_id_at_offset(offset) -> int` · `apps/call_bot/repositories/contact_repo.py:245`
 `get_id_at_offset(offset) -> int` · `apps/call_bot/repositories/protocols.py:68`
-`get_last_contact_id(telegram_id) -> int | None` — Get last_contact_id for next batch pagination. · `apps/call_bot/repositories/redis_session.py:119`
-`get_last_start_msg_id(telegram_id) -> int | None` · `apps/call_bot/repositories/redis_session.py:228`
-`get_main_msg_id(telegram_id) -> int | None` · `apps/call_bot/repositories/redis_session.py:141`
+`get_lang(telegram_id) -> str` — `ru` | `uz`; `ru` for a session that predates this field. · `apps/call_bot/repositories/redis_session.py:144`
+`get_last_contact_id(telegram_id) -> int | None` — Get last_contact_id for next batch pagination. · `apps/call_bot/repositories/redis_session.py:122`
+`get_last_start_msg_id(telegram_id) -> int | None` · `apps/call_bot/repositories/redis_session.py:247`
+`get_main_msg_id(telegram_id) -> int | None` · `apps/call_bot/repositories/redis_session.py:160`
 `get_page_data(contact_id) -> FormData` — Load contact + phones for page embedding. No access check. · `apps/call_bot/services/contact_form_service.py:116`
 `get_page_data(contact_id) -> FormData` · `apps/call_bot/services/protocols.py:143`
 `get_phone_history(digits) -> list[HistoryEntry]` — This number's past, oldest first — ONLY what LOCKED §11 admits. · `apps/call_bot/repositories/contact_phone_repo.py:293`
@@ -255,21 +256,22 @@
 
 ## reset
 `reset(telegram_id) -> None` — Delete all call state for a trainee. · `apps/call_bot/repositories/redis_call_state.py:317`
-`reset(telegram_id) -> None` — Delete all session data for a trainee. · `apps/call_bot/repositories/redis_session.py:262`
+`reset(telegram_id) -> None` — Delete all session data for a trainee. · `apps/call_bot/repositories/redis_session.py:281`
 
 ## resume
 `resume_batch(telegram_id) -> BatchResult | None` — Resume a returning trainee's assigned batch. · `apps/call_bot/services/batch_service.py:184`
 `resume_batch(telegram_id) -> BatchResult | None` · `apps/call_bot/services/protocols.py:51`
 
 ## save
-`save_active_tab(telegram_id, tab) -> None` · `apps/call_bot/repositories/redis_session.py:128`
-`save_adding_contact(telegram_id, active) -> None` — Set (active=True) or clear (active=False) the add-contact-flow flag. · `apps/call_bot/repositories/redis_session.py:166`
-`save_anchor_msg_id(telegram_id, msg_id) -> None` — Track the inline-tab anchor message id (S5c). · `apps/call_bot/repositories/redis_session.py:189`
-`save_batch(telegram_id, batch, last_contact_id) -> None` — Save batch of contact IDs and last_contact_id to Redis. · `apps/call_bot/repositories/redis_session.py:73`
-`save_batch_ad_fresh(telegram_id, fresh_ids) -> None` — Persist the set of fresh-ad contact ids in the current batch (AD3). · `apps/call_bot/repositories/redis_session.py:105`
-`save_current_contact_id(telegram_id, contact_id) -> None` — Set (or clear) the contact id the trainee currently has open in obzvon. · `apps/call_bot/repositories/redis_session.py:145`
-`save_last_start_msg_id(telegram_id, msg_id) -> None` — Track the trainee's most recent /start message id so the NEXT /start · `apps/call_bot/repositories/redis_session.py:221`
-`save_main_msg_id(telegram_id, msg_id) -> None` — Save the message_id of THE main editable message (S5b). · `apps/call_bot/repositories/redis_session.py:136`
+`save_active_tab(telegram_id, tab) -> None` · `apps/call_bot/repositories/redis_session.py:131`
+`save_adding_contact(telegram_id, active) -> None` — Set (active=True) or clear (active=False) the add-contact-flow flag. · `apps/call_bot/repositories/redis_session.py:185`
+`save_anchor_msg_id(telegram_id, msg_id) -> None` — Track the inline-tab anchor message id (S5c). · `apps/call_bot/repositories/redis_session.py:208`
+`save_batch(telegram_id, batch, last_contact_id) -> None` — Save batch of contact IDs and last_contact_id to Redis. · `apps/call_bot/repositories/redis_session.py:76`
+`save_batch_ad_fresh(telegram_id, fresh_ids) -> None` — Persist the set of fresh-ad contact ids in the current batch (AD3). · `apps/call_bot/repositories/redis_session.py:108`
+`save_current_contact_id(telegram_id, contact_id) -> None` — Set (or clear) the contact id the trainee currently has open in obzvon. · `apps/call_bot/repositories/redis_session.py:164`
+`save_lang(telegram_id, lang) -> None` — Remember this trainee's UI language (written on every /start). · `apps/call_bot/repositories/redis_session.py:139`
+`save_last_start_msg_id(telegram_id, msg_id) -> None` — Track the trainee's most recent /start message id so the NEXT /start · `apps/call_bot/repositories/redis_session.py:240`
+`save_main_msg_id(telegram_id, msg_id) -> None` — Save the message_id of THE main editable message (S5b). · `apps/call_bot/repositories/redis_session.py:155`
 
 ## section
 `section_call_result() -> str` · `apps/call_bot/features/trainee/templates/contact_card.py:237`
@@ -328,7 +330,7 @@
 `stop_all() -> None` · `apps/call_bot/services/protocols.py:195`
 `switch_tab(telegram_id, target) -> SwitchResult` · `apps/call_bot/services/tab_render_coordinator.py:134`
 `sync_obzvon_anchor(telegram_id) -> None` — Bug #1: the 💎/❓ tabs stay red the whole time the Обзвон surface is · `apps/call_bot/services/main_message_service.py:308`
-`track_cleanup_msg_id(telegram_id, msg_id) -> None` — Append a bot-sent message id for /start batch-delete (S5c). · `apps/call_bot/repositories/redis_session.py:200`
+`track_cleanup_msg_id(telegram_id, msg_id) -> None` — Append a bot-sent message id for /start batch-delete (S5c). · `apps/call_bot/repositories/redis_session.py:219`
 `validate_init_data(init_data, bot_token) -> TelegramUser` — Validate Telegram WebApp initData and return the user. · `apps/call_bot/api/routes/webapp/auth.py:20`
 `wrong_phone_trashed() -> str` · `apps/call_bot/features/trainee/templates/contact_card.py:67`
 
@@ -418,7 +420,7 @@
 `ManagerRepository` — asyncpg wrapper for call_bot.managers table. · `apps/call_bot/repositories/manager_repo.py:15`
 `PipelineEntryService` · `apps/call_bot/services/pipeline_entry.py:24`
 `RedisCallState` — Redis hash store for per-contact call state. · `apps/call_bot/repositories/redis_call_state.py:33`
-`RedisTraineeSession` — Redis hash store for trainee session data. · `apps/call_bot/repositories/redis_session.py:59`
+`RedisTraineeSession` — Redis hash store for trainee session data. · `apps/call_bot/repositories/redis_session.py:62`
 `TabRenderCoordinator` · `apps/call_bot/services/tab_render_coordinator.py:95`
 `TraineeCardService` — Collects card data from Contact repo + Redis + ContactPhones. · `apps/call_bot/services/trainee_card_service.py:21`
 `UnitalkService` — Initiates calls via Unitalk directCall API. · `apps/call_bot/services/unitalk_service.py:51`

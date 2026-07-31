@@ -15,6 +15,7 @@ Engine-only — no manager twin. Source of truth: `call_bot/repositories/redis_s
 | `current_contact_id` | int | the card currently open (used by the webhook to decide whether to render) |
 | `adding_contact` | `"1"` while the add-contact flow is active | drives the 💎/❓ red tab block |
 | `last_start_msg_id` | int | the trainee's most recent `/start` message, deleted by the NEXT `/start` |
+| `lang` | `"ru"` / `"uz"` | the trainee's UI language, written on every `/start`. Read when a render is made FOR him from ANOTHER manager's request (the take-and-replace repaint) — `_lang_var` is a ContextVar and would carry the requesting manager's language. Missing or unrecognised → `"ru"` |
 
 There is NO `onboarding_step` (onboarding was removed — S5b). The old `msg_id` / `msg_ids` fields are superseded by `main_msg_id` / `anchor_msg_id` + the separate cleanup list. TTL: none (persists across restart).
 

@@ -44,6 +44,9 @@ _LAST_START_FIELD: Final[str] = "last_start_msg_id"  # /start user-message id
 _ADDING_CONTACT_FIELD: Final[str] = (
     "adding_contact"  # "1" while add-contact flow is active
 )
+_LANG_FIELD: Final[str] = "lang"  # the trainee's UI language, written on /start
+_DEFAULT_LANG: Final[str] = "ru"
+_VALID_LANGS: Final[frozenset[str]] = frozenset({"ru", "uz"})
 
 
 def _parse_tab(raw: str | None, telegram_id: int) -> ActiveTab | None:
@@ -132,6 +135,22 @@ class RedisTraineeSession:
     async def get_active_tab(self, telegram_id: int) -> ActiveTab | None:
         raw: str | None = await self._redis.hget(self._key(telegram_id), "active_tab")  # type: ignore[misc]
         return _parse_tab(raw, telegram_id)
+
+    async def save_lang(self, telegram_id: int, lang: str) -> None:
+        """Remember this trainee's UI language (written on every /start)."""
+        await self._redis.hset(self._key(telegram_id), _LANG_FIELD, lang)  # type: ignore[misc]
+        logger.debug("session_lang_saved", telegram_id=telegram_id, lang=lang)
+
+    async def get_lang(self, telegram_id: int) -> str:
+        """`ru` | `uz`; `ru` for a session that predates this field.
+
+        Read when rendering FOR this trainee from ANOTHER manager's request —
+        `_lang_var` is a ContextVar and would carry the requester's language.
+        """
+        raw: str | None = await self._redis.hget(self._key(telegram_id), _LANG_FIELD)  # type: ignore[misc]
+        if raw in _VALID_LANGS:
+            return raw
+        return _DEFAULT_LANG
 
     async def save_main_msg_id(self, telegram_id: int, msg_id: int) -> None:
         """Save the message_id of THE main editable message (S5b)."""

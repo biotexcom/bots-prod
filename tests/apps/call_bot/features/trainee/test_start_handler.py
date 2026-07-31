@@ -17,6 +17,7 @@ from apps.call_bot.repositories.redis_session import RedisTraineeSession
 from apps.call_bot.services.main_message_service import MainMessageService
 from apps.call_bot.services.protocols import BatchFetcher
 from libs.core.config import CallBotConfig, Settings
+from libs.core.i18n import _lang_var
 
 
 def _make_settings() -> Settings:
@@ -156,6 +157,37 @@ async def test_start_clears_current_contact_id(
         state=AsyncMock(),
     )
     assert await session.get_current_contact_id(tid) is None
+
+
+async def test_start_stores_the_trainees_ui_language(
+    session: RedisTraineeSession, call_state: RedisCallState
+) -> None:
+    # A render made FOR this trainee from ANOTHER manager's request reads this
+    # field — a ContextVar would carry the adopter's language instead.
+    tid = 112
+    token = _lang_var.set("uz")
+    try:
+        bot = _make_bot()
+        batch_service = AsyncMock(spec=BatchFetcher)
+        batch_service.load_batch = AsyncMock(
+            return_value=BatchResult(contacts=[_make_contact(1)], cursor=1)
+        )
+        await handle_cmd_start(
+            bot=bot,
+            telegram_id=tid,
+            start_msg_id=10000,
+            trainee_session=session,
+            call_state=call_state,
+            batch_service=batch_service,
+            main_msg=MainMessageService(session, bot),
+            settings=_make_settings(),
+            gate=_clean_gate(),
+            state=AsyncMock(),
+        )
+    finally:
+        _lang_var.reset(token)
+
+    assert await session.get_lang(tid) == "uz"
 
 
 async def test_start_deletes_previous_start_user_message(

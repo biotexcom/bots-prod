@@ -165,6 +165,27 @@ class TestActiveTab:
         assert await session.get_active_tab(TELEGRAM_ID) is None
 
 
+class TestLang:
+    """The holder's UI language, so a render FOR him is in HIS language."""
+
+    async def test_save_and_get(self, session: RedisTraineeSession) -> None:
+        await session.save_lang(TELEGRAM_ID, "uz")
+        assert await session.get_lang(TELEGRAM_ID) == "uz"
+
+    async def test_missing_field_defaults_to_ru(
+        self, session: RedisTraineeSession
+    ) -> None:
+        # A session written before this field existed — one Russian repaint,
+        # then his next /start fixes it (design G11).
+        assert await session.get_lang(TELEGRAM_ID) == "ru"
+
+    async def test_an_unexpected_stored_value_collapses_to_ru(
+        self, session: RedisTraineeSession, redis: FakeRedis
+    ) -> None:
+        await redis.hset(f"call:session:{TELEGRAM_ID}", "lang", "klingon")  # type: ignore[misc]
+        assert await session.get_lang(TELEGRAM_ID) == "ru"
+
+
 class TestMainMsgId:
     async def test_save_and_get(self, session: RedisTraineeSession) -> None:
         await session.save_main_msg_id(TELEGRAM_ID, 4242)

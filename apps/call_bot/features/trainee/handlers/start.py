@@ -44,7 +44,7 @@ from apps.call_bot.services.main_message_service import MainMessageService
 from apps.call_bot.services.protocols import BatchFetcher, QATabHandler
 from apps.qa.features.qa_assistant.states import QASg
 from libs.core.config import Settings
-from libs.core.i18n import _t
+from libs.core.i18n import _t, current_lang
 from libs.llm.engine.claude_runner import cancel_pending
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
@@ -129,6 +129,10 @@ async def handle_cmd_start(  # noqa: C901, PLR0913, PLR0915
     # is a stable set of ids in Redis; even called-without-итог ids stay.
     await trainee_session.save_current_contact_id(telegram_id, None)
     await trainee_session.save_adding_contact(telegram_id, False)
+    # LangMiddleware has already resolved _lang_var for this update; storing it
+    # lets a render made FOR him from ANOTHER manager's request speak HIS
+    # language (a ContextVar would carry the other manager's).
+    await trainee_session.save_lang(telegram_id, current_lang())
 
     # Owner surface (MCP1): a `role='owner'` row sees ONLY the ❓ assistant —
     # NO anchor tab row, NO obzvon/potential install (his lists are empty,
