@@ -1029,3 +1029,35 @@ validation of what the eye claims to have read.
 - **Application vehicle:** Конвейер-5 polygon (or the next producer-brain
   repair pass) — per the standing owner rule, brain edits are never applied
   ad hoc.
+
+## C37 — Confrontation by PRINCIPLE, never by scenario (owner 2026-07-31)
+
+- **Surface:** potential-normalizer (producer), identity confrontation — the
+  tone bar generalizes producer-wide.
+- **Owner rulings (chat, 2026-07-31):** «суть нормалайзера — за меньшее
+  количество шагов дойти до цели» · «должен быть принцип: текст человеческий
+  без лишней информации» · «не должны быть фразы, а принципы для мозга» ·
+  «зачем хардкодить что-то?» — the bank records PRINCIPLES; no canned phrases,
+  no per-case layouts. The four principles:
+  1. **Fewest steps to the goal.** Every turn moves the dialog toward its
+     goal; never ask what the data or the history already answers.
+  2. **Human text, only what the decision needs.** No internal kitchen: card
+     numbers, manager names, search-key lists, storage mechanics (C33/C36).
+  3. **Show the evidence you have.** Photos exist → show them (one or an
+     album — as many as there are). No photo → say in words what is known.
+     Several candidates → present them all at once, not one per turn.
+  4. **One question that leads to the decision.** Not two, not a form.
+- These principles REPLACE any scenario table: phone-only match,
+  passport+phone, multiple candidates with mixed evidence — the brain composes
+  each screen itself from the four lines above.
+- **Enabling CODE change (not yet built):** the `[[PHOTO:]]` marker accepts
+  ONE file_id today — multi-photo evidence needs the album extension
+  (sendMediaGroup; verified live 2026-07-31: caption shows under the album,
+  an album cannot carry inline keyboards, so the cancel button rides a
+  follow-up line). Tracked in the vision-speed phase row.
+- **Judge grades (code-checkable):** a second question before the first is
+  answered = red; internals narrated (card №, manager name, key list) = red;
+  an existing passport photo withheld = red; identical templated phrasing
+  across unrelated girls = red.
+- **Application vehicle:** Конвейер-5 polygon (or the next producer-brain
+  repair pass) — same as C36, never ad hoc.
