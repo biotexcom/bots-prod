@@ -1,6 +1,6 @@
 # FEATURES — generated, do not edit
 <!-- regenerate: uv run python -m tooling.dry.features.build_feature_index -->
-<!-- generated: 21bf64597 -->
+<!-- generated: 2173c1085 -->
 features: 84 · specs without a description: 15 ⚠️
 
 ## ad_telegram
@@ -13,21 +13,21 @@ features: 84 · specs without a description: 15 ⚠️
 
 | feature | description | last modified |
 |---|---|---|
-| [Contact Phones](apps/call/contact-phones.md) | ⚠️ no description | 2026-06-30 |
+| [Contact Phones](apps/call/contact-phones.md) | ⚠️ no description | 2026-07-31 |
 | [Enum Display Values](apps/call/i18n-mapping.md) | DB stores Russian canonical values. Uzbek display via `_city_display()` / `_blood_type_display()` in `libs/i18n.py`. | 2026-06-30 |
 | [Error Reporting](apps/call/error-reporting.md) | ⚠️ no description | 2026-06-30 |
-| [Log Module Tag](apps/call/log-module-tag.md) | Every structured log line carries a `module` field naming the business surface it came from. One bot process serves three surfaces, so the tag lets an operator filter the log stream — and the Telegram error topic — by surface without inferring it from raw logger names. | 2026-07-08 |
-| [Redis keys (call_bot)](apps/call/redis-keys.md) | Engine-only — no manager twin. Source of truth: `call_bot/repositories/redis_session.py` + `redis_call_state.py`. | 2026-07-07 |
-| [access + content filter + throttle (middleware on the обзвон surface)](apps/call/access.md) | Technical twin of `ai/surfaces/qa-assistant/call/skills/call-access/SKILL.md`. Source of truth: `call_bot/` + `libs/middleware/`. | 2026-06-30 |
-| [add-contact (➕ phone check + Mini App create)](apps/call/add-contact.md) | Technical twin of `ai/surfaces/qa-assistant/call/skills/call-add-contact/SKILL.md`. Source of truth: `call_bot/` code. | 2026-06-30 |
-| [batch-distribution (the engine)](apps/call/batch-distribution.md) | Engine-only — the manager never sees distribution on screen, so there is NO manager twin. Source of truth: `call_bot/` code + `db/migrations/call_bot/`. | 2026-06-30 |
-| [batch-list (the call list + /start)](apps/call/batch-list.md) | Technical twin of `ai/surfaces/qa-assistant/call/skills/call-batch-list/SKILL.md`. Source of truth: `call_bot/` code. | 2026-06-30 |
-| [call-result behaviour](apps/call/sip-cause-codes.md) | > Business logic, not code: what to show the trainee, the button colour, whether the contact counts as processed. Implementation: `render_card.py`, `contact_card.py`, `api/routes/unitalk.py`. | 2026-07-07 |
-| [calling (contact card states, buttons, call flow)](apps/call/calling.md) | Technical twin of `ai/surfaces/qa-assistant/call/skills/call-calling/SKILL.md`. Source of truth: `call_bot/` code. | 2026-06-30 |
+| [Log Module Tag](apps/call/log-module-tag.md) | Every structured log line carries a `module` field naming the business surface it came from. One bot process serves three surfaces, so the tag lets an operator filter the log stream — and the Telegram error topic — by surface without inferring it from raw logger names. | 2026-07-31 |
+| [Redis keys (call_bot)](apps/call/redis-keys.md) | Engine-only — no manager twin. Source of truth: `call_bot/repositories/redis_session.py` + `redis_call_state.py`. | 2026-07-31 |
+| [access + content filter + throttle (middleware on the call-list surface)](apps/call/access.md) | Technical twin of `ai/surfaces/qa-assistant/call/skills/call-access/SKILL.md`. Source of truth: `call_bot/` + `libs/middleware/`. | 2026-07-31 |
+| [add-contact (➕ phone check + Mini App create/adopt)](apps/call/add-contact.md) | Technical twin of `ai/surfaces/qa-assistant/call/skills/call-add-contact/SKILL.md`. Source of truth: `apps/call_bot/` code. | 2026-07-31 |
+| [batch-distribution (the engine)](apps/call/batch-distribution.md) | Engine-only — the manager never sees distribution on screen, so there is NO manager twin. Source of truth: `call_bot/` code + `db/migrations/call_bot/`. | 2026-07-31 |
+| [batch-list (the call list + /start)](apps/call/batch-list.md) | Technical twin of `ai/surfaces/qa-assistant/call/skills/call-batch-list/SKILL.md`. Source of truth: `call_bot/` code. | 2026-07-31 |
+| [call-result behaviour](apps/call/sip-cause-codes.md) | > Business logic, not code: what to show the trainee, the button colour, whether the contact counts as processed. Implementation: `render_card.py`, `contact_card.py`, `api/routes/unitalk.py`. | 2026-07-31 |
+| [calling (contact card states, buttons, call flow)](apps/call/calling.md) | Technical twin of `ai/surfaces/qa-assistant/call/skills/call-calling/SKILL.md`. Source of truth: `call_bot/` code. | 2026-07-31 |
 | [db-schema (call_bot Postgres)](apps/call/db-schema.md) | Engine-only — no manager twin. Source of truth: `db/migrations/call_bot/*.sql` + `.claude/rules/database.md`. | 2026-06-30 |
-| [disposition (post-call buttons + contact fate)](apps/call/disposition.md) | Technical twin of `ai/surfaces/qa-assistant/call/skills/call-disposition/SKILL.md`. Source of truth: `call_bot/` code. | 2026-07-07 |
-| [refresh (🔄 history-API fallback)](apps/call/refresh.md) | Technical twin of `ai/surfaces/qa-assistant/call/skills/call-refresh/SKILL.md`. Source of truth: `call_bot/` code. | 2026-07-12 |
-| [tabs (anchor tab row + lock + popups)](apps/call/tabs.md) | Technical twin of `ai/surfaces/qa-assistant/call/skills/call-tabs/SKILL.md`. Source of truth: `call_bot/` code. | 2026-06-30 |
+| [disposition (post-call buttons + contact fate)](apps/call/disposition.md) | Technical twin of `ai/surfaces/qa-assistant/call/skills/call-disposition/SKILL.md`. Source of truth: `call_bot/` code. | 2026-07-31 |
+| [refresh (🔄 history-API fallback)](apps/call/refresh.md) | Technical twin of `ai/surfaces/qa-assistant/call/skills/call-refresh/SKILL.md`. Source of truth: `call_bot/` code. | 2026-07-31 |
+| [tabs (anchor tab row + lock + popups)](apps/call/tabs.md) | Technical twin of `ai/surfaces/qa-assistant/call/skills/call-tabs/SKILL.md`. Source of truth: `call_bot/` code. | 2026-07-31 |
 | [telephony (Unitalk operator line, directCall, SIP errors)](apps/call/telephony.md) | Technical twin of `ai/surfaces/qa-assistant/call/skills/call-telephony/SKILL.md`. Source of truth: `call_bot/` code. | 2026-07-12 |
 
 ## doctor
@@ -53,7 +53,7 @@ features: 84 · specs without a description: 15 ⚠️
 
 | feature | description | last modified |
 |---|---|---|
-| [Logging events registry (analytics keys)](libs/middleware/dispatcher/logging-events.md) | Event names are analytics keys — renaming breaks dashboards. This file is the | 2026-07-08 |
+| [Logging events registry (analytics keys)](libs/middleware/dispatcher/logging-events.md) | Event names are analytics keys — renaming breaks dashboards. This file is the | 2026-07-31 |
 | [RETIRED (1c §4.9)](libs/models/laboratory-role.md) | `ManagerRole.LABORATORY` and `Manager.lab_id` are GONE. A lab operator is no | 2026-07-04 |
 | [brain-dialog capture (conveyor-2 ф2)](libs/llm/capture.md) | Technical twin of the append-only store that records every brain conversation of every | 2026-07-13 |
 | [forum-topic lifecycle engine (MED0 D6)](libs/topics/topic-service.md) | System reference for the ONE generic forum-topic engine (lab now, doctor later, | 2026-07-04 |
@@ -81,13 +81,13 @@ features: 84 · specs without a description: 15 ⚠️
 | [candidate_events catalog](apps/potential/events-catalog.md) | The single source for every `candidate_events.event_type` and its payload keys. | 2026-07-30 |
 | [card modes](apps/potential/card-modes.md) | Technical reference for the four main-card modes. Source of truth: | 2026-07-27 |
 | [choosing a program & running the lab work](apps/potential/normalizer/analyses.md) | ONE text entry (the ✍️ write button) drives the whole analyses life of a girl: choosing her | 2026-07-28 |
-| [database schema (Потенциальные)](apps/potential/db-schema.md) | Technical reference for the tables, columns and event structures the Потенциальные | 2026-07-29 |
+| [database schema (Потенциальные)](apps/potential/db-schema.md) | Technical reference for the tables, columns and event structures the Потенциальные | 2026-07-31 |
 | [lab receive loop (Conveyor-1d)](apps/potential/lab-receive.md) | What happens on the MANAGER's side after a girl was dispatched to a lab | 2026-07-30 |
 | [obzvon-lock gate (potential → call_bot via libs Protocol)](apps/potential/obzvon-gate.md) | Engine-only — no manager twin (the manager-facing behaviour lives in `ai/surfaces/qa-assistant/call/skills/call-batch-list/SKILL.md` §8 + `ai/surfaces/qa-assistant/call/skills/call-tabs/SKILL.md`). Source of truth: `potential/` + `call_bot/` code. Feature 2 of the `trainee-batch-and-list-fixes` phase. | 2026-07-27 |
-| [pipeline overview (entry, re-entry, event fold)](apps/potential/pipeline-overview.md) | Cross-cutting technical reference for how a contact enters, moves through, and | 2026-06-30 |
+| [pipeline overview (entry, re-entry, event fold)](apps/potential/pipeline-overview.md) | Cross-cutting technical reference for how a contact enters, moves through, and | 2026-07-31 |
 | [potential candidate list](apps/potential/list.md) | Technical twin of the `potential-list`, `potential-list-sorting`, and | 2026-07-29 |
 | [required analyses per program](apps/potential/normalizer/program-panels.md) | Knowledge for `program.md`. The normalizer reads this to know what each program requires | 2026-06-30 |
-| [terminal flows (archive, return-to-queue, flight finale)](apps/potential/terminal.md) | Technical twin of the `potential-terminal` skill. Source of truth: `potential/` | 2026-06-30 |
+| [terminal flows (archive, return-to-queue, flight finale)](apps/potential/terminal.md) | Technical twin of the `potential-terminal` skill. Source of truth: `potential/` | 2026-07-31 |
 | [text normalization (reason notes)](apps/potential/llm-normalization.md) | Technical twin of `potential-llm-normalization`. Source of truth: `potential/` + | 2026-07-29 |
 | [the buttonless brain-conducted 🧪 surface (1c)](apps/potential/producer-dialog.md) | The manager sends a girl to a lab through a FREE-TEXT dialog with the | 2026-07-30 |
 | [the candidate main card](apps/potential/main-card.md) | Technical twin of `potential-main-card`, `potential-main-card-buttons`, and | 2026-07-29 |
@@ -130,4 +130,4 @@ features: 84 · specs without a description: 15 ⚠️
 |---|---|---|
 | [Webapp Design Decisions](apps/webapp/design-decisions.md) | Deliberate deviations from the iOS-style skills and spec. These were decided by the product owner and are **NOT to be "fixed" during audits**. Dev-facing registry — never shipped as a manager skill (lives under `system/` for that reason). | 2026-06-30 |
 | [webapp add-contact (Mini App create form)](apps/webapp/add-contact.md) | Technical twin of `ai/surfaces/qa-assistant/webapp/skills/webapp-add-contact/SKILL.md`. Source of truth: `webapp/` (frontend) + `call_bot/` (backend). Shares almost everything with the edit form — see `docs/system/apps/webapp/edit-form.md`; this file covers only the create-mode specifics. | 2026-06-30 |
-| [webapp edit-form (Mini App contact form)](apps/webapp/edit-form.md) | Technical twin of `ai/surfaces/qa-assistant/webapp/skills/webapp-edit-form/SKILL.md`. Source of truth: `webapp/` (frontend) + `call_bot/` (backend). The webapp has its OWN i18n system (`webapp/src/i18n.js`, `t(ru, uz)` + exported dictionaries) — fully independent from the bot's `libs.i18n._t`. UZ strings in the manager spec come VERBATIM from the JS. | 2026-06-30 |
+| [webapp edit-form (Mini App contact form)](apps/webapp/edit-form.md) | Technical twin of `ai/surfaces/qa-assistant/webapp/skills/webapp-edit-form/SKILL.md`. Source of truth: `webapp/` (frontend) + `call_bot/` (backend). The webapp has its OWN i18n system (`webapp/src/i18n.js`, `t(ru, uz)` + exported dictionaries) — fully independent from the bot's `libs.i18n._t`. UZ strings in the manager spec come VERBATIM from the JS. | 2026-07-31 |

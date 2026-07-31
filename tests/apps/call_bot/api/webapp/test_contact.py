@@ -175,9 +175,7 @@ class TestCreateContact:
             "phones": [{"phone": "+998901234567", "is_primary": True}],
         }
         with TestClient(app, raise_server_exceptions=False) as client:
-            resp = client.post(
-                "/api/webapp/contact", json=body, headers=_auth_header()
-            )
+            resp = client.post("/api/webapp/contact", json=body, headers=_auth_header())
         assert resp.status_code == 409
         # A CODE, never prose — the webapp owns the wording.
         assert resp.json()["detail"] == "in_program"
@@ -196,9 +194,7 @@ class TestCreateContact:
             patch("apps.call_bot.api.routes.webapp.contact.logger") as log,
             TestClient(app, raise_server_exceptions=False) as client,
         ):
-            resp = client.post(
-                "/api/webapp/contact", json=body, headers=_auth_header()
-            )
+            resp = client.post("/api/webapp/contact", json=body, headers=_auth_header())
         assert resp.status_code == 409
         assert resp.json()["detail"] == "two_cards"
         assert log.error.call_args.args[0] == "manual_add_phone_conflict"

@@ -14,6 +14,13 @@ from apps.potential.models.enums import EventType, FilterCategory
 
 logger = structlog.get_logger(__name__)
 
+_GET_FOR_CONTACT_SQL = """
+    SELECT id, contact_id, event_type, payload, created_at, created_by
+    FROM call_bot.candidate_events
+    WHERE contact_id = $1
+    ORDER BY created_at, id
+"""
+
 
 def _normalize_payload(raw: Any) -> dict[str, Any]:
     """A jsonb payload must be an object. Six legacy `contact_reassigned` rows
@@ -265,15 +272,22 @@ class CandidateEventsRepository:
         self,
         contact_id: int,
     ) -> list[CandidateEvent]:
-        rows = await self._pool.fetch(
-            """
-            SELECT id, contact_id, event_type, payload, created_at, created_by
-            FROM call_bot.candidate_events
-            WHERE contact_id = $1
-            ORDER BY created_at, id
-            """,
-            contact_id,
-        )
+        rows = await self._pool.fetch(_GET_FOR_CONTACT_SQL, contact_id)
+        return [ev for r in rows if (ev := _row_to_event(r)) is not None]
+
+    async def get_for_contact_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        contact_id: int,
+    ) -> list[CandidateEvent]:
+        """Same read on the CALLER's connection — for checks inside a transaction.
+
+        A guard that already holds a transaction connection must not acquire a
+        SECOND one from the pool: under load every request would hold one and
+        wait for another (pool starvation), and the read would see a different
+        snapshot than the locked row.
+        """
+        rows = await conn.fetch(_GET_FOR_CONTACT_SQL, contact_id)
         return [ev for r in rows if (ev := _row_to_event(r)) is not None]
 
     async def get_batch_for_contacts(

@@ -14,7 +14,7 @@ _ARCHIVE_SERVICE = (
 def test_archived_by_manager_is_the_persisted_string() -> None:
     # 9 production rows already carry this exact value — the enum must not
     # change what is written, only give it a name.
-    assert PipelineTrashReason.ARCHIVED_BY_MANAGER == "archived_by_manager"
+    assert PipelineTrashReason.ARCHIVED_BY_MANAGER.value == "archived_by_manager"
 
 
 def test_archive_service_writes_the_enum_value() -> None:

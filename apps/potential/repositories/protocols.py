@@ -70,6 +70,14 @@ class EventBulkWriter(Protocol):
 class EventReader(Protocol):
     async def get_for_contact(self, contact_id: int) -> list[CandidateEvent]: ...
 
+    async def get_for_contact_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        contact_id: int,
+    ) -> list[CandidateEvent]:
+        """Same read on the caller's connection — for checks inside a transaction."""
+        ...
+
 
 @runtime_checkable
 class EventBulkReader(Protocol):

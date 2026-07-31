@@ -1,4 +1,4 @@
-"""The save IS the guard — against the real Postgres, where FOR UPDATE means something."""
+"""The save IS the guard — against real Postgres, where FOR UPDATE means something."""
 
 from __future__ import annotations
 
@@ -92,7 +92,7 @@ async def _card_with_phone(pool: asyncpg.Pool, number: str, **fields: object) ->
     if fields:
         cols = ", ".join(f"{c} = ${i + 2}" for i, c in enumerate(fields))
         await pool.execute(
-            f"UPDATE call_bot.contacts SET {cols} WHERE id = $1",  # noqa: S608
+            f"UPDATE call_bot.contacts SET {cols} WHERE id = $1",
             contact.id,
             *fields.values(),
         )
@@ -116,7 +116,8 @@ class TestInsert:
         outcome = await _save(service, _phone("+998911100001"))
 
         row = await test_pool.fetchrow(
-            "SELECT status, assigned_to, disposition FROM call_bot.contacts WHERE id=$1",
+            "SELECT status, assigned_to, disposition"
+            " FROM call_bot.contacts WHERE id = $1",
             outcome.contact_id,  # type: ignore[attr-defined]
         )
         assert row["status"] == "hot"

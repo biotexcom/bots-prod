@@ -14,7 +14,9 @@ from libs.models.contact_phone import ContactPhone
 NOW = datetime(2026, 7, 1, tzinfo=UTC)
 
 
-def _existing(phone: str, *, primary: bool = False, telegram: bool = False) -> ContactPhone:
+def _existing(
+    phone: str, *, primary: bool = False, telegram: bool = False
+) -> ContactPhone:
     return ContactPhone(
         id=len(phone),
         contact_id=1,
@@ -39,7 +41,7 @@ def _entered(phone: str, *, primary: bool = False, iso: str = "UZ") -> PhoneUpda
 
 
 def _contact(**kw: object) -> Contact:
-    return Contact(id=1, created_at=NOW, updated_at=NOW, **kw)  # type: ignore[arg-type]
+    return Contact(id=1, created_at=NOW, updated_at=NOW, **kw)
 
 
 class TestMergedFields:
@@ -111,7 +113,9 @@ class TestMergePhones:
 
     def test_the_first_uzbek_number_wins_when_the_star_was_trimmed(self) -> None:
         existing = [_existing(f"+99890111{i:04d}") for i in range(10)]
-        merged = merge_phones(existing, [_entered("998903333333", primary=True)], cap=10)
+        merged = merge_phones(
+            existing, [_entered("998903333333", primary=True)], cap=10
+        )
 
         starred = [r["phone"] for r in merged.rows if r["is_primary"]]
         assert starred == ["+998901110000"]
@@ -146,9 +150,7 @@ class TestMergePhones:
         assert sum(1 for r in merged.rows if r["is_primary"]) == 1
 
     def test_the_surplus_over_the_cap_is_dropped_silently(self) -> None:
-        existing = [
-            _existing(f"+99890111{i:04d}", primary=(i == 0)) for i in range(8)
-        ]
+        existing = [_existing(f"+99890111{i:04d}", primary=(i == 0)) for i in range(8)]
         entered = [_entered(f"99890222{i:04d}") for i in range(5)]
 
         merged = merge_phones(existing, entered, cap=10)

@@ -85,9 +85,7 @@ class AddContactScreenService:
         self._history = history
         self._call_state = call_state
 
-    async def decide(
-        self, adder_tid: int, parsed: ParsedPhone
-    ) -> AddScreenDecision:
+    async def decide(self, adder_tid: int, parsed: ParsedPhone) -> AddScreenDecision:
         """Resolve the screen for a typed number. First match wins."""
         digits = normalize_phone(parsed.e164)
         cards = await self._live_cards.find_live_cards_by_digits([digits])

@@ -115,15 +115,13 @@ class ReturnToQueueService:
                 # INSIDE the transaction, after the row lock, so the check and
                 # the write cannot be separated by another tap (design G4).
                 await self._contacts.lock_contact_on_conn(conn, contact_id)
-                events = await self._events.get_for_contact(contact_id)
+                events = await self._events.get_for_contact_on_conn(conn, contact_id)
                 ensure_no_terminal_since_last_entry(
                     events,
                     event_type=EventType.CONTACT_RETURNED_TO_QUEUE,
                     contact_id=contact_id,
                 )
-                status = _resolve_status_from_last_added(
-                    events, contact_id=contact_id
-                )
+                status = _resolve_status_from_last_added(events, contact_id=contact_id)
                 eid = await _append_event_on_conn(
                     conn,
                     contact_id=contact_id,

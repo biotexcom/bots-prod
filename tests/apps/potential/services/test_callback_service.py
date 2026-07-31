@@ -98,7 +98,7 @@ def _make_pool(conn: _ConnStub) -> AsyncMock:
 @pytest.fixture
 def events() -> AsyncMock:
     m = AsyncMock(spec=EventReader)
-    m.get_for_contact = AsyncMock(return_value=[])
+    m.get_for_contact_on_conn = AsyncMock(return_value=[])
     return m
 
 
@@ -146,7 +146,7 @@ async def test_status_resolution_from_last_added_to_pipeline(
     frozen_today: date,
 ) -> None:
     """Multi-cycle history: status resolves from the LAST added_to_pipeline."""
-    events.get_for_contact.return_value = [
+    events.get_for_contact_on_conn.return_value = [
         _ev(
             EventType.ADDED_TO_PIPELINE,
             eid=1,
@@ -196,7 +196,7 @@ async def test_disposition_to_status_mapping(
     disposition: str,
     expected_status: str,
 ) -> None:
-    events.get_for_contact.return_value = [
+    events.get_for_contact_on_conn.return_value = [
         _ev(
             EventType.ADDED_TO_PIPELINE,
             payload={"disposition": disposition},
@@ -220,7 +220,7 @@ async def test_no_added_to_pipeline_falls_back_to_hot(
     contacts: AsyncMock,
     frozen_today: date,
 ) -> None:
-    events.get_for_contact.return_value = []
+    events.get_for_contact_on_conn.return_value = []
     await service.return_to_queue(
         contact_id=42,
         telegram_id=7,
@@ -239,7 +239,7 @@ async def test_unknown_disposition_falls_back_to_hot(
     contacts: AsyncMock,
     frozen_today: date,
 ) -> None:
-    events.get_for_contact.return_value = [
+    events.get_for_contact_on_conn.return_value = [
         _ev(
             EventType.ADDED_TO_PIPELINE,
             payload={"disposition": "weird_value"},
@@ -266,7 +266,7 @@ async def test_available_from_is_business_today_plus_30d(
     contacts: AsyncMock,
     frozen_today: date,
 ) -> None:
-    events.get_for_contact.return_value = [
+    events.get_for_contact_on_conn.return_value = [
         _ev(EventType.ADDED_TO_PIPELINE, payload={"disposition": "wants_program"}),
     ]
     await service.return_to_queue(
@@ -292,7 +292,7 @@ async def test_no_available_from_in_event_payload(
     frozen_today: date,
 ) -> None:
     """Single source of truth: `contacts.available_from`. Event payload omits it."""
-    events.get_for_contact.return_value = [
+    events.get_for_contact_on_conn.return_value = [
         _ev(EventType.ADDED_TO_PIPELINE, payload={"disposition": "wants_program"}),
     ]
     await service.return_to_queue(
@@ -323,7 +323,7 @@ async def test_previous_event_id_included_when_provided(
     conn: _ConnStub,
     frozen_today: date,
 ) -> None:
-    events.get_for_contact.return_value = [
+    events.get_for_contact_on_conn.return_value = [
         _ev(EventType.ADDED_TO_PIPELINE, payload={"disposition": "wants_program"}),
     ]
     await service.return_to_queue(
@@ -346,7 +346,7 @@ async def test_previous_event_id_omitted_when_none(
     conn: _ConnStub,
     frozen_today: date,
 ) -> None:
-    events.get_for_contact.return_value = [
+    events.get_for_contact_on_conn.return_value = [
         _ev(EventType.ADDED_TO_PIPELINE, payload={"disposition": "wants_program"}),
     ]
     await service.return_to_queue(
@@ -372,7 +372,7 @@ async def test_postgres_error_wrapped_in_callback_queue_write_error(
     frozen_today: date,
 ) -> None:
     """asyncpg.PostgresError from the txn must become CallbackQueueWriteError."""
-    events.get_for_contact.return_value = [
+    events.get_for_contact_on_conn.return_value = [
         _ev(EventType.ADDED_TO_PIPELINE, payload={"disposition": "wants_program"}),
     ]
     failing_conn = _ConnStub(
@@ -398,7 +398,7 @@ async def test_interface_error_wrapped_in_callback_queue_write_error(
     frozen_today: date,
 ) -> None:
     """asyncpg.InterfaceError (connection-level) is also translated."""
-    events.get_for_contact.return_value = [
+    events.get_for_contact_on_conn.return_value = [
         _ev(EventType.ADDED_TO_PIPELINE, payload={"disposition": "wants_program"}),
     ]
     failing_conn = _ConnStub(
@@ -430,7 +430,7 @@ async def test_unique_violation_translated_to_already_returned(
     """
     from apps.potential.errors import CallbackAlreadyReturned
 
-    events.get_for_contact.return_value = [
+    events.get_for_contact_on_conn.return_value = [
         _ev(EventType.ADDED_TO_PIPELINE, payload={"disposition": "wants_program"}),
     ]
     failing_conn = _ConnStub(
@@ -470,7 +470,7 @@ async def test_repository_called_with_correct_kwargs(
     verified by `tests/call_bot/repositories/test_contact_repo*` integration
     tests against a real DB; this is the unit boundary.
     """
-    events.get_for_contact.return_value = [
+    events.get_for_contact_on_conn.return_value = [
         _ev(EventType.ADDED_TO_PIPELINE, payload={"disposition": "thinking"}),
     ]
     await service.return_to_queue(

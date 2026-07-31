@@ -111,11 +111,12 @@ class ArchiveService:
         )
         try:
             async with self._pool.acquire() as conn, conn.transaction():
-                # The domain replacement for the dropped unique index; the row
-                # lock it needs is already taken by move_to_trash below, which
-                # SELECTs the contact FOR UPDATE inside this same transaction.
+                # The domain replacement for the dropped unique index. It runs
+                # BEFORE any row lock; a concurrent double-archive is still
+                # safe because the loser's move_to_trash below finds the
+                # contact row already gone and the whole txn rolls back.
                 ensure_no_terminal_since_last_entry(
-                    await self._events.get_for_contact(contact_id),
+                    await self._events.get_for_contact_on_conn(conn, contact_id),
                     event_type=EventType.CONTACT_ARCHIVED,
                     contact_id=contact_id,
                 )

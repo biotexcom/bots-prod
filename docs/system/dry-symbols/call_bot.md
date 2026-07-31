@@ -1,6 +1,6 @@
 # dry symbols — call_bot — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: ea3bb43ee · symbols 378 · documented 236 · undocumented 142 -->
+<!-- generated: 2173c1085 · symbols 378 · documented 236 · undocumented 142 -->
 
 ## apply
 `apply_disposition(contact_id, disposition, telegram_id, unitalk_state, seconds_talk, cause) -> None` — Apply disposition: trash, pipeline-entry (atomic), or plain status. · `apps/call_bot/services/disposition_service.py:57`
@@ -332,10 +332,10 @@
 `is_processed(state) -> bool` — Готово (processed) iff an итог (disposition) is set. · `apps/call_bot/features/trainee/call_state_view.py:57`
 `lock_contact_on_conn(conn, contact_id) -> None` — Row-lock ONE contact for the rest of the transaction. · `apps/call_bot/repositories/contact_repo.py:634`
 `make_obzvon_rerender(bot, session, call_state, settings) -> Callable[[int, bool], Awaitable[None]]` — Build the shared rerender closure (guard + render_batch_list). · `apps/call_bot/services/lock_sweep.py:77`
-`merge_phones(existing, entered, cap) -> MergedPhones` — Existing rows first (flags kept), then the entered numbers that are new. · `apps/call_bot/services/adopt.py:80`
+`merge_phones(existing, entered, cap) -> MergedPhones` — Existing rows first (flags kept), then the entered numbers that are new. · `apps/call_bot/services/adopt.py:86`
 `merged_fields(form, existing) -> dict[str, object]` — Form value when it is not None, else KEEP what the card already has. · `apps/call_bot/services/adopt.py:32`
 `must_process_all_first() -> str` · `apps/call_bot/features/trainee/templates/batch_list.py:39`
-`normalize_phones(phones) -> NormalizedPhones` — Validate phones, enforce the ⭐-on-Uzbek invariant, compute has_uz_phone. · `apps/call_bot/services/contact_form_service.py:198`
+`normalize_phones(phones) -> NormalizedPhones` — Validate phones, enforce the ⭐-on-Uzbek invariant, compute has_uz_phone. · `apps/call_bot/services/contact_form_service.py:195`
 `parse_meta(meta) -> tuple[int, int] | None` — Parse 'contact_id:telegram_id' from Unitalk meta string. · `apps/call_bot/api/routes/webhook_utils.py:4`
 `pending_confirm_disposition(state) -> Disposition | None` — The итог awaiting confirm (obzvon-1 §G), from the Redis blob ONLY. · `apps/call_bot/features/trainee/call_state_view.py:48`
 `persist_batch_result(session, telegram_id, result) -> tuple[list[int], frozenset[int]]` — Persist a built batch and its fresh-ad set together, return both. · `apps/call_bot/services/batch_service.py:62`
@@ -379,7 +379,6 @@
 `ContactCallMarker` — Webhook/card/refresh — mark contact as called. · `apps/call_bot/repositories/protocols.py:72`
 `ContactCaller` — Contact card — initiate phone call. · `apps/call_bot/services/protocols.py:110`
 `ContactCardTemplates` — Texts for contact card window. · `apps/call_bot/features/trainee/templates/contact_card.py:19`
-`ContactCreateRequest` — POST /api/webapp/contact request body. · `apps/call_bot/api/routes/webapp/schemas.py:119`
 `ContactCreator` — Webapp — create a new contact inside a transaction. · `apps/call_bot/repositories/protocols.py:240`
 `ContactCreator` — Webapp — save the Mini App form: adopt an existing card, or insert one. · `apps/call_bot/services/protocols.py:168`
 `ContactDispositionWriter` — DispositionService — set disposition + move to trash. · `apps/call_bot/repositories/protocols.py:158`
@@ -391,11 +390,10 @@
 `CreateOutcome` — What the save did — the endpoint returns the id, the service acts on the rest. · `apps/call_bot/services/manual_add_service.py:83`
 `DispositionApplier` — Disposition handler — apply disposition after call result. · `apps/call_bot/services/protocols.py:80`
 `DispositionTemplates` — Texts for disposition buttons after call result. · `apps/call_bot/features/trainee/templates/disposition.py:9`
-`ErrorReportRequest` — POST /api/webapp/error request body. · `apps/call_bot/api/routes/webapp/schemas.py:143`
+`ErrorReportRequest` — POST /api/webapp/error request body. · `apps/call_bot/api/routes/webapp/schemas.py:145`
 `FormData` — Service return type for webapp form — immutable business result. · `apps/call_bot/models/form_data.py:21`
 `FormReader` — Webapp form — read form data for a contact. · `apps/call_bot/services/protocols.py:133`
 `FormResponse` — GET /api/webapp/form/{contact_id} response. · `apps/call_bot/api/routes/webapp/schemas.py:74`
-`FormUpdateRequest` — PUT /api/webapp/form/{contact_id} request body. · `apps/call_bot/api/routes/webapp/schemas.py:95`
 `FormWriter` — Webapp form — update form data for a contact. · `apps/call_bot/services/protocols.py:147`
 `HistoryCallEntry` — Single call record from Unitalk api/history/get response. · `apps/call_bot/models/unitalk.py:32`
 `HistoryEntry` — One past event on a number, oldest first in the rendered block. · `apps/call_bot/models/history_entry.py:37`
@@ -439,10 +437,12 @@
 `ArchiveHistoryTemplates` — Bilingual archive-history block at the bottom of the обзвон card. · `apps/call_bot/features/trainee/templates/archive.py:11`
 `BatchService` — Assigns contact batches (priority ad-leads first) and resumes existing ones. · `apps/call_bot/services/batch_service.py:25`
 `CallService` — Call initiation and history refresh logic. · `apps/call_bot/services/call_service.py:31`
+`ContactCreateRequest` — POST /api/webapp/contact request body. · `apps/call_bot/api/routes/webapp/schemas.py:128`
 `ContactFormService` — Webapp form: read + update contact fields and phones. · `apps/call_bot/services/contact_form_service.py:72`
 `ContactPhoneRepository` — asyncpg wrapper for contact_phones table. · `apps/call_bot/repositories/contact_phone_repo.py:122`
 `ContactRepository` — asyncpg wrapper for call_bot.contacts table. · `apps/call_bot/repositories/contact_repo.py:17`
 `DispositionService` — Applies trainee's disposition choice after a call. · `apps/call_bot/services/disposition_service.py:39`
+`FormUpdateRequest` — PUT /api/webapp/form/{contact_id} request body. · `apps/call_bot/api/routes/webapp/schemas.py:111`
 `MainMessageService` · `apps/call_bot/services/main_message_service.py:66`
 `ManagerRepository` — asyncpg wrapper for call_bot.managers table. · `apps/call_bot/repositories/manager_repo.py:15`
 `ManualAddRefused` — The save re-evaluated the screen's branches and said no. · `apps/call_bot/errors.py:45`

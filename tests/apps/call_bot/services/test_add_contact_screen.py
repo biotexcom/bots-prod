@@ -81,9 +81,7 @@ def _service(
     hist.get_phone_history.return_value = history or []
     calls = AsyncMock(spec=RedisCallState)
     calls.get_state.return_value = call_state or ContactState()
-    return AddContactScreenService(
-        live_cards=live, history=hist, call_state=calls
-    )
+    return AddContactScreenService(live_cards=live, history=hist, call_state=calls)
 
 
 class TestFree:

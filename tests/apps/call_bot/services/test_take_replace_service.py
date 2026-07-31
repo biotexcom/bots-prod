@@ -7,7 +7,8 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 import pytest_asyncio
-from fakeredis.aioredis import FakeRedis, FakeServer
+from fakeredis import FakeServer
+from fakeredis.aioredis import FakeRedis
 
 from apps.call_bot.models.contact import Contact
 from apps.call_bot.repositories.protocols import ContactBatchReader
@@ -275,9 +276,7 @@ class TestSupervision:
         service = AsyncMock(spec=TakeReplaceService)
         service.run.side_effect = RuntimeError("redis died")
 
-        with patch(
-            "apps.call_bot.services.take_replace_service.logger"
-        ) as log:
+        with patch("apps.call_bot.services.take_replace_service.logger") as log:
             fire_and_forget_take_replace(service, HOLDER, TAKEN)
             await drain_pending_take_replace()
 

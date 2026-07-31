@@ -139,7 +139,7 @@ class FinaleService:
             async with self._pool.acquire() as conn, conn.transaction():
                 # The domain replacement for the dropped unique index.
                 ensure_no_terminal_since_last_entry(
-                    await self._events.get_for_contact(contact_id),
+                    await self._events.get_for_contact_on_conn(conn, contact_id),
                     event_type=EventType.CONTACT_JOINED_PROGRAM,
                     contact_id=contact_id,
                 )

@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: ea3bb43ee · symbols 948 · documented 253 · undocumented 695 -->
+<!-- generated: 2173c1085 · symbols 950 · documented 255 · undocumented 695 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -17,14 +17,14 @@
 
 ## append
 `append(contact_id, event_type, payload, created_by) -> int` — Append the event, then repaint whoever is looking at her. · `apps/potential/adapters/mirror_writer.py:37`
-`append(contact_id, event_type, payload, created_by) -> int` · `apps/potential/repositories/candidate_events_repo.py:80`
+`append(contact_id, event_type, payload, created_by) -> int` · `apps/potential/repositories/candidate_events_repo.py:87`
 `append(contact_id, event_type, payload, created_by) -> int` · `apps/potential/repositories/protocols.py:23`
 `append(tool, args) -> None` — Park one validated action for the coming ✅. · `apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py:277`
 `append_many(events) -> list[int]` — Append the batch, then repaint once per girl it touched. · `apps/potential/adapters/mirror_writer.py:79`
-`append_many(events) -> list[int]` — Atomic batch insert. · `apps/potential/repositories/candidate_events_repo.py:197`
+`append_many(events) -> list[int]` — Atomic batch insert. · `apps/potential/repositories/candidate_events_repo.py:204`
 `append_many(events) -> list[int]` · `apps/potential/repositories/protocols.py:52`
 `append_on_conn(conn, contact_id, event_type, payload, created_by) -> int` — Append inside the CALLER's transaction, then repaint. · `apps/potential/adapters/mirror_writer.py:55`
-`append_on_conn(conn, contact_id, event_type, payload, created_by) -> int` — Append an event using a caller-supplied connection. · `apps/potential/repositories/candidate_events_repo.py:113`
+`append_on_conn(conn, contact_id, event_type, payload, created_by) -> int` — Append an event using a caller-supplied connection. · `apps/potential/repositories/candidate_events_repo.py:120`
 `append_on_conn(conn, contact_id, event_type, payload, created_by) -> int` · `apps/potential/repositories/protocols.py:37`
 
 ## archive
@@ -217,7 +217,7 @@
 `compact_data(start, end, manager, name, only_overdue, only_donors) -> dict[str, Any]` — Free-text path data (§11.3): the SAME content the .xlsx is built from · `apps/potential/services/pipeline_report_service.py:191`
 
 ## complete
-`complete_and_schedule(contact_id, completed_event_type, completed_payload, scheduled_event_type, scheduled_payload, created_by) -> tuple[int, int]` · `apps/potential/repositories/candidate_events_repo.py:228`
+`complete_and_schedule(contact_id, completed_event_type, completed_payload, scheduled_event_type, scheduled_payload, created_by) -> tuple[int, int]` · `apps/potential/repositories/candidate_events_repo.py:235`
 `complete_and_schedule(contact_id, completed_event_type, completed_payload, scheduled_event_type, scheduled_payload, created_by) -> tuple[int, int]` · `apps/potential/repositories/protocols.py:57`
 `complete_other(contact_id, telegram_id, previous_event_id, completion_date) -> int` · `apps/potential/services/other_service.py:69`
 `complete_other(contact_id, telegram_id, previous_event_id, completion_date) -> int` · `apps/potential/services/protocols.py:290`
@@ -275,7 +275,7 @@
 
 ## count
 `count_active(telegram_id) -> int` — Total active pipeline contacts for trainee (no filter). · `apps/potential/repositories/contact_potential_repo.py:81`
-`count_active(telegram_id) -> int` · `apps/potential/repositories/protocols.py:115`
+`count_active(telegram_id) -> int` · `apps/potential/repositories/protocols.py:123`
 `count_active_actions(card) -> int` — Count active actions among the 5 tracks (period, coke, analyses, DIF, flight). · `apps/potential/features/potential_pipeline/render/main_card.py:200`
 
 ## dif
@@ -397,24 +397,26 @@
 `get(telegram_id) -> bool | None` — Cached flag. None = no key yet (cold cache → caller treats as unlocked). · `apps/potential/repositories/redis_obzvon_lock.py:28`
 `get(telegram_id) -> list[CandidateRow] | None` · `apps/potential/services/list_cache.py:44`
 `get_active_ids(telegram_id) -> dict[int, str | None]` · `apps/potential/repositories/contact_potential_repo.py:96`
-`get_active_ids(telegram_id) -> dict[int, str | None]` · `apps/potential/repositories/protocols.py:126`
-`get_active_manager_names() -> list[str]` · `apps/potential/repositories/protocols.py:92`
+`get_active_ids(telegram_id) -> dict[int, str | None]` · `apps/potential/repositories/protocols.py:134`
+`get_active_manager_names() -> list[str]` · `apps/potential/repositories/protocols.py:100`
 `get_active_manager_names() -> list[str]` — Pseudonyms of every active pipeline operator (manager/trainee) — the · `apps/potential/repositories/report_repo.py:87`
-`get_batch_for_contacts(contact_ids) -> dict[int, list[CandidateEvent]]` · `apps/potential/repositories/candidate_events_repo.py:279`
-`get_batch_for_contacts(contact_ids) -> dict[int, list[CandidateEvent]]` · `apps/potential/repositories/protocols.py:76`
-`get_counts_by_category(telegram_id) -> dict[FilterCategory, int]` — S1b: all zeros (S7 wires real predicates so callers are consistent). · `apps/potential/repositories/candidate_events_repo.py:301`
-`get_counts_by_category(telegram_id) -> dict[FilterCategory, int]` · `apps/potential/repositories/protocols.py:81`
+`get_batch_for_contacts(contact_ids) -> dict[int, list[CandidateEvent]]` · `apps/potential/repositories/candidate_events_repo.py:293`
+`get_batch_for_contacts(contact_ids) -> dict[int, list[CandidateEvent]]` · `apps/potential/repositories/protocols.py:84`
+`get_counts_by_category(telegram_id) -> dict[FilterCategory, int]` — S1b: all zeros (S7 wires real predicates so callers are consistent). · `apps/potential/repositories/candidate_events_repo.py:315`
+`get_counts_by_category(telegram_id) -> dict[FilterCategory, int]` · `apps/potential/repositories/protocols.py:89`
 `get_filter_counts(telegram_id) -> dict[FilterCategory, int]` — S2 stub: zero per category. S7 implements with COUNT(*) FILTER. · `apps/potential/repositories/contact_potential_repo.py:74`
-`get_filter_counts(telegram_id) -> dict[FilterCategory, int]` · `apps/potential/repositories/protocols.py:110`
-`get_for_contact(contact_id) -> list[CandidateEvent]` · `apps/potential/repositories/candidate_events_repo.py:264`
+`get_filter_counts(telegram_id) -> dict[FilterCategory, int]` · `apps/potential/repositories/protocols.py:118`
+`get_for_contact(contact_id) -> list[CandidateEvent]` · `apps/potential/repositories/candidate_events_repo.py:271`
 `get_for_contact(contact_id) -> list[CandidateEvent]` · `apps/potential/repositories/protocols.py:71`
+`get_for_contact_on_conn(conn, contact_id) -> list[CandidateEvent]` — Same read on the CALLER's connection — for checks inside a transaction. · `apps/potential/repositories/candidate_events_repo.py:278`
+`get_for_contact_on_conn(conn, contact_id) -> list[CandidateEvent]` — Same read on the caller's connection — for checks inside a transaction. · `apps/potential/repositories/protocols.py:73`
 `get_handler_state(tid) -> tuple[int | None, PotentialUIState]` — Read main_msg_id + UI state in one Redis round-trip (S22d §19). · `apps/potential/repositories/redis_potential_session.py:109`
 `get_missing_anketa_fields(contact, has_phones) -> list[str]` — S32: return list of missing required fields (8-field validation). · `apps/potential/features/potential_pipeline/render/main_card.py:172`
 `get_page(telegram_id, filter_, offset, limit) -> list[ContactRow]` — One SQL, partial index `idx_contacts_pipeline_active` picks rows. · `apps/potential/repositories/contact_potential_repo.py:35`
-`get_page(telegram_id, filter_, offset, limit) -> list[ContactRow]` · `apps/potential/repositories/protocols.py:101`
+`get_page(telegram_id, filter_, offset, limit) -> list[ContactRow]` · `apps/potential/repositories/protocols.py:109`
 `get_program_type(contact_id) -> str | None` — Current persisted program_type (NULL until the first choice). · `apps/potential/repositories/contact_potential_repo.py:126`
-`get_program_type(contact_id) -> str | None` · `apps/potential/repositories/protocols.py:142`
-`get_report_contacts(window_start, window_end) -> list[ReportContactRow]` · `apps/potential/repositories/protocols.py:88`
+`get_program_type(contact_id) -> str | None` · `apps/potential/repositories/protocols.py:150`
+`get_report_contacts(window_start, window_end) -> list[ReportContactRow]` · `apps/potential/repositories/protocols.py:96`
 `get_report_contacts(window_start, window_end) -> list[ReportContactRow]` · `apps/potential/repositories/report_repo.py:35`
 `get_thread_msg_id(tid, contact_id, performer) -> int | None` — The thread message id on screen, or None when none is. · `apps/potential/repositories/redis_potential_session.py:157`
 `get_ui_state(tid) -> PotentialUIState` · `apps/potential/repositories/redis_potential_session.py:103`
@@ -426,7 +428,7 @@
 ## has
 `has(events, etype) -> bool` · `apps/potential/services/report/event_query.py:64`
 `has_candidates_in_pipeline(telegram_id) -> bool` — True if the trainee has any active (hot/warm) pipeline contacts. · `apps/potential/repositories/contact_potential_repo.py:20`
-`has_candidates_in_pipeline(telegram_id) -> bool` · `apps/potential/repositories/protocols.py:99`
+`has_candidates_in_pipeline(telegram_id) -> bool` · `apps/potential/repositories/protocols.py:107`
 
 ## header
 `header(description, end_iso) -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:28`
@@ -729,7 +731,7 @@
 `set(telegram_id, rows) -> None` · `apps/potential/services/list_cache.py:51`
 `set_current_screen(tid, screen) -> None` · `apps/potential/repositories/redis_potential_session.py:170`
 `set_program_type(contact_id, program_type) -> bool` — Upsert — overwrites whenever the value differs (B7: latest choice · `apps/potential/repositories/contact_potential_repo.py:108`
-`set_program_type(contact_id, program_type) -> bool` · `apps/potential/repositories/protocols.py:136`
+`set_program_type(contact_id, program_type) -> bool` · `apps/potential/repositories/protocols.py:144`
 `set_program_type(contact_id, telegram_id, program_type) -> bool` — Upsert program_type. Returns True if the column changed, False if · `apps/potential/services/analysis_service.py:265`
 `set_program_type(contact_id, telegram_id, program_type) -> bool` · `apps/potential/services/protocols.py:261`
 
@@ -800,7 +802,7 @@
 
 ## other verbs
 `accepts(previous_event_id) -> bool` · `apps/potential/services/track_state/analysis.py:34`
-`add_to_pipeline_on_conn(conn, contact_id, disposition, created_by) -> int` — Write `added_to_pipeline` inside the caller's transaction. · `apps/potential/repositories/candidate_events_repo.py:153`
+`add_to_pipeline_on_conn(conn, contact_id, disposition, created_by) -> int` — Write `added_to_pipeline` inside the caller's transaction. · `apps/potential/repositories/candidate_events_repo.py:160`
 `apply(contact_id, surname, given_name, patronymic, dob, passport_no, doc_type, mrz, telegram_file_id, file_row_id, created_by) -> tuple[int, bool | None]` — INSERT passport row; UPDATE contacts SET name=«Фамилия Имя · `apps/potential/services/passport_service.py:43`
 `ask_kind_unknown(kind, allowed) -> str` — The ask_doctor `kind` is outside the closed set — name the options. · `apps/potential/mcp_producer_messages.py:206`
 `auto_stop_reason(trigger) -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:194`
@@ -920,9 +922,9 @@
 `CokeStopTemplates` · `apps/potential/features/potential_pipeline/templates/period_templates.py:192`
 `CokeStopper` · `apps/potential/services/protocols.py:146`
 `ConduitGates` — The computed ДИФ/Вылет gate: each cause (or None=open) + the reject stop. · `apps/potential/services/program_age_block.py:132`
-`ContactActiveIdsReader` — Bulk fetch of active (hot/warm) contact ids for a trainee. · `apps/potential/repositories/protocols.py:118`
+`ContactActiveIdsReader` — Bulk fetch of active (hot/warm) contact ids for a trainee. · `apps/potential/repositories/protocols.py:126`
 `ContactArchiver` — ArchiveService.archive_contact — atomic event + status flip + trash copy. · `apps/potential/services/protocols.py:380`
-`ContactPotentialReader` — Thin reader over call_bot.contacts restricted to potential queries. · `apps/potential/repositories/protocols.py:95`
+`ContactPotentialReader` — Thin reader over call_bot.contacts restricted to potential queries. · `apps/potential/repositories/protocols.py:103`
 `ContactReassigner` · `apps/potential/services/protocols.py:488`
 `ContactRow` — Raw contact data from SQL, before state computation. · `apps/potential/models/list_page.py:29`
 `Conversation` — One performer's CURRENT round — everything after his read watermark. · `apps/potential/services/track_state/conversation_state.py:81`
@@ -937,7 +939,7 @@
 `DifTrackState` · `apps/potential/models/track_state.py:86`
 `Doctor1stState` · `apps/potential/models/doctor_1st_state.py:11`
 `Doctor2ndState` · `apps/potential/models/doctor_2nd_state.py:11`
-`EventBulkReader` · `apps/potential/repositories/protocols.py:74`
+`EventBulkReader` · `apps/potential/repositories/protocols.py:82`
 `EventBulkWriter` — Atomic multi-event append (transactional). · `apps/potential/repositories/protocols.py:48`
 `EventReader` · `apps/potential/repositories/protocols.py:69`
 `EventType` — All event_type values that may appear in candidate_events. · `apps/potential/models/enums.py:6`
@@ -1004,7 +1006,7 @@
 `ProgramJoinedMarker` — FinaleService.mark_joined_program — atomic event + status='in_program' write. · `apps/potential/services/protocols.py:336`
 `ProgramType` · `apps/potential/models/enums.py:108`
 `ProgramTypeSetter` — Service surface for the program-choice handler. Upsert semantics — · `apps/potential/services/protocols.py:256`
-`ProgramTypeWriter` — Upsert contacts.program_type via the call_bot.set_program_type RPC. · `apps/potential/repositories/protocols.py:129`
+`ProgramTypeWriter` — Upsert contacts.program_type via the call_bot.set_program_type RPC. · `apps/potential/repositories/protocols.py:137`
 `QuestionHistory` — Which of the owner's two histories this question is living (2026-07-27). · `apps/potential/services/track_state/question_state.py:59`
 `QuestionPackage` — What a doctor-bound QUESTION carries beside the card + passport (F2-68 · `apps/potential/services/doctor_dispatch.py:195`
 `QuestionPerformer` — WHO was asked. A question belongs to a performer, never to «the girl» — · `apps/potential/services/track_state/question_state.py:49`
@@ -1015,7 +1017,7 @@
 `ReceiveTemplates` — 1d §D-4.3 — receive-side card lines (lab milestones + identity). · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:168`
 `ReportCaptionTemplates` · `apps/potential/services/report/templates/caption.py:13`
 `ReportContactRow` — One pipeline girl as pulled for the report (contact fields only; her · `apps/potential/models/report.py:18`
-`ReportContactsReader` · `apps/potential/repositories/protocols.py:87`
+`ReportContactsReader` · `apps/potential/repositories/protocols.py:95`
 `ReturnConfirmAction` · `apps/potential/features/potential_pipeline/handlers/callback/return_flow.py:136`
 `ReturnReason` · `apps/potential/features/potential_pipeline/handlers/callback/return_flow.py:126`
 `RowOut` · `apps/potential/services/report/detailed_rows.py:61`
@@ -1067,7 +1069,7 @@
 `AnalysisService` · `apps/potential/services/analysis_service.py:53`
 `ArchiveService` — Atomic archive finalization for the `[🗑 В архив]` flow (Phase S6.8). · `apps/potential/services/archive_service.py:57`
 `CallbackAlreadyReturned` — Return-to-queue refused — she already went back since her last entry. · `apps/potential/errors.py:95`
-`CandidateEventsRepository` · `apps/potential/repositories/candidate_events_repo.py:74`
+`CandidateEventsRepository` · `apps/potential/repositories/candidate_events_repo.py:81`
 `ContactPotentialRepository` · `apps/potential/repositories/contact_potential_repo.py:14`
 `DifService` · `apps/potential/services/dif_service.py:23`
 `DoctorDispatchService` — Reads the girl, routes her to her doctor, writes the SENT_TO_DOCTOR mark. · `apps/potential/services/doctor_dispatch.py:203`

@@ -1,7 +1,6 @@
 {
   "schema": 1,
   "entries": {
-    "apps/call_bot/api/routes/webapp/schemas.py@7d911bce9471de82944cb6829c11023d4578bba0670b5f56588e9ae0be8cb8a2|apps/call_bot/api/routes/webapp/schemas.py@7d911bce9471de82944cb6829c11023d4578bba0670b5f56588e9ae0be8cb8a2": {},
     "apps/call_bot/repositories/redis_call_state.py@6202fee0d02eca6427d6b4f9e21f5f98aabe2109949c9cd6811226f09ff69d28|apps/call_bot/repositories/redis_call_state.py@6202fee0d02eca6427d6b4f9e21f5f98aabe2109949c9cd6811226f09ff69d28": {},
     "apps/potential/features/potential_pipeline/handlers/archive/archive_flow.py@22dd75f9861dcb4667e5357a9b75ba1e6a7eca1864988bd9f83f9c0dc043e8a3|apps/potential/features/potential_pipeline/handlers/callback/return_flow.py@22dd75f9861dcb4667e5357a9b75ba1e6a7eca1864988bd9f83f9c0dc043e8a3": {},
     "apps/potential/features/potential_pipeline/handlers/archive/archive_flow.py@678ebb66d002af73f911673d79e2afdb90c3303a7bcf6a2c3c19823a57575da2|apps/potential/features/potential_pipeline/handlers/callback/return_flow.py@678ebb66d002af73f911673d79e2afdb90c3303a7bcf6a2c3c19823a57575da2": {},

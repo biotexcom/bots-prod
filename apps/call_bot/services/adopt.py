@@ -65,15 +65,21 @@ def _row_from_entered(phone: PhoneUpdate) -> PhoneRow:
 def _star_index(
     rows: Sequence[PhoneRow], marked: str | None, existing_primary: str | None
 ) -> int:
-    """Which row keeps the ⭐: the manager's mark, else an Uzbek number, else
-    the card's own former primary, else the first row."""
+    """Which row keeps the ⭐: the manager's mark, else the first Uzbek number,
+    else the card's own former primary, else the first row.
+
+    The Uzbek check sits ABOVE the former primary on purpose — the ⭐ marks the
+    number the 📞 button dials, and a foreign former ⭐ must not shadow a newly
+    gained dialable number (the ⭐-on-Uzbek invariant, `normalize_phones`).
+    """
     keys = [normalize_phone(r["phone"]) for r in rows]
-    for candidate in (marked, existing_primary):
-        if candidate is not None and candidate in keys:
-            return keys.index(candidate)
+    if marked is not None and marked in keys:
+        return keys.index(marked)
     for i, row in enumerate(rows):
         if parse_uz_phone(row["phone"]) is not None:
             return i
+    if existing_primary is not None and existing_primary in keys:
+        return keys.index(existing_primary)
     return 0
 
 

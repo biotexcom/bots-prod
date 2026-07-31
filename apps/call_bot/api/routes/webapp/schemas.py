@@ -92,10 +92,13 @@ class FormResponse(BaseModel):
     phones: list[PhoneResponse]
 
 
-class FormUpdateRequest(BaseModel):
-    """PUT /api/webapp/form/{contact_id} request body."""
+class _AnketaFields(BaseModel):
+    """The card fields shared by both form request bodies.
 
-    name: str | None = None
+    `name` and `phones` stay on the subclasses — create requires them,
+    update does not.
+    """
+
     city: City | None = None
     age: int | None = Field(None, ge=0, le=100)
     height: int | None = Field(None, ge=0, le=250)
@@ -103,6 +106,12 @@ class FormUpdateRequest(BaseModel):
     children_count: int | None = Field(None, ge=0, le=10)
     cesarean_count: int | None = Field(None, ge=0, le=5)
     blood_type: BloodType | None = None
+
+
+class FormUpdateRequest(_AnketaFields):
+    """PUT /api/webapp/form/{contact_id} request body."""
+
+    name: str | None = None
     phones: list[PhoneInput] = Field(..., max_length=MAX_PHONES)
 
     @field_validator("name", mode="before")
@@ -116,17 +125,10 @@ class FormUpdateRequest(BaseModel):
         return _validate_name_text(v)
 
 
-class ContactCreateRequest(BaseModel):
+class ContactCreateRequest(_AnketaFields):
     """POST /api/webapp/contact request body."""
 
     name: str
-    city: City | None = None
-    age: int | None = Field(None, ge=0, le=100)
-    height: int | None = Field(None, ge=0, le=250)
-    weight: int | None = Field(None, ge=0, le=200)
-    children_count: int | None = Field(None, ge=0, le=10)
-    cesarean_count: int | None = Field(None, ge=0, le=5)
-    blood_type: BloodType | None = None
     phones: list[PhoneInput] = Field(..., min_length=1, max_length=MAX_PHONES)
 
     @field_validator("name", mode="before")

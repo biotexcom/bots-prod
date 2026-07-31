@@ -170,9 +170,7 @@ class ContactFormService:
             await self._phone_writer.replace_phones_on_conn(
                 conn, contact_id, [_phone_to_dict(p) for p in corrected_phones]
             )
-        logger.info(
-            "form_saved", contact_id=contact_id, count=len(corrected_phones)
-        )
+        logger.info("form_saved", contact_id=contact_id, count=len(corrected_phones))
 
     async def _ensure_no_other_card_owns(
         self, conn: asyncpg.Connection, digits: list[str], contact_id: int
@@ -192,7 +190,6 @@ class ContactFormService:
         raise ManualAddRefused(
             ManualAddRefusalCode.TWO_CARDS, contact_ids=(contact_id, *others)
         )
-
 
 
 def normalize_phones(phones: list[PhoneUpdate]) -> NormalizedPhones:

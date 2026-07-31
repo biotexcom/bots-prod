@@ -93,9 +93,7 @@ async def _screen_text(e2e_bot: Any, phone: str) -> str:
     return str(edits[-1].data.get("text", ""))
 
 
-async def _card_with_phone(
-    pool: asyncpg.Pool, number: str, **fields: object
-) -> int:
+async def _card_with_phone(pool: asyncpg.Pool, number: str, **fields: object) -> int:
     contact_id: int = await pool.fetchval(
         "INSERT INTO call_bot.contacts (name, status) VALUES ('Кандидатка','new')"
         " RETURNING id"

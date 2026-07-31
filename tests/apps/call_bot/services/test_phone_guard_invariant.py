@@ -55,7 +55,7 @@ async def _ensure_migrations(test_pool: asyncpg.Pool) -> None:
 
 
 async def _violations(pool: asyncpg.Pool) -> list[asyncpg.Record]:
-    return await pool.fetch(_INVARIANT_SQL)
+    return list(await pool.fetch(_INVARIANT_SQL))
 
 
 def _manual_add(pool: asyncpg.Pool) -> ManualAddService:
