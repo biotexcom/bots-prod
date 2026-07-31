@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: eb5fca2ec · symbols 695 · documented 418 · undocumented 277 -->
+<!-- generated: a38a47e47 · symbols 697 · documented 419 · undocumented 278 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -256,6 +256,7 @@
 ## lock
 `lock_ad_assignment_on_conn(conn) -> None` · `libs/ad_intake/protocols.py:56`
 `lock_ad_assignment_on_conn(conn) -> None` — Serialize the count→assign critical section across concurrent submits. · `libs/ad_intake/repo.py:34`
+`lock_phone_digits(conn, digits) -> None` — Take `pg_advisory_xact_lock(NS, hashtext(d))` for each digit key, sorted. · `libs/repositories/phone_guard.py:27`
 
 ## mark
 `mark_archived_on_conn(conn, contact_id) -> None` · `libs/repositories/protocols.py:79`
@@ -819,6 +820,7 @@
 `NEUTRAL_VISION_PROMPT = 'You are a document-reading eye. Transcribe EXACTLY what is …` · `libs/vision/prompt.py:15`
 `OBZVON_LABELS = frozenset({_OBZVON_RU, _OBZVON_UZ})` · `libs/templates/main_keyboard.py:35`
 `PACING_WINDOW_S = 60.0` · `libs/telegram/group_sender.py:50`
+`PHONE_GUARD_LOCK_NS = 778866002` · `libs/core/constants.py:16`
 `PHOTO_PREFIX = '[[PHOTO:'` · `libs/flows/brain_markers.py:43`
 `POOL_FLAG_SOURCES = MappingProxyType({'receives_ad_leads': frozenset({TELEGRAM_A…` · `libs/ad_intake/pool_flags.py:17`
 `POTENTIAL_LABELS = frozenset({_POTENTIAL_RU, _POTENTIAL_UZ})` · `libs/templates/main_keyboard.py:36`
