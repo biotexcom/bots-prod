@@ -14,7 +14,7 @@ from pathlib import Path
 
 # live table only — *_trash inserts (move_to_trash) are a separate, allowed path
 _INSERT = re.compile(r"INSERT\s+INTO\s+call_bot\.contact_phones\b(?!_trash)")
-_ROOTS = ("call_bot", "potential", "libs")
+_ROOTS = ("apps/call_bot", "apps/potential", "libs")
 
 
 def _python_sources() -> list[Path]:
@@ -23,6 +23,18 @@ def _python_sources() -> list[Path]:
     for root in _ROOTS:
         files.extend((repo / root).rglob("*.py"))
     return files
+
+
+def test_sweep_actually_covers_the_app_roots() -> None:
+    swept = {str(p) for p in _python_sources()}
+    for marker in (
+        "apps/call_bot/repositories/contact_phone_repo.py",
+        "apps/potential/services/archive_service.py",
+        "libs/ad_intake/repo.py",
+    ):
+        assert any(s.endswith(marker) for s in swept), (
+            f"drift-lock sweeps nothing under {marker} — _ROOTS is stale"
+        )
 
 
 def test_no_direct_insert_into_contact_phones() -> None:
