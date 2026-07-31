@@ -77,6 +77,9 @@ def _make_service(
     phone_repo = AsyncMock()
     phone_repo.get_by_contact_id.return_value = phones or []
     phone_repo.replace_phones.return_value = phones or []
+    # No OTHER live card owns the typed numbers (the conflict case has its own
+    # real-DB coverage in test_phone_guard_invariant.py).
+    phone_repo.find_live_cards_by_digits_on_conn.return_value = []
 
     service = ContactFormService(
         contact_reader=contact_reader,
@@ -201,8 +204,8 @@ class TestUpdateForm:
 
         await self._call(service, name="Новое Имя", age=30)
 
-        field_updater.update_fields.assert_awaited_once()
-        fields = field_updater.update_fields.call_args.args[1]
+        field_updater.update_fields_on_conn.assert_awaited_once()
+        fields = field_updater.update_fields_on_conn.call_args.args[2]
         assert fields["name"] == "Новое Имя"
         assert fields["age"] == 30
 
@@ -212,7 +215,7 @@ class TestUpdateForm:
 
         await self._call(service, name="мухаббатхон абдурахманова")
 
-        fields = field_updater.update_fields.call_args.args[1]
+        fields = field_updater.update_fields_on_conn.call_args.args[2]
         assert fields["name"] == "Мухаббатхон Абдурахманова"
 
     async def test_access_denied_on_update(self) -> None:
@@ -234,8 +237,8 @@ class TestUpdateForm:
 
         await self._call(service, phones=phones)
 
-        phone_repo.replace_phones.assert_awaited_once()
-        phone_dicts = phone_repo.replace_phones.call_args.args[1]
+        phone_repo.replace_phones_on_conn.assert_awaited_once()
+        phone_dicts = phone_repo.replace_phones_on_conn.call_args.args[2]
         assert len(phone_dicts) == 2
 
     async def test_validates_phone_numbers(self) -> None:
@@ -284,7 +287,7 @@ class TestUpdateForm:
 
         await self._call(service, city=City.TASHKENT)
 
-        fields = field_updater.update_fields.call_args.args[1]
+        fields = field_updater.update_fields_on_conn.call_args.args[2]
         assert fields["city"] == "Ташкент"
 
 

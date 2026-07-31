@@ -7,21 +7,28 @@ from typing import TYPE_CHECKING, Final, NamedTuple
 
 import structlog
 
-from apps.call_bot.errors import AccessDeniedError, PhoneValidationError
+from apps.call_bot.errors import (
+    AccessDeniedError,
+    ManualAddRefusalCode,
+    ManualAddRefused,
+    PhoneValidationError,
+)
 from apps.call_bot.models.form_data import FormData, PhoneData
 from apps.call_bot.repositories.protocols import (
     ContactByIdReader,
     ContactFieldUpdater,
     ContactPhoneReader,
-    ContactPhoneWriter,
+    PhoneGuardGateway,
     PhoneRow,
 )
 from libs.core.phone import (
     ParsedPhone,
     PhoneFormError,
+    normalize_phone,
     parse_phone_for_form,
     parse_uz_phone,
 )
+from libs.repositories.phone_guard import lock_phone_digits
 
 if TYPE_CHECKING:
     import asyncpg
@@ -79,7 +86,7 @@ class ContactFormService:
         contact_reader: ContactByIdReader,
         field_updater: ContactFieldUpdater,
         phone_reader: ContactPhoneReader,
-        phone_writer: ContactPhoneWriter,
+        phone_writer: PhoneGuardGateway,
         pool: asyncpg.Pool,
     ) -> None:
         # The CREATE/ADOPT use case lives in ManualAddService — this service is
@@ -121,13 +128,27 @@ class ContactFormService:
         blood_type: BloodType | None,
         phones: list[PhoneUpdate],
     ) -> None:
-        """Validate and save form fields + phones. Checks access."""
+        """Validate and save form fields + phones. Checks access.
+
+        ONE transaction, under the per-number advisory lock: the fields and the
+        phones used to be two separate pool calls, so a failure could leave the
+        card with new fields and old numbers. The lock plus the digit lookup is
+        also the second mouth of the duplicate hole — this path validated the
+        format and that the caller owns the CARD, and nothing else, so a manager
+        could type a number that belongs to ANOTHER live card and end up with
+        two live cards sharing it.
+
+        REPLACE semantics are deliberately KEPT (never the adopt merge): the
+        form is prefilled with the current numbers, so a number the manager
+        removed is a number he meant to delete.
+        """
         contact = await self._contact_reader.get_by_id(contact_id)
         if contact.assigned_to != telegram_id:
             raise AccessDeniedError(contact_id=contact_id)
 
         # Validate + enforce ⭐-on-Uzbek + compute dialability
         corrected_phones, has_uz_phone = normalize_phones(phones)
+        digits = [normalize_phone(p.phone) for p in corrected_phones]
 
         # Build field dict — always full replace (all 8 fields + dialability)
         fields: dict[str, object] = {
@@ -142,14 +163,34 @@ class ContactFormService:
             "has_uz_phone": has_uz_phone,
         }
 
-        await self._field_updater.update_fields(contact_id, fields)
-        logger.info("form_fields_updated", contact_id=contact_id)
-
-        # Replace phones atomically
-        phone_dicts = [_phone_to_dict(p) for p in corrected_phones]
-        await self._phone_writer.replace_phones(contact_id, phone_dicts)
+        async with self._pool.acquire() as conn, conn.transaction():
+            await lock_phone_digits(conn, digits)
+            await self._ensure_no_other_card_owns(conn, digits, contact_id)
+            await self._field_updater.update_fields_on_conn(conn, contact_id, fields)
+            await self._phone_writer.replace_phones_on_conn(
+                conn, contact_id, [_phone_to_dict(p) for p in corrected_phones]
+            )
         logger.info(
-            "form_phones_replaced", contact_id=contact_id, count=len(corrected_phones)
+            "form_saved", contact_id=contact_id, count=len(corrected_phones)
+        )
+
+    async def _ensure_no_other_card_owns(
+        self, conn: asyncpg.Connection, digits: list[str], contact_id: int
+    ) -> None:
+        """Refuse a number that already lives on a DIFFERENT live card."""
+        owners = await self._phone_writer.find_live_cards_by_digits_on_conn(
+            conn, digits
+        )
+        others = sorted({c.contact_id for c in owners} - {contact_id})
+        if not others:
+            return
+        logger.error(
+            "form_edit_phone_conflict",
+            contact_id=contact_id,
+            contact_ids=[contact_id, *others],
+        )
+        raise ManualAddRefused(
+            ManualAddRefusalCode.TWO_CARDS, contact_ids=(contact_id, *others)
         )
 
 

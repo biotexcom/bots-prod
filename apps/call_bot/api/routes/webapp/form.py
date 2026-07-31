@@ -20,6 +20,7 @@ from apps.call_bot.api.routes.webapp.schemas import (
 from apps.call_bot.errors import (
     AccessDeniedError,
     ContactNotFoundError,
+    ManualAddRefused,
     PhoneValidationError,
 )
 from apps.call_bot.features.trainee.render_card import render_card
@@ -97,6 +98,10 @@ async def update_form(  # noqa: PLR0913
         raise HTTPException(status_code=403, detail="access_denied") from None
     except PhoneValidationError as e:
         raise HTTPException(status_code=422, detail=e.message) from None
+    except ManualAddRefused as e:
+        # The typed number lives on another live card — the service already
+        # logged form_edit_phone_conflict with both ids for the error topic.
+        raise HTTPException(status_code=409, detail=e.code.value) from None
     except (asyncpg.PostgresError, asyncpg.InterfaceError):
         logger.exception("form_update_db_failure", user_id=user.id)
         raise HTTPException(status_code=500, detail="db_error") from None

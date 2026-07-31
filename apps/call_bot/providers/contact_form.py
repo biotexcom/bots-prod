@@ -7,7 +7,7 @@ from apps.call_bot.repositories.protocols import (
     ContactByIdReader,
     ContactFieldUpdater,
     ContactPhoneReader,
-    ContactPhoneWriter,
+    PhoneGuardGateway,
 )
 from apps.call_bot.services.contact_form_service import ContactFormService
 from apps.call_bot.services.protocols import (
@@ -30,7 +30,7 @@ class ContactFormProvider(Provider):
         contact_reader: ContactByIdReader,
         field_updater: ContactFieldUpdater,
         phone_reader: ContactPhoneReader,
-        phone_writer: ContactPhoneWriter,
+        phone_writer: PhoneGuardGateway,
         pool: asyncpg.Pool,
     ) -> AnyOf[
         ContactFormService,

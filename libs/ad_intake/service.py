@@ -10,6 +10,7 @@ from libs.ad_intake.models import IntakeOutcome, ManagerSeat
 from libs.ad_intake.protocols import AdIntakeRepo
 from libs.ad_intake.round_robin import pick_least_recently_assigned
 from libs.core.phone import has_uz_number, normalize_phone
+from libs.repositories.phone_guard import lock_phone_digits
 
 logger = structlog.get_logger(__name__)
 
@@ -70,6 +71,10 @@ class IntakeService:
             # concurrent webhooks see each other's recency update (round-robin
             # alternation stays correct).
             await self._repo.lock_ad_assignment_on_conn(conn)
+            # THEN the per-number lock — the pinned global order (phone_guard's
+            # docstring). It makes this check-then-act dedup race-safe against a
+            # manual add of the same number happening at the same moment.
+            await lock_phone_digits(conn, [phone])
             match = await self._repo.find_live_contact_by_phone_on_conn(conn, phone)
 
             if match is not None and match.status in _IN_WORK:

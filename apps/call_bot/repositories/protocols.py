@@ -199,6 +199,15 @@ class ContactFieldUpdater(Protocol):
         self, contact_id: int, fields: dict[str, object]
     ) -> None: ...
 
+    async def update_fields_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        contact_id: int,
+        fields: dict[str, object],
+    ) -> None:
+        """The in-transaction twin — the edit path writes fields + phones as one."""
+        ...
+
 
 class PhoneRow(TypedDict):
     """The jsonb row shape for `replace_contact_phones`. Sole producer is

@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 043186a5f · symbols 698 · documented 420 · undocumented 278 -->
+<!-- generated: 97484f9b1 · symbols 698 · documented 420 · undocumented 278 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -448,7 +448,7 @@
 `stop_background(telegram_id, reason) -> None` · `libs/llm/engine/claude_process_manager.py:357`
 
 ## submit
-`submit(channel, telegram_id, name, age, phone_e164, has_ad) -> IntakeOutcome` — Create/refresh/keep/skip a contact for this phone in ONE transaction. · `libs/ad_intake/service.py:41`
+`submit(channel, telegram_id, name, age, phone_e164, has_ad) -> IntakeOutcome` — Create/refresh/keep/skip a contact for this phone in ONE transaction. · `libs/ad_intake/service.py:42`
 `submit(key, line, urgent) -> None` — Enqueue a line and (re)arm the topic's debounce; `urgent` flushes now. · `libs/flows/topic_turns.py:301`
 
 ## sweep
@@ -762,7 +762,7 @@
 `GcsStore` · `libs/storage/gcs.py:28`
 `GeminiVisionReader` · `libs/vision/gemini_reader.py:88`
 `GroupSender` · `libs/telegram/group_sender.py:79`
-`IntakeService` · `libs/ad_intake/service.py:30`
+`IntakeService` · `libs/ad_intake/service.py:31`
 `LangMiddleware` — Set i18n language ContextVar from user's Telegram language_code. · `libs/middleware/dispatcher/lang.py:15`
 `LinkTokenService` — Mint, resolve and mass-kill the thread's temporary file links. · `libs/files/link_tokens.py:49`
 `LlmUsageRecorder` · `libs/llm/usage.py:19`
