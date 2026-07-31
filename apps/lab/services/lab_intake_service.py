@@ -57,6 +57,7 @@ from libs.lab_link import CandidateLabSink
 from libs.llm.capture.model import DialogMeta, DialogOutcome
 from libs.llm.mcp.registry import ToolContext, ToolLadderStage
 from libs.models.enums import FileCategory, FileSource, Surface
+from libs.telegram.download import DOWNLOAD_RETRY_ATTEMPTS, DOWNLOAD_RETRY_TIMEOUT_S
 from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
 from libs.topics.topic_service import GENERAL_THREAD_ID
 from libs.vision.frames import VideoExtractError
@@ -72,7 +73,6 @@ if TYPE_CHECKING:
     from apps.lab.models.send import LabSend
     from apps.lab.models.snapshot import LabSnapshot
     from apps.lab.repositories.lab_repo import (
-        FileKind,
         LabEventRow,
         LabRepository,
         QueueCategory,
@@ -84,6 +84,7 @@ if TYPE_CHECKING:
     from libs.llm.capture.recorder import DialogRecorder
     from libs.llm.engine.claude_pool import LabOperatorPool
     from libs.llm.engine.claude_process_manager import ClaudeProcessManager
+    from libs.models.enums import FileKind
     from libs.telegram.group_sender import GroupSender
     from libs.templates.claude_banners import ClassifiedError
 
@@ -121,9 +122,12 @@ _ERR_THROTTLE_TTL = 3600  # one error-topic line per category per hour (design �
 # live one). A clean run marks it done long before the deadline.
 PROCESSING_DEADLINE_S = 900
 # fix-2 §4.11а: a transient network blip on get_file/download is retried inline a
-# few times (native stamina backoff+jitter) before the file is parked.
-DOWNLOAD_RETRY_ATTEMPTS = 3
-DOWNLOAD_RETRY_TIMEOUT_S = 10.0
+# few times (native stamina backoff+jitter) before the file is parked. The values
+# live in `libs.telegram.download` — the ONE download-retry home (the 2026-07-30
+# `### dry` row). This module keeps its OWN `_download` body on purpose: it
+# branches on the local Bot API server, where a video comes back as an on-disk
+# path rather than bytes, and that branch belongs to the consumer, not to the
+# shared helper.
 
 
 @dataclass(frozen=True, slots=True)

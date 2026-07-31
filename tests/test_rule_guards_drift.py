@@ -262,6 +262,7 @@ _EXTERNAL_RETRY_REGISTRY: tuple[tuple[str, str], ...] = (
     ("libs/llm/gemini/client.py", "retry_options"),
     ("libs/storage/gcs.py", "retry=DEFAULT_RETRY"),
     ("libs/telegram/transient_retry.py", "stamina.retry_context"),
+    ("libs/telegram/download.py", "stamina.retry_context"),
 )
 
 

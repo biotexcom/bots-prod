@@ -1827,10 +1827,24 @@ git add libs/telegram/download.py apps/lab apps/potential/mcp_producer_tools.py 
 git commit -m "refactor(vision-speed): T7 one home for the bot.download retry (dry row)"
 ```
 
-**Definition of Done:** `grep -rn "stamina.retry_context" apps/ libs/` shows exactly three
-sites — `libs/telegram/download.py`, `libs/telegram/transient_retry.py` and the lab intake's
-local-server-aware `_download_with_retries`; no module re-declares the retry constants;
-`grep -rn "type FileKind" apps/ libs/` shows only `libs/models/enums.py:9`.
+**Definition of Done:** `grep -rn "stamina.retry_context" apps/ libs/` shows the DOWNLOAD
+sites collapsed — `libs/telegram/download.py` (the new home, twice) plus
+`libs/telegram/transient_retry.py` and the lab intake's local-server-aware
+`_download_with_retries`; no module re-declares the retry constants;
+`grep -rn "type FileKind" apps/ libs/` shows `libs/models/enums.py:9` and the port alias.
+
+> **AMENDED AT EXECUTE (2026-07-31)** — the DoD's two counts were both wrong, and both are
+> pre-existing facts the plan simply did not survey:
+> - **A FOURTH `stamina.retry_context`** lives at `apps/call_bot/features/trainee/render_card.py:354`.
+>   It retries an `edit_message` RENDER, not a download — nothing to do with this row, and out
+>   of scope. "Exactly three" would have been a false claim.
+> - **A THIRD `type FileKind`** lives at `libs/lab_link/__init__.py:13` and STAYS. That port
+>   imports stdlib/typing ONLY and is drift-locked to it (`test_port_boundary`), so importing
+>   `libs.models.enums` there would break a guard; `Literal` types are structural, so mypy
+>   already treats it as the same type. Its own comment says exactly this. Only the
+>   `apps/lab/repositories/lab_repo.py` twin was a real duplicate, and it is gone.
+> Also unnamed by the plan: `apps/lab/services/intake_queue_poller.py` imported `FileKind`
+> from `lab_repo` too (a 3rd importer, not 2) — repointed in the same commit.
 
 **Risk / rollback:** a pure move — every existing test is the regression suite. Rollback =
 revert.

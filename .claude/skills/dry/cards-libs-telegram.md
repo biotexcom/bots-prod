@@ -8,6 +8,7 @@
 - `libs.telegram.dm_files` — named-DM composer (locked rule 8; doctor + lab relays)
 - `libs.telegram.board_card` — forum-card geometry core (lab + doctor board renders)
 - `libs.telegram.transient_retry` — session-level retry for idempotent Telegram calls
+- `libs.telegram.download` — the ONE `bot.download` retry home (bytes / to-path)
 - `libs.telegram.speech` — the ONE relayed-human-speech format (icon + bold name + words)
 
 ### libs.telegram.group_sender
@@ -177,6 +178,29 @@
   network error. Lab intake's `_download_with_retries` overlap is benign — keep it.
 - **Example** (the only wiring, `InfraProvider.bot`):
   `bot.session.middleware(TelegramTransientRetryMiddleware())`
+
+### libs.telegram.download
+`libs/telegram/download.py`
+**Card scope:** paths `libs/telegram/download.py` · verified `d7ced192b`
+- **Use when:** you need a Telegram file's CONTENT — raw bytes
+  (`download_file_bytes(bot, file_id)`) or streamed to disk
+  (`download_file_to_path(bot, file_id, dest)`). `bot.get_file` rides the session
+  retry middleware but `bot.download` does NOT (it streams, it is not an
+  `__api_method__` call), which is why every download site used to hand-roll the
+  same stamina wrap. Three sites collapsed here at vision-speed T7; the producer
+  dialog's video capture was born on it.
+- **Extension points:** `DOWNLOAD_RETRY_ATTEMPTS` / `DOWNLOAD_RETRY_TIMEOUT_S` —
+  the shared values, imported by the lab intake for its own wrap. The helper
+  RAISES; each call site keeps its own degrade policy (the lab lets the poller
+  re-due, the card sources return None and post a document instead).
+- **NOT for / do not merge with:** `apps/lab/services/lab_intake_service._download`
+  — it branches on the local Bot API server, where a video comes back as an
+  absolute ON-DISK PATH rather than bytes. Absorbing it would put a per-consumer
+  branch inside the shared helper; it keeps its own body and reuses only the
+  CONSTANTS. Do not "finish" that extraction — it breaks video intake.
+- **Example** (`PassportPhotoSource.fetch_bytes`):
+  `return await download_file_bytes(self._bot, file_id)` inside the call site's
+  own `except _FETCH_DEGRADE` → `None`.
 
 ### libs.telegram.speech
 `libs/telegram/speech.py`

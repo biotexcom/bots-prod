@@ -35,10 +35,11 @@ from apps.lab.features.board.intake_batch import submit_file
 from apps.lab.features.board.render import confirm_keyboard, force_uz
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import LabSendStatus
-from apps.lab.repositories.lab_repo import FileKind, LabRepository
+from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.send_service import SendService
+from libs.models.enums import FileKind
 from libs.telegram.group_sender import GroupSender
 from libs.templates.topic_group import TopicGroupTemplates
 from libs.topics.topic_service import GENERAL_THREAD_ID

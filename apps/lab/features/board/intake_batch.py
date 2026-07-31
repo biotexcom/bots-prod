@@ -39,8 +39,8 @@ from apps.lab.features.board.render import force_uz
 from libs.flows.topic_turns import QUIET_WINDOW_S
 
 if TYPE_CHECKING:
-    from apps.lab.repositories.lab_repo import FileKind
     from apps.lab.services.lab_intake_service import LabIntakeService
+    from libs.models.enums import FileKind
     from libs.telegram.group_sender import GroupSender
 
 logger = structlog.get_logger(__name__)

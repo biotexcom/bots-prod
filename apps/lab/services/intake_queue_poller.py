@@ -26,12 +26,12 @@ if TYPE_CHECKING:
 
     from apps.lab.config import LabConfig
     from apps.lab.repositories.lab_repo import (
-        FileKind,
         LabRepository,
         QueueCategory,
         QueueRow,
     )
     from apps.lab.services.lab_intake_service import LabIntakeService, RepaintOutcome
+    from libs.models.enums import FileKind
 
 logger = structlog.get_logger(__name__)
 

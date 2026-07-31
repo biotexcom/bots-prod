@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: d92528656 · symbols 705 · documented 424 · undocumented 281 -->
+<!-- generated: b96134d4c · symbols 709 · documented 426 · undocumented 283 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -126,6 +126,8 @@
 ## download
 `download(gs_uri, dest) -> None` — Download the object at `gs_uri` to the local `dest` path. · `libs/storage/blob.py:15`
 `download(gs_uri, dest) -> None` · `libs/storage/gcs.py:73`
+`download_file_bytes(bot, file_id) -> bytes` — The file's raw bytes, retried through a transient network blip. · `libs/telegram/download.py:35`
+`download_file_to_path(bot, file_id, dest) -> None` — Stream the file to `dest`, retried through a transient network blip. · `libs/telegram/download.py:50`
 
 ## drain
 `drain() -> None` — Await every pending write of every live handle, then stop the · `libs/llm/capture/recorder.py:217`
@@ -802,6 +804,8 @@
 `DELETABLE_SERVICE_TYPES = SERVICE_CONTENT_TYPES - UNDELETABLE_SERVICE_TYPES` · `libs/telegram/service_messages.py:69`
 `DENY_ALL_FS = (*DENY_WRITE_EXEC, 'Read')` · `libs/llm/engine/claude_process_manager.py:72`
 `DENY_WRITE_EXEC = ('Edit', 'Write', 'Bash', 'NotebookEdit')` · `libs/llm/engine/claude_process_manager.py:71`
+`DOWNLOAD_RETRY_ATTEMPTS = 3` · `libs/telegram/download.py:31`
+`DOWNLOAD_RETRY_TIMEOUT_S = 10.0` · `libs/telegram/download.py:32`
 `DRAIN_TIMEOUT_S = 5.0` · `libs/telegram/group_sender.py:57`
 `FACTS_PREFIX = '[[FACTS:'` · `libs/flows/brain_markers.py:42`
 `FFMPEG_TIMEOUT_S = 60` · `libs/vision/frames.py:27`

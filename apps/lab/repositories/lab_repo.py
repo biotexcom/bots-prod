@@ -21,6 +21,7 @@ from apps.lab.models.duplicate import ForeignDuplicate
 from apps.lab.models.enums import LabEventType, LabSendStatus
 from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import LabSnapshot
+from libs.models.enums import FileKind
 from libs.topics.topic_service import FileRef
 
 logger = structlog.get_logger(__name__)
@@ -52,7 +53,8 @@ class PendingSurfaceRow:
 # 'queued' on a failed run, and closed 'done'/'dead' (fix-2 §4.11б).
 type QueueStatus = Literal["queued", "processing", "done", "dead"]
 type QueueCategory = Literal["transient", "credit_limit"]
-type FileKind = Literal["photo", "document", "video"]
+# FileKind is NOT re-declared here: it has ONE home, `libs.models.enums`. The
+# local twin alias (identical members, different order) was a `### dry` row.
 
 
 @dataclass(frozen=True, slots=True)

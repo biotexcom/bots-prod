@@ -19,10 +19,8 @@ import re
 from collections.abc import Sequence
 from dataclasses import asdict
 from datetime import date
-from io import BytesIO
 from typing import Any, Final, NamedTuple, get_args
 
-import stamina
 import structlog
 from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
 from dishka import AsyncContainer
@@ -78,6 +76,7 @@ from libs.llm.mcp.registry import (
 )
 from libs.models.enums import SpeakerRole, Surface
 from libs.repositories.protocols import ManagerAuthChecker
+from libs.telegram.download import download_file_bytes
 from libs.telegram.file_send import upload_bytes_as_photo
 from libs.telegram.speech import compose_relayed_speech
 
@@ -737,23 +736,14 @@ async def _reupload_document_as_photo(
             "passport_photo_normalize_failed", reason="non_image_mime", **log_extra
         )
         return None
-    buf = BytesIO()
     try:
         assert ctx.file_id is not None
-        # `bot.download` is outside the session-level retry middleware — the
-        # stamina mini-retry is the house precedent (fix-3 Post-work; values
-        # mirror lab_intake_service's download wrap).
-        async for attempt_ctx in stamina.retry_context(
-            on=TelegramNetworkError, attempts=3, timeout=10.0
-        ):
-            with attempt_ctx:
-                buf = BytesIO()
-                file = await ctx.bot.get_file(ctx.file_id)
-                await ctx.bot.download(file, destination=buf)
+        # `bot.download` is outside the session-level retry middleware — its
+        # mini-retry has ONE home now (libs.telegram.download).
+        data = await download_file_bytes(ctx.bot, ctx.file_id)
     except (TelegramBadRequest, TelegramNetworkError) as e:
         logger.warning("passport_photo_normalize_failed", reason=str(e), **log_extra)
         return None
-    data = buf.getvalue()
     if is_pdf(mime):
         # CPU-bound render — off the event loop (single-worker uvicorn).
         rendered = await asyncio.to_thread(first_page_jpeg, data)
