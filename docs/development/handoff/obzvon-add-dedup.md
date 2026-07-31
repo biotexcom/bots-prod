@@ -768,11 +768,30 @@ Execute session (2026-07-31):
   letting the suite find each one — would have turned three red-fix cycles into one.
 
 ## NEXT
-**T21 — the `main` port, OWNER-GATED: it starts only on the owner's word, and every command is
-shown to him before it runs.** Follow `## PORT TO main` exactly; the patch range is now
-`35b660b8c..e2d957177`. Then **T22** — the two production data jobs (Job A the duplicate twins,
-then Job B the three archived girls), also owner-gated, also command-by-command.
-Post-work is DONE (quality gate green, all six reviewers processed) — do NOT re-run it.
+**T22 — the two production data jobs, OWNER-GATED, command-by-command with BEGIN…ROLLBACK
+rehearsal first:** Job A (12 duplicate twins: re-point 17 events, delete the 12 trash rows),
+then Job B (the three archived girls back to the queue). Both are UNBLOCKED now — the port
+deployed and potential/006 is applied on production.
+
+**T21 is DONE and DEPLOYED (2026-07-31, owner's word in chat «заливай на прод» + «делай»):**
+- port commit `efd834e25` on `main`, pushed `6478d6c4c..efd834e25`; all four protocol proofs
+  passed (1 commit · only intended files, 84 across call_bot/db/libs/webapp/tests + the
+  owner-ruled `potential/services/batch_cleanup.py` rider · fast-forward · zero master commits);
+- CI/CD deployed; prod container healthy, migrations applied on prod (`migration_applied` ×3:
+  024, 025, potential/006 → `applied_new=3`), `telegram_webhook_set`, health 200, zero errors
+  in the post-start log;
+- main's suite in the port worktree: 3 consecutive runs at `5217 passed, 1 xfailed, 3 failed`
+  (the pinned pre-existing normalizer-prompt trio; one unidentified 4th failure appeared ONCE
+  in the first run and never reproduced across three re-runs — recorded, not chased);
+- port adaptations beyond the rewrite map, all committed inside `efd834e25`:
+  `tests/potential/test_unique_finalization_index.py` DELETED (its subject — the four indexes —
+  is gone by owner ruling §15; mirrors master's T17 deletion; main has no domain guard = G8);
+  the double-archive test now expects the post-006 mechanism (rollback via move_to_trash, any
+  `ArchiveWriteError`, event count pinned to 1); `test_phone_write_path_drift.py` kept at
+  main's own correct copy (the plan's NOT-PORTED list was right — my hunk broke it at runtime
+  and was reverted); the master `potential-normalizer/` copy was NOT taken (master's brain no
+  longer passes main's old prompt tests — the documented 3-failure baseline is the honest one);
+  ported DB test modules carry main's `xdist_group("call_bot_db")` markers.
 
 ## OUT of scope
 - Everything on `master` that belongs to the medtrack conveyor — `apps/potential`, `apps/lab`,
