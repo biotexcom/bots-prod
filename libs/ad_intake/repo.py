@@ -46,14 +46,17 @@ class AdIntakeRepository:
         self, conn: asyncpg.Connection, phone: str
     ) -> AdDedupMatch | None:
         # LEFT JOIN managers (NOT inner — must find assigned_to=NULL `new` rows).
+        # Digit-keyed (migration 014's key, indexed by 025): an exact-string
+        # compare missed every row the FORM stored as «+998…» while intake
+        # passes digits — same number, two spellings, two cards.
         row = await conn.fetchrow(
-            """SELECT c.id, c.status, m.pseudonym
-               FROM call_bot.contact_phones cp
-               JOIN call_bot.contacts c ON c.id = cp.contact_id
-               LEFT JOIN call_bot.managers m ON m.telegram_id = c.assigned_to
-               WHERE cp.phone = $1
-               ORDER BY c.id DESC
-               LIMIT 1""",
+            r"""SELECT c.id, c.status, m.pseudonym
+                FROM call_bot.contact_phones cp
+                JOIN call_bot.contacts c ON c.id = cp.contact_id
+                LEFT JOIN call_bot.managers m ON m.telegram_id = c.assigned_to
+                WHERE regexp_replace(cp.phone, '\D', '', 'g') = $1
+                ORDER BY c.id DESC
+                LIMIT 1""",
             phone,
         )
         if row is None:
@@ -72,12 +75,12 @@ class AdIntakeRepository:
         # original (non-unique) contact number. Newest trashing wins (E7 parity
         # with the live lookup).
         trashed_id: int | None = await conn.fetchval(
-            """SELECT ct.id
-               FROM call_bot.contact_phones_trash cpt
-               JOIN call_bot.contacts_trash ct ON ct.trash_id = cpt.contact_trash_id
-               WHERE cpt.phone = $1
-               ORDER BY ct.trashed_at DESC NULLS LAST, ct.trash_id DESC
-               LIMIT 1""",
+            r"""SELECT ct.id
+                FROM call_bot.contact_phones_trash cpt
+                JOIN call_bot.contacts_trash ct ON ct.trash_id = cpt.contact_trash_id
+                WHERE regexp_replace(cpt.phone, '\D', '', 'g') = $1
+                ORDER BY ct.trashed_at DESC NULLS LAST, ct.trash_id DESC
+                LIMIT 1""",
             phone,
         )
         return trashed_id

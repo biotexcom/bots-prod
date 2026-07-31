@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Protocol, TypedDict, runtime_checkable
 from apps.call_bot.models.archive_history import ArchiveHistory
 from apps.call_bot.models.contact import Contact
 from apps.call_bot.models.contact_phone import ContactPhone
+from apps.call_bot.models.live_card import LiveCardByDigits
 from libs.repositories.protocols import (
     ContactArchiveWriter,
     ContactByIdReader,
@@ -16,6 +17,8 @@ from libs.repositories.protocols import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     import asyncpg
 
 __all__ = [
@@ -31,11 +34,12 @@ __all__ = [
     "ContactDispositionWriter",
     "ContactFieldUpdater",
     "ContactInProgramWriter",
-    "ContactPhoneChecker",
     "ContactPhoneReader",
     "ContactPhoneWriter",
     "ContactPipelineMarker",
     "ContactReturnToQueueWriter",
+    "LiveCardByDigitsReader",
+    "PhoneGuardGateway",
 ]
 
 
@@ -90,10 +94,46 @@ class ContactAssignmentReleaser(Protocol):
 
 
 @runtime_checkable
-class ContactPhoneChecker(Protocol):
-    """Phone duplicate check (kept after ImportService removal for future imports)."""
+class LiveCardByDigitsReader(Protocol):
+    """The add screen — who, if anybody, already owns this number."""
 
-    async def get_existing_phones(self, phones: list[str]) -> set[str]: ...
+    async def find_live_cards_by_digits(
+        self, digits: Sequence[str]
+    ) -> list[LiveCardByDigits]:
+        """Live cards owning any of these digit keys, newest card first."""
+        ...
+
+
+@runtime_checkable
+class PhoneGuardGateway(Protocol):
+    """The save-side guard's whole data surface, all in ONE transaction."""
+
+    async def find_live_cards_by_digits_on_conn(
+        self, conn: asyncpg.Connection, digits: Sequence[str]
+    ) -> list[LiveCardByDigits]:
+        """Live cards owning any of these digit keys, inside the transaction."""
+        ...
+
+    async def find_trashed_by_digits_on_conn(
+        self, conn: asyncpg.Connection, digits: Sequence[str]
+    ) -> int | None:
+        """The newest trashed contact number owning any of these digit keys."""
+        ...
+
+    async def get_by_contact_id_on_conn(
+        self, conn: asyncpg.Connection, contact_id: int
+    ) -> list[ContactPhone]:
+        """This card's existing phones — the left half of the adopt merge."""
+        ...
+
+    async def replace_phones_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        contact_id: int,
+        phones: list[PhoneRow],
+    ) -> None:
+        """Write the merged phone set through the de-duplicating RPC."""
+        ...
 
 
 @runtime_checkable

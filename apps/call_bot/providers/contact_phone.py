@@ -6,9 +6,10 @@ from dishka import AnyOf, Provider, Scope, provide
 from apps.call_bot.repositories.contact_phone_repo import ContactPhoneRepository
 from apps.call_bot.repositories.protocols import (
     ContactArchiveHistoryReader,
-    ContactPhoneChecker,
     ContactPhoneReader,
     ContactPhoneWriter,
+    LiveCardByDigitsReader,
+    PhoneGuardGateway,
 )
 
 
@@ -23,7 +24,8 @@ class ContactPhoneProvider(Provider):
         ContactPhoneRepository,
         ContactPhoneReader,
         ContactPhoneWriter,
-        ContactPhoneChecker,
         ContactArchiveHistoryReader,
+        LiveCardByDigitsReader,
+        PhoneGuardGateway,
     ]:
         return ContactPhoneRepository(pool)

@@ -12,7 +12,8 @@ from apps.call_bot.repositories.protocols import (
     ContactBatchReader,
     ContactByIdReader,
     ContactDispositionWriter,
-    ContactPhoneChecker,
+    LiveCardByDigitsReader,
+    PhoneGuardGateway,
 )
 from apps.call_bot.services.batch_service import BatchService
 from apps.call_bot.services.disposition_service import DispositionService
@@ -131,11 +132,18 @@ class TestProviderResolution:
             assert isinstance(reader, ContactRepository)
         await container.close()
 
-    async def test_provides_contact_phone_checker_protocol(self) -> None:
+    async def test_provides_live_card_by_digits_reader_protocol(self) -> None:
         container = make_async_container(*_all_providers())
         async with container() as request:
-            checker = await request.get(ContactPhoneChecker)
-            assert isinstance(checker, ContactPhoneRepository)
+            reader = await request.get(LiveCardByDigitsReader)
+            assert isinstance(reader, ContactPhoneRepository)
+        await container.close()
+
+    async def test_provides_phone_guard_gateway_protocol(self) -> None:
+        container = make_async_container(*_all_providers())
+        async with container() as request:
+            gateway = await request.get(PhoneGuardGateway)
+            assert isinstance(gateway, ContactPhoneRepository)
         await container.close()
 
     async def test_provides_contact_by_id_reader_protocol(self) -> None:

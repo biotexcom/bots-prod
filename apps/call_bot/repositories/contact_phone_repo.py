@@ -2,16 +2,52 @@
 
 from __future__ import annotations
 
-from itertools import batched
+from collections.abc import Sequence
+from typing import Final
 
 import asyncpg
 import structlog
 
 from apps.call_bot.models.archive_history import ArchiveHistory
 from apps.call_bot.models.contact_phone import ContactPhone
+from apps.call_bot.models.live_card import LiveCardByDigits
 from apps.call_bot.repositories.protocols import PhoneRow
 
 logger = structlog.get_logger(__name__)
+
+# The phone IDENTITY of this codebase (migration 014's key, indexed by 025):
+# digits only, so a row stored as «+998…» and one stored as «998…» are the same
+# number. Every phone lookup uses it — an exact-string compare is the bug that
+# let the twins in.
+_DIGITS: Final = r"regexp_replace(cp.phone, '\D', '', 'g')"
+
+_LIVE_CARDS_BY_DIGITS_SQL: Final = f"""
+    SELECT {_DIGITS} AS digits_key,
+           c.id AS contact_id,
+           c.status,
+           c.assigned_to,
+           m.pseudonym,
+           c.pipeline_added_at
+    FROM call_bot.contact_phones cp
+    JOIN call_bot.contacts c ON c.id = cp.contact_id
+    LEFT JOIN call_bot.managers m ON m.telegram_id = c.assigned_to
+    WHERE {_DIGITS} = ANY($1::text[])
+    ORDER BY c.id DESC
+"""
+
+
+def _live_cards(rows: list[asyncpg.Record]) -> list[LiveCardByDigits]:
+    return [
+        LiveCardByDigits(
+            digits_key=r["digits_key"],
+            contact_id=int(r["contact_id"]),
+            status=r["status"],
+            assigned_to=r["assigned_to"],
+            pseudonym=r["pseudonym"],
+            pipeline_added_at=r["pipeline_added_at"],
+        )
+        for r in rows
+    ]
 
 
 class ContactPhoneRepository:
@@ -145,16 +181,54 @@ class ContactPhoneRepository:
             return None
         return int(row["assigned_to"]), row["pseudonym"]
 
-    async def get_existing_phones(self, phones: list[str]) -> set[str]:
-        if not phones:
-            return set()
-        result: set[str] = set()
-        for chunk in batched(phones, 500, strict=False):
-            rows = await self._pool.fetch(
-                "SELECT phone FROM call_bot.contact_phones"
-                " WHERE phone = ANY($1::text[])",
-                list(chunk),
-            )
-            result |= {row["phone"] for row in rows}
-        logger.debug("phones_checked", requested=len(phones), existing=len(result))
-        return result
+    async def find_live_cards_by_digits(
+        self, digits: Sequence[str]
+    ) -> list[LiveCardByDigits]:
+        """Every LIVE card owning any of these digit keys, newest card first."""
+        if not digits:
+            return []
+        rows = await self._pool.fetch(_LIVE_CARDS_BY_DIGITS_SQL, list(digits))
+        logger.debug("live_cards_by_digits", keys=len(digits), found=len(rows))
+        return _live_cards(rows)
+
+    async def find_live_cards_by_digits_on_conn(
+        self, conn: asyncpg.Connection, digits: Sequence[str]
+    ) -> list[LiveCardByDigits]:
+        """The in-transaction twin — the save-side guard reads through this."""
+        if not digits:
+            return []
+        rows = await conn.fetch(_LIVE_CARDS_BY_DIGITS_SQL, list(digits))
+        return _live_cards(rows)
+
+    async def find_trashed_by_digits_on_conn(
+        self, conn: asyncpg.Connection, digits: Sequence[str]
+    ) -> int | None:
+        """The newest TRASHED contact number owning any of these digit keys.
+
+        A trashed card is never adopted — LOCKED §10 gives the number a NEW card
+        beside it — so the caller only needs the id for the log line.
+        """
+        if not digits:
+            return None
+        trashed_id: int | None = await conn.fetchval(
+            r"""SELECT ct.id
+                FROM call_bot.contact_phones_trash cp
+                JOIN call_bot.contacts_trash ct ON ct.trash_id = cp.contact_trash_id
+                WHERE regexp_replace(cp.phone, '\D', '', 'g') = ANY($1::text[])
+                ORDER BY ct.trashed_at DESC NULLS LAST, ct.trash_id DESC
+                LIMIT 1""",
+            list(digits),
+        )
+        return trashed_id
+
+    async def get_by_contact_id_on_conn(
+        self, conn: asyncpg.Connection, contact_id: int
+    ) -> list[ContactPhone]:
+        """This card's phones, read inside the caller's transaction (adopt-merge)."""
+        rows = await conn.fetch(
+            """SELECT * FROM call_bot.contact_phones
+               WHERE contact_id = $1
+               ORDER BY is_primary DESC, id""",
+            contact_id,
+        )
+        return [ContactPhone.model_validate(dict(r)) for r in rows]

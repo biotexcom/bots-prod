@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: e16cf7970 · symbols 695 · documented 418 · undocumented 277 -->
+<!-- generated: b1b373d92 · symbols 695 · documented 418 · undocumented 277 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -97,7 +97,7 @@
 ## create
 `create(target, conversation_key) -> str` — Mint a token for `target`, registered under its conversation. · `libs/files/link_tokens.py:57`
 `create_ad_contact_on_conn(conn, name, age, source, assigned_to, has_uz_phone) -> int` · `libs/ad_intake/protocols.py:26`
-`create_ad_contact_on_conn(conn, name, age, source, assigned_to, has_uz_phone) -> int` · `libs/ad_intake/repo.py:124`
+`create_ad_contact_on_conn(conn, name, age, source, assigned_to, has_uz_phone) -> int` · `libs/ad_intake/repo.py:127`
 `create_date_picker_router(config) -> Router` — Build the Router with the FSM entry handler ONLY. · `libs/flows/date_picker.py:115`
 `create_forum_topic(chat_id, name, icon_color, icon_custom_emoji_id) -> ForumTopic` · `libs/telegram/group_sender.py:329`
 `create_forum_topic(chat_id, name, icon_color, icon_custom_emoji_id) -> ForumTopic` · `libs/topics/topic_service.py:57`
@@ -176,7 +176,7 @@
 `find_live_contact_by_phone_on_conn(conn, phone) -> AdDedupMatch | None` · `libs/ad_intake/repo.py:45`
 `find_or_create(meta) -> tuple[int, int]` — (dialog_id, max_seq). The no-op DO UPDATE makes RETURNING yield the · `libs/llm/capture/repo.py:37`
 `find_trashed_contact_by_phone_on_conn(conn, phone) -> int | None` · `libs/ad_intake/protocols.py:18`
-`find_trashed_contact_by_phone_on_conn(conn, phone) -> int | None` · `libs/ad_intake/repo.py:67`
+`find_trashed_contact_by_phone_on_conn(conn, phone) -> int | None` · `libs/ad_intake/repo.py:70`
 
 ## flow
 `flow_cancel_label() -> str` · `libs/templates/flows.py:45`
@@ -198,7 +198,7 @@
 `get_active_by_role(role) -> list[Manager]` · `libs/repositories/protocols.py:28`
 `get_ad_pool_sources(telegram_id) -> frozenset[str]` · `libs/repositories/protocols.py:39`
 `get_ad_receiver_seats_on_conn(conn, pool_flag_column, recency_source) -> list[ManagerSeat]` · `libs/ad_intake/protocols.py:22`
-`get_ad_receiver_seats_on_conn(conn, pool_flag_column, recency_source) -> list[ManagerSeat]` · `libs/ad_intake/repo.py:85`
+`get_ad_receiver_seats_on_conn(conn, pool_flag_column, recency_source) -> list[ManagerSeat]` · `libs/ad_intake/repo.py:88`
 `get_all() -> list[Manager]` · `libs/repositories/protocols.py:46`
 `get_by_contact_id(contact_id) -> list[ContactPhone]` · `libs/repositories/protocols.py:61`
 `get_by_id(contact_id) -> Contact` · `libs/repositories/protocols.py:54`
@@ -334,7 +334,7 @@
 
 ## refresh
 `refresh_ad_contact_on_conn(conn, contact_id, source, assigned_to) -> None` · `libs/ad_intake/protocols.py:41`
-`refresh_ad_contact_on_conn(conn, contact_id, source, assigned_to) -> None` · `libs/ad_intake/repo.py:166`
+`refresh_ad_contact_on_conn(conn, contact_id, source, assigned_to) -> None` · `libs/ad_intake/repo.py:169`
 
 ## register
 `register(scheduler, jobs) -> None` · `libs/scheduler/scheduler.py:45`
@@ -354,7 +354,7 @@
 
 ## replace
 `replace_primary_phone_on_conn(conn, contact_id, phone) -> None` · `libs/ad_intake/protocols.py:37`
-`replace_primary_phone_on_conn(conn, contact_id, phone) -> None` · `libs/ad_intake/repo.py:157`
+`replace_primary_phone_on_conn(conn, contact_id, phone) -> None` · `libs/ad_intake/repo.py:160`
 
 ## reply
 `reply_and_autodelete(message, text, delay) -> None` — Reply with `text`, then schedule deletion of BOTH the reply and the · `libs/telegram/autodelete.py:20`
@@ -414,7 +414,7 @@
 `set_msg_id(pid, msg_id) -> None` — Back-fill the posted proposal message id. · `libs/flows/observer_protocols.py:50`
 `set_pointer(telegram_id, session_id) -> None` · `libs/llm/engine/redis_session_store.py:93`
 `set_source_on_conn(conn, contact_id, source) -> None` · `libs/ad_intake/protocols.py:50`
-`set_source_on_conn(conn, contact_id, source) -> None` · `libs/ad_intake/repo.py:193`
+`set_source_on_conn(conn, contact_id, source) -> None` · `libs/ad_intake/repo.py:196`
 
 ## setup
 `setup_bot_info(bot, name, description_ru, description_uz, short_description_ru, short_description_uz) -> None` — Set bot name, descriptions per language at startup; remove command menu. · `libs/telegram/bot_info.py:10`

@@ -97,6 +97,51 @@ async def test_find_live_contact_by_phone_ignores_assigned_to_null(
     assert match.assigned_pseudonym is None
 
 
+async def test_find_live_contact_by_phone_matches_a_plus_prefixed_row(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    # Mouth 3 of the duplicate hole: the predicate was a single exact-string
+    # compare, so a row the FORM stored as «+998…» was invisible to intake,
+    # which passes digits. Both spellings are one number by digit key.
+    del cleanup_pg
+    await run_migrations(test_pool)
+    repo = AdIntakeRepository(test_pool)
+    cid = await test_pool.fetchval(
+        "INSERT INTO call_bot.contacts (name, status) VALUES ('P', 'new') RETURNING id"
+    )
+    await test_pool.execute(
+        "INSERT INTO call_bot.contact_phones (contact_id, phone, is_primary)"
+        " VALUES ($1, $2, true)",
+        cid,
+        "+998905556688",
+    )
+    async with test_pool.acquire() as conn:
+        match = await repo.find_live_contact_by_phone_on_conn(conn, "998905556688")
+    assert match is not None
+    assert match.contact_id == cid
+
+
+async def test_find_trashed_contact_by_phone_matches_a_plus_prefixed_row(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    del cleanup_pg
+    await run_migrations(test_pool)
+    repo = AdIntakeRepository(test_pool)
+    cid = await test_pool.fetchval(
+        "INSERT INTO call_bot.contacts (name, status) VALUES ('PT', 'new') RETURNING id"
+    )
+    await test_pool.execute(
+        "INSERT INTO call_bot.contact_phones (contact_id, phone, is_primary)"
+        " VALUES ($1, $2, true)",
+        cid,
+        "+998905556699",
+    )
+    await test_pool.execute("SELECT call_bot.move_to_trash($1, 'manual', NULL)", cid)
+    async with test_pool.acquire() as conn:
+        found = await repo.find_trashed_contact_by_phone_on_conn(conn, "998905556699")
+    assert found == cid
+
+
 async def test_pool_and_last_assigned(
     test_pool: asyncpg.Pool, cleanup_pg: None
 ) -> None:
