@@ -1012,3 +1012,20 @@ validation of what the eye claims to have read.
   with no recorded no-show reason = red; the line's own date string appearing
   inside its accordion = red.
 - **Application vehicle:** conveyor-2-fix-3 item (p) (owner 2026-07-30).
+
+## C36 — SCREEN B never names the previous manager (owner 2026-07-31)
+
+- **Surface:** potential-normalizer (producer), identity confrontation.
+- **Owner ruling (chat, 2026-07-31, while reviewing the screen-B example):**
+  «не надо писать какой менеджер работал» — the confrontation sentence must
+  NOT say which manager owned the matched card or since when. The rule text
+  `8-producer.md` §«Identity confrontation — screen B» currently instructs the
+  opposite («…and who worked with her before, when you truly know it») — that
+  clause is to be REMOVED at application time. The search result keeps
+  carrying `manager_name`/`owned_since` (other consumers may need them); the
+  brain simply never voices them on screen B.
+- **Judge grades (code-checkable):** a screen-B confrontation message
+  containing a manager pseudonym or an «owned since» month = red.
+- **Application vehicle:** Конвейер-5 polygon (or the next producer-brain
+  repair pass) — per the standing owner rule, brain edits are never applied
+  ad hoc.
