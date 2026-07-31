@@ -1,6 +1,6 @@
 """Drift-lock: webapp country lists must equal Python SUPPORTED_COUNTRIES.
 
-JS cannot import Python, so the 7-country set is duplicated in
+JS cannot import Python, so the 8-country set is duplicated in
 webapp/src/i18n.js (COUNTRY_CODES) and webapp/src/phone-validation.js
 (PHONE_LENGTHS). This test fails if either diverges from the single Python
 source, so the bot, server and form can never disagree on what is dialable.

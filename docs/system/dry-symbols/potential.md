@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: b26b7619f · symbols 948 · documented 253 · undocumented 695 -->
+<!-- generated: ea3bb43ee · symbols 948 · documented 253 · undocumented 695 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -1051,22 +1051,22 @@
 ## errors
 `ArchiveWriteError` — Failed to write contact_archived event + UPDATE contacts.status='archived' · `apps/potential/errors.py:65`
 `CallbackQueueWriteError` — Failed to write contact_returned_to_queue + UPDATE contacts (Phase 9). · `apps/potential/errors.py:57`
-`DifWriteError` — Failed to write a Track D event (dif_injected/flown + side effects). · `apps/potential/errors.py:90`
+`DifWriteError` — Failed to write a Track D event (dif_injected/flown + side effects). · `apps/potential/errors.py:91`
 `EventNotFoundError` — CandidateEvent not found by id — lookup during flow finalization (S4+). · `apps/potential/errors.py:29`
 `FinaleWriteError` — Failed to write contact_joined_program + UPDATE contacts (Phase 6). · `apps/potential/errors.py:61`
 `FinalizationError` — Base for finalization transactional errors (Phase S6). · `apps/potential/errors.py:53`
 `FinalizationRepeatError` — This terminal event already happened since the girl's LAST entry. · `apps/potential/errors.py:33`
 `PassportDobMissingError` — fix-4 §4.9: a passport read without a DOB is not saved — the send/ · `apps/potential/errors.py:43`
 `PotentialError` — Root for potential domain errors. · `apps/potential/errors.py:25`
-`ReassignTargetMissingError` — Transfer target manager row no longer exists — deleted (or its telegram_id · `apps/potential/errors.py:103`
-`ReassignWriteError` — Reassign transaction (UPDATE contacts + INSERT contact_reassigned) failed — · `apps/potential/errors.py:112`
+`ReassignTargetMissingError` — Transfer target manager row no longer exists — deleted (or its telegram_id · `apps/potential/errors.py:106`
+`ReassignWriteError` — Reassign transaction (UPDATE contacts + INSERT contact_reassigned) failed — · `apps/potential/errors.py:115`
 
 ## services
 `AdvisorCaseHistoryReader` — DOCTOR-scope history + the donor age-gate line, for the doctor brain. · `apps/potential/adapters/doctor_history.py:28`
 `AdvisorContextBuilder` · `apps/potential/services/advisor_context.py:501`
 `AnalysisService` · `apps/potential/services/analysis_service.py:53`
 `ArchiveService` — Atomic archive finalization for the `[🗑 В архив]` flow (Phase S6.8). · `apps/potential/services/archive_service.py:57`
-`CallbackAlreadyReturned` — Return-to-queue blocked by partial UNIQUE index — already returned. · `apps/potential/errors.py:94`
+`CallbackAlreadyReturned` — Return-to-queue refused — she already went back since her last entry. · `apps/potential/errors.py:95`
 `CandidateEventsRepository` · `apps/potential/repositories/candidate_events_repo.py:74`
 `ContactPotentialRepository` · `apps/potential/repositories/contact_potential_repo.py:14`
 `DifService` · `apps/potential/services/dif_service.py:23`

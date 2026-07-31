@@ -1,6 +1,6 @@
 # dry symbols — call_bot — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: b26b7619f · symbols 376 · documented 234 · undocumented 142 -->
+<!-- generated: ea3bb43ee · symbols 378 · documented 236 · undocumented 142 -->
 
 ## apply
 `apply_disposition(contact_id, disposition, telegram_id, unitalk_state, seconds_talk, cause) -> None` — Apply disposition: trash, pipeline-entry (atomic), or plain status. · `apps/call_bot/services/disposition_service.py:57`
@@ -95,7 +95,7 @@
 
 ## create
 `create_contact(body, user, contact_creator, session, call_state, main_msg, bot, settings) -> dict[str, int]` — Create a new contact assigned to the authenticated trainee. · `apps/call_bot/api/routes/webapp/contact.py:37`
-`create_contact(telegram_id, name, city, age, height, weight, children_count, cesarean_count, blood_type, phones) -> CreateOutcome` — Save the form: adopt the card that owns one of these numbers, or INSERT. · `apps/call_bot/services/manual_add_service.py:92`
+`create_contact(telegram_id, name, city, age, height, weight, children_count, cesarean_count, blood_type, phones) -> CreateOutcome` — Save the form: adopt the card that owns one of these numbers, or INSERT. · `apps/call_bot/services/manual_add_service.py:124`
 `create_contact(telegram_id, name, city, age, height, weight, children_count, cesarean_count, blood_type, phones) -> CreateOutcome` · `apps/call_bot/services/protocols.py:172`
 `create_contact_on_conn(conn, name, telegram_id, city, age, height, weight, children_count, cesarean_count, blood_type, has_uz_phone) -> int` — Create a manually-added candidate inside the caller's transaction. · `apps/call_bot/repositories/contact_repo.py:507`
 `create_contact_on_conn(conn, name, telegram_id, city, age, height, weight, children_count, cesarean_count, blood_type, has_uz_phone) -> int` · `apps/call_bot/repositories/protocols.py:244`
@@ -319,6 +319,7 @@
 `update_form(contact_id, telegram_id, name, city, age, height, weight, children_count, cesarean_count, blood_type, phones) -> None` · `apps/call_bot/services/protocols.py:151`
 
 ## other verbs
+`as_fields() -> dict[str, object]` — The column→value mapping the field updater writes. · `apps/call_bot/services/manual_add_service.py:69`
 `button_style(state) -> str` — Map ContactState to a Telegram button style (explicit precedence). · `apps/call_bot/features/trainee/call_state_view.py:70`
 `cleanup(telegram_id) -> list[int]` · `apps/call_bot/services/protocols.py:194`
 `confirm_question(disposition) -> str` — Bold «label»? — label re-uses the itog button text (one source). · `apps/call_bot/features/trainee/templates/disposition.py:81`
@@ -387,7 +388,7 @@
 `ContactPipelineMarker` — PipelineEntryService — stamp pipeline_added_at inside a transaction. · `apps/call_bot/repositories/protocols.py:292`
 `ContactState` — Complete call state for a single contact. · `apps/call_bot/models/call_state.py:8`
 `ContactTrash` — Frozen Pydantic model for a trashed contact record. · `apps/call_bot/models/contact_trash.py:10`
-`CreateOutcome` — What the save did — the endpoint returns the id, the service acts on the rest. · `apps/call_bot/services/manual_add_service.py:51`
+`CreateOutcome` — What the save did — the endpoint returns the id, the service acts on the rest. · `apps/call_bot/services/manual_add_service.py:83`
 `DispositionApplier` — Disposition handler — apply disposition after call result. · `apps/call_bot/services/protocols.py:80`
 `DispositionTemplates` — Texts for disposition buttons after call result. · `apps/call_bot/features/trainee/templates/disposition.py:9`
 `ErrorReportRequest` — POST /api/webapp/error request body. · `apps/call_bot/api/routes/webapp/schemas.py:143`
@@ -402,6 +403,7 @@
 `HistoryTemplates` — Fixed labels of the history block (LOCKED §13 — every one bilingual). · `apps/call_bot/features/trainee/templates/history.py:35`
 `LiveCardByDigits` — A live card found by a phone's digits, with what the screen must decide on. · `apps/call_bot/models/live_card.py:9`
 `LiveCardByDigitsReader` — The add screen — who, if anybody, already owns this number. · `apps/call_bot/repositories/protocols.py:99`
+`ManualAddForm` — The eight card fields the Mini App form submits, already normalized. · `apps/call_bot/services/manual_add_service.py:51`
 `ManualAddRefusalCode` — Why the save refused to adopt — one code, one bilingual webapp message. · `apps/call_bot/errors.py:36`
 `MergedPhones` — The final phone set of an adopted card, plus what it cost. · `apps/call_bot/services/adopt.py:23`
 `NormalizedPhones` — Result of normalize_phones: the corrected phone list + dialability flag. · `apps/call_bot/services/contact_form_service.py:60`
@@ -444,7 +446,7 @@
 `MainMessageService` · `apps/call_bot/services/main_message_service.py:66`
 `ManagerRepository` — asyncpg wrapper for call_bot.managers table. · `apps/call_bot/repositories/manager_repo.py:15`
 `ManualAddRefused` — The save re-evaluated the screen's branches and said no. · `apps/call_bot/errors.py:45`
-`ManualAddService` — «➕ Добавить анкету» — one transaction, adopt-or-insert. · `apps/call_bot/services/manual_add_service.py:60`
+`ManualAddService` — «➕ Добавить анкету» — one transaction, adopt-or-insert. · `apps/call_bot/services/manual_add_service.py:92`
 `PipelineEntryService` · `apps/call_bot/services/pipeline_entry.py:24`
 `RedisCallState` — Redis hash store for per-contact call state. · `apps/call_bot/repositories/redis_call_state.py:33`
 `RedisTraineeSession` — Redis hash store for trainee session data. · `apps/call_bot/repositories/redis_session.py:62`

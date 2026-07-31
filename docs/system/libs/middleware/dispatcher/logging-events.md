@@ -35,7 +35,7 @@ carries the full typed phone — PII is allowed in log FIELDS per `logging.md` �
 | Event | When | Key fields |
 |---|---|---|
 | `phone_rejected_invalid` | add-contact: typed number is unparseable | `telegram_id`, `entered` |
-| `phone_rejected_unsupported_country` | add-contact: valid number outside the 7 supported countries | `telegram_id`, `entered` |
+| `phone_rejected_unsupported_country` | add-contact: valid number outside the 8 supported countries | `telegram_id`, `entered` |
 | `phones_normalized` | form create/update: `normalize_phones` ran | `count`, `has_uz_phone`, `star_moved_to_uz` |
 
 ## Потенциальные list resilience (5-bugfixes Bug 4)

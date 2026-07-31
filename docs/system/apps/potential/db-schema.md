@@ -48,9 +48,14 @@ event_type IN (contact_archived, contact_joined_program,
 contact_not_joined_program)`.
 
 Partial UNIQUE indexes (one terminal event per contact — the dedup guard behind
-the "already archived/joined/returned" toasts): `idx_unique_contact_joined_program`,
+the "already archived/joined/returned" toasts) — DROPPED by `potential/006_drop_one_per_life_locks.sql`
+(owner 2026-07-30: a girl legitimately laps through the pipeline more than once). The
+names were `idx_unique_contact_joined_program`,
 `idx_unique_contact_archived`, `idx_unique_contact_not_joined_program`,
-`idx_unique_contact_returned_to_queue`, each `(contact_id) WHERE event_type = …`.
+`idx_unique_contact_returned_to_queue`, each `(contact_id) WHERE event_type = …`. Their
+job — refusing a stale-button double-tap — now lives in
+`apps/potential/services/finalization_guard.py::ensure_no_terminal_since_last_entry`, which
+refuses a terminal event that already happened since the girl's LAST `added_to_pipeline`.
 
 ## `call_bot.contacts_trash` (archive copy)
 

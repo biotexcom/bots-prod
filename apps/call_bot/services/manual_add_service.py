@@ -49,6 +49,38 @@ _PIPELINE_STATUSES = frozenset({"hot", "warm"})
 
 
 @dataclass(frozen=True, slots=True)
+class ManualAddForm:
+    """The eight card fields the Mini App form submits, already normalized.
+
+    A typed object rather than a loose dict: the insert arm passes each field
+    to a typed repository call, and an untyped mapping there costs a cast per
+    field and hides a rename.
+    """
+
+    name: str
+    city: str | None
+    age: int | None
+    height: int | None
+    weight: int | None
+    children_count: int | None
+    cesarean_count: int | None
+    blood_type: str | None
+
+    def as_fields(self) -> dict[str, object]:
+        """The column→value mapping the field updater writes."""
+        return {
+            "name": self.name,
+            "city": self.city,
+            "age": self.age,
+            "height": self.height,
+            "weight": self.weight,
+            "children_count": self.children_count,
+            "cesarean_count": self.cesarean_count,
+            "blood_type": self.blood_type,
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class CreateOutcome:
     """What the save did — the endpoint returns the id, the service acts on the rest."""
 
@@ -123,16 +155,16 @@ class ManualAddService:
                 digits=digits,
                 corrected=corrected,
                 entered_has_uz=entered_has_uz,
-                form={
-                    "name": name.title() if name else name,
-                    "city": city.value if city else None,
-                    "age": age,
-                    "height": height,
-                    "weight": weight,
-                    "children_count": children_count,
-                    "cesarean_count": cesarean_count,
-                    "blood_type": blood_type.value if blood_type else None,
-                },
+                form=ManualAddForm(
+                    name=name.title() if name else name,
+                    city=city.value if city else None,
+                    age=age,
+                    height=height,
+                    weight=weight,
+                    children_count=children_count,
+                    cesarean_count=cesarean_count,
+                    blood_type=blood_type.value if blood_type else None,
+                ),
             )
 
         await self._after_commit(telegram_id, outcome)
@@ -153,7 +185,7 @@ class ManualAddService:
         digits: list[str],
         corrected: list[PhoneUpdate],
         entered_has_uz: bool,
-        form: dict[str, object],
+        form: ManualAddForm,
     ) -> CreateOutcome:
         ids = {c.contact_id for c in cards}
         if len(ids) > 1:
@@ -186,7 +218,7 @@ class ManualAddService:
         digits: list[str],
         corrected: list[PhoneUpdate],
         has_uz_phone: bool,
-        form: dict[str, object],
+        form: ManualAddForm,
     ) -> CreateOutcome:
         """No live card owns these numbers — a NEW card, trashed twin or not."""
         trashed_id = await self._phones.find_trashed_by_digits_on_conn(conn, digits)
@@ -201,15 +233,15 @@ class ManualAddService:
             )
         contact_id = await self._contacts.create_contact_on_conn(
             conn,
-            name=str(form["name"]),
+            name=form.name,
             telegram_id=telegram_id,
-            city=form["city"],  # type: ignore[arg-type]
-            age=form["age"],  # type: ignore[arg-type]
-            height=form["height"],  # type: ignore[arg-type]
-            weight=form["weight"],  # type: ignore[arg-type]
-            children_count=form["children_count"],  # type: ignore[arg-type]
-            cesarean_count=form["cesarean_count"],  # type: ignore[arg-type]
-            blood_type=form["blood_type"],  # type: ignore[arg-type]
+            city=form.city,
+            age=form.age,
+            height=form.height,
+            weight=form.weight,
+            children_count=form.children_count,
+            cesarean_count=form.cesarean_count,
+            blood_type=form.blood_type,
             has_uz_phone=has_uz_phone,
         )
         await self._phones.replace_phones_on_conn(
@@ -231,7 +263,7 @@ class ManualAddService:
         card: LiveCardByDigits,
         telegram_id: int,
         corrected: list[PhoneUpdate],
-        form: dict[str, object],
+        form: ManualAddForm,
     ) -> CreateOutcome:
         """One live card owns a number — update it instead of making a twin."""
         adopter = self._contacts
@@ -260,7 +292,10 @@ class ManualAddService:
         await adopter.update_fields_on_conn(
             conn,
             card.contact_id,
-            {**merged_fields(form, existing), "has_uz_phone": merged.has_uz_phone},
+            {
+                **merged_fields(form.as_fields(), existing),
+                "has_uz_phone": merged.has_uz_phone,
+            },
         )
         await self._phones.replace_phones_on_conn(conn, card.contact_id, merged.rows)
 

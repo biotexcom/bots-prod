@@ -83,7 +83,7 @@ The real placeholders are the inline `t("необязательно","ixtiyoriy"
 
 - **Client no longer blocks a foreign primary.** `phone-edit.js` previously rejected a non-UZ primary in TWO places — `onDone` and `onMakePrimary` (both showed `PHONE_ERRORS.primary_must_be_uz`). Phase B removed BOTH; the `primary_must_be_uz` entry was deleted from `PHONE_ERRORS`. Only the per-country digit/length check remains client-side.
 - **Server fixes the star.** `PUT /api/webapp/form/{contact_id}` → `contact_form_service.update_form` → `normalize_phones(phones) -> (corrected_phones, has_uz_phone)`:
-  - 7-country whitelist via `parse_phone_for_form` → 422 `unsupported_country` / `invalid_phone`.
+  - 8-country whitelist via `parse_phone_for_form` → 422 `unsupported_country` / `invalid_phone`.
   - ⭐-on-Uzbek invariant: moves the star to the first Uzbek number when the current star is missing or foreign and any Uzbek number exists; respects a star already on an Uzbek number; leaves a foreign-only list untouched.
   - `has_uz_phone` persisted on the contact in the same update; drives the обзвон queue filter + the potential-card ⭐ gating.
 - Phone rules enforced client-side via `phone-manager.js`: max 5, first added auto-primary, `canDelete` false for primary/only. Server re-checks: `too_many_phones`, `exactly_one_primary`.
@@ -91,7 +91,7 @@ The real placeholders are the inline `t("необязательно","ixtiyoriy"
 
 ## Country picker (drill-down, depth 3)
 
-`form → phone → country` push navigation; options from `COUNTRY_CODES` (7 countries, RU/UZ names + dial + flag), circle SVG flag assets `assets/flags/{iso}.svg`. No native `<select>`. The 7-country list is duplicated in `COUNTRY_CODES` and `PHONE_LENGTHS`; drift-locked against Python `SUPPORTED_COUNTRIES` by `tests/libs/common/test_country_source_drift.py` (see `system/add-contact.md`).
+`form → phone → country` push navigation; options from `COUNTRY_CODES` (8 countries incl. 🇬🇪 GE, RU/UZ names + dial + flag), circle SVG flag assets `assets/flags/{iso}.svg`. No native `<select>`. The 8-country list is duplicated in `COUNTRY_CODES` and `PHONE_LENGTHS`; drift-locked against Python `SUPPORTED_COUNTRIES` by `tests/libs/core/test_country_source_drift.py` (see `system/add-contact.md`).
 
 ## Save flow (`mount-form.js`)
 

@@ -255,7 +255,7 @@ The Telegram / WhatsApp switch labels are the brand names themselves — identic
 
 | RU | UZ |
 |---|---|
-| `Не более 5 номеров` | `5 tadan ko'p bo'lmasin` |
+| `Не более 10 номеров` | `10 tadan ko'p bo'lmasin` |
 | `Нужен ровно один основной номер` | `Aniq bitta asosiy raqam kerak` |
 | `Неверный номер` | `Raqam noto'g'ri` |
 | `Этот код страны не поддерживается` | `Bu davlat kodi qo'llab-quvvatlanmaydi` |

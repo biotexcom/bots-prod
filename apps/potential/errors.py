@@ -79,8 +79,9 @@ class FinalePreconditionsNotMet(UserError):
     Raised by `FinaleService.mark_joined_program` when `compute_finale_preconditions`
     returns `met=False` (e.g. an analysis verdict flipped to `treatment_needed`
     after the trainee opened the sub-card, OR the contact already has a
-    finalization event in the log — caught via DB-level partial unique index
-    `idx_unique_contact_joined_program`).
+    finalization event since her LAST entry — caught by the domain guard
+    `ensure_no_terminal_since_last_entry`, which replaced the dropped partial
+    unique index `idx_unique_contact_joined_program`).
 
     Handler maps this to a bilingual toast via `popup_finale_already_done()` /
     `popup_finale_preconditions_not_met()` and re-renders the card.
@@ -92,10 +93,12 @@ class DifWriteError(FinalizationError):
 
 
 class CallbackAlreadyReturned(UserError):
-    """Return-to-queue blocked by partial UNIQUE index — already returned.
+    """Return-to-queue refused — she already went back since her last entry.
 
-    Raised by `ReturnToQueueService.return_to_queue` when
-    `idx_unique_contact_returned_to_queue` trips on a stale-keyboard double-tap.
+    Raised by `ReturnToQueueService.return_to_queue` when the domain guard
+    `ensure_no_terminal_since_last_entry` catches a stale-keyboard double-tap.
+    (It replaced `idx_unique_contact_returned_to_queue`, dropped by
+    `potential/006` — that index also refused a legitimate second lap.)
     Handler shows a bilingual "already returned" toast (no retry).
     """
 
