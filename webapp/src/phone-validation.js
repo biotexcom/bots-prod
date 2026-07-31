@@ -9,6 +9,7 @@ export const PHONE_LENGTHS = /** @type {Record<string, number>} */ ({
   RU: 10,
   TR: 10,
   KG: 9,
+  GE: 9,
 });
 
 /**

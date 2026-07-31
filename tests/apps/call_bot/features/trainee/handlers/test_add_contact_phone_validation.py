@@ -6,7 +6,7 @@ import pytest
 
 from apps.call_bot.features.trainee.handlers.add_contact import classify_phone
 from libs.core.i18n import _lang_var
-from libs.core.phone import ParsedPhone, PhoneFormError
+from libs.core.phone import SUPPORTED_COUNTRY_FLAGS, ParsedPhone, PhoneFormError
 
 
 def test_accepts_uz_without_plus() -> None:
@@ -27,6 +27,13 @@ def test_accepts_supported_foreign() -> None:
     assert parsed.iso == "RU"
 
 
+def test_accepts_georgian() -> None:
+    parsed = classify_phone("+995 571 07 85 22")
+    assert isinstance(parsed, ParsedPhone)
+    assert parsed.iso == "GE"
+    assert parsed.national == "571078522"
+
+
 def test_invalid_number() -> None:
     assert classify_phone("garbage") is PhoneFormError.INVALID
 
@@ -43,6 +50,8 @@ def test_reject_messages_bilingual(lang: str) -> None:
     try:
         assert BatchListTemplates.phone_invalid()
         msg = BatchListTemplates.phone_unsupported_country()
-        assert "🇺🇿" in msg and "🇰🇬" in msg
+        assert "🇺🇿" in msg and "🇰🇬" in msg and "🇬🇪" in msg
+        assert SUPPORTED_COUNTRY_FLAGS in msg
+        assert len(SUPPORTED_COUNTRY_FLAGS.split()) == 8
     finally:
         _lang_var.reset(token)

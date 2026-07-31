@@ -36,6 +36,10 @@ describe("formatPhone", () => {
     assert.equal(formatPhone("+380939876543", "UA"), "+380 93 987-65-43");
   });
 
+  it("formats GE number", () => {
+    assert.equal(formatPhone("+995571078522", "GE"), "+995 571 078-522");
+  });
+
   it("formats KG number", () => {
     assert.equal(formatPhone("+996700123456", "KG"), "+996 700 123-456");
   });
@@ -139,6 +143,11 @@ describe("applyPhoneMask", () => {
     assert.equal(applyPhoneMask("69123", "MD"), "69 123");
   });
 
+  // GE: [3, 3, 3] → "571 078-522"
+  it("applies GE mask", () => {
+    assert.equal(applyPhoneMask("571078522", "GE"), "571 078-522");
+  });
+
   // KG: [3, 3, 3] → "700 123-456"
   it("formats full KG number", () => {
     assert.equal(applyPhoneMask("700123456", "KG"), "700 123-456");
@@ -207,6 +216,11 @@ describe("getPhonePlaceholder", () => {
   // TR: [3, 3, 2, 2]
   it("returns TR placeholder", () => {
     assert.equal(getPhonePlaceholder("TR"), "XXX XXX-XX-XX");
+  });
+
+  // GE: [3, 3, 3]
+  it("returns GE placeholder", () => {
+    assert.equal(getPhonePlaceholder("GE"), "XXX XXX-XXX");
   });
 
   // KG: [3, 3, 3]

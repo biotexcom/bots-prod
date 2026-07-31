@@ -10,11 +10,11 @@ import phonenumbers
 from phonenumbers import NumberParseException
 
 SUPPORTED_COUNTRIES: frozenset[str] = frozenset(
-    {"UZ", "KZ", "UA", "MD", "RU", "TR", "KG"},
+    {"UZ", "KZ", "UA", "MD", "RU", "TR", "KG", "GE"},
 )
 # Language-neutral flag run reused verbatim in the bot's unsupported-country
 # message and the manager spec. Order matches webapp COUNTRY_CODES.
-SUPPORTED_COUNTRY_FLAGS = "🇺🇿 🇰🇿 🇺🇦 🇲🇩 🇷🇺 🇹🇷 🇰🇬"
+SUPPORTED_COUNTRY_FLAGS = "🇺🇿 🇰🇿 🇺🇦 🇲🇩 🇷🇺 🇹🇷 🇰🇬 🇬🇪"
 
 
 class PhoneFormError(Enum):
@@ -26,7 +26,7 @@ class PhoneFormError(Enum):
 
 @dataclass(frozen=True, slots=True)
 class ParsedPhone:
-    """A valid number in one of the 7 supported countries, split for the form."""
+    """A valid number in one of the 8 supported countries, split for the form."""
 
     iso: str  # ISO-3166 alpha-2, one of SUPPORTED_COUNTRIES
     national: str  # local digits without the country code (form's digits field)
@@ -91,7 +91,7 @@ def parse_phone_for_form(raw: str) -> ParsedPhone | PhoneFormError:
     as UZ FIRST, because the обзвон flow is Uzbekistan-centric and prepending
     ``+`` would otherwise make ``+90…`` (Turkey) hijack a 9-digit local number.
     Returns ``ParsedPhone`` for a supported country, ``UNSUPPORTED_COUNTRY`` for
-    a valid number outside the 7, ``INVALID`` for anything unparseable. Pure —
+    a valid number outside the 8, ``INVALID`` for anything unparseable. Pure —
     no templates; the caller maps the error to its own bilingual surface.
     """
     uz = parse_uz_phone(raw)

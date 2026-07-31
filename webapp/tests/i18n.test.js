@@ -3,7 +3,16 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { BLOOD_TYPES, CITIES_RU, CITIES_UZ, ERRORS, LABELS, TEXTS, t } from "../src/i18n.js";
+import {
+  BLOOD_TYPES,
+  CITIES_RU,
+  CITIES_UZ,
+  COUNTRY_CODES,
+  ERRORS,
+  LABELS,
+  TEXTS,
+  t,
+} from "../src/i18n.js";
 
 describe("i18n", () => {
   it("t() returns ru by default", () => {
@@ -38,6 +47,14 @@ describe("i18n", () => {
 
   it("BLOOD_TYPES has 9 entries", () => {
     assert.equal(BLOOD_TYPES.length, 9);
+  });
+
+  it("COUNTRY_CODES has a bilingual GE row dialing +995", () => {
+    const ge = COUNTRY_CODES.find((c) => c.code === "GE");
+    assert.ok(ge, "missing COUNTRY_CODES row for GE");
+    assert.equal(ge.dial, "+995");
+    assert.ok(ge.name.ru.length > 0, "missing ru name for GE");
+    assert.ok(ge.name.uz.length > 0, "missing uz name for GE");
   });
 
   it("ERRORS has bilingual messages for all validation rules", () => {

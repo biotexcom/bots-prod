@@ -125,8 +125,23 @@ def test_parse_phone_for_form_supported(
     assert result == ParsedPhone(iso=iso, national=national, e164=e164)
 
 
+def test_georgian_mobile_is_supported() -> None:
+    result = parse_phone_for_form("+995 571 07 85 22")
+    assert isinstance(result, ParsedPhone)
+    assert result.iso == "GE"
+    assert result.national == "571078522"
+    assert result.e164 == "+995571078522"
+
+
+def test_georgian_landline_is_supported() -> None:
+    result = parse_phone_for_form("+995 322 12 34 56")
+    assert isinstance(result, ParsedPhone)
+    assert result.iso == "GE"
+    assert result.national == "322123456"
+
+
 def test_parse_phone_for_form_unsupported_country() -> None:
-    # +49 = Germany, a valid number but not one of the 7.
+    # +49 = Germany, a valid number but not one of the 8.
     assert parse_phone_for_form("+4915123456789") is PhoneFormError.UNSUPPORTED_COUNTRY
 
 
@@ -141,8 +156,11 @@ def test_has_uz_number() -> None:
     assert has_uz_number([]) is False
 
 
-def test_supported_countries_is_the_seven() -> None:
-    assert frozenset({"UZ", "KZ", "UA", "MD", "RU", "TR", "KG"}) == SUPPORTED_COUNTRIES
+def test_supported_countries_is_the_eight() -> None:
+    assert (
+        frozenset({"UZ", "KZ", "UA", "MD", "RU", "TR", "KG", "GE"})
+        == SUPPORTED_COUNTRIES
+    )
 
 
 @given(st.text(alphabet="+0123456789 -()", max_size=25))

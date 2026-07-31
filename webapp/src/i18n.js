@@ -131,6 +131,7 @@ export const COUNTRY_CODES = [
   { code: "RU", dial: "+7", flag: "🇷🇺", name: { ru: "Россия", uz: "Rossiya" } },
   { code: "TR", dial: "+90", flag: "🇹🇷", name: { ru: "Турция", uz: "Turkiya" } },
   { code: "KG", dial: "+996", flag: "🇰🇬", name: { ru: "Кыргызстан", uz: "Qirg'iziston" } },
+  { code: "GE", dial: "+995", flag: "🇬🇪", name: { ru: "Грузия", uz: "Gruziya" } },
 ];
 
 /** Screen-level texts (W3). */

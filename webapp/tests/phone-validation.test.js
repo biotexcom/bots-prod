@@ -38,8 +38,13 @@ describe("validatePhoneNumber", () => {
     assert.equal(validatePhoneNumber("12345", "XX"), null);
   });
 
-  it("PHONE_LENGTHS has all 7 countries", () => {
-    const codes = ["UZ", "KZ", "UA", "MD", "RU", "TR", "KG"];
+  it("validates GE 9 digits", () => {
+    assert.equal(validatePhoneNumber("571078522", "GE"), null);
+    assert.equal(validatePhoneNumber("57107852", "GE"), "phone_wrong_length");
+  });
+
+  it("PHONE_LENGTHS has all 8 countries", () => {
+    const codes = ["UZ", "KZ", "UA", "MD", "RU", "TR", "KG", "GE"];
     for (const code of codes) {
       assert.ok(PHONE_LENGTHS[code], `Missing PHONE_LENGTHS for ${code}`);
     }
