@@ -8,7 +8,7 @@ the Clarify log C-1…C-11 closes every ambiguity the design left).
 ## Checklist
 - [x] Design · commit `62e56f66c`
 - [x] Plan · commit `7c35711be`
-- [x] Execute · commits `6a79ff2c5` … `bd7dad18f` (23 on `master`, one per task + 2 plan amendments + the self-audit + this ledger)
+- [x] Execute · commits `6a79ff2c5` … `20d2304ea` (26 on `master`: one per task + 2 plan amendments + the self-audit + the ledger + two owner-driven follow-ups)
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -682,11 +682,22 @@ plan tasks **T1–T20** are shipped and committed on `master`.
   boots the aiogram dispatcher, not the FastAPI app, so the endpoint's own mapping (200 shape, the
   four 409 codes, the error-topic log) is covered by `tests/apps/call_bot/api/webapp/test_contact.py`
   instead. A true HTTP-level E2E would need a TestClient wired to the same container — not built.
-- **selfheal journal: 0 observations journaled this session.** The breaker is `doors=closed`, so
-  the estate findings are recorded HERE and reported to the owner in chat instead: the missing
-  biome, the `node --test` directory form, the `/prove-pure-move` untracked-file over-report, and
-  the two carried-over gaps (the `call_bot` logging-events registry, the `process.md` deploy clause
-  vs this phase's port protocol).
+- **selfheal journal: 4 observations journaled** (the breaker `doors=closed` stops REPAIRS, not
+  journaling — the Saturday run is exactly where these belong, and the owner ruled so in chat):
+  **232** `docs-english-only-unguarded` (open) — Russian prose in `docs/system`: the owner caught
+  it, the call project was cleaned in `20d2304ea`, the remaining ~384 lines outside visa plus
+  visa's own 1634 go to Saturday. Filed with BOTH halves: add the missing guard (the dry skill
+  has one and stayed clean; `docs/system` has none and drifted) and clean the files.
+  **233** `skill-cites-missing-binary` (open) — `/webapp-lint` calls a biome that does not exist
+  on this box, so the JS half of this phase shipped unlinted and nothing noticed.
+  **234** `skill-cites-broken-command` (open) — `/webapp-test` documents `node --test webapp/tests/`,
+  which fails here under node 22; a session trusting it reads a red JS suite that is not red.
+  **235** `prove-pure-move-gitignore-blindspot` (proposal) — a RECURRENCE of the already-open
+  repair 134, this time in the default `py` mode, with the one-line cure (use `git ls-files`).
+  Still NOT journaled, deliberately: the missing `docs/call_bot/logging-events.md` (already covered
+  by open repair **5**) and the `process.md` deploy clause vs this phase's port protocol (the
+  protocol is owner-authorised for this phase; amending the rule is out of scope by the hand-off's
+  own OUT-of-scope list).
 
 ## Self-review (mandatory)
 Execute session (2026-07-31):
@@ -704,6 +715,13 @@ Execute session (2026-07-31):
   — passing the whole `CreateOutcome`-shaped context object instead of six keyword arguments per
   private call — was left alone because the arg cap is already satisfied and the change would have
   been refactor-for-taste at the end of a long phase.
+- **What the owner caught that I did not (2026-07-31, after the phase was «done»):** two things.
+  (a) The phone-cap change had a SIXTH site nobody enumerated — `edit-phones.js` hardcoded
+  «N из 5» in the counter under the phone list, which is the ONLY place a manager actually reads
+  the limit. Fixed in `3271eb4fa` with a drift-lock test. The lesson is sharper than «grep harder»:
+  I enumerated the sites that ENFORCE the cap and missed the one that merely DISPLAYS it.
+  (b) Russian prose had leaked into the system specs against STRICT ENGLISH. Fixed for the whole
+  call project in `20d2304ea`; the rest is repair 232.
 - **Where time leaked:** the biggest single leak was fixing tests I had broken structurally
   (the `ContactFormService` split touched 18 tests, the `_return_and_render` signature 6 more).
   Both were foreseeable from the plan text; doing the CALLER sweep before the edit — instead of
