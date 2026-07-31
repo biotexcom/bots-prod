@@ -59,4 +59,6 @@ class TestContactProtocols:
     def test_contact_in_program_writer_is_runtime_checkable(self) -> None:
         mock = AsyncMock()
         mock.mark_in_program_on_conn = AsyncMock()
+        # The row lock the finalization guard needs is part of the contract.
+        mock.lock_contact_on_conn = AsyncMock()
         assert isinstance(mock, ContactInProgramWriter)

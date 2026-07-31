@@ -65,6 +65,14 @@ class ContactPhoneReader(Protocol):
 class ContactInProgramWriter(Protocol):
     """FinaleService — atomic event + status='in_program' write."""
 
+    async def lock_contact_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        contact_id: int,
+    ) -> None:
+        """Row-lock the contact so the dedup guard's check-then-write is atomic."""
+        ...
+
     async def mark_in_program_on_conn(
         self,
         conn: asyncpg.Connection,

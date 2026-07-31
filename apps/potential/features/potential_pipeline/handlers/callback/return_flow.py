@@ -25,11 +25,9 @@ import html as _html
 from enum import StrEnum
 from typing import Any, Literal
 
-import asyncpg
 import structlog
 from aiogram import Bot, F, Router, flags
 from aiogram.exceptions import (
-    TelegramAPIError,
     TelegramBadRequest,
     TelegramNotFound,
 )
@@ -46,28 +44,21 @@ from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 from redis.asyncio import Redis
-from redis.exceptions import RedisError
 
 from apps.call_bot.services.main_message_service import MainMessageService
 from apps.potential.errors import CallbackAlreadyReturned, CallbackQueueWriteError
 from apps.potential.features.potential_pipeline.handlers.navigate_to_list import (
-    fetch_list_preserving_ui,
+    FinalizedNav,
+    navigate_to_list_after_commit,
 )
 from apps.potential.features.potential_pipeline.render.flow_screen import (
     build_flow_screen_text,
-)
-from apps.potential.features.potential_pipeline.render.list_view import (
-    build_list_keyboard,
-    build_list_text,
 )
 from apps.potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
 )
 from apps.potential.features.potential_pipeline.render.neg_event_line import (
     render_neg_event_line,
-)
-from apps.potential.features.potential_pipeline.render.repost import (
-    repost_list_fresh,
 )
 from apps.potential.features.potential_pipeline.templates.action_prompts import (
     ActionPrompts,
@@ -105,7 +96,6 @@ from libs.flows.text_input_llm import (
     TextInputLLMConfig,
     create_text_input_llm_router,
 )
-from libs.repositories.batch_cleanup import remove_contact_from_all_batches
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 from libs.templates.flows import FlowPrompts, static_prompt
@@ -844,45 +834,22 @@ async def _return_and_render(  # noqa: PLR0913
     await cb.answer(MainCardTemplates.popup_returned_to_queue(), show_alert=False)
     callback_answer.disable()
 
-    # The DB write is COMMITTED. Everything below is screen work, so a failure
-    # here must page the error topic instead of dying quietly — otherwise the
-    # manager keeps seeing a ghost card until he re-opens the list (§18).
-    try:
-        if delete_ids:
-            with contextlib.suppress(*_TG_ERRORS):
-                await bot.delete_messages(telegram_id, delete_ids)
-
-        await remove_contact_from_all_batches(redis, contact_id)
-
-        ui = await session.get_ui_state(telegram_id)
-        page_data = await fetch_list_preserving_ui(
-            session, list_fetcher, telegram_id, ui
-        )
-        # Bug #1: re-post the list fresh at the bottom so it never sinks under a
-        # leftover blanked CLI draft; this drops the old card message and posts
-        # the list anew.
-        await repost_list_fresh(
-            bot,
-            session,
-            telegram_id=telegram_id,
-            old_msg_id=entry_msg_id,
-            clutter_msg_ids=[],
-            text=build_list_text(page_data),
-            kb=build_list_keyboard(page_data),
-        )
-        await main_msg.set_anchor_block(telegram_id, blocked_tabs=frozenset())
-    except (TelegramAPIError, RedisError, asyncpg.PostgresError):
-        # Transient/infra only — a bug must still propagate.
-        logger.exception(
-            "return_post_commit_failed",
+    # The DB write is COMMITTED. The shared tail (LOCKED §16 — identical to the
+    # archive flow) pages the error topic on failure instead of dying quietly.
+    await navigate_to_list_after_commit(
+        bot,
+        session,
+        list_fetcher,
+        main_msg,
+        nav=FinalizedNav(
             telegram_id=telegram_id,
             contact_id=contact_id,
-        )
-        return
-    logger.info(
-        "callback_return_navigated_to_list",
-        telegram_id=telegram_id,
-        contact_id=contact_id,
+            entry_msg_id=entry_msg_id,
+            delete_ids=delete_ids,
+        ),
+        failed_event="return_post_commit_failed",
+        done_event="callback_return_navigated_to_list",
+        batch_redis=redis,
     )
 
 

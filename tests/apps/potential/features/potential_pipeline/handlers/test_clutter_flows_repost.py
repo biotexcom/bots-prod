@@ -55,6 +55,8 @@ def test_clutter_flow_reposts_card(rel: str) -> None:
 @pytest.mark.parametrize("rel", _LIST_TERMINAL_FLOWS)
 def test_list_terminal_flow_reposts_list(rel: str) -> None:
     src = (_BASE / rel).read_text(encoding="utf-8")
-    assert "repost_list_fresh" in src, (
+    # Either the direct call or the shared post-commit tail, whose body is the
+    # same repost (navigate_to_list.py::navigate_to_list_after_commit).
+    assert "repost_list_fresh" in src or "navigate_to_list_after_commit" in src, (
         f"{rel} ends on the list — it must re-post the list fresh (Bug #1)"
     )

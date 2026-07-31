@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 2173c1085 · symbols 699 · documented 421 · undocumented 278 -->
+<!-- generated: 9f5fe36db · symbols 700 · documented 422 · undocumented 278 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -8,7 +8,7 @@
 
 ## add
 `add_sheet(spec) -> None` · `libs/reporting/workbook.py:114`
-`add_to_pipeline_on_conn(conn, contact_id, disposition, created_by) -> int` · `libs/repositories/protocols.py:125`
+`add_to_pipeline_on_conn(conn, contact_id, disposition, created_by) -> int` · `libs/repositories/protocols.py:133`
 
 ## amend
 `amend_last(kind, extra) -> None` — Merge `extra` into the last turn of `kind` (O1 `shown`); warn if none. · `libs/llm/capture/recorder.py:97`
@@ -236,7 +236,7 @@
 ## is
 `is_ad_source(source) -> bool` — True when ``source`` is one of the curated ad origins. · `libs/core/ad_sources.py:17`
 `is_direct_address(msg) -> bool` — A reply to the BOT or the bot's @username / name token in the text. · `libs/telegram/direct_address.py:13`
-`is_obzvon_locked(telegram_id) -> bool` · `libs/repositories/protocols.py:144`
+`is_obzvon_locked(telegram_id) -> bool` · `libs/repositories/protocols.py:152`
 `is_pdf(mime) -> bool` — Whether this mime is a PDF — the one place the string is spelled. · `libs/files/pdf_preview.py:66`
 `is_thread_gone(exc) -> bool` — Shared thread-gone matcher — TopicService internals + the lab deliver · `libs/topics/topic_service.py:142`
 
@@ -256,12 +256,13 @@
 ## lock
 `lock_ad_assignment_on_conn(conn) -> None` · `libs/ad_intake/protocols.py:56`
 `lock_ad_assignment_on_conn(conn) -> None` — Serialize the count→assign critical section across concurrent submits. · `libs/ad_intake/repo.py:34`
-`lock_contact_on_conn(conn, contact_id) -> None` — Row-lock the contact so check-then-write cannot be interleaved. · `libs/repositories/protocols.py:99`
+`lock_contact_on_conn(conn, contact_id) -> None` — Row-lock the contact so the dedup guard's check-then-write is atomic. · `libs/repositories/protocols.py:68`
+`lock_contact_on_conn(conn, contact_id) -> None` — Row-lock the contact so check-then-write cannot be interleaved. · `libs/repositories/protocols.py:107`
 `lock_phone_digits(conn, digits) -> None` — Take `pg_advisory_xact_lock(NS, hashtext(d))` for each digit key, sorted. · `libs/repositories/phone_guard.py:27`
 
 ## mark
-`mark_archived_on_conn(conn, contact_id) -> None` · `libs/repositories/protocols.py:79`
-`mark_in_program_on_conn(conn, contact_id) -> None` · `libs/repositories/protocols.py:68`
+`mark_archived_on_conn(conn, contact_id) -> None` · `libs/repositories/protocols.py:87`
+`mark_in_program_on_conn(conn, contact_id) -> None` · `libs/repositories/protocols.py:76`
 `mark_superseded(old_id, new_id) -> None` — A newer raise of the same (topic, kind) replaces the pending one. · `libs/flows/observer_proposals.py:428`
 `mark_superseded(old_id, new_id) -> None` — A newer raise of the same topic+kind supersedes the pending one. · `libs/flows/observer_protocols.py:53`
 
@@ -539,7 +540,7 @@
 `llm_processing_toast() -> str` · `libs/templates/flows.py:76`
 `log_claude_error(classified, event, fields) -> None` — ONE choke point for Claude-error logging (design §2.5): always · `libs/templates/claude_banners.py:49`
 `md_to_telegram_html(text, quote) -> str` — Escape `text`, then convert the **bold** / *italic* / `code` subset, · `libs/telegram/markdown_html.py:57`
-`move_to_trash_on_conn(conn, contact_id, reason, by) -> None` · `libs/repositories/protocols.py:85`
+`move_to_trash_on_conn(conn, contact_id, reason, by) -> None` · `libs/repositories/protocols.py:93`
 `mrz_candidate_line(fields) -> str | None` — The RAW MRZ data line a read produced, whatever length it came out at. · `libs/core/passport_dates.py:81`
 `normalize_phone(raw) -> str` — Strip spaces, dashes and the leading ``+`` → digit-only storage/lookup form. · `libs/core/phone.py:42`
 `outdated_toast() -> str` — Any press on a SUPERSEDED message (f8a §4.4) — owner's exact wording · `libs/templates/observer.py:23`
@@ -559,11 +560,11 @@
 `qa_unavailable_popup() -> str` · `libs/templates/main_keyboard.py:107`
 `queue_key_for(key) -> str` — The Redis LIST key holding a topic's buffered lines. Paired with · `libs/flows/topic_turns.py:182`
 `rebuild_from_files(group_id, thread_id, files) -> None` — Re-post each file by `file_id`. A stale id → a · `libs/topics/topic_service.py:264`
-`recompute(telegram_id) -> bool` · `libs/repositories/protocols.py:146`
-`remove_contact_from_all_batches(redis, contact_id) -> int` — Strip `contact_id` from every trainee's persisted batch. · `libs/repositories/batch_cleanup.py:42`
+`recompute(telegram_id) -> bool` · `libs/repositories/protocols.py:154`
+`remove_contact_from_all_batches(redis, contact_id) -> int` — Strip `contact_id` from every trainee's persisted batch. · `libs/repositories/batch_cleanup.py:43`
 `report_window(kind) -> tuple[date, date]` — Inclusive (start, end) for a fixed window, in Tashkent business time. · `libs/reporting/report_window.py:30`
 `restore_pending_confirm_keyboards(proposals, sender, chat_id, thread_id, log_extra) -> int` — F2-53 §4 second half: the re-judged turn changed nothing (SILENT / a · `libs/flows/group_confirm.py:298`
-`return_to_queue_fields_on_conn(conn, contact_id, status, available_from) -> None` · `libs/repositories/protocols.py:105`
+`return_to_queue_fields_on_conn(conn, contact_id, status, available_from) -> None` · `libs/repositories/protocols.py:113`
 `reupload_once(limit) -> int` · `libs/files/reconcile.py:70`
 `route_vision_read(mime, category, surface) -> VisionRoute` · `libs/vision/route.py:76`
 `scan_pending() -> list[TopicKey]` — Every topic key with a non-empty queue (startup recovery). · `libs/flows/topic_turns.py:246`
@@ -615,12 +616,12 @@
 `ClaudePool` — A named concurrency pool. `name` is a log field + DI key discriminator; · `libs/llm/engine/claude_pool.py:22`
 `CollapsePolicy` — The two project-owned seams (design §4.1 seam 5): how the fresh anchor · `libs/flows/dialog_collapse.py:25`
 `Contact` · `libs/models/contact.py:10`
-`ContactArchiveWriter` — ArchiveService — atomic event + status='archived' + move-to-trash write. · `libs/repositories/protocols.py:75`
+`ContactArchiveWriter` — ArchiveService — atomic event + status='archived' + move-to-trash write. · `libs/repositories/protocols.py:83`
 `ContactByIdReader` — Dialog getters — fetch single contact by ID. · `libs/repositories/protocols.py:50`
 `ContactInProgramWriter` — FinaleService — atomic event + status='in_program' write. · `libs/repositories/protocols.py:64`
 `ContactPhone` · `libs/models/contact_phone.py:11`
 `ContactPhoneReader` — Webapp form — read phones for a contact. · `libs/repositories/protocols.py:57`
-`ContactReturnToQueueWriter` — ReturnToQueueService — reset contact ownership for callback flow. · `libs/repositories/protocols.py:95`
+`ContactReturnToQueueWriter` — ReturnToQueueService — reset contact ownership for callback flow. · `libs/repositories/protocols.py:103`
 `ContactStatus` — Contact distribution status. · `libs/models/enums.py:128`
 `ContentFilterTemplates` — Texts for `libs/middleware/dialog/content_filter.py::ContentFilterMiddleware`. · `libs/templates/content_filter.py:8`
 `ContentRule` — Rule for an FSM state. `allowed` is checked against `event.content_type`. · `libs/middleware/dialog/content_filter.py:24`
@@ -669,14 +670,14 @@
 `ObserverProposalKind` — What the observer proposed — the fate table's analytics key. · `libs/flows/observer_proposals.py:49`
 `ObserverSeam` — The GROUP-observer bundle (f8b design §4.7): the engine consumes · `libs/flows/brain_dialog.py:131`
 `ObserverTemplates` — Observer proposal display strings (RU/UZ pairs). · `libs/templates/observer.py:11`
-`ObzvonGateReader` — Obzvon discipline gate — implemented in potential/, consumed by call_bot. · `libs/repositories/protocols.py:135`
+`ObzvonGateReader` — Obzvon discipline gate — implemented in potential/, consumed by call_bot. · `libs/repositories/protocols.py:143`
 `OverdueTopic` · `libs/topics/topic_service.py:125`
 `OverdueTopicSource` — The DB-fallback sweep source (design §3.4). LAB1 supplies the asyncpg · `libs/topics/topic_service.py:134`
 `ParsedPhone` — A valid number in one of the 8 supported countries, split for the form. · `libs/core/phone.py:27`
 `ParsedReply` — The turn's whole-line markers, parsed BEFORE any display concern. · `libs/flows/brain_markers.py:137`
 `PassportDateChecks` · `libs/core/passport_dates.py:47`
 `PendingGlanceFile` — One glance-forked file waiting on the topic FSM (f8c row 27) — the 4-key · `libs/flows/observer_proposals.py:98`
-`PipelineEntryWriter` — call_bot pipeline entry — write the potential-domain · `libs/repositories/protocols.py:115`
+`PipelineEntryWriter` — call_bot pipeline entry — write the potential-domain · `libs/repositories/protocols.py:123`
 `PipelineTrashReason` — Why Потенциальные moved a girl to trash. · `libs/models/trash_reasons.py:20`
 `PreconfirmConfig` · `libs/flows/preconfirm.py:84`
 `PressClass` — A relay's press class (f8a §4.1): a plain Q&A the AUTHOR confirms travels · `libs/flows/observer_proposals.py:81`

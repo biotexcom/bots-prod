@@ -60,9 +60,10 @@ def _phone_sets(draw: st.DrawFn) -> tuple[list[ContactPhone], list[PhoneUpdate]]
         st.lists(pool, min_size=0, max_size=CAP, unique=True),
     )
     entered_digits = draw(st.lists(pool, min_size=1, max_size=CAP, unique=True))
+    has_existing_star = bool(existing_digits) and draw(_spelled)
     existing_star = (
         draw(st.integers(min_value=0, max_value=len(existing_digits) - 1))
-        if existing_digits and draw(st.booleans())
+        if has_existing_star
         else None
     )
     entered_star = draw(st.integers(min_value=0, max_value=len(entered_digits) - 1))
@@ -117,11 +118,13 @@ def test_the_star_ladder_is_the_documented_order(
     star = kept_keys[next(i for i, r in enumerate(merged.rows) if r["is_primary"])]
 
     marked = next(normalize_phone(p.phone) for p in entered if p.is_primary)
-    former = next(
-        (normalize_phone(p.phone) for p in existing if p.is_primary), None
-    )
+    former = next((normalize_phone(p.phone) for p in existing if p.is_primary), None)
     first_uz = next(
-        (k for k, r in zip(kept_keys, merged.rows) if parse_uz_phone(r["phone"])),
+        (
+            k
+            for k, r in zip(kept_keys, merged.rows, strict=True)
+            if parse_uz_phone(r["phone"])
+        ),
         None,
     )
     if marked in kept_keys:

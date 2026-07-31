@@ -137,7 +137,11 @@ class FinaleService:
         # suppress rollback. Catch at the outer boundary only.
         try:
             async with self._pool.acquire() as conn, conn.transaction():
-                # The domain replacement for the dropped unique index.
+                # The domain replacement for the dropped unique index. The row
+                # lock BEFORE the events read closes the check-then-act window
+                # (design G4) — mark_in_program_on_conn is a blind UPDATE, so
+                # unlike archive nothing downstream would fail the loser.
+                await self._contacts.lock_contact_on_conn(conn, contact_id)
                 ensure_no_terminal_since_last_entry(
                     await self._events.get_for_contact_on_conn(conn, contact_id),
                     event_type=EventType.CONTACT_JOINED_PROGRAM,

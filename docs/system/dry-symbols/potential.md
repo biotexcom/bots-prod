@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 2173c1085 · symbols 950 · documented 255 · undocumented 695 -->
+<!-- generated: 9f5fe36db · symbols 951 · documented 256 · undocumented 695 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -901,9 +901,9 @@
 `AnalysesMenuAction` — S32: submenu 🧪🥼🤒 — 4 independent stage buttons + back. · `apps/potential/features/potential_pipeline/callbacks.py:340`
 `AnalysesState` · `apps/potential/models/analyses_state.py:32`
 `AnalysisVerdictRecorder` — Three verdict methods on one Protocol -- trainee's verdict screen has · `apps/potential/services/protocols.py:185`
-`ArchiveConfirmAction` · `apps/potential/features/potential_pipeline/handlers/archive/archive_flow.py:146`
+`ArchiveConfirmAction` · `apps/potential/features/potential_pipeline/handlers/archive/archive_flow.py:137`
 `ArchiveFlowTemplates` — All trainee-facing texts for the [🗑 В архив] flow. · `apps/potential/features/potential_pipeline/templates/archive_flow.py:20`
-`ArchiveReason` · `apps/potential/features/potential_pipeline/handlers/archive/archive_flow.py:133`
+`ArchiveReason` · `apps/potential/features/potential_pipeline/handlers/archive/archive_flow.py:124`
 `CalendarHandoff` — Where stage 1 stashes its text and which calendar screen follows it (§37). · `apps/potential/features/potential_pipeline/handlers/confirm_flow.py:194`
 `CallbackFlowTemplates` — All trainee-facing texts for the [↩️ В обзвон] flow. · `apps/potential/features/potential_pipeline/templates/callback_flow.py:19`
 `CandidateEvent` — Shallow-immutable projection of one event row. · `apps/potential/models/candidate_event.py:12`
@@ -953,6 +953,7 @@
 `FinalState` · `apps/potential/services/track_state/finality.py:24`
 `FinalStatus` · `apps/potential/models/enums.py:150`
 `FinalePreconditions` — Pure result; no behaviour, no I/O. · `apps/potential/models/finale.py:15`
+`FinalizedNav` — What ONE committed finalization's screen tail needs to know. · `apps/potential/features/potential_pipeline/handlers/navigate_to_list.py:42`
 `FlightRescheduler` · `apps/potential/services/protocols.py:475`
 `FlownMarker` · `apps/potential/services/protocols.py:449`
 `FoldedStates` — The shared track states folded from one event list, once. · `apps/potential/services/track_state/fold.py:70`
@@ -1018,8 +1019,8 @@
 `ReportCaptionTemplates` · `apps/potential/services/report/templates/caption.py:13`
 `ReportContactRow` — One pipeline girl as pulled for the report (contact fields only; her · `apps/potential/models/report.py:18`
 `ReportContactsReader` · `apps/potential/repositories/protocols.py:95`
-`ReturnConfirmAction` · `apps/potential/features/potential_pipeline/handlers/callback/return_flow.py:136`
-`ReturnReason` · `apps/potential/features/potential_pipeline/handlers/callback/return_flow.py:126`
+`ReturnConfirmAction` · `apps/potential/features/potential_pipeline/handlers/callback/return_flow.py:126`
+`ReturnReason` · `apps/potential/features/potential_pipeline/handlers/callback/return_flow.py:116`
 `RowOut` · `apps/potential/services/report/detailed_rows.py:61`
 `StatusGlyph` — Per-row close status glyphs (StrEnum so a cell value is still the exact · `apps/potential/services/report/enums.py:12`
 `SubCardRender` — Re-render the sub-card a cancelled flow returns to (§33). · `apps/potential/features/potential_pipeline/handlers/confirm_flow.py:54`

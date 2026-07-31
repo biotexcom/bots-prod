@@ -17,7 +17,8 @@
 
 /**
  * Ten numbers per card is the ceiling (LOCKED §7). Mirrored by the DB trigger
- * (migration 024), both request schemas and contact_form_service.MAX_PHONES.
+ * (migration 024), both request schemas, contact_form_service.MAX_PHONES AND
+ * the user-facing PHONE_ERRORS.too_many_phones text in i18n.js — five sites.
  */
 export const MAX_PHONES = 10;
 

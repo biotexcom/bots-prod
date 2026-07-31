@@ -28,6 +28,7 @@ from typing import Final
 
 import structlog
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
 logger = structlog.get_logger(__name__)
 
@@ -78,7 +79,10 @@ async def remove_contact_from_all_batches(
                 key=key,
                 remaining=len(new_batch),
             )
-    except (ConnectionError, TimeoutError, OSError) as e:
+    except (RedisError, OSError) as e:
+        # redis-py raises its OWN ConnectionError/TimeoutError (RedisError
+        # subclasses, NOT the builtins) — catching the builtins alone never
+        # matches a real Redis outage.
         # Eventual-consistency contract: stale ids self-heal on /start.
         logger.warning(
             "redis_batch_cleanup_failed",

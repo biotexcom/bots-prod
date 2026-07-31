@@ -119,6 +119,9 @@ def _make_conn() -> MagicMock:
 def events_repo() -> AsyncMock:
     m = AsyncMock(spec=CandidateEventsRepository)
     m.get_for_contact = AsyncMock(return_value=_events_met())
+    # The in-transaction guard read sees the SAME events as the precondition
+    # read — a divergent stub would test a world that cannot exist.
+    m.get_for_contact_on_conn = AsyncMock(return_value=_events_met())
     m.append_on_conn = AsyncMock(return_value=999)
     return m
 
@@ -181,6 +184,10 @@ async def test_met_preconditions_writes_event_and_updates_status(
     }
     # And the contacts UPDATE:
     contacts.mark_in_program_on_conn.assert_awaited_once_with(conn, 42)
+    # The row lock BEFORE the guard read — mark_in_program_on_conn is a blind
+    # UPDATE, so without this lock two concurrent joins would both pass the
+    # guard and double-write the terminal event (design G4).
+    contacts.lock_contact_on_conn.assert_awaited_once_with(conn, 42)
 
 
 async def test_payload_uses_caller_supplied_event_ids(

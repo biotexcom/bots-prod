@@ -168,6 +168,24 @@ class TestTopUp:
 
         batch.assign_batch.assert_not_awaited()
 
+    async def test_a_full_list_including_the_taken_girl_is_still_topped_up(
+        self, session: RedisTraineeSession, redis: FakeRedis
+    ) -> None:
+        # The routine case: his list is full AND she is in it. The strip runs
+        # BEFORE the room check, so her freed slot gets a replacement — the
+        # swapped order would wrongly see «no room» and leave the list short.
+        await session.save_batch(HOLDER, [*range(1, 10), TAKEN], TAKEN)
+        service, batch = _service(session, redis, picked=[[_contact(99)]])
+
+        await service.run(HOLDER, TAKEN)
+
+        batch.assign_batch.assert_awaited()
+        final = await session.get_batch(HOLDER)
+        assert final is not None
+        assert TAKEN not in final
+        assert final[-1] == 99
+        assert len(final) == 10
+
 
 class TestRepaintGuards:
     async def _run_with_render(

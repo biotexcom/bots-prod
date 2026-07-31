@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import date
+from typing import cast
 from unittest.mock import AsyncMock
 
 import asyncpg
 import pytest
 import pytest_asyncio
+from redis import exceptions as redis_exceptions
 
 from apps.call_bot.errors import (
     ManualAddRefusalCode,
@@ -207,6 +210,83 @@ class TestAdopt:
         assert outcome.contact_id == existing  # type: ignore[attr-defined]
         assert outcome.previous_holder == OTHER  # type: ignore[attr-defined]
 
+    async def test_previous_call_side_state_is_cleared_on_adopt(
+        self, service: ManualAddService, test_pool: asyncpg.Pool, cleanup_pg: None
+    ) -> None:
+        # An adopted girl must not carry a stale return-to-queue schedule from
+        # her previous life (mark_adopted_on_conn's reset trio).
+        existing = await _card_with_phone(
+            test_pool,
+            "998911100015",
+            assigned_to=None,
+            status="called",
+            noanswer_streak=3,
+            last_call_status="NOANSWER",
+            available_from=date(2027, 1, 1),
+        )
+
+        await _save(service, _phone("998911100015"))
+
+        row = await test_pool.fetchrow(
+            "SELECT noanswer_streak, last_call_status, available_from"
+            " FROM call_bot.contacts WHERE id = $1",
+            existing,
+        )
+        assert row["noanswer_streak"] == 0
+        assert row["last_call_status"] is None
+        assert row["available_from"] is None
+
+    async def test_a_leftover_hot_status_without_pipeline_marker_is_adopted(
+        self, service: ManualAddService, test_pool: asyncpg.Pool, cleanup_pg: None
+    ) -> None:
+        # `hot` + another owner but pipeline_added_at NULL is a LEFTOVER, not an
+        # active pipeline card — the save must adopt, exactly as the screen
+        # promised «Номер свободен» (the save-side _is_pipeline_active copy).
+        existing = await _card_with_phone(
+            test_pool, "998911100016", assigned_to=OTHER, status="hot"
+        )
+        await test_pool.execute(
+            "UPDATE call_bot.contacts SET pipeline_added_at = NULL WHERE id = $1",
+            existing,
+        )
+
+        outcome = await _save(service, _phone("998911100016"))
+
+        assert outcome.contact_id == existing  # type: ignore[attr-defined]
+        assert outcome.adopted is True  # type: ignore[attr-defined]
+
+    async def test_a_self_adopt_strips_his_own_list_before_returning(
+        self, service: ManualAddService, test_pool: asyncpg.Pool, cleanup_pg: None
+    ) -> None:
+        # The synchronous strip is what stops the adder's own re-render from
+        # racing the background hand-over and showing her twice.
+        existing = await _card_with_phone(
+            test_pool, "998911100017", assigned_to=ADDER, status="called"
+        )
+
+        await _save(service, _phone("998911100017"))
+
+        take_replace = cast("AsyncMock", service._take_replace)
+        take_replace.strip_now.assert_awaited_once_with(ADDER, existing)
+
+    async def test_a_redis_failure_after_the_commit_does_not_fail_the_save(
+        self, service: ManualAddService, test_pool: asyncpg.Pool, cleanup_pg: None
+    ) -> None:
+        # A self-adopt awaits strip_now — the one post-commit call that can
+        # raise. The card is already committed, so the save must still succeed.
+        existing = await _card_with_phone(
+            test_pool, "998911100014", assigned_to=ADDER, status="called"
+        )
+        take_replace = cast("AsyncMock", service._take_replace)
+        take_replace.strip_now.side_effect = redis_exceptions.ConnectionError(
+            "redis is down"
+        )
+
+        outcome = await _save(service, _phone("998911100014"))
+
+        assert outcome.contact_id == existing  # type: ignore[attr-defined]
+        assert outcome.adopted is True  # type: ignore[attr-defined]
+
     async def test_the_existing_numbers_are_kept_and_the_new_one_added(
         self, service: ManualAddService, test_pool: asyncpg.Pool, cleanup_pg: None
     ) -> None:
@@ -356,3 +436,50 @@ class TestConcurrency:
                 WHERE regexp_replace(phone, '\D', '', 'g') = '998911100012'"""
         )
         assert holders[0]["n"] == 1
+
+    async def test_one_card_adopted_through_two_numbers_gets_one_holder(
+        self, test_pool: asyncpg.Pool, cleanup_pg: None
+    ) -> None:
+        # Two managers adopt the SAME card via its two DIFFERENT numbers: the
+        # digit advisory locks do not overlap, so the row lock in
+        # get_for_update_on_conn is the only thing serializing them.
+        existing = await _card_with_phone(
+            test_pool, "998911100018", assigned_to=None, status="new"
+        )
+        await test_pool.execute(
+            "INSERT INTO call_bot.contact_phones (contact_id, phone) VALUES ($1, $2)",
+            existing,
+            "998911100019",
+        )
+
+        def _make() -> ManualAddService:
+            contacts = ContactRepository(test_pool)
+            state = AsyncMock(spec=RedisCallState)
+            state.get_state.return_value = ContactState()
+            return ManualAddService(
+                contacts=contacts,
+                phones=ContactPhoneRepository(test_pool),
+                pool=test_pool,
+                pipeline_entry=PipelineEntryService(
+                    pipeline_writer=CandidateEventsRepository(test_pool),
+                    contacts=contacts,
+                ),
+                gate=AsyncMock(spec=ObzvonGateReader),
+                call_state=state,
+                take_replace=AsyncMock(spec=TakeReplaceService),
+            )
+
+        results = await asyncio.gather(
+            _save(_make(), _phone("998911100018"), adder=ADDER),
+            _save(_make(), _phone("998911100019"), adder=OTHER),
+            return_exceptions=True,
+        )
+
+        # The loser is refused TAKEN on the re-read of the locked row — never
+        # a second silent adopt over the winner.
+        refused = [r for r in results if isinstance(r, ManualAddRefused)]
+        outcomes = [r for r in results if not isinstance(r, BaseException)]
+        assert len(outcomes) == 1
+        assert len(refused) == 1
+        events = await _events(test_pool, existing, "added_to_pipeline")
+        assert events == 1

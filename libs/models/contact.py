@@ -39,7 +39,8 @@ class Contact(BaseModel):
     program_type: str | None = None
     source: str | None = None
     ad_first_called_at: datetime | None = None
-    # Denormalized pipeline-entry marker (migration 019). Written ONLY by
+    # Denormalized pipeline-entry marker (db/migrations/potential/001_init.sql).
+    # Written ONLY by
     # PipelineEntryService; surfaced on the model because `status` alone does
     # not say whether she is ACTIVE in the pipeline — `hot`/`warm` survives her
     # leaving it, and the manual-add guard has to tell those apart on a locked

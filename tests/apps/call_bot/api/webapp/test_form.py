@@ -18,6 +18,8 @@ from apps.call_bot.api.routes.webapp.schemas import FormResponse, PhoneResponse
 from apps.call_bot.errors import (
     AccessDeniedError,
     ContactNotFoundError,
+    ManualAddRefusalCode,
+    ManualAddRefused,
     PhoneValidationError,
 )
 from apps.call_bot.services.protocols import CardDataFetcher, FormReader, FormWriter
@@ -236,6 +238,30 @@ class TestUpdateForm:
                 headers=_auth_header(),
             )
         assert resp.status_code == 422
+
+    def test_409_when_a_number_lives_on_another_card(self) -> None:
+        # The edit path's phone-ownership refusal must reach the client as a
+        # clean 409 carrying its code — unhandled it would surface as a 500.
+        writer = AsyncMock()
+        writer.update_form.side_effect = ManualAddRefused(
+            ManualAddRefusalCode.TWO_CARDS, contact_ids=(42, 77)
+        )
+        app = _make_app(writer=writer)
+        body = {
+            "phones": [{"phone": "+998901234567", "is_primary": True}],
+        }
+        with (
+            TestClient(app, raise_server_exceptions=False) as client,
+            patch(_RERENDER, new_callable=AsyncMock),
+            patch(_POT_RERENDER, new_callable=AsyncMock),
+        ):
+            resp = client.put(
+                "/api/webapp/form/42",
+                json=body,
+                headers=_auth_header(),
+            )
+        assert resp.status_code == 409
+        assert resp.json()["detail"] == "two_cards"
 
     def test_401_without_auth(self) -> None:
         app = _make_app()

@@ -250,13 +250,13 @@ class TestReturnAndRender:
 
         with (
             patch(
-                "apps.potential.features.potential_pipeline.handlers.callback."
-                "return_flow.remove_contact_from_all_batches",
+                "apps.potential.features.potential_pipeline.handlers."
+                "navigate_to_list.remove_contact_from_all_batches",
                 new_callable=AsyncMock,
             ) as cleanup,
             patch(
-                "apps.potential.features.potential_pipeline.handlers.callback."
-                "return_flow.repost_list_fresh",
+                "apps.potential.features.potential_pipeline.handlers."
+                "navigate_to_list.repost_list_fresh",
             ) as fnf,
         ):
             await _return_and_render(
@@ -295,13 +295,13 @@ class TestReturnAndRender:
         card_fetcher.fetch_card = AsyncMock(return_value=MagicMock())
         with (
             patch(
-                "apps.potential.features.potential_pipeline.handlers.callback."
-                "return_flow.remove_contact_from_all_batches",
+                "apps.potential.features.potential_pipeline.handlers."
+                "navigate_to_list.remove_contact_from_all_batches",
                 new_callable=AsyncMock,
             ) as cleanup,
             patch(
-                "apps.potential.features.potential_pipeline.handlers.callback."
-                "return_flow.repost_list_fresh",
+                "apps.potential.features.potential_pipeline.handlers."
+                "navigate_to_list.repost_list_fresh",
             ) as fnf,
         ):
             await _return_and_render(
@@ -348,13 +348,13 @@ class TestReturnAndRender:
 
         with (
             patch(
-                "apps.potential.features.potential_pipeline.handlers.callback."
-                "return_flow.remove_contact_from_all_batches",
+                "apps.potential.features.potential_pipeline.handlers."
+                "navigate_to_list.remove_contact_from_all_batches",
                 new=fake_cleanup,
             ),
             patch(
-                "apps.potential.features.potential_pipeline.handlers.callback."
-                "return_flow.repost_list_fresh",
+                "apps.potential.features.potential_pipeline.handlers."
+                "navigate_to_list.repost_list_fresh",
             ),
         ):
             await _return_and_render(
@@ -419,13 +419,13 @@ class TestFailureTellsTheTruth:
         deps = self._deps(CallbackAlreadyReturned("already"))
         with (
             patch(
-                "apps.potential.features.potential_pipeline.handlers.callback."
-                "return_flow.remove_contact_from_all_batches",
+                "apps.potential.features.potential_pipeline.handlers."
+                "navigate_to_list.remove_contact_from_all_batches",
                 new_callable=AsyncMock,
             ) as cleanup,
             patch(
-                "apps.potential.features.potential_pipeline.handlers.callback."
-                "return_flow.repost_list_fresh",
+                "apps.potential.features.potential_pipeline.handlers."
+                "navigate_to_list.repost_list_fresh",
             ) as repost,
             patch(
                 "apps.potential.features.potential_pipeline.handlers.callback."
@@ -447,8 +447,8 @@ class TestFailureTellsTheTruth:
         deps = self._deps(CallbackQueueWriteError("txn failed"))
         with (
             patch(
-                "apps.potential.features.potential_pipeline.handlers.callback."
-                "return_flow.repost_list_fresh",
+                "apps.potential.features.potential_pipeline.handlers."
+                "navigate_to_list.repost_list_fresh",
             ) as repost,
             patch(
                 "apps.potential.features.potential_pipeline.handlers.callback."
@@ -466,14 +466,14 @@ class TestFailureTellsTheTruth:
 
         with (
             patch(
-                "apps.potential.features.potential_pipeline.handlers.callback."
-                "return_flow.remove_contact_from_all_batches",
+                "apps.potential.features.potential_pipeline.handlers."
+                "navigate_to_list.remove_contact_from_all_batches",
                 new_callable=AsyncMock,
                 side_effect=RedisError("redis down"),
             ),
             patch(
-                "apps.potential.features.potential_pipeline.handlers.callback."
-                "return_flow.logger"
+                "apps.potential.features.potential_pipeline.handlers."
+                "navigate_to_list.logger"
             ) as log,
         ):
             await _return_and_render(**deps)

@@ -50,9 +50,7 @@ def ensure_no_terminal_since_last_entry(
     compares timestamps rather than trusting the sequence.
     """
     entries = [
-        e.created_at
-        for e in events
-        if e.event_type == EventType.ADDED_TO_PIPELINE
+        e.created_at for e in events if e.event_type == EventType.ADDED_TO_PIPELINE
     ]
     last_entry = max(entries) if entries else None
     repeated = [

@@ -117,14 +117,32 @@ class PhoneHistoryReader(Protocol):
 
 
 @runtime_checkable
-class PhoneGuardGateway(Protocol):
-    """The save-side guard's whole data surface, all in ONE transaction."""
+class PhoneConflictGateway(Protocol):
+    """What ANY guarded phone writer needs: the conflict lookup + the write.
+
+    `ContactFormService` (the edit path) uses exactly this slice — it never
+    touches the trash or the adopt merge (DI rule 14: inject only the slice).
+    """
 
     async def find_live_cards_by_digits_on_conn(
         self, conn: asyncpg.Connection, digits: Sequence[str]
     ) -> list[LiveCardByDigits]:
         """Live cards owning any of these digit keys, inside the transaction."""
         ...
+
+    async def replace_phones_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        contact_id: int,
+        phones: list[PhoneRow],
+    ) -> None:
+        """Write the merged phone set through the de-duplicating RPC."""
+        ...
+
+
+@runtime_checkable
+class PhoneGuardGateway(PhoneConflictGateway, Protocol):
+    """The manual-add save's WHOLE data surface — conflict slice + adopt pair."""
 
     async def find_trashed_by_digits_on_conn(
         self, conn: asyncpg.Connection, digits: Sequence[str]
@@ -136,15 +154,6 @@ class PhoneGuardGateway(Protocol):
         self, conn: asyncpg.Connection, contact_id: int
     ) -> list[ContactPhone]:
         """This card's existing phones — the left half of the adopt merge."""
-        ...
-
-    async def replace_phones_on_conn(
-        self,
-        conn: asyncpg.Connection,
-        contact_id: int,
-        phones: list[PhoneRow],
-    ) -> None:
-        """Write the merged phone set through the de-duplicating RPC."""
         ...
 
 
@@ -210,8 +219,11 @@ class ContactFieldUpdater(Protocol):
 
 
 class PhoneRow(TypedDict):
-    """The jsonb row shape for `replace_contact_phones`. Sole producer is
-    `contact_form_service._phone_to_dict`; the RPC reads the keys in SQL."""
+    """The jsonb row shape for `replace_contact_phones`.
+
+    Producers: `contact_form_service._phone_to_dict` (form create/edit) and
+    `adopt._to_row` (the merge); the RPC reads the keys in SQL.
+    """
 
     phone: str
     country_code: str

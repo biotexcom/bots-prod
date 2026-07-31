@@ -17,6 +17,7 @@ from apps.call_bot.models.history_entry import (
 )
 from apps.call_bot.models.live_card import LiveCardByDigits
 from apps.call_bot.repositories.protocols import PhoneRow
+from libs.models.enums import ContactStatus
 from libs.models.trash_reasons import PipelineTrashReason
 
 logger = structlog.get_logger(__name__)
@@ -42,7 +43,7 @@ _LIVE_CARDS_BY_DIGITS_SQL: Final = f"""
 """
 
 
-_PHONE_HISTORY_SQL: Final = r"""
+_PHONE_HISTORY_SQL: Final = f"""
     WITH matched AS (
         SELECT DISTINCT ct.trash_id,
                ct.id AS contact_number,
@@ -50,7 +51,7 @@ _PHONE_HISTORY_SQL: Final = r"""
                ct.trashed_at
         FROM call_bot.contact_phones_trash cp
         JOIN call_bot.contacts_trash ct ON ct.trash_id = cp.contact_trash_id
-        WHERE regexp_replace(cp.phone, '\D', '', 'g') = ANY($1::text[])
+        WHERE {_DIGITS} = ANY($1::text[])
           AND ct.trash_reason = ANY($2::text[])
           AND ct.trashed_at IS NOT NULL
     )
@@ -110,7 +111,7 @@ def _live_cards(rows: list[asyncpg.Record]) -> list[LiveCardByDigits]:
         LiveCardByDigits(
             digits_key=r["digits_key"],
             contact_id=int(r["contact_id"]),
-            status=r["status"],
+            status=ContactStatus(r["status"]),
             assigned_to=r["assigned_to"],
             pseudonym=r["pseudonym"],
             pipeline_added_at=r["pipeline_added_at"],
@@ -260,10 +261,10 @@ class ContactPhoneRepository:
         if not digits:
             return None
         trashed_id: int | None = await conn.fetchval(
-            r"""SELECT ct.id
+            f"""SELECT ct.id
                 FROM call_bot.contact_phones_trash cp
                 JOIN call_bot.contacts_trash ct ON ct.trash_id = cp.contact_trash_id
-                WHERE regexp_replace(cp.phone, '\D', '', 'g') = ANY($1::text[])
+                WHERE {_DIGITS} = ANY($1::text[])
                 ORDER BY ct.trashed_at DESC NULLS LAST, ct.trash_id DESC
                 LIMIT 1""",
             list(digits),

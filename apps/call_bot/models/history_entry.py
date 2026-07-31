@@ -52,3 +52,13 @@ class HistoryEntry:
     criteria: tuple[str, ...]
     full_ru: str
     full_uz: str
+
+    def __post_init__(self) -> None:
+        # The renderer reads criteria[0] / disposition unguarded for these
+        # kinds — a second producer must not be able to build a crasher.
+        if self.kind is HistoryEntryKind.ARCHIVE_CRITERIA and not self.criteria:
+            msg = "ARCHIVE_CRITERIA entry with empty criteria"
+            raise ValueError(msg)
+        if self.kind is HistoryEntryKind.DISPOSITION and self.disposition is None:
+            msg = "DISPOSITION entry without a disposition"
+            raise ValueError(msg)

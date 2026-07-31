@@ -486,3 +486,6 @@ async def test_repository_called_with_correct_kwargs(
     assert kw == {"status": "warm", "available_from": date(2026, 5, 25)}
     # First positional arg is the open conn, second is contact_id.
     assert contacts.return_to_queue_fields_on_conn.await_args.args[1] == 42
+    # The row lock is what makes the dedup guard's check-then-write atomic
+    # (design G4) — its removal must go red here, not only in production.
+    contacts.lock_contact_on_conn.assert_awaited_once()

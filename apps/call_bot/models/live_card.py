@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
+from libs.models.enums import ContactStatus
+
 
 @dataclass(frozen=True, slots=True)
 class LiveCardByDigits:
@@ -21,7 +23,7 @@ class LiveCardByDigits:
 
     digits_key: str
     contact_id: int
-    status: str
+    status: ContactStatus
     assigned_to: int | None
     pseudonym: str | None
     pipeline_added_at: datetime | None

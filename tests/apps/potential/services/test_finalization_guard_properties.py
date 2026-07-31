@@ -37,9 +37,7 @@ _offsets = st.integers(min_value=0, max_value=10_000)
 
 @st.composite
 def _histories(draw: st.DrawFn) -> list[_Ev]:
-    pairs = draw(
-        st.lists(st.tuples(_event_types, _offsets), min_size=0, max_size=12)
-    )
+    pairs = draw(st.lists(st.tuples(_event_types, _offsets), min_size=0, max_size=12))
     events = [_Ev(t, BASE + timedelta(minutes=m)) for t, m in pairs]
     return draw(st.permutations(events))
 
@@ -54,8 +52,7 @@ def test_refusal_matches_the_timestamp_rule_for_any_order(
     ]
     last_entry = max(entries) if entries else None
     should_refuse = any(
-        e.event_type == TERMINAL
-        and (last_entry is None or e.created_at >= last_entry)
+        e.event_type == TERMINAL and (last_entry is None or e.created_at >= last_entry)
         for e in events
     )
 

@@ -73,13 +73,13 @@ class TestReturnSuccessPopup:
 
         with (
             patch(
-                "apps.potential.features.potential_pipeline.handlers.callback."
-                "return_flow.remove_contact_from_all_batches",
+                "apps.potential.features.potential_pipeline.handlers."
+                "navigate_to_list.remove_contact_from_all_batches",
                 new_callable=AsyncMock,
             ),
             patch(
-                "apps.potential.features.potential_pipeline.handlers.callback."
-                "return_flow.repost_list_fresh",
+                "apps.potential.features.potential_pipeline.handlers."
+                "navigate_to_list.repost_list_fresh",
             ),
         ):
             await _return_and_render(
@@ -122,13 +122,13 @@ class TestReturnSuccessPopup:
 
         with (
             patch(
-                "apps.potential.features.potential_pipeline.handlers.callback."
-                "return_flow.remove_contact_from_all_batches",
+                "apps.potential.features.potential_pipeline.handlers."
+                "navigate_to_list.remove_contact_from_all_batches",
                 new_callable=AsyncMock,
             ),
             patch(
-                "apps.potential.features.potential_pipeline.handlers.callback."
-                "return_flow.repost_list_fresh",
+                "apps.potential.features.potential_pipeline.handlers."
+                "navigate_to_list.repost_list_fresh",
             ) as repost,
         ):
             await _return_and_render(
@@ -171,8 +171,8 @@ class TestArchiveSuccessPopup:
 
         with (
             patch(
-                "apps.potential.features.potential_pipeline.handlers.archive."
-                "archive_flow.repost_list_fresh",
+                "apps.potential.features.potential_pipeline.handlers."
+                "navigate_to_list.repost_list_fresh",
             ),
         ):
             await _archive_and_render(
@@ -218,8 +218,8 @@ class TestArchiveSuccessPopup:
 
         with (
             patch(
-                "apps.potential.features.potential_pipeline.handlers.archive."
-                "archive_flow.repost_list_fresh",
+                "apps.potential.features.potential_pipeline.handlers."
+                "navigate_to_list.repost_list_fresh",
             ) as repost,
             patch(
                 "apps.potential.features.potential_pipeline.handlers.archive."

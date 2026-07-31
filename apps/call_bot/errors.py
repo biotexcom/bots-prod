@@ -46,19 +46,18 @@ class ManualAddRefused(UserError):
     """The save re-evaluated the screen's branches and said no.
 
     Carries a CODE, never prose: the endpoint maps it 1:1 to a 409 detail and
-    the webapp owns the wording. `contact_ids` is set for TWO_CARDS so the
-    error topic shows the developer which two cards collided.
+    the webapp owns the wording (its refusal texts are deliberately static, so
+    no name or prose rides along). `contact_ids` is set for TWO_CARDS so the
+    error topic shows the developer which cards collided.
     """
 
     def __init__(
         self,
         code: ManualAddRefusalCode,
         *,
-        manager_name: str | None = None,
         contact_ids: tuple[int, ...] = (),
     ) -> None:
         self.code = code
-        self.manager_name = manager_name
         self.contact_ids = contact_ids
         # PII-free by contract (error-handling.md §6) — ids only, no phone.
         super().__init__(f"manual add refused: {code.value}")

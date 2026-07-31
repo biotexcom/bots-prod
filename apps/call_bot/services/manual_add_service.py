@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import structlog
+from redis.exceptions import RedisError
 
 from apps.call_bot.errors import ManualAddRefusalCode, ManualAddRefused
 from apps.call_bot.features.trainee.gate_recompute import fire_and_forget_recompute
@@ -167,7 +168,17 @@ class ManualAddService:
                 ),
             )
 
-        await self._after_commit(telegram_id, outcome)
+        try:
+            await self._after_commit(telegram_id, outcome)
+        except RedisError:
+            # The card IS saved — a Redis hiccup in the post-commit tail must
+            # not turn a success into a «save failed» toast. Screens self-heal
+            # on the next tap; the topic is paged.
+            logger.exception(
+                "manual_add_after_commit_failed",
+                telegram_id=telegram_id,
+                contact_id=outcome.contact_id,
+            )
         logger.info(
             "manual_add_completed",
             telegram_id=telegram_id,
@@ -269,7 +280,9 @@ class ManualAddService:
         adopter = self._contacts
         existing = await adopter.get_for_update_on_conn(conn, card.contact_id)
         if existing is None:  # trashed between the lookup and the lock
-            raise ManualAddRefused(ManualAddRefusalCode.TWO_CARDS)
+            raise ManualAddRefused(
+                ManualAddRefusalCode.TWO_CARDS, contact_ids=(card.contact_id,)
+            )
         await self._refuse_if_untouchable(card, existing, telegram_id)
 
         own_pipeline_card = _is_pipeline_active(existing) and (
@@ -329,7 +342,12 @@ class ManualAddService:
     async def _refuse_if_untouchable(
         self, card: LiveCardByDigits, existing: Contact, telegram_id: int
     ) -> None:
-        """The screen's four refusals, re-decided on the LOCKED row."""
+        """Three of the screen's four refusals, re-decided on the LOCKED row.
+
+        OWN_POTENTIAL is deliberately absent — for the adder's own pipeline
+        card the save is the idempotent field update below, not a refusal —
+        and TWO_CARDS was already decided in `_save`.
+        """
         if existing.assigned_to is not None and await self._is_on_a_call(
             existing.assigned_to, card.contact_id
         ):
@@ -339,9 +357,7 @@ class ManualAddService:
             # pull her OUT of the program (owner 2026-07-31).
             raise ManualAddRefused(ManualAddRefusalCode.IN_PROGRAM)
         if _is_pipeline_active(existing) and existing.assigned_to != telegram_id:
-            raise ManualAddRefused(
-                ManualAddRefusalCode.TAKEN, manager_name=card.pseudonym
-            )
+            raise ManualAddRefused(ManualAddRefusalCode.TAKEN)
 
     async def _is_on_a_call(self, holder: int, contact_id: int) -> bool:
         state = await self._call_state.get_state(holder, contact_id)

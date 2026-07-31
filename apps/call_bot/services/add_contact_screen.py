@@ -54,11 +54,18 @@ class AddScreenKind(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class AddScreenDecision:
-    """The rendered screen: its kind, its text, and whether ➕ is offered."""
+    """The rendered screen: its kind, its text, and whether ➕ is offered.
+
+    `allow_create` is DERIVED from the kind so a future seventh branch cannot
+    hand-set a create button onto a refusal screen (or forget one).
+    """
 
     kind: AddScreenKind
     text: str
-    allow_create: bool
+
+    @property
+    def allow_create(self) -> bool:
+        return self.kind in (AddScreenKind.HISTORY, AddScreenKind.FREE)
 
 
 def _is_pipeline_active(card: LiveCardByDigits) -> bool:
@@ -111,25 +118,21 @@ class AddContactScreenService:
             return AddScreenDecision(
                 kind=AddScreenKind.CALL_IN_PROGRESS,
                 text=BatchListTemplates.phone_call_in_progress(card.pseudonym or ""),
-                allow_create=False,
             )
         if _is_pipeline_active(card):
             if card.assigned_to == adder_tid:
                 return AddScreenDecision(
                     kind=AddScreenKind.OWN_POTENTIAL,
                     text=BatchListTemplates.phone_own(),
-                    allow_create=False,
                 )
             return AddScreenDecision(
                 kind=AddScreenKind.OTHER_POTENTIAL,
                 text=BatchListTemplates.phone_taken(card.pseudonym or ""),
-                allow_create=False,
             )
         if card.status == "in_program":
             return AddScreenDecision(
                 kind=AddScreenKind.IN_PROGRAM,
                 text=BatchListTemplates.phone_in_program(),
-                allow_create=False,
             )
         return None
 
@@ -140,7 +143,6 @@ class AddContactScreenService:
             return AddScreenDecision(
                 kind=AddScreenKind.HISTORY,
                 text=render_history_block(entries),
-                allow_create=True,
             )
         # Deliberately says NOTHING about a manager whose call list she sits in
         # (owner ruling) — a manager who reads about another manager's queue
@@ -148,7 +150,6 @@ class AddContactScreenService:
         return AddScreenDecision(
             kind=AddScreenKind.FREE,
             text=BatchListTemplates.phone_free(),
-            allow_create=True,
         )
 
     async def _is_on_a_call(self, card: LiveCardByDigits) -> bool:

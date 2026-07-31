@@ -21,6 +21,7 @@ from apps.call_bot.services.add_contact_screen import (
     AddScreenKind,
 )
 from libs.core.phone import ParsedPhone
+from libs.models.enums import ContactStatus
 
 ADDER = 111
 OTHER = 222
@@ -49,7 +50,7 @@ def _card(
     return LiveCardByDigits(
         digits_key="998901234567",
         contact_id=42,
-        status=status,
+        status=ContactStatus(status),
         assigned_to=assigned_to,
         pseudonym=pseudonym,
         pipeline_added_at=pipeline_added_at,

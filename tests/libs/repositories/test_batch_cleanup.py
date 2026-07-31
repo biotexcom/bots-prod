@@ -16,6 +16,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from fakeredis.aioredis import FakeRedis
+from redis import exceptions as redis_exceptions
 
 from libs.repositories.batch_cleanup import remove_contact_from_all_batches
 
@@ -161,17 +162,33 @@ def _make_failing_scan_iter(exc: BaseException) -> object:
     return _factory
 
 
-async def test_connection_error_returns_zero_does_not_propagate() -> None:
-    """ConnectionError must be absorbed (eventual-consistency contract)."""
+async def test_redis_connection_error_returns_zero_does_not_propagate() -> None:
+    """redis-py's OWN ConnectionError (a RedisError, NOT the builtin) is absorbed.
+
+    The builtins-only catch shipped first and never matched a real outage —
+    redis.exceptions.ConnectionError does not subclass the builtin.
+    """
     bad_redis = MagicMock()
-    bad_redis.scan_iter = _make_failing_scan_iter(ConnectionError("redis is down"))
+    bad_redis.scan_iter = _make_failing_scan_iter(
+        redis_exceptions.ConnectionError("redis is down")
+    )
     removed = await remove_contact_from_all_batches(bad_redis, contact_id=42)
     assert removed == 0
 
 
-async def test_timeout_error_returns_zero_does_not_propagate() -> None:
+async def test_redis_timeout_error_returns_zero_does_not_propagate() -> None:
     bad_redis = MagicMock()
-    bad_redis.scan_iter = _make_failing_scan_iter(TimeoutError("scan timed out"))
+    bad_redis.scan_iter = _make_failing_scan_iter(
+        redis_exceptions.TimeoutError("scan timed out")
+    )
+    removed = await remove_contact_from_all_batches(bad_redis, contact_id=42)
+    assert removed == 0
+
+
+async def test_builtin_connection_error_still_absorbed() -> None:
+    """The builtin (an OSError) stays covered for non-redis-py socket paths."""
+    bad_redis = MagicMock()
+    bad_redis.scan_iter = _make_failing_scan_iter(ConnectionError("socket reset"))
     removed = await remove_contact_from_all_batches(bad_redis, contact_id=42)
     assert removed == 0
 

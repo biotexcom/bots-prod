@@ -18,7 +18,7 @@ from apps.call_bot.repositories.protocols import (
     ContactByIdReader,
     ContactFieldUpdater,
     ContactPhoneReader,
-    PhoneGuardGateway,
+    PhoneConflictGateway,
     PhoneRow,
 )
 from libs.core.phone import (
@@ -40,8 +40,9 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 # LOCKED §7/§20: ten numbers per card is the ceiling and nothing fails at it.
-# Mirrored by the DB trigger (migration 024), both request schemas and the
-# webapp's phone-manager — a change here is a change in all four.
+# Mirrored by the DB trigger (migration 024), both request schemas, the
+# webapp's phone-manager AND the user-facing PHONE_ERRORS.too_many_phones
+# text in webapp/src/i18n.js — a change here is a change in all five.
 MAX_PHONES: Final = 10
 
 
@@ -86,7 +87,7 @@ class ContactFormService:
         contact_reader: ContactByIdReader,
         field_updater: ContactFieldUpdater,
         phone_reader: ContactPhoneReader,
-        phone_writer: PhoneGuardGateway,
+        phone_writer: PhoneConflictGateway,
         pool: asyncpg.Pool,
     ) -> None:
         # The CREATE/ADOPT use case lives in ManualAddService — this service is

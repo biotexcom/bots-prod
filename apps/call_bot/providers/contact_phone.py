@@ -9,6 +9,7 @@ from apps.call_bot.repositories.protocols import (
     ContactPhoneReader,
     ContactPhoneWriter,
     LiveCardByDigitsReader,
+    PhoneConflictGateway,
     PhoneGuardGateway,
     PhoneHistoryReader,
 )
@@ -27,6 +28,7 @@ class ContactPhoneProvider(Provider):
         ContactPhoneWriter,
         ContactArchiveHistoryReader,
         LiveCardByDigitsReader,
+        PhoneConflictGateway,
         PhoneGuardGateway,
         PhoneHistoryReader,
     ]:

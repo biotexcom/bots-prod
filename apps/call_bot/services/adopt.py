@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from libs.core.phone import normalize_phone, parse_uz_phone
 
@@ -40,18 +40,23 @@ def merged_fields(form: Mapping[str, object], existing: Contact) -> dict[str, ob
     }
 
 
-def _row_from_existing(phone: ContactPhone) -> PhoneRow:
-    return {
-        "phone": phone.phone,
-        "country_code": phone.country_code,
-        "is_primary": False,
-        "has_telegram": phone.has_telegram,
-        "telegram_username": phone.telegram_username,
-        "has_whatsapp": phone.has_whatsapp,
-    }
+class _PhoneFields(Protocol):
+    """The five fields both an existing row and an entered update carry."""
+
+    @property
+    def phone(self) -> str: ...
+    @property
+    def country_code(self) -> str: ...
+    @property
+    def has_telegram(self) -> bool: ...
+    @property
+    def telegram_username(self) -> str | None: ...
+    @property
+    def has_whatsapp(self) -> bool: ...
 
 
-def _row_from_entered(phone: PhoneUpdate) -> PhoneRow:
+def _to_row(phone: _PhoneFields) -> PhoneRow:
+    """Flatten either phone shape to a merge row; `_star_index` sets the ⭐ later."""
     return {
         "phone": phone.phone,
         "country_code": phone.country_code,
@@ -98,14 +103,14 @@ def merge_phones(
     Uzbek number, else the card's former primary. `has_uz_phone` is computed
     from the KEPT set, after the trim.
     """
-    rows: list[PhoneRow] = [_row_from_existing(p) for p in existing]
+    rows: list[PhoneRow] = [_to_row(p) for p in existing]
     seen = {normalize_phone(p.phone) for p in existing}
     for update in entered:
         key = normalize_phone(update.phone)
         if key in seen:
             continue
         seen.add(key)
-        rows.append(_row_from_entered(update))
+        rows.append(_to_row(update))
 
     dropped = max(0, len(rows) - cap)
     kept = rows[:cap]
