@@ -96,9 +96,8 @@ logger = structlog.get_logger(__name__)
 # turn ≡ THIS message carries a file. All other turns stay untouched (latency
 # + the shared $200/mo pool; thinking tokens are billed output).
 THINK_HARD_LINE = (
-    "Think hard about this turn: it carries a file — read it carefully, "
-    "check the document's authenticity, and walk the identity ladder "
-    "before you answer."
+    "Think hard about this turn: it carries a file — read it carefully and "
+    "walk the identity ladder before you answer."
 )
 
 

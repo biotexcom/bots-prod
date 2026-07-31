@@ -119,10 +119,12 @@ async def test_both_providers_attach_conductor_and_dialog_output(
 
     ф1 Post-work: the fragment list is pinned by EQUALITY, not by
     `any(... in ...)`. An opt-in per-fragment assert only guards the fragments
-    somebody remembered to name — dropping `passport-authenticity.md` or
-    `refusal-tone.md` from the analyses tuple used to leave the suite green
-    (measured). Equality also catches the reverse mistake: the passport rule
-    leaking into TREATMENT, which reads no passports.
+    somebody remembered to name — silently dropping one from the analyses tuple
+    used to leave the suite green (measured). Equality also catches the reverse
+    mistake: a manager-only fragment leaking into TREATMENT.
+
+    vision-speed: `passport-authenticity.md` was RETIRED with the anti-fraud
+    contract (owner 2026-07-31) — the analyses bundle is four fragments now.
     """
     from pathlib import Path
 
@@ -131,7 +133,6 @@ async def test_both_providers_attach_conductor_and_dialog_output(
             "conductor.md",
             "dialog-output.md",
             "uzbek-latin.md",
-            "passport-authenticity.md",
             "refusal-tone.md",
         ],
         TreatmentNormalizerProcessManager: [
@@ -202,6 +203,51 @@ def _producer_rules() -> str:
             suffix=".md", under="ai/surfaces/potential-normalizer/.claude/rules"
         )
     )
+
+
+def test_the_producer_brain_no_longer_judges_a_document() -> None:
+    # owner 2026-07-31: all anti-fraud dropped. The eye transcribes, the code
+    # computes the dates, the brain states them.
+    text = _producer_rules()
+    for banned in ("authenticity", "forged", "altered", "check digit"):
+        assert banned not in text, banned
+
+
+def test_the_one_surviving_mrz_mention_is_the_known_residual() -> None:
+    """vision-speed T6 residual — DELETE this test with the fix.
+
+    The owner authorized SIX brain deltas and drew the line there ("ship these
+    six and nothing else"). A seventh site survives them: the confirm rule
+    still offers «an MRZ warning» as an example of a caveat the manager just
+    gave. With MRZ silent from this phase on (the perception prompt never asks
+    for a strip, so `mrz_checks` is always `{"present": false}`), that warning
+    can no longer reach the brain — the line is a LIE-class dead instruction,
+    not a judging one, which is why it is pinned rather than removed.
+
+    Pinned at exactly ONE occurrence so it cannot quietly multiply while it
+    waits for the owner's word.
+    """
+    assert _producer_rules().count("MRZ") == 1
+
+
+def test_the_producer_brain_voices_an_expiry_as_a_warning() -> None:
+    assert "never blocks a send" in _producer_rules()
+
+
+def test_no_brain_offers_to_name_the_previous_manager() -> None:
+    # case-bank C36 + C37 principle 2 (owner «не надо писать какой менеджер
+    # работал», extended to the Voice rule by his «убирай», 2026-07-31): the
+    # permission lived in TWO homes — the producer's screen B and the surface's
+    # own Voice rule. The scan is TREE-WIDE on purpose: a third home would be
+    # the same defect, and a reading cannot promise it does not exist.
+    from tests.boundary_helpers import iter_repo_files
+
+    offenders = [
+        str(p)
+        for p in iter_repo_files(suffix=".md", under="ai")
+        if "who worked with her" in p.read_text(encoding="utf-8")
+    ]
+    assert offenders == [], offenders
 
 
 @pytest.mark.parametrize("tool", ["ask_doctor", "ask_lab"])

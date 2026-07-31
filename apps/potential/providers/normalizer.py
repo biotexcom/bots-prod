@@ -64,9 +64,6 @@ class NormalizerProvider(Provider):
                 # ф1 §4.23-B1: the Uzbek-Latin script rule — ONE home, every surface
                 # that writes Uzbek includes it (the manager may work in Uzbek).
                 str(settings.ai_root / "common/rules/uzbek-latin.md"),
-                # passport forgery check — analyses surface reads passports; the
-                # treatment surface deliberately does NOT include it (no passports).
-                str(settings.ai_root / "common/rules/passport-authenticity.md"),
                 # humane refusal relay — cross-surface (lab/doctor add it later).
                 str(settings.ai_root / "common/rules/refusal-tone.md"),
             ),

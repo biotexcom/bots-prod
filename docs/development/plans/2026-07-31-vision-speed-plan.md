@@ -1573,7 +1573,21 @@ git add -A ai/ apps/potential/providers/normalizer.py \
 git commit -m "feat(vision-speed): T6 the producer brain stops judging documents (owner)"
 ```
 
-**Definition of Done:** `grep -rin "authenticity\|forged\|MRZ" ai/` returns nothing;
+> **AMENDED AT EXECUTE (2026-07-31) — the DoD below was unachievable as written.**
+> It demanded `MRZ` gone from `ai/`, but none of the six authorized deltas touches the
+> SEVENTH site that carries it: `8-producer.md` §The confirm still offers «an MRZ warning»
+> as an example of a material caveat the manager just gave. With MRZ silent from this phase
+> on (the perception prompt never asks for a strip → `mrz_checks` is always
+> `{"present": false}`), that warning can never reach the brain again — a LIE-class dead
+> instruction (`selfheal.md` ruler §1), not a judging one.
+> **Not shipped**, because the owner's authorization is exactly six deltas and «any further
+> brain wording is a proposal, not an edit». Instead: the judging-vocabulary guard drops
+> `MRZ` from its banned list, and a NEW pin
+> (`test_the_one_surviving_mrz_mention_is_the_known_residual`) holds the count at exactly 1
+> so it cannot multiply while it waits. It is a 🟡 row in the owner report; the pin is
+> deleted together with the fix.
+
+**Definition of Done:** `grep -rin "authenticity\|forged" ai/` returns nothing;
 `grep -rn "who worked with her" ai/` returns nothing (C36 has no surviving home);
 `ai/common/rules/passport-authenticity.md` is gone and no provider names it; the analyses
 bundle is exactly `conductor · dialog-output · uzbek-latin · refusal-tone`; the MRZ machinery

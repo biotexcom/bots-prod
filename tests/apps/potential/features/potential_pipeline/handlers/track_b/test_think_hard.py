@@ -33,3 +33,11 @@ def test_handler_routes_through_the_helper() -> None:
         r"msg\.document\)\s*\)",
         src,
     )
+
+
+def test_the_heavy_turn_line_no_longer_asks_for_an_authenticity_check() -> None:
+    # owner 2026-07-31: the brain stops judging documents. The heavy-turn nudge
+    # points at the identity ladder, which is what the turn actually walks.
+    low = THINK_HARD_LINE.lower()
+    assert "authenticity" not in low
+    assert "identity ladder" in low
