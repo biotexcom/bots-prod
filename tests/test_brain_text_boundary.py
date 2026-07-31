@@ -13,8 +13,10 @@ from pathlib import Path
 
 _BRAIN_TEXT_SITES: tuple[tuple[str, str, int], ...] = (
     # (repo-relative file, converter-proof substring, minimum occurrences)
-    ("libs/flows/brain_dialog.py", "send_llm_text(", 1),
-    ("libs/flows/brain_dialog.py", "md_to_telegram_html(body)", 1),
+    # vision-speed T10: the SENDING half moved out of brain_dialog into its own
+    # module when the album dispatch pushed the engine past the file cap.
+    ("libs/flows/brain_reply_send.py", "send_llm_text(", 1),
+    ("libs/flows/brain_reply_send.py", "md_to_telegram_html(body)", 1),
     ("apps/doctor/services/board_service.py", "md_to_telegram_html(verdict_text)", 1),
     # _repost_round_verdict + _heal_verdict both post cv.text:
     ("apps/doctor/services/board_service.py", "md_to_telegram_html(cv.text)", 2),

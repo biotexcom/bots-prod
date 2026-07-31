@@ -22,7 +22,7 @@ from aiogram.methods import EditMessageText
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from libs.flows import brain_dialog
+from libs.flows import brain_dialog, brain_reply_send
 from libs.flows.brain_dialog import (
     BrainDialogSG,
     BrainTurnDeps,
@@ -406,7 +406,7 @@ async def test_turn_send_failure_reopens_input_and_banners(
             AsyncMock(return_value=("Готово", None)),
         ),
         patch(
-            "libs.flows.brain_dialog.send_llm_text",
+            "libs.flows.brain_reply_send.send_llm_text",
             AsyncMock(side_effect=RuntimeError("telegram down")),
         ),
         structlog.testing.capture_logs() as logs,
@@ -590,13 +590,13 @@ def test_split_photo_line() -> None:
     from libs.flows.brain_markers import split_photo_line
 
     body, photo = split_photo_line("Это она?\n[[PHOTO: AgACAg123]]")
-    assert photo == "AgACAg123"
+    assert photo == ("AgACAg123",)
     assert "[[PHOTO:" not in body
     assert body == "Это она?"
     body, photo = split_photo_line("без маркера")
-    assert photo is None
+    assert photo == ()
     body, photo = split_photo_line("mid [[PHOTO: x]] line")
-    assert photo is None
+    assert photo == ()  # mid-line is not a marker — never stripped
 
 
 async def test_confirm_stashes_facts(
@@ -1146,7 +1146,7 @@ def test_confirm_followed_by_human_text_is_not_a_confirm() -> None:
 def test_photo_after_confirm_is_tolerated() -> None:
     parsed = parse_reply_markers("Она?\n[[CONFIRM]]\n[[PHOTO: abc123]]")
     assert parsed.is_confirm is True
-    assert parsed.photo_id == "abc123"
+    assert parsed.photo_ids == ("abc123",)
 
 
 def test_unknown_marker_line_never_reaches_the_person() -> None:
@@ -1199,7 +1199,7 @@ async def test_group_reply_rides_group_sender() -> None:
         observer_seam=ObserverSeam(on_reply_posted=AsyncMock()),
         group_sender=sender,
     )
-    ids = await brain_dialog._send_reply(deps, "**ответ**", None, None)
+    ids = await brain_reply_send.send_reply(deps, "**ответ**", None, ())
     assert ids == [5]
     bot.send_message.assert_not_awaited()
     kwargs = sender.send_message.await_args.kwargs
@@ -1212,7 +1212,7 @@ async def test_dm_reply_still_uses_bot() -> None:
     bot = AsyncMock()
     bot.send_message.return_value = MagicMock(message_id=6)
     deps = _deps_with(bot=bot, target=DialogTarget(chat_id=777))
-    ids = await brain_dialog._send_reply(deps, "ответ", None, None)
+    ids = await brain_reply_send.send_reply(deps, "ответ", None, ())
     assert ids == [6]
     bot.send_message.assert_awaited_once()
 
@@ -1328,3 +1328,110 @@ def test_the_content_rule_is_a_private_chat_concern_only() -> None:
 
     src = Path("libs/middleware/dialog/content_filter.py").read_text(encoding="utf-8")
     assert 'if event.chat.type != "private":' in src
+
+
+# ---- vision-speed T10: the confrontation shows EVERY face at once -----------
+
+
+async def test_two_whitelisted_photos_ride_one_album(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # C37 principle 3: N candidates → N photos in ONE message, not a drip feed.
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    await engine_deps.state.update_data(identity_photo_ids=["p1", "p2"])
+    bot = _as_mock(engine_deps.bot)
+    bot.send_media_group.return_value = [
+        MagicMock(message_id=910),
+        MagicMock(message_id=911),
+    ]
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("Кто из них?\n[[PHOTO: p1, p2]]", None)),
+    ):
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    bot.send_photo.assert_not_awaited()
+    media = bot.send_media_group.await_args.kwargs["media"]
+    assert [m.media for m in media] == ["p1", "p2"]
+    # the caption rides the LAST item (F2-55: it renders under the whole pack)
+    assert media[-1].caption and "Кто из них?" in media[-1].caption
+    assert media[0].caption is None
+
+
+async def test_the_album_keyboard_rides_its_own_trailing_message(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # An album accepts NO reply_markup — the ◀ must have its own carrier.
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    await engine_deps.state.update_data(identity_photo_ids=["p1", "p2"])
+    bot = _as_mock(engine_deps.bot)
+    bot.send_media_group.return_value = [MagicMock(message_id=920)]
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("Она же?\n[[PHOTO: p1, p2]]\n[[CONFIRM]]", None)),
+    ):
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    assert "reply_markup" not in bot.send_media_group.await_args.kwargs
+    assert last_send_kwargs(bot)["reply_markup"] is not None
+
+
+async def test_a_hallucinated_id_is_dropped_and_the_rest_still_posts(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # C13 per id: one survivor takes the SINGLE-photo path, never an album.
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    await engine_deps.state.update_data(identity_photo_ids=["p1"])
+    bot = _as_mock(engine_deps.bot)
+    bot.send_photo.return_value = MagicMock(message_id=930)
+    with (
+        structlog.testing.capture_logs() as logs,
+        patch(
+            "libs.flows.brain_dialog.run_once",
+            AsyncMock(return_value=("Смотри\n[[PHOTO: p1, INVENTED]]", None)),
+        ),
+    ):
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    bot.send_media_group.assert_not_awaited()
+    assert bot.send_photo.await_args.kwargs["photo"] == "p1"
+    assert any(e["event"] == "brain_dialog_photo_rejected" for e in logs)
+
+
+async def test_one_photo_still_takes_the_captioned_single_send(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # The 1-photo path is byte-identical to before the album work.
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    await engine_deps.state.update_data(identity_photo_ids=["p1"])
+    bot = _as_mock(engine_deps.bot)
+    bot.send_photo.return_value = MagicMock(message_id=940)
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("Её карточка\n[[PHOTO: p1]]", None)),
+    ):
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    bot.send_media_group.assert_not_awaited()
+    assert bot.send_photo.await_args.kwargs["caption"]
+
+
+async def test_more_than_ten_candidates_chunk_into_successive_albums(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # Telegram caps an album at 10; the caption belongs to the LAST pack.
+    ids = [f"p{i}" for i in range(12)]
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    await engine_deps.state.update_data(identity_photo_ids=ids)
+    bot = _as_mock(engine_deps.bot)
+    bot.send_media_group.return_value = [MagicMock(message_id=950)]
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("Все они\n[[PHOTO: " + ", ".join(ids) + "]]", None)),
+    ):
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    calls = bot.send_media_group.await_args_list
+    assert [len(c.kwargs["media"]) for c in calls] == [10, 2]
+    assert calls[0].kwargs["media"][-1].caption is None
+    assert calls[-1].kwargs["media"][-1].caption

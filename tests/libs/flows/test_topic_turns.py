@@ -512,9 +512,7 @@ async def test_failed_outcome_keeps_lines_and_arms_backoff(
     conductor.register_runner(Surface.DOCTOR_OPERATOR, runner)
     with capture_logs() as logs:
         await conductor.submit(_KEY, _line(1))
-        await _wait_for(
-            lambda: any(e["event"] == "topic_retry_armed" for e in logs)
-        )
+        await _wait_for(lambda: any(e["event"] == "topic_retry_armed" for e in logs))
     # a FAILED turn does NOT consume the batch — the line stays queued
     assert await conductor.queue.size(_KEY) == 1
     rt = conductor._rt(_KEY)

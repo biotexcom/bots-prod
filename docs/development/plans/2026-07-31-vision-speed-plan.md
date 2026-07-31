@@ -2436,6 +2436,19 @@ difference; every prefetched read still lands its `llm_usage` row (the recorder 
 **Files:**
 - Modify: `libs/flows/brain_markers.py:109-111,137-169,203-223`
 - Modify: `libs/flows/brain_dialog.py:321-364,651-663,759`
+- Create: `libs/flows/brain_reply_send.py` — see the Execute amendment below.
+
+> **AMENDED AT EXECUTE (2026-07-31).** `libs/flows/brain_dialog.py` was at 998 of
+> the 1000-line cap (`tests/tooling/dry/test_size_ratchets.py`, a fresh violator is a
+> hard red — the allowlist is shrink-only). T8's 3-line comment already grazed it, and
+> T10's album dispatch adds ~60 more, so the ratchet forced the split it exists to force.
+> The SENDING half moved out verbatim into **`libs/flows/brain_reply_send.py`**
+> (`send_reply` · `send_photo` · `send_album` · `CAPTION_MAX` · `ALBUM_MAX`): the engine
+> decides WHAT to say, the new module only puts it on the wire. `BrainTurnDeps` is
+> imported there under `TYPE_CHECKING` only, so the runtime import stays one-way.
+> Three registries follow the code to its new home — `test_file_send_guard`'s allowlist,
+> `test_brain_text_boundary`'s converter sites, and a new dry card in
+> `cards-libs-flows.md`. brain_dialog ends at 919 lines, the new module at 187.
 - Test: `tests/libs/flows/test_brain_markers.py`,
   `tests/libs/flows/test_brain_markers_properties.py:70`,
   `tests/libs/flows/test_brain_markers_reply.py`, `tests/libs/flows/test_brain_dialog.py`

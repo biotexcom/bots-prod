@@ -67,7 +67,9 @@ def test_parse_recovers_markers_in_any_order(
     parsed = parse_reply_markers(text)
     assert parsed.toast == toast.strip()
     assert parsed.facts == facts.strip()
-    assert parsed.photo_id == photo.strip()
+    # vision-speed: the marker carries N ids, comma- or space-separated. A
+    # Telegram file_id contains neither, so splitting on both is lossless.
+    assert parsed.photo_ids == tuple(photo.replace(",", " ").split())
     assert parsed.is_confirm is True
     assert parsed.body.strip() == body.strip()
     # Nothing marker-shaped may survive into the display body.

@@ -32,7 +32,6 @@ from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     Message,
-    ReplyParameters,
 )
 
 from libs.core.i18n import current_lang
@@ -43,6 +42,7 @@ from libs.flows.brain_markers import (
     split_silent_line,
     strip_leading_question_icon,
 )
+from libs.flows.brain_reply_send import send_reply
 from libs.flows.group_confirm import (
     group_confirm_keyboard,
     post_group_confirm,
@@ -68,8 +68,6 @@ from libs.middleware.dialog.content_filter import (
     ContentRule,
 )
 from libs.telegram.colored_button import styled_button
-from libs.telegram.llm_message import send_llm_text
-from libs.telegram.markdown_html import md_to_telegram_html
 from libs.telegram.media_albums import FilePair
 from libs.templates.claude_banners import (
     ClaudeBannerTemplates,
@@ -80,9 +78,6 @@ from libs.templates.content_filter import ContentFilterTemplates
 from libs.templates.flows import FlowPrompts
 
 logger = structlog.get_logger(__name__)
-
-# Telegram hard limit on a media caption (chars after entity parsing).
-_CAPTION_MAX = 1024
 
 # Fatal categories get Cancel only (retry-in-place is pointless); kept as a
 # 1-line copy of the normalizer's split — the engine must not import apps.*.
@@ -318,84 +313,6 @@ async def append_dialog_msgs(state: FSMContext, msg_ids: list[int]) -> None:
     ids = list(data.get("dialog_msg_ids", []))
     ids.extend(msg_ids)
     await state.update_data(dialog_msg_ids=ids, last_bot_msg_id=msg_ids[-1])
-
-
-async def _send_reply(
-    deps: BrainTurnDeps,
-    body: str,
-    keyboard: InlineKeyboardMarkup | None,
-    photo_id: str | None,
-    reply_parameters: ReplyParameters | None = None,
-) -> list[int]:
-    """Send the turn's reply; a whitelisted [[PHOTO:]] rides as a photo with
-    the body as HTML caption (over-1024 caption → bare photo + text follow-up
-    carrying the keyboard). `reply_parameters` (F2-12) anchors the FIRST sent
-    message. Returns every sent message id in order."""
-    if photo_id is None:
-        msgs = await send_llm_text(
-            deps.bot,
-            deps.target.chat_id,
-            body,
-            reply_markup=keyboard,
-            message_thread_id=deps.target.thread_id,
-            sender=deps.group_sender,
-            reply_parameters=reply_parameters,
-        )
-        return [m.message_id for m in msgs]
-    caption = md_to_telegram_html(body)
-    if len(caption) <= _CAPTION_MAX:
-        msg = await _send_photo(
-            deps,
-            photo_id,
-            caption=caption,
-            parse_mode="HTML",
-            reply_markup=keyboard,
-            reply_parameters=reply_parameters,
-        )
-        return [msg.message_id]
-    photo_msg = await _send_photo(deps, photo_id, reply_parameters=reply_parameters)
-    msgs = await send_llm_text(
-        deps.bot,
-        deps.target.chat_id,
-        body,
-        reply_markup=keyboard,
-        message_thread_id=deps.target.thread_id,
-        sender=deps.group_sender,
-    )
-    return [photo_msg.message_id, *(m.message_id for m in msgs)]
-
-
-async def _send_photo(
-    deps: BrainTurnDeps,
-    photo_id: str,
-    *,
-    caption: str | None = None,
-    parse_mode: str | None = None,
-    reply_markup: InlineKeyboardMarkup | None = None,
-    reply_parameters: ReplyParameters | None = None,
-) -> Message:
-    """One photo out — through the flood-aware gateway for GROUP traffic
-    (fix-1 F2-21), raw `bot` on DM surfaces."""
-    if deps.group_sender is not None:
-        assert deps.target.thread_id is not None
-        return await deps.group_sender.send_photo(
-            deps.target.chat_id,
-            photo_id,
-            message_thread_id=deps.target.thread_id,
-            caption=caption,
-            parse_mode=parse_mode,
-            reply_markup=reply_markup,
-            reply_parameters=reply_parameters,
-        )
-    return await deps.bot.send_photo(
-        chat_id=deps.target.chat_id,
-        photo=photo_id,
-        caption=caption,
-        parse_mode=parse_mode,
-        reply_markup=reply_markup,
-        message_thread_id=deps.target.thread_id,
-        reply_parameters=reply_parameters,
-    )
 
 
 async def _send_plain(
@@ -650,19 +567,21 @@ async def _handle_turn_error(
     return TurnOutcome.POSTED
 
 
-async def _resolve_photo_marker(
-    deps: BrainTurnDeps, photo_id: str | None, log_extra: dict[str, Any]
-) -> str | None:
-    """Enforce the identity-photo whitelist on an ALREADY-split marker value
-    (the split itself moved into `parse_reply_markers` — F2-16 parse-first)."""
-    if photo_id is not None:
-        data = await deps.state.get_data()
-        if photo_id not in {str(i) for i in data.get("identity_photo_ids", [])}:
-            # A non-whitelisted id is NEVER posted (C13) — drop the marker,
-            # fall back to plain text.
-            logger.warning("brain_dialog_photo_rejected", file_id=photo_id, **log_extra)
-            photo_id = None
-    return photo_id
+async def _resolve_photo_markers(
+    deps: BrainTurnDeps, photo_ids: tuple[str, ...], log_extra: dict[str, Any]
+) -> tuple[str, ...]:
+    """Enforce the identity-photo whitelist PER ID on an ALREADY-split marker
+    value (the split itself moved into `parse_reply_markers` — F2-16
+    parse-first). A non-whitelisted id is NEVER posted (C13): it is dropped and
+    the rest of the album still goes out."""
+    if not photo_ids:
+        return ()
+    data = await deps.state.get_data()
+    allowed = {str(i) for i in data.get("identity_photo_ids", [])}
+    for pid in photo_ids:
+        if pid not in allowed:
+            logger.warning("brain_dialog_photo_rejected", file_id=pid, **log_extra)
+    return tuple(pid for pid in photo_ids if pid in allowed)
 
 
 def _seam_reply_targets(deps: BrainTurnDeps) -> frozenset[int]:
@@ -758,7 +677,7 @@ async def _turn_task_body(
         # dialog) — the adapter answers the press with the toast INSTANTLY and
         # verifies the committed payload against the facts after ✅.
         await deps.state.update_data(confirm_toast=toast, confirm_facts=facts)
-    photo_id = await _resolve_photo_marker(deps, parsed.photo_id, log_extra)
+    photo_ids = await _resolve_photo_markers(deps, parsed.photo_ids, log_extra)
     # ф5а carried finding 1: the five well-formed splits above have run; scrub any
     # SURVIVING marker fragment (a second whole marker, or a split/unterminated
     # one) so no raw `[[…` reaches a person on any surface.
@@ -799,8 +718,8 @@ async def _turn_task_body(
             reply_parameters=reply_params,
         )
     else:
-        msg_ids = await _send_reply(
-            deps, body, keyboard, photo_id, reply_parameters=reply_params
+        msg_ids = await send_reply(
+            deps, body, keyboard, photo_ids, reply_parameters=reply_params
         )
     # f8b §4.10: observer questions are PERMANENT correspondence — never
     # tracked for ✅/◀ cleanup. Only confirm proposals (and every DM reply)

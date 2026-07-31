@@ -97,7 +97,7 @@ async def test_s2_one_dialog_four_turns_confirmed(
     with (
         patch("libs.llm.engine.claude_process_manager.query", fake_query),
         patch(
-            "libs.flows.brain_dialog.send_llm_text",
+            "libs.flows.brain_reply_send.send_llm_text",
             AsyncMock(return_value=[SimpleNamespace(message_id=200)]),
         ),
     ):

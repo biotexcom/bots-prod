@@ -106,9 +106,16 @@ def split_facts_line(text: str) -> tuple[str, str | None]:
     return _split_marker_line(text, FACTS_PREFIX)
 
 
-def split_photo_line(text: str) -> tuple[str, str | None]:
-    """Strip the FIRST whole `[[PHOTO: <file_id>]]` line; return (text, id)."""
-    return _split_marker_line(text, PHOTO_PREFIX)
+def split_photo_line(text: str) -> tuple[str, tuple[str, ...]]:
+    """Strip the FIRST whole `[[PHOTO: <id>[, <id>…]]]` line; return (text, ids).
+
+    Comma- or whitespace-separated inside the ONE marker line — the identity
+    confrontation shows every candidate's face in one album (case-bank C37
+    principle 3). No marker, or an empty value, is an empty tuple."""
+    body, value = _split_marker_line(text, PHOTO_PREFIX)
+    if value is None:
+        return body, ()
+    return body, tuple(part for part in value.replace(",", " ").split() if part)
 
 
 def split_silent_line(text: str) -> tuple[str, str | None]:
@@ -141,7 +148,7 @@ class ParsedReply:
     body: str
     toast: str | None
     facts: str | None
-    photo_id: str | None
+    photo_ids: tuple[str, ...]
     reply_to_id: int | None
     self_report: str | None
     is_confirm: bool
@@ -154,7 +161,7 @@ def parse_reply_markers(final_text: str) -> ParsedReply:
     2026-07-21/22 were exactly this ordering whim)."""
     body, toast = split_toast_line(final_text)
     body, facts = split_facts_line(body)
-    body, photo_id = split_photo_line(body)
+    body, photo_ids = split_photo_line(body)
     body, reply_to_id = split_reply_line(body)
     body, self_report = split_self_line(body)
     body, is_confirm = split_confirm_sentinel(body)
@@ -162,7 +169,7 @@ def parse_reply_markers(final_text: str) -> ParsedReply:
         body=body,
         toast=toast,
         facts=facts,
-        photo_id=photo_id,
+        photo_ids=photo_ids,
         reply_to_id=reply_to_id,
         self_report=self_report,
         is_confirm=is_confirm,

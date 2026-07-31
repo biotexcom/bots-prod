@@ -6,6 +6,7 @@
 - `libs.flows.observer_protocols` — narrow DI §14 slices of the fate repo
 - `libs.flows.delivered_refs` — deliveries map: (chat, message) → what the bot delivered
 - `libs.flows.brain_markers` — the ONE brain-reply marker grammar (parse + scrub)
+- `libs.flows.brain_reply_send` — how a turn's reply reaches the room (text · photo · album)
 
 ### libs.flows.topic_turns
 `libs/flows/topic_turns.py`
@@ -191,3 +192,26 @@
   (`libs.core.uzbek_latin`) — both run AFTER this on the display path.
 - **Example** (from `_turn_task_body`): `parsed = parse_reply_markers(final_text)`
   then `body = scrub_marker_fragments(parsed.body, log_extra)`.
+
+### libs.flows.brain_reply_send
+`libs/flows/brain_reply_send.py`
+**Card scope:** paths `libs/flows/brain_reply_send.py` · verified `2db5cc81c`
+- **Use when:** a brain turn's composed reply has to reach the room. One call,
+  `send_reply(deps, body, keyboard, photo_ids, reply_parameters=…)`, picks the
+  shape by COUNT: 0 ids → text; 1 → a captioned photo carrying the keyboard;
+  2+ → albums of ≤10 with the body captioning the LAST item and the keyboard on
+  its own trailing message (an album accepts no `reply_markup`). Returns every
+  sent message id in order, for the dialog's collapse ledger.
+- **Extension points:** `CAPTION_MAX` / `ALBUM_MAX` (Telegram's own ceilings);
+  `send_photo` / `send_album` are the two transport halves — each already picks
+  the paced `GroupSender` for group traffic and the raw `bot` on a DM, so a new
+  media kind adds a sibling rather than a branch at a call site.
+- **NOT for / do not merge with:** `libs.telegram.file_send` — that dispatcher is
+  group-shaped and 3-way by stored KIND; here the ids are `[[PHOTO:]]` values
+  already whitelisted from in-dialog captures, and the DM branch carries no
+  thread id (the same reason this module is named in `test_file_send_guard`'s
+  allowlist). Split OUT of `libs.flows.brain_dialog` at vision-speed T10 — the
+  engine decides WHAT to say, this module only puts it on the wire; do not fold
+  it back.
+- **Example** (`brain_dialog._turn_task_body`):
+  `msg_ids = await send_reply(deps, body, keyboard, photo_ids, reply_parameters=reply_params)`

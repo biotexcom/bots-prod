@@ -17,6 +17,7 @@ def _as_mock(obj: object) -> AsyncMock:
     assert isinstance(obj, AsyncMock)
     return obj
 
+
 async def test_happy_path_edits_last_and_deletes_rest() -> None:
     bot = AsyncMock()
     policy = CollapsePolicy(
