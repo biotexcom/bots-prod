@@ -946,3 +946,113 @@ async def test_resumed_retry_records_one_message_turn(
     )
     assert [r["kind"] for r in rows] == ["message", "brain_reply"]  # NO error turn
     assert rows[0]["payload"]["resumed"] is True
+
+
+# ---- vision-speed T11: a turn limit is not a broken resume -------------------
+
+
+async def test_a_turn_limit_on_a_resumed_session_never_retries_bare() -> None:
+    # THE live amnesia (2026-07-31): a healthy session that burns its turn
+    # budget was read as a broken resume — the engine silently re-asked with the
+    # bare INPUT (no HISTORY/STATE/LABS) and OVERWROTE the pointer, so the brain
+    # that had just read the passport was abandoned mid-dialog.
+    store = _store()
+    await store.set_pointer(1, "sid-healthy")
+    calls: list[Any] = []
+
+    async def fake(*, prompt: str, options: Any) -> AsyncGenerator[Any]:
+        calls.append(options)
+        yield _result(
+            sid="sid-healthy", is_error=True, result=None, subtype="error_max_turns"
+        )
+
+    mgr = ClaudeProcessManager(cwd="/x", session_store=store)
+    with (
+        patch("libs.llm.engine.claude_process_manager.query", fake),
+        structlog.testing.capture_logs() as logs,
+    ):
+        events = await _collect(mgr)
+    assert len(calls) == 1  # no second, bare attempt
+    assert events[-1].kind == "error"
+    assert await store.get_pointer(1) == "sid-healthy"  # the session SURVIVES
+    assert any(log["event"] == "claude_turn_limit" for log in logs)
+
+
+async def test_a_real_resume_failure_still_retries_bare_by_default() -> None:
+    # The conservative half: `error_during_execution` CAN be a corrupt-resume
+    # crash, so it keeps the existing silent fresh retry.
+    store = _store()
+    await store.set_pointer(1, "sid-bad")
+    calls: list[Any] = []
+
+    async def fake(*, prompt: str, options: Any) -> AsyncGenerator[Any]:
+        calls.append(options)
+        if options.resume is not None:
+            yield _result(sid="x", is_error=True, subtype="error_during_execution")
+            return
+        yield _result(sid="sid-fresh", result="recovered")
+
+    mgr = ClaudeProcessManager(cwd="/x", session_store=store)
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
+        events = await _collect(mgr)
+    assert [c.resume for c in calls] == ["sid-bad", None]
+    assert events[-1] == StreamEvent(kind="end", text="recovered")
+
+
+async def test_fail_and_clear_drops_the_dead_session_instead_of_asking_bare() -> None:
+    store = _store()
+    await store.set_pointer(1, "sid-bad")
+    calls: list[Any] = []
+
+    async def fake(*, prompt: str, options: Any) -> AsyncGenerator[Any]:
+        calls.append(options)
+        yield _result(sid="x", is_error=True, subtype="error_during_execution")
+
+    mgr = ClaudeProcessManager(
+        cwd="/x", session_store=store, resume_fallback="fail_and_clear"
+    )
+    with (
+        patch("libs.llm.engine.claude_process_manager.query", fake),
+        structlog.testing.capture_logs() as logs,
+    ):
+        events = await _collect(mgr)
+    assert len(calls) == 1
+    assert events[-1].kind == "error"
+    assert await store.get_pointer(1) is None  # cleared → next turn rebuilds
+    assert any(log["event"] == "claude_session_lost" for log in logs)
+
+
+async def test_a_turn_limit_on_a_FRESH_attempt_is_still_just_an_error() -> None:
+    # No session to protect, nothing to retry — the manager sees the surface's
+    # banner exactly as before, and no pointer is written for a failed turn.
+    store = _store()
+    calls: list[Any] = []
+
+    async def fake(*, prompt: str, options: Any) -> AsyncGenerator[Any]:
+        calls.append(options)
+        yield _result(
+            sid="sid-x", is_error=True, result=None, subtype="error_max_turns"
+        )
+
+    mgr = ClaudeProcessManager(cwd="/x", session_store=store)
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
+        events = await _collect(mgr)
+    assert len(calls) == 1
+    assert events[-1].kind == "error"
+    assert await store.get_pointer(1) is None
+
+
+async def test_every_error_result_logs_its_subtype() -> None:
+    # Grill G2's STRONG half: the turn-limit branch keys on a CLI string we do
+    # not own, so an upstream rename must be visible in prod on its first hit.
+    async def fake(*, prompt: str, options: Any) -> AsyncGenerator[Any]:
+        yield _result(sid="s", is_error=True, result=None, subtype="error_brand_new")
+
+    mgr = ClaudeProcessManager(cwd="/x", session_store=_store())
+    with (
+        patch("libs.llm.engine.claude_process_manager.query", fake),
+        structlog.testing.capture_logs() as logs,
+    ):
+        await _collect(mgr)
+    errs = [e for e in logs if e["event"] == "claude_process_stream_error"]
+    assert errs and errs[0]["subtype"] == "error_brand_new"

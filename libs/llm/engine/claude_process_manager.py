@@ -7,7 +7,7 @@ import hashlib
 from collections.abc import AsyncGenerator, Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Final, Literal, cast
 from uuid import uuid4
 
 import structlog
@@ -58,6 +58,20 @@ _STREAM_IDLE_TIMEOUT: float = 120.0
 _MAX_BUFFER_SIZE: int = 1024 * 1024
 
 type ClaudeModel = Literal["sonnet", "opus"]
+
+# A CLI error result whose subtype names a TURN problem, not a session one. A
+# turn cap is the brain running out of steps — the session behind it is healthy
+# and MUST NOT be thrown away (the 2026-07-31 amnesia: the engine re-asked with
+# the bare INPUT and the manager was told «Фото до меня не дошло»). Deliberately
+# conservative: `error_during_execution` can be a corrupt-resume crash and stays
+# in the retry class.
+TURN_ERROR_SUBTYPES: Final[frozenset[str]] = frozenset({"error_max_turns"})
+
+# What to do when a RESUMED attempt truly failed. "retry_bare" (the status quo)
+# silently re-asks the same question on a fresh session — fine for a one-shot
+# surface, amnesia for a stateful dialog. "fail_and_clear" drops the dead
+# session and shows the surface's banner instead.
+type ResumeFallback = Literal["retry_bare", "fail_and_clear"]
 type StopReason = Literal["fresh_start", "confirm", "cancel", "error"]
 
 MODEL_SONNET: ClaudeModel = "sonnet"
@@ -225,6 +239,7 @@ class ClaudeProcessManager:
         "_pending_stops",
         "_pool",
         "_recorder",
+        "_resume_fallback",
         "_skills_roots",
         "_store",
         "_surface",
@@ -251,6 +266,7 @@ class ClaudeProcessManager:
         recorder: DialogRecorder | None = None,
         surface: Surface | None = None,
         hooks: dict[HookEvent, list[HookMatcher]] | None = None,
+        resume_fallback: ResumeFallback = "retry_bare",
     ) -> None:
         # `tools`: "" disables all tools (the eager-rules normalizer needs none),
         # "default" enables all, or a name list like "Skill". `max_turns=None`
@@ -283,6 +299,7 @@ class ClaudeProcessManager:
         self._surface = surface
         self._cwd = cwd
         self._max_turns = max_turns
+        self._resume_fallback = resume_fallback
         self._tools = tools
         self._model = model
         self._store = session_store
@@ -595,6 +612,29 @@ class ClaudeProcessManager:
                                                 or result.subtype
                                                 or "Unknown error"
                                             )
+                                            subtype = result.subtype
+                                            if subtype in TURN_ERROR_SUBTYPES:
+                                                # A healthy session that ran out
+                                                # of turns: no retry, no pointer
+                                                # write — the manager's next
+                                                # message resumes THIS session
+                                                # with its full memory.
+                                                logger.warning(
+                                                    "claude_turn_limit",
+                                                    tid=telegram_id,
+                                                    sid=attempt_resume,
+                                                    subtype=subtype,
+                                                    max_turns=self._max_turns,
+                                                )
+                                                _capture_error_turn(
+                                                    handle,
+                                                    automint=automint,
+                                                    error=err,
+                                                )
+                                                yield StreamEvent(
+                                                    kind="error", text=err
+                                                )
+                                                return
                                             if attempt_resume is not None:
                                                 retry_fresh_error = err
                                                 break
@@ -602,6 +642,7 @@ class ClaudeProcessManager:
                                                 "claude_process_stream_error",
                                                 tid=telegram_id,
                                                 error=err,
+                                                subtype=subtype,
                                                 api_error_status=result.api_error_status,
                                             )
                                             _capture_error_turn(
@@ -659,7 +700,8 @@ class ClaudeProcessManager:
                         # never a truncated answer from a broken resume.
                         retry_fresh_error = "stream closed without result"
                     if retry_fresh_error is not None:
-                        # ANY failure of a resumed attempt → ONE silent fresh
+                        # A TRUE failure of a resumed attempt (a turn limit
+                        # already returned above). Default: ONE silent fresh
                         # retry (design §2.1); never a banner for resume alone.
                         logger.warning(
                             "claude_session_resume_failed",
@@ -667,6 +709,23 @@ class ClaudeProcessManager:
                             sid=attempt_resume,
                             error=retry_fresh_error,
                         )
+                        if self._resume_fallback == "fail_and_clear":
+                            # The dead session's pointer + mirror are useless;
+                            # dropping them makes the NEXT message rebuild a
+                            # full preamble instead of asking a bare question
+                            # of a brain with no memory (vision-speed §4.10).
+                            if self._store is not None:
+                                await self._store.clear(telegram_id)
+                            logger.warning(
+                                "claude_session_lost",
+                                tid=telegram_id,
+                                sid=attempt_resume,
+                            )
+                            _capture_error_turn(
+                                handle, automint=automint, error=retry_fresh_error
+                            )
+                            yield StreamEvent(kind="error", text=retry_fresh_error)
+                            return
                         attempt_resume = None
                         continue
                     # Stream closed with no ResultMessage on a FRESH attempt —

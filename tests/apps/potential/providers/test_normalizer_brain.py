@@ -70,6 +70,10 @@ async def test_normalizer_provider_injects_brain_and_deny_list(
     assert mgr._model == MODEL_OPUS
     assert mgr._pool is DEFAULT_POOL
     assert mgr._tools == ""
+    # vision-speed §4.10: the surface's turn ceiling and resume policy reach
+    # the RESOLVED manager — a dropped forward is invisible to a config test.
+    assert mgr._max_turns == 10
+    assert mgr._resume_fallback == "fail_and_clear"
     from libs.llm.engine.normalizer_surface import SURFACES
     from libs.models.enums import Surface
 

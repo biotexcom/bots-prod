@@ -28,6 +28,7 @@ from libs.llm.engine.claude_process_manager import (
     DENY_WRITE_EXEC,
     MODEL_OPUS,
     ClaudeModel,
+    ResumeFallback,
 )
 from libs.llm.engine.redis_session_store import Surface as MemoryNamespace
 from libs.models.enums import Surface
@@ -54,6 +55,15 @@ class SurfaceConfig:
     # surface's memory group). None for memory-less surfaces. Same closed set as
     # the store's own `Surface` literal, so a typo can't split a manager's memory.
     memory_namespace: MemoryNamespace | None = None
+    # The CLI turn cap for this surface. None drops the cap entirely (the QA
+    # assistant's Skills flow). A rich producer compose turn is read_file +
+    # search_identity + record_identity_answer + link_by_passport +
+    # set_switch_program + send_to_lab + the reply — about 8 assistant turns.
+    max_turns: int | None = 3
+    # What a TRUE resume failure does on this surface (vision-speed §4.10):
+    # "retry_bare" re-asks on a fresh session, "fail_and_clear" drops the dead
+    # session so the NEXT message rebuilds a full preamble.
+    resume_fallback: ResumeFallback = "retry_bare"
 
     @property
     def memory(self) -> bool:
@@ -168,4 +178,11 @@ def build_normalizer_config(
         # pre-prod check of this choice
         common=common,  # shared fragments (1c: conductor + dialog-output)
         disallowed_tools=DENY_ALL_FS,
+        # vision-speed §4.10: only the ANALYSES dialog raises its ceiling and
+        # refuses the bare-retry — TREATMENT is a short one-shot flow and keeps
+        # the defaults.
+        max_turns=10 if surface is Surface.MANAGER_ANALYSES else 3,
+        resume_fallback=(
+            "fail_and_clear" if surface is Surface.MANAGER_ANALYSES else "retry_bare"
+        ),
     )

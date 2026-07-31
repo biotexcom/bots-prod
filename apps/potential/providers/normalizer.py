@@ -52,8 +52,9 @@ class NormalizerProvider(Provider):
         # Unified onto SurfaceConfig (conduit-1b): the manager brain now lives in
         # the SURFACES registry like lab-operator. Behaviour-identical — the
         # builder reproduces every config arg (model, DENY_ALL_FS, tools="",
-        # "norm" memory, pool == DEFAULT_POOL); max_turns stays the manager's own
-        # default of 3 (neither path passes it).
+        # "norm" memory, pool == DEFAULT_POOL). Since vision-speed §4.10 the
+        # turn ceiling and the resume policy ride the config too — this surface
+        # gets 10 turns and `fail_and_clear`; TREATMENT keeps the defaults.
         cfg = build_normalizer_config(
             surface=Surface.MANAGER_ANALYSES,
             brain_dir=settings.potential_normalizer_project_path,
@@ -82,6 +83,10 @@ class NormalizerProvider(Provider):
             session_store=RedisSessionStore(r, surface=cfg.memory_namespace),
             recorder=recorder,
             surface=Surface.MANAGER_ANALYSES,
+            # vision-speed §4.10: the turn ceiling and the resume policy are
+            # SURFACE data — the config decides, the provider only forwards.
+            max_turns=cfg.max_turns,
+            resume_fallback=cfg.resume_fallback,
         )
         yield mgr
         await mgr.stop_all()
@@ -122,6 +127,10 @@ class TreatmentNormalizerProvider(Provider):
             session_store=RedisSessionStore(r, surface=cfg.memory_namespace),
             recorder=recorder,
             surface=Surface.TREATMENT,
+            # vision-speed §4.10: the turn ceiling and the resume policy are
+            # SURFACE data — the config decides, the provider only forwards.
+            max_turns=cfg.max_turns,
+            resume_fallback=cfg.resume_fallback,
         )
         yield mgr
         await mgr.stop_all()

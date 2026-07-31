@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 2db5cc81c · symbols 718 · documented 433 · undocumented 285 -->
+<!-- generated: 4086806d7 · symbols 719 · documented 433 · undocumented 286 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -33,14 +33,14 @@
 `build_calendar(lang) -> StyledCalendar` — Build StyledCalendar with bilingual month/weekday names. · `libs/flows/date_picker.py:90`
 `build_confirm_keyboard() -> InlineKeyboardMarkup` — F2-37: a DM confirmation offers ✅ and ◀ — nothing else. · `libs/flows/brain_dialog.py:250`
 `build_date_context(cb, state, entity_id_key) -> tuple[int, int, int]` — Public helper: consumer's day-select / CANCEL handler reads context. · `libs/flows/date_picker.py:95`
-`build_doctor_operator_config(brain_dir, operator_pool, common_paths) -> SurfaceConfig` — The doctor-operator surface (ф5 §4.3): RU output (the doctor group is · `libs/llm/engine/normalizer_surface.py:120`
-`build_document_reader_config(brain_dir, lab_pool) -> SurfaceConfig` — The one shared vision adapter's surface (design §3/§4): the read_file · `libs/llm/engine/normalizer_surface.py:79`
+`build_doctor_operator_config(brain_dir, operator_pool, common_paths) -> SurfaceConfig` — The doctor-operator surface (ф5 §4.3): RU output (the doctor group is · `libs/llm/engine/normalizer_surface.py:130`
+`build_document_reader_config(brain_dir, lab_pool) -> SurfaceConfig` — The one shared vision adapter's surface (design §3/§4): the read_file · `libs/llm/engine/normalizer_surface.py:89`
 `build_failed() -> str` · `libs/templates/report.py:14`
 `build_ffmpeg_args(in_path, out_path, frames, max_width) -> list[str]` — The injection-safe ffmpeg arg list for ONE montage JPEG. Pure. · `libs/vision/frames.py:41`
 `build_file(start, end, kind) -> ReportFile | None` · `libs/reporting/builder.py:19`
 `build_gemini_client(settings) -> genai.Client` — Build a headless Vertex client (service-account ADC). Fail-fast with a · `libs/llm/gemini/client.py:35`
-`build_lab_operator_config(brain_dir, operator_pool, common_paths) -> SurfaceConfig` — The lab-operator surface (design §1.2). Sonnet 5 text-reasoning (fix-2b · `libs/llm/engine/normalizer_surface.py:97`
-`build_normalizer_config(surface, brain_dir, claude_pool, common) -> SurfaceConfig` — The manager's normalizer surface (foundation §4/§5). Sonnet 5 text · `libs/llm/engine/normalizer_surface.py:146`
+`build_lab_operator_config(brain_dir, operator_pool, common_paths) -> SurfaceConfig` — The lab-operator surface (design §1.2). Sonnet 5 text-reasoning (fix-2b · `libs/llm/engine/normalizer_surface.py:107`
+`build_normalizer_config(surface, brain_dir, claude_pool, common) -> SurfaceConfig` — The manager's normalizer surface (foundation §4/§5). Sonnet 5 text · `libs/llm/engine/normalizer_surface.py:156`
 `build_observer_state_lines(pending, open_relays, recent, incoming_open) -> list[str]` — Up to three English-labelled STATE lines (design §4.2). `incoming_open` · `libs/flows/observer_proposals.py:604`
 `build_period_keyboard() -> InlineKeyboardMarkup` · `libs/templates/report_picker.py:53`
 `build_question_keyboard() -> InlineKeyboardMarkup` — F2-37: a DM question offers ◀ only — the answer is typed, not pressed. · `libs/flows/brain_dialog.py:260`
@@ -73,7 +73,7 @@
 ## clear
 `clear(telegram_id) -> None` — Boundary cleanup (design §2.3): pointer + every transcript key of the · `libs/llm/engine/redis_session_store.py:96`
 `clear_all(bot, chat_id) -> int` — Delete all tracked messages and clear the list. Returns count. · `libs/telegram/message_tracker.py:50`
-`clear_memory(telegram_id) -> None` — Boundary deletion (design §2.3): transcript keys + session pointer. · `libs/llm/engine/claude_process_manager.py:329`
+`clear_memory(telegram_id) -> None` — Boundary deletion (design §2.3): transcript keys + session pointer. · `libs/llm/engine/claude_process_manager.py:346`
 `clear_registry() -> None` — Test-only: reset the module-level registry between tests. · `libs/llm/mcp/registry.py:230`
 
 ## close
@@ -348,7 +348,7 @@
 `register_content_rules(content_mw) -> None` — Register the BrainDialogSG ContentRules (1d Task 15 / Gemini F4). · `libs/flows/brain_dialog.py:215`
 `register_redis_hook_globally(dp, storage) -> None` — Redis flush on startup/shutdown, preserving menu and session keys. · `libs/dev/redis_hooks.py:62`
 `register_runner(surface, runner) -> None` — Bind a surface's batch runner — the conductor calls it per topic. · `libs/flows/topic_turns.py:297`
-`register_surface(cfg) -> None` · `libs/llm/engine/normalizer_surface.py:69`
+`register_surface(cfg) -> None` · `libs/llm/engine/normalizer_surface.py:79`
 `register_text_step(router, step, anchor, on_done, on_anchor_lost) -> None` — Register the message handler for one `TextStep` on `router`. · `libs/flows/text_step.py:68`
 `register_tool(tool) -> None` · `libs/llm/mcp/registry.py:212`
 
@@ -390,7 +390,7 @@
 `run_turn_with_confirm_lift(proposals, sender, chat_id, thread_id, log_extra, run) -> TurnOutcome` — F2-53 §4: the shared group-runner protocol — lift every pending confirm's · `libs/flows/group_confirm.py:276`
 
 ## send
-`send(telegram_id, question, remember, on_init, tool_context, media, capture) -> AsyncGenerator[StreamEvent]` · `libs/llm/engine/claude_process_manager.py:475`
+`send(telegram_id, question, remember, on_init, tool_context, media, capture) -> AsyncGenerator[StreamEvent]` · `libs/llm/engine/claude_process_manager.py:492`
 `send_album(deps, media, reply_parameters) -> list[Message]` — One album out — the paced gateway for GROUP traffic, raw `bot` on DM. · `libs/flows/brain_reply_send.py:172`
 `send_and_track(bot, chat_id, text, message_thread_id, kwargs) -> int` — Send a message and track its ID. Returns message_id. · `libs/telegram/message_tracker.py:34`
 `send_as_photo_or_document(api, chat_id, file_id, thread_id, mime, fetch_bytes, opts) -> Message` — Post a file that WANTS to look like a photo (a card's passport image). · `libs/telegram/file_send.py:209`
@@ -455,9 +455,9 @@
 
 ## stop
 `stop() -> None` — Drain up to DRAIN_TIMEOUT_S, then cancel workers + leftover futures. · `libs/telegram/group_sender.py:394`
-`stop(telegram_id, reason) -> None` · `libs/llm/engine/claude_process_manager.py:334`
-`stop_all() -> None` · `libs/llm/engine/claude_process_manager.py:367`
-`stop_background(telegram_id, reason) -> None` · `libs/llm/engine/claude_process_manager.py:357`
+`stop(telegram_id, reason) -> None` · `libs/llm/engine/claude_process_manager.py:351`
+`stop_all() -> None` · `libs/llm/engine/claude_process_manager.py:384`
+`stop_background(telegram_id, reason) -> None` · `libs/llm/engine/claude_process_manager.py:374`
 
 ## submit
 `submit(channel, telegram_id, name, age, phone_e164, has_ad) -> IntakeOutcome` — Create/refresh/keep/skip a contact for this phone in ONE transaction. · `libs/ad_intake/service.py:42`
@@ -591,7 +591,7 @@
 `static_prompt(getter) -> AsyncStrGetter` — Adapt a sync no-arg bilingual template method to `AsyncStrGetter`. · `libs/templates/flows.py:152`
 `strip_leading_question_icon(body, log_extra) -> str` — Drop a leading ❓ from a reply body (and say so in the log). · `libs/flows/brain_markers.py:233`
 `styled_button(text, callback_data, url, style) -> InlineKeyboardButton` · `libs/telegram/colored_button.py:26`
-`surface_config(surface) -> SurfaceConfig` · `libs/llm/engine/normalizer_surface.py:75`
+`surface_config(surface) -> SurfaceConfig` · `libs/llm/engine/normalizer_surface.py:85`
 `text_input() -> str` — Universal text-input prompt — `«Введите текст…»` / `«Matn kiriting…»`. · `libs/templates/flows.py:29`
 `to_bytes() -> bytes` · `libs/reporting/workbook.py:199`
 `touch_heartbeat() -> None` — Stamp the last-committed-turn heartbeat (Tashkent ISO) — the watchman · `libs/flows/topic_turns.py:205`
@@ -676,7 +676,7 @@
 `ManagerRole` — Manager roles — stored as text in public.managers. · `libs/models/enums.py:12`
 `ManagerRoleReader` — BatchService — get active managers for position calc. · `libs/repositories/protocols.py:24`
 `ManagerSeat` — A round-robin candidate: who, what name, last ad-lead assignment. · `libs/ad_intake/models.py:10`
-`MediaAttachment` — One in-memory file handed DIRECTLY to the model as a streaming-input · `libs/llm/engine/claude_process_manager.py:81`
+`MediaAttachment` — One in-memory file handed DIRECTLY to the model as a streaming-input · `libs/llm/engine/claude_process_manager.py:95`
 `MrzChecksPayload` — The `mrz_checks` block of the tool payload (fix-3 Post-work: a typo in · `libs/llm/mcp/tools/read_file.py:56`
 `MrzVerdict` · `libs/core/mrz.py:17`
 `ObserverProposalKind` — What the observer proposed — the fate table's analytics key. · `libs/flows/observer_proposals.py:49`
@@ -718,10 +718,10 @@
 `SpeakerRole` — Who wrote a relayed/prefixed line, as brains and the speech composer read · `libs/models/enums.py:21`
 `StagingStore` — Where a tool parks a VALIDATED but uncommitted action until the ✅ press · `libs/llm/mcp/registry.py:101`
 `StepValue` — Validator result: parsed value when `ok`, else bilingual error text. · `libs/flows/text_step.py:36`
-`StreamEvent` · `libs/llm/engine/claude_process_manager.py:75`
+`StreamEvent` · `libs/llm/engine/claude_process_manager.py:89`
 `Suggestion` · `libs/flows/preconfirm.py:53`
 `Surface` — Which BRAIN is running. The MCP gate's second axis (design §5) and the · `libs/models/enums.py:36`
-`SurfaceConfig` · `libs/llm/engine/normalizer_surface.py:36`
+`SurfaceConfig` · `libs/llm/engine/normalizer_surface.py:37`
 `TextInputLLMConfig` — Phase S12 — slimmed-down config (no confirm/manual/manual_confirm). · `libs/flows/text_input_llm.py:99`
 `TextStep` — One validated text-input step. · `libs/flows/text_step.py:44`
 `ThreadSpeech` — Strings the thread MESSAGE itself renders (the buttons live per-app). · `libs/templates/thread_speech.py:14`
@@ -761,7 +761,7 @@
 `BrainDialogsRepo` — asyncpg writes for brain_dialogs (+turns); raises — the recorder swallows. · `libs/llm/capture/repo.py:29`
 `CachedManagerLookup` — Resolve a manager by telegram_id with a 60s positive+negative cache. · `libs/telegram/manager_lookup.py:22`
 `ClaimGuard` — Builds the SDK hook pair enforcing claim ↔ tool-call consistency. · `libs/llm/hooks/claim_guard.py:355`
-`ClaudeProcessManager` · `libs/llm/engine/claude_process_manager.py:214`
+`ClaudeProcessManager` · `libs/llm/engine/claude_process_manager.py:228`
 `ClaudeVisionReader` · `libs/vision/claude_reader.py:81`
 `ContentFilterMiddleware` — Block message-events whose content type is not allowed for the current FSM state. · `libs/middleware/dialog/content_filter.py:38`
 `DeliveredRefsRepo` — asyncpg persistence for the deliveries map; raises — callers degrade. · `libs/flows/delivered_refs.py:63`
@@ -813,8 +813,8 @@
 `DEFAULT_CONCURRENCY = 2` · `libs/llm/engine/claude_pool.py:19`
 `DEFAULT_POOL = ClaudePool('default', asyncio.Semaphore(DEFAULT_CONCURRENCY)…` · `libs/llm/engine/claude_pool.py:40`
 `DELETABLE_SERVICE_TYPES = SERVICE_CONTENT_TYPES - UNDELETABLE_SERVICE_TYPES` · `libs/telegram/service_messages.py:69`
-`DENY_ALL_FS = (*DENY_WRITE_EXEC, 'Read')` · `libs/llm/engine/claude_process_manager.py:72`
-`DENY_WRITE_EXEC = ('Edit', 'Write', 'Bash', 'NotebookEdit')` · `libs/llm/engine/claude_process_manager.py:71`
+`DENY_ALL_FS = (*DENY_WRITE_EXEC, 'Read')` · `libs/llm/engine/claude_process_manager.py:86`
+`DENY_WRITE_EXEC = ('Edit', 'Write', 'Bash', 'NotebookEdit')` · `libs/llm/engine/claude_process_manager.py:85`
 `DOWNLOAD_RETRY_ATTEMPTS = 3` · `libs/telegram/download.py:31`
 `DOWNLOAD_RETRY_TIMEOUT_S = 10.0` · `libs/telegram/download.py:32`
 `DRAIN_TIMEOUT_S = 5.0` · `libs/telegram/group_sender.py:57`
@@ -835,8 +835,8 @@
 `MAX_BATCH_WAIT_S = 15.0` · `libs/flows/topic_turns.py:42`
 `MAX_FRAME_WIDTH = 1024` · `libs/vision/frames.py:26`
 `MAX_REBUILD_STREAK = 2` · `libs/flows/topic_turns.py:44`
-`MODEL_OPUS = 'opus'` · `libs/llm/engine/claude_process_manager.py:64`
-`MODEL_SONNET = 'sonnet'` · `libs/llm/engine/claude_process_manager.py:63`
+`MODEL_OPUS = 'opus'` · `libs/llm/engine/claude_process_manager.py:78`
+`MODEL_SONNET = 'sonnet'` · `libs/llm/engine/claude_process_manager.py:77`
 `NEUTRAL_VISION_PROMPT = 'You are a document-reading eye. Transcribe EXACTLY what is …` · `libs/vision/prompt.py:17`
 `OBZVON_LABELS = frozenset({_OBZVON_RU, _OBZVON_UZ})` · `libs/templates/main_keyboard.py:35`
 `PACING_WINDOW_S = 60.0` · `libs/telegram/group_sender.py:50`
@@ -872,7 +872,7 @@
 `SUPERGROUP_OFFSET = 10 ** 12` · `libs/telegram/board_card.py:19`
 `SUPPORTED_COUNTRIES = frozenset({'UZ', 'KZ', 'UA', 'MD', 'RU', 'TR', 'KG', 'GE'})` · `libs/core/phone.py:12`
 `SUPPORTED_COUNTRY_FLAGS = '🇺🇿 🇰🇿 🇺🇦 🇲🇩 🇷🇺 🇹🇷 🇰🇬 🇬🇪'` · `libs/core/phone.py:17`
-`SURFACES = {}` · `libs/llm/engine/normalizer_surface.py:66`
+`SURFACES = {}` · `libs/llm/engine/normalizer_surface.py:76`
 `TASHKENT = ZoneInfo('Asia/Tashkent')` · `libs/core/timezone.py:13`
 `TELEGRAM_AD = 'telegram_ad'` · `libs/core/ad_sources.py:12`
 `TELEGRAM_ICON = '📣'` · `libs/templates/channel_icons.py:11`
@@ -880,6 +880,7 @@
 `TITLE_MAX = 128` · `libs/telegram/board_card.py:20`
 `TOAST_PREFIX = '[[TOAST:'` · `libs/flows/brain_markers.py:32`
 `TOAST_SUFFIX = ']]'` · `libs/flows/brain_markers.py:33`
+`TURN_ERROR_SUBTYPES = frozenset({'error_max_turns'})` · `libs/llm/engine/claude_process_manager.py:68`
 `TURN_HEARTBEAT_KEY = 'observer:last_turn_done'` · `libs/flows/topic_turns.py:53`
 `UNDELETABLE_SERVICE_TYPES = frozenset({ContentType.FORUM_TOPIC_CREATED, ContentType.GROU…` · `libs/telegram/service_messages.py:60`
 `UNREADABLE = 'unreadable'` · `libs/llm/engine/document_reader.py:47`

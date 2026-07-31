@@ -2,9 +2,10 @@ import asyncio
 
 import pytest
 
-from libs.llm.engine.claude_pool import ClaudePool
+from libs.llm.engine.claude_pool import DEFAULT_POOL, ClaudePool
 from libs.llm.engine.normalizer_surface import (
     build_document_reader_config,
+    build_normalizer_config,
     surface_config,
 )
 from libs.models.enums import Surface
@@ -127,3 +128,23 @@ def test_existing_configs_default_memory_namespace_to_none() -> None:
     lab = ClaudePool("lab", asyncio.Semaphore(2))
     cfg = build_document_reader_config(brain_dir="/d", lab_pool=lab)
     assert cfg.memory_namespace is None  # memory-less surfaces keep the default
+
+
+def test_the_analyses_surface_gets_room_and_refuses_the_bare_retry() -> None:
+    # vision-speed §4.10: a rich compose turn is ~8 assistant turns (read_file +
+    # search_identity + record_identity_answer + link + program + send + reply),
+    # and a TRUE resume failure must drop the dead session rather than re-ask a
+    # brain that no longer remembers the dialog.
+    cfg = build_normalizer_config(
+        surface=Surface.MANAGER_ANALYSES, brain_dir="/b", claude_pool=DEFAULT_POOL
+    )
+    assert cfg.max_turns == 10
+    assert cfg.resume_fallback == "fail_and_clear"
+
+
+def test_the_treatment_surface_keeps_the_defaults() -> None:
+    cfg = build_normalizer_config(
+        surface=Surface.TREATMENT, brain_dir="/b", claude_pool=DEFAULT_POOL
+    )
+    assert cfg.max_turns == 3
+    assert cfg.resume_fallback == "retry_bare"
