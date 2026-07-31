@@ -235,6 +235,37 @@ with T3–T6 (different files) but the suite is fast enough that sequential is s
 **Files:**
 - Modify: `libs/vision/route.py:1-21` (docstring), `:81-86` (rules 2 and 4)
 - Test: `tests/libs/vision/test_route.py:27-41` (rule-2 rows), `:78-92` (rule-4 rows)
+- Test: `tests/libs/llm/engine/test_document_reader.py:388,401,429,442,469` — see the
+  Execute amendment below.
+
+> **AMENDED AT EXECUTE (2026-07-31).** The Files list above was INCOMPLETE and the
+> self-verify BLAST-GREP missed it: five tests in `tests/libs/llm/engine/test_document_reader.py`
+> are built on a CLAUDE-primary route. Three go red on the flip
+> (`test_known_passport_label_reads_claude_first`,
+> `test_manager_surface_unclassified_reads_claude_first`,
+> `test_degradation_page_names_actual_primary_claude`) and two keep passing while their
+> premise dies (`test_claude_primary_falls_back_to_gemini` — after the flip its "primary"
+> succeeds, so no fallback is exercised at all; and
+> `test_double_page_invariant_holds_for_claude_primary_order`).
+>
+> Root cause, and why it matters beyond renaming: with rules 2 and 4 flipped, **every**
+> `RouteRule` returns `LlmProvider.GEMINI`, so `route_vision_read` can no longer produce a
+> Claude-primary route at all. `DocumentReaderService`'s role-swap branches
+> (`document_reader.py:222-226` reader order, `:282-285` the cause axis) become unreachable
+> through the live route table. The design KEEPS that machinery on purpose ("a future
+> per-rule flip needs no new vocabulary", §4.1) — so it must stay GUARDED; leaving it
+> untested would convert a working branch into a naked promise (`selfheal.md` ruler §3).
+>
+> Step 1 therefore also does, in the SAME commit:
+> - re-aim the two routing-outcome tests to the new truth (`…_reads_gemini_first`, with
+>   `claude.read.assert_not_awaited()`);
+> - re-aim `test_claude_primary_falls_back_to_gemini` to the real fallback direction — a
+>   passport whose GEMINI primary comes back unreadable is read by the CLAUDE fallback;
+> - keep the two role-swap branches guarded by patching
+>   `libs.llm.engine.document_reader.route_vision_read` to a Claude-primary route, with a
+>   comment stating that no live rule produces one today and why the branch survives.
+> Nothing in `libs/` changes beyond the two rule lines and the docstring — the amendment is
+> test-side only.
 
 **Interfaces:**
 - Consumes: nothing.
