@@ -28,9 +28,14 @@ import html as _html
 from enum import StrEnum
 from typing import Any
 
+import asyncpg
 import structlog
 from aiogram import Bot, F, Router, flags
-from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
+from aiogram.exceptions import (
+    TelegramAPIError,
+    TelegramBadRequest,
+    TelegramNotFound,
+)
 from aiogram.filters import Filter, StateFilter
 from aiogram.filters.callback_data import CallbackData
 from aiogram.fsm.context import FSMContext
@@ -44,6 +49,7 @@ from aiogram.types import (
 from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
+from redis.exceptions import RedisError
 
 from apps.call_bot.services.main_message_service import MainMessageService
 from apps.potential.errors import ArchiveWriteError
@@ -902,7 +908,8 @@ async def _archive_and_render(  # noqa: PLR0913
         # Bug 7: answer the failure WHILE the confirmation card still exists,
         # then suppress the deferred duplicate. Keep the card (no delete) so the
         # trainee can retry.
-        await cb.answer(MainCardTemplates.popup_save_failed_retry(), show_alert=True)
+        # A self-dismissing toast, never a modal (LOCKED §17, middleware.md §5).
+        await cb.answer(MainCardTemplates.popup_save_failed_retry(), show_alert=False)
         callback_answer.disable()
         contact_missing = False
         try:
@@ -928,25 +935,39 @@ async def _archive_and_render(  # noqa: PLR0913
     await cb.answer(MainCardTemplates.popup_archived(), show_alert=False)
     callback_answer.disable()
 
-    if delete_ids:
-        with contextlib.suppress(*_TG_ERRORS):
-            await bot.delete_messages(telegram_id, delete_ids)
+    # The DB write is COMMITTED. Everything below is screen work, so a failure
+    # here must page the error topic instead of dying quietly — otherwise the
+    # manager keeps seeing a ghost card until he re-opens the list (§18).
+    try:
+        if delete_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(telegram_id, delete_ids)
 
-    ui = await session.get_ui_state(telegram_id)
-    page_data = await fetch_list_preserving_ui(session, list_fetcher, telegram_id, ui)
-    # Bug #1: re-post the list fresh at the bottom so it never sinks under a
-    # leftover blanked CLI draft; this drops the old card message and posts the
-    # list anew.
-    await repost_list_fresh(
-        bot,
-        session,
-        telegram_id=telegram_id,
-        old_msg_id=entry_msg_id,
-        clutter_msg_ids=[],
-        text=build_list_text(page_data),
-        kb=build_list_keyboard(page_data),
-    )
-    await main_msg.set_anchor_block(telegram_id, blocked_tabs=frozenset())
+        ui = await session.get_ui_state(telegram_id)
+        page_data = await fetch_list_preserving_ui(
+            session, list_fetcher, telegram_id, ui
+        )
+        # Bug #1: re-post the list fresh at the bottom so it never sinks under a
+        # leftover blanked CLI draft; this drops the old card message and posts
+        # the list anew.
+        await repost_list_fresh(
+            bot,
+            session,
+            telegram_id=telegram_id,
+            old_msg_id=entry_msg_id,
+            clutter_msg_ids=[],
+            text=build_list_text(page_data),
+            kb=build_list_keyboard(page_data),
+        )
+        await main_msg.set_anchor_block(telegram_id, blocked_tabs=frozenset())
+    except (TelegramAPIError, RedisError, asyncpg.PostgresError):
+        # Transient/infra only — a bug must still propagate.
+        logger.exception(
+            "archive_post_commit_failed",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+        )
+        return
     logger.info(
         "archive_navigated_to_list",
         telegram_id=telegram_id,

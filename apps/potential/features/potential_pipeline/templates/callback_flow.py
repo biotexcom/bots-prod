@@ -121,3 +121,11 @@ class CallbackFlowTemplates:
             ru="⚠️ Сохранение не удалось, повтори",
             uz="⚠️ Saqlash bo'lmadi, qayta urin",
         )
+
+    @staticmethod
+    def popup_already_returned() -> str:
+        """A stale [✅ Да]: she went back to обзвон already, nothing moved now."""
+        return _t(
+            ru="⚠️ Уже вернулась в обзвон",
+            uz="⚠️ Allaqachon qo'ng'iroqqa qaytgan",
+        )

@@ -2,7 +2,7 @@
 the source confirmation card is deleted and the list reposted.
 
 `_return_and_render` / `_archive_and_render` now take `cb` + `delete_ids`:
-they `await cb.answer(text, show_alert=True)` while the confirmation card still
+they `await cb.answer(text, show_alert=False)` while the confirmation card still
 exists, then `callback_answer.disable()` (suppress the deferred duplicate),
 then delete + repost. A deferred answer would be dropped once the source
 message is gone.
@@ -21,6 +21,7 @@ from apps.potential.features.potential_pipeline.handlers.callback.return_flow im
 from apps.potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
+from libs.core.config import CallBotConfig, Settings
 
 _TG_ID = 7
 _CID = 42
@@ -53,6 +54,16 @@ def _mock_session() -> AsyncMock:
     return s
 
 
+def _mock_card_fetcher() -> AsyncMock:
+    fetcher = AsyncMock()
+    fetcher.fetch_card = AsyncMock(return_value=MagicMock())
+    return fetcher
+
+
+def _settings() -> Settings:
+    return Settings(call=CallBotConfig(webapp_url="https://example.test"))
+
+
 class TestReturnSuccessPopup:
     async def test_answers_alert_before_repost_on_success(self) -> None:
         queue_returner = AsyncMock()
@@ -80,6 +91,8 @@ class TestReturnSuccessPopup:
                 session=_mock_session(),
                 list_fetcher=_mock_list_fetcher(),
                 main_msg=AsyncMock(),
+                card_fetcher=_mock_card_fetcher(),
+                settings=_settings(),
                 telegram_id=_TG_ID,
                 contact_id=_CID,
                 entry_msg_id=_MSG_ID,
@@ -127,6 +140,8 @@ class TestReturnSuccessPopup:
                 session=_mock_session(),
                 list_fetcher=_mock_list_fetcher(),
                 main_msg=AsyncMock(),
+                card_fetcher=_mock_card_fetcher(),
+                settings=_settings(),
                 telegram_id=_TG_ID,
                 contact_id=_CID,
                 entry_msg_id=_MSG_ID,
@@ -138,7 +153,7 @@ class TestReturnSuccessPopup:
             )
 
         cb.answer.assert_awaited_once_with(
-            MainCardTemplates.popup_save_failed_retry(), show_alert=True
+            MainCardTemplates.popup_save_failed_retry(), show_alert=False
         )
         callback_answer.disable.assert_called_once()
         repost.assert_not_called()
@@ -232,7 +247,7 @@ class TestArchiveSuccessPopup:
             )
 
         cb.answer.assert_awaited_once_with(
-            MainCardTemplates.popup_save_failed_retry(), show_alert=True
+            MainCardTemplates.popup_save_failed_retry(), show_alert=False
         )
         callback_answer.disable.assert_called_once()
         repost.assert_not_called()

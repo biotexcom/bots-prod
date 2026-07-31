@@ -25,9 +25,14 @@ import html as _html
 from enum import StrEnum
 from typing import Any, Literal
 
+import asyncpg
 import structlog
 from aiogram import Bot, F, Router, flags
-from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
+from aiogram.exceptions import (
+    TelegramAPIError,
+    TelegramBadRequest,
+    TelegramNotFound,
+)
 from aiogram.filters import Filter, StateFilter
 from aiogram.filters.callback_data import CallbackData
 from aiogram.fsm.context import FSMContext
@@ -41,6 +46,7 @@ from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
 from apps.call_bot.services.main_message_service import MainMessageService
 from apps.potential.errors import CallbackAlreadyReturned, CallbackQueueWriteError
@@ -545,6 +551,8 @@ def create_callback_flow_router() -> Router:  # noqa: C901, PLR0915
         session: FromDishka[RedisPotentialSession],
         list_fetcher: FromDishka[ListPageFetcher],
         main_msg: FromDishka[MainMessageService],
+        card_fetcher: FromDishka[CardFetcher],
+        settings: FromDishka[Settings],
     ) -> None:
         assert cb.from_user is not None
         data = await state.get_data()
@@ -563,6 +571,8 @@ def create_callback_flow_router() -> Router:  # noqa: C901, PLR0915
             list_fetcher=list_fetcher,
             callback_answer=callback_answer,
             main_msg=main_msg,
+            card_fetcher=card_fetcher,
+            settings=settings,
             telegram_id=cb.from_user.id,
             contact_id=int(data["contact_id"]),
             entry_msg_id=int(data["entry_msg_id"]),
@@ -761,6 +771,8 @@ async def _return_and_render(  # noqa: PLR0913
     list_fetcher: ListPageFetcher,
     callback_answer: CallbackAnswer,
     main_msg: MainMessageService,
+    card_fetcher: CardFetcher,
+    settings: Settings,
     telegram_id: int,
     contact_id: int,
     entry_msg_id: int,
@@ -784,11 +796,27 @@ async def _return_and_render(  # noqa: PLR0913
             full_uz=full_uz,
         )
     except CallbackAlreadyReturned:
+        # She never moved — so the screen must not act as if she did. This
+        # branch used to FALL THROUGH to the success tail: toast, screens
+        # deleted, batch stripped, list re-posted. The whole screen lied.
         logger.info(
             "callback_return_to_queue_already_returned",
             telegram_id=telegram_id,
             contact_id=contact_id,
         )
+        await cb.answer(
+            CallbackFlowTemplates.popup_already_returned(), show_alert=False
+        )
+        callback_answer.disable()
+        await _rerender_card(
+            bot,
+            card_fetcher,
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+            entry_msg_id=entry_msg_id,
+            settings=settings,
+        )
+        return
     except CallbackQueueWriteError:
         logger.exception(
             "callback_return_to_queue_failed",
@@ -798,8 +826,17 @@ async def _return_and_render(  # noqa: PLR0913
         )
         # Bug 7: answer the press explicitly (deferred answer is dropped after
         # the source message disappears); disable the deferred duplicate.
-        await cb.answer(MainCardTemplates.popup_save_failed_retry(), show_alert=True)
+        # A self-dismissing toast, never a modal (LOCKED §17, middleware.md §5).
+        await cb.answer(MainCardTemplates.popup_save_failed_retry(), show_alert=False)
         callback_answer.disable()
+        await _rerender_card(
+            bot,
+            card_fetcher,
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+            entry_msg_id=entry_msg_id,
+            settings=settings,
+        )
         return
 
     # Bug 7: answer [✅ Да] WHILE the confirmation card still exists, BEFORE the
@@ -807,31 +844,73 @@ async def _return_and_render(  # noqa: PLR0913
     await cb.answer(MainCardTemplates.popup_returned_to_queue(), show_alert=False)
     callback_answer.disable()
 
-    if delete_ids:
-        with contextlib.suppress(*_TG_ERRORS):
-            await bot.delete_messages(telegram_id, delete_ids)
+    # The DB write is COMMITTED. Everything below is screen work, so a failure
+    # here must page the error topic instead of dying quietly — otherwise the
+    # manager keeps seeing a ghost card until he re-opens the list (§18).
+    try:
+        if delete_ids:
+            with contextlib.suppress(*_TG_ERRORS):
+                await bot.delete_messages(telegram_id, delete_ids)
 
-    await remove_contact_from_all_batches(redis, contact_id)
+        await remove_contact_from_all_batches(redis, contact_id)
 
-    ui = await session.get_ui_state(telegram_id)
-    page_data = await fetch_list_preserving_ui(session, list_fetcher, telegram_id, ui)
-    # Bug #1: re-post the list fresh at the bottom so it never sinks under a
-    # leftover blanked CLI draft; this drops the old card message and posts the
-    # list anew.
-    await repost_list_fresh(
-        bot,
-        session,
-        telegram_id=telegram_id,
-        old_msg_id=entry_msg_id,
-        clutter_msg_ids=[],
-        text=build_list_text(page_data),
-        kb=build_list_keyboard(page_data),
-    )
-    await main_msg.set_anchor_block(telegram_id, blocked_tabs=frozenset())
+        ui = await session.get_ui_state(telegram_id)
+        page_data = await fetch_list_preserving_ui(
+            session, list_fetcher, telegram_id, ui
+        )
+        # Bug #1: re-post the list fresh at the bottom so it never sinks under a
+        # leftover blanked CLI draft; this drops the old card message and posts
+        # the list anew.
+        await repost_list_fresh(
+            bot,
+            session,
+            telegram_id=telegram_id,
+            old_msg_id=entry_msg_id,
+            clutter_msg_ids=[],
+            text=build_list_text(page_data),
+            kb=build_list_keyboard(page_data),
+        )
+        await main_msg.set_anchor_block(telegram_id, blocked_tabs=frozenset())
+    except (TelegramAPIError, RedisError, asyncpg.PostgresError):
+        # Transient/infra only — a bug must still propagate.
+        logger.exception(
+            "return_post_commit_failed",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+        )
+        return
     logger.info(
         "callback_return_navigated_to_list",
         telegram_id=telegram_id,
         contact_id=contact_id,
+    )
+
+
+async def _rerender_card(
+    bot: Bot,
+    card_fetcher: CardFetcher,
+    *,
+    telegram_id: int,
+    contact_id: int,
+    entry_msg_id: int,
+    settings: Settings,
+) -> None:
+    """Repaint her card in place — the archive flow's failure shape (§16)."""
+    contact_missing = False
+    try:
+        card = await card_fetcher.fetch_card(
+            contact_id=contact_id, telegram_id=telegram_id
+        )
+    except* ContactNotFoundError:
+        contact_missing = True
+    if contact_missing:
+        return
+    fire_and_forget_card_render(
+        bot,
+        telegram_id,
+        card,
+        msg_id=entry_msg_id,
+        webapp_url=settings.call.webapp_url,
     )
 
 

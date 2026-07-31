@@ -180,6 +180,16 @@ def test_popup_save_failed_retry_uz(uz_lang: None) -> None:
     assert "Saqlash" in text or "saqlash" in text.lower()
 
 
+def test_popup_already_returned_ru() -> None:
+    assert CallbackFlowTemplates.popup_already_returned() == "⚠️ Уже вернулась в обзвон"
+
+
+def test_popup_already_returned_uz(uz_lang: None) -> None:
+    _ = uz_lang
+    text = CallbackFlowTemplates.popup_already_returned()
+    assert text == "⚠️ Allaqachon qo'ng'iroqqa qaytgan"
+
+
 # --- popup 200-char cap ---
 
 
@@ -189,6 +199,7 @@ def test_popup_save_failed_retry_uz(uz_lang: None) -> None:
         "popup_blocked_by_rejected",
         "popup_save_failed_retry",
         "popup_no_ready_reason",
+        "popup_already_returned",
     ],
 )
 def test_popup_text_under_200_chars(method_name: str) -> None:

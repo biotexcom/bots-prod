@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 9f7295a5f · symbols 947 · documented 252 · undocumented 695 -->
+<!-- generated: 3a182c2eb · symbols 948 · documented 253 · undocumented 695 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -562,6 +562,7 @@
 `popup_already_archived() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:150`
 `popup_already_first_page() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:196`
 `popup_already_last_page() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:200`
+`popup_already_returned() -> str` — A stale [✅ Да]: she went back to обзвон already, nothing moved now. · `apps/potential/features/potential_pipeline/templates/callback_flow.py:125`
 `popup_archive_failed() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:157`
 `popup_archived() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:292`
 `popup_blocked_by_rejected() -> str` · `apps/potential/features/potential_pipeline/templates/callback_flow.py:111`
@@ -898,9 +899,9 @@
 `AnalysesMenuAction` — S32: submenu 🧪🥼🤒 — 4 independent stage buttons + back. · `apps/potential/features/potential_pipeline/callbacks.py:340`
 `AnalysesState` · `apps/potential/models/analyses_state.py:32`
 `AnalysisVerdictRecorder` — Three verdict methods on one Protocol -- trainee's verdict screen has · `apps/potential/services/protocols.py:185`
-`ArchiveConfirmAction` · `apps/potential/features/potential_pipeline/handlers/archive/archive_flow.py:140`
+`ArchiveConfirmAction` · `apps/potential/features/potential_pipeline/handlers/archive/archive_flow.py:146`
 `ArchiveFlowTemplates` — All trainee-facing texts for the [🗑 В архив] flow. · `apps/potential/features/potential_pipeline/templates/archive_flow.py:20`
-`ArchiveReason` · `apps/potential/features/potential_pipeline/handlers/archive/archive_flow.py:127`
+`ArchiveReason` · `apps/potential/features/potential_pipeline/handlers/archive/archive_flow.py:133`
 `CalendarHandoff` — Where stage 1 stashes its text and which calendar screen follows it (§37). · `apps/potential/features/potential_pipeline/handlers/confirm_flow.py:194`
 `CallbackFlowTemplates` — All trainee-facing texts for the [↩️ В обзвон] flow. · `apps/potential/features/potential_pipeline/templates/callback_flow.py:19`
 `CandidateEvent` — Shallow-immutable projection of one event row. · `apps/potential/models/candidate_event.py:12`
@@ -1015,8 +1016,8 @@
 `ReportCaptionTemplates` · `apps/potential/services/report/templates/caption.py:13`
 `ReportContactRow` — One pipeline girl as pulled for the report (contact fields only; her · `apps/potential/models/report.py:18`
 `ReportContactsReader` · `apps/potential/repositories/protocols.py:87`
-`ReturnConfirmAction` · `apps/potential/features/potential_pipeline/handlers/callback/return_flow.py:130`
-`ReturnReason` · `apps/potential/features/potential_pipeline/handlers/callback/return_flow.py:120`
+`ReturnConfirmAction` · `apps/potential/features/potential_pipeline/handlers/callback/return_flow.py:136`
+`ReturnReason` · `apps/potential/features/potential_pipeline/handlers/callback/return_flow.py:126`
 `RowOut` · `apps/potential/services/report/detailed_rows.py:61`
 `StatusGlyph` — Per-row close status glyphs (StrEnum so a cell value is still the exact · `apps/potential/services/report/enums.py:12`
 `SubCardRender` — Re-render the sub-card a cancelled flow returns to (§33). · `apps/potential/features/potential_pipeline/handlers/confirm_flow.py:54`

@@ -15,8 +15,9 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from redis.exceptions import RedisError
 
-from apps.potential.errors import CallbackQueueWriteError
+from apps.potential.errors import CallbackAlreadyReturned, CallbackQueueWriteError
 from apps.potential.features.potential_pipeline.handlers.callback.return_flow import (
     CallbackFlowSG,
     ReturnConfirmAction,
@@ -28,8 +29,17 @@ from apps.potential.features.potential_pipeline.handlers.callback.return_flow im
     create_callback_flow_router,
     enter_return_flow,
 )
+from apps.potential.features.potential_pipeline.templates.callback_flow import (
+    CallbackFlowTemplates,
+)
 from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.enums import EventType
+from libs.core.config import CallBotConfig, Settings
+
+
+def _settings() -> Settings:
+    return Settings(call=CallBotConfig(webapp_url="https://example.test"))
+
 
 _TG_ID = 7
 _CID = 42
@@ -258,6 +268,8 @@ class TestReturnAndRender:
                 session=_mock_session(),
                 list_fetcher=_mock_list_fetcher(),
                 main_msg=AsyncMock(),
+                card_fetcher=card_fetcher,
+                settings=_settings(),
                 telegram_id=_TG_ID,
                 contact_id=_CID,
                 entry_msg_id=_MSG_ID,
@@ -279,6 +291,8 @@ class TestReturnAndRender:
         queue_returner.return_to_queue = AsyncMock(
             side_effect=CallbackQueueWriteError("txn failed"),
         )
+        card_fetcher = AsyncMock()
+        card_fetcher.fetch_card = AsyncMock(return_value=MagicMock())
         with (
             patch(
                 "apps.potential.features.potential_pipeline.handlers.callback."
@@ -299,6 +313,8 @@ class TestReturnAndRender:
                 session=_mock_session(),
                 list_fetcher=_mock_list_fetcher(),
                 main_msg=AsyncMock(),
+                card_fetcher=card_fetcher,
+                settings=_settings(),
                 telegram_id=_TG_ID,
                 contact_id=_CID,
                 entry_msg_id=_MSG_ID,
@@ -350,6 +366,8 @@ class TestReturnAndRender:
                 session=_mock_session(),
                 list_fetcher=_mock_list_fetcher(),
                 main_msg=AsyncMock(),
+                card_fetcher=card_fetcher,
+                settings=_settings(),
                 telegram_id=_TG_ID,
                 contact_id=_CID,
                 entry_msg_id=_MSG_ID,
@@ -361,3 +379,105 @@ class TestReturnAndRender:
             )
 
         assert call_order == ["txn", "cleanup"]
+
+
+class TestFailureTellsTheTruth:
+    """LOCKED §16–§18: on ANY failure the screen must not act as if she moved."""
+
+    @staticmethod
+    def _deps(side_effect: Exception) -> dict[str, Any]:
+        queue_returner = AsyncMock()
+        queue_returner.return_to_queue = AsyncMock(side_effect=side_effect)
+        card_fetcher = AsyncMock()
+        card_fetcher.fetch_card = AsyncMock(return_value=MagicMock())
+        bot = MagicMock()
+        bot.delete_messages = AsyncMock()
+        return {
+            "cb": AsyncMock(),
+            "callback_answer": MagicMock(),
+            "bot": bot,
+            "redis": MagicMock(),
+            "queue_returner": queue_returner,
+            "session": _mock_session(),
+            "list_fetcher": _mock_list_fetcher(),
+            "main_msg": AsyncMock(),
+            "card_fetcher": card_fetcher,
+            "settings": _settings(),
+            "telegram_id": _TG_ID,
+            "contact_id": _CID,
+            "entry_msg_id": _MSG_ID,
+            "reason_code": "manager_custom",
+            "original_lang": "ru",
+            "normalized_by_llm": False,
+            "previous_event_id": None,
+            "delete_ids": [101, 102],
+        }
+
+    async def test_already_returned_keeps_every_screen_and_repaints_the_card(
+        self,
+    ) -> None:
+        deps = self._deps(CallbackAlreadyReturned("already"))
+        with (
+            patch(
+                "apps.potential.features.potential_pipeline.handlers.callback."
+                "return_flow.remove_contact_from_all_batches",
+                new_callable=AsyncMock,
+            ) as cleanup,
+            patch(
+                "apps.potential.features.potential_pipeline.handlers.callback."
+                "return_flow.repost_list_fresh",
+            ) as repost,
+            patch(
+                "apps.potential.features.potential_pipeline.handlers.callback."
+                "return_flow.fire_and_forget_card_render",
+            ) as render,
+        ):
+            await _return_and_render(**deps)
+
+        # The girl never moved: no batch strip, no list re-post, no deletions.
+        cleanup.assert_not_awaited()
+        repost.assert_not_called()
+        deps["bot"].delete_messages.assert_not_called()
+        render.assert_called_once()
+        deps["cb"].answer.assert_awaited_once_with(
+            CallbackFlowTemplates.popup_already_returned(), show_alert=False
+        )
+
+    async def test_a_write_error_repaints_the_card_too(self) -> None:
+        deps = self._deps(CallbackQueueWriteError("txn failed"))
+        with (
+            patch(
+                "apps.potential.features.potential_pipeline.handlers.callback."
+                "return_flow.repost_list_fresh",
+            ) as repost,
+            patch(
+                "apps.potential.features.potential_pipeline.handlers.callback."
+                "return_flow.fire_and_forget_card_render",
+            ) as render,
+        ):
+            await _return_and_render(**deps)
+
+        repost.assert_not_called()
+        render.assert_called_once()
+
+    async def test_a_post_commit_failure_pages_the_error_topic(self) -> None:
+        deps = self._deps(RuntimeError("unused"))
+        deps["queue_returner"].return_to_queue = AsyncMock(return_value=999)
+
+        with (
+            patch(
+                "apps.potential.features.potential_pipeline.handlers.callback."
+                "return_flow.remove_contact_from_all_batches",
+                new_callable=AsyncMock,
+                side_effect=RedisError("redis down"),
+            ),
+            patch(
+                "apps.potential.features.potential_pipeline.handlers.callback."
+                "return_flow.logger"
+            ) as log,
+        ):
+            await _return_and_render(**deps)
+
+        # The DB write is committed — the handler returns cleanly and the
+        # failure reaches the error topic instead of dying quietly.
+        assert log.exception.call_args.args[0] == "return_post_commit_failed"
