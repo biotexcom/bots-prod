@@ -1059,5 +1059,14 @@ validation of what the eye claims to have read.
   answered = red; internals narrated (card №, manager name, key list) = red;
   an existing passport photo withheld = red; identical templated phrasing
   across unrelated girls = red.
+- **Live violation (owner-caught, 2026-07-31, dev test):** manager asked the
+  lab a question before any dispatch; the brain refused CORRECTLY but said
+  «её ветки там пока нет» — «ветка» (the girl's Telegram topic in the lab
+  group) is plumbing the manager has never seen (owner: «ветки нет — менеджеру
+  непонятно; мозг должен принципами объяснять»). The principled wording names
+  only the manager-visible fact: «пока не отправим её на анализы, спросить
+  лабораторию не получится — оформим направление?». Judge grade added:
+  naming transport/plumbing entities (ветка, топик, тред, база, сессия) to
+  the manager = red — C33 family.
 - **Application vehicle:** Конвейер-5 polygon (or the next producer-brain
   repair pass) — same as C36, never ad hoc.
