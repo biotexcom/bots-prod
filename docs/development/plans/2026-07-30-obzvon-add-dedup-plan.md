@@ -758,9 +758,14 @@ vocabulary `Yosh` / `Kesarcha` / `Bolalar yo'q` — same words, not a second dia
 |---|---|---|
 | `header` | ♻️ История | ♻️ Tarix |
 | `archive_prefix` | 🗑 Архив | 🗑 Arxiv |
-| `criterion("age")` | 🗑 Архив: возраст | 🗑 Arxiv: yosh |
-| `criterion("cesarean")` | 🗑 Архив: кесаревы | 🗑 Arxiv: kesarcha |
+| `criterion("age_out_of_range")` | 🗑 Архив: возраст | 🗑 Arxiv: yosh |
+| `criterion("cesarean_too_many")` | 🗑 Архив: кесаревы | 🗑 Arxiv: kesarcha |
 | `criterion("no_children")` | 🗑 Архив: нет детей | 🗑 Arxiv: bolalar yo'q |
+
+**AMENDED at Execute (2026-07-31):** the first two keys were `age` / `cesarean` in the plan;
+the codes actually persisted by `archive_flow._criteria_list` (line 343) are
+`age_out_of_range` / `cesarean_too_many` / `no_children`. The renderer keys on the REAL codes
+and degrades an unknown one to the bare «🗑 Архив» rather than printing a raw code.
 
 **Reused, never retyped:** the two disposition labels come from
 `DispositionTemplates.selected_text("rejected") / ("wrong_gender")` («👎 Не интересно» /

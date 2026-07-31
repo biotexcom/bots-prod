@@ -1,6 +1,6 @@
 # dry symbols — call_bot — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 9f4d1b9a8 · symbols 342 · documented 200 · undocumented 142 -->
+<!-- generated: 0ab35d5ed · symbols 348 · documented 205 · undocumented 143 -->
 
 ## apply
 `apply_disposition(contact_id, disposition, telegram_id, unitalk_state, seconds_talk, cause) -> None` — Apply disposition: trash, pipeline-entry (atomic), or plain status. · `apps/call_bot/services/disposition_service.py:57`
@@ -9,6 +9,10 @@
 `apply_disposition(contact_id, status, disposition, disposition_by, increment_streak, reset_streak) -> int` · `apps/call_bot/repositories/protocols.py:161`
 `apply_disposition_on_conn(conn, contact_id, status, disposition, disposition_by, increment_streak, reset_streak) -> int` — `apply_disposition` RPC on a caller-supplied connection. · `apps/call_bot/repositories/contact_repo.py:291`
 `apply_disposition_on_conn(conn, contact_id, status, disposition, disposition_by, increment_streak, reset_streak) -> int` · `apps/call_bot/repositories/protocols.py:172`
+
+## archive
+`archive_block(description, archived_at, count) -> str` — Header line (with count when >1) + an expandable «date — description». · `apps/call_bot/features/trainee/templates/archive.py:14`
+`archive_prefix() -> str` — What an archive entry starts with, before its criterion or reason. · `apps/call_bot/features/trainee/templates/history.py:44`
 
 ## assign
 `assign_batch(telegram_id, count, after_id) -> list[Contact]` · `apps/call_bot/repositories/contact_repo.py:115`
@@ -183,6 +187,7 @@
 `has_result(telegram_id, contact_id) -> bool` — Check if a result exists for a contact (non-destructive). · `apps/call_bot/repositories/redis_call_state.py:308`
 
 ## header
+`header() -> str` — The one line outside the accordion. No count — the owner said so. · `apps/call_bot/features/trainee/templates/history.py:39`
 `header_answered(seconds_talk) -> str` · `apps/call_bot/features/trainee/templates/contact_card.py:230`
 `header_not_reached() -> str` · `apps/call_bot/features/trainee/templates/contact_card.py:223`
 
@@ -236,6 +241,7 @@
 ## render
 `render_batch_list(bot, telegram_id, batch, states, msg_id, webapp_url, fresh_ad_ids, locked) -> None` — Render batch list. Requires pre-fetched data. · `apps/call_bot/features/trainee/render_batch.py:146`
 `render_card(bot, telegram_id, data, webapp_url) -> None` — Render contact card. Requires pre-fetched CardData. · `apps/call_bot/features/trainee/render_card.py:335`
+`render_history_block(entries) -> str` — Header line + ONE <blockquote expandable> holding every entry. · `apps/call_bot/features/trainee/templates/history.py:99`
 `render_if_active(telegram_id, contact_id, with_timeout) -> None` — No-op unless the trainee currently has this contact's card open. · `apps/call_bot/services/webhook_card_renderer.py:54`
 `render_main(telegram_id, active_tab, main_msg_id, content_text, content_kb, blocked_tabs) -> None` — Edit the main message and, on tab flip, also flip anchor colours. · `apps/call_bot/services/main_message_service.py:196`
 `render_trash_block(archive) -> str` — Render the archive-history block, or '' when there is no archive record. · `apps/call_bot/features/trainee/render_card_trash.py:47`
@@ -297,10 +303,10 @@
 `update_form(contact_id, telegram_id, name, city, age, height, weight, children_count, cesarean_count, blood_type, phones) -> None` · `apps/call_bot/services/protocols.py:150`
 
 ## other verbs
-`archive_block(description, archived_at, count) -> str` — Header line (with count when >1) + an expandable «date — description». · `apps/call_bot/features/trainee/templates/archive.py:14`
 `button_style(state) -> str` — Map ContactState to a Telegram button style (explicit precedence). · `apps/call_bot/features/trainee/call_state_view.py:70`
 `cleanup(telegram_id) -> list[int]` · `apps/call_bot/services/protocols.py:193`
 `confirm_question(disposition) -> str` — Bold «label»? — label re-uses the itog button text (one source). · `apps/call_bot/features/trainee/templates/disposition.py:81`
+`criterion(code) -> str` — «🗑 Архив: возраст» — the archive-flow vocabulary, not a second dialect. · `apps/call_bot/features/trainee/templates/history.py:49`
 `empty_batch_content(locked) -> tuple[str, InlineKeyboardMarkup]` — Empty-batch placeholder with the single 🔄 Новый список button. · `apps/call_bot/features/trainee/render_batch.py:112`
 `enter(telegram_id) -> QaSurface` · `apps/call_bot/services/protocols.py:191`
 `fresh_ad_ids(contacts) -> list[int]` — ids of contacts that are fresh ad leads (ad source, not yet called). · `apps/call_bot/services/batch_service.py:53`
@@ -369,6 +375,7 @@
 `HistoryCallEntry` — Single call record from Unitalk api/history/get response. · `apps/call_bot/models/unitalk.py:32`
 `HistoryEntry` — One past event on a number, oldest first in the rendered block. · `apps/call_bot/models/history_entry.py:37`
 `HistoryEntryKind` — What the entry says happened, which decides how it renders. · `apps/call_bot/models/history_entry.py:13`
+`HistoryTemplates` — Fixed labels of the history block (LOCKED §13 — every one bilingual). · `apps/call_bot/features/trainee/templates/history.py:35`
 `LiveCardByDigits` — A live card found by a phone's digits, with what the screen must decide on. · `apps/call_bot/models/live_card.py:9`
 `LiveCardByDigitsReader` — The add screen — who, if anybody, already owns this number. · `apps/call_bot/repositories/protocols.py:98`
 `NormalizedPhones` — Result of normalize_phones: the corrected phone list + dialability flag. · `apps/call_bot/services/contact_form_service.py:60`
@@ -420,6 +427,7 @@
 ## constants
 `ANSWER_DISPOSITIONS = frozenset({Disposition.WANTS_PROGRAM, Disposition.THINKING, …` · `apps/call_bot/models/enums.py:85`
 `DB_SCHEMA = 'call_bot'` · `apps/call_bot/common/constants.py:5`
+`HISTORY_MAX_CHARS = 4000` · `apps/call_bot/features/trainee/templates/history.py:30`
 `HISTORY_TRASH_REASONS = frozenset({'rejected', 'wrong_gender', PipelineTrashReason.A…` · `apps/call_bot/models/history_entry.py:28`
 `HOT_DISPOSITIONS = frozenset({Disposition.WANTS_PROGRAM})` · `apps/call_bot/models/enums.py:126`
 `MAX_PHONES = 10` · `apps/call_bot/services/contact_form_service.py:45`
