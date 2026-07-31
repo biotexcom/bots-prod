@@ -125,7 +125,9 @@ class TestGetPhoneHistory:
             test_pool,
             "998911000004",
             "archived_by_manager",
-            event=_archive_event(full_ru="Пока не хочет", full_uz="Hozircha xohlamaydi"),
+            event=_archive_event(
+                full_ru="Пока не хочет", full_uz="Hozircha xohlamaydi"
+            ),
         )
 
         entries = await phone_repo.get_phone_history(["998911000004"])

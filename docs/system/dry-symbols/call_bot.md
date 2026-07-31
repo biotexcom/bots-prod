@@ -1,6 +1,6 @@
 # dry symbols — call_bot — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: a64303c56 · symbols 355 · documented 213 · undocumented 142 -->
+<!-- generated: 80798ba24 · symbols 360 · documented 218 · undocumented 142 -->
 
 ## apply
 `apply_disposition(contact_id, disposition, telegram_id, unitalk_state, seconds_talk, cause) -> None` — Apply disposition: trash, pipeline-entry (atomic), or plain status. · `apps/call_bot/services/disposition_service.py:57`
@@ -110,6 +110,7 @@
 `drain_pending_potential_tab_renders() -> None` — Await all in-flight потенциальные tab renders. For tests only. · `apps/call_bot/services/tab_render_coordinator.py:78`
 `drain_pending_recomputes() -> None` — Await all pending recompute tasks. For tests + E2E teardown. · `apps/call_bot/features/trainee/gate_recompute.py:51`
 `drain_pending_renders() -> None` — Await all pending background render tasks. For tests only. · `apps/call_bot/features/trainee/render_card.py:398`
+`drain_pending_take_replace() -> None` — Await all pending hand-over tasks. For tests + E2E teardown. · `apps/call_bot/services/take_replace_service.py:159`
 
 ## find
 `find_live_cards_by_digits(digits) -> list[LiveCardByDigits]` — Every LIVE card owning any of these digit keys, newest card first. · `apps/call_bot/repositories/contact_phone_repo.py:233`
@@ -123,6 +124,7 @@
 `fire_and_forget_batch_render(bot, telegram_id, batch, states, msg_id, webapp_url, fresh_ad_ids, locked) -> None` — Fire render_batch_list as a background task. Safe for fire-and-forget. · `apps/call_bot/features/trainee/render_batch.py:184`
 `fire_and_forget_recompute(gate, telegram_id, rerender) -> None` — Recompute the trainee's obzvon lock in the background (never blocks UI). · `apps/call_bot/features/trainee/gate_recompute.py:30`
 `fire_and_forget_render(bot, telegram_id, data, webapp_url) -> None` — Fire render_card as a background task. Safe for fire-and-forget. · `apps/call_bot/features/trainee/render_card.py:382`
+`fire_and_forget_take_replace(service, previous_holder, contact_id) -> None` — Run the hand-over in the background — the adopter never waits for it. · `apps/call_bot/services/take_replace_service.py:147`
 
 ## format
 `format_batch_text(batch, states) -> tuple[str, BatchFlags]` — Build batch list header text and flags. · `apps/call_bot/features/trainee/render_batch.py:21`
@@ -263,6 +265,10 @@
 `resume_batch(telegram_id) -> BatchResult | None` — Resume a returning trainee's assigned batch. · `apps/call_bot/services/batch_service.py:184`
 `resume_batch(telegram_id) -> BatchResult | None` · `apps/call_bot/services/protocols.py:51`
 
+## run
+`run(previous_holder, contact_id) -> None` — Strip, top up, repaint — the whole silent hand-over. · `apps/call_bot/services/take_replace_service.py:60`
+`run_lock_sweep(trainee_ids, gate, rerender) -> SweepSummary` — Recompute every trainee's lock; re-render their obzvon list on a flip. · `apps/call_bot/services/lock_sweep.py:119`
+
 ## save
 `save_active_tab(telegram_id, tab) -> None` · `apps/call_bot/repositories/redis_session.py:131`
 `save_adding_contact(telegram_id, active) -> None` — Set (active=True) or clear (active=False) the add-contact-flow flag. · `apps/call_bot/repositories/redis_session.py:185`
@@ -328,8 +334,8 @@
 `report_error(body, user) -> dict[str, bool]` — Accept frontend error report, log it for TelegramErrorHandler. · `apps/call_bot/api/routes/webapp/error.py:25`
 `repost_main(telegram_id, active_tab, old_main_msg_id, content_text, content_kb) -> int` — Delete the old main message, send a fresh one at the bottom (Bug #1). · `apps/call_bot/services/main_message_service.py:240`
 `return_to_queue_fields_on_conn(conn, contact_id, status, available_from) -> None` — Reset assignment + status + available_from inside an open transaction. · `apps/call_bot/repositories/contact_repo.py:467`
-`run_lock_sweep(trainee_ids, gate, rerender) -> SweepSummary` — Recompute every trainee's lock; re-render their obzvon list on a flip. · `apps/call_bot/services/lock_sweep.py:119`
 `stop_all() -> None` · `apps/call_bot/services/protocols.py:195`
+`strip_now(holder, contact_id) -> None` — The SYNCHRONOUS half — she leaves every batch that still holds her. · `apps/call_bot/services/take_replace_service.py:76`
 `switch_tab(telegram_id, target) -> SwitchResult` · `apps/call_bot/services/tab_render_coordinator.py:134`
 `sync_obzvon_anchor(telegram_id) -> None` — Bug #1: the 💎/❓ tabs stay red the whole time the Обзвон surface is · `apps/call_bot/services/main_message_service.py:308`
 `track_cleanup_msg_id(telegram_id, msg_id) -> None` — Append a bot-sent message id for /start batch-delete (S5c). · `apps/call_bot/repositories/redis_session.py:219`
@@ -427,6 +433,7 @@
 `RedisCallState` — Redis hash store for per-contact call state. · `apps/call_bot/repositories/redis_call_state.py:33`
 `RedisTraineeSession` — Redis hash store for trainee session data. · `apps/call_bot/repositories/redis_session.py:62`
 `TabRenderCoordinator` · `apps/call_bot/services/tab_render_coordinator.py:95`
+`TakeReplaceService` — Strip a taken girl from the previous holder's list and top it back up. · `apps/call_bot/services/take_replace_service.py:38`
 `TraineeCardService` — Collects card data from Contact repo + Redis + ContactPhones. · `apps/call_bot/services/trainee_card_service.py:21`
 `UnitalkService` — Initiates calls via Unitalk directCall API. · `apps/call_bot/services/unitalk_service.py:51`
 `WebhookCardRenderer` · `apps/call_bot/services/webhook_card_renderer.py:31`

@@ -89,6 +89,7 @@ class TestGetAllProviders:
         from apps.call_bot.providers.tab_render_coordinator import (
             TabRenderCoordinatorProvider,
         )
+        from apps.call_bot.providers.take_replace import TakeReplaceProvider
         from apps.call_bot.providers.trainee_card import TraineeCardProvider
         from apps.call_bot.providers.trainee_session import TraineeSessionProvider
         from apps.call_bot.providers.unitalk import UnitalkProvider
@@ -114,6 +115,7 @@ class TestGetAllProviders:
             StorageProvider,
             TabRenderCoordinatorProvider,
             TraineeCardProvider,
+            TakeReplaceProvider,
             TraineeSessionProvider,
             UnitalkProvider,
         }

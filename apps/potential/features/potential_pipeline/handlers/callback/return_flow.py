@@ -80,7 +80,6 @@ from apps.potential.flows.text_input_cli import (
 from apps.potential.models.card_data import PotentialCardData
 from apps.potential.providers.normalizer import NormalizerProcessManager
 from apps.potential.repositories.redis_potential_session import RedisPotentialSession
-from libs.repositories.batch_cleanup import remove_contact_from_all_batches
 from apps.potential.services.history_suggestion import (
     build_negative_event_suggestion,
     find_last_negative_event,
@@ -100,6 +99,7 @@ from libs.flows.text_input_llm import (
     TextInputLLMConfig,
     create_text_input_llm_router,
 )
+from libs.repositories.batch_cleanup import remove_contact_from_all_batches
 from libs.telegram.colored_button import styled_button
 from libs.telegram.edit_message import edit_message
 from libs.templates.flows import FlowPrompts, static_prompt

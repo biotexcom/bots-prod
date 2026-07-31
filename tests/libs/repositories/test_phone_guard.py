@@ -65,7 +65,9 @@ async def test_keys_are_taken_in_sorted_order_once_each() -> None:
 
     keys = [call.args[2] for call in conn.execute.await_args_list]
     assert keys == [_A, _B, "998900000003"]
-    assert all(call.args[1] == PHONE_GUARD_LOCK_NS for call in conn.execute.await_args_list)
+    assert all(
+        call.args[1] == PHONE_GUARD_LOCK_NS for call in conn.execute.await_args_list
+    )
 
 
 async def test_empty_input_issues_no_statement() -> None:
