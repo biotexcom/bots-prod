@@ -200,7 +200,7 @@ Nothing is left open.
 
 ```
 T1  drift-lock repair ───────────────────────────────────┐
-T2  GE python ── T3 GE webapp ── T4 cap 5→10 ────────────┤
+T2+T3 GE python + webapp (ONE commit — country drift-lock) ── T4 cap 5→10 ─┤
 T5  format_day_month_year [P]                            │
 T6  trash_reasons enum [P]                               │
 T7  digit-key infra (mig 025) ◄── T1                     │
@@ -276,6 +276,15 @@ body. Rollback = revert the one-line `_ROOTS` change.
 
 ### T2 — Georgia (+995): the Python whitelist
 
+**AMENDED at Execute (2026-07-31): T2 and T3 land in ONE commit.**
+`tests/libs/core/test_country_source_drift.py` asserts that BOTH webapp tables
+(`COUNTRY_CODES` in `i18n.js`, `PHONE_LENGTHS` in `phone-validation.js`) equal the Python
+`SUPPORTED_COUNTRIES` set — so adding `GE` on the Python side alone turns that drift-lock
+RED and a T2-only commit could not be green. The BLAST-GREP gate missed it (it enumerated
+`test_country_source_drift.py`'s siblings, not this file). The two tasks stay separately
+described below; they are implemented and committed together, and `test_supported_countries_is_the_seven`
+(`test_phone.py:144`) is renamed with the count in the same commit.
+
 **Files**
 - `libs/core/phone.py`
 - `tests/libs/core/test_phone.py` (exists — verified 2026-07-31)
@@ -329,6 +338,8 @@ rotation. That is EXISTING, deliberate behaviour for every foreign number (hand-
 ---
 
 ### T3 — Georgia (+995): the webapp
+
+**Committed together with T2** — see the amendment note there.
 
 **Files**
 - `webapp/src/i18n.js` (`COUNTRY_CODES` — append the GE row, order matches the Python flag run)
