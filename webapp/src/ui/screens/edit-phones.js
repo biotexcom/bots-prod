@@ -1,7 +1,7 @@
 // @ts-check
 
 import { t } from "../../i18n.js";
-import { createPhoneManager } from "../../phone-manager.js";
+import { createPhoneManager, MAX_PHONES } from "../../phone-manager.js";
 import { formatPhone } from "../../utils/phone.js";
 import { createCell } from "../components/ios-cell.js";
 import { createSection } from "../components/ios-section.js";
@@ -28,7 +28,7 @@ export function createPhoneSection(phones, callbacks, signal) {
   /** @type {Array<{ destroy: () => void }>} */
   let phoneCells = [];
 
-  // Phone footer row: "2 из 5" left + "Добавить телефон" right
+  // Phone footer row: "2 из 10" left + "Добавить телефон" right
   const phoneFooterRow = document.createElement("div");
   phoneFooterRow.style.cssText =
     "display:flex;justify-content:space-between;align-items:center;padding:6px calc(var(--ios-section-inset) + var(--ios-cell-padding-h)) 0";
@@ -86,8 +86,11 @@ export function createPhoneSection(phones, callbacks, signal) {
     // Footer row: count + add link
     addPhoneLink.style.display = phoneManager.canAdd() ? "" : "none";
     const total = currentPhones.length;
-    // Word order differs per language: RU "2 из 5", UZ "5 tadan 2 ta".
-    phoneCount.textContent = total > 0 ? t(`${total} из 5`, `5 tadan ${total} ta`) : "";
+    // Word order differs per language: RU "2 из 10", UZ "10 tadan 2 ta".
+    // The number comes from MAX_PHONES — a hardcoded one lied to the manager
+    // the moment the cap moved (it still said «из 5» after the cap became 10).
+    phoneCount.textContent =
+      total > 0 ? t(`${total} из ${MAX_PHONES}`, `${MAX_PHONES} tadan ${total} ta`) : "";
   }
 
   rerenderPhones();

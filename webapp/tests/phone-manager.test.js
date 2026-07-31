@@ -1,7 +1,8 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createPhoneManager } from "../src/phone-manager.js";
+import { createPhoneManager, MAX_PHONES } from "../src/phone-manager.js";
+import { readFileSync } from "node:fs";
 
 /** @returns {import("../src/ui/components/phone-list.js").PhoneData} */
 function makePhone(overrides = {}) {
@@ -283,5 +284,29 @@ describe("createPhoneManager", () => {
       assert.equal("id" in payload[0], false);
       assert.equal(payload[0].phone, "+998901234567");
     });
+  });
+});
+
+describe("MAX_PHONES is the single source of the cap", () => {
+  it("is 10 and drives canAdd", () => {
+    assert.equal(MAX_PHONES, 10);
+    const phones = Array.from({ length: MAX_PHONES }, (_, i) =>
+      makePhone({ id: i + 1, phone: `+9989000000${i}`, is_primary: i === 0 }),
+    );
+    assert.equal(createPhoneManager(phones).canAdd(), false);
+  });
+
+  it("is what the form's «N из M» counter reads — no hardcoded number", () => {
+    // The counter used to hardcode 5 and kept saying «из 5» after the cap moved
+    // to 10, which is the one cap text the manager actually sees.
+    const src = readFileSync(
+      new URL("../src/ui/screens/edit-phones.js", import.meta.url),
+      "utf8",
+    );
+    assert.ok(
+      src.includes("${MAX_PHONES} tadan ${total} ta"),
+      "the counter must interpolate MAX_PHONES, not a literal",
+    );
+    assert.ok(!/из 5`/.test(src), "a literal «из 5» is back in the counter");
   });
 });

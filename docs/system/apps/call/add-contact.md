@@ -6,7 +6,7 @@ Technical twin of `ai/surfaces/qa-assistant/call/skills/call-add-contact/SKILL.m
 
 | Surface | File · symbol |
 |---|---|
-| `[➕ Добавить анкету]` button on the batch keyboard | `apps/call_bot/features/trainee/render_batch.py::build_batch_keyboard`, `features/trainee/templates/batch_list.py::btn_add_contact` |
+| The ➕ Add-contact button on the batch keyboard | `apps/call_bot/features/trainee/render_batch.py::build_batch_keyboard`, `features/trainee/templates/batch_list.py::btn_add_contact` |
 | Phone-check flow (prompt, validation, decision, cancel) | `apps/call_bot/features/trainee/handlers/add_contact.py` |
 | The post-phone DECISION (six branches) | `apps/call_bot/services/add_contact_screen.py::AddContactScreenService.decide` |
 | Reject-message templates | `apps/call_bot/features/trainee/templates/batch_list.py` (`phone_invalid`, `phone_unsupported_country`) |
@@ -24,10 +24,10 @@ Technical twin of `ai/surfaces/qa-assistant/call/skills/call-add-contact/SKILL.m
 
 ## Entry — NOT a direct Mini App
 
-The batch `[➕ Добавить анкету]` button is a **callback** (`TraineeAction(action="add_contact")`), not a `WebAppInfo`. `on_add_contact` → `handle_on_add_contact`:
+The batch ➕ Add-contact button is a **callback** (`TraineeAction(action="add_contact")`), not a `WebAppInfo`. `on_add_contact` → `handle_on_add_contact`:
 - `state.set_state(AddContactSG.waiting_phone)`
 - `session.save_adding_contact(telegram_id, True)` — sets the tab-block flag
-- edits the main message to `phone_prompt()` + a single `[◀ Отмена]` row (`cancel_add` callback)
+- edits the main message to `phone_prompt()` + a single ◀ Cancel row (`cancel_add` callback)
 - `main_msg.sync_obzvon_anchor(telegram_id)` — repaints 💎/❓ red (see `system/tabs.md`)
 
 ## Phone input — `on_phone_input` (`AddContactSG.waiting_phone`, `F.text`)
@@ -37,7 +37,7 @@ The batch `[➕ Добавить анкету]` button is a **callback** (`Train
    - `PhoneFormError.UNSUPPORTED_COUNTRY` (a valid number outside the 8) → `phone_unsupported_country()` + `logger.info("phone_rejected_unsupported_country", telegram_id, entered=raw)`
    - `PhoneFormError.INVALID` (unparseable / not a real number) → `phone_invalid()` + `logger.info("phone_rejected_invalid", telegram_id, entered=raw)`
 3. On error: reply with the message, `schedule_delete(bot, tid, [msg_id, reply_id])` (default 3s autodelete of BOTH messages); the prompt stays. Return — FSM state preserved so she retries. (`entered` carries the full typed number — PII allowed in logs per `logging.md` §2.)
-4. On success (`ParsedPhone`): delete her message (suppressing `TelegramBadRequest`/`TelegramNotFound`), `screen.decide(tid, parsed)`, `state.clear()`, then edit the main message with `decision.text` and either `[◀ Отмена]` or `[◀ Отмена] [➕ Создать анкету]`, `parse_mode="HTML"` (the history branch emits a `<blockquote expandable>`). The create button = `WebAppInfo(url=f"{webapp_url}/?phone={parsed.national}&country={parsed.iso}")`.
+4. On success (`ParsedPhone`): delete her message (suppressing `TelegramBadRequest`/`TelegramNotFound`), `screen.decide(tid, parsed)`, `state.clear()`, then edit the main message with `decision.text` and either ◀ Cancel alone or ◀ Cancel + ➕ Create-contact, `parse_mode="HTML"` (the history branch emits a `<blockquote expandable>`). The create button = `WebAppInfo(url=f"{webapp_url}/?phone={parsed.national}&country={parsed.iso}")`.
 
 ## The decision — six branches, first match wins
 
@@ -84,6 +84,6 @@ Kinds: `DISPOSITION` (reuses `DispositionTemplates.selected_text`) · `ARCHIVE_C
 
 ## Notes
 
-- A manually-added or adopted girl never enters the call batch — she goes straight to Потенциальные (`status='hot'`). A foreign-only contact (`has_uz_phone=false`) stays there but never enters the обзвон queue (the `assign_batch` filter excludes it).
+- A manually-added or adopted girl never enters the call batch — she goes straight to the potential pipeline (`status='hot'`). A foreign-only contact (`has_uz_phone=false`) stays there but never enters the call queue (the `assign_batch` filter excludes it).
 - `has_uz_phone` is DERIVED and recomputed on every phone write; on the adopt path it comes from the MERGED, trimmed set, so keeping an Uzbek number preserves eligibility. See `system/contact-phones.md`.
 - Cross-link: `system/contact-phones.md` (phone storage, the cap, the three guarded writers), `system/tabs.md` (the red-tab block), `system/batch-list.md` (the ➕ button placement), `system/calling.md` (the dial-guard popup), `system/redis-keys.md` (`lang`, `adding_contact`).
