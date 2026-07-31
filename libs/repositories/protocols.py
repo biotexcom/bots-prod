@@ -96,6 +96,12 @@ class ContactArchiveWriter(Protocol):
 class ContactReturnToQueueWriter(Protocol):
     """ReturnToQueueService — reset contact ownership for callback flow."""
 
+    async def lock_contact_on_conn(
+        self, conn: asyncpg.Connection, contact_id: int
+    ) -> None:
+        """Row-lock the contact so check-then-write cannot be interleaved."""
+        ...
+
     async def return_to_queue_fields_on_conn(
         self,
         conn: asyncpg.Connection,

@@ -36,9 +36,16 @@ from typing import TYPE_CHECKING, Any, Final
 import asyncpg
 import structlog
 
-from apps.potential.errors import CallbackAlreadyReturned, CallbackQueueWriteError
+from apps.potential.errors import (
+    CallbackAlreadyReturned,
+    CallbackQueueWriteError,
+    FinalizationRepeatError,
+)
 from apps.potential.models.enums import EventType
 from apps.potential.repositories.protocols import EventReader
+from apps.potential.services.finalization_guard import (
+    ensure_no_terminal_since_last_entry,
+)
 from libs.core.timezone import business_today
 
 if TYPE_CHECKING:
@@ -87,8 +94,6 @@ class ReturnToQueueService:
         full_uz: str = "",
     ) -> int:
         """Atomically persist the callback finalization. Returns event id."""
-        events = await self._events.get_for_contact(contact_id)
-        status = _resolve_status_from_last_added(events, contact_id=contact_id)
         available_from = business_today() + timedelta(days=_AVAILABLE_FROM_DAYS)
 
         payload: dict[str, Any] = {
@@ -106,6 +111,19 @@ class ReturnToQueueService:
 
         try:
             async with self._pool.acquire() as conn, conn.transaction():
+                # The domain replacement for the dropped unique index. It runs
+                # INSIDE the transaction, after the row lock, so the check and
+                # the write cannot be separated by another tap (design G4).
+                await self._contacts.lock_contact_on_conn(conn, contact_id)
+                events = await self._events.get_for_contact(contact_id)
+                ensure_no_terminal_since_last_entry(
+                    events,
+                    event_type=EventType.CONTACT_RETURNED_TO_QUEUE,
+                    contact_id=contact_id,
+                )
+                status = _resolve_status_from_last_added(
+                    events, contact_id=contact_id
+                )
                 eid = await _append_event_on_conn(
                     conn,
                     contact_id=contact_id,
@@ -118,11 +136,21 @@ class ReturnToQueueService:
                     status=status,
                     available_from=available_from,
                 )
+        except FinalizationRepeatError as e:
+            # The domain guard that replaced the dropped unique index: a stale
+            # keyboard tapped twice. Same user-facing outcome as before.
+            logger.info(
+                "contact_returned_to_queue_already_returned",
+                contact_id=contact_id,
+                telegram_id=telegram_id,
+            )
+            raise CallbackAlreadyReturned(
+                f"contact_id={contact_id} already returned_to_queue",
+            ) from e
         except asyncpg.UniqueViolationError as e:
-            # Partial UNIQUE index trip: another tap already wrote the
-            # terminal event. Treat as user-error (stale keyboard) — handler
-            # surfaces "already returned" toast, no retry. INFO log, NOT
-            # exception, so Sentry stays clean of expected dedup races.
+            # Belt for any OTHER unique index on candidate_events — the four
+            # «one decision per life» ones are dropped (potential/006), so this
+            # arm is no longer their catcher.
             logger.info(
                 "contact_returned_to_queue_already_returned",
                 contact_id=contact_id,

@@ -13,6 +13,7 @@ __all__ = [
     "FinalePreconditionsNotMet",
     "FinaleWriteError",
     "FinalizationError",
+    "FinalizationRepeatError",
     "PassportDobMissingError",
     "PotentialError",
     "ReassignTargetMissingError",
@@ -27,6 +28,16 @@ class PotentialError(BaseAppError):
 
 class EventNotFoundError(PotentialError):
     """CandidateEvent not found by id — lookup during flow finalization (S4+)."""
+
+
+class FinalizationRepeatError(PotentialError):
+    """This terminal event already happened since the girl's LAST entry.
+
+    The domain replacement for the four dropped «one decision per life» unique
+    indexes: it refuses a stale-button double-tap while allowing a legitimate
+    second lap through the pipeline. Each caller maps it to its own
+    user-visible error.
+    """
 
 
 class PassportDobMissingError(PotentialError):

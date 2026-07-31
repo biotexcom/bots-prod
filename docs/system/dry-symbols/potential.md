@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 97484f9b1 · symbols 945 · documented 250 · undocumented 695 -->
+<!-- generated: 9f7295a5f · symbols 947 · documented 252 · undocumented 695 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -21,14 +21,14 @@
 `append(contact_id, event_type, payload, created_by) -> int` · `apps/potential/repositories/protocols.py:23`
 `append(tool, args) -> None` — Park one validated action for the coming ✅. · `apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py:277`
 `append_many(events) -> list[int]` — Append the batch, then repaint once per girl it touched. · `apps/potential/adapters/mirror_writer.py:79`
-`append_many(events) -> list[int]` — Atomic batch insert. · `apps/potential/repositories/candidate_events_repo.py:196`
+`append_many(events) -> list[int]` — Atomic batch insert. · `apps/potential/repositories/candidate_events_repo.py:197`
 `append_many(events) -> list[int]` · `apps/potential/repositories/protocols.py:52`
 `append_on_conn(conn, contact_id, event_type, payload, created_by) -> int` — Append inside the CALLER's transaction, then repaint. · `apps/potential/adapters/mirror_writer.py:55`
 `append_on_conn(conn, contact_id, event_type, payload, created_by) -> int` — Append an event using a caller-supplied connection. · `apps/potential/repositories/candidate_events_repo.py:113`
 `append_on_conn(conn, contact_id, event_type, payload, created_by) -> int` · `apps/potential/repositories/protocols.py:37`
 
 ## archive
-`archive_contact(contact_id, telegram_id, reason_code, criteria_matched, original_lang, normalized_by_llm, full_ru, full_uz) -> int` — Atomically persist the `[🗑 В архив]` finalization. Returns event id. · `apps/potential/services/archive_service.py:75`
+`archive_contact(contact_id, telegram_id, reason_code, criteria_matched, original_lang, normalized_by_llm, full_ru, full_uz) -> int` — Atomically persist the `[🗑 В архив]` finalization. Returns event id. · `apps/potential/services/archive_service.py:79`
 `archive_contact(contact_id, telegram_id, reason_code, criteria_matched, original_lang, normalized_by_llm, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:392`
 `archive_custom_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:325`
 
@@ -217,7 +217,7 @@
 `compact_data(start, end, manager, name, only_overdue, only_donors) -> dict[str, Any]` — Free-text path data (§11.3): the SAME content the .xlsx is built from · `apps/potential/services/pipeline_report_service.py:191`
 
 ## complete
-`complete_and_schedule(contact_id, completed_event_type, completed_payload, scheduled_event_type, scheduled_payload, created_by) -> tuple[int, int]` · `apps/potential/repositories/candidate_events_repo.py:227`
+`complete_and_schedule(contact_id, completed_event_type, completed_payload, scheduled_event_type, scheduled_payload, created_by) -> tuple[int, int]` · `apps/potential/repositories/candidate_events_repo.py:228`
 `complete_and_schedule(contact_id, completed_event_type, completed_payload, scheduled_event_type, scheduled_payload, created_by) -> tuple[int, int]` · `apps/potential/repositories/protocols.py:57`
 `complete_other(contact_id, telegram_id, previous_event_id, completion_date) -> int` · `apps/potential/services/other_service.py:69`
 `complete_other(contact_id, telegram_id, previous_event_id, completion_date) -> int` · `apps/potential/services/protocols.py:290`
@@ -400,13 +400,13 @@
 `get_active_ids(telegram_id) -> dict[int, str | None]` · `apps/potential/repositories/protocols.py:126`
 `get_active_manager_names() -> list[str]` · `apps/potential/repositories/protocols.py:92`
 `get_active_manager_names() -> list[str]` — Pseudonyms of every active pipeline operator (manager/trainee) — the · `apps/potential/repositories/report_repo.py:87`
-`get_batch_for_contacts(contact_ids) -> dict[int, list[CandidateEvent]]` · `apps/potential/repositories/candidate_events_repo.py:278`
+`get_batch_for_contacts(contact_ids) -> dict[int, list[CandidateEvent]]` · `apps/potential/repositories/candidate_events_repo.py:279`
 `get_batch_for_contacts(contact_ids) -> dict[int, list[CandidateEvent]]` · `apps/potential/repositories/protocols.py:76`
-`get_counts_by_category(telegram_id) -> dict[FilterCategory, int]` — S1b: all zeros (S7 wires real predicates so callers are consistent). · `apps/potential/repositories/candidate_events_repo.py:300`
+`get_counts_by_category(telegram_id) -> dict[FilterCategory, int]` — S1b: all zeros (S7 wires real predicates so callers are consistent). · `apps/potential/repositories/candidate_events_repo.py:301`
 `get_counts_by_category(telegram_id) -> dict[FilterCategory, int]` · `apps/potential/repositories/protocols.py:81`
 `get_filter_counts(telegram_id) -> dict[FilterCategory, int]` — S2 stub: zero per category. S7 implements with COUNT(*) FILTER. · `apps/potential/repositories/contact_potential_repo.py:74`
 `get_filter_counts(telegram_id) -> dict[FilterCategory, int]` · `apps/potential/repositories/protocols.py:110`
-`get_for_contact(contact_id) -> list[CandidateEvent]` · `apps/potential/repositories/candidate_events_repo.py:263`
+`get_for_contact(contact_id) -> list[CandidateEvent]` · `apps/potential/repositories/candidate_events_repo.py:264`
 `get_for_contact(contact_id) -> list[CandidateEvent]` · `apps/potential/repositories/protocols.py:71`
 `get_handler_state(tid) -> tuple[int | None, PotentialUIState]` — Read main_msg_id + UI state in one Redis round-trip (S22d §19). · `apps/potential/repositories/redis_potential_session.py:109`
 `get_missing_anketa_fields(contact, has_phones) -> list[str]` — S32: return list of missing required fields (8-field validation). · `apps/potential/features/potential_pipeline/render/main_card.py:172`
@@ -494,7 +494,7 @@
 `mark_dif_skipped(contact_id, telegram_id, original_lang, normalized_by_llm, skip_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:423`
 `mark_flown(contact_id, telegram_id, flight_date) -> int` · `apps/potential/services/dif_service.py:209`
 `mark_flown(contact_id, telegram_id, flight_date) -> int` · `apps/potential/services/protocols.py:451`
-`mark_joined_program(contact_id, telegram_id, previous_coke_event_id, previous_analysis_event_id, joined_date) -> int` — Atomically persist the `[✅ Попала в программу]` finalization. · `apps/potential/services/finale_service.py:77`
+`mark_joined_program(contact_id, telegram_id, previous_coke_event_id, previous_analysis_event_id, joined_date) -> int` — Atomically persist the `[✅ Попала в программу]` finalization. · `apps/potential/services/finale_service.py:85`
 `mark_joined_program(contact_id, telegram_id, previous_coke_event_id, previous_analysis_event_id, joined_date) -> int` · `apps/potential/services/protocols.py:345`
 `mark_not_flown(contact_id, telegram_id, original_lang, normalized_by_llm, not_flown_date, full_ru, full_uz) -> int` · `apps/potential/services/dif_service.py:98`
 `mark_not_flown(contact_id, telegram_id, original_lang, normalized_by_llm, not_flown_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:462`
@@ -702,7 +702,7 @@
 
 ## return
 `return_custom_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:318`
-`return_to_queue(contact_id, telegram_id, reason_code, original_lang, normalized_by_llm, previous_event_id, full_ru, full_uz) -> int` — Atomically persist the callback finalization. Returns event id. · `apps/potential/services/callback_service.py:77`
+`return_to_queue(contact_id, telegram_id, reason_code, original_lang, normalized_by_llm, previous_event_id, full_ru, full_uz) -> int` — Atomically persist the callback finalization. Returns event id. · `apps/potential/services/callback_service.py:84`
 `return_to_queue(contact_id, telegram_id, reason_code, original_lang, normalized_by_llm, previous_event_id, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:363`
 
 ## save
@@ -820,6 +820,7 @@
 `dispatch_one(contact_id, send_id) -> bool` — True = SENT_TO_DOCTOR now exists (dispatched or already there). · `apps/potential/services/doctor_dispatch.py:242`
 `disposition(events) -> str | None` · `apps/potential/services/report/event_query.py:97`
 `doctors_line() -> str` — The `doctors:` line, or "" when the registry has nothing seeded. · `apps/potential/services/producer_state.py:61`
+`ensure_no_terminal_since_last_entry(events, event_type, contact_id) -> None` — Refuse a terminal event that already happened AFTER her LAST entry. · `apps/potential/services/finalization_guard.py:40`
 `entered_col() -> str` · `apps/potential/services/report/templates/summary.py:93`
 `entry_token(disposition) -> str` · `apps/potential/services/report/templates/detail.py:46`
 `exits_sheet_title() -> str` · `apps/potential/services/report/templates/summary.py:77`
@@ -1047,23 +1048,24 @@
 `VerdictPlanState` — Both doctors' latest plans folded into one attributed, mark-aware picture. · `apps/potential/services/track_state/verdict_plan.py:61`
 
 ## errors
-`ArchiveWriteError` — Failed to write contact_archived event + UPDATE contacts.status='archived' · `apps/potential/errors.py:54`
-`CallbackQueueWriteError` — Failed to write contact_returned_to_queue + UPDATE contacts (Phase 9). · `apps/potential/errors.py:46`
-`DifWriteError` — Failed to write a Track D event (dif_injected/flown + side effects). · `apps/potential/errors.py:79`
-`EventNotFoundError` — CandidateEvent not found by id — lookup during flow finalization (S4+). · `apps/potential/errors.py:28`
-`FinaleWriteError` — Failed to write contact_joined_program + UPDATE contacts (Phase 6). · `apps/potential/errors.py:50`
-`FinalizationError` — Base for finalization transactional errors (Phase S6). · `apps/potential/errors.py:42`
-`PassportDobMissingError` — fix-4 §4.9: a passport read without a DOB is not saved — the send/ · `apps/potential/errors.py:32`
-`PotentialError` — Root for potential domain errors. · `apps/potential/errors.py:24`
-`ReassignTargetMissingError` — Transfer target manager row no longer exists — deleted (or its telegram_id · `apps/potential/errors.py:92`
-`ReassignWriteError` — Reassign transaction (UPDATE contacts + INSERT contact_reassigned) failed — · `apps/potential/errors.py:101`
+`ArchiveWriteError` — Failed to write contact_archived event + UPDATE contacts.status='archived' · `apps/potential/errors.py:65`
+`CallbackQueueWriteError` — Failed to write contact_returned_to_queue + UPDATE contacts (Phase 9). · `apps/potential/errors.py:57`
+`DifWriteError` — Failed to write a Track D event (dif_injected/flown + side effects). · `apps/potential/errors.py:90`
+`EventNotFoundError` — CandidateEvent not found by id — lookup during flow finalization (S4+). · `apps/potential/errors.py:29`
+`FinaleWriteError` — Failed to write contact_joined_program + UPDATE contacts (Phase 6). · `apps/potential/errors.py:61`
+`FinalizationError` — Base for finalization transactional errors (Phase S6). · `apps/potential/errors.py:53`
+`FinalizationRepeatError` — This terminal event already happened since the girl's LAST entry. · `apps/potential/errors.py:33`
+`PassportDobMissingError` — fix-4 §4.9: a passport read without a DOB is not saved — the send/ · `apps/potential/errors.py:43`
+`PotentialError` — Root for potential domain errors. · `apps/potential/errors.py:25`
+`ReassignTargetMissingError` — Transfer target manager row no longer exists — deleted (or its telegram_id · `apps/potential/errors.py:103`
+`ReassignWriteError` — Reassign transaction (UPDATE contacts + INSERT contact_reassigned) failed — · `apps/potential/errors.py:112`
 
 ## services
 `AdvisorCaseHistoryReader` — DOCTOR-scope history + the donor age-gate line, for the doctor brain. · `apps/potential/adapters/doctor_history.py:28`
 `AdvisorContextBuilder` · `apps/potential/services/advisor_context.py:501`
 `AnalysisService` · `apps/potential/services/analysis_service.py:53`
-`ArchiveService` — Atomic archive finalization for the `[🗑 В архив]` flow (Phase S6.8). · `apps/potential/services/archive_service.py:53`
-`CallbackAlreadyReturned` — Return-to-queue blocked by partial UNIQUE index — already returned. · `apps/potential/errors.py:83`
+`ArchiveService` — Atomic archive finalization for the `[🗑 В архив]` flow (Phase S6.8). · `apps/potential/services/archive_service.py:57`
+`CallbackAlreadyReturned` — Return-to-queue blocked by partial UNIQUE index — already returned. · `apps/potential/errors.py:94`
 `CandidateEventsRepository` · `apps/potential/repositories/candidate_events_repo.py:74`
 `ContactPotentialRepository` · `apps/potential/repositories/contact_potential_repo.py:14`
 `DifService` · `apps/potential/services/dif_service.py:23`
@@ -1072,8 +1074,8 @@
 `EventCandidateLabSink` · `apps/potential/adapters/lab_sink.py:35`
 `EventChain` — previous_event_id bookkeeping for one ACTION_SCHEDULED chain. · `apps/potential/services/track_state/analysis.py:14`
 `FilterCountsService` · `apps/potential/services/filter_counts_service.py:44`
-`FinalePreconditionsNotMet` — Finale-write blocked by stale-keyboard re-check. · `apps/potential/errors.py:65`
-`FinaleService` — Track-finalization writes for the [🏁 Финал] sub-card (Phase S6.6/7). · `apps/potential/services/finale_service.py:54`
+`FinalePreconditionsNotMet` — Finale-write blocked by stale-keyboard re-check. · `apps/potential/errors.py:76`
+`FinaleService` — Track-finalization writes for the [🏁 Финал] sub-card (Phase S6.6/7). · `apps/potential/services/finale_service.py:62`
 `FsmStagingStore` — The producer dialog's compose-turn parking spot (fix-3 §4.6). · `apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py:261`
 `IdentitySearchService` · `apps/potential/services/identity_search.py:143`
 `LabPartnersReader` · `apps/potential/repositories/lab_partners_reader.py:23`
@@ -1093,7 +1095,7 @@
 `RedisObzvonLock` · `apps/potential/repositories/redis_obzvon_lock.py:22`
 `RedisPotentialSession` · `apps/potential/repositories/redis_potential_session.py:58`
 `ReportContactsRepository` · `apps/potential/repositories/report_repo.py:29`
-`ReturnToQueueService` · `apps/potential/services/callback_service.py:63`
+`ReturnToQueueService` · `apps/potential/services/callback_service.py:70`
 `ThreadNotifier` — Re-draw one performer's thread under the girl's card, for her manager. · `apps/potential/services/thread_notify.py:47`
 `TraineeCardService` · `apps/potential/services/card_service.py:30`
 

@@ -1,6 +1,6 @@
 # dry symbols — call_bot — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 97484f9b1 · symbols 375 · documented 233 · undocumented 142 -->
+<!-- generated: 9f7295a5f · symbols 376 · documented 234 · undocumented 142 -->
 
 ## apply
 `apply_disposition(contact_id, disposition, telegram_id, unitalk_state, seconds_talk, cause) -> None` — Apply disposition: trash, pipeline-entry (atomic), or plain status. · `apps/call_bot/services/disposition_service.py:57`
@@ -329,6 +329,7 @@
 `fresh_ad_ids(contacts) -> list[int]` — ids of contacts that are fresh ad leads (ad source, not yet called). · `apps/call_bot/services/batch_service.py:53`
 `install_main(telegram_id, active_tab, content_text, content_kb) -> tuple[int, int]` — Send anchor + main, persist ids, track for /start cleanup. · `apps/call_bot/services/main_message_service.py:91`
 `is_processed(state) -> bool` — Готово (processed) iff an итог (disposition) is set. · `apps/call_bot/features/trainee/call_state_view.py:57`
+`lock_contact_on_conn(conn, contact_id) -> None` — Row-lock ONE contact for the rest of the transaction. · `apps/call_bot/repositories/contact_repo.py:634`
 `make_obzvon_rerender(bot, session, call_state, settings) -> Callable[[int, bool], Awaitable[None]]` — Build the shared rerender closure (guard + render_batch_list). · `apps/call_bot/services/lock_sweep.py:77`
 `merge_phones(existing, entered, cap) -> MergedPhones` — Existing rows first (flags kept), then the entered numbers that are new. · `apps/call_bot/services/adopt.py:80`
 `merged_fields(form, existing) -> dict[str, object]` — Form value when it is not None, else KEEP what the card already has. · `apps/call_bot/services/adopt.py:32`

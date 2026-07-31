@@ -162,11 +162,12 @@ class CandidateEventsRepository:
 
         Owns the potential-domain specifics so call_bot stays decoupled: the
         EventType value, the payload shape, and the optional link to a prior
-        `contact_returned_to_queue` event. A partial UNIQUE index
-        (`idx_unique_contact_returned_to_queue`) guarantees at most ONE such
-        event per contact, so the lookup resolves the single prior return if
-        the woman was sent back to обзвон before; the `ORDER BY ... LIMIT 1` is
-        belt-and-suspenders, not disambiguation. The lookup runs on the SAME
+        `contact_returned_to_queue` event. There may now be SEVERAL of those:
+        the partial UNIQUE index that promised one per contact was dropped
+        (potential/006, owner 2026-07-30) because a girl legitimately laps
+        through the pipeline more than once, so the `ORDER BY ... LIMIT 1` is
+        load-bearing disambiguation — it resolves the LATEST prior return, not
+        "the" one. The lookup runs on the SAME
         `conn` (one indexed query, no extra pool acquire). `added_to_pipeline`
         itself has NO unique index: a contact may re-enter the pipeline across
         cycles, so repeated inserts are allowed by design (no dedup).

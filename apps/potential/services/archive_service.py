@@ -9,16 +9,17 @@ transaction:
      candidate history survives the trash-table copy + DELETE) and DELETE
      from `contacts`.
 
-DB-level dedup: a partial unique index `idx_unique_contact_archived`
-(see `db/migrations/potential/002_unique_finalization.sql`) guarantees only
-ONE `contact_archived` event per contact_id. A double-tap that races past the
-keyboard guard still trips the unique constraint —
-`asyncpg.UniqueViolationError` is translated to `ArchiveWriteError` here so
-the handler shows a "already archived" toast.
+Dedup is a DOMAIN check, not an index: `ensure_no_terminal_since_last_entry`
+refuses an archive that already happened since the girl's LAST
+`added_to_pipeline`. The old partial unique index `idx_unique_contact_archived`
+said «one archive per life» and was dropped (potential/006, owner 2026-07-30) —
+a girl legitimately laps through the pipeline more than once. A double-tap that
+races past the keyboard guard now raises `FinalizationRepeatError`, translated
+to `ArchiveWriteError` here so the handler shows an "already archived" toast.
 
 Errors:
-  - `asyncpg.UniqueViolationError` → `ArchiveWriteError("contact already
-    archived")` (caller maps to a bilingual "already archived" toast).
+  - `FinalizationRepeatError` → `ArchiveWriteError("contact already archived")`
+    (caller maps to a bilingual "already archived" toast).
   - any other `asyncpg.PostgresError` / `asyncpg.InterfaceError` → translated
     at the OUTER boundary as `ArchiveWriteError("archive txn failed")`
     (handler shows retry toast + log).
@@ -37,8 +38,11 @@ from typing import TYPE_CHECKING, Any
 import asyncpg
 import structlog
 
-from apps.potential.errors import ArchiveWriteError
+from apps.potential.errors import ArchiveWriteError, FinalizationRepeatError
 from apps.potential.models.enums import EventType
+from apps.potential.services.finalization_guard import (
+    ensure_no_terminal_since_last_entry,
+)
 from libs.models.trash_reasons import PipelineTrashReason
 
 if TYPE_CHECKING:
@@ -107,6 +111,14 @@ class ArchiveService:
         )
         try:
             async with self._pool.acquire() as conn, conn.transaction():
+                # The domain replacement for the dropped unique index; the row
+                # lock it needs is already taken by move_to_trash below, which
+                # SELECTs the contact FOR UPDATE inside this same transaction.
+                ensure_no_terminal_since_last_entry(
+                    await self._events.get_for_contact(contact_id),
+                    event_type=EventType.CONTACT_ARCHIVED,
+                    contact_id=contact_id,
+                )
                 eid = await self._events.append_on_conn(
                     conn,
                     contact_id=contact_id,
@@ -121,10 +133,16 @@ class ArchiveService:
                     reason=PipelineTrashReason.ARCHIVED_BY_MANAGER.value,
                     by=telegram_id,
                 )
+        except FinalizationRepeatError as e:
+            logger.info(
+                "contact_archived_already_finalized",
+                contact_id=contact_id,
+                telegram_id=telegram_id,
+            )
+            raise ArchiveWriteError("contact already archived") from e
         except asyncpg.UniqueViolationError as e:
-            # Partial unique index on `contact_archived` event tripped — a
-            # concurrent click already persisted the terminal event. Treat as
-            # user-error semantics: the trainee will see "already archived".
+            # Belt for any OTHER unique index — the «one archive per life» one
+            # is dropped (potential/006) and the guard above replaced it.
             logger.info(
                 "contact_archived_already_finalized",
                 contact_id=contact_id,

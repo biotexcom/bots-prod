@@ -630,3 +630,16 @@ class ContactRepository:
         logger.info(
             "contact_adopted_on_conn", contact_id=contact_id, telegram_id=telegram_id
         )
+
+    async def lock_contact_on_conn(
+        self, conn: asyncpg.Connection, contact_id: int
+    ) -> None:
+        """Row-lock ONE contact for the rest of the transaction.
+
+        The finalization guard replaced a unique index, and a check in Python
+        is only as good as the lock around it — this closes the check-then-act
+        window the index used to close (design G4).
+        """
+        await conn.execute(
+            "SELECT 1 FROM call_bot.contacts WHERE id = $1 FOR UPDATE", contact_id
+        )

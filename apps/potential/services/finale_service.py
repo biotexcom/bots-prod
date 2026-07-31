@@ -12,15 +12,16 @@ opened the sub-card with `met=True`, then a treatment_needed verdict landed
 preconditions now `met=False`, raise `FinalePreconditionsNotMet` so the
 handler shows a "already done" toast.
 
-DB-level dedup: a partial unique index `idx_unique_contact_joined_program`
-(see `db/migrations/potential/002_unique_finalization.sql`) guarantees only
-ONE `contact_joined_program` event per contact_id. A double-tap that races
-past the precondition re-check still trips the unique constraint —
-`asyncpg.UniqueViolationError` is also translated to
+Dedup is a DOMAIN check, not an index: `ensure_no_terminal_since_last_entry`
+refuses a join that already happened since the girl's LAST
+`added_to_pipeline`. The old partial unique index
+`idx_unique_contact_joined_program` said «one join per life» and was dropped
+(potential/006, owner 2026-07-30). A double-tap that races past the
+precondition re-check raises `FinalizationRepeatError`, translated to
 `FinalePreconditionsNotMet` (treat as "already finalized").
 
 Errors:
-  - `asyncpg.UniqueViolationError` → `FinalePreconditionsNotMet` (user-error
+  - `FinalizationRepeatError` → `FinalePreconditionsNotMet` (user-error
     semantics: stale keyboard, no infra incident).
   - any other `asyncpg.PostgresError` / `asyncpg.InterfaceError` → translated
     at the OUTER boundary as `FinaleWriteError` (handler shows retry toast).
@@ -36,8 +37,15 @@ from typing import TYPE_CHECKING, Any
 import asyncpg
 import structlog
 
-from apps.potential.errors import FinalePreconditionsNotMet, FinaleWriteError
+from apps.potential.errors import (
+    FinalePreconditionsNotMet,
+    FinaleWriteError,
+    FinalizationRepeatError,
+)
 from apps.potential.models.enums import EventType
+from apps.potential.services.finalization_guard import (
+    ensure_no_terminal_since_last_entry,
+)
 from apps.potential.services.track_state.finale_preconditions import (
     compute_finale_preconditions,
 )
@@ -129,6 +137,12 @@ class FinaleService:
         # suppress rollback. Catch at the outer boundary only.
         try:
             async with self._pool.acquire() as conn, conn.transaction():
+                # The domain replacement for the dropped unique index.
+                ensure_no_terminal_since_last_entry(
+                    await self._events.get_for_contact(contact_id),
+                    event_type=EventType.CONTACT_JOINED_PROGRAM,
+                    contact_id=contact_id,
+                )
                 eid = await self._events.append_on_conn(
                     conn,
                     contact_id=contact_id,
@@ -137,10 +151,18 @@ class FinaleService:
                     created_by=telegram_id,
                 )
                 await self._contacts.mark_in_program_on_conn(conn, contact_id)
+        except FinalizationRepeatError as e:
+            logger.info(
+                "contact_joined_program_already_finalized",
+                contact_id=contact_id,
+                telegram_id=telegram_id,
+            )
+            raise FinalePreconditionsNotMet(
+                f"contact_id={contact_id} already in program",
+            ) from e
         except asyncpg.UniqueViolationError as e:
-            # Partial unique index `idx_unique_contact_joined_program` tripped
-            # — another tap (or cross-bot retry) already wrote the terminal
-            # event. Treat as user-error: stale keyboard, show "already done".
+            # Belt for any OTHER unique index — «one join per life» is dropped
+            # (potential/006) and the guard above replaced it.
             logger.info(
                 "contact_joined_program_already_finalized",
                 contact_id=contact_id,
