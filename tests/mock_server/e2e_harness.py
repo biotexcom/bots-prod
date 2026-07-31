@@ -156,6 +156,12 @@ class E2ETestProvider(Provider):
         pm = AsyncMock(spec=NormalizerProcessManager)
         pm.recorder = recorder
         pm.surface = Surface.MANAGER_ANALYSES
+        # vision-speed §4.10: the producer's preamble decision reads the session
+        # POINTER (a property — spec'ing leaves it a plain attribute). None =
+        # «no turn of this dialog has succeeded yet» → the full first-turn
+        # preamble, which is what every E2E scenario expects.
+        pm.session_store = MagicMock()
+        pm.session_store.get_pointer = AsyncMock(return_value=None)
         return pm
 
     @provide(scope=Scope.APP)

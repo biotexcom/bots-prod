@@ -84,6 +84,11 @@ def _renderable_card() -> PotentialCardData:
 class _Mocks:
     def __init__(self, settings: Settings) -> None:
         self.process_manager = AsyncMock(spec=NormalizerProcessManager)
+        # vision-speed §4.10: `session_store` is a PROPERTY, so spec'ing gives a
+        # plain attribute — the pointer oracle awaits `get_pointer`, and the
+        # default None means «no successful turn yet» = the full preamble.
+        self.process_manager.session_store = MagicMock()
+        self.process_manager.session_store.get_pointer = AsyncMock(return_value=None)
         self.advisor = AsyncMock()
         # The advisor returns an ALREADY-labelled block (production shape) —
         # _first_turn_prompt no longer adds its own HISTORY: header.
@@ -340,10 +345,11 @@ async def test_first_text_turn_builds_c16_blocks(
 
 
 async def test_second_turn_sends_input_only(
-    state: FSMContext, app_container: AsyncContainer
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
 ) -> None:
     await _seed_entry(state, AsyncMock())
-    await state.update_data(first_turn_done=True)
+    # vision-speed §4.10: a live pointer IS «this dialog already succeeded».
+    mocks.process_manager.session_store.get_pointer = AsyncMock(return_value="sid-1")
     router = create_producer_dialog_router()
     handler = _handler(router.message, "on_dialog_input")
     async with app_container() as req:
@@ -1237,3 +1243,67 @@ async def test_a_text_turn_starts_no_prefetch(
                 dishka_container=req,
             )
     mocks.prefetcher.start.assert_not_called()
+
+
+# ---- vision-speed T12: the session pointer decides the preamble -------------
+
+
+async def test_a_failed_first_turn_still_gets_the_full_preamble_next_message(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # The second live confabulation (2026-07-31): the first turn errored, the
+    # write-ahead flag was ALREADY True, and the manager's next message went out
+    # as a bare INPUT — so the brain answered «списка не вижу» about labs it had
+    # never been shown.
+    await _seed_entry(state, AsyncMock())
+    mocks.process_manager.session_store.get_pointer = AsyncMock(return_value=None)
+    router = create_producer_dialog_router()
+    handler = _handler(router.message, "on_dialog_input")
+    async with app_container() as req:
+        with patch(f"{_MODULE}.feed_input", AsyncMock()) as feed:
+            await handler(
+                _msg(text="привет"),
+                state=state,
+                trainee=_manager_row(),
+                dishka_container=req,
+            )
+            first = feed.await_args.kwargs["prompt"]
+            # the turn FAILED — no pointer was written
+            await handler(
+                _msg(text="а список лабораторий?"),
+                state=state,
+                trainee=_manager_row(),
+                dishka_container=req,
+            )
+            second = feed.await_args.kwargs["prompt"]
+    for block in ("ROLE:", "HISTORY:", "LABS:"):
+        assert block in first, block
+        assert block in second, block
+
+
+async def test_a_successful_turn_makes_the_next_message_bare(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    await _seed_entry(state, AsyncMock())
+    mocks.process_manager.session_store.get_pointer = AsyncMock(return_value="sid-1")
+    router = create_producer_dialog_router()
+    handler = _handler(router.message, "on_dialog_input")
+    async with app_container() as req:
+        with patch(f"{_MODULE}.feed_input", AsyncMock()) as feed:
+            await handler(
+                _msg(text="лучше в четверг"),
+                state=state,
+                trainee=_manager_row(),
+                dishka_container=req,
+            )
+    assert feed.await_args.kwargs["prompt"] == "INPUT: лучше в четверг"
+
+
+def test_the_producer_no_longer_writes_a_first_turn_flag() -> None:
+    # A write-ahead flag cannot know whether the turn it precedes succeeded;
+    # the pointer can, because `set_pointer` fires only on success.
+    src = Path(
+        "apps/potential/features/potential_pipeline/handlers/track_b/"
+        "producer_dialog.py"
+    ).read_text(encoding="utf-8")
+    assert "first_turn_done" not in src

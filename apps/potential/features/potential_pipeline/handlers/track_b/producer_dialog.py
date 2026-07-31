@@ -187,7 +187,6 @@ async def enter_producer_dialog(
             "entry_msg_id": entry_msg_id,
             "dialog_msg_ids": [entry_msg_id],
             "last_file_id": None,
-            "first_turn_done": False,
             "flow_run_id": flow_run_id,
             # The thread's [Ответить] anchor — copied into the ToolContext
             # at both turn sites (code-supplied, never a model arg).
@@ -481,7 +480,16 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
         # cross-check a named weekday against the date the brain put on FACTS.
         await state.update_data(last_input_text=msg.text)
 
-        if not data.get("first_turn_done"):
+        # vision-speed §4.10: the SESSION POINTER is the oracle, not a
+        # write-ahead FSM flag. The pointer exists iff SOME turn of this dialog
+        # SUCCEEDED (`set_pointer` fires only on success; entry's
+        # `leave_claude_surface` clears it), so every failure path — a
+        # first-turn error, a turn-limit banner, a lost session — converges on
+        # «no session ⇒ full preamble next message». That is what kills the
+        # bare-INPUT confabulations at the root.
+        store = process_manager.session_store
+        has_session = store is not None and await store.get_pointer(tid) is not None
+        if not has_session:
             # The advisor block carries its own `HISTORY:` header; this bare
             # header is the degraded fallback so the labelled block survives
             # an advisor failure.
@@ -502,7 +510,6 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
                 input_text=input_text,
                 doctors_line=doctors_line,
             )
-            await state.update_data(first_turn_done=True)
         else:
             prompt = f"INPUT: {input_text}"
 
