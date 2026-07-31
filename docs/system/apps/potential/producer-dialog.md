@@ -31,8 +31,9 @@ deterministic frame described here.
 - Brain rules: `ai/surfaces/potential-normalizer/.claude/rules/8-producer.md`
   + the shared `ai/common/rules/conductor.md` / `dialog-output.md` /
   `uzbek-latin.md` (attached via `SurfaceConfig.common` on BOTH normalizer
-  surfaces + the lab operator; `MANAGER_ANALYSES` adds `passport-authenticity.md`
-  + `refusal-tone.md`). Conveyor-2 ф1 moved the shared rules to one home each:
+  surfaces + the lab operator; `MANAGER_ANALYSES` adds `refusal-tone.md` —
+  `passport-authenticity.md` was DELETED with the anti-fraud contract at
+  vision-speed, owner 2026-07-31). Conveyor-2 ф1 moved the shared rules to one home each:
   the insist clause lives in `conductor.md` step 5 (with its authority guard),
   the output-discipline principle + «never add, never lose» in `dialog-output.md`,
   the Latin-script rule in `uzbek-latin.md`; `8-producer.md` keeps only what is
@@ -42,7 +43,7 @@ deterministic frame described here.
 ## Flow
 1. **Entry** (`enter_producer_dialog`): `leave_claude_surface` catch-all →
    FSM `{contact_id, entry_msg_id, dialog_msg_ids=[entry], last_file_id=None,
-   first_turn_done=False, flow_run_id}` → state `BrainDialogSG.in_dialog` →
+   flow_run_id}` → state `BrainDialogSG.in_dialog` →
    the card message is edited into `build_subcard_header` + bold
    `FlowPrompts.brain_entry_prompt()` — the ONE idle «what now» line,
    RU «Что делаем дальше?» / UZ «Endi nima qilamiz?», bold, no quotes
@@ -55,13 +56,32 @@ deterministic frame described here.
    (`thread.py::_reply_anchor`); it lands in the FSM and both `ToolContext`
    build sites thread it so `deliver_to_doctor` can quote the question.
 2. **Turn** (`on_dialog_input`, states `in_dialog`): the manager's message id
-   joins `dialog_msg_ids` FIRST. Photo/document → C20 capture (download →
+   joins `dialog_msg_ids` FIRST. Photo/document/**video** → C20 capture
+   (download through `libs.telegram.download.download_file_to_path` →
    `FileCaptureService.capture(source=MANAGER)`), `last_file_id` updated,
-   INPUT becomes `[файл получен: photo|document] <caption>`; capture failure →
-   `producer_capture_failed` (ERROR → topic) + banner, the turn is NOT sent.
+   INPUT becomes `[файл получен: photo|document|video] <caption>`; capture
+   failure → `producer_capture_failed` (ERROR → topic) + banner, the turn is NOT
+   sent. Video joined the accepted set at vision-speed (Gemini reads a `gs://`
+   clip natively, audio included) — the `ContentRule` widening is DM-only, since
+   `ContentFilterMiddleware` returns early for every non-private chat.
+   Immediately after a SUCCESSFUL capture and BEFORE `feed_input`, the handler
+   fires `VisionPrefetchService.start(...)`: the eye reads in parallel with the
+   brain's first thought, and `read_file` later claims that task instead of
+   starting one. Capture + prefetch ride ONE injected key
+   (`ProducerIntakeDeps`) — they always travel together, and the handler is at
+   its argument budget.
    First turn prompt = `ROLE: producer` + `HISTORY:` (advisor context; DB blip
    degrades to empty) + `STATE:`/`LABS:` (active `lab_partners` rows) +
    `TODAY:` + `INPUT:`; later turns send `INPUT:` only (SDK session memory).
+   **Which one is decided by the SESSION POINTER, not an FSM flag**
+   (vision-speed §4.10): `process_manager.session_store.get_pointer(tid) is None`
+   ⇒ full preamble. The pointer exists iff SOME turn of this dialog SUCCEEDED
+   (`set_pointer` fires only on success; entry's `leave_claude_surface` clears
+   it), so a first-turn error, a turn-limit banner and a lost session all
+   converge on «no session ⇒ full preamble next message». The old write-ahead
+   `first_turn_done` flag could not: it was set BEFORE the turn it described, so
+   a failed first turn was followed by a bare `INPUT:` and the brain answered
+   «списка не вижу» about labs it had never been shown.
    `feed_input` first strips every EARLIER keyboard in the ledger (the
    normalizer's strip-then-think pattern — a typed correction retires the
    previous confirm's live [✅]), moves `in_dialog → normalizing`
@@ -114,11 +134,17 @@ drift-pinned to `ai/common/rules/dialog-output.md`):
   what ✅ commits, so the marker carries only the keys the surface's own rules
   still name (the Reason Quality `important` flag). The group surfaces keep
   their own contract.
-- `[[PHOTO: <file_id>]]` — the reply rides as a photo with an HTML caption
-  (≤ 1024; overflow → bare photo + text follow-up). WHITELISTED: only ids the
-  turn's `search_identity` put into `ToolSignals.photo_file_ids` (persisted to
-  FSM `identity_photo_ids` BEFORE the marker check — same-turn use works); a
-  non-whitelisted id renders as text.
+- `[[PHOTO: <id>[, <id>…]]]` — one or MANY ids, comma- or space-separated
+  (vision-speed T10; a Telegram file_id contains neither, so the split is
+  lossless). The send shape is chosen by COUNT in
+  `libs/flows/brain_reply_send.py::send_reply`: 0 → text; 1 → a photo with an
+  HTML caption (≤ 1024; overflow → bare photo + text follow-up); 2+ → albums of
+  ≤ 10 with the body captioning the LAST item (F2-55) and the keyboard on its OWN
+  trailing message, because an album accepts no `reply_markup`. WHITELISTED PER
+  ID: only ids the turn's `search_identity` put into `ToolSignals.photo_file_ids`
+  (persisted to FSM `identity_photo_ids` BEFORE the marker check — same-turn use
+  works); a non-whitelisted id is dropped with `brain_dialog_photo_rejected` and
+  the rest of the album still goes out.
 
 ## Tool seatbelts (CODE, deterministic — the brain only judges)
 The MCP `input_schema` enums are ADVISORY (the SDK never enforces them) —
@@ -147,8 +173,17 @@ passport row carries a DOB, so `contact_passports.dob` (the age gate) and
 - `send_to_lab`: ① fold `analyses.kind is ACTIVE` → `refused:` (idempotency;
   `is_retake` = fold was CLOSED_*); ② the tool resolves the girl's LATEST
   passport itself (fix-3 — no model-supplied `passport_id`; `latest_for_contact`
-  is contact-scoped by construction); missing → `no passport on file`, read
-  > 60 days ago → `older than 2 months` (the CODE does the date math); donor
+  is contact-scoped by construction). **vision-speed:** a `link_by_passport`
+  STAGED on the SAME compose turn counts as the passport — on a NEW girl the row
+  does not exist yet at compose time, which made her un-sendable (live blocker
+  2026-07-31); the press executes the link first at `PRESS_PRECEDENCE` 0, so the
+  row exists by the time the send runs, and the donor/age gate reads the STAGED
+  `dob` through the SAME `_parse_date` the link tool used. Neither a row nor a
+  staged link → `no passport on file …`, naming the way out. A STALE read no
+  longer refuses at all: the same date math appends
+  `ProducerMsg.passport_stale_note(read_date)` to the STAGED reply only
+  (post-press it would be noise), and the brain relays it as its one extra
+  caveat sentence. Donor
   programs are blocked by a 🥼🥼 donor rejection (deterministic B10 gate,
   `is_donor_rejected`) and verify age via `compute_program_age_block` (passport
   DOB first, else anketa age; > 31 or unverifiable → refuse); ③ the lab must be an active `lab_partners`
@@ -349,3 +384,17 @@ The old inbox-item flow (`render/inbox_items.py`, `handlers/track_b/inbox.py`,
 `templates/inbox.py`) is DELETED, and the dialog-entry «💬 есть ответ — спроси
 меня» hint with it: unread correspondence is the thread's job, and the brain
 never reads anything on her behalf.
+
+## The passport's expiry (vision-speed §4.4)
+`contact_passports.expiry_date` (migration `conduit/011_passport_expiry.sql`,
+nullable — every pre-phase row means UNKNOWN, never "does not expire"). The eye
+reads it under the FIXED key `expiry_date`; `link_by_passport` parses it with
+`_parse_date` and `PassportApplyService.apply` persists it, backfilling a
+previously-NULL value on the F-B7 reuse branch without ever overwriting one we
+already hold. An unparseable expiry saves NULL and logs
+`producer_link_expiry_unparsed` — it never refuses, because an expiry blocks
+nothing and a refusal would burn a whole turn (contrast `dob`, which gates age
+and DOES refuse). The advisor STATE line carries the fact —
+`… — fresh, reusable, expires 2029-01-15` / `… — expired 2026-05-01` — and the
+brain voices it once as a warning. **No tool anywhere blocks on an expiry**
+(owner 2026-07-31: the manager decides).

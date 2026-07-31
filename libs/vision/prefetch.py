@@ -82,7 +82,14 @@ class VisionPrefetchService:
         try:
             facts = await asyncio.shield(entry.task)
         except Exception:
-            # The done-callback already paged it; the caller falls back.
+            # Deliberately broad, and NOT the `error-handling.md` §5
+            # anti-pattern: nothing is hidden. `_on_done` was attached at
+            # `start()`, so it runs BEFORE this awaiter resumes and has already
+            # logged the failure at ERROR with its traceback
+            # (`vision_prefetch_crashed`). Narrowing here would only let an
+            # unanticipated error escape into the brain's turn, where today it
+            # degrades to a live read. CancelledError is a BaseException and
+            # deliberately propagates — a cancelled SHARED read is not a miss.
             logger.info("vision_prefetch_claim_miss", file_id=file_id, crashed=True)
             return None
         logger.info(

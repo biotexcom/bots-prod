@@ -14,7 +14,13 @@ A hexagonal (ports & adapters) vision backend + a total file-capture layer:
   label → surface): it holds two `VisionReader` adapters — `GeminiVisionReader`
   (reads a `gs://` object natively on Vertex) and `ClaudeVisionReader` (the
   Opus 5 document-reader manager (owner 2026-07-27) + an ffmpeg video montage). Whichever the route
-  does not pick is the fallback.
+  does not pick is the fallback. **Since vision-speed EVERY rule answers Gemini**
+  (see «Route table» below), so Claude is in practice always the fallback; the
+  service still carries both orders and the reader-order / cause-axis swap is
+  guarded by a route patch in `tests/libs/llm/engine/test_document_reader.py`.
+- A `VisionPrefetchService` starts the read at CAPTURE time on the manager
+  surface, so `read_file` awaits a task already in flight instead of starting
+  one (see «Capture-time prefetch»).
 - A code-driven `FileCaptureService` writes exactly one `call_bot.files` row + one
   GCS blob per inbound file, unconditionally and BEFORE the model runs.
 - `LlmUsageRecorder` writes one `call_bot.llm_usage` row per **Gemini** vision call
@@ -27,6 +33,8 @@ No user-facing surface (invisible foundation). Key symbols:
 |---|---|
 | Vision port + handle | `libs/vision/reader.py::VisionReader`, `::FileRef` |
 | Per-read route (pure) | `libs/vision/route.py::route_vision_read`, `::VisionRoute`, `::RouteRule` |
+| Capture-time prefetch | `libs/vision/prefetch.py::VisionPrefetchService` (`start` · `claim` · `drain`) |
+| Prompt home (both contracts) | `libs/vision/prompt.py::NEUTRAL_VISION_PROMPT`, `::PERCEPTION_PROMPT_IMAGE`, `::PERCEPTION_PROMPT_VIDEO`, `::perception_prompt_for`, `::PASSPORT_FIELDS` |
 | Gemini adapter (`gemini=`) | `libs/vision/gemini_reader.py::GeminiVisionReader` |
 | Claude adapter (`claude=`, Opus 5) | `libs/vision/claude_reader.py::ClaudeVisionReader` |
 | ffmpeg montage (moved from lab) | `libs/vision/frames.py::extract_montage` |
@@ -150,7 +158,7 @@ decides per read and `vision_claude_input_mode` (mode=`media`|`agentic`) logs it
   `max_turns` stays 3 (owner 2026-07-09 «не подымаем»).
 
 Both modes prepend `libs.vision.prompt.NEUTRAL_VISION_PROMPT` — the SHARED JSON-extraction
-preamble, one constant imported by BOTH eyes (fix-4 §4.5а: its absence on the Claude side
+preamble for the LAB/DOCTOR surfaces, one constant imported by BOTH eyes (fix-4 §4.5а: its absence on the Claude side
 made every successful read parse as `unreadable`; drift-locked by
 `tests/libs/vision/test_doc_type_vocabulary.py`). `manager.send(remember=False)` collects
 `end`/`error`. A stream error with no answer → `unreadable`; `VideoExtractError` →
@@ -225,3 +233,75 @@ natively, no montage at intake) BEFORE `_run_operator`, which sets `ctx.file_id`
 - `libs/models/enums.py`
 - `db/migrate.py`, `db/migrations/conduit/{001_files,002_llm_usage}.sql`
 - Cross-links: `llm/mcp/tools/read-file-service.md`, `llm/gemini.md`, `../apps/lab/intake.md`.
+
+## Route table (vision-speed)
+
+`route_vision_read(mime, category, surface)` — precedence, top wins, one
+`RouteRule` member each (`libs/vision/route.py`):
+
+| # | Rule | Condition | Primary |
+|---|---|---|---|
+| 1 | `VIDEO` | `mime.startswith("video/")` | Gemini |
+| 2 | `KNOWN_PASSPORT` | `category is FileCategory.PASSPORT` | Gemini |
+| 3 | `KNOWN_FORM_LIKE` | `category in _FORM_LIKE` | Gemini |
+| 4 | `MANAGER_SURFACE` | no usable label, `Surface.MANAGER_ANALYSES` | Gemini |
+| 5 | `DEFAULT_SURFACE` | anything else | Gemini |
+
+Rules 2 and 4 were CLAUDE before vision-speed. The bench of 2026-07-31 put Gemini
+at ~3.4 s median with 100 % field accuracy on real passports (including a sideways
+booklet and handwriting), and the MRZ contract that argued for frontier vision was
+dropped the same day. The rules stay DISTINCT members even though they now answer
+the same eye: the rule name rides every `document_read_started` event, so a read
+stays reconstructable and a future per-rule flip needs no new vocabulary.
+
+## The PERCEPTION layer (manager surface only)
+
+On `Surface.MANAGER_ANALYSES` the eye's contract is fixed by CODE, not by the
+brain: `libs/llm/mcp/tools/read_file.py::_run` substitutes
+`perception_prompt_for(mime)` for the model-supplied `prompt`, which is kept in
+the logs (`read_file_perception_prompt`) but no longer shapes the extraction.
+The prompts transcribe and never interpret — per-type JSON branches for a
+passport / a medical document / a non-document picture, plus an `unreadable`
+escape; the video prompt asks for what happens and what is SAID (Gemini reads the
+audio track natively). LAB / DOCTOR surfaces are untouched: they keep
+`NEUTRAL_VISION_PROMPT` + their caller prompt.
+
+`PASSPORT_FIELDS` is the FIXED passport key set — `surname`, `given_name`,
+`patronymic`, `dob`, `passport_no`, `expiry_date`, `doc_type_detail`. It has THREE
+consumers (this prompt · `_LINK_SCHEMA`'s args · `libs.core.passport_dates`'s key
+lists) drift-locked against one another in
+`tests/libs/vision/test_perception_contract.py` (grill G1): a rename in one place
+goes red there rather than silently losing an age or an expiry.
+
+`GeminiVisionReader` runs at `temperature=0` eye-wide — extraction is verbatim by
+definition, and a sampled temperature only invents variants of a printed value.
+
+## Capture-time prefetch (vision-speed §4.6)
+
+`libs/vision/prefetch.py::VisionPrefetchService` is an APP-scope registry of
+in-flight/finished reads keyed by `file_id`
+(`libs/providers/vision.py::VisionProvider.vision_prefetch`):
+
+- `start(*, file_id, mime, telegram_id, contact_id)` — fired by
+  `producer_dialog.on_dialog_input` immediately after a SUCCESSFUL
+  `capture.capture(...)` and BEFORE `feed_input`, so the read runs in parallel
+  with the brain's first thought. Idempotent per `file_id`; spawns a supervised
+  named task (`vision-prefetch-{file_id}`) whose done-callback pages on a crash.
+  It does NOT fire when capture failed — without a files row and a `gs://` URI the
+  eye has nothing to read.
+- `claim(file_id)` — awaited by `read_file` on the manager surface. The task is
+  `asyncio.shield`ed, so a cancelled brain turn cannot kill a read another claim
+  may still want. Absent or crashed → `None`, and the tool reads live.
+- Entries are KEPT after a claim (a same-file re-read inside one dialog reuses
+  the finished task) and lazily evicted: done + older than `_PREFETCH_TTL_S`
+  (900 s), then oldest-DONE-first down to `_MAX_ENTRIES` (256). A RUNNING task is
+  never evicted.
+- Process-local BY DESIGN (`architecture.md`'s lossy-cache class): a restart, an
+  eviction or a miss degrades to exactly today's live read — never a wrong answer,
+  only a slower one. Nothing is persisted, so no PII leaves the process. Every
+  prefetched read still lands its `llm_usage` row (the recorder lives inside
+  `GeminiVisionReader`, untouched).
+- Events: `vision_prefetch_started` / `_completed` (the pair carries `elapsed_ms`,
+  the timing to watch for `GEMINI_VISION_SEMAPHORE` queueing) ·
+  `vision_prefetch_claim_hit` / `_claim_miss` · `vision_prefetch_crashed` (ERROR —
+  a speculative failure is invisible to the manager, so it pages).

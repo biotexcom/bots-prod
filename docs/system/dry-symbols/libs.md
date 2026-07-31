@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 4086806d7 · symbols 719 · documented 433 · undocumented 286 -->
+<!-- generated: 65475fc4f · symbols 719 · documented 433 · undocumented 286 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -131,7 +131,7 @@
 
 ## drain
 `drain() -> None` — Await every pending write of every live handle, then stop the · `libs/llm/capture/recorder.py:217`
-`drain() -> None` — Await every live prefetch — the tests' and shutdown's flush. · `libs/vision/prefetch.py:93`
+`drain() -> None` — Await every live prefetch — the tests' and shutdown's flush. · `libs/vision/prefetch.py:100`
 `drain_pending_calendar_edits() -> None` · `libs/telegram/calendar.py:99`
 `drain_pending_classifications() -> None` — Test/shutdown helper (testing.md §21 drain discipline). · `libs/files/capture.py:83`
 `drain_pending_streams() -> None` · `libs/llm/engine/claude_runner.py:84`

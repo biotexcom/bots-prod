@@ -736,8 +736,8 @@ async def _reupload_document_as_photo(
             "passport_photo_normalize_failed", reason="non_image_mime", **log_extra
         )
         return None
+    assert ctx.file_id is not None  # narrowed by the caller's own file gate
     try:
-        assert ctx.file_id is not None
         # `bot.download` is outside the session-level retry middleware — its
         # mini-retry has ONE home now (libs.telegram.download).
         data = await download_file_bytes(ctx.bot, ctx.file_id)

@@ -1303,7 +1303,6 @@ def test_the_producer_no_longer_writes_a_first_turn_flag() -> None:
     # A write-ahead flag cannot know whether the turn it precedes succeeded;
     # the pointer can, because `set_pointer` fires only on success.
     src = Path(
-        "apps/potential/features/potential_pipeline/handlers/track_b/"
-        "producer_dialog.py"
+        "apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py"
     ).read_text(encoding="utf-8")
     assert "first_turn_done" not in src

@@ -25,8 +25,7 @@ def test_handler_routes_through_the_helper() -> None:
     # drift-lock (testing.md §27 style): the dialog handler must call the
     # helper with the THIS-turn file flag, not last_file_id.
     src = Path(
-        "apps/potential/features/potential_pipeline/handlers/track_b/"
-        "producer_dialog.py"
+        "apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py"
     ).read_text()
     assert re.search(
         r"_with_think_hard\(\s*\n?\s*prompt,\s*has_file=bool\(\s*\n?\s*"

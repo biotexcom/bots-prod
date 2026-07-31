@@ -34,7 +34,8 @@ duplicate; `surface_config(s)` raises `KeyError` for an unregistered surface.
 ## Registered surfaces
 - `DOCUMENT_READER` — `build_document_reader_config(brain_dir, lab_pool)`:
   Opus 5 (`MODEL_OPUS`, owner 2026-07-27 — Opus 5 everywhere, superseding the
-  fix-2b §4.1 Sonnet split; frontier vision for passports/MRZ),
+  fix-2b §4.1 Sonnet split; since vision-speed this eye is the FALLBACK on every
+  route — the MRZ contract that argued for frontier vision on passports is gone),
   `output_language=None`, `tools="default"` (SDK built-in vision so the reader
   brain reads the image/PDF directly), `pool=lab_pool`, `memory=False` (one-shot
   per file). Registered inside `VisionProvider` (idempotent guard).
@@ -62,8 +63,10 @@ duplicate; `surface_config(s)` raises `KeyError` for an unregistered surface.
   "not migrated" carve-out. **1c:** both providers attach
   `common=(conductor.md, dialog-output.md, uzbek-latin.md)` and FORWARD it into the
   manager ctor (pinned on the resolved prompt); `MANAGER_ANALYSES` additionally
-  attaches `passport-authenticity.md` + `refusal-tone.md` (the treatment surface
-  reads no passports). `uzbek-latin.md` is the Conveyor-2 ф1 §4.23-B1 home of the
+  attaches `refusal-tone.md`. **vision-speed:** `passport-authenticity.md` was
+  DELETED with the anti-fraud contract (owner 2026-07-31) — the analyses bundle is
+  four fragments now, pinned by EQUALITY in
+  `tests/apps/potential/providers/test_normalizer_brain.py`. `uzbek-latin.md` is the Conveyor-2 ф1 §4.23-B1 home of the
   Latin-script rule — every surface that writes Uzbek includes it, as a PROMPT
   instruction. The prompt is not the guarantee: ф1а measured the brain slipping a
   Cyrillic character into its Uzbek line ≈1/3 of runs even after the rule names
@@ -126,7 +129,7 @@ claude_runner.py`, changed in fix-1 and true for doctor, lab and producer alike.
 | `[[SELF: {"rests_on": […], "travels_out": […]}]]` is split off every reply and never reaches a person | `brain_markers.py::split_self_line` → `ParsedReply.self_report`; the duty is taught in `ai/common/rules/self-report.md` | fix-6 post-Execute (owner 2026-07-28) — the brain states two FACTS about its INPUT; the Stop-time belt `libs/llm/hooks/claim_guard.py::SelfReportCheck` compares them with what the turn actually did. Wired by the two GROUP surfaces (doctor + lab); the producer is not |
 | The DM thinking placeholder carries NO keyboard | `claude_runner.py::_open_placeholder` sends with no `reply_markup`; `SessionRoute` has no `placeholder_markup` field (`grep -rn placeholder_markup --include=*.py` → the guard assertion only) | fix-2 ledger 2 (owner «на бегающем тексте с тремя точками кнопка отмены не нужна там») — reverses fix-5 F2-44. A way OUT belongs only on a screen that WAITS for the manager: `build_confirm_keyboard` / `build_question_keyboard` keep their ◀ (F2-37) |
 | A GROUP turn posts NO thinking placeholder | `claude_runner.py::_open_placeholder` returns `(None, None)` for `chat_id < 0` | F2-47 «в группе… думает тихо под капотом» — the group turn's ONLY messages are the engine's replies |
-| GROUP replies/photos/banners ride the flood-aware gateway | `BrainTurnDeps.group_sender` → `brain_dialog._send_reply`/`_send_photo`/`_send_plain` and `libs/telegram/llm_message.py::send_llm_text(sender=…)` | F2-21 — no raw `bot.send_*` into a forum group. DM surfaces leave it `None` and are byte-identical |
+| GROUP replies/photos/banners ride the flood-aware gateway | `BrainTurnDeps.group_sender` → `brain_reply_send.send_reply`/`send_photo`/`send_album`, `brain_dialog._send_plain` and `libs/telegram/llm_message.py::send_llm_text(sender=…)` | F2-21 — no raw `bot.send_*` into a forum group. DM surfaces leave it `None` and are byte-identical |
 | The inbound path never blocks and never goes silent | `brain_dialog.feed_input` wraps `_feed_input_body`; the keyboard strip counts failures (`brain_dialog_keyboard_strip_failed`), a total failure shows `FlowPrompts.brain_input_failed()` + ◀ and logs `brain_dialog_input_failed` | F2-38 — a connection reset on a COSMETIC edit killed a whole intake live |
 | Every idempotent `bot.*` call retries transient failures | `libs/telegram/transient_retry.py` session middleware, registered once in `libs/providers/infra.py` | F2-38 — edits/deletes/pins/reads retry 3× (0.5→2 s); SEND-class methods deliberately do NOT (double-post hazard) |
 
@@ -135,3 +138,27 @@ Residual: the ✅ CONFIRM path in `apps/doctor/features/dialog/handlers.py` buil
 its deps WITHOUT `group_sender` (the handler is at the handlers.md §2 five-dep
 cap and at its `container.get` pin) — its only group send is the rare
 «saved but the screen is stale» fallback; closing it is fix-4 work.
+
+## Turn ceiling + resume policy (vision-speed §4.10)
+
+`SurfaceConfig` carries two more fields, so both are SURFACE data and the provider
+only forwards them (`apps/potential/providers/normalizer.py`):
+
+| Field | Default | `MANAGER_ANALYSES` | Why |
+|---|---|---|---|
+| `max_turns: int \| None` | `3` | `10` | A rich compose turn is `read_file` + `search_identity` + `record_identity_answer` + `link_by_passport` + `set_switch_program` + `send_to_lab` + the reply — about 8 assistant turns. 10 bounds a runaway without truncating a legal ladder. `None` drops the cap (the QA assistant's Skills flow). The vision manager's own `max_turns=3` is untouched (owner 2026-07-09 «не подымаем»). |
+| `resume_fallback: ResumeFallback` | `"retry_bare"` | `"fail_and_clear"` | What a TRUE resume failure does. `retry_bare` silently re-asks on a fresh session — fine for a one-shot surface, amnesia for a stateful dialog. `fail_and_clear` drops the dead pointer + mirror (`claude_session_lost`) so the NEXT message rebuilds a full preamble. |
+
+`TREATMENT` keeps both defaults — it is a short one-shot flow.
+
+### A turn limit is not a broken resume
+`claude_process_manager.TURN_ERROR_SUBTYPES` (= `{"error_max_turns"}`) is checked
+BEFORE the resume-failure branch. A subtype in that set is a TURN problem, not a
+session one: no retry, no `set_pointer`, `claude_turn_limit` at WARNING, and the
+surface's standard banner. The manager's next message resumes the SAME healthy
+session with its full memory. The set is deliberately one member —
+`error_during_execution` can be a corrupt-resume crash and stays in the retry
+class. Every error result now logs its `subtype`, which is how an upstream rename
+becomes visible in prod on its first hit (grill G2's strong half; the weak half is
+`tests/libs/llm/engine/test_sdk_error_subtypes.py`, honest about only proving the
+SDK still documents the literal).

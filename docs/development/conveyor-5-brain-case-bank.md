@@ -1061,11 +1061,21 @@ validation of what the eye claims to have read.
 - These principles REPLACE any scenario table: phone-only match,
   passport+phone, multiple candidates with mixed evidence — the brain composes
   each screen itself from the four lines above.
-- **Enabling CODE change (not yet built):** the `[[PHOTO:]]` marker accepts
-  ONE file_id today — multi-photo evidence needs the album extension
-  (sendMediaGroup; verified live 2026-07-31: caption shows under the album,
-  an album cannot carry inline keyboards, so the cancel button rides a
-  follow-up line). Tracked in the vision-speed phase row.
+- **Enabling CODE change — SHIPPED at vision-speed T10 (2026-07-31).**
+  `[[PHOTO:]]` now accepts N file_ids, comma- or space-separated, and
+  `libs/flows/brain_reply_send.py::send_reply` posts 2+ as albums of ≤10 with
+  the body captioning the LAST item and the ◀ keyboard on its own trailing
+  message (an album carries no inline keyboard — exactly as verified live on
+  2026-07-31). The whitelist is enforced PER ID, so a hallucinated id is dropped
+  and the rest of the album still goes out. **Principle 3 is therefore
+  executable now** — «several candidates → present them all at once» is no
+  longer blocked by the marker, and the producer's own screen-B rule was
+  reworded to the multi-id form in the same phase (T6 delta 6).
+  Residual for the polygon: the SHARED marker contract
+  (`ai/common/rules/dialog-output.md`) still documents the single-id form. It is
+  not wrong — one id is still legal and byte-identical — but a brain reading only
+  that rule will never emit an album. Out of vision-speed's authorized brain
+  deltas (owner: those six and nothing else), so it needs his word.
 - **Judge grades (code-checkable):** a second question before the first is
   answered = red; internals narrated (card №, manager name, key list) = red;
   an existing passport photo withheld = red; identical templated phrasing

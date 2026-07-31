@@ -16,11 +16,13 @@
 |---|---|---|---|
 | `claude_process_started` | INFO | `libs.llm.engine.claude_process_manager` | `tid`, `model` (`sonnet` \| `opus`), `resumed` (bool), `sid` (resumed session id \| None), `question` — one SDK `query()` per question; the resume decision is folded into this event (no separate `claude_session_resumed`) |
 | `claude_process_stream_end` | INFO | `libs.llm.engine.claude_process_manager` | `tid`, `answer_len` |
-| `claude_process_stream_error` | WARNING | `libs.llm.engine.claude_process_manager` | `tid`, `error`, `api_error_status` (an error result/SDK exception on a FRESH attempt — the surface then classifies + logs at ERROR) |
+| `claude_process_stream_error` | WARNING | `libs.llm.engine.claude_process_manager` | `tid`, `error`, `subtype`, `api_error_status` (an error result/SDK exception on a FRESH attempt — the surface then classifies + logs at ERROR). `subtype` is grill G2's strong half: the turn-limit branch keys on a CLI string we do not own, so an upstream rename is visible here on its first hit |
 | `claude_process_stream_timeout` | WARNING | `libs.llm.engine.claude_process_manager` | `tid`, `idle_s` (per-read idle window elapsed → query closed, CLI reaped) |
 | `claude_process_stdout_closed` | WARNING | `libs.llm.engine.claude_process_manager` | `tid`, `answer_len` (stream ended without a result frame) |
 | `claude_process_finished` | INFO | `libs.llm.engine.claude_process_manager` | `tid` (per-question exit — the SDK reaps the CLI in `query()`'s finally) |
-| `claude_session_resume_failed` | WARNING | `libs.llm.engine.claude_process_manager` | `tid`, `sid`, `error` — resume fallback: ONE silent fresh retry; the ONE non-error Claude event (never a banner) |
+| `claude_session_resume_failed` | WARNING | `libs.llm.engine.claude_process_manager` | `tid`, `sid`, `error` — a TRUE resume failure. On a `retry_bare` surface: ONE silent fresh retry (never a banner). On a `fail_and_clear` surface it is followed by `claude_session_lost` |
+| `claude_turn_limit` | WARNING | `libs.llm.engine.claude_process_manager` | `tid`, `sid`, `subtype`, `max_turns` — the brain ran out of turns (vision-speed §4.10). The SESSION is healthy and is KEPT: no retry, no pointer write; the surface shows its banner and the manager's next message resumes the same session |
+| `claude_session_lost` | WARNING | `libs.llm.engine.claude_process_manager` | `tid`, `sid` — a TRUE resume failure on a `fail_and_clear` surface: the dead pointer + mirror are dropped so the next message rebuilds a full preamble instead of asking a bare question of a brain with no memory |
 | `claude_session_cleared` | INFO | `libs.llm.engine.redis_session_store` | `surface` (`qa` \| `norm`), `tid`, `sid` — a §2.3 deletion boundary ran (confirm / cancel / entry / tab-leave) |
 | `claude_transcript_appended` | DEBUG | `libs.llm.engine.redis_session_store` | `surface`, `sid`, `entries` (SDK mirror batch written to Redis) |
 | `claude_transcript_loaded` | INFO | `libs.llm.engine.redis_session_store` | `surface`, `sid`, `entries` (resume hydration read) |
@@ -262,3 +264,15 @@ entry (T12). Doctor-side donor-tool events live in
 | `file_send_dispatched` | DEBUG | `libs.telegram.file_send` | `kind`, `chat_id` |
 | `file_send_photo_look_degraded` | WARNING | same | `reason` — the card falls back to a document post |
 | `submenu_doctor_2nd_blocked` | INFO | `potential...track_b.submenu_handler` | `telegram_id`, `contact_id`, `blocked_by` (§4.3) |
+
+## vision-speed — the capture-time eye + the passport expiry
+
+| Event | Level | Emitted by | Keys |
+|---|---|---|---|
+| `vision_prefetch_started` | INFO | `libs.vision.prefetch` | `file_id`, `mime`, `contact_id` — the eye started reading at CAPTURE time, in parallel with the brain turn |
+| `vision_prefetch_completed` | INFO | `libs.vision.prefetch` | `file_id`, `doc_type`, `parse_ok`, `elapsed_ms` — the read finished. This is the timing to watch for `GEMINI_VISION_SEMAPHORE` queueing (grill G9) |
+| `vision_prefetch_claim_hit` | INFO | `libs.vision.prefetch` | `file_id`, `doc_type` — `read_file` got a read that was already running or done |
+| `vision_prefetch_claim_miss` | INFO | `libs.vision.prefetch` | `file_id`, `crashed` (bool; absent when the id is simply unknown) — the tool falls back to a live read, byte-identically to the pre-prefetch path |
+| `vision_prefetch_crashed` | ERROR | `libs.vision.prefetch` | `file_id` + traceback — a speculative read died. It is INVISIBLE to the manager (the tool degrades), so it PAGES; otherwise the whole prefetch could rot silently |
+| `read_file_perception_prompt` | INFO | `libs.llm.mcp.tools.read_file` | `telegram_id`, `file_kind`, `model_prompt` — the manager surface reads with the CODE contract; the model's own prompt is captured, not used |
+| `producer_link_expiry_unparsed` | WARNING | `potential.mcp_producer_tools` | `manager_id`, `contact_id`, `raw` — the eye returned an expiry the parser could not read. Saved as NULL, never refused: an expiry blocks nothing, and a refusal would burn a whole turn |
