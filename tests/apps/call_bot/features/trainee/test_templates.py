@@ -31,6 +31,31 @@ class TestBatchListTemplates:
         assert len(result) > 0
 
     @pytest.mark.parametrize("lang", ["ru", "uz"])
+    def test_phone_call_in_progress(self, lang: str) -> None:
+        token = _lang_var.set(lang)
+        try:
+            result = BatchListTemplates.phone_call_in_progress("Nigora")
+        finally:
+            _lang_var.reset(token)
+        assert "Nigora" in result
+        if lang == "ru":
+            assert "Ей сейчас звонит" in result
+        else:
+            assert "qo'ng'iroq qilyapti" in result
+
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
+    def test_phone_in_program(self, lang: str) -> None:
+        token = _lang_var.set(lang)
+        try:
+            result = BatchListTemplates.phone_in_program()
+        finally:
+            _lang_var.reset(token)
+        if lang == "ru":
+            assert result == "✅ Она уже в программе"
+        else:
+            assert result == "✅ U allaqachon dasturda"
+
+    @pytest.mark.parametrize("lang", ["ru", "uz"])
     def test_phone_own(self, lang: str) -> None:
         token = _lang_var.set(lang)
         try:

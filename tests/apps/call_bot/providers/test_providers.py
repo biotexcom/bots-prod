@@ -72,6 +72,9 @@ class TestGetAllProviders:
             assert p1 is not p2
 
     def test_contains_expected_provider_types(self) -> None:
+        from apps.call_bot.providers.add_contact_screen import (
+            AddContactScreenProvider,
+        )
         from apps.call_bot.providers.batch import BatchProvider
         from apps.call_bot.providers.call_service import CallServiceProvider
         from apps.call_bot.providers.call_state import CallStateProvider
@@ -96,6 +99,7 @@ class TestGetAllProviders:
         providers = get_all_providers()
         types = {type(p) for p in providers}
         assert types == {
+            AddContactScreenProvider,
             ContactProvider,
             ContactFormProvider,
             ContactPhoneProvider,
@@ -130,6 +134,15 @@ class TestProviderResolution:
         async with container() as request:
             reader = await request.get(ContactBatchReader)
             assert isinstance(reader, ContactRepository)
+        await container.close()
+
+    async def test_provides_add_contact_screen_service(self) -> None:
+        from apps.call_bot.services.add_contact_screen import AddContactScreenService
+
+        container = make_async_container(*_all_providers())
+        async with container() as request:
+            screen = await request.get(AddContactScreenService)
+            assert isinstance(screen, AddContactScreenService)
         await container.close()
 
     async def test_provides_live_card_by_digits_reader_protocol(self) -> None:

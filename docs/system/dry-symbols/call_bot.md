@@ -1,6 +1,6 @@
 # dry symbols — call_bot — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 0f6b6037e · symbols 350 · documented 207 · undocumented 143 -->
+<!-- generated: eb5fca2ec · symbols 355 · documented 213 · undocumented 142 -->
 
 ## apply
 `apply_disposition(contact_id, disposition, telegram_id, unitalk_state, seconds_talk, cause) -> None` — Apply disposition: trash, pipeline-entry (atomic), or plain status. · `apps/call_bot/services/disposition_service.py:57`
@@ -30,11 +30,11 @@
 `btn_blocked() -> str` · `apps/call_bot/features/trainee/templates/disposition.py:57`
 `btn_busy() -> str` · `apps/call_bot/features/trainee/templates/disposition.py:45`
 `btn_call() -> str` · `apps/call_bot/features/trainee/templates/contact_card.py:186`
-`btn_cancel() -> str` · `apps/call_bot/features/trainee/templates/batch_list.py:108`
+`btn_cancel() -> str` · `apps/call_bot/features/trainee/templates/batch_list.py:124`
 `btn_confirm_no() -> str` · `apps/call_bot/features/trainee/templates/disposition.py:95`
 `btn_confirm_yes() -> str` · `apps/call_bot/features/trainee/templates/disposition.py:87`
 `btn_confirm_yes_trash() -> str` · `apps/call_bot/features/trainee/templates/disposition.py:91`
-`btn_create_contact() -> str` · `apps/call_bot/features/trainee/templates/batch_list.py:112`
+`btn_create_contact() -> str` · `apps/call_bot/features/trainee/templates/batch_list.py:128`
 `btn_edit() -> str` · `apps/call_bot/features/trainee/templates/contact_card.py:198`
 `btn_new_batch() -> str` · `apps/call_bot/features/trainee/templates/batch_list.py:32`
 `btn_no_answer() -> str` · `apps/call_bot/features/trainee/templates/disposition.py:41`
@@ -112,12 +112,11 @@
 `drain_pending_renders() -> None` — Await all pending background render tasks. For tests only. · `apps/call_bot/features/trainee/render_card.py:398`
 
 ## find
-`find_live_cards_by_digits(digits) -> list[LiveCardByDigits]` — Every LIVE card owning any of these digit keys, newest card first. · `apps/call_bot/repositories/contact_phone_repo.py:253`
+`find_live_cards_by_digits(digits) -> list[LiveCardByDigits]` — Every LIVE card owning any of these digit keys, newest card first. · `apps/call_bot/repositories/contact_phone_repo.py:233`
 `find_live_cards_by_digits(digits) -> list[LiveCardByDigits]` — Live cards owning any of these digit keys, newest card first. · `apps/call_bot/repositories/protocols.py:102`
-`find_live_cards_by_digits_on_conn(conn, digits) -> list[LiveCardByDigits]` — The in-transaction twin — the save-side guard reads through this. · `apps/call_bot/repositories/contact_phone_repo.py:263`
+`find_live_cards_by_digits_on_conn(conn, digits) -> list[LiveCardByDigits]` — The in-transaction twin — the save-side guard reads through this. · `apps/call_bot/repositories/contact_phone_repo.py:243`
 `find_live_cards_by_digits_on_conn(conn, digits) -> list[LiveCardByDigits]` — Live cards owning any of these digit keys, inside the transaction. · `apps/call_bot/repositories/protocols.py:122`
-`find_owner_by_phone(phone) -> tuple[int, str] | None` · `apps/call_bot/repositories/contact_phone_repo.py:233`
-`find_trashed_by_digits_on_conn(conn, digits) -> int | None` — The newest TRASHED contact number owning any of these digit keys. · `apps/call_bot/repositories/contact_phone_repo.py:272`
+`find_trashed_by_digits_on_conn(conn, digits) -> int | None` — The newest TRASHED contact number owning any of these digit keys. · `apps/call_bot/repositories/contact_phone_repo.py:252`
 `find_trashed_by_digits_on_conn(conn, digits) -> int | None` — The newest trashed contact number owning any of these digit keys. · `apps/call_bot/repositories/protocols.py:128`
 
 ## fire
@@ -149,7 +148,7 @@
 `get_batch_ad_fresh(telegram_id) -> set[int]` · `apps/call_bot/repositories/redis_session.py:114`
 `get_batch_states(telegram_id, contact_ids) -> dict[int, ContactState]` — Get call states for multiple contacts in a single hmget call. · `apps/call_bot/repositories/redis_call_state.py:256`
 `get_by_contact_id(contact_id) -> list[ContactPhone]` · `apps/call_bot/repositories/contact_phone_repo.py:130`
-`get_by_contact_id_on_conn(conn, contact_id) -> list[ContactPhone]` — This card's phones, read inside the caller's transaction (adopt-merge). · `apps/call_bot/repositories/contact_phone_repo.py:312`
+`get_by_contact_id_on_conn(conn, contact_id) -> list[ContactPhone]` — This card's phones, read inside the caller's transaction (adopt-merge). · `apps/call_bot/repositories/contact_phone_repo.py:292`
 `get_by_contact_id_on_conn(conn, contact_id) -> list[ContactPhone]` — This card's existing phones — the left half of the adopt merge. · `apps/call_bot/repositories/protocols.py:134`
 `get_by_id(contact_id) -> Contact` · `apps/call_bot/repositories/contact_repo.py:48`
 `get_by_id(manager_id) -> Manager | None` · `apps/call_bot/repositories/manager_repo.py:48`
@@ -173,7 +172,7 @@
 `get_main_msg_id(telegram_id) -> int | None` · `apps/call_bot/repositories/redis_session.py:160`
 `get_page_data(contact_id) -> FormData` — Load contact + phones for page embedding. No access check. · `apps/call_bot/services/contact_form_service.py:116`
 `get_page_data(contact_id) -> FormData` · `apps/call_bot/services/protocols.py:143`
-`get_phone_history(digits) -> list[HistoryEntry]` — This number's past, oldest first — ONLY what LOCKED §11 admits. · `apps/call_bot/repositories/contact_phone_repo.py:293`
+`get_phone_history(digits) -> list[HistoryEntry]` — This number's past, oldest first — ONLY what LOCKED §11 admits. · `apps/call_bot/repositories/contact_phone_repo.py:273`
 `get_phone_history(digits) -> list[HistoryEntry]` — Admitted past events for these digit keys, oldest first. · `apps/call_bot/repositories/protocols.py:113`
 `get_state(telegram_id, contact_id) -> ContactState` — Get complete call state for a contact. · `apps/call_bot/repositories/redis_call_state.py:234`
 `get_telegram_user(request) -> TelegramUser` — FastAPI dependency: validate initData from Authorization header. · `apps/call_bot/api/routes/webapp/auth.py:56`
@@ -215,12 +214,14 @@
 `obzvon_locked() -> str` — Toast shown when the obzvon is locked by the potential-roster gate. · `apps/call_bot/features/trainee/templates/batch_list.py:46`
 
 ## phone
-`phone_free() -> str` · `apps/call_bot/features/trainee/templates/batch_list.py:85`
-`phone_invalid() -> str` · `apps/call_bot/features/trainee/templates/batch_list.py:89`
+`phone_call_in_progress(manager_name) -> str` — A call is running on her RIGHT NOW — do not touch her. · `apps/call_bot/features/trainee/templates/batch_list.py:85`
+`phone_free() -> str` · `apps/call_bot/features/trainee/templates/batch_list.py:101`
+`phone_in_program() -> str` — She is IN the program — adopting her would silently pull her out. · `apps/call_bot/features/trainee/templates/batch_list.py:96`
+`phone_invalid() -> str` · `apps/call_bot/features/trainee/templates/batch_list.py:105`
 `phone_own() -> str` · `apps/call_bot/features/trainee/templates/batch_list.py:78`
 `phone_prompt() -> str` · `apps/call_bot/features/trainee/templates/batch_list.py:64`
 `phone_taken(manager_name) -> str` · `apps/call_bot/features/trainee/templates/batch_list.py:71`
-`phone_unsupported_country() -> str` · `apps/call_bot/features/trainee/templates/batch_list.py:93`
+`phone_unsupported_country() -> str` · `apps/call_bot/features/trainee/templates/batch_list.py:109`
 
 ## record
 `record_on_conn(conn, contact_id, disposition, telegram_id, source) -> int` — Write the pipeline event + marker on the caller's connection. · `apps/call_bot/services/pipeline_entry.py:36`
@@ -309,6 +310,7 @@
 `cleanup(telegram_id) -> list[int]` · `apps/call_bot/services/protocols.py:193`
 `confirm_question(disposition) -> str` — Bold «label»? — label re-uses the itog button text (one source). · `apps/call_bot/features/trainee/templates/disposition.py:81`
 `criterion(code) -> str` — «🗑 Архив: возраст» — the archive-flow vocabulary, not a second dialect. · `apps/call_bot/features/trainee/templates/history.py:49`
+`decide(adder_tid, parsed) -> AddScreenDecision` — Resolve the screen for a typed number. First match wins. · `apps/call_bot/services/add_contact_screen.py:88`
 `empty_batch_content(locked) -> tuple[str, InlineKeyboardMarkup]` — Empty-batch placeholder with the single 🔄 Новый список button. · `apps/call_bot/features/trainee/render_batch.py:112`
 `enter(telegram_id) -> QaSurface` · `apps/call_bot/services/protocols.py:191`
 `fresh_ad_ids(contacts) -> list[int]` — ids of contacts that are fresh ad leads (ad source, not yet called). · `apps/call_bot/services/batch_service.py:53`
@@ -335,6 +337,8 @@
 `wrong_phone_trashed() -> str` · `apps/call_bot/features/trainee/templates/contact_card.py:67`
 
 ## types
+`AddScreenDecision` — The rendered screen: its kind, its text, and whether ➕ is offered. · `apps/call_bot/services/add_contact_screen.py:55`
+`AddScreenKind` — Which of the six screens the manager gets. · `apps/call_bot/services/add_contact_screen.py:44`
 `ArchiveHistory` — Newest archive record matching a contact's phone(s), plus total count. · `apps/call_bot/models/archive_history.py:7`
 `BatchFetcher` — Batch list — fetch contact batch + reconciliation. · `apps/call_bot/services/protocols.py:41`
 `BatchFlags` — UI flags for batch list rendering. · `apps/call_bot/models/render_flags.py:28`
@@ -409,6 +413,7 @@
 `WrongPhoneError` — Invalid phone number format. · `apps/call_bot/errors.py:59`
 
 ## services
+`AddContactScreenService` — Decides the post-phone screen from the girl's live state. · `apps/call_bot/services/add_contact_screen.py:72`
 `ArchiveHistoryTemplates` — Bilingual archive-history block at the bottom of the обзвон card. · `apps/call_bot/features/trainee/templates/archive.py:11`
 `BatchService` — Assigns contact batches (priority ad-leads first) and resumes existing ones. · `apps/call_bot/services/batch_service.py:25`
 `CallService` — Call initiation and history refresh logic. · `apps/call_bot/services/call_service.py:31`

@@ -23,9 +23,9 @@ from apps.call_bot.features.trainee.callbacks import TraineeAction
 from apps.call_bot.features.trainee.render_batch import fire_and_forget_batch_render
 from apps.call_bot.features.trainee.states import AddContactSG
 from apps.call_bot.features.trainee.templates import BatchListTemplates
-from apps.call_bot.repositories.contact_phone_repo import ContactPhoneRepository
 from apps.call_bot.repositories.redis_call_state import RedisCallState
 from apps.call_bot.repositories.redis_session import RedisTraineeSession
+from apps.call_bot.services.add_contact_screen import AddContactScreenService
 from apps.call_bot.services.main_message_service import MainMessageService
 from libs.core.config import Settings
 from libs.core.phone import ParsedPhone, PhoneFormError, parse_phone_for_form
@@ -150,7 +150,7 @@ def create_add_contact_router() -> Router:
     async def on_phone_input(
         msg: Message,
         state: FSMContext,
-        phone_repo: FromDishka[ContactPhoneRepository],
+        screen: FromDishka[AddContactScreenService],
         session: FromDishka[RedisTraineeSession],
         settings: FromDishka[Settings],
         bot: FromDishka[Bot],
@@ -179,49 +179,35 @@ def create_add_contact_router() -> Router:
             schedule_delete(bot, tid, [msg.message_id, reply.message_id])
             return
 
-        phone = parsed.e164.lstrip("+")  # digit-only owner-lookup form
-
         with contextlib.suppress(TelegramBadRequest, TelegramNotFound):
             await bot.delete_message(tid, msg.message_id)
 
-        owner = await phone_repo.find_owner_by_phone(phone)
+        decision = await screen.decide(tid, parsed)
         await state.clear()
 
-        if owner is not None:
-            owner_tid, owner_name = owner
-            if owner_tid == tid:
-                text = BatchListTemplates.phone_own()
-            else:
-                text = BatchListTemplates.phone_taken(owner_name)
-            await edit_message(
-                bot,
-                chat_id=tid,
-                message_id=main_msg_id,
-                text=text,
-                reply_markup=InlineKeyboardMarkup(
-                    inline_keyboard=[[_cancel_btn()]],
-                ),
+        buttons = [_cancel_btn()]
+        if decision.allow_create:
+            buttons.append(
+                InlineKeyboardButton(
+                    text=BatchListTemplates.btn_create_contact(),
+                    web_app=WebAppInfo(
+                        url=(
+                            f"{settings.call.webapp_url}/?phone={parsed.national}"
+                            f"&country={parsed.iso}"
+                        ),
+                    ),
+                    style="primary",
+                )
             )
-            return
-
-        create_btn = InlineKeyboardButton(
-            text=BatchListTemplates.btn_create_contact(),
-            web_app=WebAppInfo(
-                url=(
-                    f"{settings.call.webapp_url}/?phone={parsed.national}"
-                    f"&country={parsed.iso}"
-                ),
-            ),
-            style="primary",
-        )
+        # parse_mode=HTML: the history branch renders a <blockquote expandable>
+        # built by md_to_telegram_html (templates.md §13).
         await edit_message(
             bot,
             chat_id=tid,
             message_id=main_msg_id,
-            text=BatchListTemplates.phone_free(),
-            reply_markup=InlineKeyboardMarkup(
-                inline_keyboard=[[_cancel_btn(), create_btn]],
-            ),
+            text=decision.text,
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[buttons]),
+            parse_mode="HTML",
         )
 
     @router.callback_query(TraineeAction.filter(F.action == "cancel_add"))

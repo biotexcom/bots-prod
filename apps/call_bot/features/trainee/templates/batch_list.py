@@ -83,6 +83,22 @@ class BatchListTemplates:
         )
 
     @staticmethod
+    def phone_call_in_progress(manager_name: str) -> str:
+        """A call is running on her RIGHT NOW — do not touch her."""
+        return _t(
+            ru=f"📞 Ей сейчас звонит {manager_name} — попробуй через пару минут",
+            uz=(
+                f"📞 Unga hozir {manager_name} qo'ng'iroq qilyapti"
+                f" — bir necha daqiqadan keyin urinib ko'ring"
+            ),
+        )
+
+    @staticmethod
+    def phone_in_program() -> str:
+        """She is IN the program — adopting her would silently pull her out."""
+        return _t(ru="✅ Она уже в программе", uz="✅ U allaqachon dasturda")
+
+    @staticmethod
     def phone_free() -> str:
         return _t(ru="✅ Номер свободен", uz="✅ Raqam bo'sh")
 

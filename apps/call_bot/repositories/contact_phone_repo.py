@@ -230,26 +230,6 @@ class ContactPhoneRepository:
         )
         logger.info("phones_replaced_on_conn", contact_id=contact_id, count=len(phones))
 
-    async def find_owner_by_phone(
-        self,
-        phone: str,
-    ) -> tuple[int, str] | None:
-        normalized = phone.lstrip("+")
-        row = await self._pool.fetchrow(
-            "SELECT c.assigned_to, m.pseudonym"
-            " FROM call_bot.contact_phones cp"
-            " JOIN call_bot.contacts c ON c.id = cp.contact_id"
-            " JOIN call_bot.managers m"
-            "   ON m.telegram_id = c.assigned_to"
-            " WHERE cp.phone = $1 OR cp.phone = $2"
-            " LIMIT 1",
-            normalized,
-            "+" + normalized,
-        )
-        if row is None:
-            return None
-        return int(row["assigned_to"]), row["pseudonym"]
-
     async def find_live_cards_by_digits(
         self, digits: Sequence[str]
     ) -> list[LiveCardByDigits]:
