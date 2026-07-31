@@ -32,7 +32,10 @@ def _returned(minutes: int) -> _Event:
     return _Event(EventType.CONTACT_RETURNED_TO_QUEUE, minutes)
 
 
-def _guard(*events: _Event, event_type: EventType = EventType.CONTACT_RETURNED_TO_QUEUE) -> None:
+def _guard(
+    *events: _Event,
+    event_type: EventType = EventType.CONTACT_RETURNED_TO_QUEUE,
+) -> None:
     ensure_no_terminal_since_last_entry(
         list(events), event_type=event_type, contact_id=CONTACT
     )
