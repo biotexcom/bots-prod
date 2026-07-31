@@ -38,9 +38,11 @@ clean on every file this phase touched; `mypy` → `Success: no issues found in 
 - **All anti-fraud dropped** (owner). No MRZ, no check digits, no zone comparison, no
   «authenticity» in any prompt. The MRZ CODE stays and goes silent (`mrz` arrives null,
   `mrz_checks` is always `{"present": false}`). SHIPPED (T2/T6).
-- **The `ai/**` brain deltas shipped IN this phase** — EXACTLY the six the owner authorized
-  (design §4.3's five + his «убирай» for C36's second home). **Two further brain-wording sites
-  were found and deliberately NOT touched** — see NOT DONE. Do not treat them as oversights.
+- **The `ai/**` brain deltas shipped IN this phase** — EIGHT, all owner-authorized: design
+  §4.3's five, his «убирай» for C36's second home, and — after Execute surfaced them — his
+  «да закрывай» (2026-07-31) for the two sites the code had outgrown (the confirm rule's dead
+  «MRZ warning» example, and the shared marker contract's single-id `[[PHOTO:]]` form).
+  No brain-wording residual remains.
 - **Prefetch is A1** — a small APP-scoped `VisionPrefetchService`, process-local by design; a
   restart/eviction miss degrades to today's live read (never a wrong answer, only a slower
   one). SHIPPED (T9).
@@ -63,7 +65,8 @@ brains, four system specs, three dry-card shards and the migration.
    records a place the plan was WRONG and what shipped instead; a reviewer reading only the
    original text will flag correct code as divergent.
 2. `docs/development/ledger.md` — the Execute step ledger, including the retired-behaviour
-   sweep's phrase list and its 5-fixed / 1-deliberately-left result.
+   sweep's phrase list and its results (the one deliberately-left hit was CLOSED after the
+   owner's «да закрывай» — see LOCKED decisions).
 3. `libs/vision/prefetch.py` — the only genuinely NEW concurrency in the phase (a supervised
    task, `asyncio.shield` on claim, lazy eviction that never cancels a RUNNING task). If any
    reviewer dimension deserves extra attention, it is this file.
@@ -120,17 +123,13 @@ brains, four system specs, three dry-card shards and the migration.
   pins the order capture → prefetch → feed). The NUMBER needs a live dev run and belongs to
   Post-work / the owner's live acceptance.
 - **NOTHING in this phase was run against a live bot.** Every claim here is test-level.
-- **Two brain-wording sites were found and deliberately left** — both need the owner's word,
-  because his authorization was exactly six deltas and «any further brain wording is a
-  proposal, not an edit»:
-  1. `8-producer.md` §The confirm still offers «an MRZ warning» as an example of a material
-     caveat. With MRZ silent it can never fire again — a dead instruction. Pinned at exactly
-     ONE occurrence by `test_the_one_surviving_mrz_mention_is_the_known_residual`, which
-     carries its own delete-me note.
-  2. `ai/common/rules/dialog-output.md` still documents the single-id `[[PHOTO: <file_id>]]`
-     form. Not wrong — one id is still legal and byte-identical — but a brain reading only
-     that shared rule will never emit an album, so C37 principle 3 stays half-enabled for
-     every surface except the producer's own screen B.
+- ~~Two brain-wording sites left for the owner's word~~ — **CLOSED the same session**: he
+  answered «да закрывай», so both shipped as deltas 7 and 8 (commit `<see git log>`). The
+  confirm rule now names a note the send tool can actually return instead of the dead «MRZ
+  warning»; the shared marker contract states the multi-id `[[PHOTO:]]` form, so C37
+  principle 3 is executable on every surface. The temporary pin
+  (`test_the_one_surviving_mrz_mention_is_the_known_residual`) was DELETED with the fix, as
+  its own docstring instructed, and `MRZ` rejoined the producer-brain banned-word set.
 - **Three files fail `ruff format --check` and were NOT touched** — `apps/lab/services/
   slotting.py`, `libs/flows/topic_turns.py`, `apps/call_bot/features/trainee/handlers/
   disposition.py`. Pre-existing drift in files outside this phase's diff; formatting them
@@ -184,6 +183,6 @@ design goes too).
   beyond `temperature=0`.
 - Retiring `NEUTRAL_VISION_PROMPT` — it stays the lab/doctor contract.
 - Restoring any anti-fraud/MRZ behaviour behind a flag — dropped, not parked.
-- Any further `ai/**` wording beyond the six authorized deltas — the two residuals above are
-  the owner's call, not the next session's.
+- Any further `ai/**` wording beyond the EIGHT authorized deltas — the door is `door_brain`,
+  so a ninth needs the owner's word like the others did.
 - Deploy / push — owner's explicit ask only. Nothing in this phase is deployed.

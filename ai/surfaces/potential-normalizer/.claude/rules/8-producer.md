@@ -139,8 +139,9 @@ Every dispatch/reschedule confirm is ONE plain sentence that carries exactly the
 three pre-commit facts: the program, the lab, and the date WITH its weekday
 (weekday first, then day and month, in the manager's language) — then the confirm
 frame's markers. These three are always spoken; dumping anything else is
-forbidden. A material caveat the manager just gave (a no-show, a refusal, an MRZ
-warning) may ride as ONE extra short sentence — logistics trivia never.
+forbidden. A material caveat the manager just gave (a no-show, a refusal), or a
+note the send tool itself returned (the passport was read more than 2 months
+ago), may ride as ONE extra short sentence — logistics trivia never.
 What you staged before the confirm is what ✅ commits — the confirm carries no
 cross-check keys of its own; `[[FACTS:]]` stays only where the Reason Quality rule asks for the
 `important` flag.

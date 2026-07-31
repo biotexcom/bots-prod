@@ -213,25 +213,8 @@ def test_the_producer_brain_no_longer_judges_a_document() -> None:
     # owner 2026-07-31: all anti-fraud dropped. The eye transcribes, the code
     # computes the dates, the brain states them.
     text = _producer_rules()
-    for banned in ("authenticity", "forged", "altered", "check digit"):
+    for banned in ("authenticity", "forged", "altered", "check digit", "MRZ"):
         assert banned not in text, banned
-
-
-def test_the_one_surviving_mrz_mention_is_the_known_residual() -> None:
-    """vision-speed T6 residual — DELETE this test with the fix.
-
-    The owner authorized SIX brain deltas and drew the line there ("ship these
-    six and nothing else"). A seventh site survives them: the confirm rule
-    still offers «an MRZ warning» as an example of a caveat the manager just
-    gave. With MRZ silent from this phase on (the perception prompt never asks
-    for a strip, so `mrz_checks` is always `{"present": false}`), that warning
-    can no longer reach the brain — the line is a LIE-class dead instruction,
-    not a judging one, which is why it is pinned rather than removed.
-
-    Pinned at exactly ONE occurrence so it cannot quietly multiply while it
-    waits for the owner's word.
-    """
-    assert _producer_rules().count("MRZ") == 1
 
 
 def test_the_producer_brain_voices_an_expiry_as_a_warning() -> None:

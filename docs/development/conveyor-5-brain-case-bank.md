@@ -1071,11 +1071,12 @@ validation of what the eye claims to have read.
   executable now** — «several candidates → present them all at once» is no
   longer blocked by the marker, and the producer's own screen-B rule was
   reworded to the multi-id form in the same phase (T6 delta 6).
-  Residual for the polygon: the SHARED marker contract
-  (`ai/common/rules/dialog-output.md`) still documents the single-id form. It is
-  not wrong — one id is still legal and byte-identical — but a brain reading only
-  that rule will never emit an album. Out of vision-speed's authorized brain
-  deltas (owner: those six and nothing else), so it needs his word.
+  The SHARED marker contract (`ai/common/rules/dialog-output.md`) was updated too
+  — owner «да закрывай», 2026-07-31, a seventh delta authorized after the first
+  six — so principle 3 is now executable on EVERY surface, not just the
+  producer's screen B: the shared rule states the comma-separated multi-id form
+  and says outright that several candidates go on the one line rather than being
+  chosen between. No residual left.
 - **Judge grades (code-checkable):** a second question before the first is
   answered = red; internals narrated (card №, manager name, key list) = red;
   an existing passport photo withheld = red; identical templated phrasing

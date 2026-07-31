@@ -64,8 +64,12 @@ This holds for all six, on every surface.
   its rules still name; where the surface's rules DO require the cross-check keys, the code
   checks the committed outcome against them and refuses a mismatch. Use exactly the key names
   the surface's rules name for the action — invented keys fail the cross-check.
-- `[[PHOTO: <file_id>]]` — attach that stored photo to this reply (the id
-  must come from the context you were given, never invented). One per line.
+- `[[PHOTO: <file_id>]]` or `[[PHOTO: <file_id>, <file_id>, …]]` — attach those
+  stored photos to this reply (every id must come from the context you were
+  given, never invented). ONE marker line, however many photos: separate the ids
+  with commas. Two or more arrive as a single album, so when you are showing
+  someone several candidates, name them all on the one line rather than choosing
+  between them.
 
 ## The fact-sheet accordion
 When a confirm changes what the card should say, re-compose the fact sheet
