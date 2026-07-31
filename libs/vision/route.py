@@ -11,13 +11,16 @@ fallback (`VisionRoute.fallback`).
 Precedence (top wins) — one `RouteRule` member each:
 1. VIDEO — video mime → Gemini (only Gemini reads video natively; Claude keeps
    the ffmpeg-montage fallback);
-2. KNOWN_PASSPORT — a passport label → Claude on ANY surface (frontier vision
-   for MRZ);
-3. KNOWN_FORM_LIKE — a form-like label → Gemini (cheap bulk vision, off the
-   $200/mo pool);
-4. MANAGER_SURFACE — no usable label, manager dialog → Claude (passports arrive
-   there);
+2. KNOWN_PASSPORT — a passport label → Gemini (vision-speed: ~3.4 s median at
+   100 % field accuracy on the 2026-07-31 bench, and the MRZ contract that once
+   argued for frontier vision is gone);
+3. KNOWN_FORM_LIKE — a form-like label → Gemini (cheap bulk vision);
+4. MANAGER_SURFACE — no usable label, manager dialog → Gemini (passports arrive
+   there, and the manager waits on this read);
 5. DEFAULT_SURFACE — no usable label, any other surface → Gemini.
+The rules stay DISTINCT members even where they now answer the same eye: the
+rule name rides every `document_read_started` event, so a read stays
+reconstructable, and a future per-rule flip needs no new vocabulary.
 """
 
 from __future__ import annotations
@@ -79,9 +82,9 @@ def route_vision_read(
     if mime.startswith("video/"):
         return VisionRoute(primary=LlmProvider.GEMINI, rule=RouteRule.VIDEO)
     if category is FileCategory.PASSPORT:
-        return VisionRoute(primary=LlmProvider.CLAUDE, rule=RouteRule.KNOWN_PASSPORT)
+        return VisionRoute(primary=LlmProvider.GEMINI, rule=RouteRule.KNOWN_PASSPORT)
     if category in _FORM_LIKE:
         return VisionRoute(primary=LlmProvider.GEMINI, rule=RouteRule.KNOWN_FORM_LIKE)
     if surface is Surface.MANAGER_ANALYSES:
-        return VisionRoute(primary=LlmProvider.CLAUDE, rule=RouteRule.MANAGER_SURFACE)
+        return VisionRoute(primary=LlmProvider.GEMINI, rule=RouteRule.MANAGER_SURFACE)
     return VisionRoute(primary=LlmProvider.GEMINI, rule=RouteRule.DEFAULT_SURFACE)

@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 9f5fe36db · symbols 700 · documented 422 · undocumented 278 -->
+<!-- generated: 2ab0a97e7 · symbols 700 · documented 422 · undocumented 278 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -566,7 +566,7 @@
 `restore_pending_confirm_keyboards(proposals, sender, chat_id, thread_id, log_extra) -> int` — F2-53 §4 second half: the re-judged turn changed nothing (SILENT / a · `libs/flows/group_confirm.py:298`
 `return_to_queue_fields_on_conn(conn, contact_id, status, available_from) -> None` · `libs/repositories/protocols.py:113`
 `reupload_once(limit) -> int` · `libs/files/reconcile.py:70`
-`route_vision_read(mime, category, surface) -> VisionRoute` · `libs/vision/route.py:76`
+`route_vision_read(mime, category, surface) -> VisionRoute` · `libs/vision/route.py:79`
 `scan_pending() -> list[TopicKey]` — Every topic key with a non-empty queue (startup recovery). · `libs/flows/topic_turns.py:246`
 `schedule_delete(bot, chat_id, message_ids, delay) -> None` — Schedule message deletion after delay. Fire-and-forget safe. · `libs/telegram/schedule_delete.py:32`
 `scrub_marker_fragments(text, log_extra) -> str` — Engine-wide safety net (ф5а carried finding 1): after the well-formed · `libs/flows/brain_markers.py:172`
@@ -696,7 +696,7 @@
 `ReportFile` — A built .xlsx ready to send as a Telegram document. · `libs/models/report_file.py:11`
 `ReportFileBuilder` · `libs/reporting/builder.py:17`
 `ReportTemplates` · `libs/templates/report.py:12`
-`RouteRule` — WHICH precedence rule fired — logged so any read is reconstructable. · `libs/vision/route.py:56`
+`RouteRule` — WHICH precedence rule fired — logged so any read is reconstructable. · `libs/vision/route.py:59`
 `SaveContext` — Data passed to preconfirm SAVE handler (archive/return flows). · `libs/flows/text_input_llm.py:60`
 `ScheduledJob` · `libs/scheduler/scheduler.py:24`
 `SelfReportCheck` — The brain's own `[[SELF: …]]` facts vs what its reply actually did. · `libs/llm/hooks/claim_guard.py:83`
@@ -728,7 +728,7 @@
 `UnseenLabCounts` · `libs/repositories/unseen_lab_messages.py:68`
 `VisionErrorSource` — WHICH eye/stage failed — the throttle-key namespace (`vision:err:{source}:…`). · `libs/vision/errors.py:13`
 `VisionReader` — Reads one file into `DocumentFacts`. Adapters: Gemini (primary) / Claude · `libs/vision/reader.py:41`
-`VisionRoute` · `libs/vision/route.py:66`
+`VisionRoute` · `libs/vision/route.py:69`
 `WorkingDay` — Named hours (post-work review: the bare 2-tuple read as magic numbers). · `libs/flows/topic_turns.py:55`
 
 ## errors

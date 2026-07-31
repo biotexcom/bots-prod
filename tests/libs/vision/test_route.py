@@ -24,19 +24,20 @@ from libs.vision.route import RouteRule, VisionRoute, route_vision_read
             LlmProvider.GEMINI,
             RouteRule.VIDEO,
         ),
-        # rule 2: a KNOWN passport label → Claude on ANY surface
+        # rule 2: a KNOWN passport label → Gemini on ANY surface (vision-speed:
+        # the frontier-vision-for-MRZ rationale died with the MRZ contract)
         (
             "image/jpeg",
             FileCategory.PASSPORT,
             Surface.LAB_OPERATOR,
-            LlmProvider.CLAUDE,
+            LlmProvider.GEMINI,
             RouteRule.KNOWN_PASSPORT,
         ),
         (
             "application/pdf",
             FileCategory.PASSPORT,
             Surface.DOCTOR_OPERATOR,
-            LlmProvider.CLAUDE,
+            LlmProvider.GEMINI,
             RouteRule.KNOWN_PASSPORT,
         ),
         # rule 3: known form-like labels → Gemini even on the manager surface
@@ -75,19 +76,19 @@ from libs.vision.route import RouteRule, VisionRoute, route_vision_read
             LlmProvider.GEMINI,
             RouteRule.KNOWN_FORM_LIKE,
         ),
-        # rule 4: no usable label — route by surface (the classifier-race window)
+        # rule 4: no usable label, manager dialog → Gemini (the classifier race)
         (
             "image/jpeg",
             FileCategory.UNCLASSIFIED,
             Surface.MANAGER_ANALYSES,
-            LlmProvider.CLAUDE,
+            LlmProvider.GEMINI,
             RouteRule.MANAGER_SURFACE,
         ),
         (
             "image/jpeg",
             FileCategory.OTHER,
             Surface.MANAGER_ANALYSES,
-            LlmProvider.CLAUDE,
+            LlmProvider.GEMINI,
             RouteRule.MANAGER_SURFACE,
         ),
         (
@@ -116,6 +117,17 @@ def test_route_precedence(
     route = route_vision_read(mime=mime, category=category, surface=surface)
     assert route.primary is primary
     assert route.rule is rule
+
+
+def test_claude_is_the_fallback_for_the_flipped_rules() -> None:
+    # vision-speed: both eyes still exist — Gemini leads, Claude catches.
+    route = route_vision_read(
+        mime="image/jpeg",
+        category=FileCategory.PASSPORT,
+        surface=Surface.MANAGER_ANALYSES,
+    )
+    assert route.primary is LlmProvider.GEMINI
+    assert route.fallback is LlmProvider.CLAUDE
 
 
 def test_fallback_is_always_the_other_reader() -> None:

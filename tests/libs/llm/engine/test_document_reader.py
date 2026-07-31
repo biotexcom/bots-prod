@@ -385,32 +385,35 @@ async def test_kill_switch_short_circuits() -> None:
 # ---- fix-2b §4.2: per-read routing -----------------------------------------
 
 
-async def test_known_passport_label_reads_claude_first() -> None:
+async def test_known_passport_label_reads_gemini_first() -> None:
+    # vision-speed: the passport rule flipped to Gemini (~3.4 s median at 100 %
+    # field accuracy on the 2026-07-31 bench); Claude stays the fallback.
     files = AsyncMock()
     files.by_telegram_file_id.return_value = _record(category=FileCategory.PASSPORT)
-    gemini = _reader(DocumentFacts(doc_type="analysis_form", parse_ok=True))
-    claude = _reader(DocumentFacts(doc_type="passport", parse_ok=True))
+    gemini = _reader(DocumentFacts(doc_type="passport", parse_ok=True))
+    claude = _reader(DocumentFacts(doc_type="analysis_form", parse_ok=True))
     svc = DocumentReaderService(gemini=gemini, claude=claude, files_repo=files)
     facts = await svc.read(
         telegram_id=1, prompt="x", file_id="F", surface=Surface.LAB_OPERATOR
     )
     assert facts.doc_type == "passport"
-    gemini.read.assert_not_awaited()
+    claude.read.assert_not_awaited()
 
 
-async def test_manager_surface_unclassified_reads_claude_first() -> None:
-    # The acceptance regression (contact 27): a FRESH still-unclassified photo
-    # attached in the producer dialog must hit Claude first, label race or not.
+async def test_manager_surface_unclassified_reads_gemini_first() -> None:
+    # A FRESH still-unclassified photo attached in the producer dialog: the
+    # label race is unchanged, but the eye it falls back to is now Gemini —
+    # the manager waits on this read (vision-speed §4.1).
     files = AsyncMock()
     files.by_telegram_file_id.return_value = _record()  # UNCLASSIFIED
-    gemini = _reader(DocumentFacts(doc_type="analysis_form", parse_ok=True))
-    claude = _reader(DocumentFacts(doc_type="passport", parse_ok=True))
+    gemini = _reader(DocumentFacts(doc_type="passport", parse_ok=True))
+    claude = _reader(DocumentFacts(doc_type="analysis_form", parse_ok=True))
     svc = DocumentReaderService(gemini=gemini, claude=claude, files_repo=files)
     facts = await svc.read(
         telegram_id=1, prompt="x", file_id="F", surface=Surface.MANAGER_ANALYSES
     )
     assert facts.doc_type == "passport"
-    gemini.read.assert_not_awaited()
+    claude.read.assert_not_awaited()
 
 
 async def test_video_reads_gemini_first_even_on_manager_surface() -> None:
@@ -426,20 +429,46 @@ async def test_video_reads_gemini_first_even_on_manager_surface() -> None:
     claude.read.assert_not_awaited()
 
 
-async def test_claude_primary_falls_back_to_gemini() -> None:
+async def test_a_passport_read_falls_back_to_claude() -> None:
+    # vision-speed: the direction reversed with the rule — Gemini leads the
+    # passport route and Claude is the eye that catches an unreadable primary.
     files = AsyncMock()
     files.by_telegram_file_id.return_value = _record(category=FileCategory.PASSPORT)
-    gemini = _reader(DocumentFacts(doc_type="passport", parse_ok=True))
-    claude = _reader(DocumentFacts(doc_type="unreadable"))
+    gemini = _reader(DocumentFacts(doc_type="unreadable"))
+    claude = _reader(DocumentFacts(doc_type="passport", parse_ok=True))
     svc = DocumentReaderService(gemini=gemini, claude=claude, files_repo=files)
     facts = await svc.read(
         telegram_id=1, prompt="x", file_id="F", surface=Surface.LAB_OPERATOR
     )
     assert facts.doc_type == "passport"
-    gemini.read.assert_awaited_once()
+    claude.read.assert_awaited_once()
 
 
-async def test_degradation_page_names_actual_primary_claude() -> None:
+@pytest.fixture
+def claude_primary_route(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Force a CLAUDE-primary route into `DocumentReaderService`.
+
+    vision-speed flipped every `RouteRule` to Gemini, so `route_vision_read`
+    cannot produce a Claude-primary route any more — but the service still
+    carries the role-swap branches that serve one (`document_reader.py`: the
+    reader-order tuple and the cause-axis swap). The design keeps them so a
+    future per-rule flip back needs no new vocabulary; this fixture keeps them
+    GUARDED rather than letting a working branch rot into a naked promise.
+    """
+    from libs.models.enums import LlmProvider
+    from libs.vision.route import RouteRule, VisionRoute
+
+    monkeypatch.setattr(
+        "libs.llm.engine.document_reader.route_vision_read",
+        lambda **_kw: VisionRoute(
+            primary=LlmProvider.CLAUDE, rule=RouteRule.KNOWN_PASSPORT
+        ),
+    )
+
+
+async def test_degradation_page_names_actual_primary_claude(
+    claude_primary_route: None,
+) -> None:
     # Claude primary infra-fails, Gemini fallback reads it → ONE throttled
     # ERROR on the CLAUDE axis, line names the actual roles.
     from libs.vision.escalation import VisionEscalator
@@ -466,7 +495,9 @@ async def test_degradation_page_names_actual_primary_claude() -> None:
     assert await redis.get("vision:err:claude:claude_stream") is not None
 
 
-async def test_double_page_invariant_holds_for_claude_primary_order() -> None:
+async def test_double_page_invariant_holds_for_claude_primary_order(
+    claude_primary_route: None,
+) -> None:
     # Both eyes down on the Claude-primary route → exactly ONE combined ERROR,
     # claude:{cause} axis (CREDIT is serious regardless of position).
     from libs.vision.escalation import VisionEscalator
