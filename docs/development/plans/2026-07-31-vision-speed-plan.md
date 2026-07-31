@@ -1346,11 +1346,14 @@ already logged at `producer_press_refused`). Rollback = revert the commit.
 ### Task 6: anti-fraud leaves the producer contract (the enumerated `ai/**` deltas)
 
 > **Door note:** `ai/**` is `door_brain` (propose-only by default). The owner authorized
-> EXACTLY these deltas in the design session — design header + §4.3. Ship these and nothing
-> else; any further brain wording is a proposal, not an edit.
+> EXACTLY these deltas — the five in the design (header + §4.3) PLUS the sixth added by his
+> ruling «убирай» (chat, 2026-07-31, in answer to the Plan's 🟡 finding): the C36 clause
+> leaves `CLAUDE.md` Voice rule 5 as well, not only the producer's screen B. Ship these six
+> and nothing else; any further brain wording is a proposal, not an edit.
 
 **Files:**
-- Modify: `ai/surfaces/potential-normalizer/CLAUDE.md` (Voice rule 3 + the 2nd `<example>`)
+- Modify: `ai/surfaces/potential-normalizer/CLAUDE.md` (Voice rule 3 · Voice rule 5 · the 2nd
+  `<example>`)
 - Modify: `ai/surfaces/potential-normalizer/.claude/rules/8-producer.md` (§Reading a
   passport · §The target set item 2 · §Identity confrontation — screen B)
 - Delete: `ai/common/rules/passport-authenticity.md`
@@ -1387,6 +1390,22 @@ def test_the_producer_brain_no_longer_judges_a_document() -> None:
 
 def test_the_producer_brain_voices_an_expiry_as_a_warning() -> None:
     assert "never blocks a send" in _producer_rules()
+
+
+def test_no_brain_offers_to_name_the_previous_manager() -> None:
+    # case-bank C36 + C37 principle 2 (owner «не надо писать какой менеджер
+    # работал», extended to the Voice rule by his «убирай», 2026-07-31): the
+    # permission lived in TWO homes — the producer's screen B and the surface's
+    # own Voice rule. The scan is TREE-WIDE on purpose: a third home would be
+    # the same defect, and a reading cannot promise it does not exist.
+    from pathlib import Path
+
+    offenders = [
+        str(p)
+        for p in Path("ai").rglob("*.md")
+        if "who worked with her" in p.read_text(encoding="utf-8")
+    ]
+    assert offenders == [], offenders
 ```
 
 `tests/…/track_b/test_think_hard.py`:
@@ -1412,6 +1431,21 @@ with:
 
 > `3. A technical detail is spoken only when it IS the reason: expired → the expiry date,
 > in one sentence.`
+
+- [ ] **Step 2b: `CLAUDE.md` — Voice rule 5** (the owner's «убирай», 2026-07-31), replace:
+
+> `5. Say only what you actually know, and only what the manager needs. A base match is a
+> human fact: she was here before; who worked with her — when you truly know it.`
+
+with:
+
+> `5. Say only what you actually know, and only what the manager needs. A base match is a
+> human fact: she was here before — but who worked with her, and since when, is internal
+> kitchen and is never spoken.`
+
+(The owner approved this wording with «card numbers» in it; the card-numbers clause is
+dropped here because rule 4 immediately above already owns it verbatim, and C37 principle 2
+is about principles, not repetition. Nothing else about the approved text changed.)
 
 - [ ] **Step 3: `CLAUDE.md` — the second `<example>`**, replace:
 
@@ -1461,8 +1495,9 @@ with:
 > the results carry, one album — then ONE plain sentence naming what matched and what
 > differs (the date of birth, the passport, the name spelling).`
 
-(the C36 clause «and who worked with her before, when you truly know it» is dropped here;
-the same clause in `CLAUDE.md` Voice rule 5 is OUT of scope for this phase.)
+(the C36 clause «and who worked with her before, when you truly know it» is dropped here —
+and its twin in `CLAUDE.md` Voice rule 5 goes with it in step 2b, so the permission has no
+surviving home.)
 
 - [ ] **Step 7: Delete the shared rule and its bundle line**
 
@@ -1506,6 +1541,7 @@ git commit -m "feat(vision-speed): T6 the producer brain stops judging documents
 ```
 
 **Definition of Done:** `grep -rin "authenticity\|forged\|MRZ" ai/` returns nothing;
+`grep -rn "who worked with her" ai/` returns nothing (C36 has no surviving home);
 `ai/common/rules/passport-authenticity.md` is gone and no provider names it; the analyses
 bundle is exactly `conductor · dialog-output · uzbek-latin · refusal-tone`; the MRZ machinery
 in `libs/core/mrz.py` + `read_file`'s `mrz_checks` block STAYS (it goes silent because the
@@ -3228,6 +3264,7 @@ and a drift-lock; the `### dry` download row is gone; `pytest tests/` and `/lint
 | §3 №10 engine: turn-limit ≠ resume failure · `fail_and_clear` · pointer oracle · `max_turns` 3→10 | T11 (engine + config) · T12 (pointer oracle) |
 | §3 №11 tool wording → stage-on-compose | T3 step 9 (§On-✅ verified consistent at Design — no brain edit) |
 | §3 №12 knowledge sync | T13 |
+| Owner ruling «убирай» (2026-07-31, post-Plan): the C36 clause leaves `CLAUDE.md` Voice rule 5 too | T6 step 2b (+ its guard in step 1) |
 | §5 G1 passport-key drift | T2 step 1 |
 | §5 G2 SDK subtype rename | T11 steps 3 + 7 |
 | §5 G4 the stale warning goes unvoiced | T4 (code-guaranteed note) |

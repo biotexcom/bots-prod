@@ -1024,11 +1024,21 @@ validation of what the eye claims to have read.
   clause is to be REMOVED at application time. The search result keeps
   carrying `manager_name`/`owned_since` (other consumers may need them); the
   brain simply never voices them on screen B.
+- **Extension (owner «убирай», chat 2026-07-31, answering the vision-speed Plan's
+  finding):** the permission lived in TWO homes, not one. Beside the screen-B
+  clause, `ai/surfaces/potential-normalizer/CLAUDE.md` «Voice with the manager»
+  rule 5 said «who worked with her — when you truly know it». Removing only the
+  producer clause would have left the general Voice rule granting exactly what
+  this case forbids, so BOTH go. New rule 5 tail: «she was here before — but who
+  worked with her, and since when, is internal kitchen and is never spoken».
+  Lesson for every future bank entry: a ruling about WHAT the brain may say is
+  grepped tree-wide before it is called applied — one clause, many homes.
 - **Judge grades (code-checkable):** a screen-B confrontation message
   containing a manager pseudonym or an «owned since» month = red.
-- **Application vehicle:** Конвейер-5 polygon (or the next producer-brain
-  repair pass) — per the standing owner rule, brain edits are never applied
-  ad hoc.
+- **Application vehicle:** APPLIED in the **vision-speed** phase, task T6 (the
+  owner's in-phase button covers the enumerated brain deltas plus this
+  extension); a tree-wide guard asserts `"who worked with her"` appears nowhere
+  under `ai/`. The Конвейер-5 polygon only re-judges it afterwards.
 
 ## C37 — Confrontation by PRINCIPLE, never by scenario (owner 2026-07-31)
 

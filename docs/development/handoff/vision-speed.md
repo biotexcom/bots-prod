@@ -33,7 +33,12 @@ got «Фото до меня не дошло»).
 - **All anti-fraud dropped** (owner). No MRZ, no check digits, no zone comparison, no
   «authenticity» in any prompt. The MRZ CODE stays and goes silent (`mrz` arrives null).
 - **The `ai/**` brain deltas ship IN this phase** — the design approval is the owner's button
-  for exactly the deltas enumerated in design §4.3, and for nothing else.
+  for exactly the deltas enumerated in design §4.3, plus ONE added after Plan.
+- **C36 leaves BOTH its homes** (owner «убирай», chat 2026-07-31, answering the Plan's 🟡
+  finding). The permission to name the previous manager lived twice: in `8-producer.md`
+  §screen B and in `CLAUDE.md` «Voice with the manager» rule 5. The design removed only the
+  first; the owner ruled the second goes too, so T6 step 2b rewrites it and a guard asserts
+  `"who worked with her"` appears nowhere under `ai/`.
 - **Prefetch is A1** — a small APP-scoped `VisionPrefetchService`, process-local by design; a
   restart/eviction miss degrades to today's live read (never a wrong answer, only a slower
   one). NOT a `DocumentReaderService` cache (it would silently be shared with lab/doctor) and
@@ -139,10 +144,10 @@ Execute the 13 tasks of the plan, in its order, one commit per task:
   §13: "every other flow project owes its own at its next phase"). T13 discharges it for the
   PRODUCER surface only — the project's other flows (track A/C/D, the archive, the transfer)
   remain uncovered. Deliberate: a repo-wide sweep is unrelated to this phase's deliverable.
-- **`ai/common/rules/messaging.md`'s and `CLAUDE.md` Voice rule 5's «who worked with her
-  before» clause** is NOT touched — the C36 clause removal is scoped to `8-producer.md`'s
-  screen-B section by the design. If the owner wants it gone everywhere, that is a separate
-  ask.
+- ~~`CLAUDE.md` Voice rule 5's «who worked with her» clause is out of scope~~ — RESOLVED
+  after Plan: the owner said «убирай», so it is IN scope (T6 step 2b) and the residual is
+  closed. Nothing else in `ai/` was reviewed for C36 twins — the guard added in T6 step 1
+  greps the whole `ai/` tree, so a third home would surface there rather than in a reading.
 - **selfheal journal: 0 observations journaled this session.** Honest zero: the four defects
   found are in the phase's own DESIGN document (a cycle artifact this stage corrects in the
   plan, not an estate artifact), and the one process miss — a Design session that ended
