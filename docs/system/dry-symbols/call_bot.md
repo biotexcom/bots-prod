@@ -1,14 +1,14 @@
 # dry symbols — call_bot — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 80798ba24 · symbols 360 · documented 218 · undocumented 142 -->
+<!-- generated: 043186a5f · symbols 374 · documented 232 · undocumented 142 -->
 
 ## apply
 `apply_disposition(contact_id, disposition, telegram_id, unitalk_state, seconds_talk, cause) -> None` — Apply disposition: trash, pipeline-entry (atomic), or plain status. · `apps/call_bot/services/disposition_service.py:57`
-`apply_disposition(contact_id, disposition, telegram_id, unitalk_state, seconds_talk, cause) -> None` · `apps/call_bot/services/protocols.py:83`
+`apply_disposition(contact_id, disposition, telegram_id, unitalk_state, seconds_talk, cause) -> None` · `apps/call_bot/services/protocols.py:84`
 `apply_disposition(contact_id, status, disposition, disposition_by, increment_streak, reset_streak) -> int` · `apps/call_bot/repositories/contact_repo.py:255`
-`apply_disposition(contact_id, status, disposition, disposition_by, increment_streak, reset_streak) -> int` · `apps/call_bot/repositories/protocols.py:161`
+`apply_disposition(contact_id, status, disposition, disposition_by, increment_streak, reset_streak) -> int` · `apps/call_bot/repositories/protocols.py:162`
 `apply_disposition_on_conn(conn, contact_id, status, disposition, disposition_by, increment_streak, reset_streak) -> int` — `apply_disposition` RPC on a caller-supplied connection. · `apps/call_bot/repositories/contact_repo.py:291`
-`apply_disposition_on_conn(conn, contact_id, status, disposition, disposition_by, increment_streak, reset_streak) -> int` · `apps/call_bot/repositories/protocols.py:172`
+`apply_disposition_on_conn(conn, contact_id, status, disposition, disposition_by, increment_streak, reset_streak) -> int` · `apps/call_bot/repositories/protocols.py:173`
 
 ## archive
 `archive_block(description, archived_at, count) -> str` — Header line (with count when >1) + an expandable «date — description». · `apps/call_bot/features/trainee/templates/archive.py:14`
@@ -16,9 +16,9 @@
 
 ## assign
 `assign_batch(telegram_id, count, after_id) -> list[Contact]` · `apps/call_bot/repositories/contact_repo.py:115`
-`assign_batch(telegram_id, count, after_id) -> list[Contact]` · `apps/call_bot/repositories/protocols.py:61`
+`assign_batch(telegram_id, count, after_id) -> list[Contact]` · `apps/call_bot/repositories/protocols.py:62`
 `assign_priority_batch(telegram_id, count, sources) -> list[Contact]` · `apps/call_bot/repositories/contact_repo.py:138`
-`assign_priority_batch(telegram_id, count, sources) -> list[Contact]` · `apps/call_bot/repositories/protocols.py:64`
+`assign_priority_batch(telegram_id, count, sources) -> list[Contact]` · `apps/call_bot/repositories/protocols.py:65`
 
 ## batch
 `batch_empty() -> str` · `apps/call_bot/features/trainee/templates/batch_list.py:22`
@@ -60,11 +60,11 @@
 
 ## calc
 `calc_start_position(manager_index, manager_count) -> int` — Calculate starting contact_id for trainee spread. · `apps/call_bot/services/batch_service.py:158`
-`calc_start_position(manager_index, manager_count) -> int` · `apps/call_bot/services/protocols.py:65`
+`calc_start_position(manager_index, manager_count) -> int` · `apps/call_bot/services/protocols.py:66`
 
 ## call
 `call(telegram_id, contact_id, phone) -> ContactState` — Initiate call. Returns ContactState (CALLING or ERROR). · `apps/call_bot/services/call_service.py:59`
-`call(telegram_id, contact_id, phone) -> ContactState` · `apps/call_bot/services/protocols.py:113`
+`call(telegram_id, contact_id, phone) -> ContactState` · `apps/call_bot/services/protocols.py:114`
 `call_error_generic() -> str` · `apps/call_bot/features/trainee/templates/contact_card.py:108`
 `call_error_no_sip() -> str` · `apps/call_bot/features/trainee/templates/contact_card.py:81`
 `call_error_sip_busy() -> str` · `apps/call_bot/features/trainee/templates/contact_card.py:88`
@@ -91,17 +91,17 @@
 
 ## count
 `count_all() -> int` · `apps/call_bot/repositories/contact_repo.py:238`
-`count_all() -> int` · `apps/call_bot/repositories/protocols.py:67`
+`count_all() -> int` · `apps/call_bot/repositories/protocols.py:68`
 
 ## create
-`create_contact(body, user, contact_creator, session, call_state, main_msg, bot, settings) -> dict[str, int]` — Create a new contact assigned to the authenticated trainee. · `apps/call_bot/api/routes/webapp/contact.py:33`
-`create_contact(telegram_id, name, city, age, height, weight, children_count, cesarean_count, blood_type, phones) -> int` — Create a manually-added candidate atomically: contact + phones + · `apps/call_bot/services/contact_form_service.py:168`
-`create_contact(telegram_id, name, city, age, height, weight, children_count, cesarean_count, blood_type, phones) -> int` · `apps/call_bot/services/protocols.py:171`
+`create_contact(body, user, contact_creator, session, call_state, main_msg, bot, settings) -> dict[str, int]` — Create a new contact assigned to the authenticated trainee. · `apps/call_bot/api/routes/webapp/contact.py:37`
+`create_contact(telegram_id, name, city, age, height, weight, children_count, cesarean_count, blood_type, phones) -> CreateOutcome` — Save the form: adopt the card that owns one of these numbers, or INSERT. · `apps/call_bot/services/manual_add_service.py:92`
+`create_contact(telegram_id, name, city, age, height, weight, children_count, cesarean_count, blood_type, phones) -> CreateOutcome` · `apps/call_bot/services/protocols.py:172`
 `create_contact_on_conn(conn, name, telegram_id, city, age, height, weight, children_count, cesarean_count, blood_type, has_uz_phone) -> int` — Create a manually-added candidate inside the caller's transaction. · `apps/call_bot/repositories/contact_repo.py:507`
-`create_contact_on_conn(conn, name, telegram_id, city, age, height, weight, children_count, cesarean_count, blood_type, has_uz_phone) -> int` · `apps/call_bot/repositories/protocols.py:234`
+`create_contact_on_conn(conn, name, telegram_id, city, age, height, weight, children_count, cesarean_count, blood_type, has_uz_phone) -> int` · `apps/call_bot/repositories/protocols.py:235`
 
 ## direct
-`direct_call(sip, number, meta) -> None` · `apps/call_bot/services/protocols.py:25`
+`direct_call(sip, number, meta) -> None` · `apps/call_bot/services/protocols.py:26`
 `direct_call(sip, number, meta) -> None` — Initiate a direct call from SIP line to phone number. · `apps/call_bot/services/unitalk_service.py:66`
 
 ## drain
@@ -114,11 +114,11 @@
 
 ## find
 `find_live_cards_by_digits(digits) -> list[LiveCardByDigits]` — Every LIVE card owning any of these digit keys, newest card first. · `apps/call_bot/repositories/contact_phone_repo.py:233`
-`find_live_cards_by_digits(digits) -> list[LiveCardByDigits]` — Live cards owning any of these digit keys, newest card first. · `apps/call_bot/repositories/protocols.py:102`
+`find_live_cards_by_digits(digits) -> list[LiveCardByDigits]` — Live cards owning any of these digit keys, newest card first. · `apps/call_bot/repositories/protocols.py:103`
 `find_live_cards_by_digits_on_conn(conn, digits) -> list[LiveCardByDigits]` — The in-transaction twin — the save-side guard reads through this. · `apps/call_bot/repositories/contact_phone_repo.py:243`
-`find_live_cards_by_digits_on_conn(conn, digits) -> list[LiveCardByDigits]` — Live cards owning any of these digit keys, inside the transaction. · `apps/call_bot/repositories/protocols.py:122`
+`find_live_cards_by_digits_on_conn(conn, digits) -> list[LiveCardByDigits]` — Live cards owning any of these digit keys, inside the transaction. · `apps/call_bot/repositories/protocols.py:123`
 `find_trashed_by_digits_on_conn(conn, digits) -> int | None` — The newest TRASHED contact number owning any of these digit keys. · `apps/call_bot/repositories/contact_phone_repo.py:252`
-`find_trashed_by_digits_on_conn(conn, digits) -> int | None` — The newest trashed contact number owning any of these digit keys. · `apps/call_bot/repositories/protocols.py:128`
+`find_trashed_by_digits_on_conn(conn, digits) -> int | None` — The newest trashed contact number owning any of these digit keys. · `apps/call_bot/repositories/protocols.py:129`
 
 ## fire
 `fire_and_forget_batch_render(bot, telegram_id, batch, states, msg_id, webapp_url, fresh_ad_ids, locked) -> None` — Fire render_batch_list as a background task. Safe for fire-and-forget. · `apps/call_bot/features/trainee/render_batch.py:184`
@@ -139,43 +139,45 @@
 `get_all() -> list[Manager]` · `apps/call_bot/repositories/manager_repo.py:41`
 `get_anchor_msg_id(telegram_id) -> int | None` · `apps/call_bot/repositories/redis_session.py:215`
 `get_archive_history_by_contact(contact_id) -> ArchiveHistory | None` — Newest archive record matching this contact's phone(s) + total count. · `apps/call_bot/repositories/contact_phone_repo.py:140`
-`get_archive_history_by_contact(contact_id) -> ArchiveHistory | None` · `apps/call_bot/repositories/protocols.py:52`
+`get_archive_history_by_contact(contact_id) -> ArchiveHistory | None` · `apps/call_bot/repositories/protocols.py:53`
 `get_assigned_contacts(telegram_id) -> list[Contact]` · `apps/call_bot/repositories/contact_repo.py:212`
-`get_assigned_contacts(telegram_id) -> list[Contact]` · `apps/call_bot/repositories/protocols.py:88`
+`get_assigned_contacts(telegram_id) -> list[Contact]` · `apps/call_bot/repositories/protocols.py:89`
 `get_assigned_ids(telegram_id) -> list[int]` · `apps/call_bot/repositories/contact_repo.py:203`
-`get_assigned_ids(telegram_id) -> list[int]` · `apps/call_bot/repositories/protocols.py:87`
+`get_assigned_ids(telegram_id) -> list[int]` · `apps/call_bot/repositories/protocols.py:88`
 `get_batch(telegram_id) -> list[int] | None` — Get batch of contact IDs from Redis. Returns None if no batch stored. · `apps/call_bot/repositories/redis_session.py:100`
 `get_batch(telegram_id, last_contact_id) -> BatchResult` — Atomically assign a batch (ad-priority first). Wraps around at end. · `apps/call_bot/services/batch_service.py:105`
-`get_batch(telegram_id, last_contact_id) -> BatchResult` · `apps/call_bot/services/protocols.py:45`
+`get_batch(telegram_id, last_contact_id) -> BatchResult` · `apps/call_bot/services/protocols.py:46`
 `get_batch_ad_fresh(telegram_id) -> set[int]` · `apps/call_bot/repositories/redis_session.py:114`
 `get_batch_states(telegram_id, contact_ids) -> dict[int, ContactState]` — Get call states for multiple contacts in a single hmget call. · `apps/call_bot/repositories/redis_call_state.py:256`
 `get_by_contact_id(contact_id) -> list[ContactPhone]` · `apps/call_bot/repositories/contact_phone_repo.py:130`
 `get_by_contact_id_on_conn(conn, contact_id) -> list[ContactPhone]` — This card's phones, read inside the caller's transaction (adopt-merge). · `apps/call_bot/repositories/contact_phone_repo.py:292`
-`get_by_contact_id_on_conn(conn, contact_id) -> list[ContactPhone]` — This card's existing phones — the left half of the adopt merge. · `apps/call_bot/repositories/protocols.py:134`
+`get_by_contact_id_on_conn(conn, contact_id) -> list[ContactPhone]` — This card's existing phones — the left half of the adopt merge. · `apps/call_bot/repositories/protocols.py:135`
 `get_by_id(contact_id) -> Contact` · `apps/call_bot/repositories/contact_repo.py:48`
 `get_by_id(manager_id) -> Manager | None` · `apps/call_bot/repositories/manager_repo.py:48`
 `get_by_id_any(contact_id) -> Contact | None` — Fetch a contact from `contacts` first, fall back to `contacts_trash`. · `apps/call_bot/repositories/contact_repo.py:58`
-`get_by_id_any(contact_id) -> Contact | None` · `apps/call_bot/repositories/protocols.py:154`
+`get_by_id_any(contact_id) -> Contact | None` · `apps/call_bot/repositories/protocols.py:155`
 `get_by_telegram_id(telegram_id) -> Manager | None` · `apps/call_bot/repositories/manager_repo.py:23`
-`get_call_history(phone, date_from, date_to) -> list[HistoryCallEntry]` · `apps/call_bot/services/protocols.py:32`
+`get_call_history(phone, date_from, date_to) -> list[HistoryCallEntry]` · `apps/call_bot/services/protocols.py:33`
 `get_call_history(phone, date_from, date_to) -> list[HistoryCallEntry]` — Fetch call history from Unitalk API. · `apps/call_bot/services/unitalk_service.py:145`
-`get_card_data(telegram_id, contact_id) -> CardData` · `apps/call_bot/services/protocols.py:76`
+`get_card_data(telegram_id, contact_id) -> CardData` · `apps/call_bot/services/protocols.py:77`
 `get_card_data(telegram_id, contact_id) -> CardData` — Fetch contact, call state, msg_id, phones, and archive in parallel. · `apps/call_bot/services/trainee_card_service.py:61`
 `get_cleanup_msg_ids(telegram_id) -> list[int]` · `apps/call_bot/repositories/redis_session.py:228`
 `get_current_contact_id(telegram_id) -> int | None` · `apps/call_bot/repositories/redis_session.py:179`
-`get_form(contact_id, telegram_id) -> FormData` — Load contact + phones for the form. Checks access. · `apps/call_bot/services/contact_form_service.py:107`
-`get_form(contact_id, telegram_id) -> FormData` · `apps/call_bot/services/protocols.py:136`
+`get_for_update_on_conn(conn, contact_id) -> Contact | None` — Lock ONE live card for the rest of the transaction, or None if gone. · `apps/call_bot/repositories/contact_repo.py:561`
+`get_for_update_on_conn(conn, contact_id) -> Contact | None` — Lock one live card for the rest of the transaction. · `apps/call_bot/repositories/protocols.py:261`
+`get_form(contact_id, telegram_id) -> FormData` — Load contact + phones for the form. Checks access. · `apps/call_bot/services/contact_form_service.py:94`
+`get_form(contact_id, telegram_id) -> FormData` · `apps/call_bot/services/protocols.py:137`
 `get_form(contact_id, user, form_reader) -> FormData` — Return contact form data for editing. · `apps/call_bot/api/routes/webapp/form.py:41`
 `get_id_at_offset(offset) -> int` · `apps/call_bot/repositories/contact_repo.py:245`
-`get_id_at_offset(offset) -> int` · `apps/call_bot/repositories/protocols.py:68`
+`get_id_at_offset(offset) -> int` · `apps/call_bot/repositories/protocols.py:69`
 `get_lang(telegram_id) -> str` — `ru` | `uz`; `ru` for a session that predates this field. · `apps/call_bot/repositories/redis_session.py:144`
 `get_last_contact_id(telegram_id) -> int | None` — Get last_contact_id for next batch pagination. · `apps/call_bot/repositories/redis_session.py:122`
 `get_last_start_msg_id(telegram_id) -> int | None` · `apps/call_bot/repositories/redis_session.py:247`
 `get_main_msg_id(telegram_id) -> int | None` · `apps/call_bot/repositories/redis_session.py:160`
-`get_page_data(contact_id) -> FormData` — Load contact + phones for page embedding. No access check. · `apps/call_bot/services/contact_form_service.py:116`
-`get_page_data(contact_id) -> FormData` · `apps/call_bot/services/protocols.py:143`
+`get_page_data(contact_id) -> FormData` — Load contact + phones for page embedding. No access check. · `apps/call_bot/services/contact_form_service.py:103`
+`get_page_data(contact_id) -> FormData` · `apps/call_bot/services/protocols.py:144`
 `get_phone_history(digits) -> list[HistoryEntry]` — This number's past, oldest first — ONLY what LOCKED §11 admits. · `apps/call_bot/repositories/contact_phone_repo.py:273`
-`get_phone_history(digits) -> list[HistoryEntry]` — Admitted past events for these digit keys, oldest first. · `apps/call_bot/repositories/protocols.py:113`
+`get_phone_history(digits) -> list[HistoryEntry]` — Admitted past events for these digit keys, oldest first. · `apps/call_bot/repositories/protocols.py:114`
 `get_state(telegram_id, contact_id) -> ContactState` — Get complete call state for a contact. · `apps/call_bot/repositories/redis_call_state.py:234`
 `get_telegram_user(request) -> TelegramUser` — FastAPI dependency: validate initData from Authorization header. · `apps/call_bot/api/routes/webapp/auth.py:56`
 `get_webapp_page(page_reader, contact_id) -> HTMLResponse` — Serve webapp HTML with embedded form data. · `apps/call_bot/api/routes/webapp/page.py:28`
@@ -195,19 +197,21 @@
 
 ## load
 `load_batch(telegram_id, last_contact_id) -> BatchResult` — Load batch: resume existing or fetch new. Raises BatchExhaustedError. · `apps/call_bot/services/batch_service.py:130`
-`load_batch(telegram_id, last_contact_id) -> BatchResult` · `apps/call_bot/services/protocols.py:59`
+`load_batch(telegram_id, last_contact_id) -> BatchResult` · `apps/call_bot/services/protocols.py:60`
 
 ## mark
+`mark_adopted_on_conn(conn, contact_id, telegram_id) -> None` — Hand an existing card to its new owner, exactly like a fresh create. · `apps/call_bot/repositories/contact_repo.py:601`
+`mark_adopted_on_conn(conn, contact_id, telegram_id) -> None` — Hand the card to its new owner (status, disposition, call leftovers). · `apps/call_bot/repositories/protocols.py:276`
 `mark_archived_on_conn(conn, contact_id) -> None` — Set status='archived' inside an open txn. · `apps/call_bot/repositories/contact_repo.py:407`
 `mark_called(contact_id, last_call_status, cause) -> None` · `apps/call_bot/repositories/contact_repo.py:159`
-`mark_called(contact_id, last_call_status, cause) -> None` · `apps/call_bot/repositories/protocols.py:75`
+`mark_called(contact_id, last_call_status, cause) -> None` · `apps/call_bot/repositories/protocols.py:76`
 `mark_called_batch(updates) -> None` · `apps/call_bot/repositories/contact_repo.py:187`
-`mark_called_batch(updates) -> None` · `apps/call_bot/repositories/protocols.py:78`
+`mark_called_batch(updates) -> None` · `apps/call_bot/repositories/protocols.py:79`
 `mark_in_program_on_conn(conn, contact_id) -> None` — Set status='in_program' + in_program_at=now() inside an open txn. · `apps/call_bot/repositories/contact_repo.py:379`
 
 ## move
 `move_to_trash(contact_id, trash_reason, trashed_by) -> None` · `apps/call_bot/repositories/contact_repo.py:348`
-`move_to_trash(contact_id, trash_reason, trashed_by) -> None` · `apps/call_bot/repositories/protocols.py:184`
+`move_to_trash(contact_id, trash_reason, trashed_by) -> None` · `apps/call_bot/repositories/protocols.py:185`
 `move_to_trash_on_conn(conn, contact_id, reason, by) -> None` — Invoke `call_bot.move_to_trash` RPC on a caller-supplied connection. · `apps/call_bot/repositories/contact_repo.py:435`
 
 ## obzvon
@@ -227,20 +231,20 @@
 
 ## record
 `record_on_conn(conn, contact_id, disposition, telegram_id, source) -> int` — Write the pipeline event + marker on the caller's connection. · `apps/call_bot/services/pipeline_entry.py:36`
-`record_on_conn(conn, contact_id, disposition, telegram_id, source) -> int` · `apps/call_bot/services/protocols.py:98`
+`record_on_conn(conn, contact_id, disposition, telegram_id, source) -> int` · `apps/call_bot/services/protocols.py:99`
 
 ## refresh
 `refresh(telegram_id, contact_id) -> RefreshResult` — Check call result via History API. Returns RefreshResult. · `apps/call_bot/services/call_service.py:135`
-`refresh(telegram_id, contact_id) -> RefreshResult` · `apps/call_bot/services/protocols.py:125`
+`refresh(telegram_id, contact_id) -> RefreshResult` · `apps/call_bot/services/protocols.py:126`
 `refresh_api_error() -> str` · `apps/call_bot/features/trainee/templates/contact_card.py:216`
 `refresh_still_calling() -> str` · `apps/call_bot/features/trainee/templates/contact_card.py:209`
 `refresh_too_early() -> str` · `apps/call_bot/features/trainee/templates/contact_card.py:202`
 
 ## release
 `release_and_get_batch(telegram_id, last_contact_id) -> BatchResult` — Release old assigned contacts, then assign new batch. · `apps/call_bot/services/batch_service.py:228`
-`release_and_get_batch(telegram_id, last_contact_id) -> BatchResult` · `apps/call_bot/services/protocols.py:53`
+`release_and_get_batch(telegram_id, last_contact_id) -> BatchResult` · `apps/call_bot/services/protocols.py:54`
 `release_assigned(telegram_id) -> int` · `apps/call_bot/repositories/contact_repo.py:226`
-`release_assigned(telegram_id) -> int` · `apps/call_bot/repositories/protocols.py:95`
+`release_assigned(telegram_id) -> int` · `apps/call_bot/repositories/protocols.py:96`
 
 ## render
 `render_batch_list(bot, telegram_id, batch, states, msg_id, webapp_url, fresh_ad_ids, locked) -> None` — Render batch list. Requires pre-fetched data. · `apps/call_bot/features/trainee/render_batch.py:146`
@@ -252,10 +256,10 @@
 
 ## replace
 `replace_phones(contact_id, phones) -> list[ContactPhone]` · `apps/call_bot/repositories/contact_phone_repo.py:201`
-`replace_phones(contact_id, phones) -> list[ContactPhone]` · `apps/call_bot/repositories/protocols.py:218`
+`replace_phones(contact_id, phones) -> list[ContactPhone]` · `apps/call_bot/repositories/protocols.py:219`
 `replace_phones_on_conn(conn, contact_id, phones) -> None` — `replace_contact_phones` RPC on a caller-supplied connection. · `apps/call_bot/repositories/contact_phone_repo.py:214`
-`replace_phones_on_conn(conn, contact_id, phones) -> None` · `apps/call_bot/repositories/protocols.py:222`
-`replace_phones_on_conn(conn, contact_id, phones) -> None` — Write the merged phone set through the de-duplicating RPC. · `apps/call_bot/repositories/protocols.py:140`
+`replace_phones_on_conn(conn, contact_id, phones) -> None` · `apps/call_bot/repositories/protocols.py:223`
+`replace_phones_on_conn(conn, contact_id, phones) -> None` — Write the merged phone set through the de-duplicating RPC. · `apps/call_bot/repositories/protocols.py:141`
 
 ## reset
 `reset(telegram_id) -> None` — Delete all call state for a trainee. · `apps/call_bot/repositories/redis_call_state.py:317`
@@ -263,7 +267,7 @@
 
 ## resume
 `resume_batch(telegram_id) -> BatchResult | None` — Resume a returning trainee's assigned batch. · `apps/call_bot/services/batch_service.py:184`
-`resume_batch(telegram_id) -> BatchResult | None` · `apps/call_bot/services/protocols.py:51`
+`resume_batch(telegram_id) -> BatchResult | None` · `apps/call_bot/services/protocols.py:52`
 
 ## run
 `run(previous_holder, contact_id) -> None` — Strip, top up, repaint — the whole silent hand-over. · `apps/call_bot/services/take_replace_service.py:60`
@@ -296,7 +300,7 @@
 `set_error(telegram_id, contact_id, error) -> None` — Store pre-call error. Clears calling flag. · `apps/call_bot/repositories/redis_call_state.py:157`
 `set_pending_disposition(telegram_id, contact_id, disposition) -> None` — Stage (or clear, with None) the итог awaiting confirm (obzvon-1 §G). · `apps/call_bot/repositories/redis_call_state.py:215`
 `set_pipeline_added_at_on_conn(conn, contact_id) -> None` — Stamp `pipeline_added_at = now()` inside the caller's transaction. · `apps/call_bot/repositories/contact_repo.py:332`
-`set_pipeline_added_at_on_conn(conn, contact_id) -> None` · `apps/call_bot/repositories/protocols.py:255`
+`set_pipeline_added_at_on_conn(conn, contact_id) -> None` · `apps/call_bot/repositories/protocols.py:287`
 `set_result(telegram_id, contact_id, result, seconds_talk, cause) -> None` — Store call result for a contact. Clears calling flag. · `apps/call_bot/repositories/redis_call_state.py:125`
 
 ## show
@@ -306,25 +310,29 @@
 ## update
 `update_anchor_tab(telegram_id, active_tab, blocked_tabs) -> None` — Swap colours on the anchor inline-tab row (text unchanged). · `apps/call_bot/services/main_message_service.py:138`
 `update_fields(contact_id, fields) -> None` · `apps/call_bot/repositories/contact_repo.py:363`
-`update_fields(contact_id, fields) -> None` · `apps/call_bot/repositories/protocols.py:197`
+`update_fields(contact_id, fields) -> None` · `apps/call_bot/repositories/protocols.py:198`
+`update_fields_on_conn(conn, contact_id, fields) -> None` — Write the merged form fields inside the caller's transaction. · `apps/call_bot/repositories/contact_repo.py:573`
+`update_fields_on_conn(conn, contact_id, fields) -> None` — Write the merged form fields onto the locked card. · `apps/call_bot/repositories/protocols.py:267`
 `update_form(contact_id, body, user, form_writer, card_fetcher, bot, settings, pot_card_fetcher, pot_session) -> dict[str, bool]` — Update contact form data and re-render active cards (call + potential). · `apps/call_bot/api/routes/webapp/form.py:56`
-`update_form(contact_id, telegram_id, name, city, age, height, weight, children_count, cesarean_count, blood_type, phones) -> None` — Validate and save form fields + phones. Checks access. · `apps/call_bot/services/contact_form_service.py:122`
-`update_form(contact_id, telegram_id, name, city, age, height, weight, children_count, cesarean_count, blood_type, phones) -> None` · `apps/call_bot/services/protocols.py:150`
+`update_form(contact_id, telegram_id, name, city, age, height, weight, children_count, cesarean_count, blood_type, phones) -> None` — Validate and save form fields + phones. Checks access. · `apps/call_bot/services/contact_form_service.py:109`
+`update_form(contact_id, telegram_id, name, city, age, height, weight, children_count, cesarean_count, blood_type, phones) -> None` · `apps/call_bot/services/protocols.py:151`
 
 ## other verbs
 `button_style(state) -> str` — Map ContactState to a Telegram button style (explicit precedence). · `apps/call_bot/features/trainee/call_state_view.py:70`
-`cleanup(telegram_id) -> list[int]` · `apps/call_bot/services/protocols.py:193`
+`cleanup(telegram_id) -> list[int]` · `apps/call_bot/services/protocols.py:194`
 `confirm_question(disposition) -> str` — Bold «label»? — label re-uses the itog button text (one source). · `apps/call_bot/features/trainee/templates/disposition.py:81`
 `criterion(code) -> str` — «🗑 Архив: возраст» — the archive-flow vocabulary, not a second dialect. · `apps/call_bot/features/trainee/templates/history.py:49`
 `decide(adder_tid, parsed) -> AddScreenDecision` — Resolve the screen for a typed number. First match wins. · `apps/call_bot/services/add_contact_screen.py:88`
 `empty_batch_content(locked) -> tuple[str, InlineKeyboardMarkup]` — Empty-batch placeholder with the single 🔄 Новый список button. · `apps/call_bot/features/trainee/render_batch.py:112`
-`enter(telegram_id) -> QaSurface` · `apps/call_bot/services/protocols.py:191`
+`enter(telegram_id) -> QaSurface` · `apps/call_bot/services/protocols.py:192`
 `fresh_ad_ids(contacts) -> list[int]` — ids of contacts that are fresh ad leads (ad source, not yet called). · `apps/call_bot/services/batch_service.py:53`
 `install_main(telegram_id, active_tab, content_text, content_kb) -> tuple[int, int]` — Send anchor + main, persist ids, track for /start cleanup. · `apps/call_bot/services/main_message_service.py:91`
 `is_processed(state) -> bool` — Готово (processed) iff an итог (disposition) is set. · `apps/call_bot/features/trainee/call_state_view.py:57`
 `make_obzvon_rerender(bot, session, call_state, settings) -> Callable[[int, bool], Awaitable[None]]` — Build the shared rerender closure (guard + render_batch_list). · `apps/call_bot/services/lock_sweep.py:77`
+`merge_phones(existing, entered, cap) -> MergedPhones` — Existing rows first (flags kept), then the entered numbers that are new. · `apps/call_bot/services/adopt.py:80`
+`merged_fields(form, existing) -> dict[str, object]` — Form value when it is not None, else KEEP what the card already has. · `apps/call_bot/services/adopt.py:32`
 `must_process_all_first() -> str` · `apps/call_bot/features/trainee/templates/batch_list.py:39`
-`normalize_phones(phones) -> NormalizedPhones` — Validate phones, enforce the ⭐-on-Uzbek invariant, compute has_uz_phone. · `apps/call_bot/services/contact_form_service.py:226`
+`normalize_phones(phones) -> NormalizedPhones` — Validate phones, enforce the ⭐-on-Uzbek invariant, compute has_uz_phone. · `apps/call_bot/services/contact_form_service.py:157`
 `parse_meta(meta) -> tuple[int, int] | None` — Parse 'contact_id:telegram_id' from Unitalk meta string. · `apps/call_bot/api/routes/webhook_utils.py:4`
 `pending_confirm_disposition(state) -> Disposition | None` — The итог awaiting confirm (obzvon-1 §G), from the Redis blob ONLY. · `apps/call_bot/features/trainee/call_state_view.py:48`
 `persist_batch_result(session, telegram_id, result) -> tuple[list[int], frozenset[int]]` — Persist a built batch and its fresh-ad set together, return both. · `apps/call_bot/services/batch_service.py:62`
@@ -334,7 +342,7 @@
 `report_error(body, user) -> dict[str, bool]` — Accept frontend error report, log it for TelegramErrorHandler. · `apps/call_bot/api/routes/webapp/error.py:25`
 `repost_main(telegram_id, active_tab, old_main_msg_id, content_text, content_kb) -> int` — Delete the old main message, send a fresh one at the bottom (Bug #1). · `apps/call_bot/services/main_message_service.py:240`
 `return_to_queue_fields_on_conn(conn, contact_id, status, available_from) -> None` — Reset assignment + status + available_from inside an open transaction. · `apps/call_bot/repositories/contact_repo.py:467`
-`stop_all() -> None` · `apps/call_bot/services/protocols.py:195`
+`stop_all() -> None` · `apps/call_bot/services/protocols.py:196`
 `strip_now(holder, contact_id) -> None` — The SYNCHRONOUS half — she leaves every batch that still holds her. · `apps/call_bot/services/take_replace_service.py:76`
 `switch_tab(telegram_id, target) -> SwitchResult` · `apps/call_bot/services/tab_render_coordinator.py:134`
 `sync_obzvon_anchor(telegram_id) -> None` — Bug #1: the 💎/❓ tabs stay red the whole time the Обзвон surface is · `apps/call_bot/services/main_message_service.py:308`
@@ -346,61 +354,65 @@
 `AddScreenDecision` — The rendered screen: its kind, its text, and whether ➕ is offered. · `apps/call_bot/services/add_contact_screen.py:55`
 `AddScreenKind` — Which of the six screens the manager gets. · `apps/call_bot/services/add_contact_screen.py:44`
 `ArchiveHistory` — Newest archive record matching a contact's phone(s), plus total count. · `apps/call_bot/models/archive_history.py:7`
-`BatchFetcher` — Batch list — fetch contact batch + reconciliation. · `apps/call_bot/services/protocols.py:41`
+`BatchFetcher` — Batch list — fetch contact batch + reconciliation. · `apps/call_bot/services/protocols.py:42`
 `BatchFlags` — UI flags for batch list rendering. · `apps/call_bot/models/render_flags.py:28`
 `BatchListTemplates` — Texts for batch list window. · `apps/call_bot/features/trainee/templates/batch_list.py:8`
 `BatchResult` — A built batch and the cursor to persist. · `apps/call_bot/models/batch_result.py:8`
 `CallData` — Call data from Unitalk webhook — all events. · `apps/call_bot/models/unitalk.py:6`
 `CallEndPayload` — Top-level Unitalk webhook payload. · `apps/call_bot/models/unitalk.py:23`
-`CallHistoryReader` — Refresh button — check call status via Unitalk History API. · `apps/call_bot/services/protocols.py:28`
-`CallHistoryRefresher` — Contact card — check call result via History API. · `apps/call_bot/services/protocols.py:121`
-`CallInitiator` — Contact card — initiate phone call via Unitalk. · `apps/call_bot/services/protocols.py:21`
+`CallHistoryReader` — Refresh button — check call status via Unitalk History API. · `apps/call_bot/services/protocols.py:29`
+`CallHistoryRefresher` — Contact card — check call result via History API. · `apps/call_bot/services/protocols.py:122`
+`CallInitiator` — Contact card — initiate phone call via Unitalk. · `apps/call_bot/services/protocols.py:22`
 `CallResult` — Call result from Unitalk API. · `apps/call_bot/models/enums.py:54`
 `CardData` — Complete data needed to render a contact card. · `apps/call_bot/models/card_data.py:11`
-`CardDataFetcher` — Trainee card — fetch all data needed for card rendering. · `apps/call_bot/services/protocols.py:72`
+`CardDataFetcher` — Trainee card — fetch all data needed for card rendering. · `apps/call_bot/services/protocols.py:73`
 `CardFlags` — UI flags for contact card rendering. · `apps/call_bot/models/render_flags.py:11`
-`ContactArchiveHistoryReader` — Trainee card — newest archive record matching a contact's phone(s). · `apps/call_bot/repositories/protocols.py:48`
-`ContactAssignmentFetcher` — BatchService — get assigned contact IDs/objects for reconciliation. · `apps/call_bot/repositories/protocols.py:83`
-`ContactAssignmentReleaser` — BatchService — release assigned contacts back to pool. · `apps/call_bot/repositories/protocols.py:91`
-`ContactBatchReader` — BatchService — assign + cursor positioning. · `apps/call_bot/repositories/protocols.py:57`
-`ContactByIdAnyReader` — History readers — fetch a contact by ID from contacts OR contacts_trash. · `apps/call_bot/repositories/protocols.py:150`
-`ContactCallMarker` — Webhook/card/refresh — mark contact as called. · `apps/call_bot/repositories/protocols.py:71`
-`ContactCaller` — Contact card — initiate phone call. · `apps/call_bot/services/protocols.py:109`
+`ContactAdopter` — Everything the manual-add save writes to `contacts`, in ONE transaction. · `apps/call_bot/repositories/protocols.py:252`
+`ContactArchiveHistoryReader` — Trainee card — newest archive record matching a contact's phone(s). · `apps/call_bot/repositories/protocols.py:49`
+`ContactAssignmentFetcher` — BatchService — get assigned contact IDs/objects for reconciliation. · `apps/call_bot/repositories/protocols.py:84`
+`ContactAssignmentReleaser` — BatchService — release assigned contacts back to pool. · `apps/call_bot/repositories/protocols.py:92`
+`ContactBatchReader` — BatchService — assign + cursor positioning. · `apps/call_bot/repositories/protocols.py:58`
+`ContactByIdAnyReader` — History readers — fetch a contact by ID from contacts OR contacts_trash. · `apps/call_bot/repositories/protocols.py:151`
+`ContactCallMarker` — Webhook/card/refresh — mark contact as called. · `apps/call_bot/repositories/protocols.py:72`
+`ContactCaller` — Contact card — initiate phone call. · `apps/call_bot/services/protocols.py:110`
 `ContactCardTemplates` — Texts for contact card window. · `apps/call_bot/features/trainee/templates/contact_card.py:19`
 `ContactCreateRequest` — POST /api/webapp/contact request body. · `apps/call_bot/api/routes/webapp/schemas.py:119`
-`ContactCreator` — Webapp — create a new contact inside a transaction. · `apps/call_bot/repositories/protocols.py:230`
-`ContactCreator` — Webapp — create new contact from Mini App form. · `apps/call_bot/services/protocols.py:167`
-`ContactDispositionWriter` — DispositionService — set disposition + move to trash. · `apps/call_bot/repositories/protocols.py:157`
-`ContactFieldUpdater` — Webapp form — update basic contact fields. · `apps/call_bot/repositories/protocols.py:193`
-`ContactPhoneWriter` — Webapp form — replace all phones for a contact (atomic). · `apps/call_bot/repositories/protocols.py:214`
-`ContactPipelineMarker` — PipelineEntryService — stamp pipeline_added_at inside a transaction. · `apps/call_bot/repositories/protocols.py:251`
+`ContactCreator` — Webapp — create a new contact inside a transaction. · `apps/call_bot/repositories/protocols.py:231`
+`ContactCreator` — Webapp — save the Mini App form: adopt an existing card, or insert one. · `apps/call_bot/services/protocols.py:168`
+`ContactDispositionWriter` — DispositionService — set disposition + move to trash. · `apps/call_bot/repositories/protocols.py:158`
+`ContactFieldUpdater` — Webapp form — update basic contact fields. · `apps/call_bot/repositories/protocols.py:194`
+`ContactPhoneWriter` — Webapp form — replace all phones for a contact (atomic). · `apps/call_bot/repositories/protocols.py:215`
+`ContactPipelineMarker` — PipelineEntryService — stamp pipeline_added_at inside a transaction. · `apps/call_bot/repositories/protocols.py:283`
 `ContactState` — Complete call state for a single contact. · `apps/call_bot/models/call_state.py:8`
 `ContactTrash` — Frozen Pydantic model for a trashed contact record. · `apps/call_bot/models/contact_trash.py:10`
-`DispositionApplier` — Disposition handler — apply disposition after call result. · `apps/call_bot/services/protocols.py:79`
+`CreateOutcome` — What the save did — the endpoint returns the id, the service acts on the rest. · `apps/call_bot/services/manual_add_service.py:51`
+`DispositionApplier` — Disposition handler — apply disposition after call result. · `apps/call_bot/services/protocols.py:80`
 `DispositionTemplates` — Texts for disposition buttons after call result. · `apps/call_bot/features/trainee/templates/disposition.py:9`
 `ErrorReportRequest` — POST /api/webapp/error request body. · `apps/call_bot/api/routes/webapp/schemas.py:143`
 `FormData` — Service return type for webapp form — immutable business result. · `apps/call_bot/models/form_data.py:21`
-`FormReader` — Webapp form — read form data for a contact. · `apps/call_bot/services/protocols.py:132`
+`FormReader` — Webapp form — read form data for a contact. · `apps/call_bot/services/protocols.py:133`
 `FormResponse` — GET /api/webapp/form/{contact_id} response. · `apps/call_bot/api/routes/webapp/schemas.py:74`
 `FormUpdateRequest` — PUT /api/webapp/form/{contact_id} request body. · `apps/call_bot/api/routes/webapp/schemas.py:95`
-`FormWriter` — Webapp form — update form data for a contact. · `apps/call_bot/services/protocols.py:146`
+`FormWriter` — Webapp form — update form data for a contact. · `apps/call_bot/services/protocols.py:147`
 `HistoryCallEntry` — Single call record from Unitalk api/history/get response. · `apps/call_bot/models/unitalk.py:32`
 `HistoryEntry` — One past event on a number, oldest first in the rendered block. · `apps/call_bot/models/history_entry.py:37`
 `HistoryEntryKind` — What the entry says happened, which decides how it renders. · `apps/call_bot/models/history_entry.py:13`
 `HistoryTemplates` — Fixed labels of the history block (LOCKED §13 — every one bilingual). · `apps/call_bot/features/trainee/templates/history.py:35`
 `LiveCardByDigits` — A live card found by a phone's digits, with what the screen must decide on. · `apps/call_bot/models/live_card.py:9`
-`LiveCardByDigitsReader` — The add screen — who, if anybody, already owns this number. · `apps/call_bot/repositories/protocols.py:98`
-`NormalizedPhones` — Result of normalize_phones: the corrected phone list + dialability flag. · `apps/call_bot/services/contact_form_service.py:60`
-`PageDataReader` — Webapp page — read form data for embedding (no auth check). · `apps/call_bot/services/protocols.py:139`
+`LiveCardByDigitsReader` — The add screen — who, if anybody, already owns this number. · `apps/call_bot/repositories/protocols.py:99`
+`ManualAddRefusalCode` — Why the save refused to adopt — one code, one bilingual webapp message. · `apps/call_bot/errors.py:36`
+`MergedPhones` — The final phone set of an adopted card, plus what it cost. · `apps/call_bot/services/adopt.py:23`
+`NormalizedPhones` — Result of normalize_phones: the corrected phone list + dialability flag. · `apps/call_bot/services/contact_form_service.py:53`
+`PageDataReader` — Webapp page — read form data for embedding (no auth check). · `apps/call_bot/services/protocols.py:140`
 `PhoneData` — Phone data for form rendering. · `apps/call_bot/models/form_data.py:8`
-`PhoneGuardGateway` — The save-side guard's whole data surface, all in ONE transaction. · `apps/call_bot/repositories/protocols.py:118`
-`PhoneHistoryReader` — The add screen — what this number's past says, if anything. · `apps/call_bot/repositories/protocols.py:109`
+`PhoneGuardGateway` — The save-side guard's whole data surface, all in ONE transaction. · `apps/call_bot/repositories/protocols.py:119`
+`PhoneHistoryReader` — The add screen — what this number's past says, if anything. · `apps/call_bot/repositories/protocols.py:110`
 `PhoneInput` — Phone data from frontend. · `apps/call_bot/api/routes/webapp/schemas.py:46`
 `PhoneResponse` — Phone data returned to frontend. · `apps/call_bot/api/routes/webapp/schemas.py:57`
-`PhoneRow` — The jsonb row shape for `replace_contact_phones`. Sole producer is · `apps/call_bot/repositories/protocols.py:202`
-`PhoneUpdate` — Validated phone data for writing. No API schema dependency. · `apps/call_bot/services/contact_form_service.py:48`
-`PipelineRecorder` — Disposition + webapp create — write pipeline event + marker in a txn. · `apps/call_bot/services/protocols.py:94`
-`QATabHandler` — Tab coordinator delegates Q&A enter/exit to this Protocol. · `apps/call_bot/services/protocols.py:187`
+`PhoneRow` — The jsonb row shape for `replace_contact_phones`. Sole producer is · `apps/call_bot/repositories/protocols.py:203`
+`PhoneUpdate` — Validated phone data for writing. No API schema dependency. · `apps/call_bot/services/contact_form_service.py:41`
+`PipelineRecorder` — Disposition + webapp create — write pipeline event + marker in a txn. · `apps/call_bot/services/protocols.py:95`
+`QATabHandler` — Tab coordinator delegates Q&A enter/exit to this Protocol. · `apps/call_bot/services/protocols.py:188`
 `RefreshResult` — Result of checking call status via History API. · `apps/call_bot/models/refresh_result.py:6`
 `SipCause` — SIP cause codes (Q.850 standard). · `apps/call_bot/models/enums.py:27`
 `SweepSummary` · `apps/call_bot/services/lock_sweep.py:112`
@@ -409,26 +421,28 @@
 `TrashReason` — Reason for moving a contact to trash. · `apps/call_bot/models/enums.py:75`
 
 ## errors
-`BatchExhaustedError` — No more contacts available in the pool. · `apps/call_bot/errors.py:32`
+`BatchExhaustedError` — No more contacts available in the pool. · `apps/call_bot/errors.py:67`
 `CallError` — SIP call error types for card display. · `apps/call_bot/models/enums.py:45`
-`PhoneValidationError` — Phone validation failed in webapp form. · `apps/call_bot/errors.py:67`
-`PipelineEntryWriteError` — Pipeline-entry transaction failed (status/event/marker rolled back). · `apps/call_bot/errors.py:71`
-`SipNotFoundError` — SIP line not found in Unitalk system. · `apps/call_bot/errors.py:43`
-`SipNotReadyError` — SIP line is offline or busy. · `apps/call_bot/errors.py:51`
-`UnitalkError` — Base exception for Unitalk telephony errors. · `apps/call_bot/errors.py:39`
-`WrongPhoneError` — Invalid phone number format. · `apps/call_bot/errors.py:59`
+`PhoneValidationError` — Phone validation failed in webapp form. · `apps/call_bot/errors.py:102`
+`PipelineEntryWriteError` — Pipeline-entry transaction failed (status/event/marker rolled back). · `apps/call_bot/errors.py:106`
+`SipNotFoundError` — SIP line not found in Unitalk system. · `apps/call_bot/errors.py:78`
+`SipNotReadyError` — SIP line is offline or busy. · `apps/call_bot/errors.py:86`
+`UnitalkError` — Base exception for Unitalk telephony errors. · `apps/call_bot/errors.py:74`
+`WrongPhoneError` — Invalid phone number format. · `apps/call_bot/errors.py:94`
 
 ## services
 `AddContactScreenService` — Decides the post-phone screen from the girl's live state. · `apps/call_bot/services/add_contact_screen.py:72`
 `ArchiveHistoryTemplates` — Bilingual archive-history block at the bottom of the обзвон card. · `apps/call_bot/features/trainee/templates/archive.py:11`
 `BatchService` — Assigns contact batches (priority ad-leads first) and resumes existing ones. · `apps/call_bot/services/batch_service.py:25`
 `CallService` — Call initiation and history refresh logic. · `apps/call_bot/services/call_service.py:31`
-`ContactFormService` — Webapp form: read + update contact fields and phones. · `apps/call_bot/services/contact_form_service.py:72`
+`ContactFormService` — Webapp form: read + update contact fields and phones. · `apps/call_bot/services/contact_form_service.py:65`
 `ContactPhoneRepository` — asyncpg wrapper for contact_phones table. · `apps/call_bot/repositories/contact_phone_repo.py:122`
 `ContactRepository` — asyncpg wrapper for call_bot.contacts table. · `apps/call_bot/repositories/contact_repo.py:17`
 `DispositionService` — Applies trainee's disposition choice after a call. · `apps/call_bot/services/disposition_service.py:39`
 `MainMessageService` · `apps/call_bot/services/main_message_service.py:66`
 `ManagerRepository` — asyncpg wrapper for call_bot.managers table. · `apps/call_bot/repositories/manager_repo.py:15`
+`ManualAddRefused` — The save re-evaluated the screen's branches and said no. · `apps/call_bot/errors.py:45`
+`ManualAddService` — «➕ Добавить анкету» — one transaction, adopt-or-insert. · `apps/call_bot/services/manual_add_service.py:60`
 `PipelineEntryService` · `apps/call_bot/services/pipeline_entry.py:24`
 `RedisCallState` — Redis hash store for per-contact call state. · `apps/call_bot/repositories/redis_call_state.py:33`
 `RedisTraineeSession` — Redis hash store for trainee session data. · `apps/call_bot/repositories/redis_session.py:62`
@@ -444,7 +458,7 @@
 `HISTORY_MAX_CHARS = 4000` · `apps/call_bot/features/trainee/templates/history.py:30`
 `HISTORY_TRASH_REASONS = frozenset({'rejected', 'wrong_gender', PipelineTrashReason.A…` · `apps/call_bot/models/history_entry.py:28`
 `HOT_DISPOSITIONS = frozenset({Disposition.WANTS_PROGRAM})` · `apps/call_bot/models/enums.py:126`
-`MAX_PHONES = 10` · `apps/call_bot/services/contact_form_service.py:45`
+`MAX_PHONES = 10` · `apps/call_bot/services/contact_form_service.py:38`
 `NON_CALL_DISPOSITIONS = frozenset({Disposition.MANUALLY_ADDED})` · `apps/call_bot/models/enums.py:128`
 `NOT_REACHED_DISPOSITIONS = frozenset({Disposition.NO_ANSWER, Disposition.BUSY, Disposit…` · `apps/call_bot/models/enums.py:96`
 `STREAK_DISPOSITIONS = frozenset({Disposition.NO_ANSWER, Disposition.BUSY, Disposit…` · `apps/call_bot/models/enums.py:117`

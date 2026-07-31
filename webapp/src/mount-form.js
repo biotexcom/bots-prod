@@ -2,7 +2,7 @@
 
 import { ApiError } from "./api/client.js";
 import { createContact, updateForm } from "./api/form.js";
-import { getLang, PHONE_ERRORS, TEXTS } from "./i18n.js";
+import { getLang, PHONE_ERRORS, SAVE_REFUSALS, TEXTS } from "./i18n.js";
 import { createEditScreen } from "./ui/screens/edit.js";
 
 /**
@@ -157,6 +157,11 @@ export function mountForm(deps, data) {
         let message = TEXTS.save_error[lang];
         if (err instanceof ApiError && err.status === 422) {
           message = PHONE_ERRORS[err.detail]?.[lang] ?? err.detail ?? message;
+        }
+        // A 409 means the save refused to touch her — she is on a call, in the
+        // program, held by another manager, or the numbers lead to two cards.
+        if (err instanceof ApiError && err.status === 409) {
+          message = SAVE_REFUSALS[err.detail]?.[lang] ?? message;
         }
         activeToast = createToast(message);
       }

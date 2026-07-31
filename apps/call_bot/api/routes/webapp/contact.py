@@ -14,7 +14,11 @@ from apps.call_bot.api.routes.webapp.schemas import (
     ContactCreateRequest,
     TelegramUser,
 )
-from apps.call_bot.errors import PhoneValidationError
+from apps.call_bot.errors import (
+    ManualAddRefusalCode,
+    ManualAddRefused,
+    PhoneValidationError,
+)
 from apps.call_bot.features.trainee.render_batch import fire_and_forget_batch_render
 from apps.call_bot.repositories.redis_call_state import RedisCallState
 from apps.call_bot.repositories.redis_session import RedisTraineeSession
@@ -54,7 +58,7 @@ async def create_contact(
         for p in body.phones
     ]
     try:
-        contact_id = await contact_creator.create_contact(
+        outcome = await contact_creator.create_contact(
             telegram_id=user.id,
             name=body.name,
             city=body.city,
@@ -68,11 +72,27 @@ async def create_contact(
         )
     except PhoneValidationError as e:
         raise HTTPException(status_code=422, detail=e.message) from None
+    except ManualAddRefused as e:
+        if e.code is ManualAddRefusalCode.TWO_CARDS:
+            # A developer has to look at these two cards — automatic merging of
+            # two people is forbidden (LOCKED §8), so page the error topic.
+            logger.error(
+                "manual_add_phone_conflict",
+                user_id=user.id,
+                contact_ids=list(e.contact_ids),
+            )
+        raise HTTPException(status_code=409, detail=e.code.value) from None
     except (asyncpg.PostgresError, asyncpg.InterfaceError):
         logger.exception("contact_create_db_failure", user_id=user.id)
         raise HTTPException(status_code=500, detail="db_error") from None
 
-    logger.info("contact_created", contact_id=contact_id, user_id=user.id)
+    contact_id = outcome.contact_id
+    logger.info(
+        "contact_created",
+        contact_id=contact_id,
+        user_id=user.id,
+        adopted=outcome.adopted,
+    )
 
     await _close_add_contact_block(
         user.id,

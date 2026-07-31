@@ -552,3 +552,81 @@ class ContactRepository:
             "contact_created_on_conn", contact_id=contact_id, telegram_id=telegram_id
         )
         return contact_id
+
+    # --- adopt (obzvon-add-dedup) --------------------------------------
+    # Appended at the END on purpose: `create_contact_on_conn` above carries a
+    # PLR0913 suppression that main's copy does not have, and keeping these
+    # methods away from it keeps that line out of every port hunk's context.
+
+    async def get_for_update_on_conn(
+        self, conn: asyncpg.Connection, contact_id: int
+    ) -> Contact | None:
+        """Lock ONE live card for the rest of the transaction, or None if gone."""
+        row = await conn.fetchrow(
+            "SELECT * FROM call_bot.contacts WHERE id = $1 FOR UPDATE",
+            contact_id,
+        )
+        if row is None:
+            return None
+        return Contact.model_validate(dict(row))
+
+    async def update_fields_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        contact_id: int,
+        fields: dict[str, object],
+    ) -> None:
+        """Write the merged form fields inside the caller's transaction.
+
+        Column names are checked against the same `_ALLOWED_COLUMNS` whitelist
+        the pool-level `update_fields` uses, and a forbidden one RAISES rather
+        than being dropped — a silently ignored field would hide a bug.
+        """
+        bad = fields.keys() - self._ALLOWED_COLUMNS
+        if bad:
+            logger.error("forbidden_columns_rejected", bad=bad)
+            msg = f"Forbidden columns: {bad}"
+            raise ValueError(msg)
+        if not fields:
+            return
+        cols = list(fields)
+        assignments = ", ".join(f"{c} = ${i + 2}" for i, c in enumerate(cols))
+        await conn.execute(
+            f"UPDATE call_bot.contacts SET {assignments} WHERE id = $1",
+            contact_id,
+            *(fields[c] for c in cols),
+        )
+        logger.info("contact_fields_updated_on_conn", contact_id=contact_id)
+
+    async def mark_adopted_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        contact_id: int,
+        telegram_id: int,
+    ) -> None:
+        """Hand an existing card to its new owner, exactly like a fresh create.
+
+        The fixed set: `hot` + `manually_added` + the adopter as owner, with the
+        call-side leftovers of her previous life cleared (`noanswer_streak`,
+        `last_call_status`, `available_from`) so she does not carry a stale
+        return-to-queue schedule into the pipeline. `pipeline_added_at` stays
+        untouched here — the marker has ONE owner, PipelineEntryService.
+        """
+        await conn.execute(
+            """UPDATE call_bot.contacts
+               SET status = 'hot',
+                   assigned_to = $2,
+                   assigned_at = now(),
+                   disposition = 'manually_added',
+                   disposition_at = now(),
+                   disposition_by = $2,
+                   noanswer_streak = 0,
+                   last_call_status = NULL,
+                   available_from = NULL
+               WHERE id = $1""",
+            contact_id,
+            telegram_id,
+        )
+        logger.info(
+            "contact_adopted_on_conn", contact_id=contact_id, telegram_id=telegram_id
+        )

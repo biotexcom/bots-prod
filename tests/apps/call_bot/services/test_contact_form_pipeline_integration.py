@@ -17,10 +17,14 @@ import asyncpg
 import pytest
 import pytest_asyncio
 
+from apps.call_bot.models.call_state import ContactState
 from apps.call_bot.repositories.contact_phone_repo import ContactPhoneRepository
 from apps.call_bot.repositories.contact_repo import ContactRepository
-from apps.call_bot.services.contact_form_service import ContactFormService, PhoneUpdate
+from apps.call_bot.repositories.redis_call_state import RedisCallState
+from apps.call_bot.services.contact_form_service import PhoneUpdate
+from apps.call_bot.services.manual_add_service import ManualAddService
 from apps.call_bot.services.pipeline_entry import PipelineEntryService
+from apps.call_bot.services.take_replace_service import TakeReplaceService
 from apps.potential.repositories.candidate_events_repo import CandidateEventsRepository
 from db.migrate import run_migrations
 
@@ -38,22 +42,21 @@ async def _ensure_migrations(test_pool: asyncpg.Pool) -> None:
 
 def _service(
     test_pool: asyncpg.Pool, gate: AsyncMock | None = None
-) -> ContactFormService:
+) -> ManualAddService:
     contact_repo = ContactRepository(test_pool)
-    phone_repo = ContactPhoneRepository(test_pool)
-    pipeline = PipelineEntryService(
-        pipeline_writer=CandidateEventsRepository(test_pool),
+    call_state = AsyncMock(spec=RedisCallState)
+    call_state.get_state.return_value = ContactState()
+    return ManualAddService(
         contacts=contact_repo,
-    )
-    return ContactFormService(
-        contact_reader=contact_repo,
-        field_updater=contact_repo,
-        phone_reader=phone_repo,
-        phone_writer=phone_repo,
+        phones=ContactPhoneRepository(test_pool),
         pool=test_pool,
-        pipeline_entry=pipeline,
+        pipeline_entry=PipelineEntryService(
+            pipeline_writer=CandidateEventsRepository(test_pool),
+            contacts=contact_repo,
+        ),
         gate=gate or AsyncMock(),
-        contact_creator=contact_repo,
+        call_state=call_state,
+        take_replace=AsyncMock(spec=TakeReplaceService),
     )
 
 
@@ -80,9 +83,11 @@ class TestWebappCreateHappyPath:
         gate.recompute.return_value = False
         service = _service(test_pool, gate=gate)
 
-        contact_id = await service.create_contact(
-            telegram_id=_TG, name="мария тест", age=30, phones=[_phone()]
-        )
+        contact_id = (
+            await service.create_contact(
+                telegram_id=_TG, name="мария тест", age=30, phones=[_phone()]
+            )
+        ).contact_id
 
         row = await test_pool.fetchrow(
             """SELECT status, disposition, assigned_to, pipeline_added_at, name

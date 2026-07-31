@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     import asyncpg
 
 __all__ = [
+    "ContactAdopter",
     "ContactArchiveHistoryReader",
     "ContactArchiveWriter",
     "ContactAssignmentFetcher",
@@ -246,6 +247,37 @@ class ContactCreator(Protocol):
         blood_type: str | None = None,
         has_uz_phone: bool,
     ) -> int: ...
+
+
+@runtime_checkable
+class ContactAdopter(ContactCreator, Protocol):
+    """Everything the manual-add save writes to `contacts`, in ONE transaction.
+
+    Extends `ContactCreator` rather than re-declaring its INSERT: the save is
+    adopt-OR-insert, so one dependency covers both arms and the service stays
+    inside the argument cap.
+    """
+
+    async def get_for_update_on_conn(
+        self, conn: asyncpg.Connection, contact_id: int
+    ) -> Contact | None:
+        """Lock one live card for the rest of the transaction."""
+        ...
+
+    async def update_fields_on_conn(
+        self,
+        conn: asyncpg.Connection,
+        contact_id: int,
+        fields: dict[str, object],
+    ) -> None:
+        """Write the merged form fields onto the locked card."""
+        ...
+
+    async def mark_adopted_on_conn(
+        self, conn: asyncpg.Connection, contact_id: int, telegram_id: int
+    ) -> None:
+        """Hand the card to its new owner (status, disposition, call leftovers)."""
+        ...
 
 
 @runtime_checkable

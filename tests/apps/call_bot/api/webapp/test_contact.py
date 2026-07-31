@@ -16,10 +16,15 @@ from fastapi.testclient import TestClient
 from redis.exceptions import RedisError
 
 from apps.call_bot.api.routes.webapp import router as webapp_router
-from apps.call_bot.errors import PhoneValidationError
+from apps.call_bot.errors import (
+    ManualAddRefusalCode,
+    ManualAddRefused,
+    PhoneValidationError,
+)
 from apps.call_bot.repositories.redis_call_state import RedisCallState
 from apps.call_bot.repositories.redis_session import RedisTraineeSession
 from apps.call_bot.services.main_message_service import MainMessageService
+from apps.call_bot.services.manual_add_service import CreateOutcome
 from apps.call_bot.services.protocols import (
     ContactCreator,
     FormReader,
@@ -139,7 +144,9 @@ def _make_app(
 class TestCreateContact:
     def test_creates_contact_returns_id(self) -> None:
         creator = AsyncMock()
-        creator.create_contact.return_value = 42
+        creator.create_contact.return_value = CreateOutcome(
+            contact_id=42, adopted=False, previous_holder=None
+        )
         app = _make_app(creator=creator)
         body = {
             "name": "Мария Тест",
@@ -157,9 +164,51 @@ class TestCreateContact:
         assert resp.json() == {"contact_id": 42}
         creator.create_contact.assert_awaited_once()
 
+    def test_a_refusal_is_a_409_carrying_its_code(self) -> None:
+        creator = AsyncMock()
+        creator.create_contact.side_effect = ManualAddRefused(
+            ManualAddRefusalCode.IN_PROGRAM
+        )
+        app = _make_app(creator=creator)
+        body = {
+            "name": "Мария Тест",
+            "phones": [{"phone": "+998901234567", "is_primary": True}],
+        }
+        with TestClient(app, raise_server_exceptions=False) as client:
+            resp = client.post(
+                "/api/webapp/contact", json=body, headers=_auth_header()
+            )
+        assert resp.status_code == 409
+        # A CODE, never prose — the webapp owns the wording.
+        assert resp.json()["detail"] == "in_program"
+
+    def test_two_cards_pages_the_error_topic_with_both_ids(self) -> None:
+        creator = AsyncMock()
+        creator.create_contact.side_effect = ManualAddRefused(
+            ManualAddRefusalCode.TWO_CARDS, contact_ids=(3966, 24067)
+        )
+        app = _make_app(creator=creator)
+        body = {
+            "name": "Мария Тест",
+            "phones": [{"phone": "+998901234567", "is_primary": True}],
+        }
+        with (
+            patch("apps.call_bot.api.routes.webapp.contact.logger") as log,
+            TestClient(app, raise_server_exceptions=False) as client,
+        ):
+            resp = client.post(
+                "/api/webapp/contact", json=body, headers=_auth_header()
+            )
+        assert resp.status_code == 409
+        assert resp.json()["detail"] == "two_cards"
+        assert log.error.call_args.args[0] == "manual_add_phone_conflict"
+        assert log.error.call_args.kwargs["contact_ids"] == [3966, 24067]
+
     def test_create_clears_block_and_resets_tabs(self) -> None:
         creator = AsyncMock()
-        creator.create_contact.return_value = 42
+        creator.create_contact.return_value = CreateOutcome(
+            contact_id=42, adopted=False, previous_holder=None
+        )
         session = AsyncMock()
         session.get_batch.return_value = None  # no batch → skip list re-render
         main_msg = AsyncMock()
@@ -180,7 +229,9 @@ class TestCreateContact:
 
     def test_create_rerenders_batch_list_when_batch_present(self) -> None:
         creator = AsyncMock()
-        creator.create_contact.return_value = 42
+        creator.create_contact.return_value = CreateOutcome(
+            contact_id=42, adopted=False, previous_holder=None
+        )
         session = AsyncMock()
         session.get_batch.return_value = [1, 2, 3]
         session.get_main_msg_id.return_value = 555
@@ -208,7 +259,9 @@ class TestCreateContact:
 
     def test_create_returns_200_even_if_block_close_fails(self) -> None:
         creator = AsyncMock()
-        creator.create_contact.return_value = 42
+        creator.create_contact.return_value = CreateOutcome(
+            contact_id=42, adopted=False, previous_holder=None
+        )
         session = AsyncMock()
         session.save_adding_contact.side_effect = RedisError("redis down")
         app = _make_app(creator=creator, session=session)
@@ -231,7 +284,9 @@ class TestCreateContact:
         manager's POST must run the background batch render under _lang_var=='uz'
         — the context the fire-and-forget task then copies."""
         creator = AsyncMock()
-        creator.create_contact.return_value = 42
+        creator.create_contact.return_value = CreateOutcome(
+            contact_id=42, adopted=False, previous_holder=None
+        )
         session = AsyncMock()
         session.get_batch.return_value = [1, 2, 3]
         session.get_main_msg_id.return_value = 555

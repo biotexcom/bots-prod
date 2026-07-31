@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from apps.call_bot.models.refresh_result import RefreshResult
     from apps.call_bot.models.unitalk import HistoryCallEntry
     from apps.call_bot.services.contact_form_service import PhoneUpdate
+    from apps.call_bot.services.manual_add_service import CreateOutcome
     from libs.models.qa_surface import QaSurface
 
 
@@ -166,7 +167,7 @@ class FormWriter(Protocol):
 
 @runtime_checkable
 class ContactCreator(Protocol):
-    """Webapp — create new contact from Mini App form."""
+    """Webapp — save the Mini App form: adopt an existing card, or insert one."""
 
     async def create_contact(  # noqa: PLR0913
         self,
@@ -181,7 +182,7 @@ class ContactCreator(Protocol):
         cesarean_count: int | None = None,
         blood_type: BloodType | None = None,
         phones: list[PhoneUpdate],
-    ) -> int: ...
+    ) -> CreateOutcome: ...
 
 
 @runtime_checkable

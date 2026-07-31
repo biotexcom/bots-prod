@@ -122,6 +122,26 @@ export const PHONE_ERRORS = {
   },
 };
 
+/**
+ * Why the SAVE refused to adopt an existing card (HTTP 409 `detail` code).
+ * The server sends a code, never prose — the wording lives here.
+ */
+export const SAVE_REFUSALS = {
+  two_cards: {
+    ru: "⚠️ Номера ведут на две разные анкеты. Передал разработчику — он разберётся",
+    uz: "⚠️ Raqamlar ikki xil anketaga olib boradi. Dasturchiga yubordim — u hal qiladi",
+  },
+  taken: {
+    ru: "⚠️ Закреплён за другим менеджером",
+    uz: "⚠️ Boshqa menejerga biriktirilgan",
+  },
+  call_in_progress: {
+    ru: "📞 Ей сейчас звонят — попробуй через пару минут",
+    uz: "📞 Unga hozir qo'ng'iroq qilishyapti — bir necha daqiqadan keyin urinib ko'ring",
+  },
+  in_program: { ru: "✅ Она уже в программе", uz: "✅ U allaqachon dasturda" },
+};
+
 /** Country codes for phone dropdown. */
 export const COUNTRY_CODES = [
   { code: "UZ", dial: "+998", flag: "🇺🇿", name: { ru: "Узбекистан", uz: "O'zbekiston" } },

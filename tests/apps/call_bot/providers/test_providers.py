@@ -83,6 +83,7 @@ class TestGetAllProviders:
         from apps.call_bot.providers.contact_phone import ContactPhoneProvider
         from apps.call_bot.providers.disposition import DispositionProvider
         from apps.call_bot.providers.main_message import MainMessageServiceProvider
+        from apps.call_bot.providers.manual_add import ManualAddProvider
         from apps.call_bot.providers.manager import ManagerProvider
         from apps.call_bot.providers.pipeline_entry import PipelineEntryProvider
         from apps.call_bot.providers.storage import StorageProvider
@@ -109,6 +110,7 @@ class TestGetAllProviders:
             CallStateProvider,
             DispositionProvider,
             MainMessageServiceProvider,
+            ManualAddProvider,
             WebhookCardRendererProvider,
             ManagerProvider,
             PipelineEntryProvider,

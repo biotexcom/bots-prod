@@ -5,6 +5,7 @@ from dishka import AnyOf, Provider, Scope, provide
 
 from apps.call_bot.repositories.contact_repo import ContactRepository
 from apps.call_bot.repositories.protocols import (
+    ContactAdopter,
     ContactArchiveWriter,
     ContactAssignmentFetcher,
     ContactAssignmentReleaser,
@@ -30,6 +31,7 @@ class ContactProvider(Provider):
         pool: asyncpg.Pool,
     ) -> AnyOf[
         ContactRepository,
+        ContactAdopter,
         ContactBatchReader,
         ContactCallMarker,
         ContactAssignmentFetcher,

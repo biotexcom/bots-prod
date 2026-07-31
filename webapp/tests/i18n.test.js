@@ -10,6 +10,7 @@ import {
   COUNTRY_CODES,
   ERRORS,
   LABELS,
+  SAVE_REFUSALS,
   TEXTS,
   t,
 } from "../src/i18n.js";
@@ -47,6 +48,14 @@ describe("i18n", () => {
 
   it("BLOOD_TYPES has 9 entries", () => {
     assert.equal(BLOOD_TYPES.length, 9);
+  });
+
+  it("SAVE_REFUSALS covers every 409 code bilingually", () => {
+    for (const code of ["two_cards", "taken", "call_in_progress", "in_program"]) {
+      assert.ok(code in SAVE_REFUSALS, `missing SAVE_REFUSALS.${code}`);
+      assert.ok(SAVE_REFUSALS[code].ru.length > 0, `empty ru for ${code}`);
+      assert.ok(SAVE_REFUSALS[code].uz.length > 0, `empty uz for ${code}`);
+    }
   });
 
   it("COUNTRY_CODES has a bilingual GE row dialing +995", () => {
