@@ -96,15 +96,18 @@ Execute ledger of the same phase (that copy lives in `git log`, `bd7dad18f`).
   (timezone.md, own commit per the rules-door contract) · `e2d957177` (step 6). No secrets,
   no `.env`; files added by path. look-back: three commits, each scoped to its gate batch, so
   a revert can peel one layer.
-- [x] Step 9: DONE — citation-sweep: none — NOTHING deleted: T21 (the `main` port) + T22 (the
-  production data jobs) are pending owner-gated plan tasks, so the design + plan + hand-off +
-  backlog row all STAY until they run (grep already confirmed zero citations outside their own
-  homes for the eventual deletion). Orphan sweep: every file in plans/ + handoff/ is reachable
-  from a backlog row — no orphans. Worktree-branch sweep: `git branch --list 'worktree-*'` →
-  empty (both reviewer branches deleted at harvest). No next-phase seed — the continuation IS
-  this phase's T21/T22 and the updated hand-off is its briefing. Hand-off ticked with real
-  work-commit hashes; backlog row Status synced to the new NEXT; journaled observations this
-  session: 2 (repairs 236 plan-blindspot · 237 doc-miss). look-back: the deviation from the
-  default «delete the finished phase's files» is deliberate and stated — the phase is not
-  finished until its owner-gated delivery runs; deleting the PORT protocol now would orphan
-  T21.
+- [x] Step 9: DONE (completed in two stages) — at Post-work the phase files were deliberately
+  KEPT (T21/T22 pending, owner-gated). T21 shipped 2026-07-31: port commit `efd834e25` pushed
+  `6478d6c4c..efd834e25`, CI/CD deployed, prod healthy, migrations 024+025+006 applied,
+  webhook set, health 200. T22 shipped 2026-07-31 on the owner's «make t22»: Job A — 17 events
+  re-pointed (9+4+4) onto live twins 24249/3679/24142, all 12 `duplicate` trash rows deleted,
+  zero orphan phone rows; Job B — the three girls (2233, 3966, 24045) restored under their
+  ORIGINAL ids as `hot`/unassigned/dialable with their numbers, their `contact_archived`
+  events replaced by `contact_returned_to_queue` events carrying the archive's own reason
+  text (`reason_code=manager_custom`), the older trash generations (2561, 4638) kept as
+  history; every write rehearsed in BEGIN…ROLLBACK first, evidence pasted in chat. The phase
+  is COMPLETE: design + plan + hand-off + backlog row DELETED in this commit.
+  citation-sweep: 2026-07-30-obzvon-add-dedup-design.md · 2026-07-30-obzvon-add-dedup-plan.md ·
+  handoff/obzvon-add-dedup.md → 0 hits outside their own homes (grep over docs/ .claude/ ai/
+  apps/ libs/ tests/ webapp/), nothing repointed. look-back: the deviation announced at
+  Post-work resolved exactly as written — the files died only once their last tasks ran.
