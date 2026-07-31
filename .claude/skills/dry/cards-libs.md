@@ -2,7 +2,7 @@
 
 ## Contents
 - `libs.core.uzbek_latin` — Uzbek-Latin output guard at human-visible seams
-- `libs.vision.prompt` — shared JSON-extraction preamble for every vision eye
+- `libs.vision.*` — the eyes' prompt home + capture-time prefetch → `cards-libs-vision.md`
 - `libs.llm.capture.*` — brain-dialog capture stack → `cards-libs-llm.md`
 - `libs.providers.dialog_capture` — DI wiring for the dialog recorder
 - `libs.providers.topic_turns` — DI wiring for the per-topic queue + conductor
@@ -38,19 +38,6 @@
   turn's resolved OUTPUT-LANGUAGE, never by sniffing the text.
 - **Example** (from `brain_dialog._guard_uz_output`):
   `guard_uzbek_latin(body, field="body", **log_extra)`
-
-### libs.vision.prompt
-`libs/vision/prompt.py`
-**Card scope:** paths `libs/vision/prompt.py` · verified `be9f6869`
-- **Use when:** any vision eye (Gemini / Claude / a future third) needs the
-  JSON-extraction preamble — prepend `NEUTRAL_VISION_PROMPT` to the per-file
-  prompt. One constant, every eye imports it (fix-4 grill §5.3b parity).
-- **Extension points:** the doc_type vocabulary inside the constant —
-  drift-locked by `tests/libs/vision/test_doc_type_vocabulary.py`.
-- **NOT for / do not merge with:** per-surface BRAIN prompts (`ai/`), the
-  per-file caller `prompt` argument.
-- **Example** (from `gemini_reader.read`):
-  `f"{NEUTRAL_VISION_PROMPT}\n\n{prompt}"`
 
 ### libs.providers.dialog_capture
 `libs/providers/dialog_capture.py`

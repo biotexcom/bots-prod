@@ -26,6 +26,7 @@ from libs.core.timezone import business_today
 from libs.llm.engine.document_reader import DocumentReaderService
 from libs.llm.mcp.registry import AssistantTool, ToolContext, ToolResult, register_tool
 from libs.models.enums import Surface
+from libs.vision.prefetch import VisionPrefetchService
 from libs.vision.prompt import perception_prompt_for
 
 logger = structlog.get_logger(__name__)
@@ -124,12 +125,20 @@ async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
             file_kind=ctx.file_kind,
             model_prompt=model_prompt,
         )
-    facts = await service.read(
-        telegram_id=ctx.telegram_id,
-        prompt=read_prompt,
-        file_id=ctx.file_id,
-        surface=surface,
-    )
+    facts = None
+    if surface is Surface.MANAGER_ANALYSES and ctx.file_id is not None:
+        # vision-speed §4.6: CODE started this read at CAPTURE time, in parallel
+        # with the brain's first thought — claim it instead of starting a second.
+        # A miss (restart, eviction, crash) is byte-identical to reading live.
+        prefetcher = await ctx.container.get(VisionPrefetchService)
+        facts = await prefetcher.claim(ctx.file_id)
+    if facts is None:
+        facts = await service.read(
+            telegram_id=ctx.telegram_id,
+            prompt=read_prompt,
+            file_id=ctx.file_id,
+            surface=surface,
+        )
     payload: dict[str, Any] = {
         "doc_type": facts.doc_type,
         "fields": facts.fields,

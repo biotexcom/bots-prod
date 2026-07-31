@@ -22,6 +22,7 @@ from apps.potential.repositories.protocols import (
 from apps.potential.repositories.redis_potential_session import RedisPotentialSession
 from libs.core.config import Settings
 from libs.doctor_link import DoctorDispatcher
+from libs.files.capture import FileCaptureService
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.link_tokens import LinkTokenProvider
@@ -35,10 +36,25 @@ from libs.repositories.protocols import (
     ManagerListReader,
     ManagerRoleReader,
 )
+from libs.vision.prefetch import VisionPrefetchService
 
 
 class _StubInfra(Provider):
     """Minimal APP-scope provider to satisfy dependencies in tests."""
+
+    @provide(scope=Scope.APP)
+    def file_capture(self) -> FileCaptureService:
+        # vision-speed T9: ProducerIntakeDeps bundles the two file-intake
+        # services, and both are provided by libs (not by get_all_providers()).
+        from unittest.mock import AsyncMock
+
+        return AsyncMock(spec=FileCaptureService)
+
+    @provide(scope=Scope.APP)
+    def vision_prefetch(self) -> VisionPrefetchService:
+        from unittest.mock import MagicMock
+
+        return MagicMock(spec=VisionPrefetchService)
 
     @provide(scope=Scope.APP)
     def redis(self) -> Redis:

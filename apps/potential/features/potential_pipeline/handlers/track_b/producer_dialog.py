@@ -52,6 +52,7 @@ from apps.potential.mcp_producer_tools import (
     PRODUCER_TOOL_RUNNERS,
 )
 from apps.potential.providers.confirm_deps import ProducerConfirmDeps
+from apps.potential.providers.intake_deps import ProducerIntakeDeps
 from apps.potential.providers.normalizer import NormalizerProcessManager
 from apps.potential.repositories.redis_potential_session import (
     SCREEN_CARD,
@@ -64,7 +65,6 @@ from apps.potential.services.protocols import (
     AdvisorContextSource,
     CardFetcher,
 )
-from libs.files.capture import FileCaptureService
 from libs.flows.brain_dialog import (
     BrainDialogSG,
     BrainTurnDeps,
@@ -396,7 +396,9 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
         # the doctors' names) — handlers.md §2's coordinator, so the crossing
         # is injected, never resolved off the container (DI rule 5).
         producer_state: FromDishka[ProducerStateSource],
-        capture: FromDishka[FileCaptureService],
+        # vision-speed §4.6: capture + the capture-time eye ride ONE key — they
+        # always travel together, and the handler is at its argument budget.
+        intake: FromDishka[ProducerIntakeDeps],
     ) -> None:
         assert msg.from_user is not None
         assert msg.bot is not None
@@ -430,7 +432,7 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
                 # C20: total capture BEFORE the model — download through the ONE
                 # retrying helper (libs.telegram.download), then files row + GCS.
                 await download_file_to_path(msg.bot, file_id, scratch)
-                await capture.capture(
+                await intake.capture.capture(
                     local_path=scratch,
                     file_id=file_id,
                     source=FileSource.MANAGER,
@@ -453,6 +455,17 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
             finally:
                 with contextlib.suppress(OSError):
                     scratch.unlink()
+            # vision-speed §4.6: the eye starts NOW, in parallel with the
+            # brain's first thought — `read_file` then awaits a task already in
+            # flight. Only after a SUCCESSFUL capture: without a files row and a
+            # gs:// URI the eye has nothing to read, and a speculative call
+            # would burn a Gemini read to answer `unreadable`.
+            intake.prefetcher.start(
+                file_id=file_id,
+                mime=mime,
+                telegram_id=tid,
+                contact_id=contact_id or None,
+            )
             last_file_id = file_id
             last_file_kind = kind
             # F2-28: the TRANSPORT kind rides along — a passport sent as an

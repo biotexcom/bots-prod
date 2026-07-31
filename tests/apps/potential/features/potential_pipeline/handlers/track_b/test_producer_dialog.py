@@ -35,6 +35,7 @@ from apps.potential.models.track_state import (
     PeriodState,
 )
 from apps.potential.providers.confirm_deps import ProducerConfirmDeps
+from apps.potential.providers.intake_deps import ProducerIntakeDeps
 from apps.potential.providers.normalizer import NormalizerProcessManager
 from apps.potential.repositories.lab_partners_reader import LabPartnersReader, LabRow
 from apps.potential.repositories.passport_repo import PassportRepository
@@ -55,6 +56,7 @@ from libs.flows.brain_dialog import BrainDialogSG
 from libs.models.contact import Contact
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
+from libs.vision.prefetch import VisionPrefetchService
 
 _MODULE = "apps.potential.features.potential_pipeline.handlers.track_b.producer_dialog"
 
@@ -108,6 +110,9 @@ class _Mocks:
         # doctor_link port. Default: an UNSEEDED stand — no line at all.
         self.doctor_link = AsyncMock(spec=DoctorDispatcher)
         self.doctor_link.doctor_names.return_value = {}
+        # vision-speed §4.6: `start` is SYNC (it spawns the task itself), so the
+        # double must be a MagicMock — an AsyncMock would silently swallow it.
+        self.prefetcher = MagicMock(spec=VisionPrefetchService)
         self.settings = settings
 
 
@@ -169,6 +174,13 @@ class _Deps(Provider):
     @provide(scope=Scope.REQUEST)
     def doctor_link(self) -> DoctorDispatcher:
         return self._m.doctor_link
+
+    @provide(scope=Scope.REQUEST)
+    def intake_deps(self) -> ProducerIntakeDeps:
+        # vision-speed T9: capture + the capture-time eye ride ONE key.
+        return ProducerIntakeDeps(
+            capture=self._m.capture, prefetcher=self._m.prefetcher
+        )
 
     @provide(scope=Scope.REQUEST)
     def producer_state(self) -> ProducerStateSource:
@@ -1155,3 +1167,73 @@ async def test_a_video_without_a_declared_mime_still_captures_as_mp4(
                 dishka_container=req,
             )
     assert mocks.capture.capture.await_args.kwargs["mime"] == "video/mp4"
+
+
+async def test_the_prefetch_starts_after_capture_and_before_the_brain(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # vision-speed §4.6: the whole latency win is this ORDER. Capture first (the
+    # eye needs a files row + gs:// URI), then the read, then the brain turn —
+    # so the read runs in parallel with the brain's first thought.
+    await _seed_entry(state, AsyncMock())
+    order: list[str] = []
+    mocks.capture.capture.side_effect = lambda **kw: order.append("capture")
+    mocks.prefetcher.start.side_effect = lambda **kw: order.append("prefetch")
+    photo_size = MagicMock()
+    photo_size.file_id = "tg-photo-9"
+    router = create_producer_dialog_router()
+    handler = _handler(router.message, "on_dialog_input")
+
+    async def _feed(*a: Any, **kw: Any) -> None:
+        order.append("feed")
+
+    async with app_container() as req:
+        with patch(f"{_MODULE}.feed_input", AsyncMock(side_effect=_feed)):
+            await handler(
+                _msg(text=None, photo=[photo_size]),
+                state=state,
+                trainee=_manager_row(),
+                dishka_container=req,
+            )
+    assert order == ["capture", "prefetch", "feed"]
+    assert mocks.prefetcher.start.call_args.kwargs["mime"] == "image/jpeg"
+    assert mocks.prefetcher.start.call_args.kwargs["file_id"] == "tg-photo-9"
+
+
+async def test_a_failed_capture_starts_no_prefetch(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # A file with no files row / gs:// URI is unreadable — a speculative read
+    # would only burn a Gemini call to answer `unreadable`.
+    await _seed_entry(state, AsyncMock())
+    mocks.capture.capture.side_effect = RuntimeError("gcs down")
+    photo_size = MagicMock()
+    photo_size.file_id = "tg-photo-9"
+    router = create_producer_dialog_router()
+    handler = _handler(router.message, "on_dialog_input")
+    async with app_container() as req:
+        await handler(
+            _msg(text=None, photo=[photo_size]),
+            state=state,
+            trainee=_manager_row(),
+            dishka_container=req,
+        )
+    mocks.prefetcher.start.assert_not_called()
+
+
+async def test_a_text_turn_starts_no_prefetch(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # There is no file to read — the registry must not gain a phantom entry.
+    await _seed_entry(state, AsyncMock())
+    router = create_producer_dialog_router()
+    handler = _handler(router.message, "on_dialog_input")
+    async with app_container() as req:
+        with patch(f"{_MODULE}.feed_input", AsyncMock()):
+            await handler(
+                _msg(text="привет"),
+                state=state,
+                trainee=_manager_row(),
+                dishka_container=req,
+            )
+    mocks.prefetcher.start.assert_not_called()

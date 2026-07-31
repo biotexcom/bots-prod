@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: d31437dc4 · symbols 709 · documented 426 · undocumented 283 -->
+<!-- generated: e74393a88 · symbols 713 · documented 430 · undocumented 283 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -131,6 +131,7 @@
 
 ## drain
 `drain() -> None` — Await every pending write of every live handle, then stop the · `libs/llm/capture/recorder.py:217`
+`drain() -> None` — Await every live prefetch — the tests' and shutdown's flush. · `libs/vision/prefetch.py:93`
 `drain_pending_calendar_edits() -> None` · `libs/telegram/calendar.py:99`
 `drain_pending_classifications() -> None` — Test/shutdown helper (testing.md §21 drain discipline). · `libs/files/capture.py:83`
 `drain_pending_streams() -> None` · `libs/llm/engine/claude_runner.py:84`
@@ -440,6 +441,10 @@
 `split_silent_line(text) -> tuple[str, str | None]` — Strip the FIRST whole `[[SILENT: <reason>]]` line; return (text, reason). · `libs/flows/brain_markers.py:114`
 `split_toast_line(text) -> tuple[str, str | None]` — Strip the FIRST whole `[[TOAST: …]]` line; return (text, toast|None). · `libs/flows/brain_markers.py:89`
 
+## start
+`start(file_id, mime, telegram_id, contact_id) -> None` — Fire the read for a freshly captured file. Idempotent per file_id: · `libs/vision/prefetch.py:52`
+`start_calendar(year, month, extra_rows) -> InlineKeyboardMarkup` · `libs/telegram/calendar.py:119`
+
 ## state
 `state(name) -> State` · `libs/flows/date_picker.py:82`
 `state(name) -> State` · `libs/flows/preconfirm.py:102`
@@ -508,6 +513,7 @@
 `card_button_rows(toggle, topic, place) -> list[list[InlineKeyboardButton]]` — The shared card row assembly: the pinned topic card shows the [toggle] only · `libs/telegram/board_card.py:78`
 `category_by_hash(content_hash) -> FileCategory | None` — The newest NON-unclassified label of the same bytes (1d Task 18 · `libs/files/repo.py:79`
 `check_digit(field) -> str` · `libs/core/mrz.py:44`
+`claim(file_id) -> DocumentFacts | None` — The prefetched facts, or None when there is nothing to claim (the · `libs/vision/prefetch.py:74`
 `collapse_dialog(bot, chat_id, dialog_msg_ids, last_bot_msg_id, policy) -> None` · `libs/flows/dialog_collapse.py:35`
 `commit(key, n) -> None` — Drop the first `n` consumed lines (peek-then-commit durability). · `libs/flows/topic_turns.py:229`
 `compacting_message() -> str` · `libs/templates/claude_banners.py:124`
@@ -579,7 +585,6 @@
 `slot() -> asyncio.Semaphore` — The bounded semaphore to hold for one CLI call: · `libs/llm/engine/claude_pool.py:30`
 `spawn_service_delete(bot, chat_id, message_id, content_type) -> None` — F2-61: delete a service plaque NOW — supervised fire-and-forget. Races are · `libs/telegram/service_messages.py:79`
 `staged_args(tool) -> dict[str, Any] | None` — THIS turn's latest staged args for `tool`, or None. A seatbelt that · `libs/llm/mcp/registry.py:115`
-`start_calendar(year, month, extra_rows) -> InlineKeyboardMarkup` · `libs/telegram/calendar.py:119`
 `static_prompt(getter) -> AsyncStrGetter` — Adapt a sync no-arg bilingual template method to `AsyncStrGetter`. · `libs/templates/flows.py:152`
 `strip_leading_question_icon(body, log_extra) -> str` — Drop a leading ❓ from a reply body (and say so in the log). · `libs/flows/brain_markers.py:226`
 `styled_button(text, callback_data, url, style) -> InlineKeyboardButton` · `libs/telegram/colored_button.py:26`
@@ -669,7 +674,7 @@
 `ManagerRoleReader` — BatchService — get active managers for position calc. · `libs/repositories/protocols.py:24`
 `ManagerSeat` — A round-robin candidate: who, what name, last ad-lead assignment. · `libs/ad_intake/models.py:10`
 `MediaAttachment` — One in-memory file handed DIRECTLY to the model as a streaming-input · `libs/llm/engine/claude_process_manager.py:81`
-`MrzChecksPayload` — The `mrz_checks` block of the tool payload (fix-3 Post-work: a typo in · `libs/llm/mcp/tools/read_file.py:55`
+`MrzChecksPayload` — The `mrz_checks` block of the tool payload (fix-3 Post-work: a typo in · `libs/llm/mcp/tools/read_file.py:56`
 `MrzVerdict` · `libs/core/mrz.py:17`
 `ObserverProposalKind` — What the observer proposed — the fate table's analytics key. · `libs/flows/observer_proposals.py:49`
 `ObserverSeam` — The GROUP-observer bundle (f8b design §4.7): the engine consumes · `libs/flows/brain_dialog.py:131`
@@ -791,6 +796,7 @@
 `TopicTurnConductor` — Process-local debounce timers + per-topic FIFO workers over the queue. · `libs/flows/topic_turns.py:278`
 `TopicTurnQueue` — Redis ops for the topic engine — the durable, restart-safe line buffer · `libs/flows/topic_turns.py:196`
 `VisionEscalator` · `libs/vision/escalation.py:29`
+`VisionPrefetchService` — One APP-scope registry of in-flight/finished reads, keyed by file_id. · `libs/vision/prefetch.py:43`
 
 ## constants
 `AD_ASSIGN_ADVISORY_LOCK_KEY = 778866001` · `libs/core/constants.py:11`

@@ -1,0 +1,119 @@
+"""The capture-time speculative read (vision-speed §4.6). Process-local by
+design: a restart miss degrades to today's live read, byte for byte."""
+
+from __future__ import annotations
+
+import asyncio
+from unittest.mock import AsyncMock
+
+import pytest
+import structlog.testing
+
+from libs.llm.engine.document_reader import DocumentFacts, DocumentReaderService
+from libs.models.enums import Surface
+from libs.vision.prefetch import VisionPrefetchService
+
+
+def _service(facts: DocumentFacts | None = None) -> AsyncMock:
+    reader = AsyncMock(spec=DocumentReaderService)
+    reader.read.return_value = facts or DocumentFacts(
+        doc_type="passport", parse_ok=True
+    )
+    return reader
+
+
+async def test_a_claim_returns_the_prefetched_facts_without_a_second_read() -> None:
+    reader = _service()
+    svc = VisionPrefetchService(reader)
+    svc.start(file_id="f1", mime="image/jpeg", telegram_id=7, contact_id=1)
+    facts = await svc.claim("f1")
+    assert facts is not None and facts.doc_type == "passport"
+    reader.read.assert_awaited_once()
+    assert reader.read.await_args.kwargs["surface"] is Surface.MANAGER_ANALYSES
+
+
+async def test_start_is_idempotent_per_file() -> None:
+    reader = _service()
+    svc = VisionPrefetchService(reader)
+    svc.start(file_id="f1", mime="image/jpeg", telegram_id=7, contact_id=1)
+    svc.start(file_id="f1", mime="image/jpeg", telegram_id=7, contact_id=1)
+    await svc.claim("f1")
+    reader.read.assert_awaited_once()
+
+
+async def test_an_unknown_file_claims_nothing() -> None:
+    assert await VisionPrefetchService(_service()).claim("never-started") is None
+
+
+async def test_a_second_claim_of_the_same_file_reuses_the_finished_read() -> None:
+    # One dialog can read the same photo twice (the MRZ re-read path); the
+    # entry is KEPT after a claim so the second one costs nothing.
+    reader = _service()
+    svc = VisionPrefetchService(reader)
+    svc.start(file_id="f1", mime="image/jpeg", telegram_id=7, contact_id=1)
+    assert await svc.claim("f1") is not None
+    assert await svc.claim("f1") is not None
+    reader.read.assert_awaited_once()
+
+
+async def test_a_crashed_prefetch_pages_and_claims_none() -> None:
+    reader = AsyncMock(spec=DocumentReaderService)
+    reader.read.side_effect = RuntimeError("vertex down")
+    svc = VisionPrefetchService(reader)
+    with structlog.testing.capture_logs() as logs:
+        svc.start(file_id="f1", mime="image/jpeg", telegram_id=7, contact_id=1)
+        assert await svc.claim("f1") is None
+        await svc.drain()
+    assert any(log["event"] == "vision_prefetch_crashed" for log in logs)
+
+
+async def test_a_cancelled_claimer_does_not_kill_the_shared_read() -> None:
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def _slow(**_: object) -> DocumentFacts:
+        started.set()
+        await release.wait()
+        return DocumentFacts(doc_type="passport", parse_ok=True)
+
+    reader = AsyncMock(spec=DocumentReaderService)
+    reader.read.side_effect = _slow
+    svc = VisionPrefetchService(reader)
+    svc.start(file_id="f1", mime="image/jpeg", telegram_id=7, contact_id=1)
+    await started.wait()
+    first = asyncio.create_task(svc.claim("f1"))
+    await asyncio.sleep(0)
+    first.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await first
+    release.set()
+    assert (await svc.claim("f1")) is not None  # the read survived the cancel
+
+
+async def test_the_video_prompt_is_chosen_by_mime() -> None:
+    from libs.vision.prompt import PERCEPTION_PROMPT_VIDEO
+
+    reader = _service()
+    svc = VisionPrefetchService(reader)
+    svc.start(file_id="v1", mime="video/mp4", telegram_id=7, contact_id=1)
+    await svc.claim("v1")
+    assert reader.read.await_args.kwargs["prompt"] is PERCEPTION_PROMPT_VIDEO
+
+
+async def test_eviction_never_cancels_a_read_still_in_flight() -> None:
+    # The registry is capped; a RUNNING task must survive the sweep, or a
+    # manager's own photo read would be killed by someone else's traffic.
+    release = asyncio.Event()
+
+    async def _slow(**_: object) -> DocumentFacts:
+        await release.wait()
+        return DocumentFacts(doc_type="passport", parse_ok=True)
+
+    reader = AsyncMock(spec=DocumentReaderService)
+    reader.read.side_effect = _slow
+    svc = VisionPrefetchService(reader)
+    for i in range(300):  # well past _MAX_ENTRIES
+        svc.start(file_id=f"f{i}", mime="image/jpeg", telegram_id=7, contact_id=1)
+    release.set()
+    assert (await svc.claim("f0")) is not None
+    await svc.drain()

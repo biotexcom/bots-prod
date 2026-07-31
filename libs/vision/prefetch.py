@@ -1,0 +1,148 @@
+"""VisionPrefetchService — the eye starts reading when the file LANDS, not when
+the brain asks (vision-speed §4.6).
+
+The manager's photo turn used to pay the whole read inside the model turn: the
+brain called `read_file`, and only then did the eye start. Here CODE fires the
+read the moment the file is captured, in parallel with the brain's first
+thought; `read_file` then awaits a task that is usually already finished.
+
+Process-local BY DESIGN (`architecture.md`'s lossy-cache class): a restart, an
+eviction or a miss degrades to exactly today's live read — never a wrong answer,
+only a slower one. Nothing here is persisted, so no PII leaves the process.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Final
+
+import structlog
+
+from libs.models.enums import Surface
+from libs.vision.prompt import perception_prompt_for
+
+if TYPE_CHECKING:
+    from libs.llm.engine.document_reader import DocumentFacts, DocumentReaderService
+
+logger = structlog.get_logger(__name__)
+
+# A dialog that has not claimed its read within 15 minutes is over.
+_PREFETCH_TTL_S: Final[float] = 900.0
+# A hard ceiling on the registry: an unclaimed entry is ~one DocumentFacts.
+_MAX_ENTRIES: Final[int] = 256
+
+
+@dataclass(slots=True)
+class _Entry:
+    task: asyncio.Task[DocumentFacts]
+    started_at: float
+
+
+class VisionPrefetchService:
+    """One APP-scope registry of in-flight/finished reads, keyed by file_id."""
+
+    __slots__ = ("_entries", "_reader")
+
+    def __init__(self, reader: DocumentReaderService) -> None:
+        self._reader = reader
+        self._entries: dict[str, _Entry] = {}
+
+    def start(
+        self, *, file_id: str, mime: str, telegram_id: int, contact_id: int | None
+    ) -> None:
+        """Fire the read for a freshly captured file. Idempotent per file_id:
+        a second call while the first is live (or done) is a no-op."""
+        self._evict()
+        if file_id in self._entries:
+            return
+        task = asyncio.create_task(
+            self._read(
+                file_id=file_id,
+                mime=mime,
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+            ),
+            name=f"vision-prefetch-{file_id}",
+        )
+        # The registry IS the strong reference (3.12+ holds tasks weakly); an
+        # entry is dropped only by eviction or by a cancelled task.
+        self._entries[file_id] = _Entry(task=task, started_at=time.monotonic())
+        task.add_done_callback(lambda t: self._on_done(file_id, t))
+
+    async def claim(self, file_id: str) -> DocumentFacts | None:
+        """The prefetched facts, or None when there is nothing to claim (the
+        caller then reads live). A CANCELLED claimer must not kill the shared
+        read — the brain turn can be cancelled at any moment."""
+        entry = self._entries.get(file_id)
+        if entry is None:
+            logger.info("vision_prefetch_claim_miss", file_id=file_id)
+            return None
+        try:
+            facts = await asyncio.shield(entry.task)
+        except Exception:
+            # The done-callback already paged it; the caller falls back.
+            logger.info("vision_prefetch_claim_miss", file_id=file_id, crashed=True)
+            return None
+        logger.info(
+            "vision_prefetch_claim_hit", file_id=file_id, doc_type=facts.doc_type
+        )
+        return facts
+
+    async def drain(self) -> None:
+        """Await every live prefetch — the tests' and shutdown's flush."""
+        tasks = [e.task for e in self._entries.values() if not e.task.done()]
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+    async def _read(
+        self, *, file_id: str, mime: str, telegram_id: int, contact_id: int | None
+    ) -> DocumentFacts:
+        started = time.monotonic()
+        logger.info(
+            "vision_prefetch_started",
+            file_id=file_id,
+            mime=mime,
+            contact_id=contact_id,
+        )
+        facts = await self._reader.read(
+            telegram_id=telegram_id,
+            prompt=perception_prompt_for(mime),
+            file_id=file_id,
+            surface=Surface.MANAGER_ANALYSES,
+        )
+        logger.info(
+            "vision_prefetch_completed",
+            file_id=file_id,
+            doc_type=facts.doc_type,
+            parse_ok=facts.parse_ok,
+            elapsed_ms=int((time.monotonic() - started) * 1000),
+        )
+        return facts
+
+    def _on_done(self, file_id: str, task: asyncio.Task[DocumentFacts]) -> None:
+        if task.cancelled():
+            self._entries.pop(file_id, None)
+            return
+        if (exc := task.exception()) is not None:
+            # A speculative read that dies is invisible to the manager (the
+            # tool falls back to a live read) — it must page, or the whole
+            # prefetch could rot silently.
+            logger.error("vision_prefetch_crashed", file_id=file_id, exc_info=exc)
+
+    def _evict(self) -> None:
+        """Drop finished entries older than the TTL, then the oldest DONE ones
+        until the registry fits. A RUNNING task is never evicted."""
+        now = time.monotonic()
+        for fid, entry in list(self._entries.items()):
+            if entry.task.done() and now - entry.started_at > _PREFETCH_TTL_S:
+                del self._entries[fid]
+        if len(self._entries) <= _MAX_ENTRIES:
+            return
+        done = sorted(
+            ((fid, e) for fid, e in self._entries.items() if e.task.done()),
+            key=lambda pair: pair[1].started_at,
+        )
+        for fid, _entry in done[: len(self._entries) - _MAX_ENTRIES]:
+            del self._entries[fid]

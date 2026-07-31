@@ -35,6 +35,7 @@ from libs.storage.blob import BlobStore
 from libs.vision.claude_reader import ClaudeVisionReader
 from libs.vision.escalation import VisionEscalator
 from libs.vision.gemini_reader import GeminiVisionReader
+from libs.vision.prefetch import VisionPrefetchService
 from libs.vision.transcribe import AudioTranscriber
 
 
@@ -109,6 +110,14 @@ class VisionProvider(Provider):
             redis=redis,
             escalator=VisionEscalator(redis),
         )
+
+    @provide(scope=Scope.APP)
+    def vision_prefetch(self, reader: DocumentReaderService) -> VisionPrefetchService:
+        """The capture-time speculative read registry (vision-speed §4.6). APP
+        scope: one registry per process, shared by the dialog that starts a read
+        and the tool that claims it. `VisionProvider` is already listed in
+        `get_libs_providers()` — no new registration line is needed."""
+        return VisionPrefetchService(reader)
 
     @provide(scope=Scope.APP)
     def transcriber(

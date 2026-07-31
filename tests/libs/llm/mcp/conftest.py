@@ -1,12 +1,35 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from libs.llm.mcp.registry import ToolContext
 from libs.models.enums import ManagerRole, Surface
+
+
+def tool_container_get(
+    *, service: object, prefetcher: object | None = None
+) -> AsyncMock:
+    """A `container.get` that answers per requested TYPE.
+
+    On the manager surface `read_file` resolves TWO keys — the reader and the
+    capture-time `VisionPrefetchService` (vision-speed T9) — so a
+    single-return AsyncMock would hand the tool a prefetcher when it asked for
+    the reader. The default prefetcher claims NOTHING, i.e. the tool reads live,
+    which is the behaviour every pre-T9 test was written against.
+    """
+    from libs.vision.prefetch import VisionPrefetchService
+
+    if prefetcher is None:
+        prefetcher = AsyncMock(spec=VisionPrefetchService)
+        prefetcher.claim.return_value = None
+
+    async def _get(key: type) -> object:
+        return prefetcher if key is VisionPrefetchService else service
+
+    return AsyncMock(side_effect=_get)
 
 
 @pytest.fixture

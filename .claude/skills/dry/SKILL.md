@@ -103,7 +103,7 @@ has a card is extended or composed per its card — never re-invented.
 - [cards-potential.md](cards-potential.md) — `apps/potential` components: the
   `ACTION_EXTENDED` payload builder (`action_payload`).
 - [cards-libs.md](cards-libs.md) — `libs/` components: flood-aware forum-group
-  sender, Uzbek-Latin output guard, shared vision preamble, dialog-capture DI
+  sender, Uzbek-Latin output guard, dialog-capture DI
   provider, per-topic queue/conductor, observer proposal fates, deliveries map.
 - [cards-libs-llm.md](cards-libs-llm.md) — `libs/llm/capture` components: the
   brain-dialog capture stack (model · repo · recorder).
@@ -115,6 +115,9 @@ has a card is extended or composed per its card — never re-invented.
   proposal fates, the deliveries map, the per-topic turn queue/conductor.
 - [cards-libs-flows-confirm.md](cards-libs-flows-confirm.md) — the ✅ affordance:
   the group confirm keyboard/poster and the shared press toast.
+- [cards-libs-vision.md](cards-libs-vision.md) — `libs/vision` components: the
+  eyes' prompt home (neutral preamble + the per-type perception contract) and the
+  capture-time read prefetch.
 - [cards-libs-telegram.md](cards-libs-telegram.md) — `libs/telegram` components:
   flood-aware group sender, album/DM composers, card geometry, direct-address
   predicate, transient-retry session middleware.

@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 from libs.llm.engine.document_reader import DocumentFacts
 from libs.llm.mcp.registry import ToolContext, all_tools, clear_registry
 from libs.models.enums import Surface
+from tests.libs.llm.mcp.conftest import tool_container_get
 
 
 def test_read_file_registers_with_caller_surfaces() -> None:
@@ -200,7 +201,7 @@ async def _read(
     tool = next(t for t in all_tools() if t.name == "read_file")
     ctx = make_tool_context(role=None, surface=Surface.MANAGER_ANALYSES, file_id="F1")
     assert isinstance(ctx.container, MagicMock)
-    ctx.container.get = AsyncMock(return_value=svc)
+    ctx.container.get = tool_container_get(service=svc)
     result = await tool.run({"prompt": "read the passport"}, ctx)
     clear_registry()
     return dict(json.loads(result["content"][0]["text"]))
