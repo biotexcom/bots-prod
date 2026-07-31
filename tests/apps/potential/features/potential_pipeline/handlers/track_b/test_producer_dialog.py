@@ -391,6 +391,38 @@ async def test_capture_failure_banners_and_does_not_feed(
     assert any(e["event"] == "producer_capture_failed" for e in logs)
 
 
+async def test_staging_store_answers_what_this_turn_parked(
+    state: FSMContext,
+) -> None:
+    # vision-speed §4.9: Seatbelt 2 asks the store what THIS compose turn has
+    # already parked, so a link staged one tool-call earlier counts as the
+    # passport it is about to be.
+    from apps.potential.features.potential_pipeline.handlers.track_b.producer_dialog import (  # noqa: E501
+        FsmStagingStore,
+    )
+
+    store = FsmStagingStore(state)
+    assert store.staged_args("link_by_passport") is None
+    await store.append("link_by_passport", {"dob": "2000-01-02"})
+    await store.append("send_to_lab", {"lab_id": 1})
+    assert store.staged_args("link_by_passport") == {"dob": "2000-01-02"}
+    assert store.staged_args("close_send") is None
+
+
+async def test_staging_store_answers_the_latest_stage_of_the_turn(
+    state: FSMContext,
+) -> None:
+    # A brain that re-stages the same tool corrected itself — the LAST args win.
+    from apps.potential.features.potential_pipeline.handlers.track_b.producer_dialog import (  # noqa: E501
+        FsmStagingStore,
+    )
+
+    store = FsmStagingStore(state)
+    await store.append("link_by_passport", {"dob": "1980-01-02"})
+    await store.append("link_by_passport", {"dob": "2000-01-02"})
+    assert store.staged_args("link_by_passport") == {"dob": "2000-01-02"}
+
+
 async def test_on_confirm_toolcontext_confirmed(
     state: FSMContext, app_container: AsyncContainer
 ) -> None:

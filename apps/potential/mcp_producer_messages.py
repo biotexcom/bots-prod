@@ -43,7 +43,10 @@ class ProducerMsg:
     )
     APPOINTMENT_DATE_ISO = "error: appointment_date must be ISO YYYY-MM-DD"
     STAGE_ALREADY_ACTIVE = "analyses stage already active"
-    SEND_NO_PASSPORT = "no passport on file — ask for a passport photo"
+    SEND_NO_PASSPORT = (
+        "no passport on file — ask for a passport photo (or, if you have just "
+        "read one, stage link_by_passport first on this compose turn)"
+    )
     # fix-4 §4.9: the reader could not see the DOB zone — the passport was NOT
     # saved (a dob-less row would diverge the age gate from the card).
     PASSPORT_DOB_UNREADABLE = (

@@ -564,14 +564,23 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
         # a guessed id made reuse-sends impossible). Donor programs verify age.
         passports = await req.get(PassportRepository)
         row = await passports.latest_for_contact(contact_id)
-        if row is None:
+        # fix-3 blocker (live 2026-07-31): on a NEW girl the passport is being
+        # read on THIS very turn, so the table is still empty at COMPOSE time.
+        # A link staged on the same turn IS the passport — the press executes it
+        # first (PRESS_PRECEDENCE 0) and the row exists by the time the send runs.
+        staged_link = (
+            ctx.staging.staged_args("link_by_passport")
+            if ctx.staging is not None
+            else None
+        )
+        if row is None and staged_link is None:
             return _refuse(ctx, "send_to_lab", contact_id, ProducerMsg.SEND_NO_PASSPORT)
         # vision-speed §4.5: a stale read WARNS, it never blocks (owner
         # 2026-07-31). The note rides the STAGED reply only — see the stage
-        # point below.
+        # point below. A passport read on THIS turn is fresh by definition.
         read_date = (
             row.created_at.astimezone(TASHKENT).date()
-            if row.created_at is not None
+            if row is not None and row.created_at is not None
             else None
         )
         stale_note = (
@@ -580,7 +589,12 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
             and (business_today() - read_date).days > PASSPORT_FRESH_DAYS
             else None
         )
-        block = _program_gate(program, row.dob, card.contact.age, card.events)
+        # The donor/age gate runs on the STAGED dob through the SAME parser the
+        # link tool used, so the two can never disagree about a format (G6).
+        dob = (
+            row.dob if row is not None else _parse_date((staged_link or {}).get("dob"))
+        )
+        block = _program_gate(program, dob, card.contact.age, card.events)
         if block is not None:
             return _refuse(ctx, "send_to_lab", contact_id, block)
         # Seatbelt 3 — the lab must be an active registry row.
@@ -595,6 +609,7 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
             # The note rides the STAGED reply only — after the press it is
             # post-commit noise.
             return _with_note(staged, stale_note)
+        assert row is not None  # narrowed: the press path always has the row
         dispatcher = await req.get(LabDispatcher)
         try:
             send_id = await dispatcher.create_send(

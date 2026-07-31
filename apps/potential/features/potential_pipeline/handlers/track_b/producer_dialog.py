@@ -281,6 +281,14 @@ class FsmStagingStore:
         self._turn.append({"tool": tool, "args": args})
         await self._state.update_data(staged_actions=list(self._turn))
 
+    def staged_args(self, tool: str) -> dict[str, Any] | None:
+        """The latest args parked for `tool` on THIS turn (None before the first
+        append of the turn — the previous turn's list is dead by contract)."""
+        for item in reversed(self._turn or []):
+            if item["tool"] == tool:
+                return dict(item["args"])
+        return None
+
 
 def _staged_actions(data: dict[str, Any]) -> list[dict[str, Any]]:
     """The parked actions, in the CODE-pinned execution order (grill §5.10 —

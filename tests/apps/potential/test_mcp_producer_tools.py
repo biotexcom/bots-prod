@@ -191,6 +191,12 @@ class _Staging:
     async def append(self, tool: str, args: dict[str, Any]) -> None:
         self.items.append({"tool": tool, "args": args})
 
+    def staged_args(self, tool: str) -> dict[str, Any] | None:
+        for item in reversed(self.items):
+            if item["tool"] == tool:
+                return dict(item["args"])
+        return None
+
 
 def _ctx(
     container: AsyncContainer,
@@ -650,6 +656,62 @@ async def test_send_to_lab_refuses_without_passport(
     mocks.passports.latest_for_contact.return_value = None
     out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
     assert "no passport on file" in out["content"][0]["text"]
+    mocks.dispatcher.create_send.assert_not_awaited()
+
+
+async def test_a_new_girl_stages_a_send_behind_a_staged_link(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # THE fix-3 blocker, reproduced live 2026-07-31: the passport is being read
+    # on THIS very turn, so `contact_passports` is still empty at compose time.
+    mocks.passports.latest_for_contact.return_value = None
+    staging = _Staging()
+    ctx = _ctx(container, confirmed=False, staging=staging, file_id="tg-passport-1")
+    await tools["link_by_passport"].run(_link_args(dob="2000-01-02"), ctx)
+    out = await tools["send_to_lab"].run(_send_args(), ctx)
+    assert out["content"][0]["text"].startswith("staged: send_to_lab")
+    assert [i["tool"] for i in staging.items] == ["link_by_passport", "send_to_lab"]
+
+
+async def test_the_staged_dob_still_gates_the_donor_program(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # grill G6: the gate must read the STAGED dob through the SAME parser the
+    # link tool uses, or an over-age girl slips through to the press.
+    mocks.passports.latest_for_contact.return_value = None
+    staging = _Staging()
+    ctx = _ctx(container, confirmed=False, staging=staging, file_id="tg-passport-1")
+    await tools["link_by_passport"].run(_link_args(dob="1980-01-02"), ctx)
+    with _frozen_age_clock():
+        out = await tools["send_to_lab"].run(_send_args(program="donor"), ctx)
+    text = out["content"][0]["text"]
+    assert text.startswith("refused:")
+    # The refusal must come from the AGE gate reading the staged dob — not
+    # from the no-passport branch, which would pass this test by accident.
+    assert "46" in text
+    assert [i["tool"] for i in staging.items] == ["link_by_passport"]
+
+
+async def test_no_passport_and_no_staged_link_still_refuses_with_the_way_out(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.passports.latest_for_contact.return_value = None
+    out = await tools["send_to_lab"].run(
+        _send_args(), _ctx(container, confirmed=False, staging=_Staging())
+    )
+    text = out["content"][0]["text"]
+    assert text.startswith("refused:")
+    assert "link_by_passport" in text  # a wrong-ordered brain self-corrects
+
+
+async def test_the_press_path_is_unchanged_without_a_row(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # At the press there IS no staging (link ran first at precedence 0). A
+    # missing row there means the link crashed — refuse exactly as before.
+    mocks.passports.latest_for_contact.return_value = None
+    out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
+    assert out["content"][0]["text"].startswith("refused:")
     mocks.dispatcher.create_send.assert_not_awaited()
 
 

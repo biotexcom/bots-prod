@@ -112,6 +112,12 @@ class StagingStore(Protocol):
         """Park one `{tool, args}` action for the coming press."""
         ...
 
+    def staged_args(self, tool: str) -> dict[str, Any] | None:
+        """THIS turn's latest staged args for `tool`, or None. A seatbelt that
+        must see what the SAME compose turn already parked reads them here —
+        the concrete store stays in the consuming app (layering intact)."""
+        ...
+
 
 @dataclass(frozen=True, slots=True)
 class ToolContext:
