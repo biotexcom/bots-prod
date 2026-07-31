@@ -230,7 +230,10 @@ def _card() -> MagicMock:
 
 
 def _msg(
-    *, text: str | None = "сдаёт на суррогатство завтра", photo: Any = None
+    *,
+    text: str | None = "сдаёт на суррогатство завтра",
+    photo: Any = None,
+    video: Any = None,
 ) -> MagicMock:
     msg = MagicMock()
     msg.from_user.id = 77
@@ -239,6 +242,7 @@ def _msg(
     msg.text = text
     msg.photo = photo
     msg.document = None
+    msg.video = video
     msg.caption = None
     return msg
 
@@ -1105,3 +1109,49 @@ async def test_a_failing_redraw_never_costs_the_commit(
         e["event"] == "confirm_instant_redraw_failed" and e["log_level"] == "error"
         for e in logs
     )
+
+
+async def test_a_video_is_captured_and_fed_like_any_other_file(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # vision-speed §4.7: Gemini reads a gs:// clip natively (audio included), so
+    # the dialog no longer has to refuse one.
+    await _seed_entry(state, AsyncMock())
+    video = MagicMock()
+    video.file_id = "tg-video-3"
+    video.mime_type = "video/mp4"
+    msg = _msg(text=None, video=video)
+    router = create_producer_dialog_router()
+    handler = _handler(router.message, "on_dialog_input")
+    async with app_container() as req:
+        with patch(f"{_MODULE}.feed_input", AsyncMock()) as feed:
+            await handler(
+                msg, state=state, trainee=_manager_row(), dishka_container=req
+            )
+    assert mocks.capture.capture.await_args.kwargs["mime"] == "video/mp4"
+    assert mocks.capture.capture.await_args.kwargs["file_id"] == "tg-video-3"
+    assert "[файл получен: video]" in feed.await_args.kwargs["prompt"]
+    data = await state.get_data()
+    assert data["last_file_kind"] == "video"
+
+
+async def test_a_video_without_a_declared_mime_still_captures_as_mp4(
+    state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # Telegram may omit mime_type; a None there must not reach the eye as the
+    # literal string "None" nor fall through to the document branch.
+    await _seed_entry(state, AsyncMock())
+    video = MagicMock()
+    video.file_id = "tg-video-4"
+    video.mime_type = None
+    router = create_producer_dialog_router()
+    handler = _handler(router.message, "on_dialog_input")
+    async with app_container() as req:
+        with patch(f"{_MODULE}.feed_input", AsyncMock()):
+            await handler(
+                _msg(text=None, video=video),
+                state=state,
+                trainee=_manager_row(),
+                dishka_container=req,
+            )
+    assert mocks.capture.capture.await_args.kwargs["mime"] == "video/mp4"

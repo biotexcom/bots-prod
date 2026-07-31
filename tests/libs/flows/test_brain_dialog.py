@@ -1307,3 +1307,24 @@ async def test_a_leading_question_icon_never_reaches_the_screen(
     body = sent.kwargs.get("text") or sent.args[1]
     assert "❓" not in body
     assert body.startswith("Зачем")
+
+
+def test_the_open_dialog_accepts_a_video() -> None:
+    # vision-speed §4.7: Gemini reads a gs:// clip natively (audio included), so
+    # the dialog no longer has to refuse one.
+    from libs.flows.brain_dialog import register_content_rules
+    from libs.middleware.dialog.content_filter import ContentFilterMiddleware
+
+    mw = ContentFilterMiddleware(default_msg=lambda: "x")
+    register_content_rules(mw)
+    rule = mw._rules[BrainDialogSG.in_dialog.state]
+    assert rule.allowed == frozenset({"text", "photo", "document", "video"})
+
+
+def test_the_content_rule_is_a_private_chat_concern_only() -> None:
+    # Clarify C3: the middleware returns early for every non-private chat, so
+    # widening this rule cannot touch the lab or doctor group dialogs.
+    from pathlib import Path
+
+    src = Path("libs/middleware/dialog/content_filter.py").read_text(encoding="utf-8")
+    assert 'if event.chat.type != "private":' in src

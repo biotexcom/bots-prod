@@ -230,7 +230,9 @@ def register_content_rules(content_mw: ContentFilterMiddleware) -> None:
         error_msg=ContentFilterTemplates.translation_in_progress,
     )
     open_rule = ContentRule(
-        allowed=frozenset({"text", "photo", "document"}),
+        # vision-speed §4.7: `video` — Gemini reads a gs:// clip natively, audio
+        # included. DM only (the middleware exits early for group chats).
+        allowed=frozenset({"text", "photo", "document", "video"}),
         error_msg=FlowPrompts.brain_send_file_or_text,
     )
     for state, rule in (

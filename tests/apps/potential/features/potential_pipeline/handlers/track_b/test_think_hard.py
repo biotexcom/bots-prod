@@ -29,8 +29,8 @@ def test_handler_routes_through_the_helper() -> None:
         "producer_dialog.py"
     ).read_text()
     assert re.search(
-        r"_with_think_hard\(\s*prompt,\s*has_file=bool\(msg\.photo or "
-        r"msg\.document\)\s*\)",
+        r"_with_think_hard\(\s*\n?\s*prompt,\s*has_file=bool\(\s*\n?\s*"
+        r"msg\.photo or msg\.document or msg\.video\s*\n?\s*\)",
         src,
     )
 

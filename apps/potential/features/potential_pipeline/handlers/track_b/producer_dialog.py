@@ -82,6 +82,7 @@ from libs.models.enums import FileSource, Surface
 from libs.models.manager import Manager
 from libs.telegram.colored_button import styled_button
 from libs.telegram.delete_messages import delete_messages_chunked
+from libs.telegram.download import download_file_to_path
 from libs.telegram.edit_message import edit_message
 from libs.templates.flows import FlowPrompts
 
@@ -413,20 +414,22 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
 
         last_file_id = data.get("last_file_id")
         last_file_kind = data.get("last_file_kind")
-        if msg.photo or msg.document:
+        if msg.photo or msg.document or msg.video:
             if msg.photo:
                 file_id, kind = msg.photo[-1].file_id, "photo"
                 mime = "image/jpeg"
+            elif msg.video is not None:
+                file_id, kind = msg.video.file_id, "video"
+                mime = msg.video.mime_type or "video/mp4"
             else:
                 assert msg.document is not None
                 file_id, kind = msg.document.file_id, "document"
                 mime = msg.document.mime_type or "application/octet-stream"
             scratch = _scratch_path(file_id)
             try:
-                # C20: total capture BEFORE the model — same non-video branch
-                # as the lab intake (download → files row + GCS blob).
-                file = await msg.bot.get_file(file_id)
-                await msg.bot.download(file, destination=str(scratch))
+                # C20: total capture BEFORE the model — download through the ONE
+                # retrying helper (libs.telegram.download), then files row + GCS.
+                await download_file_to_path(msg.bot, file_id, scratch)
                 await capture.capture(
                     local_path=scratch,
                     file_id=file_id,
@@ -492,7 +495,9 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
 
         # fix-1 #4: steer deeper thinking ONLY on the turn that carries a file
         # (THIS message's photo/document — not the sticky last_file_id).
-        prompt = _with_think_hard(prompt, has_file=bool(msg.photo or msg.document))
+        prompt = _with_think_hard(
+            prompt, has_file=bool(msg.photo or msg.document or msg.video)
+        )
 
         # Tools run in a fire-and-forget turn AFTER this request container
         # closes → hand them the long-lived APP container (MCP1 lesson).

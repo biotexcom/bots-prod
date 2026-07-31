@@ -94,7 +94,8 @@ def test_brain_dialog_states_have_content_rules() -> None:
     _register_text_states(mw)
     rules = mw._rules
     in_dialog = rules[_state_name(BrainDialogSG.in_dialog)]
-    assert in_dialog.allowed == frozenset({"text", "photo", "document"})
+    # vision-speed §4.7: `video` joined the set — the eye reads a clip natively.
+    assert in_dialog.allowed == frozenset({"text", "photo", "document", "video"})
     assert _state_name(BrainDialogSG.normalizing) in rules
     assert _state_name(BrainDialogSG.committing) in rules
     # both busy windows block everything typed (content-blocked busy rule)
