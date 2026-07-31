@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: a38a47e47 · symbols 697 · documented 419 · undocumented 278 -->
+<!-- generated: a64303c56 · symbols 698 · documented 420 · undocumented 278 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -559,6 +559,7 @@
 `queue_key_for(key) -> str` — The Redis LIST key holding a topic's buffered lines. Paired with · `libs/flows/topic_turns.py:182`
 `rebuild_from_files(group_id, thread_id, files) -> None` — Re-post each file by `file_id`. A stale id → a · `libs/topics/topic_service.py:264`
 `recompute(telegram_id) -> bool` · `libs/repositories/protocols.py:140`
+`remove_contact_from_all_batches(redis, contact_id) -> int` — Strip `contact_id` from every trainee's persisted batch. · `libs/repositories/batch_cleanup.py:42`
 `report_window(kind) -> tuple[date, date]` — Inclusive (start, end) for a fixed window, in Tashkent business time. · `libs/reporting/report_window.py:30`
 `restore_pending_confirm_keyboards(proposals, sender, chat_id, thread_id, log_extra) -> int` — F2-53 §4 second half: the re-judged turn changed nothing (SILENT / a · `libs/flows/group_confirm.py:298`
 `return_to_queue_fields_on_conn(conn, contact_id, status, available_from) -> None` · `libs/repositories/protocols.py:99`

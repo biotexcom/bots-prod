@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: a38a47e47 · symbols 946 · documented 251 · undocumented 695 -->
+<!-- generated: a64303c56 · symbols 945 · documented 250 · undocumented 695 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -857,7 +857,6 @@
 `reentry_tag() -> str` · `apps/potential/services/report/templates/detail.py:58`
 `relative_date_phrase(days_offset) -> str` · `apps/potential/features/potential_pipeline/render/relative_date.py:14`
 `remaining(doctor) -> tuple[PlanStep, ...]` — Steps not started and not done, optionally for one doctor only. · `apps/potential/services/track_state/verdict_plan.py:67`
-`remove_contact_from_all_batches(redis, contact_id) -> int` — Strip `contact_id` from every trainee's persisted batch. · `apps/potential/services/batch_cleanup.py:42`
 `repeat_entry_decision(contact_id, case_id, round_no, answer, when_date, note, clinician_id, clinician_kind, created_by, dialog_id, full_ru, full_uz, group_key) -> tuple[int, int | None]` — f7 §4.6: append the girl's repeat-entry ruling. f9 §4.6: when it · `apps/potential/adapters/doctor_sink.py:212`
 `reply_label() -> str` — [Ответить] — binds the manager's next text to this conversation. · `apps/potential/features/potential_pipeline/templates/thread_templates.py:14`
 `report_ready_caption(period_phrase) -> str` · `apps/potential/services/report/templates/caption.py:15`

@@ -5,6 +5,7 @@ Shared data-access mechanisms both projects reach for. Split out by PACKAGE
 
 ## Contents
 - `libs.repositories.phone_guard` — per-number advisory locks + the global lock order
+- `libs.repositories.batch_cleanup` — strip one contact from EVERY trainee's Redis batch
 
 ### libs.repositories.phone_guard
 `libs/repositories/phone_guard.py`
@@ -28,3 +29,22 @@ Shared data-access mechanisms both projects reach for. Split out by PACKAGE
   already does; nor for anything held across an external call. `hashtext`
   collisions are accepted: the cost is a false serialization of two unrelated
   numbers, never a wrong answer.
+
+### libs.repositories.batch_cleanup
+`libs/repositories/batch_cleanup.py`
+- **Use when:** a contact must disappear from EVERY trainee's already-loaded
+  call list, not just the one you know about.
+  `remove_contact_from_all_batches(redis, contact_id)` SCANs `call:session:*`,
+  strips the id from each persisted `batch` JSON array and returns how many
+  sessions it touched, so the caller can log the count. Both flows that take a
+  girl away from a list use it: the potential pipeline's return-to-queue and
+  the manual-add take-and-replace.
+- **Extension points:** it is framework-light on purpose — it takes a `Redis`
+  client and nothing else, so a new caller needs no DI wiring.
+- **NOT for:** anything that must FAIL when Redis is down. Redis errors never
+  propagate: every caller is a post-commit path where the database has already
+  written, and stale batch data self-heals on the next render. If your caller
+  needs the removal to be authoritative, it is a different mechanism.
+- **History:** promoted out of `apps/potential/services/` when call_bot became
+  its second consuming project (PLACE rule 2 — cross-project imports are
+  forbidden, so `libs/` is the only legal home). Pure move, proven.

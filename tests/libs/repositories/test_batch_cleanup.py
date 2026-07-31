@@ -17,7 +17,7 @@ from unittest.mock import MagicMock
 import pytest
 from fakeredis.aioredis import FakeRedis
 
-from apps.potential.services.batch_cleanup import remove_contact_from_all_batches
+from libs.repositories.batch_cleanup import remove_contact_from_all_batches
 
 
 @pytest.fixture

@@ -74,5 +74,5 @@ a Потенциальные feature. Do not document the "archived 2 months" in
 
 ## Notes
 
-- `potential/services/batch_cleanup.py` is the maintenance sweep over pipeline rows; it does not change the entry semantics above.
+- `libs/repositories/batch_cleanup.py` is the maintenance sweep over pipeline rows; it does not change the entry semantics above. (Promoted out of `potential/services/` when call_bot became its second consumer — PLACE rule 2.)
 - Transfer (`system/transfer.md`) changes ownership only — it is not an entry or exit.

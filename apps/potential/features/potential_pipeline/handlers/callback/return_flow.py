@@ -80,7 +80,7 @@ from apps.potential.flows.text_input_cli import (
 from apps.potential.models.card_data import PotentialCardData
 from apps.potential.providers.normalizer import NormalizerProcessManager
 from apps.potential.repositories.redis_potential_session import RedisPotentialSession
-from apps.potential.services.batch_cleanup import remove_contact_from_all_batches
+from libs.repositories.batch_cleanup import remove_contact_from_all_batches
 from apps.potential.services.history_suggestion import (
     build_negative_event_suggestion,
     find_last_negative_event,
