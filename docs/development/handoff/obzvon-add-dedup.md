@@ -9,7 +9,7 @@ the Clarify log C-1…C-11 closes every ambiguity the design left).
 - [x] Design · commit `62e56f66c`
 - [x] Plan · commit `7c35711be`
 - [x] Execute · commits `6a79ff2c5` … `20d2304ea` (26 on `master`: one per task + 2 plan amendments + the self-audit + the ledger + two owner-driven follow-ups)
-- [ ] Post-work · commit `<hash>`
+- [x] Post-work · commits `20628ba47` (steps 1–5 fixes) + `9f5fe36db` (timezone.md registry row, own commit per the rules door) + `e2d957177` (step-6 reviewer-fan-out fixes)
 
 ## WHAT this phase is
 The обзвон manual-add flow («➕ Добавить анкету») dead-ends on any number already in the base, so a
@@ -432,31 +432,40 @@ amendment (a PORT-commit clause) is queued for the Saturday selfheal run; do not
 this phase.
 
 ## SCOPE of next step
-Post-work only (invoke `dev-post-work`) — the strict sequential quality gate. Execute is DONE:
-plan tasks **T1–T20** are shipped and committed on `master`.
+**T21 — the `main` port (OWNER-GATED; every command shown to the owner first), then T22 — the
+two production data jobs.** Post-work is DONE and green; the quality gate is closed.
 
-- The reviewer fan-out owns the bug hunt over the whole phase diff
-  (`git diff 35b660b8c..HEAD`) — Execute deliberately did NOT bug-hunt its own diff (owner
-  2026-07-08).
-- **T21 (the `main` port) and T22 (the production data jobs) are still OWNER-GATED and were NOT
-  started.** They run only after Post-work is green, in that order, with every command shown to
-  the owner first. Nothing about them changed this session; the protocol is unchanged in
-  `## PORT TO main` below.
-- The phase is NOT deployed. `main` is untouched: `git log origin/main..master` is 1000+ commits
-  and NONE of this phase's commits exist on `main`.
+- **The phase diff for the port now ends at `e2d957177`** (Post-work added three commits on
+  top of Execute's `20d2304ea`). The port patch must be cut from
+  `35b660b8c..e2d957177` and then SCOPED per `## PORT TO main` — only `apps/call_bot/**`,
+  `libs/core/phone.py`, `webapp/**`, `db/**` port; every `apps/potential/**`, `ai/**`,
+  `docs/**`, `tests/**` and `.claude/**` hunk is dropped.
+- **Port-consideration flag for the owner at T21:** Post-work fixed a real bug in
+  `libs/repositories/batch_cleanup.py` (`e2d957177`): the except caught the BUILTIN
+  `ConnectionError`/`TimeoutError` while redis-py raises its OWN `RedisError` subclasses, so a
+  real Redis outage propagated through the «never propagates» contract. That file does NOT port
+  (it is потенциальные-side, promoted to libs by T13), but **`main`'s copy at
+  `potential/services/batch_cleanup.py` carries the SAME bug in production** — ask the owner
+  whether the one-line fix rides the port or waits for the big-bang.
+- The phase is NOT deployed. `main` is untouched.
 
-**Green state at the end of Execute (proof, not claim):**
-- `uv run pytest tests/` → **8553 passed, 7 skipped, 1 xfailed** (baseline at the start of the
-  session was 8405 passed).
-- `node --test "webapp/tests/*.test.js"` → **327 pass, 0 fail** (baseline 319).
-- `uv run ruff check apps libs` → All checks passed. `uv run mypy apps libs` → Success, 653 files.
-- `uv run pytest tests/tooling/dry/test_size_ratchets.py` → green: **zero new `# noqa`**
-  (PLR0913 is back at its 55 baseline — T15's split paid for its own new method).
+**Green state at the end of Post-work (proof, not claim):**
+- `uv run pytest tests/` → **8568 passed, 7 skipped, 1 xfailed** (8553 at end of Execute; +15
+  net new tests: 2 property files, 6 mutant-killers, lock pins, regression tests).
+- `node --test "webapp/tests/*.test.js"` → **329 pass, 0 fail**.
+- `uv run ruff check` + `uv run mypy` on all 87 changed files → clean.
+- `tooling/dry/check.sh` → **EXIT 0**: 40 jscpd pairs, **0 new, 1 healed** (the shared
+  post-commit tail extraction removed a pre-existing near-twin), symbols ratchet 0 new
+  undocumented, zero new `# noqa`.
+- `gitleaks` over all phase commits → no leaks; `pip-audit` → no known CVEs.
 
 ## READ-FIRST
-0. `git log --oneline 35b660b8c..HEAD` — 23 commits, one per task. Every commit body states its
-   RED proof and the owner ruling it implements; that is the fastest way into what changed and
-   why. The load-bearing one is `97484f9b1` (T15, the save became the guard).
+0. `## PORT TO main` below — the delivery contract for T21, unchanged and still owner-gated —
+   plus the three Post-work commits (`20628ba47` · `9f5fe36db` · `e2d957177`), whose bodies list
+   every fix the port patch now carries on top of Execute's tasks.
+0a. `git log --oneline 35b660b8c..HEAD` — the full phase history. Every commit body states its
+   RED proof and the owner ruling it implements. The load-bearing Execute commit is `97484f9b1`
+   (T15, the save became the guard).
 1. `docs/development/ledger.md` — the Execute step ledger (7 steps, each with its look-back and
    its evidence). It records the two plan amendments and every Execute-time finding.
 2. `docs/development/plans/2026-07-30-obzvon-add-dedup-plan.md` — the instruction set that was
@@ -660,14 +669,21 @@ plan tasks **T1–T20** are shipped and committed on `master`.
   is still the synthetic six-line patch of 2026-07-30, so `git apply --check` on the REAL patch is
   still the unproven step. Neither production data job has run.
 - **NOT DEPLOYED.** Every commit of this phase is on `master` only; `main` is untouched.
-- **The webapp lint was never run** — `/webapp-lint` calls `~/.local/bin/biome`, which does not
-  exist on this machine (no npm global, no node_modules; only `webapp/biome.json`). The five JS
-  files were kept inside that config's limits by hand (lineWidth 100, double quotes, semicolons)
-  and `node --test` is green, but no linter confirmed it. Post-work should either install biome or
-  record the gap.
-- **`node --test webapp/tests/` (the documented command) fails on this box**; the glob form was
-  used instead. Not investigated beyond confirming all 25 files run — it is an environment/skill
-  mismatch, not a code defect.
+- **The webapp lint is STILL not run** — biome remains uninstalled at Post-work too (open
+  repair 233 covers it); the JS diff of this phase shipped linted by hand only. `node --test`
+  is green (329 pass) via the glob form; the directory-form breakage is open repair 234.
+- **No TRUE DB-concurrency test exists for the three finalization writers** (return / archive /
+  finale). Post-work added the finale row lock plus mock-level lock PINS for finale and callback
+  (their removal now goes red), and `manual_add` owns the phase's only two real-Postgres race
+  tests — but a `gather()`-style race test against real PG for the three finalizers was NOT
+  built (heavy event arrangement; the test-coverage reviewer rated the gap 8/10). Candidate for
+  a later phase or the Saturday queue.
+- **`manual_add_trash_resurfaced` has no log-line assertion** — the trash lookup's only
+  observable effect is that INFO line; the test-coverage reviewer rated it 3/10 and it was
+  SKIPPED deliberately (log-only, no data outcome).
+- **The E2E scenarios still drive the SAVE through the service, not over HTTP** (unchanged
+  Execute residual; endpoint mapping covered by `test_contact.py` + the new `test_form.py` 409
+  case).
 - **Two accepted risks are LIVE and unchanged** (owner-visible, from the design):
   **G8** — production loses the four unique indexes when `potential/006` deploys and has no domain
   check until the big-bang, because the guard is `apps/potential` code that never ports. Exposure
@@ -682,7 +698,12 @@ plan tasks **T1–T20** are shipped and committed on `master`.
   boots the aiogram dispatcher, not the FastAPI app, so the endpoint's own mapping (200 shape, the
   four 409 codes, the error-topic log) is covered by `tests/apps/call_bot/api/webapp/test_contact.py`
   instead. A true HTTP-level E2E would need a TestClient wired to the same container — not built.
-- **selfheal journal: 4 observations journaled** (the breaker `doors=closed` stops REPAIRS, not
+- **selfheal journal — Post-work session: 2 observations journaled**: **236** `plan-blindspot`
+  (the Plan reuse probe missed the request-schemas field-block clone jscpd caught; probe KPI
+  recorded as a miss, 61 runs · 17 hits · 2 misses) and **237** `doc-miss` (timezone.md's
+  registry lacked the history-block row; fixed in `9f5fe36db` through the rules door with the
+  zero-context wording reader).
+- **selfheal journal — Execute session: 4 observations journaled** (the breaker `doors=closed` stops REPAIRS, not
   journaling — the Saturday run is exactly where these belong, and the owner ruled so in chat):
   **232** `docs-english-only-unguarded` (open) — Russian prose in `docs/system`: the owner caught
   it, the call project was cleaned in `20d2304ea`, the remaining ~384 lines outside visa plus
@@ -700,6 +721,22 @@ plan tasks **T1–T20** are shipped and committed on `master`.
   own OUT-of-scope list).
 
 ## Self-review (mandatory)
+Post-work session (2026-07-31):
+- **What I missed first, and what caught it:** my own delete-reorder in the return/archive
+  tails pushed the two already-twin blocks over the jscpd threshold — the dry gate flagged MY
+  edit as the phase's second new clone on the re-run. The habit that saved it: re-running the
+  FULL gate after every fix batch, not once at the start. The extraction it forced
+  (`navigate_to_list_after_commit`) ended up healing a pre-existing pair too, so the gate made
+  the code better than my original fix.
+- **What the mock rename exposed:** renaming `get_for_contact` → `get_for_contact_on_conn` in
+  the callback tests turned only 2 of 14 red — the other 12 silently passed because a bare
+  `AsyncMock`'s unset method iterates as empty. Bare AsyncMocks without `spec=` let a service
+  call a method no test configured and still go green; `spec=`-pinned mocks would have refused.
+  Candidate habit for the next phase's tests.
+- **Where time leaked:** the smallest fixes cost double when applied before reading the
+  direction of the error — the first E501 «fix» made the line LONGER (caught by the immediate
+  re-check). Read the failing measurement before editing, not after.
+
 Execute session (2026-07-31):
 - **What I missed first, and what caught it:** I wrote T2 (Georgia in Python) as its own commit,
   exactly as the plan said, and only the country drift-lock told me a Python-only commit can never
@@ -728,11 +765,11 @@ Execute session (2026-07-31):
   letting the suite find each one — would have turned three red-fix cycles into one.
 
 ## NEXT
-Post-work — invoke `dev-post-work` over the phase diff `git diff 35b660b8c..HEAD` (23 commits).
-Per `.claude/rules/agent-models.md`, Post-work (writer ≠ reviewer) runs on Fable + ultracode;
-the owner switches the model, the session never switches itself.
-After Post-work is green, and ONLY on the owner's word: T21 the `main` port, then T22 the two
-production data jobs (Job A the duplicate twins, then Job B the three archived girls).
+**T21 — the `main` port, OWNER-GATED: it starts only on the owner's word, and every command is
+shown to him before it runs.** Follow `## PORT TO main` exactly; the patch range is now
+`35b660b8c..e2d957177`. Then **T22** — the two production data jobs (Job A the duplicate twins,
+then Job B the three archived girls), also owner-gated, also command-by-command.
+Post-work is DONE (quality gate green, all six reviewers processed) — do NOT re-run it.
 
 ## OUT of scope
 - Everything on `master` that belongs to the medtrack conveyor — `apps/potential`, `apps/lab`,
