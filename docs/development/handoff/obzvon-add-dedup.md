@@ -440,13 +440,16 @@ two production data jobs.** Post-work is DONE and green; the quality gate is clo
   `35b660b8c..e2d957177` and then SCOPED per `## PORT TO main` — only `apps/call_bot/**`,
   `libs/core/phone.py`, `webapp/**`, `db/**` port; every `apps/potential/**`, `ai/**`,
   `docs/**`, `tests/**` and `.claude/**` hunk is dropped.
-- **Port-consideration flag for the owner at T21:** Post-work fixed a real bug in
+- **Port ruling — OWNER DECIDED 2026-07-31 in chat («можно сразу сделать при переносе»):**
+  the batch_cleanup redis-exception fix RIDES the port. Post-work fixed a real bug in
   `libs/repositories/batch_cleanup.py` (`e2d957177`): the except caught the BUILTIN
   `ConnectionError`/`TimeoutError` while redis-py raises its OWN `RedisError` subclasses, so a
-  real Redis outage propagated through the «never propagates» contract. That file does NOT port
-  (it is потенциальные-side, promoted to libs by T13), but **`main`'s copy at
-  `potential/services/batch_cleanup.py` carries the SAME bug in production** — ask the owner
-  whether the one-line fix rides the port or waits for the big-bang.
+  real Redis outage propagated through the «never propagates» contract. That module does not
+  port as a file (потенциальные-side, promoted to libs by T13), but `main`'s copy at
+  `potential/services/batch_cleanup.py` carries the SAME bug in production — T21 applies the
+  same one-line change (import `RedisError`, catch `(RedisError, OSError)`) to `main`'s copy
+  INSIDE the single port commit (the protocol's «exactly one commit» proof stays intact) and
+  names it in the commit message. Do not re-ask.
 - The phase is NOT deployed. `main` is untouched.
 
 **Green state at the end of Post-work (proof, not claim):**
