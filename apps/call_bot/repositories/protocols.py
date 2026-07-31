@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Protocol, TypedDict, runtime_checkable
 from apps.call_bot.models.archive_history import ArchiveHistory
 from apps.call_bot.models.contact import Contact
 from apps.call_bot.models.contact_phone import ContactPhone
+from apps.call_bot.models.history_entry import HistoryEntry
 from apps.call_bot.models.live_card import LiveCardByDigits
 from libs.repositories.protocols import (
     ContactArchiveWriter,
@@ -40,6 +41,7 @@ __all__ = [
     "ContactReturnToQueueWriter",
     "LiveCardByDigitsReader",
     "PhoneGuardGateway",
+    "PhoneHistoryReader",
 ]
 
 
@@ -101,6 +103,15 @@ class LiveCardByDigitsReader(Protocol):
         self, digits: Sequence[str]
     ) -> list[LiveCardByDigits]:
         """Live cards owning any of these digit keys, newest card first."""
+        ...
+
+
+@runtime_checkable
+class PhoneHistoryReader(Protocol):
+    """The add screen — what this number's past says, if anything."""
+
+    async def get_phone_history(self, digits: Sequence[str]) -> list[HistoryEntry]:
+        """Admitted past events for these digit keys, oldest first."""
         ...
 
 

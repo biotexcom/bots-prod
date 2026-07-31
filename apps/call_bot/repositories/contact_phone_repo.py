@@ -10,8 +10,14 @@ import structlog
 
 from apps.call_bot.models.archive_history import ArchiveHistory
 from apps.call_bot.models.contact_phone import ContactPhone
+from apps.call_bot.models.history_entry import (
+    HISTORY_TRASH_REASONS,
+    HistoryEntry,
+    HistoryEntryKind,
+)
 from apps.call_bot.models.live_card import LiveCardByDigits
 from apps.call_bot.repositories.protocols import PhoneRow
+from libs.models.trash_reasons import PipelineTrashReason
 
 logger = structlog.get_logger(__name__)
 
@@ -34,6 +40,69 @@ _LIVE_CARDS_BY_DIGITS_SQL: Final = f"""
     WHERE {_DIGITS} = ANY($1::text[])
     ORDER BY c.id DESC
 """
+
+
+_PHONE_HISTORY_SQL: Final = r"""
+    WITH matched AS (
+        SELECT DISTINCT ct.trash_id,
+               ct.id AS contact_number,
+               ct.trash_reason,
+               ct.trashed_at
+        FROM call_bot.contact_phones_trash cp
+        JOIN call_bot.contacts_trash ct ON ct.trash_id = cp.contact_trash_id
+        WHERE regexp_replace(cp.phone, '\D', '', 'g') = ANY($1::text[])
+          AND ct.trash_reason = ANY($2::text[])
+          AND ct.trashed_at IS NOT NULL
+    )
+    SELECT m.trash_reason,
+           m.trashed_at,
+           ce.full_ru,
+           ce.full_uz,
+           ce.criteria_matched
+    FROM matched m
+    LEFT JOIN LATERAL (
+        SELECT e.payload->>'full_ru'          AS full_ru,
+               e.payload->>'full_uz'          AS full_uz,
+               e.payload->'criteria_matched'  AS criteria_matched
+        FROM call_bot.candidate_events e
+        WHERE e.contact_id = m.contact_number
+          AND e.event_type = 'contact_archived'
+        ORDER BY e.created_at DESC
+        LIMIT 1
+    ) ce ON true
+    ORDER BY m.trashed_at ASC, m.trash_id ASC
+"""
+
+
+def _history_entry(row: asyncpg.Record) -> HistoryEntry:
+    """One trash row + its archive event, classified into a render kind."""
+    reason = row["trash_reason"]
+    if reason != PipelineTrashReason.ARCHIVED_BY_MANAGER.value:
+        return HistoryEntry(
+            happened_at=row["trashed_at"],
+            kind=HistoryEntryKind.DISPOSITION,
+            disposition=reason,
+            criteria=(),
+            full_ru="",
+            full_uz="",
+        )
+    criteria = tuple(row["criteria_matched"] or ())
+    full_ru = row["full_ru"] or ""
+    full_uz = row["full_uz"] or ""
+    if criteria:
+        kind = HistoryEntryKind.ARCHIVE_CRITERIA
+    elif full_ru or full_uz:
+        kind = HistoryEntryKind.ARCHIVE_TEXT
+    else:
+        kind = HistoryEntryKind.ARCHIVE_BARE
+    return HistoryEntry(
+        happened_at=row["trashed_at"],
+        kind=kind,
+        disposition=None,
+        criteria=criteria,
+        full_ru=full_ru,
+        full_uz=full_uz,
+    )
 
 
 def _live_cards(rows: list[asyncpg.Record]) -> list[LiveCardByDigits]:
@@ -220,6 +289,25 @@ class ContactPhoneRepository:
             list(digits),
         )
         return trashed_id
+
+    async def get_phone_history(self, digits: Sequence[str]) -> list[HistoryEntry]:
+        """This number's past, oldest first — ONLY what LOCKED §11 admits.
+
+        The inclusion list is enforced in SQL (`HISTORY_TRASH_REASONS`), so a
+        return-to-queue or a not-reached disposition can never reach the screen.
+        Each trash row is joined to its newest `contact_archived` event by the
+        PRESERVED contact number (`contacts_trash.id`, which is what
+        `candidate_events.contact_id` holds), the same shape
+        `get_archive_history_by_contact` uses. Rows with no `trashed_at` are
+        skipped: an entry that cannot be dated has no line in the block.
+        """
+        if not digits:
+            return []
+        rows = await self._pool.fetch(
+            _PHONE_HISTORY_SQL, list(digits), list(HISTORY_TRASH_REASONS)
+        )
+        logger.debug("phone_history_read", keys=len(digits), entries=len(rows))
+        return [_history_entry(r) for r in rows]
 
     async def get_by_contact_id_on_conn(
         self, conn: asyncpg.Connection, contact_id: int
