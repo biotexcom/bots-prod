@@ -33,11 +33,11 @@ A brand-new trainee: `calc_start_position()` splits the base by the number of ac
 
 ## /start orchestration
 
-`cmd_start` (`handlers/start.py`): drain legacy anchor → batch-delete tracked ids (≤100/call) → `clear_cleanup_msg_ids` → clear `current_contact_id` + `adding_contact` → **re-render-or-build** (no `reconcile`, no `clear_batch`): a **present** Redis `batch` (incl. empty `[]`) is re-rendered from Redis only (no DB); an **absent** batch triggers `load_batch` (`resume_batch` for returning, `calc_start_position` + `get_batch` for new) → `persist_batch_result` → install anchor + main. Full flow in `system/batch-list.md`. `reconcile` / `mark_called_batch`-on-/start is **removed** — webhook results and the synchronous итог mirror keep Redis authoritative; the stable batch never drops a called-without-итог contact.
+`cmd_start` (`handlers/start.py`): drain legacy anchor → batch-delete tracked ids (≤100/call) → `clear_cleanup_msg_ids` → clear `current_contact_id` + `adding_contact` → **re-render-or-build** (no `reconcile`, no `clear_batch`): a **present** Redis `batch` (incl. empty `[]`) is re-rendered from Redis only (no DB); an **absent** batch triggers `load_batch` (`resume_batch` for returning, `calc_start_position` + `get_batch` for new) → `persist_batch_result` → install anchor + main. Full flow in `system/batch-list.md`. `reconcile` / `mark_called_batch`-on-/start is **removed** — webhook results and the synchronous outcome mirror keep Redis authoritative; the stable batch never drops a called-without-outcome contact.
 
 NOTE: the start.py module docstring still calls this step `reset_keep_cursor`; the live method is `clear_batch` (the cursor lives in `last_contact_id`, which `clear_batch` does not touch). The old name is a stale docstring.
 
-## «Новый список» — the merged next_batch handler
+## The 🔄 New-list button — the merged next_batch handler
 
 The single always-visible `🔄 Новый список` button (`next_batch` action) dispatches in `handle_next_batch` on the Redis batch state (full branch table + flow events in `system/batch-list.md`): unprocessed → `must_process_all_first()` toast (no mutation); all-done → `release_and_get_batch` (`release_assigned()` sets all `assigned → new`, then `get_batch()` for the next 10 after the cursor) + `call_state.reset`; empty → `load_batch` (→ `batch_empty()` toast if exhausted). The release path differs from `/start`, which keeps `assigned`.
 

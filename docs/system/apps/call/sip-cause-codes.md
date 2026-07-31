@@ -2,7 +2,7 @@
 
 > Business logic, not code: what to show the trainee, the button colour, whether the contact counts as processed. Implementation: `render_card.py`, `contact_card.py`, `api/routes/unitalk.py`.
 
-> **Done-by-disposition (read first).** «Готово», the batch-list **button colour**, and the **processed?** column are decided by the chosen итог, **not** by the raw call result: `_is_processed = disposition is not None` and `contact_button_style` reads `disposition` (see `system/batch-list.md`). The `called?` column still reflects the call result, but the **Button colour / processed?** columns below show the state **after the natural итог for that result is chosen** — until an итог is chosen the button is **blue / not processed**, even after ANSWER/NOANSWER. The one exception is `WRONG_PHONE`, where the bot itself sets the `wrong_number` итог (auto-trash), so it is processed/red immediately.
+> **Done-by-disposition (read first).** «Готово», the batch-list **button colour**, and the **processed?** column are decided by the chosen outcome, **not** by the raw call result: `_is_processed = disposition is not None` and `contact_button_style` reads `disposition` (see `system/batch-list.md`). The `called?` column still reflects the call result, but the **Button colour / processed?** columns below show the state **after the natural outcome for that result is chosen** — until an outcome is chosen the button is **blue / not processed**, even after ANSWER/NOANSWER. The one exception is `WRONG_PHONE`, where the bot itself sets the `wrong_number` outcome (auto-trash), so it is processed/red immediately.
 
 ## Call results (state + cause → behaviour)
 
@@ -21,32 +21,32 @@ Since obzvon-1 the result text is **state-aware** (`contact_card.py::call_result
 | 7 | BUSYOUT | 16 | ⚠️ Все линии заняты, попробуйте позже | ⚠️ Barcha liniyalar band, keyinroq urinib ko'ring | Yes | **Blue** | **No** | **No** |
 | 8 | other | * | ⚠️ Неизвестная ошибка, попробуйте ещё раз | ⚠️ Noma'lum xato, qaytadan urinib ko'ring | Yes | Red | Yes | Yes |
 
-Note: in the **buttons state** (result set, no итог yet) a bold state header replaces this plain line — «📞 Не дозвонилась — выберите причину» / «✅ Дозвонилась (N сек)» (`header_not_reached`/`header_answered`); the combo text above is the State-2 «Результат звонка:» wording.
+Note: in the **buttons state** (result set, no outcome yet) a bold state header replaces this plain line — «📞 Не дозвонилась — выберите причину» / «✅ Дозвонилась (N сек)» (`header_not_reached`/`header_answered`); the combo text above is the State-2 «Результат звонка:» wording.
 
 ## Before-call errors (before_call_error)
 
-| Error | Source | Text RU | 📞 | Button colour | called? | processed? |
-|-------|--------|---------|-----|---------------|---------|------------|
-| WRONG_PHONE | Unitalk rejected the number | ⚠️ Номер неверный, обзванивайте следующих | No | Red | **Yes** | Yes |
-| SIP_NOT_FOUND | SIP line not found | 🛑 Ваш SIP номер не работает | Yes | **Blue** | **No** | No |
-| SIP_BUSY | SIP line offline | 🛑 Линия не в сети — проверьте, что в софтфоне выбрана ваша линия и стоит статус «В сети» | Yes | **Blue** | **No** | No |
-| API_DOWN | Unitalk API down | ⚠️ Проблемы с телефонией, попробуйте через полчаса | Yes | **Blue** | **No** | No |
+| Error | Source | Text RU | Text UZ | 📞 | Button colour | called? | processed? |
+|-------|--------|---------|---------|-----|---------------|---------|------------|
+| WRONG_PHONE | Unitalk rejected the number | ⚠️ Номер неверный, обзванивайте следующих | ⚠️ Raqam noto'g'ri, keyingilarni qo'ng'iroq qiling | No | Red | **Yes** | Yes |
+| SIP_NOT_FOUND | SIP line not found | 🛑 Ваш SIP номер не работает | 🛑 Sizning SIP raqamingiz ishlamayapti | Yes | **Blue** | **No** | No |
+| SIP_BUSY | SIP line offline | 🛑 Линия не в сети — проверьте, что в софтфоне выбрана ваша линия и стоит статус «В сети» | 🛑 Liniya tarmoqda yo'q — softfonda o'z liniyangiz tanlangani va «Tarmoqda» holati turganini tekshiring | Yes | **Blue** | **No** | No |
+| API_DOWN | Unitalk API down | ⚠️ Проблемы с телефонией, попробуйте через полчаса | ⚠️ Telefoniya muammosi, yarim soatdan keyin urinib ko'ring | Yes | **Blue** | **No** | No |
 
-(`SIP_BUSY` text verified against `templates/contact_card.py::call_error_sip_busy` — the earlier "Линия занята, попробуйте через пару минут" wording was stale.)
+(`SIP_BUSY` text verified against `templates/contact_card.py::call_error_sip_busy` — the earlier «Линия занята, попробуйте через пару минут» wording was stale and is gone from the code.)
 
 ## Definitions
 
-- **📞** — the "Позвонить" button is visible on the contact card.
-- **Button colour** — the colour of the numbered button (1–10) in the batch list, decided by the chosen итог (not the raw result): blue (no итог yet), green (итог chosen, reached + kept), red (итог chosen → trash, or marks not-reached). The column below shows the colour **once the natural итог for that result is chosen**.
+- **📞** — the 📞 Call button is visible on the contact card.
+- **Button colour** — the colour of the numbered button (1–10) in the batch list, decided by the chosen outcome (not the raw result): blue (no outcome yet), green (outcome chosen, reached + kept), red (outcome chosen → trash, or marks not-reached). The column below shows the colour **once the natural outcome for that result is chosen**.
 - **called?** — the contact is marked `status=called` in the database → no longer handed to other trainees.
-- **processed?** — counts toward «Новый список»: **only after an итог is chosen** for the contact (all 10 with an итог → a new batch can be requested). The column shows the value once the natural итог is chosen.
+- **processed?** — counts toward «Новый список»: **only after an outcome is chosen** for the contact (all 10 with an outcome → a new batch can be requested). The column shows the value once the natural outcome is chosen.
 
 ## Key rules
 
 1. **NOMONEY = system error** — the Unitalk account ran out of money, the call did not happen through our fault. The contact stays `assigned`, the button is blue, the trainee calls again once the balance is topped up.
-2. **WRONG_PHONE = contact error** — the number in the base is bad. The bot itself sets the `wrong_number` итог and moves her to trash (a short toast is shown); the button is red and she counts as processed immediately. This is the only call path where the bot sets an итог on its own.
+2. **WRONG_PHONE = contact error** — the number in the base is bad. The bot itself sets the `wrong_number` outcome and moves her to trash (a short toast is shown); the button is red and she counts as processed immediately. This is the only call path where the bot sets an outcome on its own.
 3. **SIP_NOT_FOUND / SIP_BUSY / API_DOWN = system errors** — the call did not even start. The contact stays `assigned`, the button is blue.
-4. **«Новый список»** appears only when an итог is chosen for all 10 contacts. A contact that was called but has no итог yet (incl. NOMONEY/BUSYOUT/SIP errors, which carry no итог) is NOT processed → stays blue → the button will not appear until an итог is chosen for everyone.
+4. **«Новый список»** appears only when an outcome is chosen for all 10 contacts. A contact that was called but has no outcome yet (incl. NOMONEY/BUSYOUT/SIP errors, which carry no outcome) is NOT processed → stays blue → the button will not appear until an outcome is chosen for everyone.
 5. **BUSYOUT = system error** — all external lines are busy on Unitalk's side. Like NOMONEY: the contact stays `assigned`, the button is blue.
 6. **FAIL/41 = not-reached** — temporary network failure (Temporary Failure); since obzvon-1 it reads «📞 Не дозвонилась» (state-aware), not the old «Звонок оборвался». The 📞 button is still not shown (it is in `_NO_CALL_COMBOS`). Only `FAIL/1` remains the dead-number text + the sole auto-trash.
 

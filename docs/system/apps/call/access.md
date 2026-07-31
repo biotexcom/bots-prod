@@ -1,4 +1,4 @@
-# System — access + content filter + throttle (middleware on the обзвон surface)
+# System — access + content filter + throttle (middleware on the call-list surface)
 
 Technical twin of `ai/surfaces/qa-assistant/call/skills/call-access/SKILL.md`. Source of truth: `call_bot/` + `libs/middleware/`.
 
@@ -16,9 +16,9 @@ One-time denial reply then silence (TTLCache `_denied`, 24h); positive cache `_a
 
 ## ContentFilterMiddleware (`libs/middleware/dialog/`)
 
-обзвон registers exactly ONE rule (`handlers/__init__.py::register_all`): `AddContactSG.waiting_phone` → `ContentRule(allowed={"text"}, error_msg=ContentFilterTemplates.send_text)`. Logic:
+call-list registers exactly ONE rule (`handlers/__init__.py::register_all`): `AddContactSG.waiting_phone` → `ContentRule(allowed={"text"}, error_msg=ContentFilterTemplates.send_text)`. Logic:
 - text/caption starting with `/` → bypass (commands reach handlers).
-- `state is None` (the button-only обзвон surface) → block with the default `use_menu_buttons` = `👆 Используйте кнопки меню` / `👆 Menyu tugmalaridan foydalaning`.
+- `state is None` (the button-only call-list surface) → block with the default `use_menu_buttons` = `👆 Используйте кнопки меню` / `👆 Menyu tugmalaridan foydalaning`.
 - `state` set + rule found → check `content_type in rule.allowed`; wrong type → `send_text` = `✍️ Отправь текстом, пожалуйста` / `✍️ Iltimos, matn yuboring`.
 - A blocked message + the bot reply are removed after 3s (`schedule_delete`); the persistent prompt stays. Templates in `libs/templates/content_filter.py`.
 

@@ -9,7 +9,7 @@ The tag is derived from the originating logger name (the Python module path pass
 | Logger name | `module` value | Surface |
 |---|---|---|
 | starts with `call_bot` | `obzvon` | Trainee dialing flow |
-| starts with `potential` | `potential` | Потенциальные pipeline |
+| starts with `potential` | `potential` | the potential pipeline pipeline |
 | starts with `qa`, or name contains `claude` | `assistant` | Claude-backed Q&A + normalization |
 | anything else (`libs.*`, third-party) | *(no `module` field)* | Cross-cutting / infrastructure |
 

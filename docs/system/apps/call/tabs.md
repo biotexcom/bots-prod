@@ -24,7 +24,7 @@ Technical twin of `ai/surfaces/qa-assistant/call/skills/call-tabs/SKILL.md`. Sou
 
 ## Obzvon-lock gate ≠ tab lock
 
-The Feature-2 obzvon-lock (`docs/system/apps/potential/obzvon-gate.md`) is a SEPARATE lock that forces `danger` on the obzvon **content** buttons (contacts + `➕ Добавить анкету` + `next_batch` in `build_batch_keyboard`), NOT on the tab row. `build_tab_row` is unchanged by it and `LOCKED_TABS` still only ever blocks 💎/❓ for an open card / add-contact flow. So a fully-red obzvon list keeps its tabs usable on purpose — the trainee taps 💎 to fix Потенциальные and unlock calling. The tab-switch handler is deliberately NOT guarded by the obzvon-lock.
+The Feature-2 obzvon-lock (`docs/system/apps/potential/obzvon-gate.md`) is a SEPARATE lock that forces `danger` on the obzvon **content** buttons (contacts + `➕ Добавить анкету` + `next_batch` in `build_batch_keyboard`), NOT on the tab row. `build_tab_row` is unchanged by it and `LOCKED_TABS` still only ever blocks 💎/❓ for an open card / add-contact flow. So a fully-red obzvon list keeps its tabs usable on purpose — the trainee taps 💎 to fix the potential pipeline and unlock calling. The tab-switch handler is deliberately NOT guarded by the obzvon-lock.
 
 ## Files
 
