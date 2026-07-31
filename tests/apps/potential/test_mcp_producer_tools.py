@@ -653,20 +653,67 @@ async def test_send_to_lab_refuses_without_passport(
     mocks.dispatcher.create_send.assert_not_awaited()
 
 
-async def test_send_to_lab_refuses_stale_passport(
+async def test_a_stale_passport_no_longer_refuses_the_send(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    import dataclasses
-    from datetime import timedelta
+    # owner 2026-07-31: passport dates never block — the manager decides.
+    mocks.passports.latest_for_contact.return_value = _passport_row(
+        dob=date(2000, 1, 2),
+        created_at=datetime(2026, 1, 5, 12, 0, tzinfo=TASHKENT),
+    )
+    with _frozen_age_clock():
+        out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
+    assert out["content"][0]["text"] == "sent: send_id=9"
+    mocks.dispatcher.create_send.assert_awaited_once()
 
-    from libs.core.timezone import now_tashkent
 
-    row = _passport_row(dob=date(2000, 1, 2))
-    stale = dataclasses.replace(row, created_at=now_tashkent() - timedelta(days=61))
-    mocks.passports.latest_for_contact.return_value = stale
-    out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
-    assert "older than 2 months" in out["content"][0]["text"]
-    mocks.dispatcher.create_send.assert_not_awaited()
+async def test_a_stale_passport_rides_the_staged_reply_as_one_note(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # The note is CODE-guaranteed on the COMPOSE turn (grill G4) and names only
+    # facts the manager can see: a read date, an offer (case-bank C37).
+    mocks.passports.latest_for_contact.return_value = _passport_row(
+        dob=date(2000, 1, 2),
+        created_at=datetime(2026, 1, 5, 12, 0, tzinfo=TASHKENT),
+    )
+    staging = _Staging()
+    with _frozen_age_clock():
+        out = await tools["send_to_lab"].run(
+            _send_args(), _ctx(container, confirmed=False, staging=staging)
+        )
+    text = out["content"][0]["text"]
+    assert text.startswith("staged: send_to_lab")
+    assert "2026-01-05" in text
+    assert "fresh photo" in text
+    assert len(staging.items) == 1
+
+
+async def test_the_press_path_adds_no_stale_note(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # Post-commit noise: the send already happened, the note would teach nothing.
+    mocks.passports.latest_for_contact.return_value = _passport_row(
+        dob=date(2000, 1, 2),
+        created_at=datetime(2026, 1, 5, 12, 0, tzinfo=TASHKENT),
+    )
+    with _frozen_age_clock():
+        out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
+    assert "fresh photo" not in out["content"][0]["text"]
+
+
+async def test_a_fresh_passport_stages_without_any_note(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # The note must be earned: a passport read yesterday says nothing extra.
+    mocks.passports.latest_for_contact.return_value = _passport_row(
+        dob=date(2000, 1, 2),
+        created_at=datetime(2026, 7, 8, 12, 0, tzinfo=TASHKENT),
+    )
+    with _frozen_age_clock():
+        out = await tools["send_to_lab"].run(
+            _send_args(), _ctx(container, confirmed=False, staging=_Staging())
+        )
+    assert out["content"][0]["text"] == "staged: send_to_lab — will commit on ✅"
 
 
 def test_send_schema_has_no_passport_id(tools: dict[str, Any]) -> None:

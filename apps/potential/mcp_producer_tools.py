@@ -271,6 +271,16 @@ def _error(text: str) -> ToolResult:
     return {"content": [{"type": "text", "text": text}], "is_error": True}
 
 
+def _with_note(result: ToolResult, note: str | None) -> ToolResult:
+    """Append a code-guaranteed note to a tool's own answer, without restating
+    the answer's text at the call site."""
+    if note is None:
+        return result
+    content = result.get("content") or [{"type": "text", "text": ""}]
+    text = f"{content[0].get('text', '')}{note}"
+    return {"content": [{"type": "text", "text": text}]}
+
+
 def _not_confirmed(ctx: ToolContext, tool: str) -> ToolResult | None:
     """№16a seatbelt: write-INTENT tools run ONLY on the ✅ turn (the adapter
     sets `confirmed=True` there and nowhere else). (fix-2: the old
@@ -556,21 +566,20 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
         row = await passports.latest_for_contact(contact_id)
         if row is None:
             return _refuse(ctx, "send_to_lab", contact_id, ProducerMsg.SEND_NO_PASSPORT)
+        # vision-speed §4.5: a stale read WARNS, it never blocks (owner
+        # 2026-07-31). The note rides the STAGED reply only — see the stage
+        # point below.
         read_date = (
             row.created_at.astimezone(TASHKENT).date()
             if row.created_at is not None
             else None
         )
-        if (
-            read_date is not None
+        stale_note = (
+            ProducerMsg.passport_stale_note(read_date)
+            if read_date is not None
             and (business_today() - read_date).days > PASSPORT_FRESH_DAYS
-        ):
-            return _refuse(
-                ctx,
-                "send_to_lab",
-                contact_id,
-                ProducerMsg.send_passport_stale(read_date),
-            )
+            else None
+        )
         block = _program_gate(program, row.dob, card.contact.age, card.events)
         if block is not None:
             return _refuse(ctx, "send_to_lab", contact_id, block)
@@ -583,7 +592,9 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
         # STAGE POINT — every seatbelt above has passed; nothing has been
         # written yet (fix-3 §4.6).
         if (staged := await _stage_or_refuse(ctx, "send_to_lab", args)) is not None:
-            return staged
+            # The note rides the STAGED reply only — after the press it is
+            # post-commit noise.
+            return _with_note(staged, stale_note)
         dispatcher = await req.get(LabDispatcher)
         try:
             send_id = await dispatcher.create_send(

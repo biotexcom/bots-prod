@@ -52,10 +52,14 @@ class ProducerMsg:
     )
 
     @staticmethod
-    def send_passport_stale(read_date: object) -> str:
+    def passport_stale_note(read_date: object) -> str:
+        """vision-speed §4.5: a NOTE the brain relays as its one extra caveat
+        sentence — never a refusal. It names only what the manager can see (a
+        read date and an offer), never a record, a table or a session
+        (case-bank C37)."""
         return (
-            f"passport read on {read_date} is older than 2 months — "
-            "ask for a fresh photo"
+            f"; note: the passport was read on {read_date}, more than 2 months "
+            "ago — you may offer a fresh photo; the send proceeds"
         )
 
     @staticmethod
