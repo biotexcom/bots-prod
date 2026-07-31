@@ -55,6 +55,42 @@ async def test_insert_get_roundtrip(
     assert rec.telegram_file_id == "tgfile-1"
 
 
+async def test_insert_and_read_back_the_expiry_date(
+    pg_pool: asyncpg.Pool,
+    make_contact: Callable[..., Awaitable[int]],
+) -> None:
+    # vision-speed §4.4: the eye now reads the passport's own expiry date.
+    cid = await make_contact(id=910004, assigned_to=None)
+    repo = PassportRepository(pg_pool)
+    pid = await repo.insert(
+        contact_id=cid,
+        surname="KARIMOVA",
+        given_name="AZIZA",
+        patronymic=None,
+        dob=date(1998, 4, 12),
+        passport_no="AB1234567",
+        doc_type="international",
+        mrz=None,
+        telegram_file_id="tg-1",
+        file_row_id=None,
+        created_by=900001,
+        expiry_date=date(2029, 1, 15),
+    )
+    row = await repo.get(pid)
+    assert row is not None and row.expiry_date == date(2029, 1, 15)
+
+
+async def test_an_absent_expiry_reads_back_as_none(
+    pg_pool: asyncpg.Pool,
+    make_contact: Callable[..., Awaitable[int]],
+) -> None:
+    # Every pre-vision-speed row means "unknown", never "no expiry".
+    cid = await make_contact(id=910005, assigned_to=None)
+    repo = PassportRepository(pg_pool)
+    row = await repo.get(await _insert(repo, cid))
+    assert row is not None and row.expiry_date is None
+
+
 async def test_latest_for_contact_returns_newest(
     pg_pool: asyncpg.Pool,
     make_contact: Callable[..., Awaitable[int]],

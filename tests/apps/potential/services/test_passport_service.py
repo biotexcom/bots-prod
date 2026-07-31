@@ -49,7 +49,11 @@ def _service(pool: asyncpg.Pool) -> PassportApplyService:
 
 
 async def _apply(
-    svc: PassportApplyService, contact_id: int, *, mrz: str | None
+    svc: PassportApplyService,
+    contact_id: int,
+    *,
+    mrz: str | None,
+    expiry_date: date | None = None,
 ) -> tuple[int, bool | None]:
     return await svc.apply(
         contact_id=contact_id,
@@ -63,7 +67,33 @@ async def _apply(
         telegram_file_id="tgfile-2",
         file_row_id=None,
         created_by=900001,
+        expiry_date=expiry_date,
     )
+
+
+async def test_a_reused_row_backfills_a_missing_expiry(pg_pool: asyncpg.Pool) -> None:
+    # F-B7 reuse branch: the same passport re-read later, this time with an
+    # expiry the first read could not see — fill it in, never lose it.
+    cid = await make_contact_id(pg_pool)
+    svc = _service(pg_pool)
+    first, _ = await _apply(svc, cid, mrz=None, expiry_date=None)
+    second, _ = await _apply(svc, cid, mrz=None, expiry_date=date(2029, 1, 15))
+    assert second == first  # same row reused
+    row = await PassportRepository(pg_pool).get(first)
+    assert row is not None and row.expiry_date == date(2029, 1, 15)
+
+
+async def test_a_reused_row_never_overwrites_an_expiry_it_already_holds(
+    pg_pool: asyncpg.Pool,
+) -> None:
+    # The backfill fills a GAP; a later read that saw a different date must not
+    # silently rewrite what we already hold.
+    cid = await make_contact_id(pg_pool)
+    svc = _service(pg_pool)
+    first, _ = await _apply(svc, cid, mrz=None, expiry_date=date(2029, 1, 15))
+    await _apply(svc, cid, mrz=None, expiry_date=date(2031, 6, 1))
+    row = await PassportRepository(pg_pool).get(first)
+    assert row is not None and row.expiry_date == date(2029, 1, 15)
 
 
 async def test_apply_writes_passport_and_contact(pg_pool: asyncpg.Pool) -> None:

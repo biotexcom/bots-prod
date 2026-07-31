@@ -122,6 +122,10 @@ _LINK_SCHEMA: dict[str, Any] = {
         "given_name": {"type": "string"},
         "patronymic": {"type": "string"},
         "dob": {"type": "string", "description": "date of birth, ISO YYYY-MM-DD"},
+        "expiry_date": {
+            "type": "string",
+            "description": "when the passport expires, ISO YYYY-MM-DD",
+        },
         "passport_no": {"type": "string"},
         "doc_type": {"enum": sorted(DOC_TYPES)},
         "mrz": {"type": "string", "description": "the MRZ lines verbatim, if read"},
@@ -370,6 +374,26 @@ def _parse_date(raw: object) -> date | None:
         return date.fromisoformat(str(raw))
     except (ValueError, TypeError):
         return None
+
+
+def _expiry_from_args(
+    args: dict[str, Any], *, manager_id: int, contact_id: int
+) -> date | None:
+    """The passport's expiry as the eye read it, or None.
+
+    Contrast dob (which gates age and REFUSES): an expiry never blocks
+    anything, so an unreadable one is saved as NULL and reported to the
+    developers — never relayed to the manager, never a burnt turn."""
+    raw = args.get("expiry_date")
+    parsed = _parse_date(raw)
+    if raw and parsed is None:
+        logger.warning(
+            "producer_link_expiry_unparsed",
+            manager_id=manager_id,
+            contact_id=contact_id,
+            raw=str(raw),
+        )
+    return parsed
 
 
 def _donor_rejected_blocked(events: object) -> str | None:
@@ -761,6 +785,9 @@ async def _run_link_by_passport(args: dict[str, Any], ctx: ToolContext) -> ToolR
         # silently save dob=NULL — the donor gate would then run on the weaker
         # anketa age and a duplicate search would lose its DOB arm.
         return _error(ProducerMsg.DOB_ISO)
+    expiry_date = _expiry_from_args(
+        args, manager_id=ctx.telegram_id, contact_id=contact_id
+    )
     async with ctx.container() as req:
         files = await req.get(FilesRepository)
         file_row = await files.by_telegram_file_id(ctx.file_id)
@@ -806,6 +833,7 @@ async def _run_link_by_passport(args: dict[str, Any], ctx: ToolContext) -> ToolR
                 telegram_file_id=passport_file_id,
                 file_row_id=file_row.id if file_row is not None else None,
                 created_by=ctx.telegram_id,
+                expiry_date=expiry_date,
             )
         except PassportDobMissingError:
             # fix-4 §4.9: a dob-less read is refused at the service choke point;
@@ -2110,10 +2138,11 @@ def register() -> None:
             name="link_by_passport",
             description=(
                 "Save the read passport for this girl: inserts the passport row, "
-                "updates her name + date of birth, verifies the MRZ check digits. "
+                "updates her name + date of birth and stores the expiry date. "
                 "Pass linked_contact_id (+ matched_on, confidence, "
                 "confirmed_same_name) when the identity ladder found the same "
-                "person. Call on ✅ BEFORE send_to_lab."
+                "person. Stage it on the compose turn, BEFORE send_to_lab — the "
+                "✅ press commits both in order."
             ),
             input_schema=_LINK_SCHEMA,
             roles=frozenset(),

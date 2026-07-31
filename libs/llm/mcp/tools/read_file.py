@@ -149,7 +149,8 @@ async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
             )
             again = await service.read(
                 telegram_id=ctx.telegram_id,
-                prompt=read_prompt + _REREAD_SUFFIX.format(failing=_failing_members(mrz)),
+                prompt=read_prompt
+                + _REREAD_SUFFIX.format(failing=_failing_members(mrz)),
                 file_id=ctx.file_id,
                 surface=surface,
             )

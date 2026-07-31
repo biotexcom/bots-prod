@@ -77,6 +77,7 @@ _SCOPE_EVENTS: dict[HistoryScope, frozenset[EventType]] = {
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from datetime import date
 
     from apps.potential.models.candidate_event import CandidateEvent
     from apps.potential.models.card_data import PotentialCardData
@@ -349,15 +350,27 @@ def _treatment_part(card: PotentialCardData) -> str:
     return _stage("treatment", tr.kind)
 
 
+def _expiry_note(expiry: date | None, *, today: date) -> str:
+    """The passport's own expiry, as a FACT for the brain to voice once. It is a
+    warning, never a gate — the manager decides (owner 2026-07-31)."""
+    if expiry is None:
+        return ""
+    if expiry < today:
+        return f", expired {expiry.isoformat()}"
+    return f", expires {expiry.isoformat()}"
+
+
 def _passport_part(passport: PassportRecord | None) -> str:
     if passport is None:
         return "passport: none on file"
+    today = business_today()
+    expiry = _expiry_note(passport.expiry_date, today=today)
     read_date = (
         passport.created_at.astimezone(TASHKENT).date() if passport.created_at else None
     )
     if read_date is None:
-        return f"passport: № {passport.passport_no} (dob {passport.dob})"
-    age_days = (business_today() - read_date).days
+        return f"passport: № {passport.passport_no} (dob {passport.dob}{expiry})"
+    age_days = (today - read_date).days
     freshness = (
         "fresh, reusable"
         if age_days <= PASSPORT_FRESH_DAYS
@@ -365,7 +378,7 @@ def _passport_part(passport: PassportRecord | None) -> str:
     )
     return (
         f"passport: № {passport.passport_no} (dob {passport.dob}, "
-        f"read {read_date.isoformat()} — {freshness})"
+        f"read {read_date.isoformat()} — {freshness}{expiry})"
     )
 
 

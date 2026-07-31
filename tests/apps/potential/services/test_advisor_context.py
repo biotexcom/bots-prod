@@ -679,7 +679,7 @@ async def test_contact_link_suspected_renders_named() -> None:
 # ---- F-B6 (live acceptance 2026-07-06): program + passport in MANAGER state
 
 
-def _passport(created_at: datetime) -> object:
+def _passport(created_at: datetime, *, expiry_date: date | None = None) -> object:
     from apps.potential.repositories.passport_repo import PassportRecord
 
     return PassportRecord(
@@ -693,8 +693,54 @@ def _passport(created_at: datetime) -> object:
         doc_type="international",
         mrz=None,
         telegram_file_id="tg-1",
+        expiry_date=expiry_date,
         created_at=created_at,
     )
+
+
+async def test_passport_line_states_an_expiry_as_a_fact() -> None:
+    # vision-speed §4.4: the expiry is a FACT the brain voices once — never a
+    # gate. The manager decides (owner 2026-07-31).
+    with patch(
+        "apps.potential.services.advisor_context.business_today",
+        return_value=date(2026, 7, 6),
+    ):
+        builder = _builder_for(
+            _card(),
+            passport=_passport(
+                datetime(2026, 7, 6, 10, 0, tzinfo=UTC), expiry_date=date(2029, 1, 15)
+            ),
+        )
+        result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+    assert "expires 2029-01-15" in result
+
+
+async def test_passport_line_names_an_expired_document() -> None:
+    with patch(
+        "apps.potential.services.advisor_context.business_today",
+        return_value=date(2026, 7, 6),
+    ):
+        builder = _builder_for(
+            _card(),
+            passport=_passport(
+                datetime(2026, 7, 6, 10, 0, tzinfo=UTC), expiry_date=date(2026, 5, 1)
+            ),
+        )
+        result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+    assert "expired 2026-05-01" in result
+    assert "refus" not in result.lower()  # a fact, never a gate
+
+
+async def test_a_passport_without_an_expiry_says_nothing_about_one() -> None:
+    with patch(
+        "apps.potential.services.advisor_context.business_today",
+        return_value=date(2026, 7, 6),
+    ):
+        builder = _builder_for(
+            _card(), passport=_passport(datetime(2026, 7, 6, 10, 0, tzinfo=UTC))
+        )
+        result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+    assert "expire" not in result
 
 
 async def test_state_carries_program_and_no_passport() -> None:

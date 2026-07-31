@@ -326,6 +326,30 @@ def _link_args(**over: Any) -> dict[str, Any]:
     return args
 
 
+async def test_link_by_passport_saves_the_expiry_date(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    await tools["link_by_passport"].run(
+        _link_args(expiry_date="2029-01-15"), _ctx(container, file_id="tg-passport-1")
+    )
+    assert mocks.apply.apply.await_args.kwargs["expiry_date"] == date(2029, 1, 15)
+
+
+async def test_link_by_passport_never_refuses_an_unreadable_expiry(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # owner 2026-07-31: passport dates NEVER block. An unparseable expiry saves
+    # NULL and warns the developers — a refusal here would burn a whole turn.
+    with structlog.testing.capture_logs() as logs:
+        out = await tools["link_by_passport"].run(
+            _link_args(expiry_date="15.01.29"),
+            _ctx(container, file_id="tg-passport-1"),
+        )
+    assert not out.get("is_error")
+    assert mocks.apply.apply.await_args.kwargs["expiry_date"] is None
+    assert any(log["event"] == "producer_link_expiry_unparsed" for log in logs)
+
+
 async def test_link_by_passport_requires_ctx_file_id(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:

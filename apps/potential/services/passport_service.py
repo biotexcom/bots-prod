@@ -54,6 +54,7 @@ class PassportApplyService:
         telegram_file_id: str,
         file_row_id: int | None,
         created_by: int,
+        expiry_date: date | None = None,
     ) -> tuple[int, bool | None]:
         """INSERT passport row; UPDATE contacts SET name=«Фамилия Имя
         [Отчество]», date_of_birth=dob; run verify_mrz(mrz) when mrz is not
@@ -86,10 +87,24 @@ class PassportApplyService:
             if reuse:
                 assert latest is not None  # narrowed by `reuse`
                 passport_id = latest.id
+                backfill_expiry = latest.expiry_date is None and expiry_date is not None
+                if backfill_expiry:
+                    # A later read saw what the first could not — fill the gap,
+                    # never overwrite a value we already hold.
+                    await conn.execute(
+                        """
+                        UPDATE call_bot.contact_passports
+                        SET expiry_date = $1
+                        WHERE id = $2 AND expiry_date IS NULL
+                        """,
+                        expiry_date,
+                        passport_id,
+                    )
                 logger.info(
                     "passport_row_reused",
                     contact_id=contact_id,
                     passport_id=passport_id,
+                    expiry_backfilled=backfill_expiry,
                 )
             else:
                 passport_id = await self._repo.insert(
@@ -104,6 +119,7 @@ class PassportApplyService:
                     telegram_file_id=telegram_file_id,
                     file_row_id=file_row_id,
                     created_by=created_by,
+                    expiry_date=expiry_date,
                     conn=conn,
                 )
             await conn.execute(
@@ -133,6 +149,7 @@ class PassportApplyService:
             doc_type=doc_type,
             name=name,
             dob=str(dob) if dob else None,
+            expiry=str(expiry_date) if expiry_date else None,
             mrz_ok=mrz_ok,
             created_by=created_by,
         )

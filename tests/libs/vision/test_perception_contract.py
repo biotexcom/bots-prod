@@ -4,8 +4,6 @@ the date module that reads them. A rename in one place must go red here."""
 
 from __future__ import annotations
 
-import pytest
-
 from libs.core.passport_dates import _BIRTH_KEYS, _EXPIRY_KEYS
 from libs.vision.prompt import (
     PASSPORT_FIELDS,
@@ -20,10 +18,6 @@ def test_every_passport_field_is_asked_for_by_name() -> None:
         assert f'"{field}"' in PERCEPTION_PROMPT_IMAGE, field
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="expiry_date joins _LINK_SCHEMA in T3 — this xfail must be deleted there",
-)
 def test_the_link_tool_accepts_every_saved_passport_field() -> None:
     from apps.potential.mcp_producer_tools import _LINK_SCHEMA
 

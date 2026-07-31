@@ -20,7 +20,7 @@ DOC_TYPES: frozenset[str] = frozenset(get_args(PassportDocType.__value__))
 
 _COLUMNS = (
     "id, contact_id, surname, given_name, patronymic, dob, passport_no, "
-    "doc_type, mrz, telegram_file_id, created_at"
+    "doc_type, mrz, telegram_file_id, expiry_date, created_at"
 )
 
 
@@ -36,6 +36,10 @@ class PassportRecord:
     doc_type: PassportDocType
     mrz: str | None
     telegram_file_id: str
+    # vision-speed §4.4: the passport's own expiry, as read by the eye. None =
+    # UNKNOWN (every pre-vision-speed row), never "does not expire". It warns
+    # the manager; it never blocks a send.
+    expiry_date: date | None = None
     # None only on hand-built test records; the read path always fills it.
     created_at: datetime | None = None
 
@@ -58,6 +62,7 @@ def _record_from_row(row: asyncpg.Record) -> PassportRecord:
         doc_type=cast(PassportDocType, doc_type),
         mrz=row["mrz"],
         telegram_file_id=row["telegram_file_id"],
+        expiry_date=row["expiry_date"],
         created_at=row["created_at"],
     )
 
@@ -82,6 +87,7 @@ class PassportRepository:
         telegram_file_id: str,
         file_row_id: int | None,
         created_by: int,
+        expiry_date: date | None = None,
         conn: asyncpg.Connection | None = None,
     ) -> int:
         """INSERT one passport row; `conn` lets PassportApplyService run this
@@ -97,9 +103,9 @@ class PassportRepository:
             """
             INSERT INTO call_bot.contact_passports
                 (contact_id, surname, given_name, patronymic, dob, passport_no,
-                 doc_type, mrz, telegram_file_id, file_id, created_by,
-                 original_contact_id)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $1)
+                 doc_type, mrz, telegram_file_id, expiry_date, file_id,
+                 created_by, original_contact_id)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $1)
             RETURNING id
             """,
             contact_id,
@@ -111,6 +117,7 @@ class PassportRepository:
             doc_type,
             mrz,
             telegram_file_id,
+            expiry_date,
             file_row_id,
             created_by,
         )
