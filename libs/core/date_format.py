@@ -86,6 +86,18 @@ def format_day_month(d: date, *, today: date | None = None) -> str:
     return f"{base} {d.year}" if d.year != today.year else base
 
 
+def format_day_month_year(d: date) -> str:
+    """Day + month name + YEAR, always: «28 июля 2026» / «28 iyul 2026».
+
+    Unlike `format_day_month` the year is unconditional — the обзвон history
+    block's dates are the eye's anchor and must never be ambiguous, so the line
+    reads the same whenever it is opened. No «г.», no trailing dot. The month
+    name follows the reader's language (`_lang_var`).
+    """
+    month = _MONTH_UZ if _lang_var.get() == "uz" else _MONTH_RU
+    return f"{d.day} {month[d.month]} {d.year}"
+
+
 def format_day_month_short(d: date, *, today: date | None = None) -> str:
     if today is None:
         today = business_today()

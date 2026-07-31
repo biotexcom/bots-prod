@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: fe421c397 · symbols 693 · documented 416 · undocumented 277 -->
+<!-- generated: 50c0cccf8 · symbols 694 · documented 417 · undocumented 277 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -186,7 +186,8 @@
 `format_anketa_block(title, name, city, age, height, weight, children_count, cesarean_count, blood_type, phones) -> str` — Title + phone block + label-per-line anketa. Used by BOTH cards. · `libs/templates/anketa_block.py:45`
 `format_bmi_line(height_cm, weight_kg) -> str` — Standalone `📊 ИМТ: X` line. Suffix ⬆️/⬇️ only when out of [18, 33]. · `libs/templates/anketa_block.py:26`
 `format_day_month(d, today) -> str` · `libs/core/date_format.py:79`
-`format_day_month_short(d, today) -> str` · `libs/core/date_format.py:89`
+`format_day_month_short(d, today) -> str` · `libs/core/date_format.py:101`
+`format_day_month_year(d) -> str` — Day + month name + YEAR, always: «28 июля 2026» / «28 iyul 2026». · `libs/core/date_format.py:89`
 `format_phone_block(phones) -> str` — Build the card phone block, or "" when there are no phones. · `libs/templates/phone_block.py:101`
 `format_phone_markers(phone, show_star) -> str` — Clickable channel markers for one phone: ⭐ (primary) 💬 (wa.me) 📣 (t.me). · `libs/templates/phone_block.py:70`
 
