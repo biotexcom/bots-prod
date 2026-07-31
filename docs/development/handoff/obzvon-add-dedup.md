@@ -1,11 +1,11 @@
 # Hand-off — obzvon-add-dedup
 
 **Backlog row:** `docs/development/backlog.md` → Backlog → call_bot → "obzvon-add-dedup".
-**Design:** — not written yet (this is a SEED: the backlog row + the owner chat of 2026-07-30 are the input).
+**Design:** `docs/development/plans/2026-07-30-obzvon-add-dedup-design.md` (READ FIRST — the full spec).
 **Plan:** — not written yet
 
 ## Checklist
-- [ ] Design · commit `<hash>`
+- [x] Design · commit `62e56f66c`
 - [ ] Plan · commit `<hash>`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
@@ -132,8 +132,10 @@ All from the owner, in chat, 2026-07-30. Do NOT re-litigate; do NOT re-ask at De
 12. **Dates carry the YEAR, always** (owner 2026-07-30: «и давай год ставить»): `28 июля 2026`.
     No «г.», no dot after the year. Business time is Tashkent, like every manager-facing date
     (`.claude/rules/timezone.md`). **The month name follows the reader's language** — an Uzbek
-    trainee reads `28 iyul 2026`. Take the month names from the existing bilingual dictionary
-    `libs/telegram/calendar.py::_MONTHS`; do not author a second one.
+    trainee reads `28 iyul 2026`. Month names come from an EXISTING bilingual source; do not
+    author a second one. (Design superseded the original `calendar.py::_MONTHS` pointer with the
+    better existing home: `libs/core/date_format.py` — the purpose-built bilingual date RENDERER
+    with the same month tables — extended with an always-year variant. Design §2.5/§4.6.)
 13. **EVERY string on this screen is bilingual RU/UZ — owner 2026-07-30, no exceptions.** The
     project rule (`.claude/rules/templates.md` §11) already demands `_t(ru, uz)` plus a test that
     asserts the UZ branch; this item exists because the screen is assembled from four different
@@ -201,6 +203,11 @@ All from the owner, in chat, 2026-07-30. Do NOT re-litigate; do NOT re-ask at De
     word already tells you which side wrote it.
 22. **Delivery:** the dev cycle runs on `master`; production gets ONE port commit on `main`. The
     conveyor work on `master` must NOT reach production. See the next section.
+23. **`in_program` girl → truthful refusal** (owner 2026-07-31, closing the one gap the six
+    branches left): the screen shows a NEW pair «✅ Она уже в программе» / «✅ U allaqachon
+    dasturda», `[◀ Отмена]` only, evaluated right after the two Потенциальные branches; the save
+    re-refuses in-transaction. Without it the save would adopt her back to `hot` and silently
+    pull her OUT of the program (the 24241 live case). Design §4.4 branch 4 + §4.7d.
 
 ## SCREEN — the exact surface, owner-approved 2026-07-30
 Every mockup below is drawn from REAL production rows, so the shapes are not hypothetical.
@@ -424,33 +431,25 @@ amendment (a PORT-commit clause) is queued for the Saturday selfheal run; do not
 this phase.
 
 ## SCOPE of next step
-Design only. Produce `docs/development/plans/2026-07-30-obzvon-add-dedup-design.md` covering:
-- the state machine of the post-phone screen (the six ordered branches of LOCKED §2), which
-  existing string serves which branch, and where the history block of LOCKED §11 is composed;
-- the adopt-vs-insert transaction (LOCKED §5): where the digit-keyed lookup lives, what is locked,
-  what is written, what the pipeline event carries;
-- take-and-replace (LOCKED §3–4): which Redis keys move, who re-renders, what happens when the
-  batch is exhausted or the previous holder has her card open;
-- phone merge semantics and the ⭐ invariant (LOCKED §6 and §20);
-- **the edit path `PUT /form/{contact_id}`** — it writes phones with no duplicate check at all, so
-  the guard test cannot go green without it; decide its rule (refuse a number that lives on another
-  live card, with the same «two different cards» message as LOCKED §8) and keep its REPLACE
-  semantics, which are correct there;
-- the lock drop of LOCKED §15 and the domain check that replaces it, the two failure surfaces of
-  §16–§18, and the ORDER of the two production data jobs against them;
-- the trashed-number path of LOCKED §10 — a new card beside the trash row, the
-  `manual_add_trash_resurfaced` log line, and the history block that explains the empty card;
-- the query that builds the history block: it spans the live card's events AND every trash row
-  carrying the same number, since a resurfaced girl's past lives on the old id;
-- which reader serves the digit-keyed lookup — reuse `libs/ad_intake/repo.py` or promote a shared
-  one; `get_existing_phones` is currently dead and is the natural home;
-- the 5 → 10 change and its migration;
-- Georgia: the five places plus the authored `ge.svg`;
-- the test plan, INCLUDING which of those tests exist in `main`'s old layout;
-- a short "delivery" section that simply points at `## PORT TO main` in this file — do not
-  paraphrase the protocol, it rots when copied.
+Plan only (invoke `dev-plan`). Turn the design's 17 numbered changes into a zero-context TDD task
+list. Everything the plan needs is decided — the design's §4.1–§4.17 are the spec; do NOT
+re-open LOCKED items or the §2 decisions. Plan-specific duties the design explicitly delegated:
+- verify whether a callback-flow "already returned" popup template EXISTS before authoring the
+  new pair in change 12 (design §4.12 — never invent a string when one exists);
+- read the exact custom-reason `reason_code` value from `callback_flow.py` for Job B's return
+  event (design §4.13 — no new persisted vocabulary);
+- run the full path-grep for the `batch_cleanup` promotion's reference sites (design §4.9 names
+  the known ones: `return_flow.py` + its tests);
+- task the `_drain_all_renders` extension for the new take-replace fire-and-forget module
+  (testing.md §21) and the webapp JS test updates for GE;
+- sequence tasks so migrations 024/025 land WITH their consumers and the port-bound test rewrites
+  are a named task, not an afterthought;
+- decide whether change 12's aligned failure arms extract one shared helper (allowed, not
+  required — design §4.12).
 
 ## READ-FIRST
+0. `docs/development/plans/2026-07-30-obzvon-add-dedup-design.md` — the full spec; §3 is the
+   change map, §4 the per-change detail, §4.17 + this file's `## PORT TO main` the delivery.
 1. The backlog row `obzvon-add-dedup` — it carries the live evidence from the 2026-07-30 cleanup
    (12 duplicate groups / 25 cards hand-trashed, the named contact ids, the `+`-prefix storage
    inconsistency). It is the factual base of the phase; this hand-off does not repeat it.
@@ -583,8 +582,17 @@ Design only. Produce `docs/development/plans/2026-07-30-obzvon-add-dedup-design.
   `format_anketa_block`, not as one button each; the 📞 button dials the ⭐ number.
 
 ## NOT DONE / residual (mandatory)
-- No design, no plan, no code. This session investigated production and rehearsed the port; that
-  is all.
+- Design DONE (`62e56f66c`, 2026-07-31); no plan, no code. Design-stage additions the Plan must
+  not lose: the ad-intake lookups' exact-string weakness is IN scope (design change 3); the
+  `update_form` two-pool-call atomicity gap closes with change 8; the potential-side SERVICE code
+  of changes 11/12 never ports (only the `db/**` migration does — design §4.17 not-ported list);
+  two consciously ACCEPTED risks are recorded as grill G8 (prod loses the four indexes until the
+  big-bang) and G9 (prod's QA assistant describes the old add flow until the big-bang).
+- Design-session selfheal journal: 0 observations journaled (breaker `doors=closed`); one estate
+  gap recorded HERE instead per the fix-3 precedent: `call_bot` has NO
+  `logging-events.md` registry while `logging.md` §8 demands one per project (potential/lab/
+  doctor have theirs) — this phase adds new business events and has nowhere to register them;
+  queued for Saturday.
 - **Neither production data job ran.** Job A and Job B are written down, rehearsed where possible,
   and waiting for the owner's go — he said «я не хочу сейчас». The only writes this session made to
   production were inside a transaction that was rolled back; the counts were re-read afterwards and
@@ -612,6 +620,18 @@ Design only. Produce `docs/development/plans/2026-07-30-obzvon-add-dedup-design.
   revive as the digit-keyed lookup or delete.
 
 ## Self-review (mandatory)
+Design session (2026-07-31):
+- **What I missed first:** LOCKED §15's service half cannot reach production (apps/potential
+  never ports) — caught only while verifying the port map, after the §3 table was drafted; the
+  db-only migration split is the cure. Habit: for a port-constrained phase, check EVERY change's
+  branch-reachability at the moment it enters the change table, not at the delivery section.
+- **Done twice:** the §3 files column was written before §4 and needed a re-sync pass afterwards
+  (rows 4/7/8/9/14) — next time draft the files column LAST.
+- **Simpler:** the grill found the in-txn re-evaluation (G10/§4.7d) makes the screen's own
+  race-window analysis mostly moot — the save-side check is the only load-bearing one.
+- **Time leak:** none material; the two spikes were one-liners and saved a wrong assumption each.
+
+Seed session (2026-07-30):
 - **The rollback rehearsal earned its keep, twice.** Running the event move inside
   `BEGIN … ROLLBACK` before proposing it caught the unique index that would have failed the job
   halfway; running a second one against Zamira turned "I think a second return is impossible" into
@@ -654,9 +674,9 @@ Design only. Produce `docs/development/plans/2026-07-30-obzvon-add-dedup-design.
   words. The written artifact should have been started earlier, with the chat pointing at it.
 
 ## NEXT
-Design — invoke `dev-design` → `docs/development/plans/2026-07-30-obzvon-add-dedup-design.md`.
-Per `.claude/rules/agent-models.md`, a session that BEARS a new design file runs on Fable +
-ultracode; the owner switches the model, the session never switches itself.
+Plan — invoke `dev-plan` → `docs/development/plans/2026-07-30-obzvon-add-dedup-plan.md`.
+Per `.claude/rules/agent-models.md`, Plan (code against ready decisions) runs on Opus 5 + xhigh;
+the owner switches the model, the session never switches itself.
 
 ## OUT of scope
 - Everything on `master` that belongs to the medtrack conveyor — `apps/potential`, `apps/lab`,
