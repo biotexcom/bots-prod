@@ -55,8 +55,9 @@ class SurfaceConfig:
     # surface's memory group). None for memory-less surfaces. Same closed set as
     # the store's own `Surface` literal, so a typo can't split a manager's memory.
     memory_namespace: MemoryNamespace | None = None
-    # The CLI turn cap for this surface. None drops the cap entirely (the QA
-    # assistant's Skills flow). A rich producer compose turn is read_file +
+    # The CLI turn cap for this surface. None drops the cap entirely — the way
+    # QA's DIRECTLY-built manager runs (no SurfaceConfig row; no config here
+    # sets None today). A rich producer compose turn is read_file +
     # search_identity + record_identity_answer + link_by_passport +
     # set_switch_program + send_to_lab + the reply — about 8 assistant turns.
     max_turns: int | None = 3

@@ -99,8 +99,10 @@ def _failing_members(checks: MrzChecksPayload) -> str:
 
 def _perception_mime(file_kind: str | None) -> str:
     """The mime the perception selector needs. Only the video/non-video split
-    changes the prompt, and `ctx.file_kind` is CODE-supplied, so this coarse
-    mapping is exact for that decision."""
+    changes the prompt. `ctx.file_kind` is the CODE-supplied TRANSPORT kind, so
+    a video sent as a Telegram document reads with the image prompt on this
+    LIVE path (the prefetch, which sees the real mime, uses the video prompt) —
+    a degraded-but-readable edge, not a crash."""
     return "video/mp4" if file_kind == "video" else "image/jpeg"
 
 

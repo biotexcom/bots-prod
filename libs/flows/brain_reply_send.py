@@ -109,6 +109,20 @@ async def _send_albums(
     chunks = [photo_ids[i : i + ALBUM_MAX] for i in range(0, len(photo_ids), ALBUM_MAX)]
     for ci, chunk in enumerate(chunks):
         last_album = ci == len(chunks) - 1
+        if len(chunk) == 1:
+            # Telegram takes 2-10 items per sendMediaGroup — an 11th/21st face
+            # (a 1-long remainder chunk) travels as a plain photo, the same
+            # guard `libs.telegram.media_albums.post_file_albums` carries.
+            tail_caption = caption if (last_album and caption_fits) else None
+            msg = await send_photo(
+                deps,
+                chunk[0],
+                caption=tail_caption,
+                parse_mode="HTML" if tail_caption else None,
+                reply_parameters=reply_parameters if ci == 0 else None,
+            )
+            ids.append(msg.message_id)
+            continue
         media = [
             input_media_for(
                 "photo",

@@ -578,10 +578,13 @@ async def _resolve_photo_markers(
         return ()
     data = await deps.state.get_data()
     allowed = {str(i) for i in data.get("identity_photo_ids", [])}
-    for pid in photo_ids:
+    # A stuttered id ([[PHOTO: p1, p1]]) must not show the same face twice —
+    # dedup first, order preserved (one face per candidate, C37 principle 3).
+    deduped = tuple(dict.fromkeys(photo_ids))
+    for pid in deduped:
         if pid not in allowed:
             logger.warning("brain_dialog_photo_rejected", file_id=pid, **log_extra)
-    return tuple(pid for pid in photo_ids if pid in allowed)
+    return tuple(pid for pid in deduped if pid in allowed)
 
 
 def _seam_reply_targets(deps: BrainTurnDeps) -> frozenset[int]:

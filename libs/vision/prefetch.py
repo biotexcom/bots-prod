@@ -66,7 +66,8 @@ class VisionPrefetchService:
             ),
             name=f"vision-prefetch-{file_id}",
         )
-        # The registry IS the strong reference (3.12+ holds tasks weakly); an
+        # The registry IS the strong reference (asyncio has always held its
+        # task set weakly — a bare create_task can be GC'd mid-flight); an
         # entry is dropped only by eviction or by a cancelled task.
         self._entries[file_id] = _Entry(task=task, started_at=time.monotonic())
         task.add_done_callback(lambda t: self._on_done(file_id, t))

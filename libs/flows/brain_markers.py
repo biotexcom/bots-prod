@@ -115,7 +115,9 @@ def split_photo_line(text: str) -> tuple[str, tuple[str, ...]]:
     body, value = _split_marker_line(text, PHOTO_PREFIX)
     if value is None:
         return body, ()
-    return body, tuple(part for part in value.replace(",", " ").split() if part)
+    # str.split() with no separator already collapses runs of whitespace and
+    # drops empty results — no extra empty-string filter is needed.
+    return body, tuple(value.replace(",", " ").split())
 
 
 def split_silent_line(text: str) -> tuple[str, str | None]:

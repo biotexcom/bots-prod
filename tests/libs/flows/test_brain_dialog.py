@@ -1378,6 +1378,65 @@ async def test_the_album_keyboard_rides_its_own_trailing_message(
     assert last_send_kwargs(bot)["reply_markup"] is not None
 
 
+async def test_album_caption_overflow_leaves_every_item_bare(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # Telegram caps a caption at 1024 chars — an over-long body must not ride
+    # any album item, or Telegram rejects the whole sendMediaGroup.
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    await engine_deps.state.update_data(identity_photo_ids=["p1", "p2"])
+    bot = _as_mock(engine_deps.bot)
+    bot.send_media_group.return_value = [MagicMock(message_id=950)]
+    long_body = "оченьдлинно" * 100  # ≫ 1024 chars
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=(f"{long_body}\n[[PHOTO: p1, p2]]", None)),
+    ):
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    media = bot.send_media_group.await_args.kwargs["media"]
+    assert all(m.caption is None for m in media)
+
+
+async def test_album_caption_overflow_carrier_is_the_full_body(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # When the body cannot ride the pack as a caption, the trailing carrier
+    # must be the body itself — a short confirm prompt would silently REPLACE
+    # the brain's actual answer to the manager.
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    await engine_deps.state.update_data(identity_photo_ids=["p1", "p2"])
+    bot = _as_mock(engine_deps.bot)
+    bot.send_media_group.return_value = [MagicMock(message_id=951)]
+    long_body = "первая нашлась в мае, вторая в июле — " + "детали " * 200
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=(f"{long_body}\n[[PHOTO: p1, p2]]", None)),
+    ):
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    assert "первая нашлась в мае" in last_send_kwargs(bot)["text"]
+
+
+async def test_a_duplicated_id_posts_its_photo_once(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # A brain that stutters ([[PHOTO: p1, p1]]) must not show the same face
+    # twice — one face per candidate (C37 principle 3).
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    await engine_deps.state.update_data(identity_photo_ids=["p1"])
+    bot = _as_mock(engine_deps.bot)
+    bot.send_photo.return_value = MagicMock(message_id=952)
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("Она?\n[[PHOTO: p1, p1]]", None)),
+    ):
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    bot.send_media_group.assert_not_awaited()
+    bot.send_photo.assert_awaited_once()
+
+
 async def test_a_hallucinated_id_is_dropped_and_the_rest_still_posts(
     engine_deps: BrainTurnDeps, ctx: ToolContext
 ) -> None:
@@ -1416,6 +1475,32 @@ async def test_one_photo_still_takes_the_captioned_single_send(
         await drain_pending_streams()
     bot.send_media_group.assert_not_awaited()
     assert bot.send_photo.await_args.kwargs["caption"]
+
+
+async def test_an_eleventh_face_arrives_as_a_plain_photo_not_a_crash(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # 11 ids chunk into [10, 1] — Telegram rejects a 1-item sendMediaGroup
+    # (2-10 required), so the remainder face must travel as a plain photo,
+    # carrying the caption as the LAST posted item.
+    ids = [f"p{i}" for i in range(11)]
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    await engine_deps.state.update_data(identity_photo_ids=ids)
+    bot = _as_mock(engine_deps.bot)
+    bot.send_media_group.return_value = [MagicMock(message_id=960)]
+    bot.send_photo.return_value = MagicMock(message_id=961)
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("Все они\n[[PHOTO: " + ", ".join(ids) + "]]", None)),
+    ):
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    calls = bot.send_media_group.await_args_list
+    assert [len(c.kwargs["media"]) for c in calls] == [10]
+    assert calls[0].kwargs["media"][-1].caption is None
+    bot.send_photo.assert_awaited_once()
+    assert bot.send_photo.await_args.kwargs["photo"] == "p10"
+    assert "Все они" in bot.send_photo.await_args.kwargs["caption"]
 
 
 async def test_more_than_ten_candidates_chunk_into_successive_albums(

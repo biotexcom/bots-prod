@@ -483,10 +483,12 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
         # vision-speed §4.10: the SESSION POINTER is the oracle, not a
         # write-ahead FSM flag. The pointer exists iff SOME turn of this dialog
         # SUCCEEDED (`set_pointer` fires only on success; entry's
-        # `leave_claude_surface` clears it), so every failure path — a
-        # first-turn error, a turn-limit banner, a lost session — converges on
-        # «no session ⇒ full preamble next message». That is what kills the
-        # bare-INPUT confabulations at the root.
+        # `leave_claude_surface` clears it), so every path that LOSES the
+        # session — a first-turn error, a `fail_and_clear` resume failure —
+        # converges on «no session ⇒ full preamble next message». A mid-dialog
+        # turn-limit deliberately KEEPS the healthy session (T11: no retry, no
+        # pointer write), and its own memory is what makes the bare-INPUT
+        # resume safe there. That split kills the confabulations at the root.
         store = process_manager.session_store
         has_session = store is not None and await store.get_pointer(tid) is not None
         if not has_session:

@@ -391,8 +391,9 @@ def _expiry_from_args(
     """The passport's expiry as the eye read it, or None.
 
     Contrast dob (which gates age and REFUSES): an expiry never blocks
-    anything, so an unreadable one is saved as NULL and reported to the
-    developers — never relayed to the manager, never a burnt turn."""
+    anything, so an unreadable one is saved as NULL and logged as a WARNING
+    (visible in logs, NOT paged to the error topic — ERROR+ only there) —
+    never relayed to the manager, never a burnt turn."""
     raw = args.get("expiry_date")
     parsed = _parse_date(raw)
     if raw and parsed is None:
@@ -605,7 +606,8 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
         # STAGE POINT — every seatbelt above has passed; nothing has been
         # written yet (fix-3 §4.6).
         if (staged := await _stage_or_refuse(ctx, "send_to_lab", args)) is not None:
-            # The note rides the STAGED reply only — after the press it is
+            # The note rides every PRE-PRESS reply this returns (the staged
+            # park, and the rare unconfirmed refusal) — after the press it is
             # post-commit noise.
             return _with_note(staged, stale_note)
         assert row is not None  # narrowed: the press path always has the row

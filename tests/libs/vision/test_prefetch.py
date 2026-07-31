@@ -11,7 +11,7 @@ import structlog.testing
 
 from libs.llm.engine.document_reader import DocumentFacts, DocumentReaderService
 from libs.models.enums import Surface
-from libs.vision.prefetch import VisionPrefetchService
+from libs.vision.prefetch import _MAX_ENTRIES, VisionPrefetchService
 
 
 def _service(facts: DocumentFacts | None = None) -> AsyncMock:
@@ -98,6 +98,21 @@ async def test_the_video_prompt_is_chosen_by_mime() -> None:
     svc.start(file_id="v1", mime="video/mp4", telegram_id=7, contact_id=1)
     await svc.claim("v1")
     assert reader.read.await_args.kwargs["prompt"] is PERCEPTION_PROMPT_VIDEO
+
+
+async def test_the_done_overflow_is_trimmed_back_to_the_cap() -> None:
+    # 300 finished-but-unclaimed reads must not sit in the registry forever —
+    # the next start() trims the oldest DONE entries down to the cap
+    # (Post-work mutation probe: neutering the trim slice went unpunished).
+    reader = AsyncMock(spec=DocumentReaderService)
+    reader.read.return_value = DocumentFacts(doc_type="passport", parse_ok=True)
+    svc = VisionPrefetchService(reader)
+    for i in range(300):
+        svc.start(file_id=f"f{i}", mime="image/jpeg", telegram_id=7, contact_id=1)
+    await svc.drain()  # all 300 are DONE now
+    svc.start(file_id="fresh", mime="image/jpeg", telegram_id=7, contact_id=1)
+    assert len(svc._entries) <= _MAX_ENTRIES + 1  # cap survivors + the fresh one
+    await svc.drain()
 
 
 async def test_a_running_read_older_than_the_ttl_survives_eviction() -> None:

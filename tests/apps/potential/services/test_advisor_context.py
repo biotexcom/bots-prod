@@ -679,7 +679,9 @@ async def test_contact_link_suspected_renders_named() -> None:
 # ---- F-B6 (live acceptance 2026-07-06): program + passport in MANAGER state
 
 
-def _passport(created_at: datetime, *, expiry_date: date | None = None) -> object:
+def _passport(
+    created_at: datetime | None, *, expiry_date: date | None = None
+) -> object:
     from apps.potential.repositories.passport_repo import PassportRecord
 
     return PassportRecord(
@@ -741,6 +743,20 @@ async def test_a_passport_without_an_expiry_says_nothing_about_one() -> None:
         )
         result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
     assert "expire" not in result
+
+
+async def test_a_record_without_a_read_date_still_states_the_expiry() -> None:
+    # created_at=None (hand-built records) + a known expiry: the no-read-date
+    # branch interpolates the expiry note too — pin the rendered string.
+    with patch(
+        "apps.potential.services.advisor_context.business_today",
+        return_value=date(2026, 7, 6),
+    ):
+        builder = _builder_for(
+            _card(), passport=_passport(None, expiry_date=date(2026, 5, 1))
+        )
+        result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+    assert "expired 2026-05-01" in result
 
 
 async def test_state_carries_program_and_no_passport() -> None:
