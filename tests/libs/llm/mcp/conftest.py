@@ -12,8 +12,8 @@ from libs.models.enums import ManagerRole, Surface
 @pytest.fixture
 def make_tool_context() -> Callable[..., ToolContext]:
     """Factory for a `ToolContext` with mocked bot + container. Accepts
-    `role=` and `surface=` overrides; the container is a MagicMock so a test
-    can set `.get = AsyncMock(...)` to stub Dishka resolution."""
+    `role=`, `surface=` and `file_kind=` overrides; the container is a MagicMock
+    so a test can set `.get = AsyncMock(...)` to stub Dishka resolution."""
 
     def _make(
         *,
@@ -21,6 +21,7 @@ def make_tool_context() -> Callable[..., ToolContext]:
         surface: Surface | None = None,
         telegram_id: int = 1,
         file_id: str | None = None,
+        file_kind: str | None = None,
     ) -> ToolContext:
         return ToolContext(
             telegram_id=telegram_id,
@@ -29,6 +30,7 @@ def make_tool_context() -> Callable[..., ToolContext]:
             container=MagicMock(),
             surface=surface,
             file_id=file_id,
+            file_kind=file_kind,
         )
 
     return _make

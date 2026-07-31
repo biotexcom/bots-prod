@@ -26,6 +26,7 @@ from libs.core.timezone import business_today
 from libs.llm.engine.document_reader import DocumentReaderService
 from libs.llm.mcp.registry import AssistantTool, ToolContext, ToolResult, register_tool
 from libs.models.enums import Surface
+from libs.vision.prompt import perception_prompt_for
 
 logger = structlog.get_logger(__name__)
 
@@ -95,17 +96,39 @@ def _failing_members(checks: MrzChecksPayload) -> str:
     )
 
 
+def _perception_mime(file_kind: str | None) -> str:
+    """The mime the perception selector needs. Only the video/non-video split
+    changes the prompt, and `ctx.file_kind` is CODE-supplied, so this coarse
+    mapping is exact for that decision."""
+    return "video/mp4" if file_kind == "video" else "image/jpeg"
+
+
 async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     if ctx.on_stage is not None:
         ctx.on_stage("reading")  # 👀 ladder icon while vision reads (fix-2 §4.11A)
     # Resolve from the APP parent container — NEVER the closed REQUEST
     # sub-container (the MCP1 lesson; reuse §8).
     service = await ctx.container.get(DocumentReaderService)
+    surface = ctx.surface or Surface.DOCUMENT_READER
+    # vision-speed §4.2: on the manager surface the EYE's contract is fixed by
+    # code (verbatim perception, per-type JSON). The model-supplied `prompt`
+    # stays in the schema and in the logs, but it no longer shapes the read —
+    # lab/doctor keep the neutral preamble + their caller prompt untouched.
+    model_prompt = str(args.get("prompt", ""))
+    read_prompt = model_prompt
+    if surface is Surface.MANAGER_ANALYSES:
+        read_prompt = perception_prompt_for(_perception_mime(ctx.file_kind))
+        logger.info(
+            "read_file_perception_prompt",
+            telegram_id=ctx.telegram_id,
+            file_kind=ctx.file_kind,
+            model_prompt=model_prompt,
+        )
     facts = await service.read(
         telegram_id=ctx.telegram_id,
-        prompt=str(args.get("prompt", "")),
+        prompt=read_prompt,
         file_id=ctx.file_id,
-        surface=ctx.surface or Surface.DOCUMENT_READER,
+        surface=surface,
     )
     payload: dict[str, Any] = {
         "doc_type": facts.doc_type,
@@ -126,10 +149,9 @@ async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
             )
             again = await service.read(
                 telegram_id=ctx.telegram_id,
-                prompt=str(args.get("prompt", ""))
-                + _REREAD_SUFFIX.format(failing=_failing_members(mrz)),
+                prompt=read_prompt + _REREAD_SUFFIX.format(failing=_failing_members(mrz)),
                 file_id=ctx.file_id,
-                surface=ctx.surface or Surface.DOCUMENT_READER,
+                surface=surface,
             )
             again_mrz = _mrz_checks(again.fields)
             if again_mrz["all_ok"]:

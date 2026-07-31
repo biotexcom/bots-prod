@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 2ab0a97e7 · symbols 700 · documented 422 · undocumented 278 -->
+<!-- generated: 75efc69f3 · symbols 704 · documented 423 · undocumented 281 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -541,15 +541,16 @@
 `log_claude_error(classified, event, fields) -> None` — ONE choke point for Claude-error logging (design §2.5): always · `libs/templates/claude_banners.py:49`
 `md_to_telegram_html(text, quote) -> str` — Escape `text`, then convert the **bold** / *italic* / `code` subset, · `libs/telegram/markdown_html.py:57`
 `move_to_trash_on_conn(conn, contact_id, reason, by) -> None` · `libs/repositories/protocols.py:93`
-`mrz_candidate_line(fields) -> str | None` — The RAW MRZ data line a read produced, whatever length it came out at. · `libs/core/passport_dates.py:81`
+`mrz_candidate_line(fields) -> str | None` — The RAW MRZ data line a read produced, whatever length it came out at. · `libs/core/passport_dates.py:88`
 `normalize_phone(raw) -> str` — Strip spaces, dashes and the leading ``+`` → digit-only storage/lookup form. · `libs/core/phone.py:42`
 `outdated_toast() -> str` — Any press on a SUPERSEDED message (f8a §4.4) — owner's exact wording · `libs/templates/observer.py:23`
 `overdue(now) -> list[OverdueTopic]` · `libs/topics/topic_service.py:139`
 `owner_tab_unavailable_popup() -> str` · `libs/templates/main_keyboard.py:111`
 `partition_for_albums(files) -> list[list[FilePair]]` — Split into Telegram-legal albums: photos+videos group together, · `libs/telegram/media_albums.py:50`
 `party_for_surface(surface) -> str` — Default §4.20 party for an autominted dialog. A frame passes an · `libs/llm/capture/model.py:69`
-`passport_date_checks(fields, today) -> PassportDateChecks | None` — Ready-made date facts for a passport read. MRZ dates win over printed · `libs/core/passport_dates.py:55`
+`passport_date_checks(fields, today) -> PassportDateChecks | None` — Ready-made date facts for a passport read. MRZ dates win over printed · `libs/core/passport_dates.py:62`
 `peek(key, limit) -> tuple[TopicLine, ...]` — The first `limit` buffered lines, oldest first — WITHOUT removing them. · `libs/flows/topic_turns.py:222`
+`perception_prompt_for(mime) -> str` — The perception prompt for a file's mime — the ONLY branch that matters is · `libs/vision/prompt.py:82`
 `period_picker_title() -> str` · `libs/templates/report_picker.py:24`
 `pick_least_recently_assigned(seats) -> ManagerSeat | None` — Pick the seat assigned an ad lead least recently. · `libs/ad_intake/round_robin.py:12`
 `pin_chat_message(chat_id, message_id, disable_notification) -> None` · `libs/telegram/group_sender.py:316`
@@ -665,7 +666,7 @@
 `ManagerRoleReader` — BatchService — get active managers for position calc. · `libs/repositories/protocols.py:24`
 `ManagerSeat` — A round-robin candidate: who, what name, last ad-lead assignment. · `libs/ad_intake/models.py:10`
 `MediaAttachment` — One in-memory file handed DIRECTLY to the model as a streaming-input · `libs/llm/engine/claude_process_manager.py:81`
-`MrzChecksPayload` — The `mrz_checks` block of the tool payload (fix-3 Post-work: a typo in · `libs/llm/mcp/tools/read_file.py:54`
+`MrzChecksPayload` — The `mrz_checks` block of the tool payload (fix-3 Post-work: a typo in · `libs/llm/mcp/tools/read_file.py:55`
 `MrzVerdict` · `libs/core/mrz.py:17`
 `ObserverProposalKind` — What the observer proposed — the fate table's analytics key. · `libs/flows/observer_proposals.py:49`
 `ObserverSeam` — The GROUP-observer bundle (f8b design §4.7): the engine consumes · `libs/flows/brain_dialog.py:131`
@@ -675,7 +676,7 @@
 `OverdueTopicSource` — The DB-fallback sweep source (design §3.4). LAB1 supplies the asyncpg · `libs/topics/topic_service.py:134`
 `ParsedPhone` — A valid number in one of the 8 supported countries, split for the form. · `libs/core/phone.py:27`
 `ParsedReply` — The turn's whole-line markers, parsed BEFORE any display concern. · `libs/flows/brain_markers.py:137`
-`PassportDateChecks` · `libs/core/passport_dates.py:47`
+`PassportDateChecks` · `libs/core/passport_dates.py:54`
 `PendingGlanceFile` — One glance-forked file waiting on the topic FSM (f8c row 27) — the 4-key · `libs/flows/observer_proposals.py:98`
 `PipelineEntryWriter` — call_bot pipeline entry — write the potential-domain · `libs/repositories/protocols.py:123`
 `PipelineTrashReason` — Why Потенциальные moved a girl to trash. · `libs/models/trash_reasons.py:20`
@@ -820,9 +821,12 @@
 `MAX_REBUILD_STREAK = 2` · `libs/flows/topic_turns.py:44`
 `MODEL_OPUS = 'opus'` · `libs/llm/engine/claude_process_manager.py:64`
 `MODEL_SONNET = 'sonnet'` · `libs/llm/engine/claude_process_manager.py:63`
-`NEUTRAL_VISION_PROMPT = 'You are a document-reading eye. Transcribe EXACTLY what is …` · `libs/vision/prompt.py:15`
+`NEUTRAL_VISION_PROMPT = 'You are a document-reading eye. Transcribe EXACTLY what is …` · `libs/vision/prompt.py:17`
 `OBZVON_LABELS = frozenset({_OBZVON_RU, _OBZVON_UZ})` · `libs/templates/main_keyboard.py:35`
 `PACING_WINDOW_S = 60.0` · `libs/telegram/group_sender.py:50`
+`PASSPORT_FIELDS = ('surname', 'given_name', 'patronymic', 'dob', 'passport_no'…` · `libs/vision/prompt.py:35`
+`PERCEPTION_PROMPT_IMAGE = 'You are a reading eye. Transcribe EXACTLY what is on the at…` · `libs/vision/prompt.py:45`
+`PERCEPTION_PROMPT_VIDEO = 'You are a watching eye. Describe EXACTLY what happens in th…` · `libs/vision/prompt.py:69`
 `PHONE_GUARD_LOCK_NS = 778866002` · `libs/core/constants.py:16`
 `PHOTO_PREFIX = '[[PHOTO:'` · `libs/flows/brain_markers.py:43`
 `POOL_FLAG_SOURCES = MappingProxyType({'receives_ad_leads': frozenset({TELEGRAM_A…` · `libs/ad_intake/pool_flags.py:17`

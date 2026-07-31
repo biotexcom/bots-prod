@@ -81,6 +81,25 @@ async def test_gemini_safety_settings_are_off_not_block_none() -> None:
     assert all(s.threshold != types.HarmBlockThreshold.BLOCK_NONE for s in settings)
 
 
+async def test_extraction_runs_at_temperature_zero() -> None:
+    # vision-speed §4.2: the eye TRANSCRIBES. A sampled temperature only invents
+    # variants of a value that is printed on the page.
+    client = MagicMock()
+    client.aio.models.generate_content = AsyncMock(
+        return_value=_resp('{"doc_type":"passport","fields":{}}')
+    )
+    reader = GeminiVisionReader(client=client, model="m", recorder=AsyncMock())
+    await reader.read(
+        ref=FileRef(gs_uri="gs://b/o", mime="image/jpeg"),
+        prompt="p",
+        telegram_id=1,
+        contact_id=None,
+        surface=Surface.MANAGER_ANALYSES,
+    )
+    config = client.aio.models.generate_content.call_args.kwargs["config"]
+    assert config.temperature == 0
+
+
 async def test_gemini_no_gs_uri_returns_unreadable_without_calling_model() -> None:
     # Production-reachable: a GCS-upload failure leaves the row with gs_uri=NULL, so
     # DocumentReaderService builds a FileRef with gs_uri=None. Gemini reads ONLY gs://

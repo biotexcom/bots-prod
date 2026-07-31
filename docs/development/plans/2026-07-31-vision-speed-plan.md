@@ -666,9 +666,12 @@ def _perception_mime(file_kind: str | None) -> str:
   prompt never asks for a strip, so `mrz_candidate_line` returns None and
   `mrz["present"] is False`.)
 
-- [ ] **Step 9: Prove the surface split with a test** — in
-  `tests/libs/llm/mcp/tools/` (create the dir + `__init__.py` if absent), NEW
-  `test_read_file_perception.py`:
+- [ ] **Step 9: Prove the surface split with a test** — NEW
+  `test_read_file_perception.py`. *(Landed at `tests/libs/llm/mcp/`, NOT the
+  `tools/` subdir the plan first named: `test_read_file_tool.py` already lives
+  there with the `make_tool_context` fixture, and splitting one tool's tests
+  across two directories helps nobody. The fixture gained a `file_kind=`
+  override.)*
 
 ```python
 async def test_manager_surface_reads_with_the_perception_prompt() -> None:

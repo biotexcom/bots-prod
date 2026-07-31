@@ -25,7 +25,14 @@ _TD3_LINE_LEN = 44
 _DOB_SPAN = slice(13, 19)
 _EXPIRY_SPAN = slice(21, 27)
 
-_BIRTH_KEYS = ("дата рождения", "tug'ilgan", "tugilgan", "date of birth", "birth")
+_BIRTH_KEYS = (
+    "дата рождения",
+    "tug'ilgan",
+    "tugilgan",
+    "date of birth",
+    "birth",
+    "dob",  # vision-speed: the perception contract's FIXED key
+)
 _ISSUE_KEYS = ("дата выдачи", "berilgan", "date of issue", "issue")
 _EXPIRY_KEYS = (
     "действителен до",

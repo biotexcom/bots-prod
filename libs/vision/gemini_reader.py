@@ -125,6 +125,9 @@ class GeminiVisionReader:
         ]
         config = types.GenerateContentConfig(
             response_mime_type="application/json",
+            # vision-speed: extraction is verbatim by definition — a sampled
+            # temperature only invents variants of a printed value.
+            temperature=0,
             safety_settings=[
                 types.SafetySetting(category=c, threshold="OFF")
                 for c in _OFF_CATEGORIES

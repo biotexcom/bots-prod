@@ -79,6 +79,24 @@ def test_issue_exactly_today_is_not_in_future() -> None:
     assert checks is not None and checks.issue_in_future is False
 
 
+def test_perception_contract_keys_produce_full_date_facts() -> None:
+    # vision-speed: the eye now returns FIXED keys — age must not silently
+    # vanish because the key list only knew human labels.
+    checks = passport_date_checks(
+        {
+            "surname": "KARIMOVA",
+            "given_name": "AZIZA",
+            "dob": "1998-04-12",
+            "passport_no": "AB1234567",
+            "expiry_date": "2029-01-15",
+        },
+        today=date(2026, 7, 31),
+    )
+    assert checks is not None
+    assert checks.age == 28
+    assert checks.expired is False
+
+
 def test_out_of_order_dates_flag_false() -> None:
     # the field's whole purpose: dob < issue < expiry must hold. Here the issue
     # date precedes the birth date — a forgery signal → date_order_ok is False.
