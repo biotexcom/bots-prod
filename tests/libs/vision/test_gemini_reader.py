@@ -218,7 +218,7 @@ def _ref(gs_uri: str | None = "gs://b/k.jpg") -> FileRef:
 async def test_api_error_carries_gemini_api_cause() -> None:
     from google.genai import errors as genai_errors
 
-    from libs.llm.engine.document_reader import InfraErrorCause
+    from libs.vision.errors import InfraErrorCause
 
     client = MagicMock()
     client.aio.models.generate_content = AsyncMock(
@@ -238,7 +238,7 @@ async def test_api_error_carries_gemini_api_cause() -> None:
 
 
 async def test_blocked_carries_gemini_blocked_cause() -> None:
-    from libs.llm.engine.document_reader import InfraErrorCause
+    from libs.vision.errors import InfraErrorCause
 
     client = MagicMock()
     blocked = SimpleNamespace(

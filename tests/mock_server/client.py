@@ -373,6 +373,7 @@ class MockTelegramBot:
         )
 
         await self.dispatcher.feed_update(self.bot, update)
+        await _drain_all_renders()
         logger.debug("User sent video: %s", file_id)
 
     async def send_video_note(
@@ -397,6 +398,7 @@ class MockTelegramBot:
         )
 
         await self.dispatcher.feed_update(self.bot, update)
+        await _drain_all_renders()
         logger.debug("User sent video note: %s", file_id)
 
     async def send_photo(
@@ -421,6 +423,7 @@ class MockTelegramBot:
         )
 
         await self.dispatcher.feed_update(self.bot, update)
+        await _drain_all_renders()
         logger.debug("User sent photo: %s", file_id)
 
     async def send_document(
@@ -456,6 +459,7 @@ class MockTelegramBot:
         )
 
         await self.dispatcher.feed_update(self.bot, update)
+        await _drain_all_renders()
         logger.debug("User sent document: %s", file_name)
 
     async def click_button(

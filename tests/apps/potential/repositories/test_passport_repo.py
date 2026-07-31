@@ -163,7 +163,7 @@ def test_record_from_row_rejects_unknown_doc_type() -> None:
         "telegram_file_id": "F",
     }
     with pytest.raises(ValueError, match="doc_type"):
-        _record_from_row(row)  # type: ignore[arg-type]
+        _record_from_row(row)
 
 
 async def test_insert_fills_original_contact_id(

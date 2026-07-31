@@ -100,6 +100,27 @@ async def test_the_video_prompt_is_chosen_by_mime() -> None:
     assert reader.read.await_args.kwargs["prompt"] is PERCEPTION_PROMPT_VIDEO
 
 
+async def test_a_running_read_older_than_the_ttl_survives_eviction() -> None:
+    # The TTL sweep is for FINISHED entries a dialog never claimed. A read
+    # still in flight — however old — must survive it (Post-work mutation
+    # probe: dropping `task.done()` from the TTL branch went unpunished).
+    release = asyncio.Event()
+
+    async def _slow(**_: object) -> DocumentFacts:
+        await release.wait()
+        return DocumentFacts(doc_type="passport", parse_ok=True)
+
+    reader = AsyncMock(spec=DocumentReaderService)
+    reader.read.side_effect = _slow
+    svc = VisionPrefetchService(reader)
+    svc.start(file_id="old-slow", mime="image/jpeg", telegram_id=7, contact_id=1)
+    svc._entries["old-slow"].started_at -= 10_000  # far past _PREFETCH_TTL_S
+    svc.start(file_id="fresh", mime="image/jpeg", telegram_id=7, contact_id=1)
+    release.set()
+    assert (await svc.claim("old-slow")) is not None
+    await svc.drain()
+
+
 async def test_eviction_never_cancels_a_read_still_in_flight() -> None:
     # The registry is capped; a RUNNING task must survive the sweep, or a
     # manager's own photo read would be killed by someone else's traffic.

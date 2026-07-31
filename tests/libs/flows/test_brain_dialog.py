@@ -1317,7 +1317,9 @@ def test_the_open_dialog_accepts_a_video() -> None:
 
     mw = ContentFilterMiddleware(default_msg=lambda: "x")
     register_content_rules(mw)
-    rule = mw._rules[BrainDialogSG.in_dialog.state]
+    state_key = BrainDialogSG.in_dialog.state
+    assert state_key is not None
+    rule = mw._rules[state_key]
     assert rule.allowed == frozenset({"text", "photo", "document", "video"})
 
 

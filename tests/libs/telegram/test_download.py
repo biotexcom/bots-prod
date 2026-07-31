@@ -46,7 +46,9 @@ async def test_a_transient_blip_is_retried_then_raises() -> None:
     # stamina is disabled in tests (autouse set_testing) — assert the CONTRACT:
     # the exception type propagates so each call site keeps its own degrade.
     bot = _bot()
-    bot.download = AsyncMock(side_effect=TelegramNetworkError(method=None, message="x"))
+    bot.download = AsyncMock(
+        side_effect=TelegramNetworkError(method=MagicMock(), message="x")
+    )
     with pytest.raises(TelegramNetworkError):
         await download_file_bytes(bot, "fid")
     assert DOWNLOAD_RETRY_ATTEMPTS == 3
@@ -66,7 +68,7 @@ async def test_a_retry_never_appends_to_a_half_written_buffer(
         assert isinstance(destination, BytesIO)
         destination.write(b"half")
         if calls["n"] == 1:
-            raise TelegramNetworkError(method=None, message="blip")
+            raise TelegramNetworkError(method=MagicMock(), message="blip")
         destination.write(b"-rest")
 
     bot.download = AsyncMock(side_effect=_flaky)

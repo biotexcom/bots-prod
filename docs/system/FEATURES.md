@@ -1,6 +1,6 @@
 # FEATURES — generated, do not edit
 <!-- regenerate: uv run python -m tooling.dry.features.build_feature_index -->
-<!-- generated: 9f5fe36db -->
+<!-- generated: 147766ed2 -->
 features: 84 · specs without a description: 15 ⚠️
 
 ## ad_telegram
@@ -61,17 +61,17 @@ features: 84 · specs without a description: 15 ⚠️
 | [libs/flows/topic_turns (per-topic queue + conductor)](libs/flows/topic-turns.md) | Shared many-writers engine for group brain dialogs (ф5а D2): a Redis LIST buffers every human line restart-safely; a process-local conductor debounces a burst into ONE batched runner call per topic, FIFO, with rebuild-before-send and startup recovery. Consumed by the doctor and lab dialog adapters. Source of truth: `libs/flows/topic_turns.py`. | 2026-07-24 |
 | [per-pool Claude concurrency (MED0 D1)](libs/llm/engine/pool.md) | System reference for the injected concurrency primitive that caps the Claude CLI | 2026-07-04 |
 | [role + surface (MED0 D4)](libs/llm/mcp/surface-gate.md) | System reference for the second visibility axis added to the assistant MCP | 2026-07-04 |
-| [surface = data (MED0 D2)](libs/llm/engine/surfaces.md) | System reference for the `Surface` enum + `SurfaceConfig` registry that lets a new | 2026-07-29 |
+| [surface = data (MED0 D2)](libs/llm/engine/surfaces.md) | System reference for the `Surface` enum + `SurfaceConfig` registry that lets a new | 2026-07-31 |
 | [the ONLY potential→lab seam (foundation §17)](libs/lab-link.md) | `apps/potential` may never import `apps.lab`; the producer dispatches a girl | 2026-07-30 |
-| [the one shared vision adapter (MED0 D3)](libs/llm/mcp/tools/read-file-service.md) | System reference for the single document-reading port every surface uses (manager | 2026-07-28 |
-| [vision + capture + storage (conduit-1a foundation)](libs/vision/vision-capture.md) | Technical twin of the conduit vision foundation. Source of truth: | 2026-07-28 |
+| [the one shared vision adapter (MED0 D3)](libs/llm/mcp/tools/read-file-service.md) | System reference for the single document-reading port every surface uses (manager | 2026-07-31 |
+| [vision + capture + storage (conduit-1a foundation)](libs/vision/vision-capture.md) | Technical twin of the conduit vision foundation. Source of truth: | 2026-07-31 |
 
 ## potential
 
 | feature | description | last modified |
 |---|---|---|
 | [Advisor history scoping (MED0 D5)](apps/potential/normalizer/history-scoping.md) | System reference for the role-scoped slice of the curator/advisor HISTORY + CURRENT | 2026-06-30 |
-| [Logging Event Registry](apps/potential/logging-events.md) | > Analytics keys. Renaming any `event` breaks dashboards — add, never rename. | 2026-07-30 |
+| [Logging Event Registry](apps/potential/logging-events.md) | > Analytics keys. Renaming any `event` breaks dashboards — add, never rename. | 2026-07-31 |
 | [Model per Flow, Process Lifecycle & Error Matrix](apps/potential/normalizer/potential-normalizer-lifecycle.md) | Technical reference for the CLI-normalization process lifecycle, model routing, | 2026-07-28 |
 | [Redis keys (Потенциальные)](apps/potential/redis-keys.md) | Technical reference for the Redis state the Потенциальные tab uses. Source of | 2026-07-29 |
 | [Track A (period + coke)](apps/potential/track-a.md) | Technical twin of `potential-track-a`. Source of truth: `potential/` code. | 2026-06-30 |
@@ -89,7 +89,7 @@ features: 84 · specs without a description: 15 ⚠️
 | [required analyses per program](apps/potential/normalizer/program-panels.md) | Knowledge for `program.md`. The normalizer reads this to know what each program requires | 2026-06-30 |
 | [terminal flows (archive, return-to-queue, flight finale)](apps/potential/terminal.md) | Technical twin of the `potential-terminal` skill. Source of truth: `potential/` | 2026-07-31 |
 | [text normalization (reason notes)](apps/potential/llm-normalization.md) | Technical twin of `potential-llm-normalization`. Source of truth: `potential/` + | 2026-07-29 |
-| [the buttonless brain-conducted 🧪 surface (1c)](apps/potential/producer-dialog.md) | The manager sends a girl to a lab through a FREE-TEXT dialog with the | 2026-07-30 |
+| [the buttonless brain-conducted 🧪 surface (1c)](apps/potential/producer-dialog.md) | The manager sends a girl to a lab through a FREE-TEXT dialog with the | 2026-07-31 |
 | [the candidate main card](apps/potential/main-card.md) | Technical twin of `potential-main-card`, `potential-main-card-buttons`, and | 2026-07-29 |
 | [transfer (Передать)](apps/potential/transfer.md) | Technical twin of `potential-transfer`. Source of truth: `potential/` code. | 2026-06-30 |
 

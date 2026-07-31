@@ -11,6 +11,7 @@ nothing."""
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import AsyncIterator
 from datetime import date
 from typing import Any
@@ -31,11 +32,13 @@ from apps.potential.repositories.candidate_events_repo import (
 )
 from apps.potential.repositories.passport_repo import PassportRepository
 from db.migrate import run_migrations
+from libs.files.capture import FileCaptureService
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.llm.engine.claude_process_manager import StreamEvent
 from libs.llm.mcp.registry import all_tools
 from libs.templates.flows import FlowPrompts
 from libs.templates.main_keyboard import TabSwitch
+from libs.vision.prefetch import VisionPrefetchService
 
 pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),
@@ -383,3 +386,95 @@ async def test_deliver_before_the_dispatch_is_refused_and_writes_nothing(  # typ
         contact_id,
     )
     assert count == 0
+
+
+async def test_a_video_reaches_the_brain_through_the_real_stack(  # type: ignore[no-untyped-def]
+    e2e_bot,
+    seeded_trainee,
+    test_pool: asyncpg.Pool,
+) -> None:
+    """vision-speed T8: with the dialog open, a manager's video passes the
+    GLOBAL ContentFilterMiddleware (the in_dialog rule gained "video"),
+    downloads through the mock server, captures, starts the capture-time
+    prefetch and reaches the brain as `[файл получен: video]`. Handler tests
+    call `on_dialog_input` directly — only this path proves the
+    dispatcher-level middleware lets the update through."""
+    del seeded_trainee
+    await run_migrations(test_pool)
+    await _seed_lab(test_pool)
+    contact_id, _passport_id = await _seed_girl(test_pool)
+
+    container = e2e_bot.dispatcher["dishka_container"]
+    pm = await container.get(NormalizerProcessManager)
+    prompts: list[str] = []
+
+    async def _send(chat_id: int, prompt: str, **kw: Any) -> AsyncIterator[StreamEvent]:
+        prompts.append(prompt)
+        await asyncio.sleep(0)
+        yield StreamEvent(kind="end", text="Вижу видео.")
+
+    pm.send = _send
+    pm.is_alive = lambda _tid: True
+
+    await e2e_bot.send_message("/start")
+    await e2e_bot.click_button(TabSwitch(to="potential").pack())
+    await e2e_bot.click_button(PotListOpen(contact_id=contact_id).pack())
+    await e2e_bot.click_button(
+        AnalysesMenuSub(action=AnalysesMenuAction.ANALYSES).pack()
+    )
+    await e2e_bot.send_video(file_id="vid-e2e-1")
+
+    assert any("[файл получен: video]" in p for p in prompts), prompts
+    capture = await container.get(FileCaptureService)
+    assert capture.capture.await_args is not None
+    assert capture.capture.await_args.kwargs["file_id"] == "vid-e2e-1"
+    prefetcher = await container.get(VisionPrefetchService)
+    prefetcher.start.assert_called_once()
+    assert prefetcher.start.call_args.kwargs["file_id"] == "vid-e2e-1"
+    assert prefetcher.start.call_args.kwargs["mime"].startswith("video/")
+
+
+async def test_two_faces_arrive_as_one_album_with_a_trailing_keyboard(  # type: ignore[no-untyped-def]
+    e2e_bot,
+    seeded_trainee,
+    test_pool: asyncpg.Pool,
+) -> None:
+    """vision-speed T10 / C37 principle 3: a reply naming TWO whitelisted
+    identity photos posts ONE sendMediaGroup — caption on the LAST item, no
+    reply_markup on the album — plus a trailing carrier message wearing the
+    keyboard (albums cannot carry one)."""
+    del seeded_trainee
+    await run_migrations(test_pool)
+    await _seed_lab(test_pool)
+    contact_id, _passport_id = await _seed_girl(test_pool)
+
+    container = e2e_bot.dispatcher["dishka_container"]
+    pm = await container.get(NormalizerProcessManager)
+
+    async def _send(chat_id: int, prompt: str, **kw: Any) -> AsyncIterator[StreamEvent]:
+        await asyncio.sleep(0)
+        # The real search_identity signals its photo ids and the whitelist
+        # grows from the SAME turn (C13) — mimic the tool's side effect, then
+        # name both girls on one line.
+        kw["tool_context"].signals.photo_file_ids.extend(["pA-e2e", "pB-e2e"])
+        yield StreamEvent(
+            kind="end", text="Смотрите, две девочки.\n[[PHOTO: pA-e2e, pB-e2e]]"
+        )
+
+    pm.send = _send
+    pm.is_alive = lambda _tid: True
+
+    await _enter_dialog_and_type(e2e_bot, contact_id)
+
+    albums = e2e_bot._server.tracker.get_send_media_group_requests()
+    assert len(albums) == 1, [a.data for a in albums]
+    media = albums[0].data["media"]
+    if isinstance(media, str):
+        media = json.loads(media)
+    assert [m["media"] for m in media] == ["pA-e2e", "pB-e2e"]
+    assert not media[0].get("caption")
+    assert "две девочки" in media[1]["caption"]
+    assert not albums[0].data.get("reply_markup")
+    # the keyboard rides its own trailing carrier message
+    last_bot = e2e_bot.get_bot_messages()[-1]
+    assert last_bot.reply_markup is not None

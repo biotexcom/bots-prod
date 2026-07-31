@@ -1148,6 +1148,7 @@ async def test_a_video_is_captured_and_fed_like_any_other_file(
             )
     assert mocks.capture.capture.await_args.kwargs["mime"] == "video/mp4"
     assert mocks.capture.capture.await_args.kwargs["file_id"] == "tg-video-3"
+    assert feed.await_args is not None
     assert "[файл получен: video]" in feed.await_args.kwargs["prompt"]
     data = await state.get_data()
     assert data["last_file_kind"] == "video"
@@ -1267,6 +1268,7 @@ async def test_a_failed_first_turn_still_gets_the_full_preamble_next_message(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
+            assert feed.await_args is not None
             first = feed.await_args.kwargs["prompt"]
             # the turn FAILED — no pointer was written
             await handler(
@@ -1275,6 +1277,7 @@ async def test_a_failed_first_turn_still_gets_the_full_preamble_next_message(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
+            assert feed.await_args is not None
             second = feed.await_args.kwargs["prompt"]
     for block in ("ROLE:", "HISTORY:", "LABS:"):
         assert block in first, block
@@ -1296,6 +1299,7 @@ async def test_a_successful_turn_makes_the_next_message_bare(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
+    assert feed.await_args is not None
     assert feed.await_args.kwargs["prompt"] == "INPUT: лучше в четверг"
 
 

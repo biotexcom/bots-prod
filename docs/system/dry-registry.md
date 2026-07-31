@@ -46,8 +46,9 @@
 | `libs.files.pdf_preview` | `libs/files/pdf_preview.py` | PDF → picture: the first page as a JPEG (fix-3, owner 2026-07-30). | 2 | apps.potential, libs | libs |
 | `libs.files.reconcile` | `libs/files/reconcile.py` | GcsReconciler — the GCS self-healing pair (1d Task 20 / §D-4.15). | 0 | — | libs |
 | `libs.files.repo` | `libs/files/repo.py` | FilesRepository — asyncpg CRUD for call_bot.files. | 12 | apps.doctor, apps.lab, apps.potential, libs | libs |
-| `libs.flows.brain_dialog` | `libs/flows/brain_dialog.py` | brain_dialog — the buttonless conductor engine (1c §4.1, foundation §3). | 9 | apps.doctor, apps.lab, apps.potential, libs | libs |
+| `libs.flows.brain_dialog` | `libs/flows/brain_dialog.py` | brain_dialog — the buttonless conductor engine (1c §4.1, foundation §3). | 10 | apps.doctor, apps.lab, apps.potential, libs | libs |
 | `libs.flows.brain_markers` | `libs/flows/brain_markers.py` | The ONE brain-reply marker grammar — parse family + display scrubber. | 3 | apps.potential, libs | libs |
+| `libs.flows.brain_reply_send` | `libs/flows/brain_reply_send.py` | How a brain turn's reply reaches the room — text, one photo, or an album. | 1 | libs | libs |
 | `libs.flows.date_picker` | `libs/flows/date_picker.py` | DatePickerFlow -- calendar entry via StyledCalendar. | 25 | apps.potential, libs | libs |
 | `libs.flows.delivered_refs` | `libs/flows/delivered_refs.py` | Deliveries map — what the bot delivered where (f8b design §4.8, row 16). | 11 | apps.doctor, apps.lab, libs | libs |
 | `libs.flows.dialog_collapse` | `libs/flows/dialog_collapse.py` | Dialog-collapse — the standing shared ending of EVERY brain dialog | 1 | apps.potential | libs |
@@ -65,7 +66,7 @@
 | `libs.llm.engine.claude_pool` | `libs/llm/engine/claude_pool.py` | Per-pool Claude concurrency (design §2 / reuse §1.2). | 9 | apps.doctor, apps.lab, apps.potential, libs | libs |
 | `libs.llm.engine.claude_process_manager` | `libs/llm/engine/claude_process_manager.py` | (no docstring) | 19 | apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.llm.engine.claude_runner` | `libs/llm/engine/claude_runner.py` | Shared Claude runner: placeholder + waiting animation + run-once, fire-and-forget. | 9 | apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
-| `libs.llm.engine.document_reader` | `libs/llm/engine/document_reader.py` | The ONE shared vision service — the caller of the `VisionReader` port (ports & | 6 | apps.doctor, libs | libs |
+| `libs.llm.engine.document_reader` | `libs/llm/engine/document_reader.py` | The ONE shared vision service — the caller of the `VisionReader` port (ports & | 7 | apps.doctor, libs | libs |
 | `libs.llm.engine.normalizer_surface` | `libs/llm/engine/normalizer_surface.py` | Surface = DATA (design §3 / reuse §1.3). A surface is one registry row that | 5 | apps.doctor, apps.lab, apps.potential, libs | libs |
 | `libs.llm.engine.redis_session_store` | `libs/llm/engine/redis_session_store.py` | Redis adapter for the Agent SDK SessionStore + per-surface session pointer. | 6 | apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.llm.gemini.client` | `libs/llm/gemini/client.py` | Vertex google-genai client builder + a bare concurrency cap. First true | 2 | libs | libs |
@@ -87,7 +88,7 @@
 | `libs.models.age` | `libs/models/age.py` | display_age — the ONE age helper for BOTH projects' renders (1c §4.7). | 6 | apps.call_bot, apps.potential, libs | libs |
 | `libs.models.contact` | `libs/models/contact.py` | Contact model — represents a row in call_bot.contacts. | 10 | apps.call_bot, apps.potential, libs | libs |
 | `libs.models.contact_phone` | `libs/models/contact_phone.py` | ContactPhone model — represents a row in call_bot.contact_phones. | 8 | apps.call_bot, apps.potential, libs | libs |
-| `libs.models.enums` | `libs/models/enums.py` | Shared enums across all bots. | 71 | apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.models.enums` | `libs/models/enums.py` | Shared enums across all bots. | 76 | apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.models.manager` | `libs/models/manager.py` | Manager model — represents a row in call_bot.managers. | 8 | apps.call_bot, apps.potential, apps.qa, libs | libs |
 | `libs.models.qa_surface` | `libs/models/qa_surface.py` | QaSurface — the assistant Home surface (text + optional keyboard). | 2 | apps.call_bot, apps.qa | libs |
 | `libs.models.report_file` | `libs/models/report_file.py` | A built report file, ready to send as a Telegram document. Generic across | 2 | apps.potential, libs | libs |
@@ -124,6 +125,7 @@
 | `libs.telegram.delete_messages` | `libs/telegram/delete_messages.py` | Chunked deletion of bot messages with safe error swallowing. | 5 | apps.call_bot, apps.lab, apps.potential, libs | libs |
 | `libs.telegram.direct_address` | `libs/telegram/direct_address.py` | Direct-address detection for group topic dialogs (ф5а §4.18-A2). | 3 | apps.doctor, apps.lab | libs |
 | `libs.telegram.dm_files` | `libs/telegram/dm_files.py` | Named-DM composer (f8c Task 10, extracted from RelayExecutor._compose_dm). | 0 | — | libs |
+| `libs.telegram.download` | `libs/telegram/download.py` | The ONE `bot.download` retry home (the 2026-07-30 `### dry` rule-of-three row). | 4 | apps.lab, apps.potential | libs |
 | `libs.telegram.edit_message` | `libs/telegram/edit_message.py` | Edit-only message update with safe error swallowing. | 41 | apps.ad_telegram, apps.call_bot, apps.potential, apps.qa, libs | libs |
 | `libs.telegram.file_send` | `libs/telegram/file_send.py` | The ONE type-aware single-file sender (fix-3 §4.4). | 6 | apps.doctor, apps.lab, apps.potential | libs |
 | `libs.telegram.filters` | `libs/telegram/filters.py` | Generic aiogram filters shared across features. | 4 | apps.ad_telegram, apps.call_bot, apps.potential, apps.qa | libs |
@@ -131,7 +133,7 @@
 | `libs.telegram.llm_message` | `libs/telegram/llm_message.py` | Send free-form LLM/assistant text under the global HTML parse_mode. | 5 | apps.potential, apps.qa, libs | libs |
 | `libs.telegram.manager_lookup` | `libs/telegram/manager_lookup.py` | Cached membership lookup shared by the access middleware and NotManager filter. | 2 | libs | libs |
 | `libs.telegram.markdown_html` | `libs/telegram/markdown_html.py` | Convert a locked Markdown subset to Telegram HTML, safely. | 11 | apps.call_bot, apps.doctor, apps.lab, apps.potential, libs | libs |
-| `libs.telegram.media_albums` | `libs/telegram/media_albums.py` | Telegram album mechanics — one home for the file→album build+post (f8b §2 | 7 | apps.doctor, libs | libs |
+| `libs.telegram.media_albums` | `libs/telegram/media_albums.py` | Telegram album mechanics — one home for the file→album build+post (f8b §2 | 8 | apps.doctor, libs | libs |
 | `libs.telegram.message_tracker` | `libs/telegram/message_tracker.py` | MessageTracker — FSM implementation for message ID tracking. | 0 | — | libs |
 | `libs.telegram.schedule_delete` | `libs/telegram/schedule_delete.py` | Shared schedule_delete — auto-delete messages after a delay. | 4 | apps.call_bot, libs | libs |
 | `libs.telegram.service_messages` | `libs/telegram/service_messages.py` | Service-message content types + the on-sight cleanup for a working group. | 2 | libs | libs |
@@ -143,7 +145,7 @@
 | `libs.templates.channel_icons` | `libs/templates/channel_icons.py` | Single source of truth for channel→icon: Telegram = 📣, WhatsApp = 💬. | 3 | apps.ad_telegram, apps.call_bot, libs | libs |
 | `libs.templates.claude_banners` | `libs/templates/claude_banners.py` | Shared Claude infra banner templates — errors and status. | 6 | apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.templates.content_filter` | `libs/templates/content_filter.py` | Content filter middleware templates (shared across features). | 5 | apps.ad_telegram, apps.call_bot, apps.potential, apps.qa, libs | libs |
-| `libs.templates.flows` | `libs/templates/flows.py` | Universal prompts for `libs/flows/` consumers. | 33 | apps.potential, libs | libs |
+| `libs.templates.flows` | `libs/templates/flows.py` | Universal prompts for `libs/flows/` consumers. | 34 | apps.potential, libs | libs |
 | `libs.templates.main_keyboard` | `libs/templates/main_keyboard.py` | Inline-tab anchor keyboard for the single-chat tab UX (Phase S5c). | 5 | apps.call_bot | libs |
 | `libs.templates.manager_access` | `libs/templates/manager_access.py` | Manager access middleware templates (shared across features). | 3 | apps.call_bot, apps.potential, apps.qa | libs |
 | `libs.templates.observer` | `libs/templates/observer.py` | Bilingual toasts for the observer proposal surfaces — the wrong-presser | 3 | apps.doctor, apps.lab | libs |
@@ -160,7 +162,8 @@
 | `libs.vision.escalation` | `libs/vision/escalation.py` | VisionEscalator — throttled vision-infra pages to the error topic | 2 | libs | libs |
 | `libs.vision.frames` | `libs/vision/frames.py` | ffmpeg frame-extraction for video УЗИ intake (design §1.2, LAB2b). | 2 | apps.lab, libs | libs |
 | `libs.vision.gemini_reader` | `libs/vision/gemini_reader.py` | GeminiVisionReader — the PRIMARY VisionReader adapter (1a design §2.1/§4.2). | 2 | libs | libs |
-| `libs.vision.prompt` | `libs/vision/prompt.py` | The shared vision-extraction preamble (fix-4 §4.5а / §3.5 PLACE rule 1). | 2 | libs | libs |
+| `libs.vision.prefetch` | `libs/vision/prefetch.py` | VisionPrefetchService — the eye starts reading when the file LANDS, not when | 3 | apps.potential, libs | libs |
+| `libs.vision.prompt` | `libs/vision/prompt.py` | The shared vision-extraction preamble (fix-4 §4.5а / §3.5 PLACE rule 1). | 4 | libs | libs |
 | `libs.vision.reader` | `libs/vision/reader.py` | The VisionReader port (hexagonal, 1a design §2.1/§4.1). | 4 | libs | libs |
 | `libs.vision.route` | `libs/vision/route.py` | Per-read vision routing (fix-2b §4.2) — a pure precedence table. | 1 | libs | libs |
 | `libs.vision.transcribe` | `libs/vision/transcribe.py` | Audio transcription on the existing Vertex client (f7 §4.13). | 3 | apps.doctor, libs | libs |

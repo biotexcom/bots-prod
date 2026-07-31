@@ -632,7 +632,6 @@
     "apps/potential/mcp_producer_messages.py::ProducerMsg.program_set",
     "apps/potential/mcp_producer_messages.py::ProducerMsg.rescheduled",
     "apps/potential/mcp_producer_messages.py::ProducerMsg.rescheduled_event_write_failed",
-    "apps/potential/mcp_producer_messages.py::ProducerMsg.send_passport_stale",
     "apps/potential/mcp_producer_messages.py::ProducerMsg.sent",
     "apps/potential/mcp_producer_messages.py::ProducerMsg.sent_event_not_found",
     "apps/potential/mcp_producer_messages.py::ProducerMsg.sent_event_write_failed",

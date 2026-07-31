@@ -123,6 +123,26 @@ class PassportRepository:
         )
         return passport_id
 
+    async def backfill_expiry(
+        self,
+        passport_id: int,
+        expiry_date: date,
+        conn: asyncpg.Connection | None = None,
+    ) -> None:
+        """Fill expiry_date on a reused row — only while still unknown, never
+        overwriting a value we already hold; `conn` lets PassportApplyService
+        run this inside its one apply transaction."""
+        executor: asyncpg.Connection | asyncpg.Pool = conn or self._pool
+        await executor.execute(
+            """
+            UPDATE call_bot.contact_passports
+            SET expiry_date = $1
+            WHERE id = $2 AND expiry_date IS NULL
+            """,
+            expiry_date,
+            passport_id,
+        )
+
     async def get(self, passport_id: int) -> PassportRecord | None:
         row = await self._pool.fetchrow(
             f"SELECT {_COLUMNS} FROM call_bot.contact_passports WHERE id = $1",

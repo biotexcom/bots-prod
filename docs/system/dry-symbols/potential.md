@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: f2a3608f6 · symbols 952 · documented 258 · undocumented 694 -->
+<!-- generated: 147766ed2 · symbols 953 · documented 259 · undocumented 694 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -393,7 +393,7 @@
 `format_relative_suffix(days_delta, warn) -> str` · `apps/potential/features/potential_pipeline/render/weekday.py:45`
 
 ## get
-`get(passport_id) -> PassportRecord | None` · `apps/potential/repositories/passport_repo.py:126`
+`get(passport_id) -> PassportRecord | None` · `apps/potential/repositories/passport_repo.py:146`
 `get(telegram_id) -> bool | None` — Cached flag. None = no key yet (cold cache → caller treats as unlocked). · `apps/potential/repositories/redis_obzvon_lock.py:28`
 `get(telegram_id) -> list[CandidateRow] | None` · `apps/potential/services/list_cache.py:44`
 `get_active_ids(telegram_id) -> dict[int, str | None]` · `apps/potential/repositories/contact_potential_repo.py:96`
@@ -477,7 +477,7 @@
 
 ## latest
 `latest_donor_verdict(events) -> str | None` · `apps/potential/services/track_state/effective_program.py:20`
-`latest_for_contact(contact_id) -> PassportRecord | None` · `apps/potential/repositories/passport_repo.py:133`
+`latest_for_contact(contact_id) -> PassportRecord | None` · `apps/potential/repositories/passport_repo.py:153`
 
 ## llm
 `llm_failed(original) -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:230`
@@ -810,6 +810,7 @@
 `apply(contact_id, surname, given_name, patronymic, dob, passport_no, doc_type, mrz, telegram_file_id, file_row_id, created_by, expiry_date) -> tuple[int, bool | None]` — INSERT passport row; UPDATE contacts SET name=«Фамилия Имя · `apps/potential/services/passport_service.py:43`
 `ask_kind_unknown(kind, allowed) -> str` — The ask_doctor `kind` is outside the closed set — name the options. · `apps/potential/mcp_producer_messages.py:213`
 `auto_stop_reason(trigger) -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:194`
+`backfill_expiry(passport_id, expiry_date, conn) -> None` — Fill expiry_date on a reused row — only while still unknown, never · `apps/potential/repositories/passport_repo.py:126`
 `blood_type_verified(contact_id, value, file_id) -> None` — Overwrite contacts.blood_type + write an idempotent audit event (ф3 §4.5). · `apps/potential/adapters/lab_sink.py:195`
 `cancelled(events, reason) -> bool` · `apps/potential/services/report/event_query.py:83`
 `case_brain_facts(contact_id) -> CaseBrainFacts` — The girl's DOCTOR-scope history + her donor age-gate line, as text. · `apps/potential/adapters/doctor_history.py:37`
@@ -851,7 +852,7 @@
 `list_visible_tracks(row) -> list[str]` · `apps/potential/services/track_state/priority.py:29`
 `make_flow_screen_builder(track_context) -> Callable[[int, int, Any], Awaitable[str]]` · `apps/potential/features/potential_pipeline/render/flow_screen.py:230`
 `manager_col() -> str` · `apps/potential/services/report/templates/summary.py:89`
-`max_id_for_contact(contact_id) -> int` — C7 outcome snapshot: 0 when the contact has no passports. · `apps/potential/repositories/passport_repo.py:145`
+`max_id_for_contact(contact_id) -> int` — C7 outcome snapshot: 0 when the contact has no passports. · `apps/potential/repositories/passport_repo.py:165`
 `min_open_action_days(row, today) -> int` — Smallest days-to-event across all ACTIVE tracks (negative = overdue). · `apps/potential/services/track_state/gate_verdict.py:24`
 `mirror_skip(manager_id) -> Iterator[None]` — Suppress the mirror's DM push for ONE manager while her own press runs. · `apps/potential/services/mirror.py:84`
 `neighbour_icon(row) -> str | None` · `apps/potential/features/potential_pipeline/render/keyboard_parts.py:43`

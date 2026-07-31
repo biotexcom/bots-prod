@@ -91,14 +91,9 @@ class PassportApplyService:
                 if backfill_expiry:
                     # A later read saw what the first could not — fill the gap,
                     # never overwrite a value we already hold.
-                    await conn.execute(
-                        """
-                        UPDATE call_bot.contact_passports
-                        SET expiry_date = $1
-                        WHERE id = $2 AND expiry_date IS NULL
-                        """,
-                        expiry_date,
-                        passport_id,
+                    assert expiry_date is not None  # narrowed by `backfill_expiry`
+                    await self._repo.backfill_expiry(
+                        passport_id, expiry_date, conn=conn
                     )
                 logger.info(
                     "passport_row_reused",

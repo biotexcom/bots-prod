@@ -57,6 +57,7 @@ from libs.llm.capture.recorder import DialogRecorder
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.models.enums import Surface
 from libs.providers import get_libs_providers
+from libs.vision.prefetch import VisionPrefetchService
 from main import create_dp
 from tests.mock_server import MockTelegramBot
 
@@ -178,6 +179,14 @@ class E2ETestProvider(Provider):
         # External boundary (GCS + files table wiring) — mocked like the other
         # boundaries (testing.md §18); the 1c producer dialog injects it.
         return AsyncMock(spec=FileCaptureService)
+
+    @provide(scope=Scope.APP)
+    def vision_prefetch(self) -> VisionPrefetchService:
+        # vision-speed §4.6: the capture-time eye is an external boundary here —
+        # the REAL provider builds a Gemini client (fail-fast on creds) and its
+        # `start` would fire a live read from a test. `start` is sync
+        # fire-and-forget, so a MagicMock records the dispatch.
+        return MagicMock(spec=VisionPrefetchService)
 
     @provide(scope=Scope.APP)
     def qa_process_manager(self, recorder: DialogRecorder) -> ClaudeProcessManager:
