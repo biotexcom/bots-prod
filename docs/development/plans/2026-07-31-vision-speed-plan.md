@@ -1440,12 +1440,11 @@ with:
 with:
 
 > `5. Say only what you actually know, and only what the manager needs. A base match is a
-> human fact: she was here before — but who worked with her, and since when, is internal
-> kitchen and is never spoken.`
+> human fact: she was here before. Who worked with her, since when, and card numbers are
+> internal kitchen — never spoken.`
 
-(The owner approved this wording with «card numbers» in it; the card-numbers clause is
-dropped here because rule 4 immediately above already owns it verbatim, and C37 principle 2
-is about principles, not repetition. Nothing else about the approved text changed.)
+(The owner's own wording, verbatim. It restates rule 4's card-numbers clause; that
+redundancy is deliberate and approved — do not "tidy" it away.)
 
 - [ ] **Step 3: `CLAUDE.md` — the second `<example>`**, replace:
 

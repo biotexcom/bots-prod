@@ -1029,8 +1029,9 @@ validation of what the eye claims to have read.
   clause, `ai/surfaces/potential-normalizer/CLAUDE.md` «Voice with the manager»
   rule 5 said «who worked with her — when you truly know it». Removing only the
   producer clause would have left the general Voice rule granting exactly what
-  this case forbids, so BOTH go. New rule 5 tail: «she was here before — but who
-  worked with her, and since when, is internal kitchen and is never spoken».
+  this case forbids, so BOTH go. New rule 5 tail (the owner's own words): «she
+  was here before. Who worked with her, since when, and card numbers are
+  internal kitchen — never spoken».
   Lesson for every future bank entry: a ruling about WHAT the brain may say is
   grepped tree-wide before it is called applied — one clause, many homes.
 - **Judge grades (code-checkable):** a screen-B confrontation message
