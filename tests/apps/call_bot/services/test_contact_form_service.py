@@ -260,11 +260,20 @@ class TestUpdateForm:
                 ],
             )
 
-    async def test_validates_max_five_phones(self) -> None:
+    async def test_accepts_ten_phones(self) -> None:
         contact = _make_contact()
         service, *_ = _make_service(contact)
         phones = [
-            self._phone(f"+99890123456{i}", is_primary=(i == 0)) for i in range(6)
+            self._phone(f"+9989012345{60 + i}", is_primary=(i == 0)) for i in range(10)
+        ]
+
+        await self._call(service, phones=phones)
+
+    async def test_validates_max_ten_phones(self) -> None:
+        contact = _make_contact()
+        service, *_ = _make_service(contact)
+        phones = [
+            self._phone(f"+9989012345{60 + i}", is_primary=(i == 0)) for i in range(11)
         ]
 
         with pytest.raises(PhoneValidationError, match="too_many_phones"):
@@ -484,16 +493,16 @@ def test_rejects_unsupported_country() -> None:
     assert e.value.message == "unsupported_country"
 
 
-def test_rejects_more_than_five() -> None:
+def test_rejects_more_than_ten() -> None:
     with pytest.raises(PhoneValidationError):
-        normalize_phones([_ph("+998901234567", primary=i == 0) for i in range(6)])
+        normalize_phones([_ph("+998901234567", primary=i == 0) for i in range(11)])
 
 
-def test_accepts_exactly_five_phones() -> None:
-    # Boundary: 5 is the max allowed, not rejected (kills `> 5` → `>= 5`).
-    phones = [_ph(f"+99890123456{i}", primary=i == 0) for i in range(5)]
+def test_accepts_exactly_ten_phones() -> None:
+    # Boundary: 10 is the max allowed, not rejected (kills `> 10` → `>= 10`).
+    phones = [_ph(f"+9989012345{60 + i}", primary=i == 0) for i in range(10)]
     out, has_uz = normalize_phones(phones)
-    assert len(out) == 5
+    assert len(out) == 10
     assert has_uz is True
 
 

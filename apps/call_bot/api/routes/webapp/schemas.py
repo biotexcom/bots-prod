@@ -7,6 +7,7 @@ import re
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from apps.call_bot.models.enums import BloodType, City
+from apps.call_bot.services.contact_form_service import MAX_PHONES
 
 _CYRILLIC_RE = re.compile(r"^[а-яА-ЯёЁ\s]+$")
 _LATIN_RE = re.compile(r"^[a-zA-Z\s]+$")
@@ -102,7 +103,7 @@ class FormUpdateRequest(BaseModel):
     children_count: int | None = Field(None, ge=0, le=10)
     cesarean_count: int | None = Field(None, ge=0, le=5)
     blood_type: BloodType | None = None
-    phones: list[PhoneInput]
+    phones: list[PhoneInput] = Field(..., max_length=MAX_PHONES)
 
     @field_validator("name", mode="before")
     @classmethod
@@ -126,7 +127,7 @@ class ContactCreateRequest(BaseModel):
     children_count: int | None = Field(None, ge=0, le=10)
     cesarean_count: int | None = Field(None, ge=0, le=5)
     blood_type: BloodType | None = None
-    phones: list[PhoneInput] = Field(..., min_length=1, max_length=5)
+    phones: list[PhoneInput] = Field(..., min_length=1, max_length=MAX_PHONES)
 
     @field_validator("name", mode="before")
     @classmethod

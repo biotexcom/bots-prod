@@ -6,10 +6,38 @@ import pytest
 from pydantic import ValidationError
 
 from apps.call_bot.api.routes.webapp.schemas import (
+    ContactCreateRequest,
     ErrorReportRequest,
     FormUpdateRequest,
     PhoneInput,
 )
+
+
+def _phones(count: int) -> list[PhoneInput]:
+    return [
+        PhoneInput(phone=f"+9989012345{60 + i}", is_primary=(i == 0))
+        for i in range(count)
+    ]
+
+
+class TestPhoneCap:
+    """LOCKED §7: ten numbers per card, refused at eleven on BOTH request bodies."""
+
+    def test_create_accepts_ten(self) -> None:
+        r = ContactCreateRequest(name="Мухаббатхон", phones=_phones(10))
+        assert len(r.phones) == 10
+
+    def test_create_refuses_eleven(self) -> None:
+        with pytest.raises(ValidationError):
+            ContactCreateRequest(name="Мухаббатхон", phones=_phones(11))
+
+    def test_edit_accepts_ten(self) -> None:
+        r = FormUpdateRequest(name=None, phones=_phones(10))
+        assert len(r.phones) == 10
+
+    def test_edit_refuses_eleven(self) -> None:
+        with pytest.raises(ValidationError):
+            FormUpdateRequest(name=None, phones=_phones(11))
 
 
 class TestPhoneInput:

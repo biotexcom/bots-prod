@@ -15,6 +15,12 @@
  * }} PhonePayload
  */
 
+/**
+ * Ten numbers per card is the ceiling (LOCKED §7). Mirrored by the DB trigger
+ * (migration 024), both request schemas and contact_form_service.MAX_PHONES.
+ */
+const MAX_PHONES = 10;
+
 let nextTempId = -1;
 
 /**
@@ -52,7 +58,7 @@ export function createPhoneManager(initialPhones) {
 
     /** @returns {boolean} */
     canAdd() {
-      return phones.length < 5;
+      return phones.length < MAX_PHONES;
     },
 
     /**
@@ -70,7 +76,7 @@ export function createPhoneManager(initialPhones) {
      * @param {PhonePayload} data
      */
     add(data) {
-      if (phones.length >= 5) return;
+      if (phones.length >= MAX_PHONES) return;
       const isPrimary = phones.length === 0 || data.is_primary;
       phones.push({ ...data, id: nextTempId--, is_primary: isPrimary });
     },

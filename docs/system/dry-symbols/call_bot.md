@@ -1,6 +1,6 @@
 # dry symbols — call_bot — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 27dc75275 · symbols 326 · documented 184 · undocumented 142 -->
+<!-- generated: fe421c397 · symbols 327 · documented 184 · undocumented 143 -->
 
 ## apply
 `apply_disposition(contact_id, disposition, telegram_id, unitalk_state, seconds_talk, cause) -> None` — Apply disposition: trash, pipeline-entry (atomic), or plain status. · `apps/call_bot/services/disposition_service.py:57`
@@ -91,7 +91,7 @@
 
 ## create
 `create_contact(body, user, contact_creator, session, call_state, main_msg, bot, settings) -> dict[str, int]` — Create a new contact assigned to the authenticated trainee. · `apps/call_bot/api/routes/webapp/contact.py:33`
-`create_contact(telegram_id, name, city, age, height, weight, children_count, cesarean_count, blood_type, phones) -> int` — Create a manually-added candidate atomically: contact + phones + · `apps/call_bot/services/contact_form_service.py:163`
+`create_contact(telegram_id, name, city, age, height, weight, children_count, cesarean_count, blood_type, phones) -> int` — Create a manually-added candidate atomically: contact + phones + · `apps/call_bot/services/contact_form_service.py:168`
 `create_contact(telegram_id, name, city, age, height, weight, children_count, cesarean_count, blood_type, phones) -> int` · `apps/call_bot/services/protocols.py:171`
 `create_contact_on_conn(conn, name, telegram_id, city, age, height, weight, children_count, cesarean_count, blood_type, has_uz_phone) -> int` — Create a manually-added candidate inside the caller's transaction. · `apps/call_bot/repositories/contact_repo.py:507`
 `create_contact_on_conn(conn, name, telegram_id, city, age, height, weight, children_count, cesarean_count, blood_type, has_uz_phone) -> int` · `apps/call_bot/repositories/protocols.py:183`
@@ -149,7 +149,7 @@
 `get_current_contact_id(telegram_id) -> int | None` · `apps/call_bot/repositories/redis_session.py:160`
 `get_existing_phones(phones) -> set[str]` · `apps/call_bot/repositories/contact_phone_repo.py:148`
 `get_existing_phones(phones) -> set[str]` · `apps/call_bot/repositories/protocols.py:96`
-`get_form(contact_id, telegram_id) -> FormData` — Load contact + phones for the form. Checks access. · `apps/call_bot/services/contact_form_service.py:102`
+`get_form(contact_id, telegram_id) -> FormData` — Load contact + phones for the form. Checks access. · `apps/call_bot/services/contact_form_service.py:107`
 `get_form(contact_id, telegram_id) -> FormData` · `apps/call_bot/services/protocols.py:136`
 `get_form(contact_id, user, form_reader) -> FormData` — Return contact form data for editing. · `apps/call_bot/api/routes/webapp/form.py:41`
 `get_id_at_offset(offset) -> int` · `apps/call_bot/repositories/contact_repo.py:245`
@@ -157,7 +157,7 @@
 `get_last_contact_id(telegram_id) -> int | None` — Get last_contact_id for next batch pagination. · `apps/call_bot/repositories/redis_session.py:119`
 `get_last_start_msg_id(telegram_id) -> int | None` · `apps/call_bot/repositories/redis_session.py:228`
 `get_main_msg_id(telegram_id) -> int | None` · `apps/call_bot/repositories/redis_session.py:141`
-`get_page_data(contact_id) -> FormData` — Load contact + phones for page embedding. No access check. · `apps/call_bot/services/contact_form_service.py:111`
+`get_page_data(contact_id) -> FormData` — Load contact + phones for page embedding. No access check. · `apps/call_bot/services/contact_form_service.py:116`
 `get_page_data(contact_id) -> FormData` · `apps/call_bot/services/protocols.py:143`
 `get_state(telegram_id, contact_id) -> ContactState` — Get complete call state for a contact. · `apps/call_bot/repositories/redis_call_state.py:234`
 `get_telegram_user(request) -> TelegramUser` — FastAPI dependency: validate initData from Authorization header. · `apps/call_bot/api/routes/webapp/auth.py:56`
@@ -281,7 +281,7 @@
 `update_fields(contact_id, fields) -> None` · `apps/call_bot/repositories/contact_repo.py:363`
 `update_fields(contact_id, fields) -> None` · `apps/call_bot/repositories/protocols.py:146`
 `update_form(contact_id, body, user, form_writer, card_fetcher, bot, settings, pot_card_fetcher, pot_session) -> dict[str, bool]` — Update contact form data and re-render active cards (call + potential). · `apps/call_bot/api/routes/webapp/form.py:56`
-`update_form(contact_id, telegram_id, name, city, age, height, weight, children_count, cesarean_count, blood_type, phones) -> None` — Validate and save form fields + phones. Checks access. · `apps/call_bot/services/contact_form_service.py:117`
+`update_form(contact_id, telegram_id, name, city, age, height, weight, children_count, cesarean_count, blood_type, phones) -> None` — Validate and save form fields + phones. Checks access. · `apps/call_bot/services/contact_form_service.py:122`
 `update_form(contact_id, telegram_id, name, city, age, height, weight, children_count, cesarean_count, blood_type, phones) -> None` · `apps/call_bot/services/protocols.py:150`
 
 ## other verbs
@@ -297,7 +297,7 @@
 `is_processed(state) -> bool` — Готово (processed) iff an итог (disposition) is set. · `apps/call_bot/features/trainee/call_state_view.py:57`
 `make_obzvon_rerender(bot, session, call_state, settings) -> Callable[[int, bool], Awaitable[None]]` — Build the shared rerender closure (guard + render_batch_list). · `apps/call_bot/services/lock_sweep.py:77`
 `must_process_all_first() -> str` · `apps/call_bot/features/trainee/templates/batch_list.py:39`
-`normalize_phones(phones) -> NormalizedPhones` — Validate phones, enforce the ⭐-on-Uzbek invariant, compute has_uz_phone. · `apps/call_bot/services/contact_form_service.py:221`
+`normalize_phones(phones) -> NormalizedPhones` — Validate phones, enforce the ⭐-on-Uzbek invariant, compute has_uz_phone. · `apps/call_bot/services/contact_form_service.py:226`
 `parse_meta(meta) -> tuple[int, int] | None` — Parse 'contact_id:telegram_id' from Unitalk meta string. · `apps/call_bot/api/routes/webhook_utils.py:4`
 `pending_confirm_disposition(state) -> Disposition | None` — The итог awaiting confirm (obzvon-1 §G), from the Redis blob ONLY. · `apps/call_bot/features/trainee/call_state_view.py:48`
 `persist_batch_result(session, telegram_id, result) -> tuple[list[int], frozenset[int]]` — Persist a built batch and its fresh-ad set together, return both. · `apps/call_bot/services/batch_service.py:62`
@@ -338,7 +338,7 @@
 `ContactCallMarker` — Webhook/card/refresh — mark contact as called. · `apps/call_bot/repositories/protocols.py:65`
 `ContactCaller` — Contact card — initiate phone call. · `apps/call_bot/services/protocols.py:109`
 `ContactCardTemplates` — Texts for contact card window. · `apps/call_bot/features/trainee/templates/contact_card.py:19`
-`ContactCreateRequest` — POST /api/webapp/contact request body. · `apps/call_bot/api/routes/webapp/schemas.py:118`
+`ContactCreateRequest` — POST /api/webapp/contact request body. · `apps/call_bot/api/routes/webapp/schemas.py:119`
 `ContactCreator` — Webapp — create a new contact inside a transaction. · `apps/call_bot/repositories/protocols.py:179`
 `ContactCreator` — Webapp — create new contact from Mini App form. · `apps/call_bot/services/protocols.py:167`
 `ContactDispositionWriter` — DispositionService — set disposition + move to trash. · `apps/call_bot/repositories/protocols.py:106`
@@ -350,27 +350,27 @@
 `ContactTrash` — Frozen Pydantic model for a trashed contact record. · `apps/call_bot/models/contact_trash.py:10`
 `DispositionApplier` — Disposition handler — apply disposition after call result. · `apps/call_bot/services/protocols.py:79`
 `DispositionTemplates` — Texts for disposition buttons after call result. · `apps/call_bot/features/trainee/templates/disposition.py:9`
-`ErrorReportRequest` — POST /api/webapp/error request body. · `apps/call_bot/api/routes/webapp/schemas.py:142`
+`ErrorReportRequest` — POST /api/webapp/error request body. · `apps/call_bot/api/routes/webapp/schemas.py:143`
 `FormData` — Service return type for webapp form — immutable business result. · `apps/call_bot/models/form_data.py:21`
 `FormReader` — Webapp form — read form data for a contact. · `apps/call_bot/services/protocols.py:132`
-`FormResponse` — GET /api/webapp/form/{contact_id} response. · `apps/call_bot/api/routes/webapp/schemas.py:73`
-`FormUpdateRequest` — PUT /api/webapp/form/{contact_id} request body. · `apps/call_bot/api/routes/webapp/schemas.py:94`
+`FormResponse` — GET /api/webapp/form/{contact_id} response. · `apps/call_bot/api/routes/webapp/schemas.py:74`
+`FormUpdateRequest` — PUT /api/webapp/form/{contact_id} request body. · `apps/call_bot/api/routes/webapp/schemas.py:95`
 `FormWriter` — Webapp form — update form data for a contact. · `apps/call_bot/services/protocols.py:146`
 `HistoryCallEntry` — Single call record from Unitalk api/history/get response. · `apps/call_bot/models/unitalk.py:32`
-`NormalizedPhones` — Result of normalize_phones: the corrected phone list + dialability flag. · `apps/call_bot/services/contact_form_service.py:55`
+`NormalizedPhones` — Result of normalize_phones: the corrected phone list + dialability flag. · `apps/call_bot/services/contact_form_service.py:60`
 `PageDataReader` — Webapp page — read form data for embedding (no auth check). · `apps/call_bot/services/protocols.py:139`
 `PhoneData` — Phone data for form rendering. · `apps/call_bot/models/form_data.py:8`
-`PhoneInput` — Phone data from frontend. · `apps/call_bot/api/routes/webapp/schemas.py:45`
-`PhoneResponse` — Phone data returned to frontend. · `apps/call_bot/api/routes/webapp/schemas.py:56`
+`PhoneInput` — Phone data from frontend. · `apps/call_bot/api/routes/webapp/schemas.py:46`
+`PhoneResponse` — Phone data returned to frontend. · `apps/call_bot/api/routes/webapp/schemas.py:57`
 `PhoneRow` — The jsonb row shape for `replace_contact_phones`. Sole producer is · `apps/call_bot/repositories/protocols.py:151`
-`PhoneUpdate` — Validated phone data for writing. No API schema dependency. · `apps/call_bot/services/contact_form_service.py:43`
+`PhoneUpdate` — Validated phone data for writing. No API schema dependency. · `apps/call_bot/services/contact_form_service.py:48`
 `PipelineRecorder` — Disposition + webapp create — write pipeline event + marker in a txn. · `apps/call_bot/services/protocols.py:94`
 `QATabHandler` — Tab coordinator delegates Q&A enter/exit to this Protocol. · `apps/call_bot/services/protocols.py:187`
 `RefreshResult` — Result of checking call status via History API. · `apps/call_bot/models/refresh_result.py:6`
 `SipCause` — SIP cause codes (Q.850 standard). · `apps/call_bot/models/enums.py:27`
 `SweepSummary` · `apps/call_bot/services/lock_sweep.py:112`
 `SwitchResult` — Outcome of a tab-switch click. · `apps/call_bot/services/tab_render_coordinator.py:84`
-`TelegramUser` — Telegram user from initData. · `apps/call_bot/api/routes/webapp/schemas.py:33`
+`TelegramUser` — Telegram user from initData. · `apps/call_bot/api/routes/webapp/schemas.py:34`
 `TrashReason` — Reason for moving a contact to trash. · `apps/call_bot/models/enums.py:75`
 
 ## errors
@@ -387,7 +387,7 @@
 `ArchiveHistoryTemplates` — Bilingual archive-history block at the bottom of the обзвон card. · `apps/call_bot/features/trainee/templates/archive.py:11`
 `BatchService` — Assigns contact batches (priority ad-leads first) and resumes existing ones. · `apps/call_bot/services/batch_service.py:25`
 `CallService` — Call initiation and history refresh logic. · `apps/call_bot/services/call_service.py:31`
-`ContactFormService` — Webapp form: read + update contact fields and phones. · `apps/call_bot/services/contact_form_service.py:67`
+`ContactFormService` — Webapp form: read + update contact fields and phones. · `apps/call_bot/services/contact_form_service.py:72`
 `ContactPhoneRepository` — asyncpg wrapper for contact_phones table. · `apps/call_bot/repositories/contact_phone_repo.py:17`
 `ContactRepository` — asyncpg wrapper for call_bot.contacts table. · `apps/call_bot/repositories/contact_repo.py:17`
 `DispositionService` — Applies trainee's disposition choice after a call. · `apps/call_bot/services/disposition_service.py:39`
@@ -405,6 +405,7 @@
 `ANSWER_DISPOSITIONS = frozenset({Disposition.WANTS_PROGRAM, Disposition.THINKING, …` · `apps/call_bot/models/enums.py:85`
 `DB_SCHEMA = 'call_bot'` · `apps/call_bot/common/constants.py:5`
 `HOT_DISPOSITIONS = frozenset({Disposition.WANTS_PROGRAM})` · `apps/call_bot/models/enums.py:126`
+`MAX_PHONES = 10` · `apps/call_bot/services/contact_form_service.py:45`
 `NON_CALL_DISPOSITIONS = frozenset({Disposition.MANUALLY_ADDED})` · `apps/call_bot/models/enums.py:128`
 `NOT_REACHED_DISPOSITIONS = frozenset({Disposition.NO_ANSWER, Disposition.BUSY, Disposit…` · `apps/call_bot/models/enums.py:96`
 `STREAK_DISPOSITIONS = frozenset({Disposition.NO_ANSWER, Disposition.BUSY, Disposit…` · `apps/call_bot/models/enums.py:117`

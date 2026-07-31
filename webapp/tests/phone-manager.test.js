@@ -55,9 +55,9 @@ describe("createPhoneManager", () => {
       assert.equal(mgr.getPhones()[0].is_primary, true);
     });
 
-    it("rejects when 5 phones exist", () => {
-      const phones = Array.from({ length: 5 }, (_, i) =>
-        makePhone({ id: i + 1, phone: `+99890000000${i}`, is_primary: i === 0 }),
+    it("rejects when 10 phones exist", () => {
+      const phones = Array.from({ length: 10 }, (_, i) =>
+        makePhone({ id: i + 1, phone: `+9989000000${i}`, is_primary: i === 0 }),
       );
       const mgr = createPhoneManager(phones);
       mgr.add({
@@ -68,18 +68,41 @@ describe("createPhoneManager", () => {
         telegram_username: null,
         has_whatsapp: false,
       });
-      assert.equal(mgr.getPhones().length, 5);
+      assert.equal(mgr.getPhones().length, 10);
+    });
+
+    it("still accepts the tenth phone", () => {
+      const phones = Array.from({ length: 9 }, (_, i) =>
+        makePhone({ id: i + 1, phone: `+9989000000${i}`, is_primary: i === 0 }),
+      );
+      const mgr = createPhoneManager(phones);
+      mgr.add({
+        phone: "+998909999999",
+        country_code: "UZ",
+        is_primary: false,
+        has_telegram: false,
+        telegram_username: null,
+        has_whatsapp: false,
+      });
+      assert.equal(mgr.getPhones().length, 10);
     });
   });
 
   describe("canAdd", () => {
-    it("true when < 5 phones", () => {
+    it("true when < 10 phones", () => {
       assert.equal(createPhoneManager([makePhone()]).canAdd(), true);
     });
 
-    it("false when 5 phones", () => {
-      const phones = Array.from({ length: 5 }, (_, i) =>
-        makePhone({ id: i + 1, phone: `+99890000000${i}`, is_primary: i === 0 }),
+    it("true when 9 phones", () => {
+      const phones = Array.from({ length: 9 }, (_, i) =>
+        makePhone({ id: i + 1, phone: `+9989000000${i}`, is_primary: i === 0 }),
+      );
+      assert.equal(createPhoneManager(phones).canAdd(), true);
+    });
+
+    it("false when 10 phones", () => {
+      const phones = Array.from({ length: 10 }, (_, i) =>
+        makePhone({ id: i + 1, phone: `+9989000000${i}`, is_primary: i === 0 }),
       );
       assert.equal(createPhoneManager(phones).canAdd(), false);
     });

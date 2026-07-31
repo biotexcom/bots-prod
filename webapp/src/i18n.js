@@ -110,7 +110,7 @@ export const PHONE_ERRORS = {
   username_too_short: { ru: "Минимум 5 символов", uz: "Kamida 5 belgi" },
   username_too_long: { ru: "Максимум 32 символа", uz: "Ko'pi bilan 32 belgi" },
   // Server-side validation codes (returned as the 422 detail by PUT /form).
-  too_many_phones: { ru: "Не более 5 номеров", uz: "5 tadan ko'p bo'lmasin" },
+  too_many_phones: { ru: "Не более 10 номеров", uz: "10 tadan ko'p bo'lmasin" },
   exactly_one_primary: {
     ru: "Нужен ровно один основной номер",
     uz: "Aniq bitta asosiy raqam kerak",

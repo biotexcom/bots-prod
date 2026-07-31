@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, Final, NamedTuple
 
 import structlog
 
@@ -38,6 +38,11 @@ if TYPE_CHECKING:
     from libs.repositories.protocols import ObzvonGateReader
 
 logger = structlog.get_logger(__name__)
+
+# LOCKED §7/§20: ten numbers per card is the ceiling and nothing fails at it.
+# Mirrored by the DB trigger (migration 024), both request schemas and the
+# webapp's phone-manager — a change here is a change in all four.
+MAX_PHONES: Final = 10
 
 
 @dataclass(frozen=True, slots=True)
@@ -230,7 +235,7 @@ def normalize_phones(phones: list[PhoneUpdate]) -> NormalizedPhones:
     unsupported_country. Each rejection logs `form_phones_rejected` at INFO so
     the form path is reconstructable by reason, like the bot's phone_rejected_*.
     """
-    if len(phones) > 5:
+    if len(phones) > MAX_PHONES:
         logger.info("form_phones_rejected", reason="too_many_phones", count=len(phones))
         raise PhoneValidationError("too_many_phones")
     if sum(1 for p in phones if p.is_primary) != 1:
