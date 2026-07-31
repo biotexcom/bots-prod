@@ -107,6 +107,8 @@ has a card is extended or composed per its card — never re-invented.
   provider, per-topic queue/conductor, observer proposal fates, deliveries map.
 - [cards-libs-llm.md](cards-libs-llm.md) — `libs/llm/capture` components: the
   brain-dialog capture stack (model · repo · recorder).
+- [cards-libs-models.md](cards-libs-models.md) — `libs/models` components: the
+  pipeline-side trash reason vocabulary.
 - [cards-libs-flows.md](cards-libs-flows.md) — `libs/flows` components: observer
   proposal fates, the deliveries map, the per-topic turn queue/conductor.
 - [cards-libs-flows-confirm.md](cards-libs-flows-confirm.md) — the ✅ affordance:

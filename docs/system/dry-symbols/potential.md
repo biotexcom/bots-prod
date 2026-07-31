@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 50c0cccf8 · symbols 946 · documented 251 · undocumented 695 -->
+<!-- generated: e16cf7970 · symbols 946 · documented 251 · undocumented 695 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -28,7 +28,7 @@
 `append_on_conn(conn, contact_id, event_type, payload, created_by) -> int` · `apps/potential/repositories/protocols.py:37`
 
 ## archive
-`archive_contact(contact_id, telegram_id, reason_code, criteria_matched, original_lang, normalized_by_llm, full_ru, full_uz) -> int` — Atomically persist the `[🗑 В архив]` finalization. Returns event id. · `apps/potential/services/archive_service.py:74`
+`archive_contact(contact_id, telegram_id, reason_code, criteria_matched, original_lang, normalized_by_llm, full_ru, full_uz) -> int` — Atomically persist the `[🗑 В архив]` finalization. Returns event id. · `apps/potential/services/archive_service.py:75`
 `archive_contact(contact_id, telegram_id, reason_code, criteria_matched, original_lang, normalized_by_llm, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:392`
 `archive_custom_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:325`
 
@@ -1063,7 +1063,7 @@
 `AdvisorCaseHistoryReader` — DOCTOR-scope history + the donor age-gate line, for the doctor brain. · `apps/potential/adapters/doctor_history.py:28`
 `AdvisorContextBuilder` · `apps/potential/services/advisor_context.py:501`
 `AnalysisService` · `apps/potential/services/analysis_service.py:53`
-`ArchiveService` — Atomic archive finalization for the `[🗑 В архив]` flow (Phase S6.8). · `apps/potential/services/archive_service.py:52`
+`ArchiveService` — Atomic archive finalization for the `[🗑 В архив]` flow (Phase S6.8). · `apps/potential/services/archive_service.py:53`
 `CallbackAlreadyReturned` — Return-to-queue blocked by partial UNIQUE index — already returned. · `apps/potential/errors.py:83`
 `CandidateEventsRepository` · `apps/potential/repositories/candidate_events_repo.py:74`
 `ContactPotentialRepository` · `apps/potential/repositories/contact_potential_repo.py:14`

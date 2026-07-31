@@ -1,6 +1,6 @@
 # dry symbols — call_bot — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 50c0cccf8 · symbols 327 · documented 184 · undocumented 143 -->
+<!-- generated: e16cf7970 · symbols 327 · documented 184 · undocumented 143 -->
 
 ## apply
 `apply_disposition(contact_id, disposition, telegram_id, unitalk_state, seconds_talk, cause) -> None` — Apply disposition: trash, pipeline-entry (atomic), or plain status. · `apps/call_bot/services/disposition_service.py:57`

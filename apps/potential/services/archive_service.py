@@ -39,6 +39,7 @@ import structlog
 
 from apps.potential.errors import ArchiveWriteError
 from apps.potential.models.enums import EventType
+from libs.models.trash_reasons import PipelineTrashReason
 
 if TYPE_CHECKING:
     from apps.potential.repositories.candidate_events_repo import (
@@ -117,7 +118,7 @@ class ArchiveService:
                 await self._contacts.move_to_trash_on_conn(
                     conn,
                     contact_id,
-                    reason="archived_by_manager",
+                    reason=PipelineTrashReason.ARCHIVED_BY_MANAGER.value,
                     by=telegram_id,
                 )
         except asyncpg.UniqueViolationError as e:

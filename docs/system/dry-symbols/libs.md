@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 50c0cccf8 · symbols 694 · documented 417 · undocumented 277 -->
+<!-- generated: e16cf7970 · symbols 695 · documented 418 · undocumented 277 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -674,6 +674,7 @@
 `PassportDateChecks` · `libs/core/passport_dates.py:47`
 `PendingGlanceFile` — One glance-forked file waiting on the topic FSM (f8c row 27) — the 4-key · `libs/flows/observer_proposals.py:98`
 `PipelineEntryWriter` — call_bot pipeline entry — write the potential-domain · `libs/repositories/protocols.py:109`
+`PipelineTrashReason` — Why Потенциальные moved a girl to trash. · `libs/models/trash_reasons.py:20`
 `PreconfirmConfig` · `libs/flows/preconfirm.py:84`
 `PressClass` — A relay's press class (f8a §4.1): a plain Q&A the AUTHOR confirms travels · `libs/flows/observer_proposals.py:81`
 `PresserCriterion` — Why a row's designated presser was chosen — the analytics key for the · `libs/flows/observer_proposals.py:90`
