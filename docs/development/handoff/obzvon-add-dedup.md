@@ -8,7 +8,7 @@ the Clarify log C-1…C-11 closes every ambiguity the design left).
 ## Checklist
 - [x] Design · commit `62e56f66c`
 - [x] Plan · commit `7c35711be`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commits `6a79ff2c5` … `bd7dad18f` (23 on `master`, one per task + 2 plan amendments + the self-audit + this ledger)
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -432,55 +432,41 @@ amendment (a PORT-commit clause) is queued for the Saturday selfheal run; do not
 this phase.
 
 ## SCOPE of next step
-Execute only (invoke `dev-execute`). Implement the plan task by task, in the plan's §4 order,
-TDD each one, commit each green task on its own. **The plan is the instruction set — do not
-re-derive it and do not re-open LOCKED items or the design's §2 decisions.**
+Post-work only (invoke `dev-post-work`) — the strict sequential quality gate. Execute is DONE:
+plan tasks **T1–T20** are shipped and committed on `master`.
 
-- Tasks **T1–T20 are the Execute scope** (T1 first — it revives a drift-lock the whole phase
-  leans on). **T21 (the `main` port) and T22 (the production data jobs) are OWNER-GATED and
-  run AFTER Post-work — Execute must NOT touch them.**
-- Every task's «expect FAIL» step is real: the plan proved each non-trivial one red against the
-  live tree at Plan time. If a fixture is already GREEN before the implementation, STOP — the
-  plan's assumption broke and the task needs re-reading, not a green tick.
-- The binding constraint of the phase is the **shrink-only `# noqa` ratchet**: a single new
-  `# noqa: C901|PLR0912|PLR0913|PLR0915` turns
-  `tests/tooling/dry/test_size_ratchets.py::test_noqa_counts_do_not_grow` red. The plan's
-  §2 «Arg-cap discipline» and T15's service split are how that is avoided — never suppress.
-- Green claim = full `uv run pytest tests/` (+ `node --test webapp/tests/` for the JS half).
+- The reviewer fan-out owns the bug hunt over the whole phase diff
+  (`git diff 35b660b8c..HEAD`) — Execute deliberately did NOT bug-hunt its own diff (owner
+  2026-07-08).
+- **T21 (the `main` port) and T22 (the production data jobs) are still OWNER-GATED and were NOT
+  started.** They run only after Post-work is green, in that order, with every command shown to
+  the owner first. Nothing about them changed this session; the protocol is unchanged in
+  `## PORT TO main` below.
+- The phase is NOT deployed. `main` is untouched: `git log origin/main..master` is 1000+ commits
+  and NONE of this phase's commits exist on `main`.
+
+**Green state at the end of Execute (proof, not claim):**
+- `uv run pytest tests/` → **8553 passed, 7 skipped, 1 xfailed** (baseline at the start of the
+  session was 8405 passed).
+- `node --test "webapp/tests/*.test.js"` → **327 pass, 0 fail** (baseline 319).
+- `uv run ruff check apps libs` → All checks passed. `uv run mypy apps libs` → Success, 653 files.
+- `uv run pytest tests/tooling/dry/test_size_ratchets.py` → green: **zero new `# noqa`**
+  (PLR0913 is back at its 55 baseline — T15's split paid for its own new method).
 
 ## READ-FIRST
-0. `docs/development/plans/2026-07-30-obzvon-add-dedup-plan.md` — **the instruction set.** Read
-   it IN FULL before touching code: §1 the constraints table, §2 Norms & Safeguards, §3 the
-   Clarify log (C-1…C-11 — every question the design left, answered with its evidence), §4 the
-   task graph, §5 the 22 tasks. Its §6 map ties every design change to its task.
-0a. `docs/development/plans/2026-07-30-obzvon-add-dedup-design.md` — the spec behind the plan;
-   §3 is the change map, §4 the per-change detail, §4.17 + this file's `## PORT TO main` the
-   delivery. Consult it when a task's WHY is unclear; the plan owns the HOW.
-1. The backlog row `obzvon-add-dedup` — it carries the live evidence from the 2026-07-30 cleanup
-   (12 duplicate groups / 25 cards hand-trashed, the named contact ids, the `+`-prefix storage
-   inconsistency). It is the factual base of the phase; this hand-off does not repeat it.
-2. `apps/call_bot/features/trainee/handlers/add_contact.py:160-225` — the whole post-phone screen,
-   including today's dead end.
-3. `apps/call_bot/repositories/contact_phone_repo.py:128-146` — `find_owner_by_phone`, the check
-   that is being replaced.
-4. `apps/call_bot/api/routes/webapp/contact.py:33-85` + `apps/call_bot/services/contact_form_service.py:150-218`
-   — the save path that has no phone check at all and always INSERTs.
-5. `apps/call_bot/api/routes/webapp/form.py:56-105` + `apps/call_bot/services/contact_form_service.py:117-161`
-   — the EDIT path, the second unchecked phone writer.
-6. `libs/ad_intake/repo.py:45-81` — `find_live_contact_by_phone_on_conn` and
-   `find_trashed_contact_by_phone_on_conn`: the lookup shape the обзвон flow should have had, plus
-   the only existing answer to «what if the number is in the trash».
-7. `apps/call_bot/services/disposition_service.py:101-137` — `_apply_pipeline_disposition`: the
-   existing status + pipeline-event + marker transaction. The adopt path is modelled on it.
-8. `db/migrations/call_bot/016_assign_batch_excludes_fresh_ads.sql` — the return-to-queue predicate
-   and the field reset on re-assignment.
-9. `db/migrations/call_bot/014_contact_phones_unique.sql` — the digit-keyed uniqueness that already
-   exists per contact, and the digit key itself (`regexp_replace(phone,'\D','','g')`).
-10. `libs/telegram/markdown_html.py` — read the module docstring before rendering ANY stored
-   reason text. It is the mandatory converter (LOCKED §11) and its guarantees are the reason no
-   hand-rolled escaping is acceptable here.
-11. `.claude/rules/dev-setup.md` → «Parallel sessions» — every stage of this phase runs in its own
-   worktree while `conveyor-2-fix-3` owns the main checkout.
+0. `git log --oneline 35b660b8c..HEAD` — 23 commits, one per task. Every commit body states its
+   RED proof and the owner ruling it implements; that is the fastest way into what changed and
+   why. The load-bearing one is `97484f9b1` (T15, the save became the guard).
+1. `docs/development/ledger.md` — the Execute step ledger (7 steps, each with its look-back and
+   its evidence). It records the two plan amendments and every Execute-time finding.
+2. `docs/development/plans/2026-07-30-obzvon-add-dedup-plan.md` — the instruction set that was
+   executed, now carrying both amendments (T2+T3 land as ONE commit; the criterion codes).
+3. `docs/system/apps/call/add-contact.md` + `contact-phones.md` — the specs, synced to the
+   shipped code at T20. If a reviewer disagrees with a spec line, the CODE is the truth and the
+   spec is the defect.
+4. `tests/apps/call_bot/services/test_phone_guard_invariant.py` — THE guard test. It drives all
+   three writers of `contact_phones` and asserts no digit key lives on two live contacts.
+5. `## PORT TO main` below — unchanged, still the delivery contract, still owner-gated.
 
 ## GOTCHAS
 - **There are THREE writers of `contact_phones`, not one.** Found on a second sweep 2026-07-30,
@@ -587,6 +573,39 @@ re-derive it and do not re-open LOCKED items or the design's §2 decisions.**
 - **Card rendering is unaffected by more phones** — they are printed as text lines through
   `format_anketa_block`, not as one button each; the 📞 button dials the ⭐ number.
 
+### Found at EXECUTE (2026-07-31) — each already fixed in the commit that hit it
+- **The country drift-lock binds Python to BOTH webapp tables.**
+  `tests/libs/core/test_country_source_drift.py` asserts `COUNTRY_CODES` and `PHONE_LENGTHS`
+  equal `SUPPORTED_COUNTRIES`, so a Python-only Georgia commit is red by construction. T2 and T3
+  landed as ONE commit (plan amended in `27dc75275`).
+- **The archive criterion codes are not what the plan wrote.** `archive_flow._criteria_list:343`
+  persists `age_out_of_range` / `cesarean_too_many` / `no_children`; the plan's table said
+  `age` / `cesarean`. The renderer keys on the REAL codes and degrades an unknown code to the
+  bare «🗑 Архив» rather than showing a manager a raw string.
+- **The dry lock-2 forces a card for EVERY new public `libs/` module**
+  (`tests/tooling/dry/test_registry_drift.py`), and `MISSING_CARD_ALLOWLIST` is shrink-only — so
+  C-7's «no card for `trash_reasons`» was not available. Two new shards exist now:
+  `cards-libs-models.md` and `cards-libs-repositories.md`, both linked from `dry/SKILL.md` §4.
+  **The dry catalog is English-only** (`test_no_cyrillic_in_dry_skill_outside_glossary_tables`) —
+  the first card draft was rejected for the word «Потенциальные».
+- **`Contact` had no `pipeline_added_at`.** The column exists and the in-transaction guard has to
+  read it off the LOCKED row to tell «active in the pipeline» from «leftover `hot`». It is now a
+  model field (defaulted, so nothing else changes).
+- **A comment containing the literal `# noqa: CODE` makes ruff warn on every run** — it parses the
+  text inside the comment as a directive. Phrase it as «a PLR0913 suppression» instead.
+- **`node --test webapp/tests/` (the directory form) fails on this box** with
+  `MODULE_NOT_FOUND` under node 22.22.1; `node --test "webapp/tests/*.test.js"` runs all 25 files.
+  The `/webapp-test` skill and the plan both cite the directory form.
+- **`/webapp-lint` cannot run: biome is not installed** (`~/.local/bin/biome` does not exist,
+  no npm global, no node_modules — only `webapp/biome.json`). The JS in this phase was kept
+  inside the config's own limits by hand (lineWidth 100, double quotes, semicolons).
+- **`/prove-pure-move` over-reports in this repo**: its `find` walks UNTRACKED files, so
+  `others/` scratch shows as ~14k added lines. Scope it to `git ls-files` — then T13's move
+  proved IDENTICAL (208232 lines before and after).
+- **A manually-added card is pipeline-active immediately**, so a SECOND manager adopting her is
+  correctly refused with `taken`. An adopt test must start from an обзвон-side card
+  (`assigned_to` null or a called card), not from one the manual flow just created.
+
 ### Found at PLAN (2026-07-31) — all eleven are resolved in the plan's Clarify log
 - **The three-writer guard test is DEAD on master.**
   `tests/apps/call_bot/repositories/test_phone_write_path_drift.py:17` sweeps
@@ -636,142 +655,66 @@ re-derive it and do not re-open LOCKED items or the design's §2 decisions.**
   accepted inside a transaction.
 
 ## NOT DONE / residual (mandatory)
-- **Plan DONE (`7c35711be`, 2026-07-31); ZERO production code was written this session.** Every
-  task is described, none is implemented. No test file was created; the «expect FAIL» outputs
-  quoted in the plan come from ad-hoc probes against the live tree, not from committed tests.
-- **The full suite was NOT run this session** — nothing was changed that could affect it (the
-  only tracked edits are three docs + the probe's own `kpi.json` counter). Execute's first task
-  should establish the green baseline before editing.
-- Design-stage residuals the Execute session must not lose (still true): the ad-intake lookups'
-  exact-string weakness is IN scope (change 3); the `update_form` two-pool-call atomicity gap
-  closes with change 8; the potential-side SERVICE code of changes 11/12 never ports (only the
-  `db/**` migration does); two consciously ACCEPTED risks stay — grill **G8** (production loses
-  the four unique indexes at the 006 deploy and has no domain check until the big-bang; exposure
-  is double-tap-shaped, absorbed by prod's throttle + events-isolation) and **G9** (production's
-  QA assistant describes the OLD add flow until the big-bang, because `ai/**` never ports).
-- **Neither production data job ran** and neither may run before the port deploys (plan T22,
-  owner-gated). Job A then Job B, in that order, every command shown to the owner first.
-- **The port rehearsal still used a synthetic six-line patch** (2026-07-30). It proves the
-  mechanism and the path map; it does NOT prove the real, larger patch applies. Step 4 of the
-  recipe (`git apply --check`) is what proves that, and it must run before anything is committed
-  on `main`.
-- **The Georgian flag SVG has not been authored** — plan T3 owns it; copy the `<svg>` envelope
-  from `webapp/assets/flags/kg.svg` (512×512, circular mask).
-- **Plan-session selfheal journal: 0 observations journaled** — the breaker is `doors=closed`,
-  so findings are recorded HERE and reported to the owner in chat instead:
-  (a) `call_bot` still has NO `docs/call_bot/logging-events.md` while `logging.md` §8 demands one
-  per project (potential/lab/doctor have theirs) — this phase adds ~14 new business events with
-  nowhere to register them; carried over from Design, still queued for Saturday;
-  (b) the `process.md` deploy clause vs this phase's port protocol — queued for Saturday;
-  (c) NEW: the vacuous three-writer drift-lock (see GOTCHAS) — **this one is NOT deferred**, plan
-  T1 repairs it inside the phase because the phase's own invariant test depends on it.
-- **Neither production data job ran.** Job A and Job B are written down, rehearsed where possible,
-  and waiting for the owner's go — he said «я не хочу сейчас». The only writes this session made to
-  production were inside a transaction that was rolled back; the counts were re-read afterwards and
-  matched.
-- **The domain check replacing the four indexes is described, not designed.** "Refuse a return that
-  already happened after the last `added_to_pipeline`" is the rule; where it lives and how it is
-  tested is Design's call.
-- The **global unique phone index** is deliberately NOT in this phase (owner: separate later
-  change, so the two are independently revertible).
-- **UZ wording** for the new strings (the call-in-progress refusal, the history header, the
-  «two different cards» refusal, the edit-path refusal) is drafted only where quoted in LOCKED;
-  Design finalises every RU/UZ pair and the templates test that asserts the UZ branch.
-- **The edit path (`PUT /form/{contact_id}`) was missed on the first pass** and is now in SCOPE, but
-  its rule is only sketched (refuse a number living on another live card, reusing the LOCKED §8
-  message). Design owns the final wording and the exact check.
-- The **Georgian flag SVG has not been authored** — it must be drawn in the same circle-masked
-  512×512 style as the existing seven.
-- The port rehearsal used a synthetic six-line patch, not the real change. It proves the mechanism
-  and the path map; it does not prove that the real, larger patch applies. Step 4 of the recipe
-  (`git apply --check`) is what proves that, and it must be run before anything is committed.
+- **T21 (the `main` port) and T22 (the production data jobs) were NOT started** — both owner-gated,
+  both run after Post-work. Nothing about them was rehearsed again this session; the port rehearsal
+  is still the synthetic six-line patch of 2026-07-30, so `git apply --check` on the REAL patch is
+  still the unproven step. Neither production data job has run.
+- **NOT DEPLOYED.** Every commit of this phase is on `master` only; `main` is untouched.
+- **The webapp lint was never run** — `/webapp-lint` calls `~/.local/bin/biome`, which does not
+  exist on this machine (no npm global, no node_modules; only `webapp/biome.json`). The five JS
+  files were kept inside that config's limits by hand (lineWidth 100, double quotes, semicolons)
+  and `node --test` is green, but no linter confirmed it. Post-work should either install biome or
+  record the gap.
+- **`node --test webapp/tests/` (the documented command) fails on this box**; the glob form was
+  used instead. Not investigated beyond confirming all 25 files run — it is an environment/skill
+  mismatch, not a code defect.
+- **Two accepted risks are LIVE and unchanged** (owner-visible, from the design):
+  **G8** — production loses the four unique indexes when `potential/006` deploys and has no domain
+  check until the big-bang, because the guard is `apps/potential` code that never ports. Exposure
+  is double-tap-shaped, absorbed by prod's `ThrottleMiddleware` + `events_isolation`.
+  **G9** — production's QA assistant keeps describing the OLD add flow until the big-bang, because
+  `ai/**` never ports.
+- **`docs/call_bot/logging-events.md` still does not exist** while `logging.md` §8 demands one per
+  project. This phase added ~14 new business events with nowhere to register them (they ARE paired
+  and the pairing guard is green — only the registry is missing). Queued for the Saturday selfheal
+  run, deliberately not built here.
+- **The E2E scenarios drive the SAVE through the service, not over HTTP.** The `e2e_bot` harness
+  boots the aiogram dispatcher, not the FastAPI app, so the endpoint's own mapping (200 shape, the
+  four 409 codes, the error-topic log) is covered by `tests/apps/call_bot/api/webapp/test_contact.py`
+  instead. A true HTTP-level E2E would need a TestClient wired to the same container — not built.
 - **selfheal journal: 0 observations journaled this session.** The breaker is `doors=closed`, so
-  the two estate findings were written HERE and reported to the owner in chat instead: the
-  `process.md` deploy clause (see `## PORT TO main`), queued for Saturday, and the DEAD
-  `get_existing_phones` reader (ruler §4), which this phase is the natural occasion to either
-  revive as the digit-keyed lookup or delete.
+  the estate findings are recorded HERE and reported to the owner in chat instead: the missing
+  biome, the `node --test` directory form, the `/prove-pure-move` untracked-file over-report, and
+  the two carried-over gaps (the `call_bot` logging-events registry, the `process.md` deploy clause
+  vs this phase's port protocol).
 
 ## Self-review (mandatory)
-Plan session (2026-07-31):
-- **What I missed first, and what caught it:** I drafted the save path with two extra
-  constructor deps on `ContactFormService` before checking the arg cap. `pyproject.toml:103`
-  says `max-args = 8` and that constructor is at EXACTLY 8 — the plan would have handed Execute
-  a task that could only go green with a new `# noqa: PLR0913`, which the shrink-only ratchet
-  rejects. The habit that failed: I reasoned about the DESIGN's shape instead of measuring the
-  file's current arg count first. Concrete rule for the next plan: **before adding a dependency
-  to any existing constructor, count its args against `max-args` and check the noqa baseline —
-  the ratchet is a hard wall, not a lint preference.**
-- **Done twice:** the port drift was measured twice — first trusting the design's «import-renames
-  only» summary, then re-running the per-file diff anyway. The second pass earned it (it found
-  the missing `libs.core.ad_sources` row and the `# noqa` context hazard), but the first pass was
-  wasted. Next time: when a later stage depends on a measurement, re-measure FIRST and read the
-  summary second.
-- **Could be simpler:** the plan is long (22 tasks). I considered folding T5/T6/T10/T12 into
-  their consumers to cut the count — and rejected it, because each is independently revertible
-  and three of the four are `[P]`. The length is the phase's, not the plan's.
-- **Time leak:** roughly a fifth of the session went to reading skills whose content did not
-  change a single decision (`test-quality`, `python-design-patterns`). They are mandatory by the
-  File Map and I would read them again, but the SKIP list with proof is what keeps the next
-  phase from paying the same toll blindly — I extended it deliberately this time.
-
-Design session (2026-07-31):
-- **What I missed first:** LOCKED §15's service half cannot reach production (apps/potential
-  never ports) — caught only while verifying the port map, after the §3 table was drafted; the
-  db-only migration split is the cure. Habit: for a port-constrained phase, check EVERY change's
-  branch-reachability at the moment it enters the change table, not at the delivery section.
-- **Done twice:** the §3 files column was written before §4 and needed a re-sync pass afterwards
-  (rows 4/7/8/9/14) — next time draft the files column LAST.
-- **Simpler:** the grill found the in-txn re-evaluation (G10/§4.7d) makes the screen's own
-  race-window analysis mostly moot — the save-side check is the only load-bearing one.
-- **Time leak:** none material; the two spikes were one-liners and saved a wrong assumption each.
-
-Seed session (2026-07-30):
-- **The rollback rehearsal earned its keep, twice.** Running the event move inside
-  `BEGIN … ROLLBACK` before proposing it caught the unique index that would have failed the job
-  halfway; running a second one against Zamira turned "I think a second return is impossible" into
-  a quoted refusal from the database. Neither was expensive. Make the rehearsal the default for any
-  production data job, not the exception.
-- **I twice proposed a change before checking what depended on it** — first "remove `dead_number`
-  from the enum" (it is still used by the trash-block renderer), then "delete the archive event and
-  move the card back" (which loses the reason why she returned; the owner caught it). Both times a
-  single grep or a moment of asking "what reads this?" would have prevented an owner correction.
-- **The screen was designed twice.** The first cut showed the girl's story in every branch,
-  including «in somebody's обзвон list». The owner rejected it in one sentence — a manager who
-  reads about another manager's queue hesitates and does not add the girl. The lesson is not about
-  wording: I had been designing for the developer's model of the data instead of the manager's
-  moment. When a surface decision is about what somebody DOES next, state the moment first («он
-  стоит перед девушкой, ему надо её завести»), then pick what to show.
-- **Missed until the owner asked for a re-check (the biggest one).** The first version of this
-  hand-off named ONE unchecked phone writer, the create endpoint. A sweep for every caller of
-  `replace_phones` / `replace_contact_phones` found three, and the second — `update_form` behind
-  `PUT /form/{contact_id}` — is just as unguarded and would have kept the acceptance test red
-  after a "finished" Execute. The habit that failed: reasoning about the flow the owner described
-  instead of enumerating every writer of the table being protected. For any guard-shaped task,
-  list the writers FIRST — one grep — then design.
-- **Also surfaced only on the re-check:** the trashed-number case (no rule anywhere in the add
-  flow), the existing correct lookup in `libs/ad_intake/repo.py` that should be reused instead of a
-  fourth reader, `get_existing_phones` being dead code, `has_uz_phone` needing recomputation from
-  the merged set, and the ContextVar language leak when re-rendering for another manager.
-- **Missed at first pass:** I described the pre-form ownership check as a working wall and proposed
-  moving the guard into the save endpoint as the only fix. The backlog row — seeded earlier the
-  same day — already showed the wall has a hole for ownerless cards (the INNER JOIN), which is the
-  larger of the two mouths. Reading the backlog row BEFORE designing a cure would have saved a
-  full round of explanation. Concrete habit for the next stage: open `backlog.md` for the phase
-  slug first, before touching source.
-- **Done twice:** the country-support surface was enumerated twice — first as "three places"
-  (Python whitelist + `i18n.js` + `phone-validation.js`), then corrected to five after the owner
-  pushed back and asked what the form actually renders. The lesson is to grep the CONSUMER
-  (`phone-edit.js`) rather than the data table when adding a value to a table.
-- **Could be simpler:** the port protocol is long, but splitting it out of this file would break
-  the "one file briefs the next session" contract. Keeping it inline is the deliberate trade.
-- **Time leak:** roughly a third of the session went to re-explaining the same mechanism in shorter
-  words. The written artifact should have been started earlier, with the chat pointing at it.
+Execute session (2026-07-31):
+- **What I missed first, and what caught it:** I wrote T2 (Georgia in Python) as its own commit,
+  exactly as the plan said, and only the country drift-lock told me a Python-only commit can never
+  be green. The habit that failed: I trusted the plan's task boundaries without asking «what test
+  binds these two files together?». Concrete rule for the next Execute: before splitting a data
+  table across languages into separate commits, grep for a drift-lock that spans them.
+- **What I did twice:** the dry symbol shards were regenerated after almost every task, once as a
+  reaction to a red gate. Regenerating is cheap, but the FIRST time cost a full extra suite run;
+  after that I folded `build_symbols` into the gate command itself. Next time: fold it in from
+  task one — any task that changes a public symbol's signature or docstring will need it.
+- **Could be simpler:** `ManualAddService` grew a `form` parameter threaded through four private
+  methods. The self-audit turned it into a typed object, which is better, but the deeper simplification
+  — passing the whole `CreateOutcome`-shaped context object instead of six keyword arguments per
+  private call — was left alone because the arg cap is already satisfied and the change would have
+  been refactor-for-taste at the end of a long phase.
+- **Where time leaked:** the biggest single leak was fixing tests I had broken structurally
+  (the `ContactFormService` split touched 18 tests, the `_return_and_render` signature 6 more).
+  Both were foreseeable from the plan text; doing the CALLER sweep before the edit — instead of
+  letting the suite find each one — would have turned three red-fix cycles into one.
 
 ## NEXT
-Execute — invoke `dev-execute` → implement `docs/development/plans/2026-07-30-obzvon-add-dedup-plan.md`
-tasks **T1–T20** (T21/T22 are owner-gated and run after Post-work).
-Per `.claude/rules/agent-models.md`, Execute (code against ready decisions) runs on Opus 5 + xhigh;
+Post-work — invoke `dev-post-work` over the phase diff `git diff 35b660b8c..HEAD` (23 commits).
+Per `.claude/rules/agent-models.md`, Post-work (writer ≠ reviewer) runs on Fable + ultracode;
 the owner switches the model, the session never switches itself.
+After Post-work is green, and ONLY on the owner's word: T21 the `main` port, then T22 the two
+production data jobs (Job A the duplicate twins, then Job B the three archived girls).
 
 ## OUT of scope
 - Everything on `master` that belongs to the medtrack conveyor — `apps/potential`, `apps/lab`,
@@ -783,4 +726,7 @@ the owner switches the model, the session never switches itself.
 - Creating `docs/call_bot/logging-events.md` — the missing registry is a real estate gap
   (see NOT DONE) but it is queued for the Saturday selfheal run, NOT for Execute.
 - Plan tasks **T21** (the `main` port) and **T22** (the production data jobs) — both are
-  owner-gated and run only after Post-work is green. Execute must not start either.
+  owner-gated and run only after Post-work is green.
+- Re-opening any LOCKED decision or the design's §2 calls. The code now implements them; a
+  Post-work finding against one of them is a finding about the CODE, not an invitation to
+  re-litigate the ruling.
