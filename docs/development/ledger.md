@@ -1,121 +1,95 @@
-# Ledger — vision-speed · EXECUTE (2026-07-31)
+# Ledger — vision-speed · POST-WORK (2026-07-31)
 
-Session model Opus 5 + xhigh (matches `agent-models.md`: "Plan / Execute (code against ready
-decisions)"). This file REPLACES the vision-speed Plan ledger (that copy lives in `git log`,
-`be8191cef`). Subagents were NOT used — `process.md` forbids them for the WORK of Execute,
-and none of the closed exceptions applied (no `.claude/rules/*` and no root `CLAUDE.md` edit
-was made, so the zero-context wording reader was not owed either; `ai/**` is `door_brain`, a
-different row of the doors table).
-
-13 task commits + 1 plan-amendment commit, `cee65104a`..`3c6164e7c`.
+Session model Fable + ultracode (matches `agent-models.md`: "Post-work (writer ≠ reviewer)").
+This file REPLACES the vision-speed Execute ledger (that copy lives in `git log`, `147766ed2`).
+Subagents were used ONLY at step 6 (the one step that allows them): six Sonnet reviewers over
+`2ab0a97e7..ff92f4696`, mutators isolated in worktrees with per-run `PG_TEST_NS`.
 
 ## Step ledger
-
-- [x] Step 1: DONE — `superpowers:executing-plans` invoked; the plan read IN FULL (3359
-  lines, five reads) plus the design (426) and the hand-off (196) before any edit; 13 todos
-  created, one per task; `git log` checked for already-done work (none — the phase opened at
-  `2ab0a97e7`, a Plan commit). Worktree / subagent / merge sub-steps skipped per the house
-  rules named in `dev-execute` §1.
-  look-back: I re-checked whether any task was already partly landed by the Plan session
-  before starting T1 — `git status` was clean and the tree held only documents, matching the
-  hand-off's own "no code was written" claim, so nothing was redone. What I nearly missed:
-  the plan's Clarify log is 14 rows and four of them CORRECT the design; reading the design
-  first and the plan second (rather than the reverse) is what made those corrections land.
-
-- [x] Step 2: DONE — TDD on all 13 tasks: RED first, run, watched it fail for the RIGHT
-  reason, then minimal GREEN. Every RED is quoted in its commit or was run in-session; the
-  three that could not fail naturally were proven by MUTATION instead of assumption: the
-  `dob` key (reverted the production line → `age=None`, the plan's predicted failure), the
-  doc-type vocabulary guard (injected `mugshot` → red), and the C36 tree-wide guard (appended
-  the phrase to a brain file → red). `superpowers:test-driven-development` invoked at the
-  start and followed per task.
-  look-back: I re-checked the tests written AFTER the code (guards, drift-locks) — those are
-  the ones TDD cannot drive, and an unmutated guard is a naked promise. That check is why the
-  three mutations above exist. What I got wrong first time: T5's staged-dob donor test passed
-  for the WRONG reason (the no-passport branch refused it before the age gate ever ran); I
-  strengthened it to assert the age in the refusal text, and only then did it RED.
-
-- [x] Step 3: DONE — `pytest tests/` run FRESH and FULL, unpiped, at every task gate; final
-  state 8665 passed · 7 skipped · 1 xfailed (pre-existing, not this phase's). The ONE xfail
-  this phase created (T2's `expiry_date` in `_LINK_SCHEMA`) was `strict=True` and was deleted
-  in T3, exactly as the plan required. `superpowers:systematic-debugging` was not needed as a
-  formal loop — every surprise had a mechanical root cause found by reading the failing guard
-  itself (see the divergences under Step 5).
-  look-back: I re-checked that I never claimed green off a narrowed run. Twice the full suite
-  was red where the scoped run was green (the dry symbol shards after T1, the size ratchet
-  after T8) — both invisible behind a subdirectory filter, which is exactly `testing.md` §1's
-  argument for running everything.
-
-- [x] Step 4: DONE — one small single-purpose commit per green task, 13 of them, each with
-  its RED→GREEN story in the message. Pre-authorized by `process.md`; never asked.
-  look-back: I re-checked commit granularity against the "durable progress ledger" purpose —
-  each commit is independently revertible and names its own rollback. The plan amendment went
-  in its OWN commit BEFORE the code it justified (`cee65104a`), so the reasoning is readable
-  without the diff.
-
-- [x] Step 5: DONE — five divergences found; each STOPPED, amended the PLAN in writing, then
-  proceeded. (1) T1's Files list missed five Claude-primary tests in
-  `test_document_reader.py` — and, deeper than a rename, the flip leaves
-  `route_vision_read` unable to produce a Claude-primary route at all, so the service's two
-  role-swap branches needed an explicit route patch to stay guarded rather than rot into a
-  naked promise. (2) T2's test file landed beside its sibling instead of in a new `tools/`
-  dir — one tool, one test home. (3) T6's DoD demanded `MRZ` gone from `ai/`, which none of
-  the six authorized deltas achieves; NOT shipped (the authorization is exactly six), pinned
-  at one occurrence instead and escalated to the owner. (4) T7's DoD miscounted two
-  PRE-EXISTING inventories — a fourth `stamina.retry_context` that is a render, not a
-  download, and a third `FileKind` that is a deliberately stdlib-only port alias. (5) T9's
-  Clarify C6 counted DI deps, but ruff counts ALL parameters — the handler crossed 8, so
-  `ProducerIntakeDeps` fired, the escape hatch the design itself had named. No design defect
-  was found, so no return to Design.
-  look-back: I re-checked each divergence for the temptation to silence rather than solve.
-  The two that mattered: T6 (editing the seventh brain site would have been acting without
-  authority) and T9 (adding `PLR0913` to the noqa would have broken the plan's own
-  no-new-noqa ratchet). Both were solved, not suppressed. What I did twice: regenerating the
-  dry symbol shards after nearly every task — mechanical, and I should have scripted the
-  drop-stamp-only-churn step once instead of re-typing it each time.
-
-- [x] Step 6: DONE — `tighten-types` then `try-except` over the whole diff, plus the doc
-  templates and the retired-behaviour sweep.
-  · `tighten-types` — no change shipped. Its one candidate (widening `send_album` to
-    `Sequence[MediaUnion]`) was tried and REVERTED: aiogram's own `send_media_group` demands
-    a `list`, so widening only buys a copy. mypy --strict clean on 658 files throughout.
-  · `try-except` — two precision fixes, zero behaviour change: the `assert` moved out of the
-    producer re-upload's try block, and the prefetch `claim`'s deliberately broad catch now
-    states WHY it is not `error-handling.md` §5's anti-pattern (the done-callback has already
-    paged the failure with its traceback before the awaiter resumes, so nothing is hidden;
-    narrowing would only let an unanticipated error escape into the brain's turn).
-  · DOC SKILLS — `harden-skill/spec-template.md` READ IN FULL, its 100 %-match gate run over
-    four specs: `docs/system/libs/vision/vision-capture.md` ·
-    `docs/system/libs/llm/mcp/tools/read-file-service.md` ·
-    `docs/system/libs/llm/engine/surfaces.md` ·
-    `docs/system/apps/potential/producer-dialog.md`.
-    `harden-skill/brain-template.md` READ IN FULL, its self-review gate run over T6's two
-    brain files (`ai/surfaces/potential-normalizer/CLAUDE.md` +
-    `.claude/rules/8-producer.md`) — 7 of 8 items pass; the golden-eval item is honestly NOT
-    ticked, because behaviour is re-judged on the Конвейер-5 polygon before deploy by the
-    owner's own decision. `user-template.md` does NOT apply — no manager-facing skill
-    changed (`ai/surfaces/qa-assistant/**` untouched, grep empty).
-  · RETIRED-BEHAVIOUR SWEEP — phrase list: `passport-authenticity` · `first_turn_done` ·
-    "older than 2 months" as a REFUSAL · Claude-first-for-passports / "frontier vision" ·
-    `[[PHOTO: <file_id>]]` single-id · authenticity/forged · `_send_reply` / `_CAPTION_MAX` /
-    `_resolve_photo_marker`. Grepped across the whole diff, `docs/system/`, `ai/` and every
-    touched file's comments. **Hits fixed: 5** — `surfaces.md`'s "frontier vision for
-    passports/MRZ" and its `brain_dialog._send_reply` symbol path, the bundle line in two
-    specs, and the provider comment still claiming neither path passes `max_turns`.
-    **Hits left, deliberately: 1** — `ai/common/rules/dialog-output.md`'s single-id
-    `[[PHOTO:]]` form, outside the six authorized brain deltas (owner row 🟡).
-    Not a mechanical-move phase, so `/prove-pure-move` does not apply.
-  look-back: I re-checked that the sweep looked at PROSE claims, not just symbol names — the
-  templates' own re-grep proves only that a NAME exists, and every one of the five hits was a
-  sentence describing the old world in a file whose symbols were all still valid. What I
-  missed until the sweep ran: the provider comment and the `surfaces.md` model line, neither
-  of which any test could have caught.
-
-- [x] Step 7: DONE — this ledger written and staged; the hand-off re-aimed at Post-work and
-  the backlog row synced in the closing commit (pre-authorized). No merge, no PR, no push —
-  the Post-work chain owns those.
-  look-back: I re-checked the two things a next session cannot recover from `git log` alone
-  and put both in the hand-off: the unmeasured latency criterion (T9's DoD is structural; the
-  ~26 s → ~12–15 s number needs a live dev run) and the two brain-wording residuals awaiting
-  the owner's word. What I did NOT do, and flag plainly: nothing in this phase was run
-  against a live bot, so every claim here is test-level, not acceptance-level.
+- [x] Step 0: DONE — entry `pytest tests/` → 8664 passed · 7 skipped · 1 xfailed (29.8s);
+  test diff `2ab0a97e7..HEAD` = +1540/−70, every removed assertion re-verified as an API
+  migration (photo_id→photo_ids tuple, content-filter +video, migration count 54→55, the
+  stale-refusal assert repurposed with a new warns-not-refuses test beside it) — no weakened
+  assertion stands. look-back: also checked the deleted xfail pin — removed BY its own
+  docstring's instruction at deltas 7+8, not to force green.
+- [x] Step 1: DONE — ruff check + `format --check` clean on all 64 phase .py files; mypy
+  canonical `apps libs main.py` → Success (659 files); the wide run (db/tooling/tests) found
+  10 phase-introduced errors in 5 test files → fixed (`ff92f4696`); 24 errors in 11 files
+  OUTSIDE the phase diff recorded, untouched (unrelated-noise rule, same as the hand-off's
+  ruff-format note). look-back: the first comm(1)-based intersect silently dropped a file on
+  a locale sort — redone in python, which surfaced `test_brain_dialog.py:1320`; fixed too.
+- [x] Step 2: DONE — TRIGGERED /db-audit (mig 011): clean schema (additive nullable date,
+  no index owed), 1 finding — service-layer SQL — fixed as
+  `PassportRepository.backfill_expiry` (conn-param pattern), 1140 tests green. TRIGGERED
+  /mock-sync: parity proven mechanically by `test_api_parity_drift.py` (sendMediaGroup
+  routed; video UpdateBuilder pre-existing; aiogram 3.29.1 current) — no mock work owed
+  (Clarify C11 held). TRIGGERED /e2e: 2 new scenarios in `test_producer_dialog_e2e.py`
+  (video through the real middleware stack · two-face album via the mock's validators);
+  first run exposed the mock client's media senders never drained fire-and-forget queues
+  (testing.md §21 class) → 4 drain calls added in `tests/mock_server/client.py`;
+  `VisionPrefetchService` overridden in `e2e_harness.py` (the real provider builds a live
+  Gemini client). T11/T12 not E2E-reachable (send() is the mocked boundary) — unit-covered.
+  TRIGGERED /perf (advisory): ruff PERF clean on 28 prod files, prompts are module
+  constants, no findings. TRIGGERED doc-template gates (specs + brains): all extracted
+  `file·symbol` citations verified live, retired behaviour framed historically only,
+  deleted brain file unreferenced, the 8-producer stale-note claim matches
+  `ProducerMsg.passport_stale_note`, the multi-id photo contract matches
+  `split_photo_line`. NOT triggered: user-template gate (no user-behavior skill in the
+  diff). look-back: the failing video E2E was chased to root cause (FSM stuck
+  `normalizing` → the drain gap) instead of loosening the assert.
+- [x] Step 3: DONE — `tooling/dry/check.sh` GREEN: jscpd 40 pairs · 0 new · 0 healed; all
+  ratchets OK; symbols --check OK (7 shards); delta read: 1 new symbol (backfill_expiry),
+  0 card candidates; probe cross-check recorded HIT (`kpi record hit`, runs 63 → hits 18);
+  hatches 0 (+0) → no owner line owed; do-or-drop: both `### dry` rows are 3 days old
+  (< 1 month) → kept. look-back: the gate stages its regen files — verified potential.md
+  keeps the real delta while 6 stamp-only shards were restored.
+- [x] Step 4: DONE — 3 hypothesis property tests added
+  (`test_passport_dates_properties.py`: never-crash on arbitrary perception output, MRZ
+  candidate verbatim-from-input, expired-iff-calendar); manual mutation probes: turn-limit
+  subtype set emptied → killed (1 failed) · passport route flipped to Claude → killed
+  (3 failed) · TTL eviction dropping RUNNING tasks → SURVIVED → killed by new
+  `test_a_running_read_older_than_the_ttl_survives_eviction` (green → red-on-mutant →
+  green). look-back: the surviving mutant was exactly a docstring promise with no test
+  behind it.
+- [x] Step 5: DONE — radon avg A(3.45) (the E-rank `send` is pre-existing,
+  ordering-pinned, ratchet-governed); vulture 1 hit = false positive (SessionStore used in
+  a string cast, line 397); bandit 2×B608 = the known static `_COLUMNS` false positives;
+  `pip-audit`: no known vulnerabilities; gitleaks over `cee65104a^..HEAD` (16 commits): no
+  leaks. No high-confidence reachable issue. look-back: checked B608 against the
+  2026-07-05 diagnosis instead of re-litigating blind.
+- [x] Step 6: DONE — six Sonnet reviewers on `2ab0a97e7..ff92f4696`; fixes committed
+  `f9adfb2d8`. code-reviewer: 1 CONFIRMED HIGH — 11/21 faces crash the turn (1-item
+  remainder chunk vs sendMediaGroup's 2-10 rule) → single-photo guard in `_send_albums` +
+  boundary test. silent-failure-hunter: no findings (fail_and_clear verified LIVE).
+  type-design: photo-id dedup shipped (TDD) · prefetch ceiling comment reworded · the
+  SurfaceConfig max_turns untruthfulness DEFERRED to the new `engine-turn-policy` backlog
+  row (verified deeper: one lab config feeds TWO managers with different budgets — a config
+  redesign, not a patch). comment-analyzer: 6 comment-vs-code contradictions fixed (worst:
+  the §4.10 comment described the amnesia bug T11 fixed as still-current behaviour);
+  push-back on 1 (re-adding MRZ wording to a brain-read description would violate the
+  owner's ban; the mrz argument can no longer arrive). code-simplifier: 1 adopted
+  (split_photo_line dead filter), 1 self-reverted by drift-lock. pr-test-analyzer: both
+  gaps (DONE-overflow trim · album caption overflow) closed with kill-verified tests + the
+  advisor no-read-date example. All three previously-surviving mutations re-probed → all
+  killed. Worktrees: agent copies removed at harvest; `git worktree list` = main checkout
+  only; agent branches deleted (no unique commits). look-back: a kill-check `git checkout`
+  swept my own album fix — caught immediately, re-applied, suites re-run green.
+- [x] Step 7: DONE — final `pytest tests/` → 8676 passed · 7 skipped · 1 xfailed (30.3s);
+  ruff check + format clean on all 11 changed .py files; mypy canonical scope → Success
+  (659 files); mypy on the 3 changed test files → Success. look-back: the first final run
+  red-flagged the dry shards (my own step-6 edits) — regenerated + stamp-churn restored
+  before claiming green, not after.
+- [x] Step 8: DONE — two fix commits, both pre-authorized: `ff92f4696` (gates 1–5, before
+  reviewer dispatch per retro-P13) and `f9adfb2d8` (step-6 findings). look-back: the
+  first commit's suite count was written before measuring — caught by the evidence rule,
+  verified 8670 immediately after; the number held.
+- [x] Step 9: DONE — citation-sweep: 3 files (design · plan · hand-off) → 0 hits
+  repointed (zero external references; only self/backlog/ledger, all dying in this same
+  commit); deletions: both plan docs + the hand-off + the vision-speed backlog row (design
+  deleted — vision-speed is its LAST phase); no retired feature spec owed (the retired
+  anti-fraud contract's brain file was deleted in-phase with its own sweep); orphan sweep:
+  ZERO orphans (every plans/ + handoff/ file has a backlog row); worktree-branch sweep:
+  `git branch` = main + master only — no worktree-* branches; NO next phase seeded
+  (identity-merge stays owner-word-gated per the backlog row's own text). look-back:
+  re-grepped the citations AFTER the step-6/9 edits too — the engine-turn-policy backlog
+  row deliberately does NOT cite the deleted design.
