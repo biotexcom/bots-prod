@@ -9,6 +9,7 @@ Shared data-access mechanisms both projects reach for. Split out by PACKAGE
 
 ### libs.repositories.phone_guard
 `libs/repositories/phone_guard.py`
+**Card scope:** paths `libs/repositories/phone_guard.py`, `libs/core/constants.py` · verified `9e51bc8fd`
 - **Use when:** a write must be the ONLY one touching a given phone number for
   the length of its transaction — the manual-add save, the form edit, the ad
   intake. `lock_phone_digits(conn, digits)` takes
@@ -32,6 +33,7 @@ Shared data-access mechanisms both projects reach for. Split out by PACKAGE
 
 ### libs.repositories.batch_cleanup
 `libs/repositories/batch_cleanup.py`
+**Card scope:** paths `libs/repositories/batch_cleanup.py` · verified `9e51bc8fd`
 - **Use when:** a contact must disappear from EVERY trainee's already-loaded
   call list, not just the one you know about.
   `remove_contact_from_all_batches(redis, contact_id)` SCANs `call:session:*`,

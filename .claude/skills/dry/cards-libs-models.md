@@ -8,6 +8,7 @@ out by PACKAGE (SKILL §4) because `cards-libs.md` sits at the house line cap.
 
 ### libs.models.trash_reasons
 `libs/models/trash_reasons.py`
+**Card scope:** paths `libs/models/trash_reasons.py` · verified `9e51bc8fd`
 - **Use when:** you write or read a `contacts_trash.trash_reason` value that the
   SYSTEM produced when a girl left the potential pipeline. Today that is one
   value, `PipelineTrashReason.ARCHIVED_BY_MANAGER = "archived_by_manager"`,
