@@ -811,17 +811,28 @@ brain-facing (the brain composes the manager's wording). Revert restores the cam
 # apps/potential/mcp_producer_tools.py — in _run_send_to_lab, right after the
 # `_program_gate` block (currently :597-599)
         primaries = compute_primaries(card.events)
-        persisted = card.contact.program_type
-        if primaries.started and persisted is not None and program != persisted:
-            # primary-and-transition §4.3: without this, the Review-[10]
-            # auto-persist below (:676) is a program-switch backdoor past the
-            # wall — dispatch under a different program and the column follows.
-            # The legal path: the doctor's `program_switched_by_doctor` flips the
-            # column FIRST, then the manager dispatches under the new program.
+        if _program_locked(program, primaries, card.contact.program_type):
             return _refuse(
                 ctx, "send_to_lab", contact_id, ProducerMsg.SEND_PROGRAM_LOCKED
             )
 ```
+
+**AMENDED at Execute (2026-08-01) — the §Self-verify BLAST-GREP (d) prediction was
+WRONG.** It claimed T5 "adds ≤6 lines" to `_run_send_to_lab` without tripping a ratchet.
+It does: the inline form above puts the function at **51 statements > the ruff PLR0915 cap
+of 50**, and `test_noqa_counts_do_not_grow` counts noqa codes PER OCCURRENCE
+(`tests/tooling/dry/test_size_ratchets.py:43`), so adding `PLR0915` to the function's
+existing `# noqa: C901, PLR0912` would go RED. The plan's own rule stands — fix the code,
+never suppress — so T5 ALSO extracts two small pure helpers from `_run_send_to_lab`,
+zero behaviour change:
+- `_program_locked(program, primaries, persisted) -> bool` — the belt above, as a named
+  predicate beside `_program_gate`.
+- `_stale_passport_note(row) -> str | None` — collapses the shipped `read_date` +
+  `stale_note` pair (vision-speed §4.5) into one call.
+
+This buys the headroom T10 also needs; T10 extracts `_send_stamp` for the same reason
+(its 6-statement transition branch becomes one call). Recorded rather than silently
+absorbed, per `dev-execute` §5.
 
 **TDD steps**
 1. Add the failing tests:
