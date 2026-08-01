@@ -68,8 +68,9 @@ _mirror_skip_manager: ContextVar[int | None] = ContextVar(
 # Both are printed on the board card AND in the topic title (item o).
 _IDENTITY_EVENTS: Final = frozenset({"contact_reassigned"})
 
-# Item n: a switch BEFORE she comes re-cuts the announced send's panel; after
-# arrival the producer tool refuses the switch outright (§4.14).
+# Item n: a switch re-cuts the panel of a send that is still EMPTY.
+# primary-and-transition §4.4: the belt guards FILLS, not arrival — the
+# producer tool refuses the switch from her first ACCEPTED analysis.
 _PROGRAM_SWITCHED: Final = "program_switched"
 _LAB_PROGRAMS: Final = frozenset(get_args(LabLinkProgram.__value__))
 

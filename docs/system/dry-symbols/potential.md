@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 568184cd5 · symbols 964 · documented 269 · undocumented 695 -->
+<!-- generated: b314a3574 · symbols 964 · documented 269 · undocumented 695 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -311,7 +311,7 @@
 `drain_pending_dispatch_tasks() -> None` — Await the supervised f&f dispatch + forward tasks (E2E teardown §21). · `apps/potential/services/doctor_dispatch.py:190`
 `drain_pending_filter_renders() -> None` · `apps/potential/features/potential_pipeline/render/filter_view.py:239`
 `drain_pending_list_renders() -> None` · `apps/potential/features/potential_pipeline/render/list_view.py:282`
-`drain_pending_mirror_pushes() -> None` — Await every push in flight — the tests' flush. · `apps/potential/services/mirror.py:96`
+`drain_pending_mirror_pushes() -> None` — Await every push in flight — the tests' flush. · `apps/potential/services/mirror.py:97`
 `drain_pending_search_renders() -> None` · `apps/potential/features/potential_pipeline/render/search_view.py:169`
 `drain_pending_sub_coke_renders() -> None` · `apps/potential/features/potential_pipeline/render/sub_coke.py:161`
 `drain_pending_sub_dif_renders() -> None` · `apps/potential/features/potential_pipeline/render/sub_dif.py:148`
@@ -356,7 +356,7 @@
 `finish_coke(contact_id, telegram_id, previous_event_id, end_date) -> int` · `apps/potential/services/protocols.py:136`
 
 ## fire
-`fire(contact_id, event_type, payload) -> None` — Schedule `on_event` behind the caller — SUPERVISED (named task + · `apps/potential/services/mirror.py:370`
+`fire(contact_id, event_type, payload) -> None` — Schedule `on_event` behind the caller — SUPERVISED (named task + · `apps/potential/services/mirror.py:371`
 `fire_and_forget_archive_confirm_render(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/archive_confirm.py:114`
 `fire_and_forget_callback_confirm_render(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/callback_confirm.py:153`
 `fire_and_forget_card_render(bot, telegram_id, card, msg_id, webapp_url) -> None` · `apps/potential/features/potential_pipeline/render/main_card.py:527`
@@ -865,11 +865,11 @@
 `manager_col() -> str` · `apps/potential/services/report/templates/summary.py:89`
 `max_id_for_contact(contact_id) -> int` — C7 outcome snapshot: 0 when the contact has no passports. · `apps/potential/repositories/passport_repo.py:165`
 `min_open_action_days(row, today) -> int` — Smallest days-to-event across all ACTIVE tracks (negative = overdue). · `apps/potential/services/track_state/gate_verdict.py:24`
-`mirror_skip(manager_id) -> Iterator[None]` — Suppress the mirror's DM push for ONE manager while her own press runs. · `apps/potential/services/mirror.py:86`
+`mirror_skip(manager_id) -> Iterator[None]` — Suppress the mirror's DM push for ONE manager while her own press runs. · `apps/potential/services/mirror.py:87`
 `neighbour_icon(row) -> str | None` · `apps/potential/features/potential_pipeline/render/keyboard_parts.py:43`
 `notify(contact_id, performer) -> None` — Post (or re-post) this performer's round to the girl's manager. · `apps/potential/services/thread_notify.py:74`
 `now_bucket(item, folded) -> FunnelColumn | NowBucket | None` — Classify a girl into EXACTLY ONE current-state bucket for the `now` · `apps/potential/services/report/girl_sort.py:92`
-`on_event(contact_id, event_type, payload) -> None` — Post-commit hook — NEVER raises. · `apps/potential/services/mirror.py:133`
+`on_event(contact_id, event_type, payload) -> None` — Post-commit hook — NEVER raises. · `apps/potential/services/mirror.py:134`
 `pre_entry_decision(ruling) -> tuple[int, int | None]` — f9 §4.6 step 1: append the pre-entry ruling. · `apps/potential/adapters/doctor_sink.py:163`
 `programs_sheet_title() -> str` · `apps/potential/services/report/templates/summary.py:85`
 `recompute(telegram_id) -> bool` — Fold the roster, refresh the cache, return the new flag. · `apps/potential/services/obzvon_gate_service.py:79`
@@ -984,7 +984,7 @@
 `MainCardTemplates` · `apps/potential/features/potential_pipeline/templates/main_card.py:15`
 `ManagerCounts` — One manager's counts for the assistant. `now` = current-stage snapshot · `apps/potential/services/pipeline_report_service.py:70`
 `ManagerReason` — The manager's reason for an action, plus the brain's materiality flag. · `apps/potential/common/action_payload.py:21`
-`MirrorDeps` — What one push needs. Resolved by the composition root (DI §5 — this · `apps/potential/services/mirror.py:102`
+`MirrorDeps` — What one push needs. Resolved by the composition root (DI §5 — this · `apps/potential/services/mirror.py:103`
 `NormalizerBannerTemplates` · `apps/potential/flows/normalizer_templates.py:8`
 `NotFlownMarker` · `apps/potential/services/protocols.py:460`
 `NowBucket` — The 💤 idle bucket for the `now` snapshot. Deliberately NOT a FunnelColumn · `apps/potential/services/report/girl_sort.py:84`
@@ -1102,7 +1102,7 @@
 `ListPageService` · `apps/potential/services/list_service.py:56`
 `ListRowCache` · `apps/potential/services/list_cache.py:26`
 `MirrorEventWriter` — The candidate-events repository that repaints what it wrote. · `apps/potential/adapters/mirror_writer.py:28`
-`MirrorService` — One committed event → every open surface of that girl, repainted. · `apps/potential/services/mirror.py:125`
+`MirrorService` — One committed event → every open surface of that girl, repainted. · `apps/potential/services/mirror.py:126`
 `NormalizerKillMiddleware` · `apps/potential/middleware/normalizer_kill.py:32`
 `ObzvonGateService` — Roster fold → locked bool, Redis-cached. Implements libs ObzvonGateReader. · `apps/potential/services/obzvon_gate_service.py:58`
 `OtherService` · `apps/potential/services/other_service.py:31`

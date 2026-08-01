@@ -65,7 +65,9 @@ class SendServiceLabDispatcher:
             await self._send_service.repaint_identity(send_id)
 
     async def rebuild_send_program(self, send_id: int, program: LabLinkProgram) -> None:
-        """Re-cut an announced send's panel for her new program (fix-3 §4.14)."""
+        """Re-cut a still-empty send's panel for her new program
+        (primary-and-transition §4.4 — ANNOUNCED or ARRIVED, never a panel
+        that already holds a fill)."""
         async with lang_preserved():
             await self._send_service.rebuild_send_program(send_id, LabProgram(program))
 

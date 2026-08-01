@@ -97,10 +97,12 @@ class LabDispatcher(Protocol):
     # a transfer to another manager, or a corrected passport name. The lab's
     # board card and topic title carry both, so they repaint from state.
     async def repaint_identity(self, send_id: int) -> None: ...
-    # fix-3 §4.14 (item n): she switched program while the send is still
-    # ANNOUNCED — the lab re-cuts the panel and repaints board + topic instead
-    # of the send being cancelled and re-dispatched. After she came the switch
-    # is refused on the manager side, so this never arrives mid-collection.
+    # primary-and-transition §4.4 (was fix-3 §4.14 item n): she switched program
+    # while her panel is still EMPTY — the lab re-cuts it and repaints board +
+    # topic instead of the send being cancelled and re-dispatched. From her
+    # first ACCEPTED analysis the switch is refused on the manager side, and the
+    # lab-side belt refuses any panel that already holds a fill, so this never
+    # arrives mid-collection.
     async def rebuild_send_program(
         self, send_id: int, program: LabLinkProgram
     ) -> None: ...

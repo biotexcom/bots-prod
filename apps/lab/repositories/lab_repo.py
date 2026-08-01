@@ -178,7 +178,8 @@ class LabRepository:
             )
 
     async def set_program(self, send_id: int, program: str) -> None:
-        """fix-3 §4.14: her program changed before she came — the send follows
+        """primary-and-transition §4.4: her program changed while the panel was
+        still empty — the send follows
         it (the panel snapshot is re-cut by the caller in the same step)."""
         await self._pool.execute(
             "UPDATE call_bot.lab_sends "

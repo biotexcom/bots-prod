@@ -114,6 +114,10 @@ def build_initial_snapshot(
 def merge_snapshot_for_program(snap: LabSnapshot, program: LabProgram) -> LabSnapshot:
     """Re-cut the panel for a NEW program (fix-3 §4.14), keeping what survives.
 
+    primary-and-transition §4.6 gave it a SECOND role: it is also the
+    carry-forward constructor for a top-up round, seeding the new panel from
+    the previous round's final snapshot so she is never asked twice.
+
     A slot the new panel still asks for travels whole — the operator's fills are
     hers, not the program's. A slot the new panel does not ask for drops, and a
     new requirement joins empty. The result carries the new program and the new
