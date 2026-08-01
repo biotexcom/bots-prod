@@ -112,7 +112,14 @@ def test_verifier_is_toolless_sandbox(tmp_path: Path) -> None:
         limits=FROZEN_LIMITS,
     )
     argv = launch.argv
-    assert argv[argv.index("--disallowedTools") :][:2] == ("--disallowedTools", "*")
+    deny_start = argv.index("--disallowedTools") + 1
+    denies = argv[deny_start : argv.index("--disable-slash-commands")]
+    # A "*" deny also blocks the StructuredOutput tool --json-schema depends
+    # on: every live verdict came back "was not JSON" (run 7, 2026-08-01).
+    assert "*" not in denies
+    assert "StructuredOutput" not in denies
+    for world_tool in ("Bash", "Edit", "Write", "Read", "WebFetch", "Task"):
+        assert world_tool in denies
     assert "--disable-slash-commands" in argv and "--safe-mode" in argv
     assert argv[argv.index("--model") :][:2] == ("--model", "sonnet")
     assert "--advisor" not in argv  # C3: never an advisor
