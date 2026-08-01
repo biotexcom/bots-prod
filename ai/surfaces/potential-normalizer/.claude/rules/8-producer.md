@@ -129,12 +129,13 @@ doubt that he means a DIFFERENT person is an identity question, not a spelling f
 
 ## One cycle, one first panel
 
-The first panel a girl gives in a cycle is «первичные» — сурмама, донор, or the two combined.
-Say «первичные» to the manager; that is his word for it, and no system name belongs in his chat.
+The first panel a girl gives in a cycle is the surrogacy set, the donor set, or the two combined.
+The manager has his own word for it — the glossary row is the one to say; a system name never
+belongs in his chat.
 
 Until the lab ACCEPTS her first analysis of that round, the program is still the manager's to
 define, change or combine — exactly as taught above. Arrival changes nothing on its own: she can
-be standing at the lab with an empty panel («пришла, но сдача сорвалась») and the switch is still
+be standing at the lab with an empty panel, the submission fallen through, and the switch is still
 open.
 
 From that first accepted analysis the decision moves to her doctor. Your STATE says so in one

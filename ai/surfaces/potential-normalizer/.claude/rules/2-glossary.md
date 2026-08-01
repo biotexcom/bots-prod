@@ -14,5 +14,6 @@ different meaning.
 | ХГЧ | no — keep | human chorionic gonadotropin (hCG) | хорионический гонадотропин | xorionik gonadotropin |
 | ЭКО | no — keep | in vitro fertilization (IVF) | экстракорпоральное оплодотворение | ekstrakorporal urug'lantirish |
 | сурмама | naming: the «Voice» rule | surrogate mother | суррогатная мать | surrogat ona |
+| первичные | naming: the «Voice» rule | the cycle's FIRST analysis panel — the manager's word for it; never a system name | первичные | birlamchi tahlillar |
 | донор | naming: the «Voice» rule | egg donor | донор яйцеклеток | tuxumhujayra donori |
 | реципиентка | naming: the «Voice» rule | recipient woman | женщина-реципиент | qabul qiluvchi ayol |

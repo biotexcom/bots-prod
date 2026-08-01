@@ -12,11 +12,13 @@ class LabNotLoadedError(LookupError): ...  # lab id not in the boot registry
 class LabDispatcher(Protocol):
     async def create_send(*, contact_id, lab_id, program: LabLinkProgram,
                           passport_file_id, passport_name,
-                          appointment_date) -> int: ...
+                          appointment_date,
+                          carry_from_send_id: int | None = None) -> int: ...
+                                                             # primary-and-transition §4.6
     async def cancel_send(send_id, *, reason) -> None: ...   # 1d Task 10
     async def repaint_identity(send_id) -> None: ...         # fix-3 §4.8 (item o)
     async def rebuild_send_program(send_id, program: LabLinkProgram) -> None: ...
-                                                             # fix-3 §4.14 (item n)
+                                                             # primary-and-transition §4.4
     async def deliver(*, lab_id=None, send_id: int, text_uz, files,
                       reply_to_message_id=None, sender_id=None,
                       origin=None) -> int: ...
@@ -24,6 +26,8 @@ class LabDispatcher(Protocol):
 class CandidateLabSink(Protocol):                            # 1d Task 6 — the REVERSE seam
     async def lab_came(*, contact_id, send_id, came_on) -> None: ...
     async def lab_no_show(*, contact_id, send_id, on_date) -> None: ...
+    async def analysis_accepted(*, contact_id, send_id, panel_item,
+                                accepted_on) -> None: ...     # primary-and-transition §4.1
     async def analyses_collected(*, contact_id, send_id, collected_on,
                                  deviations) -> None: ...
     async def lab_message(*, contact_id, send_id, text_uz, text_ru, file_ids,
@@ -51,10 +55,32 @@ type says so; a caller with no send refuses BEFORE the port
 
 `repaint_identity(send_id)` re-renders the board card + topic title after a
 transfer or a corrected passport name (fix-3 §4.8). `rebuild_send_program(
-send_id, program)` re-cuts an ANNOUNCED send for a new program — row, snapshot
-(`merge_snapshot_for_program`), board card, topic icon + title; the lab side
-refuses it for any non-announced send (fix-3 §4.14). Both are driven by
-`apps/potential/services/mirror.py`.
+send_id, program)` re-cuts a send for a new program — row, snapshot
+(`merge_snapshot_for_program`), board card, topic icon + title. The lab-side
+belt guards FILLS, not arrival (primary-and-transition §4.4): ANNOUNCED **and**
+ARRIVED are rebuildable while the panel is still empty, and the check plus the
+re-cut run inside ONE `apply_to_snapshot` transaction, so a fill landing
+mid-rebuild cannot be clobbered. A panel that already holds a fill refuses and
+pages `lab_rebuild_program_refused` at ERROR with `reason="filled_slots"`; a
+non-rebuildable status refuses at INFO with `reason="status"`. Both are driven
+by `apps/potential/services/mirror.py`, whose `_rebuild_program` query selects
+`status IN ('announced', 'arrived')` — an 'announced'-only query would leave the
+widened belt unreachable.
+
+`create_send(carry_from_send_id=…)` seeds a top-up round from that send's FINAL
+snapshot instead of an empty panel (primary-and-transition §4.6): the slots are
+re-cut for the new program by `merge_snapshot_for_program`, so the girl is asked
+only for what the new panel adds, in ANY lab. The previous round's own
+bookkeeping — collected marks, `collected_by`/`collected_at`, header message id,
+board-expand state and the file trail — is reset; only the slots carry.
+`None` (the default) is today's empty panel, byte-identical.
+
+`analysis_accepted(...)` is the REVERSE report of the cycle's boundary
+(primary-and-transition §4.1): the lab fires it on EVERY accepted file that
+filled a slot, and the adapter's `_write_milestone` keeps ONE row per send, so a
+first write lost to a transient failure self-heals on the next accept. Only
+`apps/potential/services/track_state/primaries.py::compute_primaries` folds it —
+drift-locked by `tests/apps/potential/drift_locks/test_one_boundary.py`.
 
 ## Adapters — BOTH directions
 `CandidateLabSink` is the lab→potential half: implemented by

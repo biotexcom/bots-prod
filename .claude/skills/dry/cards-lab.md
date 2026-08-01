@@ -4,6 +4,7 @@
 - `apps.lab.features.board.card_ops` — the ONE lab checklist-card post/edit site
 - `apps.lab.services.board_service` — pinned passport-card topic anchor
 - `apps.lab.features.board.card_dates` — the date a card's header shows
+- `apps.lab.models.snapshot::merge_snapshot_for_program` — the ONE panel re-cutter
 
 ### apps.lab.features.board.card_ops
 `apps/lab/features/board/card_ops.py`
@@ -63,3 +64,23 @@
   could only ever disagree with it.
 - **Example** (from `open_topic`):
   `await self.post_topic_anchor(send, cfg, thread_id, snapshot, manager, restored=prior)`
+
+### apps.lab.models.snapshot::merge_snapshot_for_program
+`apps/lab/models/snapshot.py`
+**Card scope:** paths `apps/lab/models/snapshot.py` · verified `0551bb0f3`
+- **Use when:** a panel must be re-cut for a DIFFERENT program while keeping what
+  survives. TWO callers, two meanings, one function: `send_service`'s
+  `rebuild_send_program` (she switched program mid-flight — fix-3 §4.14) and, since
+  primary-and-transition §4.6, `create_send(carry_from_send_id=…)`, where it is the
+  CARRY-FORWARD constructor that seeds a top-up round from the previous round's
+  final snapshot so she is asked only for the diff.
+- **Extension points:** it is PURE (`snap → snap`), which is why the §4.4 belt can
+  run the fill-check and the re-cut inside one `apply_to_snapshot` transaction.
+  Keep it pure — `lab_repo.apply_to_snapshot`'s contract depends on it.
+- **NOT for / do not merge with:** it does NOT reset a round's bookkeeping. A slot
+  the new panel does not ask for DROPS (a filled `cbc_esr` vanishes on a re-cut to
+  donor), so carry-forward credit is bounded by the panel INTERSECTION, not by what
+  she gave. The carry caller resets collected marks / header id / board state /
+  trail itself — never fold that into the merge.
+- **Example** (from `send_service.create_send`):
+  `snapshot = merge_snapshot_for_program(previous, program).model_copy(update={"trail": [], "collected": False, ...})`

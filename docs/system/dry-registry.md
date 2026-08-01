@@ -13,7 +13,9 @@
 | `apps.potential.common.calendar_strip` | `apps/potential/common/calendar_strip.py` | The CALENDAR strip handed to the normalizer brain, and the weekday seatbelt. | 2 | apps.potential | common |
 | `apps.potential.common.constants` | `apps/potential/common/constants.py` | Potential constants — page size, filter keys. | 13 | apps.potential | common |
 | `apps.potential.features.potential_pipeline.render.thread_message` | `apps/potential/features/potential_pipeline/render/thread_message.py` | The thread message — the ONE surface of a conversation (fix-2 §4.5). | 1 | apps.potential | feature |
+| `apps.potential.services.duty_routing` | `apps/potential/services/duty_routing.py` | duty_routing — which doctor OWNS a round (primary-and-transition §4.7). | 2 | apps.potential | feature |
 | `apps.potential.services.track_state.conversation_state` | `apps/potential/services/track_state/conversation_state.py` | The conversation fold (fix-2 design §4.6) — correspondence as an EVENT fold. | 7 | apps.potential | feature |
+| `apps.potential.services.track_state.primaries` | `apps/potential/services/track_state/primaries.py` | compute_primaries — the cycle's PRIMARIES boundary (primary-and-transition §4.2). | 2 | apps.potential | feature |
 | `libs.ad_intake.channel` | `libs/ad_intake/channel.py` | Channel descriptor — the per-source knobs the shared intake core needs. | 2 | libs | libs |
 | `libs.ad_intake.models` | `libs/ad_intake/models.py` | Frozen value objects crossing the repo↔service↔adapter boundary. | 5 | libs | libs |
 | `libs.ad_intake.pool_flags` | `libs/ad_intake/pool_flags.py` | Pool-flag-column → ad-source registry — the ONE mapping both AD4 gates share. | 3 | apps.call_bot, libs | libs |
@@ -30,7 +32,7 @@
 | `libs.core.date_format` | `libs/core/date_format.py` | Bilingual day-month date formatting (RU / UZ), shared across projects. | 5 | apps.call_bot, apps.doctor, apps.lab, apps.potential | libs |
 | `libs.core.discovery` | `libs/core/discovery.py` | Auto-discovery utilities for routers and Dishka providers. | 12 | apps.ad_telegram, apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa | libs |
 | `libs.core.errors` | `libs/core/errors.py` | Base error hierarchy for all bots in the monorepo. | 11 | apps.call_bot, apps.doctor, apps.potential, apps.qa | libs |
-| `libs.core.i18n` | `libs/core/i18n.py` | Bilingual i18n helpers with per-request language via ContextVar. | 95 | apps.ad_telegram, apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.core.i18n` | `libs/core/i18n.py` | Bilingual i18n helpers with per-request language via ContextVar. | 98 | apps.ad_telegram, apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.core.logging_config` | `libs/core/logging_config.py` | structlog configuration — shared across all bots. | 0 | — | libs |
 | `libs.core.mrz` | `libs/core/mrz.py` | ICAO 9303 MRZ check digits — TD3 (passport booklet) + TD1 (ID card). | 2 | apps.potential, libs | libs |
 | `libs.core.passport_dates` | `libs/core/passport_dates.py` | Passport date facts computed by CODE (fix-1 #2, harden-skill brain-template.md | 1 | libs | libs |

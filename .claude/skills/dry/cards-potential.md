@@ -4,6 +4,8 @@
 - `apps.potential.services.track_state.conversation_state` — the per-performer conversation fold
 - `apps.potential.features.potential_pipeline.render.thread_message` — the thread message surface
 - `apps.potential.common.action_payload` — the ONE `ACTION_EXTENDED` payload builder
+- `apps.potential.services.track_state.primaries` — the cycle's ONE program-authority boundary
+- `apps.potential.services.duty_routing` — which doctor OWNS a round
 
 ### apps.potential.common.action_payload
 `apps/potential/common/action_payload.py`
@@ -64,3 +66,42 @@
 - **Display law:** the body crosses `md_to_telegram_html` exactly once here; the
   composer never double-escapes. Pinned by the T8 `_COMPOSERS` guard.
 - **Example:** see `handlers/track_b/thread.py::post_thread_fresh`.
+
+### apps.potential.services.track_state.primaries
+`apps/potential/services/track_state/primaries.py`
+**Card scope:** paths `apps/potential/services/track_state/primaries.py` · verified `0551bb0f3`
+- **Use when:** anything needs to know whether the cycle's program is still the
+  MANAGER's to change. `compute_primaries(events) -> PrimariesState` folds the
+  mirrored `analysis_accepted` milestone; `.started` is the boundary — the round's
+  FIRST accepted analysis (primary-and-transition §4.2). Pure, no I/O, one O(n)
+  pass over `card.events`, exactly like its `track_state/*` siblings.
+- **Extension points:** `PrimariesState` carries `first_send_id`, `started_on`,
+  `accepted_send_ids` and `last_accepted_send_id` — the last is what a top-up
+  send passes as `carry_from_send_id` (§4.6). Add a FIELD here rather than a
+  second fold anywhere else.
+- **NOT for / do not merge with:** never write a second accepted-analysis
+  counter — a gate, a render or lab-topic-dialog block E all READ this fold.
+  `tests/apps/potential/drift_locks/test_one_boundary.py` reds any other module
+  that so much as names `ANALYSIS_ACCEPTED`. It is also NOT the home of standing
+  doctor blocks: those live in `effective_program.py` and, unlike this fold, do
+  NOT reset on `ADDED_TO_PIPELINE`.
+- **Example** (from `mcp_producer_tools._run_set_switch_program`):
+  `if compute_primaries(card.events).started: return _refuse(...)`
+
+### apps.potential.services.duty_routing
+`apps/potential/services/duty_routing.py`
+**Card scope:** paths `apps/potential/services/duty_routing.py` · verified `0551bb0f3`
+- **Use when:** you need the DUTY that owns a round — `duty_for_program` (the
+  conveyor's default: a pure donor round is the 2nd doctor's, everything else the
+  1st's), `duty_for_plan_doctor` (the step's own doctor), `duty_for_transition`
+  (the side a doctor-authorized transition ADDED). Three pure answers, one home,
+  so a fourth site cannot spell the mapping a fourth way (§4.7).
+- **Extension points:** `duty_for_plan_doctor` is DERIVED from
+  `verdict_plan.DUTY_TO_DOCTOR`, so the two can never drift; a new program joins
+  `_COMPONENTS` and every answer follows.
+- **NOT for / do not merge with:** it decides ROUTING only. Whether a program is
+  allowed at all is `mcp_producer_tools._program_gate` + `effective_program`;
+  whether the round may be dispatched is `primaries`. An unknown program string
+  returns None — never route a girl blind.
+- **Example** (from `doctor_dispatch._dispatch_one_locked`):
+  `expected_duty = ctxt.ordered_duty or duty_for_program(str(program))`

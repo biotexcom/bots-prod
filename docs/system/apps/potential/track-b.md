@@ -67,7 +67,65 @@ The manual rejection path died with its flow (change 15), and its writers were D
 
 **Program-choice screen — RETIRED (1c).** `program_choice.py` is deleted; the brain collects the program in the buttonless dialog. The B10 precedence (rejection first, then age) lives on in `mcp_producer_tools.py::_donor_rejected_blocked` / `_donor_age_blocked`.
 
+**The program wall (primary-and-transition §4.3).** From the round's FIRST ACCEPTED analysis
+`set_switch_program` refuses REGARDLESS of `decided_by` (`mcp_producer_tools.py::_run_set_switch_program`
+→ `ProducerMsg.SWITCH_AFTER_PRIMARIES`), and `send_to_lab` refuses a program that differs from the
+persisted column (`_program_locked` → `ProducerMsg.SEND_PROGRAM_LOCKED`) — without that second belt
+the review-[10] auto-persist above would be a switch backdoor past the wall. See «Primaries» below.
+
 **Effective program (B5).** The display-time helper moved render→services: `potential/services/track_state/effective_program.py::compute_effective_program(program_type, events)` (+ `latest_donor_verdict`); `render/program_line.py` is now a thin `Contact`-based shim over it (≈15 render call sites unchanged, no render-layer import cycle). A latest donor `rejected` downgrades the EFFECTIVE program to `surrogate` WITHOUT touching the stored column; a pure `donor` keeps `donor` on approval. `AnalysisService.apply_donor_ok_program` was DELETED 2026-07-29 (its caller `donor_verdict_ok.py` died in change 15); a rejected donor verdict writes NOTHING to the column — the downgrade is display-only (P3).
+
+## Primaries — the cycle's program authority
+
+One cycle has ONE set of PRIMARIES: the first panel the girl gives — сурмама, донор, or the two
+combined. The owner's word is «первичные», and the code says PRIMARY too.
+
+**The boundary is the round's FIRST ACCEPTED analysis** (owner 2026-08-01, «от первого принятого»),
+never her arrival and never an upload. A duplicate, unreadable or foreign file fills no slot and so
+never flips it — by construction, since the milestone rides the slot fill.
+
+| Side of the boundary | Who owns the program |
+|---|---|
+| before the first accept | the MANAGER — define, change, combine through the brain dialog, exactly as before |
+| from the first accept | her DOCTOR — the manager relays; the tools refuse |
+
+**The one fact.** `services/track_state/primaries.py::compute_primaries(events) -> PrimariesState`
+folds the mirrored milestone `analysis_accepted` (see `events-catalog.md`). `PrimariesState.started`
+keys on `first_send_id`, never on `started_on` — a malformed `accepted_on` must not leave the wall
+open. It is the ONLY reader of that event: a second accepted-counter anywhere reds
+`tests/apps/potential/drift_locks/test_one_boundary.py`. lab-topic-dialog block E CONSUMES this
+fold; it never builds a twin.
+
+**Cycle-scoped.** The fold RESETS on `ADDED_TO_PIPELINE` (the `fresh_cycle` lifecycle precedent) —
+a girl re-entering потенциальные starts with clean program authority. Standing DOCTOR blocks do NOT
+reset: they live in `effective_program.py` (`is_surrogate_rejected` / `is_donor_rejected`) and are
+lifted only by a newer ruling from that doctor, latest-wins.
+
+**The lift path.** The doctor's own surface is never gated: `program_switched_by_doctor`
+(`adapters/doctor_sink.py`) flips the column, and `deliver_to_doctor` carries her wish across
+freely. Only then does the manager dispatch under the new program.
+
+**The entry guard (§4.5).** `mcp_producer_tools.py::_program_gate` — shared by `send_to_lab`,
+`set_switch_program` and `ask_doctor` — refuses a program the responsible doctor has already closed:
+`is_surrogate_rejected` blocks `surrogate` + `surrogate_donor`
+(`ProducerMsg.SURROGATE_REJECTED_FINAL`), `is_donor_rejected` blocks the donor family
+(`DONOR_REJECTED_FINAL`), including a CROSS-verdict pronounced off a partial panel. Because the gate
+is shared, a formal re-ask is refused too — deliberate (the f9 pre-entry precedent); free
+correspondence is never gated.
+
+**The top-up (§4.6/§4.7).** Past the boundary a new round is a ДОСДАЧА: `send_to_lab` passes
+`carry_from_send_id=PrimariesState.last_accepted_send_id`, and the lab seeds the panel from that
+round's final snapshot re-cut for the new program, so she is asked only for the diff — in ANY lab.
+The send is stamped `ordered_duty` (`services/duty_routing.py` — by the plan step's doctor, else by
+the side a doctor-authorized transition ADDED), and `services/doctor_dispatch.py` routes the
+collected round to THAT doctor with the other doctor's conclusion attached, as a `round_kind`
+`primary` for him. Measured panels: surrogate 35 · donor 12 · surrogate_donor 37 — a completed
+surrogate girl transitioning to the combined program arrives 34/37 ticked, owing exactly `amh`,
+`infection_smears`, `us_pelvis_afc`.
+
+**The brain sees it.** `services/advisor_context.py::_render_current_state` adds
+`program authority: her doctor …` to the MANAGER-scope STATE exactly when the boundary has passed,
+so the producer brain can refuse in words before it ever reaches for the tool.
 
 ## Phase A changes (Bug 3 / 4 / 5 / 6 / 9b)
 

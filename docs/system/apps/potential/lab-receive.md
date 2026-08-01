@@ -14,12 +14,21 @@ per `(event_type, send_id)` — a lab retry never double-writes. Sink failures
 on the lab side are isolated (`_report_milestone` catches + `logger.exception`)
 so a potential-side outage never breaks the lab's own flow.
 
+primary-and-transition §4.1 added a fifth milestone to this seam:
+`analysis_accepted`, fired by `apps/lab/services/lab_intake_service.py::_report_accepted`
+on EVERY accepted file that filled a slot (post-commit, the `_report_blood`
+contract — infra failure → `lab_accepted_sink_failed` at ERROR, swallowed; a bug
+propagates). The same `(event_type, send_id)` idempotency keeps ONE row per
+round, so firing on every accept IS the self-heal for a lost first write, and
+the manager's open card repaints once per round rather than once per file.
+
 ## States & colours (fold: `services/track_state/compute_analyses.py`)
 | Milestone | AnalysesState | Card 🧪 line (`render/track_b_analyses_line.py`) | List idle (`render/idle_line.py`) |
 |---|---|---|---|
 | `sent_to_lab` | ACTIVE, `send_id` set | 🟡/🟠 by date («ждём») | — |
 | `lab_came` | ACTIVE + `came_on` | 🔵 `taking_analyses()` on the day; then «ждём результат N дн.» (`waiting_results(days)`, Tashkent day arithmetic) | — |
 | `analyses_collected` | CLOSED_SUCCESS, keeps `send_id` + `deviations` | 🟢 + `<blockquote expandable>` of `deviation_line()`s (↑/↓ vs the printed reference) or `no_deviations()`; a ф3 УЗИ finding renders `⚠️ {label}: {finding_text}` in the SAME block | `💤 ✅ 🧪` |
+| `analysis_accepted` | (no `AnalysesState` change — folded separately by `services/track_state/primaries.py::compute_primaries`) | — (card renders of primaries state are out of scope) | — |
 | `blood_type_verified` | (audit only — no fold state) | — (the card's `🏥 {blood_type}` line reads `contacts.blood_type`, which the lab hook overwrote) | — |
 | `lab_no_show` | CLOSED_NEGATIVE `lab_no_show`, empty `full_*` | 🔴 + `lab_no_show_fact()` — an unresolved FLAG, not a reasoned close | `💤 🔴 🧪` |
 | `close_send` after 🔴 | CLOSED_NEGATIVE `no_show` via `supersedes_send_id` | standard reasoned ❌ + accordion | `💤 ❌ 🧪` |
