@@ -1129,3 +1129,39 @@ validation of what the eye claims to have read.
   bank for every surface where a brain still holds tools.
 - **Application vehicle:** Конвейер-5 polygon (lab-operator brain judging) +
   the `lab-intake-speed` phase — never ad hoc.
+
+
+## C39 — A lab answer to an open question raises a RELAY card, never a naked «confirm?» (owner-caught live 2026-08-01)
+
+- **What happened (dev, lab topic, send 6):** the manager's question «Qiz
+  tahlil topshirishga keldimi?» (#641) was open — the ONLY open question in
+  the topic. The lab answered plainly: «да уже пришла сдает анализы». The
+  brain's turn paired it correctly (SELF rests_on 641) but declared
+  «travels_out: []» — NOTHING left for the manager — and posted a naked
+  «Tasdiqlaysizmi?» with no markers, which the machinery could only file as
+  an UNSURE CLARIFY. The manager kept waiting; pressing the naked card would
+  have relayed nothing.
+- **The design the brain must drive (all CODE-ready, verified):** an answer
+  to an open question raises a RELAY_OUT proposal — `[[CONFIRM]]` +
+  `[[FACTS: {"kind": "relay_out", "recipient": "manager", …}]]` — whose
+  visible body the brain writes ITSELF, humanly, by principle (never a
+  hardcoded template), NAMING both facts: which question, and the quoted
+  answer. Sense-direction (owner 2026-08-01, not verbatim): «Менеджер
+  спрашивал … Ваш ответ … Отправляю его менеджеру — подтверждаете?» The
+  machinery attaches the ONE blue confirm button (F2-53 — no cancel, no
+  edit); the press relays to the manager's thread and closes the question
+  (`record_relay_answered`) with no model turn.
+- **Follow-up input refreshes the card (owner):** if the lab writes anything
+  more while the card is pending, the next turn raises an UPDATED card
+  reflecting the new words — the supersede chain strips the old button and
+  posts the new card (code-ready, proven live). Passing silently and
+  leaving a stale button = red.
+- **Judge grades (code-checkable):** open question + lab answer → the
+  turn's reply carries CONFIRM + FACTS kind=relay_out recipient=manager
+  (green) · «travels_out: []» on a turn that read the answer to an open
+  question = red · a confirm-class card whose body names neither the
+  question nor the answer («Tasdiqlaysizmi?» class) = red · a pending card
+  surviving a newer lab message without a superseding card = red.
+- **Family:** C34 (name the fact out loud) + C33 (no plumbing words to
+  humans). **Application vehicle:** Конвейер-5 polygon (lab-operator brain) —
+  never ad hoc.
