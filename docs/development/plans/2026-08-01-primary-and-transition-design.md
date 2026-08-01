@@ -303,3 +303,25 @@ cycle fact; block E reschedule = per-send fact from `accepted_send_ids`).
   bricks and the named `reset_slots` seam are laid here.
 - Card renders of primaries state (no new manager-facing lines were asked for).
 - Money flows (Conveyor-3), identity-layer, any deploy.
+
+## 8. Plan-stage completions (2026-08-01, owner-reviewed)
+
+The Plan session read the CALLERS of every change, not only the changed modules, and found
+five places where a §4 change would have shipped incomplete. None of them re-opens a DECISION
+(D1-D4 stand); each completes a named change. Recorded here so this doc never disagrees with
+how the phase is actually built — the full reasoning + evidence lives in the plan's Clarify
+log, the code in its tasks.
+
+| # | What §4 alone would have shipped | Completion | Where |
+|---|---|---|---|
+| 1 | §4.4 widens `rebuild_send_program` to ARRIVED — but its ONLY caller, `mirror._rebuild_program`, selects `s.status = 'announced'`, so the widened belt is unreachable: DEAD CODE | the mirror query covers `('announced', 'arrived')`, source-grep locked | plan T6 · C1 |
+| 2 | §4.4 promises "a filled panel can never be re-cut mid-collection" — a read-then-write check cannot promise that | the fills-check and the re-cut run inside ONE `apply_to_snapshot` (the shipped locked read-modify-write); the program column moves only on success | plan T6 · C2 |
+| 3 | §4.7 attaches the prior verdict via `_build_supplement`, whose header is the hardcoded «Заключение 1-го врача» — a top-up ORDERED by the donor doctor would reach the 1st doctor carrying the 2nd's words under the 1st's signature | the header is derived from the verdict payload's own `duty`, so the attachment is correct in BOTH directions (owner 2026-08-01: «в две стороны всё верно») | plan T11 · C4 |
+| 4 | §4.7's top-up inherits `is_retake=True` → `round_kind="secondary"`, which SUPPRESSES the questionnaire album (`delivery.py:326`) for a doctor who has never seen her. The owner's rule: the doctor always gets the full set, and the questionnaire is always in the panel | `round_kind` is duty-aware — "secondary" only when `is_retake` AND a prior `SENT_TO_DOCTOR` for that duty exists; the `_forward_locked` precedent (`round_kind="primary"` for a first-time receiver) | plan T11 · C6 |
+| 5 | `reschedule_send` rebuilds its payload from program / lab / passport / `is_retake` / `supersedes_send_id` only — so a moved visit LOSES both the §4.7 `ordered_duty` stamp (the round returns to the plain program mapping → grill G6 reopens) and, pre-existing, the `verdict_event_id`/`plan_step` mark (the doctor's step reads "not started" forever) | all three keys are carried VERBATIM across the re-dispatch; the ordering doctor and his plan step survive a date change (owner 2026-08-01: «это чиним обязательно») | plan T10 · C10 |
+
+Unchanged by these completions: `reschedule_send`'s GATES stay block E's deliverable (§7) —
+the owner restated the rule this session («перенос и смена программы возможны, только пока не
+принят ни один анализ»), and block E reads the very `compute_primaries` this phase builds. No
+carry-forward of fills into a rescheduled send is built: before the boundary there is nothing
+to carry, after it the action is closed.
