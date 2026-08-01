@@ -830,9 +830,17 @@ zero behaviour change:
 - `_stale_passport_note(row) -> str | None` — collapses the shipped `read_date` +
   `stale_note` pair (vision-speed §4.5) into one call.
 
-This buys the headroom T10 also needs; T10 extracts `_send_stamp` for the same reason
-(its 6-statement transition branch becomes one call). Recorded rather than silently
-absorbed, per `dev-execute` §5.
+This buys the headroom T10 also needs. T10 hit the SAME wall twice more and extracted for
+the same reason, again with zero behaviour change:
+- `_send_stamp(args, events, primaries, …)` — the transition branch's 6 statements become
+  one call inside `_run_send_to_lab`.
+- `_carried_stamp(prev)` — the reschedule carry loop (a `for` + an `if`) put
+  `_run_reschedule_send` at **14 branches > the PLR0912 cap of 12**; as a dict
+  comprehension in its own function it is one call at the site.
+
+`_resolve_plan_stamp`'s return widens `dict[str, int]` → `dict[str, Any]`, since
+`ordered_duty` is a string beside the two ints. Recorded rather than silently absorbed,
+per `dev-execute` §5.
 
 **TDD steps**
 1. Add the failing tests:
