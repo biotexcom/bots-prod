@@ -90,3 +90,15 @@ def test_video_extract_and_orphan_sweep_events_documented() -> None:
 def test_new_lab_events_documented(event: LabEventType) -> None:
     doc = _LOGGING_EVENTS.read_text(encoding="utf-8")
     assert event.value in doc, f"{event.value} missing from logging-events.md"
+
+
+@pytest.mark.parametrize(
+    "event", ["lab_analysis_accepted_reported", "lab_accepted_sink_failed"]
+)
+def test_boundary_hook_events_documented(event: str) -> None:
+    # primary-and-transition §4.1: the accept hook's INFO report and its ERROR
+    # page both carry a doc row, so the promise ships with its guard.
+    doc = _LOGGING_EVENTS.read_text(encoding="utf-8")
+    assert event in doc, f"{event} missing from logging-events.md"
+    src = _INTAKE_SERVICE.read_text(encoding="utf-8")
+    assert event in src, f"{event} is documented but nothing emits it"

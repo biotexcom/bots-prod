@@ -318,11 +318,54 @@ class LabIntakeService:
         )
         if verdict in _ACCEPT_VERDICTS and blood_type is not None and blood_filled_now:
             await self._report_blood(send_id, blood_type, inp.file_id)
+        if verdict in _ACCEPT_VERDICTS:
+            await self._report_accepted(send_id, new_snap, inp.file_id)
         return {
             "verdict": verdict.value,
             "filled": filled,
             "total": len(new_snap.slots),
         }
+
+    async def _report_accepted(
+        self, send_id: int, snap: LabSnapshot, file_id: str
+    ) -> None:
+        """primary-and-transition §4.1: report the accepted analysis to the
+        girl's history AFTER the record transaction committed (the
+        `_report_blood` contract). Fired on EVERY accepted file — the sink keeps
+        one row per send, so a lost first write self-heals on the next accept
+        (grill G1). An INFRA failure is logged loud and swallowed: the lab UI is
+        never broken by the potential side; a BUG propagates."""
+        if self._sink is None:
+            return
+        panel_item = next(
+            (s.panel_item for s in snap.slots if s.filled and s.file_id == file_id),
+            None,
+        )
+        if panel_item is None:
+            return  # an accepted file that filled no slot has no boundary to report
+        try:
+            send = await self._repo.get(send_id)
+            if send is None or send.contact_id is None:
+                return  # pre-1c send — no linked girl to report to
+            await self._sink.analysis_accepted(
+                contact_id=send.contact_id,
+                send_id=send_id,
+                panel_item=panel_item,
+                accepted_on=business_today(),
+            )
+            logger.info(
+                "lab_analysis_accepted_reported",
+                send_id=send_id,
+                contact_id=send.contact_id,
+                panel_item=panel_item,
+            )
+        except (
+            asyncpg.PostgresError,
+            asyncpg.InterfaceError,
+            ConnectionError,
+            TimeoutError,
+        ):
+            logger.exception("lab_accepted_sink_failed", send_id=send_id)
 
     async def _report_blood(self, send_id: int, value: str, file_id: str) -> None:
         """Sink call AFTER the record transaction committed: overwrite the card's

@@ -4,6 +4,7 @@ deviations payload (1d Task 7) — real repo + snapshot, mocked sink."""
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 from datetime import date
 from types import SimpleNamespace
 from typing import Any
@@ -22,6 +23,7 @@ from apps.lab.models.snapshot import Parameter, build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.slotting import SlotDecision, SlottingInput
+from libs.core.timezone import business_today
 from libs.files.repo import FilesRepository
 from libs.llm.engine.claude_pool import LabOperatorPool
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
@@ -456,3 +458,73 @@ async def test_deviations_bug_propagates_not_swallowed(
     )
     with pytest.raises(KeyError):
         await svc.mark_collected(send_id, operator_id=9)
+
+
+# ---- primary-and-transition T2: the accepted-analysis boundary hook ---------
+
+
+async def test_an_accepted_file_reports_the_boundary_to_the_sink(
+    db_pool: asyncpg.Pool,
+    cleanup_lab: None,
+    cleanup_pg: None,
+) -> None:
+    # §4.1: every ACCEPTED file reports the round's boundary; the sink keeps one
+    # row per send, so firing on each accept is the self-heal (grill G1).
+    contact = await create_test_contact_pg(db_pool, name="Accepted Girl")
+    sink = AsyncMock()
+    svc, send_id = await _make_record_service(db_pool, contact_id=contact.id, sink=sink)
+
+    out = await svc.record(send_id=send_id, inp=_blood_input(), operator_id=9)
+
+    assert out["verdict"] == "accepted"
+    sink.analysis_accepted.assert_awaited_once_with(
+        contact_id=contact.id,
+        send_id=send_id,
+        panel_item="blood_group_rh",
+        accepted_on=business_today(),
+    )
+
+
+async def test_a_rejected_file_reports_nothing(
+    db_pool: asyncpg.Pool,
+    cleanup_lab: None,
+    cleanup_pg: None,
+) -> None:
+    # A rejected file fills no slot — the round has not really started, so the
+    # boundary stays open (design §4.1: a duplicate/unreadable/foreign file
+    # never flips it).
+    contact = await create_test_contact_pg(db_pool, name="Rejected Girl")
+    sink = AsyncMock()
+    svc, send_id = await _make_record_service(db_pool, contact_id=contact.id, sink=sink)
+
+    out = await svc.record(
+        send_id=send_id,
+        inp=dataclasses.replace(_blood_input(), in_panel=False),
+        operator_id=9,
+    )
+
+    assert out["verdict"] != "accepted"
+    sink.analysis_accepted.assert_not_awaited()
+
+
+async def test_a_sink_failure_never_breaks_the_intake(
+    db_pool: asyncpg.Pool,
+    cleanup_lab: None,
+    cleanup_pg: None,
+) -> None:
+    # The `_report_blood` contract: an INFRA failure is logged loud and
+    # swallowed — the lab UI is never broken by the potential side.
+    contact = await create_test_contact_pg(db_pool, name="Accept Infra Girl")
+    sink = AsyncMock()
+    sink.analysis_accepted.side_effect = asyncpg.PostgresError("potential db down")
+    svc, send_id = await _make_record_service(db_pool, contact_id=contact.id, sink=sink)
+
+    with structlog.testing.capture_logs() as logs:
+        out = await svc.record(send_id=send_id, inp=_blood_input(), operator_id=9)
+
+    assert out["verdict"] == "accepted"
+    assert out["filled"] == 1
+    assert any(
+        e["event"] == "lab_accepted_sink_failed" and e["log_level"] == "error"
+        for e in logs
+    )
