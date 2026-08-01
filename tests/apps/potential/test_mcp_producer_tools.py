@@ -1884,7 +1884,13 @@ def test_resolve_plan_stamp_maps_continuous_index_across_doctors() -> None:
         _plan_ev(7, "donor_verdict", steps=1),
     ]
     stamp = _resolve_plan_stamp({"plan_step": 3}, events, contact_id=101, telegram_id=1)
-    assert stamp == {"verdict_event_id": 7, "plan_step": 1}
+    # primary-and-transition §4.7: the stamp now also names the doctor who
+    # ORDERED the step, so his collected round comes back to him (G6).
+    assert stamp == {
+        "verdict_event_id": 7,
+        "plan_step": 1,
+        "ordered_duty": "donor_verdict",
+    }
 
 
 def test_resolve_plan_stamp_out_of_range_is_ignored() -> None:
@@ -2441,3 +2447,156 @@ async def test_a_first_round_carries_nothing(
 
     assert mocks.dispatcher.create_send.await_args.kwargs["carry_from_send_id"] is None
     assert "carry_from_send_id" not in _sent_call(mocks)["payload"]
+
+
+# ---- primary-and-transition T10: the ordering stamp (§4.7) -----------------
+
+
+def _doctor_switch_event(
+    *, prev: str, new: str, decided_by: str = "doctor", eid: int = 610
+) -> CandidateEvent:
+    return CandidateEvent(
+        id=eid,
+        contact_id=101,
+        event_type=EventType.PROGRAM_SWITCHED,
+        payload={"program": new, "prev_program": prev, "decided_by": decided_by},
+        created_at=datetime(2026, 8, 1, tzinfo=UTC),
+        created_by=0,
+    )
+
+
+async def test_a_plan_step_send_is_stamped_with_the_ordering_doctors_duty(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # §4.7: a send executing the 2nd doctor's plan step belongs to HIM, even
+    # though her program would route it to the 1st.
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.contact.program_type = "surrogate"
+    card.events = [_plan_ev(90, "donor_verdict", steps=1)]
+    mocks.fetcher.fetch_card.return_value = card
+
+    await tools["send_to_lab"].run(
+        _send_args(program="surrogate", plan_step=1), _ctx(container)
+    )
+
+    payload = _sent_call(mocks)["payload"]
+    assert payload["ordered_duty"] == "donor_verdict"
+    assert payload["verdict_event_id"] == 90
+    assert payload["plan_step"] == 1
+
+
+async def test_a_transition_send_is_stamped_with_the_added_sides_duty(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # A doctor-authorized surrogate → surrogate_donor transition ADDS the donor
+    # component, so the collected round is the 2nd doctor's first look at her.
+    card = _card(kind=TrackBStageKind.CLOSED_SUCCESS)
+    card.contact.program_type = "surrogate_donor"
+    card.events = [
+        _accept_event(send_id=5),
+        _doctor_switch_event(prev="surrogate", new="surrogate_donor"),
+    ]
+    mocks.fetcher.fetch_card.return_value = card
+
+    await tools["send_to_lab"].run(
+        _send_args(program="surrogate_donor"), _ctx(container)
+    )
+
+    assert _sent_call(mocks)["payload"]["ordered_duty"] == "donor_verdict"
+
+
+async def test_a_plain_primaries_send_carries_no_ordered_duty(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.contact.program_type = "surrogate"
+    mocks.fetcher.fetch_card.return_value = card
+
+    await tools["send_to_lab"].run(_send_args(program="surrogate"), _ctx(container))
+
+    assert "ordered_duty" not in _sent_call(mocks)["payload"]
+
+
+async def test_a_manager_decided_switch_never_stamps_a_duty(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # Only the DOCTOR orders a transition — a manager-decided switch is not an
+    # order, so the round keeps today's program-based routing.
+    card = _card(kind=TrackBStageKind.CLOSED_SUCCESS)
+    card.contact.program_type = "surrogate_donor"
+    card.events = [
+        _accept_event(send_id=5),
+        _doctor_switch_event(
+            prev="surrogate", new="surrogate_donor", decided_by="manager"
+        ),
+    ]
+    mocks.fetcher.fetch_card.return_value = card
+
+    await tools["send_to_lab"].run(
+        _send_args(program="surrogate_donor"), _ctx(container)
+    )
+
+    assert "ordered_duty" not in _sent_call(mocks)["payload"]
+
+
+async def test_a_rescheduled_top_up_keeps_its_ordering_duty(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # C10: the copy never re-derives the duty, so the ordering doctor of a
+    # moved visit is still the doctor who ordered it.
+    card = _active_card()
+    card.events[0].payload["ordered_duty"] = "donor_verdict"
+    mocks.fetcher.fetch_card.return_value = card
+    mocks.dispatcher.create_send.return_value = 12
+
+    await tools["reschedule_send"].run(
+        {
+            "new_date": "2026-07-15",
+            "full_ru": "перенесла",
+            "full_uz": "ko'chirdi",
+        },
+        _ctx(container),
+    )
+
+    assert mocks.events.append.await_args.kwargs["payload"]["ordered_duty"] == (
+        "donor_verdict"
+    )
+
+
+async def test_a_rescheduled_send_keeps_its_doctor_plan_mark(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # Owner 2026-08-01 «это чиним обязательно»: without the carry, a doctor's
+    # plan step rendered "not started" forever after a reschedule.
+    card = _active_card()
+    card.events[0].payload["verdict_event_id"] = 5
+    card.events[0].payload["plan_step"] = 1
+    mocks.fetcher.fetch_card.return_value = card
+    mocks.dispatcher.create_send.return_value = 12
+
+    await tools["reschedule_send"].run(
+        {"new_date": "2026-07-15", "full_ru": "перенесла", "full_uz": "ko'chirdi"},
+        _ctx(container),
+    )
+
+    payload = mocks.events.append.await_args.kwargs["payload"]
+    assert payload["verdict_event_id"] == 5
+    assert payload["plan_step"] == 1
+
+
+async def test_a_reschedule_without_a_mark_invents_none(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # Additive-only: a previous payload WITHOUT the mark yields one without it.
+    mocks.fetcher.fetch_card.return_value = _active_card()
+    mocks.dispatcher.create_send.return_value = 12
+
+    await tools["reschedule_send"].run(
+        {"new_date": "2026-07-15", "full_ru": "перенесла", "full_uz": "ko'chirdi"},
+        _ctx(container),
+    )
+
+    payload = mocks.events.append.await_args.kwargs["payload"]
+    assert "ordered_duty" not in payload
+    assert "verdict_event_id" not in payload
+    assert "plan_step" not in payload

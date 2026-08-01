@@ -36,7 +36,7 @@ type PlanDoctor = Literal["doctor_1st", "doctor_2nd"]
 _VERDICT_KINDS: frozenset[str] = frozenset(
     {"approved", "preliminary_approved", "cure_first", "rejected"}
 )
-_DUTY_TO_DOCTOR: dict[str, PlanDoctor] = {
+DUTY_TO_DOCTOR: dict[str, PlanDoctor] = {
     "surrogate_verdict": "doctor_1st",
     "donor_verdict": "doctor_2nd",
 }
@@ -126,7 +126,7 @@ def _latest_plans(
     for ev in events:
         if ev.event_type is not EventType.DOCTOR_VERDICT:
             continue
-        doctor = _DUTY_TO_DOCTOR.get(str(ev.payload.get("duty", "")))
+        doctor = DUTY_TO_DOCTOR.get(str(ev.payload.get("duty", "")))
         if doctor is None:
             continue
         if str(ev.payload.get("kind", "")) not in _VERDICT_KINDS:

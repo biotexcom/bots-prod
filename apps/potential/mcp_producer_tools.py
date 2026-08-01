@@ -41,6 +41,10 @@ from apps.potential.repositories.passport_repo import (
 )
 from apps.potential.repositories.protocols import EventReader, EventWriter
 from apps.potential.services.doctor_dispatch import DoctorDispatchService
+from apps.potential.services.duty_routing import (
+    duty_for_plan_doctor,
+    duty_for_transition,
+)
 from apps.potential.services.identity_search import IdentitySearchService
 from apps.potential.services.passport_service import PassportApplyService
 from apps.potential.services.program_age_block import compute_program_age_block
@@ -53,6 +57,7 @@ from apps.potential.services.track_state.conversation_state import (
 from apps.potential.services.track_state.effective_program import (
     is_donor_rejected,
     is_surrogate_rejected,
+    latest_doctor_program_switch,
 )
 from apps.potential.services.track_state.pending_verdict import (
     pending_doctor_verdict,
@@ -529,7 +534,7 @@ def _resolve_plan_stamp(
     *,
     contact_id: int,
     telegram_id: int,
-) -> dict[str, int]:
+) -> dict[str, Any]:
     """ф6 §4.10 / f7 T14: the brain-passed `plan_step` is the CONTINUOUS index
     over the SHOWN (not-done) plan steps — the same list, in the same order, the
     advisor numbers 1..n. It resolves to that step's OWN verdict event id + its
@@ -561,7 +566,60 @@ def _resolve_plan_stamp(
         )
         return {}
     target = shown[step - 1]
-    return {"verdict_event_id": target.verdict_event_id, "plan_step": target.order}
+    return {
+        "verdict_event_id": target.verdict_event_id,
+        "plan_step": target.order,
+        # §4.7: the send remembers which doctor ORDERED it, so the collected
+        # round reaches him instead of the program's default doctor (G6).
+        "ordered_duty": duty_for_plan_doctor(target.doctor),
+    }
+
+
+def _carried_stamp(prev: dict[str, Any]) -> dict[str, Any]:
+    """C10: a re-dispatch keeps BOTH the round's ordering context and its
+    doctor-plan mark. The reschedule payload rebuild copies only program / lab /
+    passport / is_retake / supersedes_send_id, so both were lost — the ordering
+    doctor fell back to the program mapping, and the doctor's step rendered "not
+    started" forever (owner 2026-08-01: «это чиним обязательно»).
+
+    Copied VERBATIM, never re-derived: the ordering doctor of a moved visit is
+    still the doctor who ordered it. A previous payload without a key yields a
+    new one without it (additive-only, `database.md` §20)."""
+    return {
+        key: prev[key]
+        for key in ("ordered_duty", "verdict_event_id", "plan_step")
+        if prev.get(key) is not None
+    }
+
+
+def _send_stamp(
+    args: dict[str, Any],
+    events: Sequence[CandidateEvent],
+    primaries: PrimariesState,
+    *,
+    contact_id: int,
+    telegram_id: int,
+) -> dict[str, Any]:
+    """The SENT_TO_LAB ordering stamp (§4.7): the plan step this send executes,
+    and — for a post-primaries top-up with no plan step — the duty of the side a
+    doctor-authorized transition ADDED. Absent keys fall back to today's
+    program-based routing."""
+    stamp: dict[str, Any] = dict(
+        _resolve_plan_stamp(
+            args, events, contact_id=contact_id, telegram_id=telegram_id
+        )
+    )
+    if "ordered_duty" in stamp or not primaries.started:
+        return stamp
+    switch = latest_doctor_program_switch(events)
+    duty = (
+        duty_for_transition(switch.prev_program, switch.program)
+        if switch is not None
+        else None
+    )
+    if duty is not None:
+        stamp["ordered_duty"] = duty
+    return stamp
 
 
 async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult:  # noqa: C901, PLR0912
@@ -688,10 +746,12 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
                     "passport_id": row.id,
                     "full_ru": str(args.get("full_ru", "") or ""),
                     "full_uz": str(args.get("full_uz", "") or ""),
-                    # ф6 T11: link this send to the doctor plan step it executes.
-                    **_resolve_plan_stamp(
+                    # ф6 T11 + §4.7: the plan step this send executes AND the
+                    # duty of the doctor who ordered it.
+                    **_send_stamp(
                         args,
                         card.events,
+                        primaries,
                         contact_id=contact_id,
                         telegram_id=ctx.telegram_id,
                     ),
@@ -1185,6 +1245,7 @@ async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolRe
             "full_uz": str(args.get("full_uz", "") or ""),
             "supersedes_send_id": state.send_id,
         }
+        payload.update(_carried_stamp(prev))
         # fix-6 T5: the brain's materiality judgment, only when it made one —
         # an absent key keeps `reason_is_important`'s legacy fallback for every
         # event written before the brain had a say (database.md §20).

@@ -5,7 +5,10 @@ persisted column; approval keeps a pure 'donor' a 'donor'."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
+
+import structlog
 
 from apps.potential.models.enums import EventType, ProgramType
 
@@ -13,6 +16,8 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
 
     from apps.potential.models.candidate_event import CandidateEvent
+
+logger = structlog.get_logger(__name__)
 
 _DONOR_PROGRAMS = (ProgramType.SURROGATE_DONOR, ProgramType.DONOR)
 _REJECTED = "rejected"
@@ -83,6 +88,42 @@ def is_donor_rejected(events: Iterable[CandidateEvent]) -> bool:
     """True when the LATEST 🥼🥼 verdict is a rejection (B10 block / B5
     downgrade) — the single home of the "rejected" payload literal."""
     return latest_donor_verdict(events) == "rejected"
+
+
+@dataclass(frozen=True, slots=True)
+class ProgramSwitch:
+    """A PROGRAM_SWITCHED the DOCTOR decided — the pair a transition crossed."""
+
+    prev_program: str | None
+    program: str
+
+
+def latest_doctor_program_switch(
+    events: Iterable[CandidateEvent],
+) -> ProgramSwitch | None:
+    """The newest doctor-decided program switch, or None (primary-and-transition
+    §4.7). Only the DOCTOR orders a transition — a manager-decided switch is not
+    an order and never stamps a routing duty."""
+    latest: ProgramSwitch | None = None
+    for ev in events:
+        if (
+            ev.event_type != EventType.PROGRAM_SWITCHED
+            or ev.payload.get("decided_by") != "doctor"
+        ):
+            continue
+        program = ev.payload.get("program")
+        if program is None:
+            logger.warning(
+                "program_switch_payload_malformed",
+                event_id=ev.id,
+                contact_id=ev.contact_id,
+            )
+            continue
+        prev = ev.payload.get("prev_program")
+        latest = ProgramSwitch(
+            prev_program=None if prev is None else str(prev), program=str(program)
+        )
+    return latest
 
 
 def compute_effective_program(
