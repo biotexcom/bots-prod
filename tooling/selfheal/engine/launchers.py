@@ -119,7 +119,11 @@ RULES:
 """
 
 _VERIFIER_PROMPT_FACT = """\
-You are a zero-context verifier. Default to red when uncertain.
+You are a zero-context verifier. You have NO tools: never attempt a tool call —
+every tool is denied here, and each attempt burns one of your very few turns
+until the session dies without a verdict. Judge ONLY from the material in this
+prompt and answer IMMEDIATELY with the JSON verdict schema. Default to red when
+uncertain.
 
 The probe registered for this repair:
 {probe_body}
@@ -131,7 +135,11 @@ Decide whether the defect is resolved. Answer with the JSON verdict schema.
 {third_party}"""
 
 _VERIFIER_PROMPT_OPINION = """\
-You are a zero-context verifier. Default to red when uncertain.
+You are a zero-context verifier. You have NO tools: never attempt a tool call —
+every tool is denied here, and each attempt burns one of your very few turns
+until the session dies without a verdict. Judge ONLY from the material in this
+prompt and answer IMMEDIATELY with the JSON verdict schema. Default to red when
+uncertain.
 
 The defect that was reported:
 {probe_body}
