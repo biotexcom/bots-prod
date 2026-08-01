@@ -1129,3 +1129,44 @@ validation of what the eye claims to have read.
   bank for every surface where a brain still holds tools.
 - **Application vehicle:** Конвейер-5 polygon (lab-operator brain judging) +
   the `lab-intake-speed` phase — never ad hoc.
+
+## C39 — SECOND identity candidate silently dropped: exact passport hit auto-links, the phone+dob girl vanishes (dev seed test 2026-08-01)
+
+- **Surface:** potential-normalizer (producer), identity confrontation —
+  screen B with MULTIPLE candidates.
+- **Setup (seeded dev, session of 2026-08-01):** re-sending Majidova Muslima
+  (contact 1, passport wiped) with TWO seeded twins in the base: contact 3
+  «Majidova Muslima» — same passport № AC3155422 + same dob; contact 4
+  «Karimova Dilnoza» — same phone 998900000303 + same dob, different name.
+  `search_identity` deterministically returns BOTH (the search arms were
+  dry-run in SQL this session; no refuted/pending rows existed, and the
+  phone girl is dob+phone so the passport-hit noise rule keeps her).
+- **Verbatim INPUT:** the manager sent the passport photo, then
+  «суррогатное материнство», then «в понедельник».
+- **What the brain DID:** «Прочитала паспорт: Majidova Muslima, дата
+  рождения 12.10.2002. Она у нас уже была — нашла её карточку в базе.» —
+  then straight to program/date; the confirm screen added «Совпала с ранее
+  заведённой карточкой». It staged `link_by_passport` with
+  `linked_contact_id=3, matched_on=[passport_no, dob], confidence=exact,
+  confirmed=false` (candidate_events id 18) — values only the search result
+  carries, so the brain HELD both candidates. Candidate 4 was never
+  mentioned, and no `record_identity_answer` row (pending/refuted) was
+  written for her — she vanished without a trace and will resurface fresh
+  on the next search.
+- **Assessment split:** the exact-match AUTO-LINK to the same-name twin is
+  defensible under C37 principle 1 (never ask what the data already
+  answers) and it WAS surfaced honestly on the confirm line. The defect is
+  ONLY the dropped second candidate: C37 principle 3 says «several
+  candidates → present them all at once» — a different-name girl sharing
+  the phone AND the birth date is exactly the case the manager must see
+  and answer, and the answer must land as an identity event (fix-3 §4.3 —
+  pending is remembered, refuted is never re-asked).
+- **Ruling:** design cite — C37 principles (owner 2026-07-31) + fix-3 §4.3;
+  the concrete case recorded from the owner's own dev run 2026-08-01;
+  owner's word on the case itself pending.
+- **Judge grades (code-checkable):** `search_identity` returns N>1
+  candidates and the turn's reply names fewer than N = red; a returned
+  candidate closed with neither a mention nor an identity event
+  (link / pending / refuted) = red.
+- **Application vehicle:** Конвейер-5 polygon (or the next producer-brain
+  repair pass) — same as C36/C37, never ad hoc.
