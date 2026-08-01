@@ -80,3 +80,51 @@ async def test_adapter_deliver_forwards_to_board() -> None:
         sender_id=None,
         origin=None,
     )
+
+
+async def test_the_lab_side_language_flip_never_leaks_from_create_send() -> None:
+    # Live 2026-08-01: a reschedule press came back Uzbek — SendService's board
+    # renders force_uz() and nothing restored the manager's language. The port
+    # adapter is the ONE potential→lab crossing, so it restores the caller's
+    # language around every call.
+    from libs.core.i18n import _lang_var
+
+    svc = AsyncMock(spec=SendService)
+
+    async def _uz_flip(**_: object) -> int:
+        _lang_var.set("uz")
+        return 1
+
+    svc.create_send.side_effect = _uz_flip
+    dispatcher = SendServiceLabDispatcher(svc)
+    token = _lang_var.set("ru")
+    try:
+        await dispatcher.create_send(
+            contact_id=1,
+            lab_id=7,
+            program="surrogate",
+            passport_file_id="pX",
+            passport_name="X",
+            appointment_date=date(2026, 8, 5),
+        )
+        assert _lang_var.get() == "ru"
+    finally:
+        _lang_var.reset(token)
+
+
+async def test_the_lab_side_language_flip_never_leaks_from_cancel_send() -> None:
+    from libs.core.i18n import _lang_var
+
+    svc = AsyncMock(spec=SendService)
+
+    async def _uz_flip(*_: object, **__: object) -> None:
+        _lang_var.set("uz")
+
+    svc.cancel_send.side_effect = _uz_flip
+    dispatcher = SendServiceLabDispatcher(svc)
+    token = _lang_var.set("ru")
+    try:
+        await dispatcher.cancel_send(3, reason="rescheduled")
+        assert _lang_var.get() == "ru"
+    finally:
+        _lang_var.reset(token)

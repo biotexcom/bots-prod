@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: ff92f4696 · symbols 719 · documented 433 · undocumented 286 -->
+<!-- generated: 5c1af7324 · symbols 720 · documented 434 · undocumented 286 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -521,10 +521,10 @@
 `commit(key, n) -> None` — Drop the first `n` consumed lines (peek-then-commit durability). · `libs/flows/topic_turns.py:229`
 `compacting_message() -> str` · `libs/templates/claude_banners.py:124`
 `contains_cyrillic(text) -> bool` — True when any character belongs to the Cyrillic script. · `libs/core/uzbek_latin.py:94`
-`current_lang() -> Lang` — The current UI language, narrowed to the supported set ``{ru, uz}``. · `libs/core/i18n.py:28`
+`current_lang() -> Lang` — The current UI language, narrowed to the supported set ``{ru, uz}``. · `libs/core/i18n.py:30`
 `date_picker() -> str` — Universal date-picker title — `«Выбери дату»` / `«Sanani tanlang»`. · `libs/templates/flows.py:37`
 `deactivated() -> str` · `libs/templates/manager_access.py:19`
-`detect_lang(code) -> Lang` — Resolve a Telegram ``language_code`` to a supported UI language. · `libs/core/i18n.py:14`
+`detect_lang(code) -> Lang` — Resolve a Telegram ``language_code`` to a supported UI language. · `libs/core/i18n.py:16`
 `display_age(contact, today) -> int | None` — Age from date_of_birth when present (Tashkent business day), else the · `libs/models/age.py:24`
 `emit(record) -> None` · `libs/telegram/telegram_error_handler.py:25`
 `ensure_personal_topic(group_id, key, name, icon_custom_emoji_id) -> int` · `libs/topics/topic_service.py:190`
@@ -545,6 +545,7 @@
 `input_media_for(kind, file_id, caption) -> MediaUnion` — One album item by its snapshot kind (photo/video/document 3-way) — one · `libs/telegram/media_albums.py:40`
 `jump_link(group_id, thread_id) -> str` — Deep link into a private-supergroup topic (members only). · `libs/telegram/board_card.py:42`
 `kill_conversation(conversation_key) -> None` — Kill every token of one conversation — what [Прочитано] does. · `libs/files/link_tokens.py:98`
+`lang_preserved() -> AsyncIterator[None]` — Restore the ambient UI language after a cross-surface call. · `libs/core/i18n.py:102`
 `latinize_uzbek(text) -> str` — Replace every Cyrillic character with its Uzbek-Latin form. · `libs/core/uzbek_latin.py:117`
 `leave_claude_surface(tid, managers, operator_id, after, capture_outcome) -> None` — Unified catch-all cleanup (design §4.1/§2.3): cancel the in-flight runner · `libs/llm/engine/claude_runner.py:294`
 `lift_pending_confirm_keyboards(proposals, sender, chat_id, thread_id) -> None` — F2-53 §4 first half: a new batch is being judged — lift every pending · `libs/flows/group_confirm.py:240`

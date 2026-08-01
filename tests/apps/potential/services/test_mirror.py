@@ -58,6 +58,7 @@ def _service(
             "search_query": None,
             "sub_filter": None,
             "current_screen": current_screen,
+            "lang": "ru",
         },
     )
     fetcher = card_fetcher or AsyncMock()
@@ -86,6 +87,26 @@ async def test_an_open_card_is_repainted_where_it_stands() -> None:
     render.assert_called_once()
     assert render.call_args.args[1] == _MANAGER
     assert render.call_args.kwargs["msg_id"] == 500
+
+
+async def test_the_repaint_wears_the_card_owners_language() -> None:
+    # Live 2026-08-01: «пришла» pressed in the hard-UZ lab group repainted the
+    # manager's card in Uzbek. The mirror renders with the language stored at
+    # the owner's own screen write — and restores the ambient one after, so
+    # the LAB surface it runs inside is not flipped in return.
+    from libs.core.i18n import _lang_var
+
+    svc = _service()
+    seen: list[str] = []
+    with patch(f"{_MODULE}.fire_and_forget_card_render") as render:
+        render.side_effect = lambda *a, **k: seen.append(_lang_var.get())
+        token = _lang_var.set("uz")  # the lab handler's residue
+        try:
+            await svc.on_event(_CONTACT, "lab_came", {})
+            assert _lang_var.get() == "uz"  # the lab context is untouched
+        finally:
+            _lang_var.reset(token)
+    assert seen == ["ru"]
 
 
 async def test_a_manager_looking_at_another_girl_gets_nothing() -> None:

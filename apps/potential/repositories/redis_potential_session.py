@@ -17,6 +17,8 @@ from typing import Final, Literal, TypedDict, cast
 
 from redis.asyncio import Redis
 
+from libs.core.i18n import _lang_var
+
 _PREFIX: Final[str] = "pot:session"
 _TTL_SECONDS: Final[int] = 30 * 86400
 
@@ -44,6 +46,11 @@ class PotentialUIState(TypedDict):
     search_query: str | None
     sub_filter: str | None
     current_screen: Screen | None
+    # The owner's UI language, stamped at HER OWN screen writes — the mirror
+    # repaints with THIS, never with the ambient context it runs inside
+    # (a lab-group press is hard-UZ; live 2026-08-01 it repainted a Russian
+    # manager's card in Uzbek).
+    lang: str
 
 
 def _key(tid: int) -> str:
@@ -81,6 +88,9 @@ class RedisPotentialSession:
             "search_query": search_query or "",
             "sub_filter": sub_filter or "",
             "current_screen": current_screen or "",
+            # Stamped from the ambient var: every save_ui_state call is the
+            # owner's own update, where LangMiddleware has already set it.
+            "lang": _lang_var.get(),
         }
         async with self._redis.pipeline(transaction=False) as pipe:
             pipe.hset(_key(tid), mapping=mapping)
@@ -98,6 +108,7 @@ class RedisPotentialSession:
             sub_filter=raw.get("sub_filter") or None,
             # Boundary cast: Redis only ever receives the constants above.
             current_screen=cast("Screen | None", raw.get("current_screen") or None),
+            lang=raw.get("lang") or "ru",
         )
 
     async def get_ui_state(self, tid: int) -> PotentialUIState:
@@ -168,7 +179,11 @@ class RedisPotentialSession:
         await self._redis.hdel(_thread_key(tid, contact_id), performer)  # type: ignore[misc]
 
     async def set_current_screen(self, tid: int, screen: Screen | None) -> None:
-        await self._redis.hset(_key(tid), "current_screen", screen or "")  # type: ignore[misc]
+        # Screen moves are owner updates too — re-stamp the language with them.
+        await self._redis.hset(  # type: ignore[misc]
+            _key(tid),
+            mapping={"current_screen": screen or "", "lang": _lang_var.get()},
+        )
 
     async def unlink(self, tid: int) -> None:
         """Full cleanup for deactivation procedure (architecture §18)."""

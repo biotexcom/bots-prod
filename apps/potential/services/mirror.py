@@ -37,6 +37,7 @@ from apps.potential.repositories.redis_potential_session import (
 from apps.potential.services.track_state.filter_migration import (
     parse_filter_or_default,
 )
+from libs.core.i18n import _lang_var, lang_preserved
 from libs.lab_link import LabLinkProgram
 
 if TYPE_CHECKING:
@@ -47,6 +48,7 @@ if TYPE_CHECKING:
     from aiogram import Bot
 
     from apps.potential.repositories.redis_potential_session import (
+        PotentialUIState,
         RedisPotentialSession,
     )
     from apps.potential.services.protocols import CardFetcher, ListPageFetcher
@@ -275,6 +277,40 @@ class MirrorService:
             event_type=event_type,
             screen=screen,
         )
+        # The repaint wears the CARD OWNER's language (stamped at her own
+        # screen writes), never the ambient one — this push may run inside a
+        # hard-UZ lab (or hard-RU doctor) handler (live 2026-08-01: «пришла»
+        # in the lab group repainted a Russian manager's card in Uzbek). The
+        # fire-and-forget render tasks copy the context at create_task time,
+        # so setting it here is enough — and lang_preserved() hands the
+        # surface we run inside its own language back.
+        async with lang_preserved():
+            _lang_var.set(ui["lang"])
+            await self._render_screen(
+                deps,
+                ui,
+                screen=screen,
+                contact_id=contact_id,
+                manager=int(manager_id),
+                main_msg_id=main_msg_id,
+            )
+        logger.info(
+            "mirror_push_completed",
+            contact_id=contact_id,
+            event_type=event_type,
+            screen=screen,
+        )
+
+    async def _render_screen(
+        self,
+        deps: MirrorDeps,
+        ui: PotentialUIState,
+        *,
+        screen: str,
+        contact_id: int,
+        manager: int,
+        main_msg_id: int,
+    ) -> None:
         # Imported HERE, not at module level: the render package reaches the
         # producer dialog, which imports this module's `mirror_skip` — a
         # module-level import would close that cycle at boot.
@@ -291,7 +327,6 @@ class MirrorService:
             fire_and_forget_sub_track_b_menu_render,
         )
 
-        manager = int(manager_id)
         if screen == SCREEN_LIST:
             if deps.list_fetcher is None:
                 logger.debug(
@@ -327,12 +362,6 @@ class MirrorService:
                     msg_id=main_msg_id,
                     webapp_url=deps.settings.call.webapp_url or "",
                 )
-        logger.info(
-            "mirror_push_completed",
-            contact_id=contact_id,
-            event_type=event_type,
-            screen=screen,
-        )
 
     def fire(self, contact_id: int, event_type: str, payload: dict[str, Any]) -> None:
         """Schedule `on_event` behind the caller — SUPERVISED (named task +

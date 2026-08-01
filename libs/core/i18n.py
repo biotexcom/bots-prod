@@ -1,5 +1,7 @@
 """Bilingual i18n helpers with per-request language via ContextVar."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from typing import Literal
 
@@ -95,3 +97,19 @@ def _blood_type_display(blood_type: str | None) -> str | None:
     if _lang_var.get() == "uz":
         return _BLOOD_TYPE_UZ.get(blood_type, blood_type)
     return blood_type
+
+
+@asynccontextmanager
+async def lang_preserved() -> AsyncIterator[None]:
+    """Restore the ambient UI language after a cross-surface call.
+
+    A hard-UZ / hard-RU board render (`force_uz` / `force_ru`) sets `_lang_var`
+    for its own group and never sets it back — correct INSIDE that surface,
+    a leak when the call came from another one (live 2026-08-01: a manager's
+    reschedule press repainted his own card in Uzbek). Wrap the crossing, not
+    the surface."""
+    saved = _lang_var.get()
+    try:
+        yield
+    finally:
+        _lang_var.set(saved)

@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: b96134d4c · symbols 182 · documented 110 · undocumented 72 -->
+<!-- generated: 5c1af7324 · symbols 182 · documented 110 · undocumented 72 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:175`
@@ -17,7 +17,7 @@
 `came_line(date_str) -> str` — She arrived on this day; the panel above is still filling. · `apps/lab/features/board/templates.py:119`
 
 ## cancel
-`cancel_send(send_id, reason) -> None` · `apps/lab/adapters/lab_link.py:51`
+`cancel_send(send_id, reason) -> None` · `apps/lab/adapters/lab_link.py:56`
 `cancel_send(send_id, reason) -> None` — 1d №6 + F2-35: cancel a send (reschedule re-dispatch / reasoned · `apps/lab/services/send_service.py:273`
 
 ## cancelled
@@ -46,12 +46,12 @@
 ## create
 `create_board_router() -> Router` · `apps/lab/features/board/handlers.py:66`
 `create_lab_dialog_router() -> Router` · `apps/lab/features/dialog/handlers.py:85`
-`create_send(contact_id, lab_id, program, passport_file_id, passport_name, appointment_date) -> int` · `apps/lab/adapters/lab_link.py:32`
+`create_send(contact_id, lab_id, program, passport_file_id, passport_name, appointment_date) -> int` · `apps/lab/adapters/lab_link.py:33`
 `create_send(lab_id, program, passport_file_id, contact_id, appointment_date) -> int` — INSERT a send (status announced) + its `announced` event, atomically. · `apps/lab/repositories/lab_repo.py:83`
 `create_send(lab_id, program, passport_file_id, passport_name, contact_id, appointment_date) -> int` — Insert a send and seed its typed snapshot (program + passport_name + · `apps/lab/services/send_service.py:123`
 
 ## deliver
-`deliver(lab_id, send_id, text_uz, files, reply_to_message_id, sender_id, origin) -> int` · `apps/lab/adapters/lab_link.py:62`
+`deliver(lab_id, send_id, text_uz, files, reply_to_message_id, sender_id, origin) -> int` · `apps/lab/adapters/lab_link.py:70`
 `deliver_message(lab_id, send_id, text_uz, files, reply_to_message_id, sender_id, origin) -> int` — 1d №6b: post a manager message (already name-prefixed by the caller) · `apps/lab/services/board_service.py:97`
 
 ## drain
@@ -117,7 +117,7 @@
 `post_topic_anchor(send, cfg, thread_id, snapshot, manager, restored) -> None` — Post the pinned passport card into the (already-created) personal topic · `apps/lab/services/board_service.py:327`
 
 ## rebuild
-`rebuild_send_program(send_id, program) -> None` — Re-cut an announced send's panel for her new program (fix-3 §4.14). · `apps/lab/adapters/lab_link.py:58`
+`rebuild_send_program(send_id, program) -> None` — Re-cut an announced send's panel for her new program (fix-3 §4.14). · `apps/lab/adapters/lab_link.py:65`
 `rebuild_send_program(send_id, program) -> None` — fix-3 §4.14 (item n): she switched program while the send is still · `apps/lab/services/send_service.py:430`
 
 ## refresh
@@ -126,7 +126,7 @@
 
 ## repaint
 `repaint_from_trail(send_id, file_id, group_id, thread_id, reply_id, operator_id) -> RepaintOutcome` — #12C: a queued row whose file ALREADY has a trail is a RENDER debt, not · `apps/lab/services/lab_intake_service.py:895`
-`repaint_identity(send_id) -> None` — Repaint the board card + topic title after a transfer / name fix. · `apps/lab/adapters/lab_link.py:54`
+`repaint_identity(send_id) -> None` — Repaint the board card + topic title after a transfer / name fix. · `apps/lab/adapters/lab_link.py:60`
 `repaint_identity(send_id) -> None` — fix-3 §4.8 (item o): her identity changed on the potential side — a · `apps/lab/services/send_service.py:407`
 
 ## run
@@ -239,7 +239,7 @@
 `LabSendWatchmanService` — Re-attempts every send whose board card never landed; pages the error · `apps/lab/services/lab_send_watchman.py:132`
 `PassportPhotoSource` — The board card's photo-look source: a passport file's stored mime and, · `apps/lab/services/passport_photo_source.py:43`
 `SendService` · `apps/lab/services/send_service.py:76`
-`SendServiceLabDispatcher` · `apps/lab/adapters/lab_link.py:18`
+`SendServiceLabDispatcher` · `apps/lab/adapters/lab_link.py:19`
 `SnapshotCollectedSetReader` — Builds a CollectedSet from a send's snapshot + journal + files rows. · `apps/lab/adapters/collected_set.py:33`
 
 ## constants

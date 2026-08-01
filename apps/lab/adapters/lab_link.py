@@ -11,6 +11,7 @@ from datetime import date
 from apps.lab.models.enums import LabProgram
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.send_service import SendService
+from libs.core.i18n import lang_preserved
 from libs.lab_link import LabCancelReason, LabLinkProgram, RelayOrigin
 from libs.models.enums import FileKind
 
@@ -39,25 +40,32 @@ class SendServiceLabDispatcher:
         passport_name: str,
         appointment_date: date,
     ) -> int:
-        return await self._send_service.create_send(
-            lab_id=lab_id,
-            program=LabProgram(program),
-            passport_file_id=passport_file_id,
-            passport_name=passport_name,
-            contact_id=contact_id,
-            appointment_date=appointment_date,
-        )
+        # Every method wraps in lang_preserved(): the lab side renders its
+        # board hard-UZ, and this port is the ONE potential→lab crossing —
+        # the caller's surface must get its own language back (2026-08-01).
+        async with lang_preserved():
+            return await self._send_service.create_send(
+                lab_id=lab_id,
+                program=LabProgram(program),
+                passport_file_id=passport_file_id,
+                passport_name=passport_name,
+                contact_id=contact_id,
+                appointment_date=appointment_date,
+            )
 
     async def cancel_send(self, send_id: int, *, reason: LabCancelReason) -> None:
-        await self._send_service.cancel_send(send_id, reason=reason)
+        async with lang_preserved():
+            await self._send_service.cancel_send(send_id, reason=reason)
 
     async def repaint_identity(self, send_id: int) -> None:
         """Repaint the board card + topic title after a transfer / name fix."""
-        await self._send_service.repaint_identity(send_id)
+        async with lang_preserved():
+            await self._send_service.repaint_identity(send_id)
 
     async def rebuild_send_program(self, send_id: int, program: LabLinkProgram) -> None:
         """Re-cut an announced send's panel for her new program (fix-3 §4.14)."""
-        await self._send_service.rebuild_send_program(send_id, LabProgram(program))
+        async with lang_preserved():
+            await self._send_service.rebuild_send_program(send_id, LabProgram(program))
 
     async def deliver(
         self,
@@ -71,12 +79,13 @@ class SendServiceLabDispatcher:
         origin: RelayOrigin | None = None,
     ) -> int:
         assert self._board_service is not None, "deliver needs board_service"
-        return await self._board_service.deliver_message(
-            lab_id=lab_id,
-            send_id=send_id,
-            text_uz=text_uz,
-            files=files,
-            reply_to_message_id=reply_to_message_id,
-            sender_id=sender_id,
-            origin=origin,
-        )
+        async with lang_preserved():
+            return await self._board_service.deliver_message(
+                lab_id=lab_id,
+                send_id=send_id,
+                text_uz=text_uz,
+                files=files,
+                reply_to_message_id=reply_to_message_id,
+                sender_id=sender_id,
+                origin=origin,
+            )

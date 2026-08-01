@@ -31,6 +31,7 @@ async def test_page_filter_opened_contact_id(session: RedisPotentialSession) -> 
         "search_query": None,
         "sub_filter": None,
         "current_screen": None,
+        "lang": "ru",
     }
 
 
@@ -51,6 +52,7 @@ async def test_ui_state_with_opened_contact_id(
         "search_query": None,
         "sub_filter": None,
         "current_screen": None,
+        "lang": "ru",
     }
 
 
@@ -72,6 +74,7 @@ async def test_unlink_removes_key(session: RedisPotentialSession) -> None:
         "search_query": None,
         "sub_filter": None,
         "current_screen": None,
+        "lang": "ru",
     }
 
 
@@ -200,3 +203,42 @@ def test_opened_contact_id_ttl_constant_is_30_days() -> None:
     assert _TTL_SECONDS == 30 * 86400, (
         "opened_contact_id must outlive any plausible compound flow"
     )
+
+
+async def test_save_ui_state_stamps_the_ambient_language(
+    session: RedisPotentialSession,
+) -> None:
+    # The mirror repaints with THIS stamp (2026-08-01: a lab-group press must
+    # not repaint the owner's card in the lab's language).
+    from libs.core.i18n import _lang_var
+
+    token = _lang_var.set("uz")
+    try:
+        await session.save_ui_state(42, page=0, filter_key=None, opened_contact_id=7)
+    finally:
+        _lang_var.reset(token)
+    state = await session.get_ui_state(42)
+    assert state["lang"] == "uz"
+
+
+async def test_set_current_screen_restamps_the_language(
+    session: RedisPotentialSession,
+) -> None:
+    from libs.core.i18n import _lang_var
+
+    await session.save_ui_state(42, page=0, filter_key=None, opened_contact_id=7)
+    token = _lang_var.set("uz")
+    try:
+        await session.set_current_screen(42, "card")
+    finally:
+        _lang_var.reset(token)
+    state = await session.get_ui_state(42)
+    assert state["lang"] == "uz"
+
+
+async def test_a_pre_lang_row_parses_as_russian(
+    session: RedisPotentialSession,
+) -> None:
+    # Rows written before this field existed carry no lang — default ru.
+    state = await session.get_ui_state(4242)
+    assert state["lang"] == "ru"
