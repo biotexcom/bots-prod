@@ -301,9 +301,10 @@ is resolved from the code + the design, with its evidence.
   `program` / `is_retake` / `passport_id` / `supersedes_send_id` from the previous dispatch but
   NOT the stamp keys (`:1127-1140`), so a rescheduled top-up would fall back to the program
   mapping and re-hit grill G6. **Resolution:** T10 carries `ordered_duty` forward from the
-  previous payload when present (one line). The `verdict_event_id`/`plan_step` stamp is a
-  SEPARATE pre-existing loss (a rescheduled plan step shows "not started") — NOT fixed here,
-  reported to the owner (🟡).
+  previous payload, VERBATIM. The `verdict_event_id`/`plan_step` stamp is a SEPARATE
+  pre-existing loss (a rescheduled plan step renders "not started" forever) — the owner ruled
+  2026-08-01 «это чиним обязательно», so T10 carries all three keys in one loop, with its own
+  test. Nothing else about `reschedule_send` changes (its gates stay block E's — see C9).
 - **C11 · What does "started" key on?** `first_send_id is not None`, NOT `started_on`. A
   malformed `accepted_on` must never leave the wall open; the date is best-effort for renders.
 - **C12 · Same-program second round is also a top-up.** `carry_from_send_id` is passed whenever
@@ -1335,9 +1336,12 @@ def latest_doctor_program_switch(
     `program` is skipped with a WARNING (tolerant-payload discipline)."""
 ```
 ```python
-# _run_reschedule_send — C10: keep the round's ordering context across a re-dispatch
-        if (ordered := prev.get("ordered_duty")) is not None:
-            payload["ordered_duty"] = ordered
+# _run_reschedule_send — C10: a re-dispatch keeps BOTH the round's ordering
+# context and its doctor-plan mark. The payload rebuild copies only program /
+# lab / passport / is_retake / supersedes_send_id, so both were lost.
+        for key in ("ordered_duty", "verdict_event_id", "plan_step"):
+            if (carried := prev.get(key)) is not None:
+                payload[key] = carried
 ```
 
 **TDD steps**
@@ -1357,7 +1361,12 @@ def latest_doctor_program_switch(
    - `test_a_manager_decided_switch_never_stamps_a_duty` — the same events but
      `decided_by: "manager"` → the key is absent (only the doctor orders a transition).
    - `test_a_rescheduled_top_up_keeps_its_ordering_duty` — the previous `SENT_TO_LAB` payload
-     holds `ordered_duty: "donor_verdict"` → the new one does too.
+     holds `ordered_duty: "donor_verdict"` → the new one does too, VERBATIM (the copy never
+     re-derives the duty, so the ordering doctor stays the ordering doctor).
+   - `test_a_rescheduled_send_keeps_its_doctor_plan_mark` (owner 2026-08-01: «это чиним
+     обязательно») — the previous payload holds `verdict_event_id: 5, plan_step: 1` → the new
+     one carries both, so the doctor's step stops rendering "not started" after a reschedule.
+     A previous payload WITHOUT the mark still yields a payload without it (no key invented).
 3. Run → **expect FAIL** (`ModuleNotFoundError: apps.potential.services.duty_routing`, proven
    at Plan).
 4. Implement: rename `_DUTY_TO_DOCTOR` → `DUTY_TO_DOCTOR` in `verdict_plan.py` (single file,
@@ -1368,8 +1377,9 @@ def latest_doctor_program_switch(
    `git add apps/potential/ tests/apps/potential/ && git commit -m "feat(primary-and-transition): T10 a send remembers which doctor ordered it"`
 
 **Definition of Done** — the four stamp cases produce exactly the duties in the table; a
-reschedule preserves the stamp; `grep -rn '"donor_verdict" if' apps/potential/` shows the
-mapping in ONE module.
+reschedule preserves BOTH the ordering duty and the doctor-plan mark, verbatim (the ordering
+doctor of a moved visit is still the doctor who ordered it, and his plan step still reads
+"started"); `grep -rn '"donor_verdict" if' apps/potential/` shows the mapping in ONE module.
 
 **Risk / rollback** — payload keys are additive; an absent stamp falls back to today's routing.
 
