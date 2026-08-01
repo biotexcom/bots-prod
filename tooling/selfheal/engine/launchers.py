@@ -44,9 +44,12 @@ logger = structlog.get_logger(__name__)
 # with subtype `error_max_budget_usd`, `terminal_reason: budget_exhausted`, and
 # `is_error: true` — which run_claude reads as a FAILED attempt (fail-closed).
 FIXER_MODEL_ATTEMPT_1 = "sonnet"
-FIXER_MODEL_ATTEMPT_2 = "claude-fable-5"
+# owner 2026-08-01: Fable leaves the machine — Opus 5 matches it on code work
+# at half the token draw, so attempt 2 buys twice the retries per budget.
+FIXER_MODEL_ATTEMPT_2 = "claude-opus-5"
 ADVISOR_MODEL = "claude-opus-5"  # owner 2026-07-25: bumped from 4.8, same price
-VERIFIER_MODEL = "sonnet"
+# owner 2026-08-01: the judge must not be weaker than the worker it judges.
+VERIFIER_MODEL = "claude-opus-5"
 
 #: settings.json is denied to EVERY repair, forever: it is the roster of which
 #: hooks are active, so a machine that can strike a guard off the roster
