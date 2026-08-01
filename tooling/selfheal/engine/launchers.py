@@ -283,6 +283,16 @@ _WORKS_READ_TOOLS: tuple[str, ...] = (
     "Bash(date:*)",
 )
 
+# Mock-sync ALONE adds the live-doc tools (proposal 260, owner 2026-08-01):
+# the parity sweep must reach current aiogram/Bot API docs, and an unattended
+# run cannot answer permission prompts. Retro and checkup stay offline — they
+# read foreign text, and the C2 split keeps that reader's rights minimal.
+_MOCK_SYNC_NET_TOOLS: tuple[str, ...] = (
+    "WebSearch",
+    "mcp__plugin_context7_context7__resolve-library-id",
+    "mcp__plugin_context7_context7__query-docs",
+)
+
 _WORKS_MAX_TURNS = 150
 
 _RETRO_PROMPT = """\
@@ -333,7 +343,13 @@ CONTRACT (all of it applies):
 """
 
 
-def _works_argv(prompt: str, *, model: str, budget_usd: float) -> tuple[str, ...]:
+def _works_argv(
+    prompt: str,
+    *,
+    model: str,
+    budget_usd: float,
+    extra_tools: tuple[str, ...] = (),
+) -> tuple[str, ...]:
     """The shared read-only works launch shape."""
     return (
         "claude",
@@ -349,6 +365,7 @@ def _works_argv(prompt: str, *, model: str, budget_usd: float) -> tuple[str, ...
         f"{budget_usd:.2f}",
         "--allowedTools",
         *_WORKS_READ_TOOLS,
+        *extra_tools,
     )
 
 
@@ -370,6 +387,7 @@ def build_mock_sync_launch(*, repo_root: Path, limits: EngineLimits) -> Launch:
             _MOCK_SYNC_PROMPT,
             model=WORKS_MODEL,
             budget_usd=limits.mock_sync_budget_usd,
+            extra_tools=_MOCK_SYNC_NET_TOOLS,
         ),
         env_extra={},
         cwd=repo_root,

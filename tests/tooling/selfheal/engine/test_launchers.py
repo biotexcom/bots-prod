@@ -195,6 +195,25 @@ def test_mock_sync_and_checkup_launches_use_sonnet() -> None:
     assert "/checkup" in checkup.argv[checkup.argv.index("-p") + 1]
 
 
+def test_mock_sync_alone_carries_the_live_doc_tools() -> None:
+    # proposal 260: the parity sweep needs live aiogram/Bot API docs; retro
+    # and checkup read foreign text and must stay offline (C2 split).
+    mock_sync = build_mock_sync_launch(repo_root=Path("/repo"), limits=EngineLimits())
+    retro = build_retro_launch("d", repo_root=Path("/repo"), limits=EngineLimits())
+    checkup = build_checkup_launch(repo_root=Path("/repo"), limits=EngineLimits())
+
+    net = {
+        "WebSearch",
+        "mcp__plugin_context7_context7__resolve-library-id",
+        "mcp__plugin_context7_context7__query-docs",
+    }
+    mock_tools = set(mock_sync.argv[mock_sync.argv.index("--allowedTools") + 1 :])
+    assert net <= mock_tools
+    for offline in (retro, checkup):
+        tools = set(offline.argv[offline.argv.index("--allowedTools") + 1 :])
+        assert not net & tools
+
+
 def test_parse_json_result_reads_an_array() -> None:
     assert parse_json_result('[{"a":1}]') == [{"a": 1}]
 
