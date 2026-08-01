@@ -59,12 +59,24 @@ def test_weekday_mismatch_none_when_no_weekday_word() -> None:
     assert weekday_mismatch("отправь её на анализы завтра", "2026-07-18") is None
 
 
-def test_weekday_mismatch_flags_accepted_false_positive() -> None:
-    # «не в пятницу, а в субботу» against a Saturday date: the operative day
-    # (суббота) matches, but the mentioned пятница clashes → a directive fires
-    # anyway (the accepted G6 false positive — costs one extra confirm turn).
-    directive = weekday_mismatch("не в пятницу, а в субботу", "2026-07-18")
+def test_weekday_mismatch_passes_when_the_right_day_is_also_named() -> None:
+    # Live incident 2026-08-01: «не прийдет в понедельник … будет во вторник»
+    # against Tuesday 2026-08-04. The old any-clash rule refused the press —
+    # and refused it FOREVER (the press re-reads the SAME text every time), so
+    # the manager could never confirm a CORRECT date. The right day named
+    # anywhere in the text passes the guard.
+    phrase = "не прийдет в понедельник, у нее голова болит сказала будет во вторник"
+    assert weekday_mismatch(phrase, "2026-08-04") is None
+    # The ex-G6 case is the same class: «не в пятницу, а в субботу» against a
+    # Saturday — the operative день matches, no refusal.
+    assert weekday_mismatch("не в пятницу, а в субботу", "2026-07-18") is None
+
+
+def test_weekday_mismatch_still_flags_when_only_wrong_days_are_named() -> None:
+    # The guard's real job survives: every named day clashes → directive.
+    directive = weekday_mismatch("не в пятницу, а в субботу", "2026-07-20")
     assert directive is not None
+    assert "Monday" in directive
 
 
 def test_weekday_mismatch_none_on_broken_iso() -> None:

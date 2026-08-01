@@ -71,20 +71,23 @@ def calendar_strip(today: date | None = None) -> str:
 
 
 def weekday_mismatch(input_text: str, iso_date: str) -> str | None:
-    """Seatbelt: if the manager named a weekday that disagrees with `iso_date`,
-    return a short English directive naming the clash; else None. None also when
-    the input names no weekday or `iso_date` is unparseable. Naming two weekdays
-    («не в пятницу, а в субботу») flags whenever either clashes — the accepted
-    G6 false positive that costs one extra confirm turn."""
+    """Seatbelt: if the manager named a weekday and NONE of the named ones is
+    `iso_date`'s, return a short English directive naming the first clash; else
+    None. None also when the input names no weekday or `iso_date` is
+    unparseable. A text naming several days («не в понедельник — во вторник»
+    against a Tuesday) PASSES when the right day is among them: flagging on ANY
+    clash (the priced-in G6 false positive) proved live to be an INFINITE
+    refuse-loop, not one extra turn — the press re-reads the SAME text every
+    time, so the manager could never confirm a correct date (2026-08-01)."""
     try:
         picked = date.fromisoformat(iso_date)
     except ValueError:
         return None
     picked_wd = picked.weekday()
-    for rx, idx in _WEEKDAY_RES:
-        if idx != picked_wd and rx.search(input_text):
-            return (
-                f"{iso_date} is {_WEEKDAYS_EN[picked_wd]}, but the input names "
-                f"{_WEEKDAYS_EN[idx]} — re-read the CALENDAR strip and fix the date"
-            )
-    return None
+    named = [idx for rx, idx in _WEEKDAY_RES if rx.search(input_text)]
+    if not named or picked_wd in named:
+        return None
+    return (
+        f"{iso_date} is {_WEEKDAYS_EN[picked_wd]}, but the input names "
+        f"{_WEEKDAYS_EN[named[0]]} — re-read the CALENDAR strip and fix the date"
+    )

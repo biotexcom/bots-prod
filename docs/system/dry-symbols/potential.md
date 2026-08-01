@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: ff92f4696 · symbols 953 · documented 259 · undocumented 694 -->
+<!-- generated: 8fd03fd38 · symbols 953 · documented 259 · undocumented 694 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -801,7 +801,7 @@
 `waiting_results(days) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:178`
 
 ## weekday
-`weekday_mismatch(input_text, iso_date) -> str | None` — Seatbelt: if the manager named a weekday that disagrees with `iso_date`, · `apps/potential/common/calendar_strip.py:73`
+`weekday_mismatch(input_text, iso_date) -> str | None` — Seatbelt: if the manager named a weekday and NONE of the named ones is · `apps/potential/common/calendar_strip.py:73`
 `weekday_short(d) -> str` · `apps/potential/features/potential_pipeline/render/weekday.py:32`
 
 ## other verbs
