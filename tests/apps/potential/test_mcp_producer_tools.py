@@ -537,6 +537,61 @@ async def test_send_to_lab_implicit_switch_writes_event(
     assert switched[0].kwargs["payload"]["decided_by"] == "manager"
 
 
+async def test_send_to_lab_refuses_a_program_switch_past_the_boundary(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # primary-and-transition §4.3: without this lock the Review-[10]
+    # auto-persist below is a program-switch backdoor past the wall — dispatch
+    # under a different program and the column silently follows.
+    card = _card(kind=TrackBStageKind.CLOSED_SUCCESS)
+    card.contact.program_type = "surrogate"
+    card.events = [_accept_event(send_id=5)]
+    mocks.fetcher.fetch_card.return_value = card
+
+    out = await tools["send_to_lab"].run(_send_args(program="donor"), _ctx(container))
+
+    assert "refused" in out["content"][0]["text"]
+    mocks.dispatcher.create_send.assert_not_awaited()
+    mocks.setter.set_program_type.assert_not_awaited()
+
+
+async def test_send_to_lab_accepts_the_matching_program_past_the_boundary(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # The lock is about CHANGING the program, not about sending: a top-up under
+    # her CURRENT program is exactly the legal post-boundary dispatch.
+    card = _card(kind=TrackBStageKind.CLOSED_SUCCESS)
+    card.contact.program_type = "surrogate"
+    card.events = [_accept_event(send_id=5)]
+    mocks.fetcher.fetch_card.return_value = card
+
+    out = await tools["send_to_lab"].run(
+        _send_args(program="surrogate"), _ctx(container)
+    )
+
+    assert "sent: send_id=9" in out["content"][0]["text"]
+
+
+async def test_before_the_boundary_a_differing_program_still_dispatches(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # Pre-boundary behaviour is byte-identical to today: the dispatch happens
+    # AND the implicit PROGRAM_SWITCHED event is still written (Review [10]).
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.contact.program_type = "surrogate"
+    mocks.fetcher.fetch_card.return_value = card
+
+    out = await tools["send_to_lab"].run(_send_args(program="donor"), _ctx(container))
+
+    assert "sent: send_id=9" in out["content"][0]["text"]
+    switched = [
+        c
+        for c in mocks.events.append.await_args_list
+        if c.kwargs["event_type"] == EventType.PROGRAM_SWITCHED
+    ]
+    assert len(switched) == 1
+
+
 async def test_switch_refused_after_the_first_accepted_analysis(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:

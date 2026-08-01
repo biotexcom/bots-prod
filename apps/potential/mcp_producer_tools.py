@@ -34,7 +34,11 @@ from apps.potential.mcp_producer_messages import ProducerMsg
 from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.enums import EventType, TrackBStageKind
 from apps.potential.repositories.lab_partners_reader import LabPartnersReader
-from apps.potential.repositories.passport_repo import DOC_TYPES, PassportRepository
+from apps.potential.repositories.passport_repo import (
+    DOC_TYPES,
+    PassportRecord,
+    PassportRepository,
+)
 from apps.potential.repositories.protocols import EventReader, EventWriter
 from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from apps.potential.services.identity_search import IdentitySearchService
@@ -50,7 +54,10 @@ from apps.potential.services.track_state.effective_program import is_donor_rejec
 from apps.potential.services.track_state.pending_verdict import (
     pending_doctor_verdict,
 )
-from apps.potential.services.track_state.primaries import compute_primaries
+from apps.potential.services.track_state.primaries import (
+    PrimariesState,
+    compute_primaries,
+)
 from apps.potential.services.track_state.question_state import (
     QuestionPerformer,
     QuestionStateKind,
@@ -482,6 +489,30 @@ def _program_gate(
     return None
 
 
+def _program_locked(
+    program: str, primaries: PrimariesState, persisted: str | None
+) -> bool:
+    """primary-and-transition §4.3: past the boundary a send must carry her
+    CURRENT program. Without this belt the Review-[10] auto-persist below turns
+    `send_to_lab` into a program-switch backdoor past the wall
+    `set_switch_program` guards — dispatch under a different program and the
+    column silently follows. The legal path is the doctor's own
+    `program_switched_by_doctor`, which flips the column FIRST."""
+    return primaries.started and persisted is not None and program != persisted
+
+
+def _stale_passport_note(row: PassportRecord | None) -> str | None:
+    """vision-speed §4.5: a stale passport read WARNS, it never blocks (owner
+    2026-07-31). A passport read on THIS turn is fresh by definition, so a
+    row-less (staged-link) send has no note."""
+    if row is None or row.created_at is None:
+        return None
+    read_date = row.created_at.astimezone(TASHKENT).date()
+    if (business_today() - read_date).days <= PASSPORT_FRESH_DAYS:
+        return None
+    return ProducerMsg.passport_stale_note(read_date)
+
+
 def _resolve_plan_stamp(
     args: dict[str, Any],
     events: Sequence[CandidateEvent],
@@ -576,20 +607,8 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
         )
         if row is None and staged_link is None:
             return _refuse(ctx, "send_to_lab", contact_id, ProducerMsg.SEND_NO_PASSPORT)
-        # vision-speed §4.5: a stale read WARNS, it never blocks (owner
-        # 2026-07-31). The note rides the STAGED reply only — see the stage
-        # point below. A passport read on THIS turn is fresh by definition.
-        read_date = (
-            row.created_at.astimezone(TASHKENT).date()
-            if row is not None and row.created_at is not None
-            else None
-        )
-        stale_note = (
-            ProducerMsg.passport_stale_note(read_date)
-            if read_date is not None
-            and (business_today() - read_date).days > PASSPORT_FRESH_DAYS
-            else None
-        )
+        # The note rides the STAGED reply only — see the stage point below.
+        stale_note = _stale_passport_note(row)
         # The donor/age gate runs on the STAGED dob through the SAME parser the
         # link tool used, so the two can never disagree about a format (G6).
         dob = (
@@ -598,6 +617,11 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
         block = _program_gate(program, dob, card.contact.age, card.events)
         if block is not None:
             return _refuse(ctx, "send_to_lab", contact_id, block)
+        primaries = compute_primaries(card.events)
+        if _program_locked(program, primaries, card.contact.program_type):
+            return _refuse(
+                ctx, "send_to_lab", contact_id, ProducerMsg.SEND_PROGRAM_LOCKED
+            )
         # Seatbelt 3 — the lab must be an active registry row.
         labs = await req.get(LabPartnersReader)
         if not any(lab.id == lab_id for lab in await labs.active_labs()):

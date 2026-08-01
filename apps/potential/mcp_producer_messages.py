@@ -43,6 +43,14 @@ class ProducerMsg:
     )
     APPOINTMENT_DATE_ISO = "error: appointment_date must be ISO YYYY-MM-DD"
     STAGE_ALREADY_ACTIVE = "analyses stage already active"
+    # primary-and-transition §4.3: closes the Review-[10] auto-persist backdoor —
+    # a send may not carry the program past the wall the switch tool refuses.
+    SEND_PROGRAM_LOCKED = (
+        "refused: the program is locked for this cycle — her first analysis is "
+        "already accepted, so a send must use her CURRENT program. Changing it "
+        "is the doctor's decision: he switches the program himself, and only "
+        "then does the top-up send go out."
+    )
     SEND_NO_PASSPORT = (
         "no passport on file — ask for a passport photo (or, if you have just "
         "read one, stage link_by_passport first on this compose turn)"
