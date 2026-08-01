@@ -29,12 +29,14 @@ from apps.potential.models.enums import EventType
 from apps.potential.repositories.candidate_events_repo import (
     CandidateEventsRepository,
 )
+from apps.potential.services.duty_routing import duty_for_program
 from apps.potential.services.track_state.effective_program import (
     compute_effective_program,
 )
 from libs.core.timezone import now_tashkent
 from libs.doctor_link import (
     DoctorDispatcher,
+    DoctorLinkDuty,
     DoctorNotConfiguredError,
     RoundKindLiteral,
 )
@@ -192,6 +194,22 @@ async def drain_pending_dispatch_tasks() -> None:
         await asyncio.gather(*pending, return_exceptions=True)
 
 
+class _SendContext(NamedTuple):
+    """What the SENT_TO_LAB payload says about the round being dispatched."""
+
+    is_retake: bool
+    ordered_duty: DoctorLinkDuty | None
+
+
+# The other side of a two-doctor conveyor — a top-up's package carries the
+# conclusion of the doctor who has ALREADY ruled (C5). Also the runtime
+# allow-list `_send_context` validates an `ordered_duty` string against.
+_OTHER_DUTY: dict[DoctorLinkDuty, DoctorLinkDuty] = {
+    "surrogate_verdict": "donor_verdict",
+    "donor_verdict": "surrogate_verdict",
+}
+
+
 class QuestionPackage(NamedTuple):
     """What a doctor-bound QUESTION carries beside the card + passport (F2-68
     case-1). Both members empty = a girl with no workup, the original shape."""
@@ -288,9 +306,11 @@ class DoctorDispatchService:
                     send_id=send_id,
                 )
                 return False
-            expected_duty = (
-                "donor_verdict" if program == "donor" else "surrogate_verdict"
-            )
+            # §4.7: the ORDER context wins over the program mapping — a top-up
+            # the donor doctor ordered is his round even while her program still
+            # routes to the 1st (grill G6).
+            ctxt = await self._send_context(contact_id, send_id)
+            expected_duty = ctxt.ordered_duty or duty_for_program(str(program))
             if await self._already_sent(contact_id, send_id, expected_duty):
                 logger.info(
                     "doctor_dispatch_skipped_duplicate",
@@ -303,7 +323,27 @@ class DoctorDispatchService:
             # ф6 T9: a re-take send dispatches a SECONDARY round (imprint card,
             # reply chain, subset delivery). is_retake is written at send creation
             # (mcp_producer_tools.py) and survives reschedules.
-            round_kind = await self._round_kind_for_send(contact_id, send_id)
+            # C6: "secondary" is about the RECEIVING doctor — a transition top-up
+            # is his FIRST look at her, exactly like the d1→d2 forward
+            # (`_forward_locked` passes "primary" for the same reason). Without
+            # this, `is_retake` (True for EVERY post-close send) would suppress
+            # his anketa album and chain replies to a round he never had.
+            round_kind: RoundKindLiteral = (
+                "secondary"
+                if ctxt.is_retake
+                and await self._duty_seen_before(contact_id, expected_duty)
+                else "primary"
+            )
+            supplement = None
+            if ctxt.ordered_duty is not None:
+                # C5: the package carries the conclusion of the doctor who has
+                # ALREADY ruled — the other side. None → empty supplement.
+                prior = await self._latest_verdict_payload(
+                    contact_id, _OTHER_DUTY[ctxt.ordered_duty]
+                )
+                supplement = (
+                    await self._build_supplement(prior) if prior is not None else None
+                )
             try:
                 result = await self._dispatcher.dispatch_case(
                     contact_id=contact_id,
@@ -311,6 +351,8 @@ class DoctorDispatchService:
                     send_id=send_id,
                     girl_name=row["name"] or "",
                     manager=manager,
+                    duty=ctxt.ordered_duty,  # None = route by program (today)
+                    supplement=supplement,
                     round_kind=round_kind,
                 )
             except DoctorNotConfiguredError:
@@ -418,7 +460,9 @@ class DoctorDispatchService:
             contact_id = row["contact_id"]
             verdict_at = row["verdict_at"]
             try:
-                payload = await self._latest_d1_verdict_payload(contact_id)
+                payload = await self._latest_verdict_payload(
+                    contact_id, "surrogate_verdict"
+                )
                 if payload is None:
                     continue
                 if await self.forward_to_doctor(
@@ -572,13 +616,17 @@ class DoctorDispatchService:
         )
         if send_id is None:
             return QuestionPackage(None, "")
-        verdict = await self._latest_d1_verdict_payload(contact_id)
+        verdict = await self._latest_verdict_payload(contact_id, "surrogate_verdict")
         supplement = "" if verdict is None else await self._build_supplement(verdict)
         return QuestionPackage(send_id, supplement)
 
     async def _build_supplement(self, verdict_payload: dict[str, Any]) -> str:
-        """The doctor-2 «Заключение 1-го врача» text (§4.6-9) — the doctor's own
-        words: motivation + the plan step texts (empty for a reject)."""
+        """The other doctor's «Заключение» text (§4.6-9) — his own words:
+        motivation + the plan step texts (empty for a reject).
+
+        primary-and-transition C4: the header names WHOSE conclusion this is,
+        derived from the verdict's own `duty`. Every pre-existing caller passes a
+        d1 payload, so today's «1-го врача» text is byte-identical."""
         doctor_id = verdict_payload.get("doctor_id")
         name = ""
         if doctor_id is not None:
@@ -592,8 +640,10 @@ class DoctorDispatchService:
         # F2-63: the header is code-authored HTML (the doctor NAME is DB text —
         # escape it); everything else is the doctor's own brain-relayed text and
         # passes the ONE converter, so no raw markdown reaches a person.
+        duty = str(verdict_payload.get("duty", "surrogate_verdict"))
+        which = "2-го" if duty == "donor_verdict" else "1-го"
         lines = [
-            f"<b>🥼 Заключение 1-го врача ({_html.escape(name)}):</b>",
+            f"<b>🥼 Заключение {which} врача ({_html.escape(name)}):</b>",
             md_to_telegram_html(str(verdict_payload.get("motivation", ""))),
         ]
         for step in verdict_payload.get("plan") or []:
@@ -601,30 +651,60 @@ class DoctorDispatchService:
                 lines.append(md_to_telegram_html(str(step["text_ru"])))
         return "\n".join(lines)
 
-    async def _latest_d1_verdict_payload(
-        self, contact_id: int
+    async def _latest_verdict_payload(
+        self, contact_id: int, duty: str
     ) -> dict[str, Any] | None:
+        """Her latest verdict from ONE side. C4/C5: a top-up carries the OTHER
+        doctor's conclusion, so this can no longer be d1-only."""
         payload: dict[str, Any] | None = await self._pool.fetchval(
             "SELECT payload FROM call_bot.candidate_events "
             "WHERE contact_id=$1 AND event_type='doctor_verdict' "
-            "AND payload->>'duty'='surrogate_verdict' ORDER BY id DESC LIMIT 1",
+            "AND payload->>'duty'=$2 ORDER BY id DESC LIMIT 1",
             contact_id,
+            duty,
         )
         return payload
 
-    async def _round_kind_for_send(
-        self, contact_id: int, send_id: int
-    ) -> RoundKindLiteral:
-        """A re-take SENT_TO_LAB (is_retake written at creation) → a secondary
-        round; else primary (ф6 T9)."""
-        is_retake = await self._pool.fetchval(
-            "SELECT (payload->>'is_retake')::bool FROM call_bot.candidate_events "
+    async def _send_context(self, contact_id: int, send_id: int) -> _SendContext:
+        """One read of the send's dispatch payload — the retake flag (ф6 T9) and
+        the primary-and-transition §4.7 ordering stamp. An unknown duty string is
+        dropped with a WARNING (never routed blind)."""
+        row = await self._pool.fetchrow(
+            "SELECT (payload->>'is_retake')::bool AS is_retake, "
+            "payload->>'ordered_duty' AS ordered_duty "
+            "FROM call_bot.candidate_events "
             "WHERE contact_id=$1 AND event_type='sent_to_lab' "
             "AND payload->>'send_id'=$2 ORDER BY id DESC LIMIT 1",
             contact_id,
             str(send_id),
         )
-        return "secondary" if is_retake else "primary"
+        if row is None:
+            return _SendContext(is_retake=False, ordered_duty=None)
+        raw = row["ordered_duty"]
+        duty: DoctorLinkDuty | None = None
+        if raw is not None:
+            if raw in _OTHER_DUTY:
+                duty = cast(DoctorLinkDuty, raw)
+            else:
+                logger.warning(
+                    "doctor_dispatch_unknown_ordered_duty",
+                    contact_id=contact_id,
+                    send_id=send_id,
+                    ordered_duty=str(raw),
+                )
+        return _SendContext(is_retake=bool(row["is_retake"]), ordered_duty=duty)
+
+    async def _duty_seen_before(self, contact_id: int, duty: str) -> bool:
+        """Has she ever been dispatched to this duty? (`_already_sent` for THIS
+        send has already answered False, so any hit is a PRIOR round.)"""
+        row = await self._pool.fetchval(
+            "SELECT id FROM call_bot.candidate_events "
+            "WHERE contact_id=$1 AND event_type='sent_to_doctor' "
+            "AND payload->>'duty' = $2 LIMIT 1",
+            contact_id,
+            duty,
+        )
+        return row is not None
 
     async def _already_sent(self, contact_id: int, send_id: int, duty: str) -> bool:
         row = await self._pool.fetchval(

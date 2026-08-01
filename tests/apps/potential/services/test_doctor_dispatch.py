@@ -67,6 +67,24 @@ async def test_dispatch_one_writes_sent_to_doctor(
     assert payload["slots"] == [{"slot_id": "blood", "label_ru": "Кровь"}]
 
 
+async def _round_kind_of(pool: asyncpg.Pool, contact_id: int) -> str:
+    rows = await _sent_rows(pool, contact_id)
+    assert len(rows) == 1
+    return str(rows[0]["payload"]["round_kind"])
+
+
+async def _sent_to_lab(
+    pool: asyncpg.Pool, contact_id: int, payload: dict[str, object]
+) -> None:
+    await pool.execute(
+        "INSERT INTO call_bot.candidate_events "
+        "(contact_id, event_type, payload, created_by) "
+        "VALUES ($1,'sent_to_lab',$2,0)",
+        contact_id,
+        payload,
+    )
+
+
 async def test_round_kind_is_primary_for_a_normal_first_send(
     test_pool: asyncpg.Pool, cleanup_pg: None
 ) -> None:
@@ -75,36 +93,56 @@ async def test_round_kind_is_primary_for_a_normal_first_send(
     `if anketa_items and round_kind != "secondary"` therefore SKIPPED her
     questionnaire — so the doctor could not reject on it. fix-1's idempotency
     layer closed the duplicate-post mechanism that mislabel rode on; this pins
-    the label itself so it cannot come back unnoticed."""
+    the label itself so it cannot come back unnoticed.
+
+    primary-and-transition T11 re-pointed it at the WRITTEN payload: the rule
+    now composes `_send_context` with `_duty_seen_before` inside the dispatch,
+    so the label is only meaningful where it actually lands."""
     contact_id = await _seed_contact(test_pool)
     svc = DoctorDispatchService(test_pool, _dispatcher())
-    assert await svc._round_kind_for_send(contact_id, 10) == "primary"
+
+    await svc.dispatch_one(contact_id=contact_id, send_id=10)
+
+    assert await _round_kind_of(test_pool, contact_id) == "primary"
 
 
-async def test_round_kind_is_stable_across_repeated_reads(
+async def test_a_retake_the_same_doctor_already_saw_stays_secondary(
     test_pool: asyncpg.Pool, cleanup_pg: None
 ) -> None:
+    # ф6 T9 unchanged: she is coming back to the doctor who already has her
+    # round — imprint card, reply chain, subset delivery.
     contact_id = await _seed_contact(test_pool)
-    svc = DoctorDispatchService(test_pool, _dispatcher())
-    first = await svc._round_kind_for_send(contact_id, 10)
-    second = await svc._round_kind_for_send(contact_id, 10)
-    assert first == second == "primary"
-
-
-async def test_round_kind_is_secondary_only_for_a_real_retake(
-    test_pool: asyncpg.Pool, cleanup_pg: None
-) -> None:
-    contact_id = await _seed_contact(test_pool)
+    await _sent_to_lab(test_pool, contact_id, {"send_id": 10, "is_retake": True})
     await test_pool.execute(
         "INSERT INTO call_bot.candidate_events "
-        "(contact_id, event_type, payload, created_by) VALUES ($1,'sent_to_lab',$2,0)",
+        "(contact_id, event_type, payload, created_by) "
+        "VALUES ($1,'sent_to_doctor',$2,0)",
         contact_id,
-        {"send_id": 10, "is_retake": True},
+        {"send_id": 4, "duty": "surrogate_verdict"},
     )
     svc = DoctorDispatchService(test_pool, _dispatcher())
-    assert await svc._round_kind_for_send(contact_id, 10) == "secondary"
-    # …and a DIFFERENT send of the same girl stays primary
-    assert await svc._round_kind_for_send(contact_id, 11) == "primary"
+
+    await svc.dispatch_one(contact_id=contact_id, send_id=10)
+
+    rows = await _sent_rows(test_pool, contact_id)
+    fresh = [r for r in rows if r["payload"]["send_id"] == 10]
+    assert len(fresh) == 1
+    assert fresh[0]["payload"]["round_kind"] == "secondary"
+
+
+async def test_a_retake_for_a_doctor_who_never_saw_her_is_primary(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    # C6: `is_retake` is True for EVERY post-close send. Left alone it would
+    # hand the RECEIVING doctor a "secondary" round — suppressing her anketa
+    # album and chaining replies to a round he never had.
+    contact_id = await _seed_contact(test_pool)
+    await _sent_to_lab(test_pool, contact_id, {"send_id": 10, "is_retake": True})
+    svc = DoctorDispatchService(test_pool, _dispatcher())
+
+    await svc.dispatch_one(contact_id=contact_id, send_id=10)
+
+    assert await _round_kind_of(test_pool, contact_id) == "primary"
 
 
 async def test_dispatch_one_is_idempotent(
@@ -313,13 +351,28 @@ def _slow_dispatcher(calls: list[dict[str, Any]], *, delay: float = 0.05) -> Mag
     return dispatcher
 
 
+def _fake_fetchrow() -> AsyncMock:
+    """T11: the dispatch now makes TWO fetchrow calls — the contact row, then
+    the send's dispatch context (`is_retake` + the §4.7 `ordered_duty` stamp,
+    which moved off `fetchval`). Answer BY QUERY, not by call order: these lock
+    tests run two dispatches, so a positional list runs out mid-test."""
+
+    async def _row(sql: str, *_a: Any, **_kw: Any) -> dict[str, Any]:
+        if "sent_to_lab" in sql:
+            return {"is_retake": False, "ordered_duty": None}
+        return {"name": "X", "program_type": "surrogate"}
+
+    return AsyncMock(side_effect=_row)
+
+
 async def test_two_concurrent_triggers_deliver_exactly_once() -> None:
     """ф5а №8: the unlocked pre-side-effect SELECT let two concurrent triggers
     (inline fire_dispatch + the */5 sweep) double-post one girl to her doctor."""
     pool = MagicMock()
-    # T1: sent?·pseud·is_retake · then T2: sent? (991 → already-sent skip)
-    pool.fetchval = AsyncMock(side_effect=[None, None, None, 991])
-    pool.fetchrow = AsyncMock(return_value={"name": "X", "program_type": "surrogate"})
+    # T1: sent?·pseud · then T2: sent? (991 → already-sent skip).
+    # T11: is_retake moved off fetchval onto the send-context fetchrow.
+    pool.fetchval = AsyncMock(side_effect=[None, None, 991])
+    pool.fetchrow = _fake_fetchrow()
     pool.execute = AsyncMock()
     calls: list[dict[str, Any]] = []
     dispatcher = _slow_dispatcher(calls)
@@ -342,7 +395,7 @@ async def test_lock_entry_survives_while_a_waiter_is_queued() -> None:
     lock for the same key and reopen the double-dispatch window."""
     pool = MagicMock()
     t2_gate = asyncio.Event()
-    fetchval_answers = iter([None, None, None])  # T1: sent? · pseudonym · is_retake
+    fetchval_answers = iter([None, None])  # T1: sent? · pseudonym
 
     async def fetchval(*a: Any, **kw: Any) -> Any:
         try:
@@ -352,7 +405,7 @@ async def test_lock_entry_survives_while_a_waiter_is_queued() -> None:
             return 991
 
     pool.fetchval = fetchval
-    pool.fetchrow = AsyncMock(return_value={"name": "X", "program_type": "surrogate"})
+    pool.fetchrow = _fake_fetchrow()
     pool.execute = AsyncMock()
     gate = asyncio.Event()
     calls: list[dict[str, Any]] = []
@@ -386,8 +439,8 @@ async def test_lock_entry_survives_while_a_waiter_is_queued() -> None:
 
 async def test_lock_entry_is_pruned_after_release() -> None:
     pool = MagicMock()
-    pool.fetchval = AsyncMock(side_effect=[None, None, None])  # sent?·pseud·is_retake
-    pool.fetchrow = AsyncMock(return_value={"name": "X", "program_type": "surrogate"})
+    pool.fetchval = AsyncMock(side_effect=[None, None])  # sent? · pseudonym
+    pool.fetchrow = _fake_fetchrow()
     pool.execute = AsyncMock()
     with patch(f"{_MODULE}.CandidateEventsRepository") as repo:
         repo.return_value.get_for_contact = AsyncMock(return_value=[])
@@ -412,7 +465,7 @@ async def test_different_keys_do_not_serialize() -> None:
     dispatcher.dispatch_case = timed_dispatch
     pool = MagicMock()
     pool.fetchval = AsyncMock(return_value=None)
-    pool.fetchrow = AsyncMock(return_value={"name": "X", "program_type": "surrogate"})
+    pool.fetchrow = _fake_fetchrow()
     pool.execute = AsyncMock()
     with patch(f"{_MODULE}.CandidateEventsRepository") as repo:
         repo.return_value.get_for_contact = AsyncMock(return_value=[])
@@ -428,7 +481,12 @@ async def test_different_keys_do_not_serialize() -> None:
 async def test_dispatch_one_retake_writes_secondary_round_kind(
     test_pool: asyncpg.Pool, cleanup_pg: None
 ) -> None:
-    """ф6 T9: a re-take SENT_TO_LAB (is_retake) dispatches a secondary round."""
+    """ф6 T9: a re-take SENT_TO_LAB (is_retake) dispatches a secondary round.
+
+    primary-and-transition C6 narrowed the rule: "secondary" is about the
+    RECEIVING doctor, so it also needs a PRIOR round for that duty. The girl
+    here has one, which is the case ф6 T9 was written about — a retake going
+    back to the doctor who already holds her."""
     contact_id = await _seed_contact(test_pool)
     await test_pool.execute(
         "INSERT INTO call_bot.candidate_events "
@@ -437,7 +495,169 @@ async def test_dispatch_one_retake_writes_secondary_round_kind(
         contact_id,
         {"send_id": 10, "is_retake": True},
     )
+    await test_pool.execute(
+        "INSERT INTO call_bot.candidate_events "
+        "(contact_id, event_type, payload, created_by) "
+        "VALUES ($1,'sent_to_doctor',$2,0)",
+        contact_id,
+        {"send_id": 4, "duty": "surrogate_verdict"},
+    )
     svc = DoctorDispatchService(test_pool, _dispatcher())
     await svc.dispatch_one(contact_id=contact_id, send_id=10)
     rows = await _sent_rows(test_pool, contact_id)
-    assert rows[0]["payload"]["round_kind"] == "secondary"
+    fresh = [r for r in rows if r["payload"]["send_id"] == 10]
+    assert fresh[0]["payload"]["round_kind"] == "secondary"
+
+
+# ---- primary-and-transition T11: the ordered top-up routes (§4.7) ----------
+
+
+async def _verdict(
+    pool: asyncpg.Pool, contact_id: int, duty: str, *, motivation: str = "мотив"
+) -> None:
+    await pool.execute(
+        "INSERT INTO call_bot.candidate_events "
+        "(contact_id, event_type, payload, created_by) "
+        "VALUES ($1,'doctor_verdict',$2,0)",
+        contact_id,
+        {"duty": duty, "kind": "approved", "motivation": motivation},
+    )
+
+
+async def test_an_ordered_round_goes_to_the_ordering_doctor(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    # §4.7 / grill G6: her program still says surrogate, but the DONOR doctor
+    # ordered this top-up — it is his round.
+    contact_id = await _seed_contact(test_pool)
+    await _sent_to_lab(
+        test_pool, contact_id, {"send_id": 10, "ordered_duty": "donor_verdict"}
+    )
+    dispatcher = _dispatcher(duty="donor_verdict")
+    svc = DoctorDispatchService(test_pool, dispatcher)
+
+    await svc.dispatch_one(contact_id=contact_id, send_id=10)
+
+    assert dispatcher.dispatch_case.await_args.kwargs["duty"] == "donor_verdict"
+    rows = await _sent_rows(test_pool, contact_id)
+    assert rows[0]["payload"]["duty"] == "donor_verdict"
+
+
+async def test_a_plain_round_still_routes_by_program(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    # Today's behaviour, byte-identical: no stamp → the port routes by program.
+    contact_id = await _seed_contact(test_pool)
+    dispatcher = _dispatcher()
+    svc = DoctorDispatchService(test_pool, dispatcher)
+
+    await svc.dispatch_one(contact_id=contact_id, send_id=10)
+
+    assert dispatcher.dispatch_case.await_args.kwargs["duty"] is None
+
+
+async def test_an_ordered_round_is_primary_for_the_receiving_doctor(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    # C6: `is_retake` is True for every post-close send; the receiving doctor
+    # has never seen her, so this is his FIRST round — the anketa album must
+    # not be suppressed (delivery.py:326).
+    contact_id = await _seed_contact(test_pool)
+    await _sent_to_lab(
+        test_pool,
+        contact_id,
+        {"send_id": 10, "is_retake": True, "ordered_duty": "donor_verdict"},
+    )
+    await test_pool.execute(
+        "INSERT INTO call_bot.candidate_events "
+        "(contact_id, event_type, payload, created_by) "
+        "VALUES ($1,'sent_to_doctor',$2,0)",
+        contact_id,
+        {"send_id": 4, "duty": "surrogate_verdict"},  # the OTHER side, not his
+    )
+    svc = DoctorDispatchService(test_pool, _dispatcher(duty="donor_verdict"))
+
+    await svc.dispatch_one(contact_id=contact_id, send_id=10)
+
+    rows = await _sent_rows(test_pool, contact_id)
+    fresh = [r for r in rows if r["payload"]["send_id"] == 10]
+    assert fresh[0]["payload"]["round_kind"] == "primary"
+
+
+async def test_the_receiving_doctor_gets_the_other_doctors_conclusion(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    # C4/C5: the package carries the conclusion of the doctor who ALREADY
+    # ruled, and the header names whose it is.
+    contact_id = await _seed_contact(test_pool)
+    await _verdict(test_pool, contact_id, "surrogate_verdict", motivation="всё ок")
+    await _sent_to_lab(
+        test_pool, contact_id, {"send_id": 10, "ordered_duty": "donor_verdict"}
+    )
+    dispatcher = _dispatcher(duty="donor_verdict")
+    svc = DoctorDispatchService(test_pool, dispatcher)
+
+    await svc.dispatch_one(contact_id=contact_id, send_id=10)
+
+    supplement = dispatcher.dispatch_case.await_args.kwargs["supplement"]
+    assert "1-го врача" in supplement
+    assert "всё ок" in supplement
+
+
+async def test_the_mirror_case_names_the_second_doctor(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    # C4: the header is derived from the verdict's OWN duty — a donor-ordered
+    # transition back to the 1st doctor carries «2-го врача».
+    contact_id = await _seed_contact(test_pool)
+    await _verdict(test_pool, contact_id, "donor_verdict", motivation="донор ок")
+    await _sent_to_lab(
+        test_pool, contact_id, {"send_id": 10, "ordered_duty": "surrogate_verdict"}
+    )
+    dispatcher = _dispatcher()
+    svc = DoctorDispatchService(test_pool, dispatcher)
+
+    await svc.dispatch_one(contact_id=contact_id, send_id=10)
+
+    supplement = dispatcher.dispatch_case.await_args.kwargs["supplement"]
+    assert "2-го врача" in supplement
+    assert "донор ок" in supplement
+
+
+async def test_a_donor_side_top_up_does_not_double_post_through_the_forward_sweep(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    # `_FORWARD_PENDING_SQL` is suppressed by ANY newer donor_verdict dispatch,
+    # so the stamped round SATISFIES the forward instead of racing it into a
+    # second post. She is a genuine forward candidate first (a d1 verdict on a
+    # surrogate_donor program), then the ordered round lands.
+    from datetime import timedelta
+
+    from apps.potential.services.doctor_dispatch import _FORWARD_PENDING_SQL
+    from libs.core.timezone import now_tashkent
+
+    contact_id = await _seed_contact(test_pool, program="surrogate_donor")
+    await test_pool.execute(
+        "INSERT INTO call_bot.candidate_events "
+        "(contact_id, event_type, payload, created_by) "
+        "VALUES ($1,'doctor_verdict',$2,0)",
+        contact_id,
+        {
+            "duty": "surrogate_verdict",
+            "kind": "approved",
+            "program": "surrogate_donor",
+        },
+    )
+    cutoff = now_tashkent() + timedelta(hours=1)
+    before = await test_pool.fetch(_FORWARD_PENDING_SQL, cutoff)
+    assert [r for r in before if r["contact_id"] == contact_id] != []  # was pending
+
+    await _sent_to_lab(
+        test_pool, contact_id, {"send_id": 10, "ordered_duty": "donor_verdict"}
+    )
+    svc = DoctorDispatchService(test_pool, _dispatcher(duty="donor_verdict"))
+
+    await svc.dispatch_one(contact_id=contact_id, send_id=10)
+
+    after = await test_pool.fetch(_FORWARD_PENDING_SQL, cutoff)
+    assert [r for r in after if r["contact_id"] == contact_id] == []

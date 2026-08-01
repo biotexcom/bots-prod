@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 542060d58 · symbols 964 · documented 269 · undocumented 695 -->
+<!-- generated: 568184cd5 · symbols 964 · documented 269 · undocumented 695 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -308,7 +308,7 @@
 `drain_pending_archive_confirm_renders() -> None` · `apps/potential/features/potential_pipeline/render/archive_confirm.py:129`
 `drain_pending_callback_confirm_renders() -> None` · `apps/potential/features/potential_pipeline/render/callback_confirm.py:168`
 `drain_pending_card_renders() -> None` · `apps/potential/features/potential_pipeline/render/main_card.py:549`
-`drain_pending_dispatch_tasks() -> None` — Await the supervised f&f dispatch + forward tasks (E2E teardown §21). · `apps/potential/services/doctor_dispatch.py:188`
+`drain_pending_dispatch_tasks() -> None` — Await the supervised f&f dispatch + forward tasks (E2E teardown §21). · `apps/potential/services/doctor_dispatch.py:190`
 `drain_pending_filter_renders() -> None` · `apps/potential/features/potential_pipeline/render/filter_view.py:239`
 `drain_pending_list_renders() -> None` · `apps/potential/features/potential_pipeline/render/list_view.py:282`
 `drain_pending_mirror_pushes() -> None` — Await every push in flight — the tests' flush. · `apps/potential/services/mirror.py:96`
@@ -373,8 +373,8 @@
 `fire_and_forget_sub_track_a_menu_render(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_track_a_menu.py:131`
 `fire_and_forget_sub_track_b_menu_render(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_track_b_menu.py:184`
 `fire_and_forget_sub_treatment_render(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_treatment.py:134`
-`fire_dispatch(service, contact_id, send_id) -> None` — Supervised fire-and-forget dispatch — strong-ref set + done-callback that · `apps/potential/services/doctor_dispatch.py:147`
-`fire_forward(service, contact_id, verdict_payload) -> None` — ф6 T8: supervised f&f donor-slice forward — mirrors `fire_dispatch`. The · `apps/potential/services/doctor_dispatch.py:172`
+`fire_dispatch(service, contact_id, send_id) -> None` — Supervised fire-and-forget dispatch — strong-ref set + done-callback that · `apps/potential/services/doctor_dispatch.py:149`
+`fire_forward(service, contact_id, verdict_payload) -> None` — ф6 T8: supervised f&f donor-slice forward — mirrors `fire_dispatch`. The · `apps/potential/services/doctor_dispatch.py:174`
 `fire_thread_notify(notifier, contact_id, performer) -> None` — Supervised fire-and-forget, debounced — the `fire_forward` shape. · `apps/potential/services/thread_notify.py:106`
 
 ## flight
@@ -649,7 +649,7 @@
 `prompt_treatment_supplement() -> str` · `apps/potential/features/potential_pipeline/templates/doctor_1st_templates.py:32`
 
 ## question
-`question_package(contact_id) -> QuestionPackage` — fix-5 F2-68 case-1: what a doctor-bound QUESTION carries beside the · `apps/potential/services/doctor_dispatch.py:553`
+`question_package(contact_id) -> QuestionPackage` — fix-5 F2-68 case-1: what a doctor-bound QUESTION carries beside the · `apps/potential/services/doctor_dispatch.py:597`
 `question_sent(message_id) -> str` — The ask_doctor success line — the posted question's message id. · `apps/potential/mcp_producer_messages.py:215`
 
 ## read
@@ -836,7 +836,7 @@
 `delete_cli_messages(bot, chat_id, cli_msg_ids) -> None` · `apps/potential/flows/text_input_cli.py:708`
 `delivered(message_id) -> str` · `apps/potential/mcp_producer_messages.py:188`
 `deviation_line(d) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:215`
-`dispatch_one(contact_id, send_id) -> bool` — True = SENT_TO_DOCTOR now exists (dispatched or already there). · `apps/potential/services/doctor_dispatch.py:242`
+`dispatch_one(contact_id, send_id) -> bool` — True = SENT_TO_DOCTOR now exists (dispatched or already there). · `apps/potential/services/doctor_dispatch.py:260`
 `disposition(events) -> str | None` · `apps/potential/services/report/event_query.py:97`
 `doctors_line() -> str` — The `doctors:` line, or "" when the registry has nothing seeded. · `apps/potential/services/producer_state.py:61`
 `ensure_no_terminal_since_last_entry(events, event_type, contact_id) -> None` — Refuse a terminal event that already happened AFTER her LAST entry. · `apps/potential/services/finalization_guard.py:40`
@@ -850,7 +850,7 @@
 `find_last_negative_event(events) -> CandidateEvent | None` — Find the LATEST negative event, with CONTACT_REJECTED priority. · `apps/potential/services/history_suggestion.py:168`
 `flew_col() -> str` · `apps/potential/services/report/templates/summary.py:109`
 `fly_ok_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:290`
-`forward_to_doctor(contact_id, verdict_payload) -> bool` — Forward her case to the NEXT doctor — ALL of the cycle's submissions · `apps/potential/services/doctor_dispatch.py:449`
+`forward_to_doctor(contact_id, verdict_payload) -> bool` — Forward her case to the NEXT doctor — ALL of the cycle's submissions · `apps/potential/services/doctor_dispatch.py:493`
 `funnel_label(col) -> str` · `apps/potential/services/report/templates/summary.py:124`
 `group_for_track(row, track_letter) -> PriorityGroup` · `apps/potential/services/track_state/priority.py:86`
 `icon_label(category) -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:33`
@@ -884,7 +884,7 @@
 `role_label_for(performer) -> str` — The bracketed role in the header — «(лаборатория)» / «(врач)». · `apps/potential/features/potential_pipeline/render/thread_message.py:83`
 `row(index, name, view, state_lines, is_new, program_icon) -> str` · `apps/potential/features/potential_pipeline/templates/list.py:108`
 `rows_to_cells(rows) -> list[list[object]]` · `apps/potential/services/report/detailed_rows.py:806`
-`run_sweep_once() -> int` — Re-dispatch every pending collected girl (ANALYSES_COLLECTED without a · `apps/potential/services/doctor_dispatch.py:353`
+`run_sweep_once() -> int` — Re-dispatch every pending collected girl (ANALYSES_COLLECTED without a · `apps/potential/services/doctor_dispatch.py:395`
 `safe_fetch_card(fetcher, contact_id, telegram_id) -> PotentialCardData | None` — Returns None if the contact was deleted between clicks (graceful no-op). · `apps/potential/services/safe_fetch.py:16`
 `scheduled(events, kind) -> bool` · `apps/potential/services/report/event_query.py:73`
 `search(passport_no, dob, phones, exclude_contact_id) -> list[IdentityCandidate]` · `apps/potential/services/identity_search.py:149`
@@ -1025,7 +1025,7 @@
 `ProgramTypeSetter` — Service surface for the program-choice handler. Upsert semantics — · `apps/potential/services/protocols.py:256`
 `ProgramTypeWriter` — Upsert contacts.program_type via the call_bot.set_program_type RPC. · `apps/potential/repositories/protocols.py:137`
 `QuestionHistory` — Which of the owner's two histories this question is living (2026-07-27). · `apps/potential/services/track_state/question_state.py:59`
-`QuestionPackage` — What a doctor-bound QUESTION carries beside the card + passport (F2-68 · `apps/potential/services/doctor_dispatch.py:195`
+`QuestionPackage` — What a doctor-bound QUESTION carries beside the card + passport (F2-68 · `apps/potential/services/doctor_dispatch.py:213`
 `QuestionPerformer` — WHO was asked. A question belongs to a performer, never to «the girl» — · `apps/potential/services/track_state/question_state.py:49`
 `QuestionState` — The folded question picture — the ONE source (§4.11). · `apps/potential/services/track_state/question_state.py:78`
 `QuestionStateKind` — Where the girl's latest doctor question stands. · `apps/potential/services/track_state/question_state.py:69`
@@ -1089,7 +1089,7 @@
 `CandidateEventsRepository` · `apps/potential/repositories/candidate_events_repo.py:81`
 `ContactPotentialRepository` · `apps/potential/repositories/contact_potential_repo.py:14`
 `DifService` · `apps/potential/services/dif_service.py:23`
-`DoctorDispatchService` — Reads the girl, routes her to her doctor, writes the SENT_TO_DOCTOR mark. · `apps/potential/services/doctor_dispatch.py:203`
+`DoctorDispatchService` — Reads the girl, routes her to her doctor, writes the SENT_TO_DOCTOR mark. · `apps/potential/services/doctor_dispatch.py:221`
 `EventCandidateDoctorSink` — Insert `doctor_verdict` rows into the girl's event history. · `apps/potential/adapters/doctor_sink.py:39`
 `EventCandidateLabSink` · `apps/potential/adapters/lab_sink.py:35`
 `EventChain` — previous_event_id bookkeeping for one ACTION_SCHEDULED chain. · `apps/potential/services/track_state/analysis.py:14`
