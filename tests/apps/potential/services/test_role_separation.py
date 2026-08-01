@@ -96,16 +96,22 @@ def test_the_doctor_brain_cannot_dispatch_a_card_itself() -> None:
     """
     import importlib
 
-    from libs.llm.mcp.registry import all_tools
+    from libs.llm.mcp.registry import all_tools, clear_registry
     from libs.models.enums import Surface
 
-    # The registry is populated BY IMPORT (each module self-registers).
+    # The registry is a module-level GLOBAL populated by import side effects,
+    # and other suites clear it between their own tests (`clear_registry()` in
+    # the producer-tool fixtures). A plain `import_module` is a no-op once the
+    # module is in sys.modules, so after someone else's clear this test would
+    # read an EMPTY doctor set and fail on ordering alone. Establish the state
+    # this test asserts on — clear, then RELOAD so each module re-registers.
+    clear_registry()
     for module in (
         "apps.doctor.mcp_tools",
         "apps.doctor.mcp_tools_decision",
         "apps.doctor.mcp_tools_observer",
     ):
-        importlib.import_module(module)
+        importlib.reload(importlib.import_module(module))
 
     doctor_tools = {
         t.name
