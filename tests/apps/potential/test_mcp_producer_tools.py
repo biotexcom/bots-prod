@@ -2291,3 +2291,118 @@ async def test_a_confirmed_turn_commits_and_stages_nothing(
 
     mocks.dispatcher.create_send.assert_awaited_once()
     assert staging.items == []
+
+
+# ---- primary-and-transition T7: the standing surrogate refusal (§4.5) -------
+
+
+def _surrogate_reject_event(*, eid: int = 600) -> CandidateEvent:
+    """The 1st doctor's standing refusal of the surrogate program."""
+    return CandidateEvent(
+        id=eid,
+        contact_id=101,
+        event_type=EventType.DOCTOR_VERDICT,
+        payload={"duty": "surrogate_verdict", "kind": "rejected"},
+        created_at=datetime(2026, 7, 1, tzinfo=UTC),
+        created_by=0,
+    )
+
+
+def _surrogate_approve_event(*, eid: int = 601) -> CandidateEvent:
+    """The lift: a NEWER ruling from the same doctor re-opens the door."""
+    return CandidateEvent(
+        id=eid,
+        contact_id=101,
+        event_type=EventType.DOCTOR_VERDICT,
+        payload={"duty": "surrogate_verdict", "kind": "approved"},
+        created_at=datetime(2026, 7, 5, tzinfo=UTC),
+        created_by=0,
+    )
+
+
+def _donor_reject_event(*, eid: int = 602) -> CandidateEvent:
+    """Design change 5: the CROSS-verdict — the donor-side doctor closed her
+    even off a PARTIAL panel, so donor programs are blocked too."""
+    return CandidateEvent(
+        id=eid,
+        contact_id=101,
+        event_type=EventType.DOCTOR_VERDICT,
+        payload={"duty": "donor_verdict", "kind": "rejected"},
+        created_at=datetime(2026, 7, 1, tzinfo=UTC),
+        created_by=0,
+    )
+
+
+@pytest.mark.parametrize("program", ["surrogate", "surrogate_donor"])
+async def test_a_standing_refusal_closes_the_whole_surrogate_family(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks, program: str
+) -> None:
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.events = [_surrogate_reject_event()]
+    mocks.fetcher.fetch_card.return_value = card
+
+    out = await tools["send_to_lab"].run(_send_args(program=program), _ctx(container))
+
+    assert ProducerMsg.SURROGATE_REJECTED_FINAL in out["content"][0]["text"]
+    mocks.dispatcher.create_send.assert_not_awaited()
+
+
+async def test_a_surrogate_refusal_leaves_the_donor_try_open(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # §4.5: the donor-try path is untouched — a girl refused for surrogacy may
+    # still be dispatched as a donor.
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.events = [_surrogate_reject_event()]
+    mocks.fetcher.fetch_card.return_value = card
+
+    out = await tools["send_to_lab"].run(_send_args(program="donor"), _ctx(container))
+
+    assert "sent: send_id=9" in out["content"][0]["text"]
+
+
+async def test_a_standing_refusal_also_closes_the_switch(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.events = [_surrogate_reject_event()]
+    mocks.fetcher.fetch_card.return_value = card
+
+    out = await tools["set_switch_program"].run(
+        {"program": "surrogate", "full_ru": "хочет", "full_uz": "xohlaydi"},
+        _ctx(container),
+    )
+
+    assert ProducerMsg.SURROGATE_REJECTED_FINAL in out["content"][0]["text"]
+    mocks.setter.set_program_type.assert_not_awaited()
+
+
+async def test_a_newer_approval_reopens_the_surrogate_door(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # Grill G4: an unliftable block is a bug — the doctor's own newer ruling is
+    # the way back, and it must actually work.
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.events = [_surrogate_reject_event(), _surrogate_approve_event()]
+    mocks.fetcher.fetch_card.return_value = card
+
+    out = await tools["send_to_lab"].run(
+        _send_args(program="surrogate"), _ctx(container)
+    )
+
+    assert "sent: send_id=9" in out["content"][0]["text"]
+
+
+async def test_a_donor_cross_verdict_still_blocks_the_donor_family(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # Design change 5 is "verified, not new code": the shipped donor gate
+    # already refuses on a cross-verdict pronounced off a PARTIAL panel.
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.events = [_donor_reject_event()]
+    mocks.fetcher.fetch_card.return_value = card
+
+    out = await tools["send_to_lab"].run(_send_args(program="donor"), _ctx(container))
+
+    assert ProducerMsg.DONOR_REJECTED_FINAL in out["content"][0]["text"]
+    mocks.dispatcher.create_send.assert_not_awaited()

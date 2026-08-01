@@ -426,3 +426,29 @@ async def test_unconfirmed_ask_doctor_stages_after_the_program_gate(
     assert "staged" in result["content"][0]["text"]
     assert staging.items == [{"tool": "ask_doctor", "args": _args()}]
     mocks.doctor_dispatcher.ask_question.assert_not_awaited()
+
+
+def _surrogate_reject(*, id_: int = 600) -> CandidateEvent:
+    """primary-and-transition §4.5: the 1st doctor's standing refusal."""
+    return CandidateEvent(
+        id=id_,
+        contact_id=101,
+        event_type=EventType.DOCTOR_VERDICT,
+        payload={"duty": "surrogate_verdict", "kind": "rejected"},
+        created_at=datetime(2026, 7, 1, tzinfo=UTC),
+        created_by=0,
+    )
+
+
+async def test_a_surrogate_ask_is_refused_after_a_standing_doctor_refusal(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # §4.5: `_program_gate` is shared, so the standing refusal also closes the
+    # FORMAL re-ask — deliberate (the f9 pre-entry precedent). Free
+    # correspondence via deliver_to_doctor is never gated.
+    mocks.fetcher.fetch_card.return_value = _card(events=[_surrogate_reject()])
+
+    result = await tools["ask_doctor"].run(_args(), _ctx(container))
+
+    assert ProducerMsg.SURROGATE_REJECTED_FINAL in _text_of(result)
+    mocks.doctor_dispatcher.ask_question.assert_not_awaited()

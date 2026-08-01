@@ -24,6 +24,7 @@ from apps.potential.models.enums import EventType, ProgramType, TrackBStageKind
 from apps.potential.services.track_state.age_pin import AgePin
 from apps.potential.services.track_state.effective_program import (
     compute_effective_program,
+    is_surrogate_reject_event,
 )
 from libs.core.timezone import business_today
 from libs.models.age import age_from_dob
@@ -282,14 +283,11 @@ def donor_switch_after_reject(events: Iterable[CandidateEvent]) -> bool:
     switches: list[int] = []
     for ev in events:
         p = ev.payload
-        if (
-            ev.event_type == EventType.DOCTOR_VERDICT
-            and p.get("duty") == "surrogate_verdict"
-            and p.get("kind") == "rejected"
-        ) or (
-            ev.event_type == EventType.ANALYSIS_RESULT
-            and p.get("verdict") == "rejected"
-        ):
+        # primary-and-transition C3: "what is a surrogate rejection" has ONE
+        # home. The two AGGREGATIONS stay separate on purpose — this asks WHEN
+        # she was last rejected (ordering, never lifted by a later verdict);
+        # `is_surrogate_rejected` asks whether her LATEST ruling is a reject.
+        if is_surrogate_reject_event(ev):
             latest_reject_id = ev.id
         elif (
             ev.event_type == EventType.PROGRAM_SWITCHED

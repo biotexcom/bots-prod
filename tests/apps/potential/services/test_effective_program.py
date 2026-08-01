@@ -12,7 +12,9 @@ from apps.potential.models.enums import EventType
 from apps.potential.services.track_state.effective_program import (
     compute_effective_program,
     is_donor_rejected,
+    is_surrogate_rejected,
     latest_donor_verdict,
+    latest_surrogate_verdict,
 )
 from libs.core.i18n import _lang_var
 
@@ -90,3 +92,57 @@ def test_header_label_donor_uz() -> None:
         assert _program_label("donor") == "Donor"
     finally:
         _lang_var.reset(token)
+
+
+# ---- primary-and-transition T7: the surrogate twin (§4.5) -------------------
+
+
+def _surrogate_verdict(kind: str, *, id_: int = 1) -> CandidateEvent:
+    return CandidateEvent(
+        id=id_,
+        contact_id=1,
+        event_type=EventType.DOCTOR_VERDICT,
+        payload={"duty": "surrogate_verdict", "kind": kind},
+        created_at=datetime(2026, 5, 20, tzinfo=UTC),
+        created_by=42,
+    )
+
+
+def _legacy_surrogate_result(verdict: str, *, id_: int = 1) -> CandidateEvent:
+    return CandidateEvent(
+        id=id_,
+        contact_id=1,
+        event_type=EventType.ANALYSIS_RESULT,
+        payload={"verdict": verdict},
+        created_at=datetime(2026, 5, 20, tzinfo=UTC),
+        created_by=42,
+    )
+
+
+def test_a_legacy_surrogate_rejection_is_a_standing_block() -> None:
+    assert is_surrogate_rejected([_legacy_surrogate_result("rejected")]) is True
+
+
+def test_a_conveyor_surrogate_rejection_is_a_standing_block() -> None:
+    assert is_surrogate_rejected([_surrogate_verdict("rejected")]) is True
+
+
+def test_a_later_approval_lifts_the_surrogate_block() -> None:
+    # §4.5 / grill G4: latest-wins — the doctor's own newer ruling is the ONLY
+    # way back, and it must actually work (an unliftable block is a bug).
+    events = [
+        _surrogate_verdict("rejected", id_=1),
+        _surrogate_verdict("approved", id_=2),
+    ]
+
+    assert is_surrogate_rejected(events) is False
+    assert latest_surrogate_verdict(events) == "approved"
+
+
+def test_a_donor_rejection_is_not_a_surrogate_block() -> None:
+    assert is_surrogate_rejected([_conveyor_donor_verdict("rejected")]) is False
+
+
+def test_no_verdicts_means_no_surrogate_block() -> None:
+    assert is_surrogate_rejected([]) is False
+    assert latest_surrogate_verdict([]) is None

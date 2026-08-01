@@ -234,6 +234,12 @@ class ProducerMsg:
 
     # -- gate reasons (fed into `refused: {reason}`) --------------------------
     DONOR_REJECTED_FINAL = "the 2nd doctor rejected her as a donor (medically final)"
+    # primary-and-transition §4.5: the surrogate twin — a standing block the
+    # doctor lifts from his OWN surface with a newer verdict (latest-wins).
+    SURROGATE_REJECTED_FINAL = (
+        "the 1st doctor rejected her for the surrogate program (medically "
+        "final) — a new ruling from him is the only way back"
+    )
     DONOR_AGE_UNVERIFIABLE = "donor age unverifiable — need passport DOB or anketa age"
 
     @staticmethod

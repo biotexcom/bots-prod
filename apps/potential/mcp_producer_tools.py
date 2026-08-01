@@ -50,7 +50,10 @@ from apps.potential.services.track_state.conversation_state import (
     DEFAULT_FILE_KIND,
     ConversationPerformer,
 )
-from apps.potential.services.track_state.effective_program import is_donor_rejected
+from apps.potential.services.track_state.effective_program import (
+    is_donor_rejected,
+    is_surrogate_rejected,
+)
 from apps.potential.services.track_state.pending_verdict import (
     pending_doctor_verdict,
 )
@@ -482,6 +485,13 @@ def _program_gate(
         return ProducerMsg.SURROGATE_DENIED_PRE_ENTRY
     if program in _DONOR_PROGRAMS and question.donor_denied_pre_entry:
         return ProducerMsg.DONOR_DENIED_PRE_ENTRY
+    if program in _SURROGATE_PROGRAMS and is_surrogate_rejected(events):  # type: ignore[arg-type]
+        # primary-and-transition §4.5: a program the doctor has already closed is
+        # never formally re-asked (the f9 pre-entry precedent). Free
+        # correspondence is NEVER gated — `deliver_to_doctor` carries her wish,
+        # and the doctor lifts it from his own surface with a newer verdict
+        # (latest-wins).
+        return ProducerMsg.SURROGATE_REJECTED_FINAL
     if program in _DONOR_PROGRAMS:
         return _donor_rejected_blocked(events) or _donor_age_blocked(
             dob, contact_age, events
