@@ -3,7 +3,7 @@
 import asyncio
 from collections.abc import Callable
 from contextlib import AbstractContextManager
-from datetime import date
+from datetime import UTC, date, datetime
 from unittest.mock import AsyncMock, MagicMock
 
 import asyncpg
@@ -20,9 +20,13 @@ from apps.lab.config import LabConfig
 from apps.lab.features.board.panels import panel_items
 from apps.lab.features.board.render import PROGRAM_TOPIC_ICON, force_uz, topic_title
 from apps.lab.features.board.templates import BoardTemplates
-from apps.lab.models.enums import LabProgram
+from apps.lab.models.enums import FileVerdict, LabProgram
 from apps.lab.models.send import LabSend
-from apps.lab.models.snapshot import LabSnapshot, build_initial_snapshot
+from apps.lab.models.snapshot import (
+    FileTrail,
+    LabSnapshot,
+    build_initial_snapshot,
+)
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_send_watchman import drain_pending_surface_tasks
@@ -1082,3 +1086,132 @@ async def test_repaint_identity_on_a_vanished_send_is_quiet(
     await svc.repaint_identity(404)  # must not raise
 
     bot.edit_message_caption.assert_not_awaited()
+
+
+# ---- primary-and-transition T9: the carry-forward top-up (§4.6) ------------
+
+
+def _full_panel(program: LabProgram, passport: str = "KARIMOVA AZIZA") -> LabSnapshot:
+    """A finished round: every slot of `program` filled."""
+    snap = build_initial_snapshot(program, passport)
+    return snap.model_copy(
+        update={"slots": [s.model_copy(update={"filled": True}) for s in snap.slots]}
+    )
+
+
+async def test_a_carried_send_starts_from_the_previous_panel(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # §4.6: a completed SURROGATE girl transitioning to the combined program
+    # arrives 34/37 ticked — the lab collects only the diff, in ANY lab.
+    repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
+    repo.create_send.return_value = 9
+    repo.read_snapshot.return_value = _full_panel(LabProgram.SURROGATE)
+    repo.get.return_value = make_lab_send(
+        send_id=9, lab_id=LAB_ID, status="announced", board_message_id=None
+    )
+    repo.manager_pseudonym.return_value = None
+    bot = AsyncMock(spec=Bot)
+    bot.send_photo.return_value = MagicMock(message_id=42)
+    svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
+
+    await svc.create_send(
+        lab_id=LAB_ID,
+        program=LabProgram.SURROGATE_DONOR,
+        passport_file_id="p",
+        passport_name="KARIMOVA AZIZA",
+        carry_from_send_id=5,
+    )
+    await drain_pending_surface_tasks()
+
+    saved = repo.set_snapshot.await_args.args[1]
+    assert len(saved.slots) == 37
+    assert sum(1 for s in saved.slots if s.filled) == 34
+    assert {s.panel_item for s in saved.slots if not s.filled} == {
+        "amh",
+        "infection_smears",
+        "us_pelvis_afc",
+    }
+
+
+async def test_a_carried_send_drops_the_previous_rounds_collected_marks(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # The SLOTS carry; the previous round's own bookkeeping does not — else the
+    # lab would re-report a round that is already closed.
+    repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
+    repo.create_send.return_value = 9
+    previous = _full_panel(LabProgram.SURROGATE).model_copy(
+        update={
+            "collected": True,
+            "collected_reported": True,
+            "collected_by": 7,
+            "header_message_id": 99,
+            "board_expanded": True,
+            "trail": [
+                FileTrail(
+                    file_id="f1",
+                    verdict=FileVerdict.ACCEPTED,
+                    form_date=None,
+                    seen_description="OAK",
+                    processed_at=datetime(2026, 7, 20, tzinfo=UTC),
+                )
+            ],
+        }
+    )
+    repo.read_snapshot.return_value = previous
+    repo.get.return_value = make_lab_send(
+        send_id=9, lab_id=LAB_ID, status="announced", board_message_id=None
+    )
+    repo.manager_pseudonym.return_value = None
+    bot = AsyncMock(spec=Bot)
+    bot.send_photo.return_value = MagicMock(message_id=42)
+    svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
+
+    await svc.create_send(
+        lab_id=LAB_ID,
+        program=LabProgram.SURROGATE,
+        passport_file_id="p",
+        passport_name="KARIMOVA AZIZA",
+        carry_from_send_id=5,
+    )
+    await drain_pending_surface_tasks()
+
+    saved = repo.set_snapshot.await_args.args[1]
+    assert saved.collected is False
+    assert saved.collected_reported is False
+    assert saved.collected_by is None
+    assert saved.collected_at is None
+    assert saved.header_message_id is None
+    assert saved.board_expanded is False
+    assert saved.trail == []
+
+
+async def test_a_send_without_a_carry_is_born_empty(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # Today's path, byte-identical: a first round reads no previous snapshot.
+    repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
+    repo.create_send.return_value = 9
+    repo.get.return_value = make_lab_send(
+        send_id=9, lab_id=LAB_ID, status="announced", board_message_id=None
+    )
+    repo.manager_pseudonym.return_value = None
+    bot = AsyncMock(spec=Bot)
+    bot.send_photo.return_value = MagicMock(message_id=42)
+    svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
+
+    with structlog.testing.capture_logs() as logs:
+        await svc.create_send(
+            lab_id=LAB_ID, program=LabProgram.SURROGATE, passport_file_id="p"
+        )
+    await drain_pending_surface_tasks()
+
+    saved = repo.set_snapshot.await_args.args[1]
+    assert len(saved.slots) == 35
+    assert not any(s.filled for s in saved.slots)
+    # No carry pointer was followed — the carry branch never ran.
+    assert not any(e["event"] == "lab_send_carried_forward" for e in logs)

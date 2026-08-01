@@ -32,7 +32,29 @@ async def test_adapter_satisfies_port_and_forwards() -> None:
         passport_name="KARIMOVA AZIZA",
         contact_id=101,
         appointment_date=date(2026, 7, 10),
+        carry_from_send_id=None,
     )
+
+
+async def test_the_carry_pointer_reaches_the_send_service() -> None:
+    # primary-and-transition §4.6: the port's new keyword travels the seam
+    # unchanged — the lab side follows the pointer, the cycle logic stays
+    # potential-side.
+    svc = AsyncMock(spec=SendService)
+    svc.create_send.return_value = 9
+    dispatcher: LabDispatcher = SendServiceLabDispatcher(svc)
+
+    await dispatcher.create_send(
+        contact_id=101,
+        lab_id=7,
+        program="surrogate_donor",
+        passport_file_id="pX",
+        passport_name="KARIMOVA AZIZA",
+        appointment_date=date(2026, 7, 10),
+        carry_from_send_id=5,
+    )
+
+    assert svc.create_send.await_args.kwargs["carry_from_send_id"] == 5
 
 
 async def test_adapter_coerces_the_program_at_the_edge() -> None:

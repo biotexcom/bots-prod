@@ -87,6 +87,10 @@ class LabDispatcher(Protocol):
         passport_file_id: str,
         passport_name: str,
         appointment_date: date,
+        # primary-and-transition §4.6: a post-primaries top-up starts from the
+        # previous round's final snapshot, re-cut for the new program — the lab
+        # collects only what is missing, in ANY lab. None = today's empty panel.
+        carry_from_send_id: int | None = None,
     ) -> int: ...
     async def cancel_send(self, send_id: int, *, reason: LabCancelReason) -> None: ...
     # fix-3 §4.8 (item o): the girl's IDENTITY changed on the potential side —

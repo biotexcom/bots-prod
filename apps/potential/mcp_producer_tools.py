@@ -655,6 +655,9 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
                 passport_file_id=row.telegram_file_id,
                 passport_name=f"{row.surname} {row.given_name}",
                 appointment_date=appointment,
+                # §4.6: the cycle logic stays potential-side (the events live
+                # here); the lab side stays cycle-blind.
+                carry_from_send_id=primaries.last_accepted_send_id,
             )
         except LabNotLoadedError:
             # Review [6]: the lab passed the LIVE-table seatbelt but is absent
@@ -691,6 +694,13 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
                         card.events,
                         contact_id=contact_id,
                         telegram_id=ctx.telegram_id,
+                    ),
+                    # §4.6: which round this top-up was credited from. Additive
+                    # (database.md §20) — a first round writes no key at all.
+                    **(
+                        {"carry_from_send_id": primaries.last_accepted_send_id}
+                        if primaries.started
+                        else {}
                     ),
                 },
                 created_by=ctx.telegram_id,

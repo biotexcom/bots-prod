@@ -135,12 +135,18 @@ class SendService:
         passport_name: str | None = None,
         contact_id: int | None = None,
         appointment_date: date | None = None,
+        carry_from_send_id: int | None = None,
     ) -> int:
         """Insert a send and seed its typed snapshot (program + passport_name +
         one empty slot per panel item) so the first intake's STATE is complete
         (design §2.1). The state-1 board-card POST is backgrounded (F2-29) —
         `fire_lab_surface` → `ensure_send_surface`, retried by
-        `lab_send_watchman.py`; the card may not exist yet when this returns."""
+        `lab_send_watchman.py`; the card may not exist yet when this returns.
+
+        primary-and-transition §4.6: with `carry_from_send_id` the panel is
+        seeded from that round's FINAL snapshot instead — re-cut for the new
+        program, so she is never asked again for what she already gave. The
+        cycle logic stays potential-side; the lab only follows the pointer."""
         with bound_contextvars(flow_run_id=str(uuid4())):
             logger.info("lab_send_created_started", lab_id=lab_id, program=program)
             cfg = self._registry.get(lab_id)
@@ -156,7 +162,34 @@ class SendService:
                 contact_id=contact_id,
                 appointment_date=appointment_date,
             )
-            snapshot = build_initial_snapshot(program, passport_name)
+            if carry_from_send_id is None:
+                snapshot = build_initial_snapshot(program, passport_name)
+            else:
+                # The SLOTS carry (with their form_date / lab_source / file_id /
+                # parameters); the previous round's own bookkeeping does not —
+                # collected marks, header id, board state and file trail belong
+                # to the round that produced them.
+                previous = await self._repo.read_snapshot(carry_from_send_id)
+                snapshot = merge_snapshot_for_program(previous, program).model_copy(
+                    update={
+                        "passport_name": passport_name,
+                        "trail": [],
+                        "collected": False,
+                        "collected_by": None,
+                        "collected_at": None,
+                        "collected_reported": False,
+                        "header_message_id": None,
+                        "board_expanded": False,
+                    }
+                )
+                logger.info(
+                    "lab_send_carried_forward",
+                    send_id=send_id,
+                    carry_from_send_id=carry_from_send_id,
+                    program=program,
+                    filled=sum(1 for s in snapshot.slots if s.filled),
+                    total=len(snapshot.slots),
+                )
             await self._repo.set_snapshot(send_id, snapshot)
             # F2-29: the manager's confirm never waits on the board-card POST —
             # a network blip has no session-level retry (transient_retry

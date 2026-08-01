@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: a97d05a7c · symbols 182 · documented 110 · undocumented 72 -->
+<!-- generated: 16acc2a1f · symbols 182 · documented 110 · undocumented 72 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:175`
@@ -17,8 +17,8 @@
 `came_line(date_str) -> str` — She arrived on this day; the panel above is still filling. · `apps/lab/features/board/templates.py:119`
 
 ## cancel
-`cancel_send(send_id, reason) -> None` · `apps/lab/adapters/lab_link.py:56`
-`cancel_send(send_id, reason) -> None` — 1d №6 + F2-35: cancel a send (reschedule re-dispatch / reasoned · `apps/lab/services/send_service.py:279`
+`cancel_send(send_id, reason) -> None` · `apps/lab/adapters/lab_link.py:58`
+`cancel_send(send_id, reason) -> None` — 1d №6 + F2-35: cancel a send (reschedule re-dispatch / reasoned · `apps/lab/services/send_service.py:312`
 
 ## cancelled
 `cancelled_by_manager() -> str` · `apps/lab/features/board/templates.py:32`
@@ -46,12 +46,12 @@
 ## create
 `create_board_router() -> Router` · `apps/lab/features/board/handlers.py:66`
 `create_lab_dialog_router() -> Router` · `apps/lab/features/dialog/handlers.py:85`
-`create_send(contact_id, lab_id, program, passport_file_id, passport_name, appointment_date) -> int` · `apps/lab/adapters/lab_link.py:33`
+`create_send(contact_id, lab_id, program, passport_file_id, passport_name, appointment_date, carry_from_send_id) -> int` · `apps/lab/adapters/lab_link.py:33`
 `create_send(lab_id, program, passport_file_id, contact_id, appointment_date) -> int` — INSERT a send (status announced) + its `announced` event, atomically. · `apps/lab/repositories/lab_repo.py:83`
-`create_send(lab_id, program, passport_file_id, passport_name, contact_id, appointment_date) -> int` — Insert a send and seed its typed snapshot (program + passport_name + · `apps/lab/services/send_service.py:129`
+`create_send(lab_id, program, passport_file_id, passport_name, contact_id, appointment_date, carry_from_send_id) -> int` — Insert a send and seed its typed snapshot (program + passport_name + · `apps/lab/services/send_service.py:129`
 
 ## deliver
-`deliver(lab_id, send_id, text_uz, files, reply_to_message_id, sender_id, origin) -> int` · `apps/lab/adapters/lab_link.py:70`
+`deliver(lab_id, send_id, text_uz, files, reply_to_message_id, sender_id, origin) -> int` · `apps/lab/adapters/lab_link.py:72`
 `deliver_message(lab_id, send_id, text_uz, files, reply_to_message_id, sender_id, origin) -> int` — 1d №6b: post a manager message (already name-prefixed by the caller) · `apps/lab/services/board_service.py:97`
 
 ## drain
@@ -64,7 +64,7 @@
 `edit_card_caption_raw(sender, group_id, message_id, caption, kb, log_event) -> bool` — The low-level card-caption edit shared by the send-aware helper and the · `apps/lab/features/board/card_ops.py:140`
 
 ## ensure
-`ensure_send_surface(send_id, resumed, snapshot) -> None` — fix-1 F2-27/F2-28: (re)post the send's surface half — each step · `apps/lab/services/send_service.py:171`
+`ensure_send_surface(send_id, resumed, snapshot) -> None` — fix-1 F2-27/F2-28: (re)post the send's surface half — each step · `apps/lab/services/send_service.py:204`
 `ensure_topic_anchor(send_id) -> None` — Post + pin the topic's anchor card, ONCE (fix-3 §4.16). · `apps/lab/services/board_service.py:288`
 
 ## fire
@@ -85,13 +85,13 @@
 
 ## mark
 `mark_came(send_id, created_by) -> None` · `apps/lab/repositories/lab_repo.py:129`
-`mark_came(send_id, operator_id) -> None` · `apps/lab/services/send_service.py:212`
+`mark_came(send_id, operator_id) -> None` · `apps/lab/services/send_service.py:245`
 `mark_cancelled(send_id, reason, created_by) -> None` — 1d №6: status→cancelled + the reasoned audit row, ONE txn (the · `apps/lab/repositories/lab_repo.py:145`
 `mark_collected(send_id, operator_id, dialog_id, composed_ru, composed_uz) -> dict[str, Any]` — The final AI «collected» approval: verify completeness, write the · `apps/lab/services/lab_intake_service.py:398`
 `mark_dead(queue_id) -> None` · `apps/lab/repositories/lab_repo.py:555`
 `mark_done(queue_id) -> None` · `apps/lab/repositories/lab_repo.py:550`
 `mark_no_show(send_id, created_by) -> None` · `apps/lab/repositories/lab_repo.py:137`
-`mark_no_show(send_id, operator_id) -> None` · `apps/lab/services/send_service.py:249`
+`mark_no_show(send_id, operator_id) -> None` · `apps/lab/services/send_service.py:282`
 `mark_topic_swept(send_id) -> None` — NULL the thread + append `topic_deleted` (the sweep write-port target). · `apps/lab/repositories/lab_repo.py:293`
 
 ## not
@@ -117,8 +117,8 @@
 `post_topic_anchor(send, cfg, thread_id, snapshot, manager, restored) -> None` — Post the pinned passport card into the (already-created) personal topic · `apps/lab/services/board_service.py:327`
 
 ## rebuild
-`rebuild_send_program(send_id, program) -> None` — Re-cut an announced send's panel for her new program (fix-3 §4.14). · `apps/lab/adapters/lab_link.py:65`
-`rebuild_send_program(send_id, program) -> None` — primary-and-transition §4.4 (was fix-3 §4.14): her program changed and · `apps/lab/services/send_service.py:436`
+`rebuild_send_program(send_id, program) -> None` — Re-cut an announced send's panel for her new program (fix-3 §4.14). · `apps/lab/adapters/lab_link.py:67`
+`rebuild_send_program(send_id, program) -> None` — primary-and-transition §4.4 (was fix-3 §4.14): her program changed and · `apps/lab/services/send_service.py:469`
 
 ## refresh
 `refresh_board_keyboard(send_id, force_no_topic) -> None` — Repaint the board card's keyboard from current state — the Mavzu button · `apps/lab/services/board_service.py:371`
@@ -126,8 +126,8 @@
 
 ## repaint
 `repaint_from_trail(send_id, file_id, group_id, thread_id, reply_id, operator_id) -> RepaintOutcome` — #12C: a queued row whose file ALREADY has a trail is a RENDER debt, not · `apps/lab/services/lab_intake_service.py:938`
-`repaint_identity(send_id) -> None` — Repaint the board card + topic title after a transfer / name fix. · `apps/lab/adapters/lab_link.py:60`
-`repaint_identity(send_id) -> None` — fix-3 §4.8 (item o): her identity changed on the potential side — a · `apps/lab/services/send_service.py:413`
+`repaint_identity(send_id) -> None` — Repaint the board card + topic title after a transfer / name fix. · `apps/lab/adapters/lab_link.py:62`
+`repaint_identity(send_id) -> None` — fix-3 §4.8 (item o): her identity changed on the potential side — a · `apps/lab/services/send_service.py:446`
 
 ## run
 `run_intake_poller_once(app) -> None` — One pass of the intake retry poller (registered in scheduled_jobs.py). · `apps/lab/services/intake_queue_poller.py:260`

@@ -2406,3 +2406,38 @@ async def test_a_donor_cross_verdict_still_blocks_the_donor_family(
 
     assert ProducerMsg.DONOR_REJECTED_FINAL in out["content"][0]["text"]
     mocks.dispatcher.create_send.assert_not_awaited()
+
+
+# ---- primary-and-transition T9: the carry-forward top-up (§4.6) ------------
+
+
+async def test_a_post_boundary_send_carries_the_last_accepted_round(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # §4.6 / C12: a second round is a top-up — she already gave those items, so
+    # the lab collects the diff. True for a same-program retake too.
+    card = _card(kind=TrackBStageKind.CLOSED_SUCCESS)
+    card.contact.program_type = "surrogate_donor"
+    card.events = [_accept_event(send_id=5)]
+    mocks.fetcher.fetch_card.return_value = card
+
+    await tools["send_to_lab"].run(
+        _send_args(program="surrogate_donor"), _ctx(container)
+    )
+
+    assert mocks.dispatcher.create_send.await_args.kwargs["carry_from_send_id"] == 5
+    assert _sent_call(mocks)["payload"]["carry_from_send_id"] == 5
+
+
+async def test_a_first_round_carries_nothing(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # Additive-only discipline (database.md §20): no accepts → no key at all.
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.contact.program_type = "surrogate"
+    mocks.fetcher.fetch_card.return_value = card
+
+    await tools["send_to_lab"].run(_send_args(program="surrogate"), _ctx(container))
+
+    assert mocks.dispatcher.create_send.await_args.kwargs["carry_from_send_id"] is None
+    assert "carry_from_send_id" not in _sent_call(mocks)["payload"]

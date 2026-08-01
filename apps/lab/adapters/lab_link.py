@@ -39,6 +39,7 @@ class SendServiceLabDispatcher:
         passport_file_id: str,
         passport_name: str,
         appointment_date: date,
+        carry_from_send_id: int | None = None,
     ) -> int:
         # Every method wraps in lang_preserved(): the lab side renders its
         # board hard-UZ, and this port is the ONE potential→lab crossing —
@@ -51,6 +52,7 @@ class SendServiceLabDispatcher:
                 passport_name=passport_name,
                 contact_id=contact_id,
                 appointment_date=appointment_date,
+                carry_from_send_id=carry_from_send_id,
             )
 
     async def cancel_send(self, send_id: int, *, reason: LabCancelReason) -> None:
