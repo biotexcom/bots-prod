@@ -233,7 +233,7 @@ surfaces; a lab group turn FAILS and retries the same way). Lab-flow rows:
 | `lab_topic_anchor_stuck` | ERROR (then INFO) | `send_id`, `pending_for_s` — a bound topic with no anchor past 10 min, paged ONCE |
 | `lab_topic_anchor_skipped` / `lab_topic_anchor_present` | DEBUG | `send_id` — nothing to anchor / already anchored (idempotent) |
 | `lab_deliver_quote_dropped` | DEBUG | `send_id`, `thread_id` — the native reply quote was dropped because the anchor had not landed |
-| `lab_rebuild_program_started` / `_completed` | INFO | `send_id`, `was`, `program` — an ANNOUNCED send re-cut for a new program (§4.14) |
-| `lab_rebuild_program_refused` | INFO | `send_id`, `status` — the lab-side belt: a non-announced send is never re-cut |
+| `lab_rebuild_program_started` / `_completed` | INFO | `send_id`, `was`, `program` — a still-EMPTY send (ANNOUNCED or ARRIVED) re-cut for a new program (primary-and-transition §4.4) |
+| `lab_rebuild_program_refused` | INFO **or** ERROR | `send_id`, `status`, `reason` — the lab-side belt (primary-and-transition §4.4). `reason="status"` (INFO): a closed/cancelled send is nobody's to re-cut. `reason="filled_slots"` (ERROR, + `was`/`program`): the panel already holds a fill, so the program column and the panel have DIVERGED — a switch raced a concurrent accept (grill G2) and the topic is paged deliberately |
 | `lab_rebuild_program_noop` / `_gone` / `_lab_missing` | DEBUG / WARNING | `send_id` |
 | `topic_batch_dropped_general` | ERROR | `chat_id`, `lines` — a line reached the batch runner from General; it should have been deleted by the guard |

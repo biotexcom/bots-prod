@@ -46,13 +46,19 @@ class PrimariesState:
 def _send_id(ev: CandidateEvent) -> int | None:
     """The accepted round's send id, or None on a damaged payload (the tolerant
     discipline `compute_analyses` uses — one bad row never blanks a card)."""
-    try:
-        return int(ev.payload["send_id"])
-    except (KeyError, TypeError, ValueError):
-        logger.warning(
-            "primaries_payload_malformed", event_id=ev.id, contact_id=ev.contact_id
-        )
-        return None
+    # A missing key is a plain absence, so it needs no exception — that leaves
+    # only `int()`'s own validation-as-parsing errors in the catch, and they
+    # cannot arrive from anywhere else.
+    raw = ev.payload.get("send_id")
+    if raw is not None:
+        try:
+            return int(raw)
+        except (TypeError, ValueError):
+            pass  # falls through to the one warning below
+    logger.warning(
+        "primaries_payload_malformed", event_id=ev.id, contact_id=ev.contact_id
+    )
+    return None
 
 
 def _day(raw: object) -> date | None:

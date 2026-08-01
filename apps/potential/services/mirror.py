@@ -161,7 +161,8 @@ class MirrorService:
 
         Two arms — her IDENTITY (item o: manager pseudonym, passport name, both
         printed on the board card and in the topic title) and her PROGRAM (item
-        n: an announced send follows the switch instead of being re-dispatched).
+        n: a send whose panel is still EMPTY follows the switch instead of being
+        re-dispatched).
 
         Reschedule and cancel are NOT here on purpose: they already rebuild the
         surface through cancel_send + create_send. Doctor surfaces are out of

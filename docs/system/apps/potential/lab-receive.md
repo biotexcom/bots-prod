@@ -101,7 +101,7 @@ write it followed:
   NAME (`card` · `submenu_a` · `submenu_b` · `list`); `dialog` is never painted
   over, and the presser's own event is skipped (`mirror_skip`).
 - LAB half — `contact_reassigned` → `LabDispatcher.repaint_identity`;
-  `program_switched` with an ANNOUNCED send → `rebuild_send_program` (the
+  `program_switched` with a still-EMPTY send, ANNOUNCED or ARRIVED → `rebuild_send_program` (the
   program is read fresh from `contacts.program_type`).
 Events: `mirror_push_started` / `mirror_push_completed` (INFO),
 `mirror_push_skipped` (DEBUG), `mirror_push_failed` (exception),

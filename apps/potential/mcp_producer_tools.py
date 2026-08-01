@@ -76,6 +76,7 @@ from libs.core.timezone import TASHKENT, business_today
 from libs.doctor_link import (
     DoctorCaseNotFoundError,
     DoctorDispatcher,
+    DoctorLinkDuty,
     QuestionAsk,
 )
 from libs.files.pdf_preview import first_page_jpeg, is_pdf
@@ -534,7 +535,7 @@ def _resolve_plan_stamp(
     *,
     contact_id: int,
     telegram_id: int,
-) -> dict[str, Any]:
+) -> dict[str, int | DoctorLinkDuty]:
     """ф6 §4.10 / f7 T14: the brain-passed `plan_step` is the CONTINUOUS index
     over the SHOWN (not-done) plan steps — the same list, in the same order, the
     advisor numbers 1..n. It resolves to that step's OWN verdict event id + its
@@ -599,12 +600,12 @@ def _send_stamp(
     *,
     contact_id: int,
     telegram_id: int,
-) -> dict[str, Any]:
+) -> dict[str, int | DoctorLinkDuty]:
     """The SENT_TO_LAB ordering stamp (§4.7): the plan step this send executes,
     and — for a post-primaries top-up with no plan step — the duty of the side a
     doctor-authorized transition ADDED. Absent keys fall back to today's
     program-based routing."""
-    stamp: dict[str, Any] = dict(
+    stamp: dict[str, int | DoctorLinkDuty] = dict(
         _resolve_plan_stamp(
             args, events, contact_id=contact_id, telegram_id=telegram_id
         )

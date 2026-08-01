@@ -652,7 +652,7 @@ class DoctorDispatchService:
         return "\n".join(lines)
 
     async def _latest_verdict_payload(
-        self, contact_id: int, duty: str
+        self, contact_id: int, duty: DoctorLinkDuty
     ) -> dict[str, Any] | None:
         """Her latest verdict from ONE side. C4/C5: a top-up carries the OTHER
         doctor's conclusion, so this can no longer be d1-only."""
@@ -694,7 +694,7 @@ class DoctorDispatchService:
                 )
         return _SendContext(is_retake=bool(row["is_retake"]), ordered_duty=duty)
 
-    async def _duty_seen_before(self, contact_id: int, duty: str) -> bool:
+    async def _duty_seen_before(self, contact_id: int, duty: DoctorLinkDuty) -> bool:
         """Has she ever been dispatched to this duty? (`_already_sent` for THIS
         send has already answered False, so any hit is a PRIOR round.)"""
         row = await self._pool.fetchval(
