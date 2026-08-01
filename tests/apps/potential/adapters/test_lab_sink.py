@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from datetime import date
+from unittest.mock import MagicMock
 
 import asyncpg
 import pytest
@@ -310,3 +311,63 @@ async def test_ask_lab_reply_closes_the_question_end_to_end(
     )
     assert closed.kind is QuestionStateKind.ALLOWED
     assert closed.answer_ru == "Фиолетовая, ЭДТА"
+
+
+async def test_analysis_accepted_writes_one_milestone_per_send(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    # §4.1: the FIRST accept of a send is the boundary; every later accept of
+    # the SAME send is a self-heal no-op.
+    cid = await _seed_contact(test_pool)
+    sink = EventCandidateLabSink(test_pool)
+
+    await sink.analysis_accepted(
+        contact_id=cid, send_id=7, panel_item="cbc_esr", accepted_on=date(2026, 8, 1)
+    )
+    await sink.analysis_accepted(
+        contact_id=cid, send_id=7, panel_item="hiv", accepted_on=date(2026, 8, 2)
+    )
+
+    evs = await _events_of(test_pool, cid, EventType.ANALYSIS_ACCEPTED)
+    assert len(evs) == 1
+    assert evs[0].payload == {
+        "send_id": 7,
+        "panel_item": "cbc_esr",
+        "accepted_on": "2026-08-01",
+    }
+
+
+async def test_a_second_send_gets_its_own_milestone(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    cid = await _seed_contact(test_pool)
+    sink = EventCandidateLabSink(test_pool)
+
+    await sink.analysis_accepted(
+        contact_id=cid, send_id=7, panel_item="hiv", accepted_on=date(2026, 8, 1)
+    )
+    await sink.analysis_accepted(
+        contact_id=cid, send_id=8, panel_item="hiv", accepted_on=date(2026, 8, 3)
+    )
+
+    evs = await _events_of(test_pool, cid, EventType.ANALYSIS_ACCEPTED)
+    assert [e.payload["send_id"] for e in evs] == [7, 8]
+
+
+async def test_the_first_accept_repaints_the_open_card_once(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    # fix-3 §4.8: the sink is a candidate_events write path, so the manager's
+    # open card repaints — and only on the non-duplicate write.
+    cid = await _seed_contact(test_pool)
+    mirror = MagicMock()
+    sink = EventCandidateLabSink(test_pool, mirror=mirror)
+
+    await sink.analysis_accepted(
+        contact_id=cid, send_id=7, panel_item="hiv", accepted_on=date(2026, 8, 1)
+    )
+    await sink.analysis_accepted(
+        contact_id=cid, send_id=7, panel_item="cbc_esr", accepted_on=date(2026, 8, 1)
+    )
+
+    assert mirror.fire.call_count == 1

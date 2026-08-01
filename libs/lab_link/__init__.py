@@ -127,6 +127,17 @@ class CandidateLabSink(Protocol):
     async def lab_no_show(
         self, *, contact_id: int, send_id: int, on_date: date
     ) -> None: ...
+    # primary-and-transition §4.1: the round's first ACCEPTED analysis — the
+    # boundary from which the program stops being the manager's to change.
+    # Fired on EVERY accept; the adapter keeps one row per send.
+    async def analysis_accepted(
+        self,
+        *,
+        contact_id: int,
+        send_id: int,
+        panel_item: str,
+        accepted_on: date,
+    ) -> None: ...
     async def analyses_collected(
         self,
         *,

@@ -142,6 +142,29 @@ class EventCandidateLabSink:
             payload={"send_id": send_id, "on_date": on_date.isoformat()},
         )
 
+    async def analysis_accepted(
+        self,
+        *,
+        contact_id: int,
+        send_id: int,
+        panel_item: str,
+        accepted_on: date,
+    ) -> None:
+        """primary-and-transition §4.1: the round's first accepted analysis.
+        Fired on EVERY accept; `_write_milestone` keeps ONE row per send, so a
+        first write lost to a transient failure self-heals on the next accepted
+        file (grill G1). The mirror therefore fires exactly once per round."""
+        await self._write_milestone(
+            contact_id=contact_id,
+            event_type=EventType.ANALYSIS_ACCEPTED,
+            send_id=send_id,
+            payload={
+                "send_id": send_id,
+                "panel_item": panel_item,
+                "accepted_on": accepted_on.isoformat(),
+            },
+        )
+
     async def analyses_collected(
         self,
         *,

@@ -41,6 +41,10 @@ class EventType(StrEnum):
     LAB_CAME = "lab_came"
     LAB_NO_SHOW = "lab_no_show"
     ANALYSES_COLLECTED = "analyses_collected"
+    # primary-and-transition §4.1: the round's FIRST accepted analysis — the ONE
+    # boundary fact both this phase's gates and lab-topic-dialog block E read
+    # (through compute_primaries; never a live lab read).
+    ANALYSIS_ACCEPTED = "analysis_accepted"
     # ф4 §4.5: the conveyor dispatch commit mark — the girl reached her doctor.
     SENT_TO_DOCTOR = "sent_to_doctor"
     # ф5 §4.1: the doctor's pronounced verdict (kind + motivation + evidence) —
