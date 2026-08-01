@@ -27,6 +27,7 @@ from apps.potential.services.track_state.effective_program import (
     compute_effective_program,
     is_donor_rejected,
 )
+from apps.potential.services.track_state.primaries import compute_primaries
 from apps.potential.services.track_state.question_state import (
     QuestionStateKind,
 )
@@ -461,6 +462,14 @@ def _render_current_state(
     # identification lines exist ONLY in the MANAGER scope.
     program = card.contact.program_type
     parts.append(f"program: {program}" if program else "program: not set")
+    if compute_primaries(card.events).started:
+        # primary-and-transition §4.9(b) / C15: the brain must be able to refuse
+        # the switch in WORDS before it ever calls the tool (the f9 pre-entry
+        # precedent — a code gate the brain cannot see is a gate it walks into).
+        parts.append(
+            "program authority: her doctor — the first analysis of this cycle "
+            "is accepted; never call set_switch_program, relay her wish"
+        )
     parts.append(_passport_part(passport))
     blocks = _blocks_part(card)
     if blocks:

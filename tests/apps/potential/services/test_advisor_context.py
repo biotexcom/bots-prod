@@ -1057,3 +1057,33 @@ def test_blocks_line_names_an_open_question() -> None:
     line = _blocks_part(card)
     assert line is not None
     assert "doctor question open" in line
+
+
+# ---- primary-and-transition T8: whose decision the program is (§4.9b) -------
+
+
+def _accept_event(send_id: int = 7, id_: int = 700) -> CandidateEvent:
+    return _event(
+        id_=id_,
+        event_type=EventType.ANALYSIS_ACCEPTED,
+        payload={"send_id": send_id, "panel_item": "hiv", "accepted_on": "2026-08-01"},
+        created_at=datetime(2026, 8, 1, tzinfo=UTC),
+    )
+
+
+async def test_the_state_names_the_doctor_as_program_authority() -> None:
+    # §4.9(b) / C15: a code gate the brain cannot SEE is a gate it walks into.
+    # The brain must be able to refuse the switch in words before calling.
+    builder = _builder_for(_card(events=[_accept_event()]))
+
+    result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+
+    assert "program authority: her doctor" in result
+
+
+async def test_before_the_boundary_the_state_says_nothing_about_authority() -> None:
+    builder = _builder_for(_card())
+
+    result = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+
+    assert "program authority" not in result
