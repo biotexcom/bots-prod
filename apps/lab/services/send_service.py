@@ -53,10 +53,16 @@ from libs.topics.topic_service import GENERAL_THREAD_ID, TopicService
 
 if TYPE_CHECKING:
     from apps.lab.models.snapshot import LabSnapshot
+    from apps.lab.repositories.lab_repo import LabEventRow
     from apps.lab.services.board_service import BoardService
     from apps.lab.services.passport_photo_source import PassportPhotoSource
 
 logger = structlog.get_logger(__name__)
+
+# primary-and-transition §4.4: the panel follows her switch while it is still
+# EMPTY — arrival alone no longer closes it (the owner's «пришла, но сдача
+# сорвалась» escape). A CLOSED/CANCELLED send is nobody's to re-cut.
+_REBUILDABLE = (LabSendStatus.ANNOUNCED, LabSendStatus.ARRIVED)
 
 # F2-32 lazy-open degrade set: the 6 expected Telegram transients plus the
 # Redis blips ensure_personal_topic's cache/lock can raise (the retired eager
@@ -428,22 +434,29 @@ class SendService:
         logger.info("lab_repaint_identity_completed", send_id=send_id)
 
     async def rebuild_send_program(self, send_id: int, program: LabProgram) -> None:
-        """fix-3 §4.14 (item n): she switched program while the send is still
-        ANNOUNCED — the send follows her instead of being re-dispatched.
+        """primary-and-transition §4.4 (was fix-3 §4.14): her program changed and
+        the send follows instead of being re-dispatched.
 
         Three surfaces move together: the row's program, its panel snapshot
         (re-cut by `merge_snapshot_for_program`), and what the lab sees — the
-        board card and the topic's icon + title. From ARRIVED the switch is
-        already refused on the manager side; the status check here is the
-        lab-side belt, so a filled panel can never be re-cut mid-collection.
+        board card and the topic's icon + title.
+
+        The manager-side wall is the first belt (the switch is refused from her
+        first ACCEPTED analysis); this is the lab-side one — a panel with ANY
+        filled slot is never re-cut under the operator's hands. The check and the
+        re-cut run inside ONE `apply_to_snapshot` transaction, so a fill landing
+        mid-rebuild cannot be clobbered.
         """
         send = await self._repo.get(send_id)
         if send is None:
             logger.debug("lab_rebuild_program_gone", send_id=send_id)
             return
-        if send.status is not LabSendStatus.ANNOUNCED:
+        if send.status not in _REBUILDABLE:
             logger.info(
-                "lab_rebuild_program_refused", send_id=send_id, status=send.status
+                "lab_rebuild_program_refused",
+                send_id=send_id,
+                status=send.status,
+                reason="status",
             )
             return
         if send.program is program:
@@ -459,11 +472,28 @@ class SendService:
             was=send.program,
             program=program,
         )
+        refused: list[str] = []
+
+        def mutate(snap: LabSnapshot) -> tuple[LabSnapshot, list[LabEventRow]]:
+            if any(slot.filled for slot in snap.slots):
+                refused.append("filled_slots")
+                return snap, []
+            return merge_snapshot_for_program(snap, program), []
+
+        await self._repo.apply_to_snapshot(send_id, mutate)
+        if refused:
+            # LOUD (grill G2): the program column and the panel have diverged —
+            # a switch raced a concurrent accept. ERROR pages the topic.
+            logger.error(
+                "lab_rebuild_program_refused",
+                send_id=send_id,
+                status=send.status,
+                reason="filled_slots",
+                was=send.program,
+                program=program,
+            )
+            return
         await self._repo.set_program(send_id, program)
-        snapshot = await self._repo.read_snapshot(send_id)
-        await self._repo.set_snapshot(
-            send_id, merge_snapshot_for_program(snapshot, program)
-        )
         fresh = await self._repo.get(send_id)
         if fresh is None:  # deleted between the two reads — nothing to repaint
             logger.warning("lab_rebuild_program_gone", send_id=send_id)

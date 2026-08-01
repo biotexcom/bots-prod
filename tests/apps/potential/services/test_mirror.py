@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import contextlib
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -393,14 +394,22 @@ async def test_a_program_switch_rebuilds_her_announced_send() -> None:
 
 
 async def test_a_program_switch_without_an_announced_send_is_quiet() -> None:
-    # She came already (or was never dispatched): the tool refuses the switch
-    # after arrival, and a finished send is nobody's to re-cut.
+    # No open send to re-cut: the tool refuses the switch after her first
+    # accepted analysis, and a finished send is nobody's to re-cut.
     lab = AsyncMock()
     svc = _lab_service(lab=lab, announced=None)
 
     await svc.on_event(_CONTACT, "program_switched", {})
 
     lab.rebuild_send_program.assert_not_awaited()
+
+
+def test_the_rebuild_query_covers_announced_and_arrived_sends() -> None:
+    # primary-and-transition §4.4 / C1: the belt now allows an ARRIVED send whose
+    # panel is still empty — if this query stayed 'announced'-only the widened
+    # belt would be unreachable. Source-grep (testing.md §27), not SQL execution.
+    src = Path("apps/potential/services/mirror.py").read_text(encoding="utf-8")
+    assert "s.status IN ('announced', 'arrived')" in src
 
 
 async def test_a_program_the_lab_does_not_know_is_never_pushed() -> None:

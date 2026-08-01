@@ -22,7 +22,7 @@ from apps.lab.features.board.render import PROGRAM_TOPIC_ICON, force_uz, topic_t
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import LabProgram
 from apps.lab.models.send import LabSend
-from apps.lab.models.snapshot import build_initial_snapshot
+from apps.lab.models.snapshot import LabSnapshot, build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_send_watchman import drain_pending_surface_tasks
@@ -876,11 +876,41 @@ async def test_repaint_identity_redraws_the_card_and_renames_the_topic(
     assert "Дана" in bot.edit_forum_topic.await_args.kwargs["name"]
 
 
+class _SnapshotSpy:
+    """primary-and-transition §4.4 / C2: the belt's check AND its re-cut run
+    inside ONE `apply_to_snapshot` transaction, so the panel cannot change
+    between them. `AsyncMock(spec=LabRepository)` would never call the mutate —
+    this side_effect makes the locked read-modify-write real and records the
+    snapshot it produced, so the test asserts on what was actually written."""
+
+    def __init__(self, snapshot: LabSnapshot) -> None:
+        self._snapshot = snapshot
+        self.result: LabSnapshot = snapshot
+
+    def __call__(
+        self,
+        _send_id: int,
+        mutate: Callable[[LabSnapshot], tuple[LabSnapshot, list[object]]],
+    ) -> LabSnapshot:
+        self.result, _events = mutate(self._snapshot)
+        return self.result
+
+
+def _snapshot_with_one_fill(program: LabProgram = LabProgram.DONOR) -> LabSnapshot:
+    snap = build_initial_snapshot(program, "KARIMOVA AZIZA")
+    slots = [
+        s.model_copy(update={"filled": True}) if i == 0 else s
+        for i, s in enumerate(snap.slots)
+    ]
+    return snap.model_copy(update={"slots": slots})
+
+
 async def test_rebuild_send_program_recuts_the_panel_card_and_topic(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
-    """fix-3 §4.14: she switched program while the send is still ANNOUNCED —
-    the panel, the board card and the topic follow her, without a re-dispatch."""
+    """primary-and-transition §4.4 (was fix-3 §4.14): she switched program while
+    the panel is still empty — the panel, the board card and the topic follow
+    her, without a re-dispatch."""
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
     repo.get.side_effect = [
@@ -901,6 +931,8 @@ async def test_rebuild_send_program_recuts_the_panel_card_and_topic(
             topic_thread_id=7,
         ),
     ]
+    spy = _SnapshotSpy(build_initial_snapshot(LabProgram.DONOR, "KARIMOVA AZIZA"))
+    repo.apply_to_snapshot.side_effect = spy
     repo.read_snapshot.return_value = build_initial_snapshot(
         LabProgram.DONOR, "KARIMOVA AZIZA"
     )
@@ -911,7 +943,7 @@ async def test_rebuild_send_program_recuts_the_panel_card_and_topic(
     await svc.rebuild_send_program(5, LabProgram.SURROGATE)
 
     repo.set_program.assert_awaited_once_with(5, LabProgram.SURROGATE)
-    saved = repo.set_snapshot.await_args.args[1]
+    saved = spy.result
     assert saved.program is LabProgram.SURROGATE
     assert [s.panel_item for s in saved.slots] == [
         item.id for item in panel_items(LabProgram.SURROGATE)
@@ -923,23 +955,105 @@ async def test_rebuild_send_program_recuts_the_panel_card_and_topic(
     )
 
 
-async def test_rebuild_send_program_never_touches_a_send_she_came_to(
+async def test_rebuild_send_program_refuses_a_panel_that_already_holds_a_fill(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
-    # The producer tool refuses the switch after «Пришла»; this is the lab-side
-    # belt — a filled panel is never re-cut under the operator's hands.
+    # primary-and-transition §4.4: the belt guards FILLS, not arrival. A panel
+    # with any filled slot is never re-cut under the operator's hands — and the
+    # divergence is LOUD (grill G2: a switch raced a concurrent accept).
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", program="donor"
     )
+    repo.apply_to_snapshot.side_effect = _SnapshotSpy(_snapshot_with_one_fill())
+    bot = AsyncMock(spec=Bot)
+    svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
+
+    with structlog.testing.capture_logs() as logs:
+        await svc.rebuild_send_program(5, LabProgram.SURROGATE)
+
+    repo.set_program.assert_not_awaited()
+    assert any(
+        e["event"] == "lab_rebuild_program_refused"
+        and e["log_level"] == "error"
+        and e["reason"] == "filled_slots"
+        for e in logs
+    )
+
+
+async def test_rebuild_send_program_recuts_an_arrived_send_with_an_empty_panel(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # The owner's «пришла, но сдача сорвалась» escape, lab-side: she is at the
+    # lab but nothing is collected yet, so the panel still follows her switch.
+    repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
+    repo.get.side_effect = [
+        make_lab_send(
+            send_id=5,
+            lab_id=LAB_ID,
+            status="arrived",
+            program="donor",
+            board_message_id=42,
+            topic_thread_id=7,
+        ),
+        make_lab_send(
+            send_id=5,
+            lab_id=LAB_ID,
+            status="arrived",
+            program="surrogate",
+            board_message_id=42,
+            topic_thread_id=7,
+        ),
+    ]
+    spy = _SnapshotSpy(build_initial_snapshot(LabProgram.DONOR, "KARIMOVA AZIZA"))
+    repo.apply_to_snapshot.side_effect = spy
+    repo.read_snapshot.return_value = build_initial_snapshot(
+        LabProgram.DONOR, "KARIMOVA AZIZA"
+    )
+    repo.manager_pseudonym.return_value = "Дана"
     bot = AsyncMock(spec=Bot)
     svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
 
     await svc.rebuild_send_program(5, LabProgram.SURROGATE)
 
+    repo.set_program.assert_awaited_once_with(5, LabProgram.SURROGATE)
+    saved = spy.result
+    assert [s.panel_item for s in saved.slots] == [
+        item.id for item in panel_items(LabProgram.SURROGATE)
+    ]
+    bot.edit_message_caption.assert_awaited_once()
+    assert (
+        bot.edit_forum_topic.await_args.kwargs["icon_custom_emoji_id"]
+        == PROGRAM_TOPIC_ICON["surrogate"]
+    )
+
+
+async def test_rebuild_send_program_still_refuses_a_cancelled_send(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # A finished send is nobody's to re-cut — the status arm refuses BEFORE the
+    # snapshot is ever touched, and stays INFO (no divergence to page).
+    repo = AsyncMock(spec=LabRepository)
+    repo.came_at.return_value = None
+    repo.get.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="cancelled", program="donor"
+    )
+    bot = AsyncMock(spec=Bot)
+    svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
+
+    with structlog.testing.capture_logs() as logs:
+        await svc.rebuild_send_program(5, LabProgram.SURROGATE)
+
+    repo.apply_to_snapshot.assert_not_awaited()
     repo.set_program.assert_not_awaited()
-    repo.set_snapshot.assert_not_awaited()
+    assert any(
+        e["event"] == "lab_rebuild_program_refused"
+        and e["log_level"] == "info"
+        and e["reason"] == "status"
+        for e in logs
+    )
 
 
 async def test_rebuild_send_program_on_a_vanished_send_is_quiet(

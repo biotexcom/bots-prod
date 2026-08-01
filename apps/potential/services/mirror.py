@@ -174,16 +174,20 @@ class MirrorService:
             await self._rebuild_program(deps, contact_id)
 
     async def _rebuild_program(self, deps: MirrorDeps, contact_id: int) -> None:
-        """Item n: her new program re-cuts the panel of a send she has not come
-        to yet. Read FRESH (the tool commits the column before the event), so
-        two quick switches never leave the lab on the older one."""
+        """Item n: her new program re-cuts the panel of a send whose panel is
+        still empty. Read FRESH (the tool commits the column before the event),
+        so two quick switches never leave the lab on the older one.
+
+        primary-and-transition §4.4 / C1: ARRIVED sends are offered too — the
+        lab-side belt now guards FILLS, not arrival, and an 'announced'-only
+        query here would leave that widened belt unreachable."""
         assert deps.lab is not None  # narrowed by the caller
         row = await deps.pool.fetchrow(
             """
             SELECT s.id AS send_id, c.program_type
             FROM call_bot.lab_sends s
             JOIN call_bot.contacts c ON c.id = s.contact_id
-            WHERE s.contact_id = $1 AND s.status = 'announced'
+            WHERE s.contact_id = $1 AND s.status IN ('announced', 'arrived')
             ORDER BY s.id DESC LIMIT 1
             """,
             contact_id,
