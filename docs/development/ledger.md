@@ -1,95 +1,75 @@
-# Ledger — vision-speed · POST-WORK (2026-07-31)
+# Ledger — primary-and-transition · DESIGN (2026-08-01)
 
-Session model Fable + ultracode (matches `agent-models.md`: "Post-work (writer ≠ reviewer)").
-This file REPLACES the vision-speed Execute ledger (that copy lives in `git log`, `147766ed2`).
-Subagents were used ONLY at step 6 (the one step that allows them): six Sonnet reviewers over
-`2ab0a97e7..ff92f4696`, mutators isolated in worktrees with per-run `PG_TEST_NS`.
+Session model Fable (matches `agent-models.md`: new-system Design row; ultracode not enabled —
+noted to the owner in line 1 of the session; no orchestration was lost: zero research agents
+were dispatched). This file REPLACES the vision-speed Post-work ledger (that copy lives in
+`git log`, phase closed at `8fd03fd38`). No subagents were used at any step (dev-design: the
+local codebase angle is read by hand; the web research angle was proposed as ZERO agents in
+chat and the owner did not object).
 
 ## Step ledger
-- [x] Step 0: DONE — entry `pytest tests/` → 8664 passed · 7 skipped · 1 xfailed (29.8s);
-  test diff `2ab0a97e7..HEAD` = +1540/−70, every removed assertion re-verified as an API
-  migration (photo_id→photo_ids tuple, content-filter +video, migration count 54→55, the
-  stale-refusal assert repurposed with a new warns-not-refuses test beside it) — no weakened
-  assertion stands. look-back: also checked the deleted xfail pin — removed BY its own
-  docstring's instruction at deltas 7+8, not to force green.
-- [x] Step 1: DONE — ruff check + `format --check` clean on all 64 phase .py files; mypy
-  canonical `apps libs main.py` → Success (659 files); the wide run (db/tooling/tests) found
-  10 phase-introduced errors in 5 test files → fixed (`ff92f4696`); 24 errors in 11 files
-  OUTSIDE the phase diff recorded, untouched (unrelated-noise rule, same as the hand-off's
-  ruff-format note). look-back: the first comm(1)-based intersect silently dropped a file on
-  a locale sort — redone in python, which surfaced `test_brain_dialog.py:1320`; fixed too.
-- [x] Step 2: DONE — TRIGGERED /db-audit (mig 011): clean schema (additive nullable date,
-  no index owed), 1 finding — service-layer SQL — fixed as
-  `PassportRepository.backfill_expiry` (conn-param pattern), 1140 tests green. TRIGGERED
-  /mock-sync: parity proven mechanically by `test_api_parity_drift.py` (sendMediaGroup
-  routed; video UpdateBuilder pre-existing; aiogram 3.29.1 current) — no mock work owed
-  (Clarify C11 held). TRIGGERED /e2e: 2 new scenarios in `test_producer_dialog_e2e.py`
-  (video through the real middleware stack · two-face album via the mock's validators);
-  first run exposed the mock client's media senders never drained fire-and-forget queues
-  (testing.md §21 class) → 4 drain calls added in `tests/mock_server/client.py`;
-  `VisionPrefetchService` overridden in `e2e_harness.py` (the real provider builds a live
-  Gemini client). T11/T12 not E2E-reachable (send() is the mocked boundary) — unit-covered.
-  TRIGGERED /perf (advisory): ruff PERF clean on 28 prod files, prompts are module
-  constants, no findings. TRIGGERED doc-template gates (specs + brains): all extracted
-  `file·symbol` citations verified live, retired behaviour framed historically only,
-  deleted brain file unreferenced, the 8-producer stale-note claim matches
-  `ProducerMsg.passport_stale_note`, the multi-id photo contract matches
-  `split_photo_line`. NOT triggered: user-template gate (no user-behavior skill in the
-  diff). look-back: the failing video E2E was chased to root cause (FSM stuck
-  `normalizing` → the drain gap) instead of loosening the assert.
-- [x] Step 3: DONE — `tooling/dry/check.sh` GREEN: jscpd 40 pairs · 0 new · 0 healed; all
-  ratchets OK; symbols --check OK (7 shards); delta read: 1 new symbol (backfill_expiry),
-  0 card candidates; probe cross-check recorded HIT (`kpi record hit`, runs 63 → hits 18);
-  hatches 0 (+0) → no owner line owed; do-or-drop: both `### dry` rows are 3 days old
-  (< 1 month) → kept. look-back: the gate stages its regen files — verified potential.md
-  keeps the real delta while 6 stamp-only shards were restored.
-- [x] Step 4: DONE — 3 hypothesis property tests added
-  (`test_passport_dates_properties.py`: never-crash on arbitrary perception output, MRZ
-  candidate verbatim-from-input, expired-iff-calendar); manual mutation probes: turn-limit
-  subtype set emptied → killed (1 failed) · passport route flipped to Claude → killed
-  (3 failed) · TTL eviction dropping RUNNING tasks → SURVIVED → killed by new
-  `test_a_running_read_older_than_the_ttl_survives_eviction` (green → red-on-mutant →
-  green). look-back: the surviving mutant was exactly a docstring promise with no test
-  behind it.
-- [x] Step 5: DONE — radon avg A(3.45) (the E-rank `send` is pre-existing,
-  ordering-pinned, ratchet-governed); vulture 1 hit = false positive (SessionStore used in
-  a string cast, line 397); bandit 2×B608 = the known static `_COLUMNS` false positives;
-  `pip-audit`: no known vulnerabilities; gitleaks over `cee65104a^..HEAD` (16 commits): no
-  leaks. No high-confidence reachable issue. look-back: checked B608 against the
-  2026-07-05 diagnosis instead of re-litigating blind.
-- [x] Step 6: DONE — six Sonnet reviewers on `2ab0a97e7..ff92f4696`; fixes committed
-  `f9adfb2d8`. code-reviewer: 1 CONFIRMED HIGH — 11/21 faces crash the turn (1-item
-  remainder chunk vs sendMediaGroup's 2-10 rule) → single-photo guard in `_send_albums` +
-  boundary test. silent-failure-hunter: no findings (fail_and_clear verified LIVE).
-  type-design: photo-id dedup shipped (TDD) · prefetch ceiling comment reworded · the
-  SurfaceConfig max_turns untruthfulness DEFERRED to the new `engine-turn-policy` backlog
-  row (verified deeper: one lab config feeds TWO managers with different budgets — a config
-  redesign, not a patch). comment-analyzer: 6 comment-vs-code contradictions fixed (worst:
-  the §4.10 comment described the amnesia bug T11 fixed as still-current behaviour);
-  push-back on 1 (re-adding MRZ wording to a brain-read description would violate the
-  owner's ban; the mrz argument can no longer arrive). code-simplifier: 1 adopted
-  (split_photo_line dead filter), 1 self-reverted by drift-lock. pr-test-analyzer: both
-  gaps (DONE-overflow trim · album caption overflow) closed with kill-verified tests + the
-  advisor no-read-date example. All three previously-surviving mutations re-probed → all
-  killed. Worktrees: agent copies removed at harvest; `git worktree list` = main checkout
-  only; agent branches deleted (no unique commits). look-back: a kill-check `git checkout`
-  swept my own album fix — caught immediately, re-applied, suites re-run green.
-- [x] Step 7: DONE — final `pytest tests/` → 8676 passed · 7 skipped · 1 xfailed (30.3s);
-  ruff check + format clean on all 11 changed .py files; mypy canonical scope → Success
-  (659 files); mypy on the 3 changed test files → Success. look-back: the first final run
-  red-flagged the dry shards (my own step-6 edits) — regenerated + stamp-churn restored
-  before claiming green, not after.
-- [x] Step 8: DONE — two fix commits, both pre-authorized: `ff92f4696` (gates 1–5, before
-  reviewer dispatch per retro-P13) and `f9adfb2d8` (step-6 findings). look-back: the
-  first commit's suite count was written before measuring — caught by the evidence rule,
-  verified 8670 immediately after; the number held.
-- [x] Step 9: DONE — citation-sweep: 3 files (design · plan · hand-off) → 0 hits
-  repointed (zero external references; only self/backlog/ledger, all dying in this same
-  commit); deletions: both plan docs + the hand-off + the vision-speed backlog row (design
-  deleted — vision-speed is its LAST phase); no retired feature spec owed (the retired
-  anti-fraud contract's brain file was deleted in-phase with its own sweep); orphan sweep:
-  ZERO orphans (every plans/ + handoff/ file has a backlog row); worktree-branch sweep:
-  `git branch` = main + master only — no worktree-* branches; NO next phase seeded
-  (identity-merge stays owner-word-gated per the backlog row's own text). look-back:
-  re-grepped the citations AFTER the step-6/9 edits too — the engine-turn-policy backlog
-  row deliberately does NOT cite the deleted design.
+- [x] Step 1: DONE — triage NON-TRIVIAL (new domain boundary + state-machinery extension +
+  brain wording), full chain run. look-back: re-checked against the TRIVIAL shortcut — a
+  one-way authority transfer with 4 forks is not mechanical; nothing missed.
+- [x] Step 2: DONE — appetite set at one working day BEFORE research; the session fit inside
+  it. look-back: the timebox held because web research was skipped; local reading was the cost.
+- [x] Step 3: DONE — local deep read in main context: `mcp_producer_tools.py` (all 2284
+  lines), `program_age_block.py`, `effective_program.py`, `verdict_plan.py`,
+  `pending_verdict.py`, `compute_doctor_1st.py`, `doctor_dispatch.py` (all 650),
+  `lab_sink.py` (all 283), `doctor_sink.py::program_switched_by_doctor`, `snapshot.py`,
+  `panels.py`, `send_service.py::rebuild_send_program`, `lab_intake_service.py::record`,
+  `libs/lab_link` port signatures, `libs/vision/prompt.py`, `fresh_cycle.py`, `card_mode.py`,
+  the foundation design (all 519 lines), backlog rows 61–62. External-dependency checks: NONE
+  REQUIRED — the design adds no external API/service/model/storage (the §3 change list touches
+  only repo modules). Spike: none — no load-bearing external bet exists to probe. KEY facts
+  re-verified at source (citation opened): came-gate `mcp_producer_tools.py:936-946` ·
+  doctor-side switch writes column+event `doctor_sink.py:371-407` · merge keeps surviving
+  fills `snapshot.py:114-126` · d1→d2 forward fires on ANY verdict kind
+  `doctor_dispatch.py:80-99` · accept hook + `_ACCEPT_VERDICTS` `lab_intake_service.py:264-320`
+  · `create_send` port shape `libs/lab_link/__init__.py:81-91`. Reuse verdict (design §2):
+  extend `apps.potential.adapters.lab_sink` · `libs.lab_link` ·
+  `apps.potential.services.track_state.effective_program` · `apps.potential.mcp_producer_tools`
+  · `apps.lab.models.snapshot` · `apps.lab.services.send_service` ·
+  `apps.potential.services.doctor_dispatch`; build new (no catalog neighbour — probe report
+  pasted in design §New components/concepts): `track_state/primaries.py`. dry skill invoked;
+  all 11 card shards read. look-back: `compute_doctor_2nd.py` was not read line-by-line
+  (symmetry verified via its duty-split greps + imports) — no design claim rests on its
+  internals.
+- [x] Step 4: DONE — design §1 (context · drivers · success · out-of-scope). look-back: the
+  drivers include the one-boundary-two-consumers constraint the seed itself flagged.
+- [x] Step 5: DONE — ONE owner question (the boundary unification); answered «от первого
+  принятого» (recorded in design §1). Process cost: two AskUserQuestion attempts rejected;
+  the third — plain-RU chat prose with a concrete example — worked; lesson persisted to
+  memory `feedback_no_option_buttons_plain_ru`. look-back: no other clarify point needed the
+  owner (the stuck-round hole was surfaced; he deferred it in his own words).
+- [x] Step 6: DONE — `superpowers:brainstorming` invoked for its solution work; options per
+  fork in design §2. look-back: the doctor-side switch path was VERIFIED at source before
+  choosing D3(ii), not assumed.
+- [x] Step 7: DONE — weighted matrix skipped: every fork has one dominant criterion, stated
+  per-fork in design §2 (dev-design §7 exemption). look-back: D3 had 3 options but a single
+  criterion (brain-proof wall) dominated — a matrix would have been ritual.
+- [x] Step 8: DONE — `pre-mortem` invoked in design-grill mode (no PRE-MORTEM.md, no
+  AskUserQuestion ritual, per dev-design §8); causes G1–G10 + inversion + prerequisite
+  feasibility in design §5. look-back: G6 (top-up routed to the doctor who already ruled) was
+  found ONLY by the grill — it produced change 7; the grill paid for itself.
+- [x] Step 9: DONE — doc `docs/development/plans/2026-08-01-primary-and-transition-design.md`;
+  the §3 numbered overview was presented to the OWNER FIRST in plain RU («чего не хватает?»)
+  → approved «закрывай дизайн»; folder/package layout: NO new packages, stated to the owner
+  in the same message; conventions applied (frozen dataclass fold, additive JSONB keys per
+  database.md §20, refusal choke-point logging). Spec drafting: deltas ENUMERATED in design
+  §4.10 (track-b.md · lab send-lifecycle · brain docs) — the full harden-skill template pass
+  is Execute's finalize step per the knowledge-sync gate (draft @Design = the enumerated
+  deltas + the §4.9 brain principles, authored in this Fable session per agent-models.md).
+  look-back: change 8 initially had no §4 section — caught at step 10, fixed.
+- [x] Step 10: DONE — author self-review in main context (design §6): duplication /
+  contradictions / ambiguity / scope / edges / assumptions; one fix applied (§4.8 vocabulary
+  section inserted, §4.10 renumbered). look-back: the round-vs-cycle scoping ambiguity was
+  the sharpest catch — now explicit in §4.2.
+- [x] Step 11: DONE — owner approval: the §3 overview approved in chat («закрывай дизайн»);
+  the final doc follows that approved list 1:1 — no deviation occurred, so no re-ask was
+  owed. Ledger written + staged; hand-off `docs/development/handoff/primary-and-transition.md`
+  created with NEXT: Plan; backlog row synced; commits per the hand-off hash rule. Selfheal
+  observations journaled this session: 0 (honest zero — the one process finding was
+  owner-communication feedback, persisted to private memory, not an estate artifact defect).
+  look-back: the pending selfheal run-4 report was rendered + `mark_report_shown(4)` called
+  at session start (stamped=0 rows, flag cleared) — nothing else was pending.
