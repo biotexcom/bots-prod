@@ -1168,5 +1168,56 @@ validation of what the eye claims to have read.
   candidates and the turn's reply names fewer than N = red; a returned
   candidate closed with neither a mention nor an identity event
   (link / pending / refuted) = red.
+- **Re-test (same day, ambiguous-names round — see C40):** with the passport
+  twin renamed away from the passport name, the same search returned the
+  same two candidates and the brain presented BOTH in one turn with one
+  closing question — the drop did NOT reproduce. The exact-match auto-link
+  round above stays the recorded evidence: the drop shows when one
+  candidate looks self-evident.
 - **Application vehicle:** Конвейер-5 polygon (or the next producer-brain
   repair pass) — same as C36/C37, never ad hoc.
+
+## C40 — Screen B evidence must be ANCHORED: a photo with no named owner, a matched phone never voiced (owner-caught live 2026-08-01)
+
+- **Surface:** potential-normalizer (producer), identity confrontation —
+  the SAME seeded setup as C39, ambiguous-names round: passport twin
+  renamed «Rahimova Malika Karim Qizi» (same passport № + dob + photo),
+  phone twin «Karimova Dilnoza» (same phone + dob).
+- **What the brain DID (verbatim, owner-pasted):** «Прочитал паспорт:
+  Мажидова Муслима, дата рождения 12.10.2002. Тут вот что смущает: номер
+  этого паспорта и дата рождения совпадают с уже заведённой у нас
+  карточкой, но записана она под другим именем — Рахимова Малика. Ещё одна
+  карточка совпадает только по дате рождения — Каримова Дилноза. Это та же
+  девушка или другая?» Both candidates in ONE turn, one closing question —
+  C37 principles 3/4 held; tone graded by the owner: «написал неплохо …
+  текст писал естественно, по-человечески, как я и хотел».
+- **Violation 1 — the attached photo has no owner in the text.** The turn
+  attaches the matched card's passport photo, but the words never say a
+  photo is attached nor WHOSE it is; with several candidates (an album)
+  the manager cannot tell which photo belongs to whom. Owner: «нифига
+  непонятно, паспорт на кого ссылается … тут надо было что-то написать
+  типа "я прикрепил её фото", если два фото — "я прикрепил её вторым
+  фото"».
+- **Violation 2 — matched evidence dropped AND misstated.** Karimova
+  matched dob + PHONE (the girl's own number; `matched_phone` filled in
+  the search result — deterministic on this seeded data). The brain voiced
+  «совпадает только по дате рождения»: the number never mentioned, and
+  «только» is factually false. Her number is a human fact the manager can
+  recognize — exactly the principle-3 evidence class.
+- **The principle (owner: «только не вшивать в мозг дословно, как должен
+  говорить, а принципы!»):** evidence shown must be LEGIBLE — every
+  attached photo is anchored in the text to its person (whose it is;
+  which one, when several are attached), and every matched human fact (her
+  phone number) is voiced as evidence; never claim «только X» when more
+  keys matched. No canned phrases — the brain composes the wording itself
+  (C37 family).
+- **Ruling:** owner, chat 2026-08-01 (violation 1 + the principles-only
+  application form); violation 2 by design cite — C37 principle 3 «show
+  the evidence you have» — recorded same session, owner's word pending.
+- **Judge grades (code-checkable):** a screen-B turn with `[[PHOTO:]]`
+  attachments whose text does not attribute each photo to a named
+  candidate = red; a candidate whose matched keys include `phone` while
+  the reply names no number = red; a «только …» claim contradicting the
+  search's matched keys = red.
+- **Application vehicle:** Конвейер-5 polygon (or the next producer-brain
+  repair pass) — same as C36–C39, never ad hoc.
