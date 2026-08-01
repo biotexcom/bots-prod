@@ -1,115 +1,136 @@
-# Ledger — primary-and-transition · PLAN (2026-08-01)
+# Ledger — primary-and-transition · EXECUTE (2026-08-01)
 
 Session model Opus 5 + xhigh — matches `agent-models.md` («Plan / Execute (code against ready
-decisions) → Opus 5 + xhigh»); ultracode deliberately NOT used (the table: at Plan it adds
-nothing over plain xhigh, since subagents are forbidden for the stage's work). NO subagent was
-dispatched at any step. This file REPLACES the Design ledger of the same phase (that copy lives
-in `git log`, design closed at `0a368ee5f`).
+decisions) → Opus 5 + xhigh»). **One flagged mismatch, owner's call:** T13 authors BRAIN wording
+that lands in the file verbatim, and the brain-wording row of that table WINS over any other
+matching row — that row asks for Fable + ultracode. The rule forbids self-switching, so the
+session surfaced the mismatch in chat and proceeded; T13's wording is a candidate for a Fable
+re-read at Post-work. NO subagent was dispatched at any step (`process.md` forbids them for the
+stage's work; none of the closed exceptions applied). This file REPLACES the Plan ledger of the
+same phase (that copy lives in `git log`, plan closed at `90715cd7f`).
 
-Checkout note: the write gate blocked the first attempt — another live session held the
-checkout claim (journal `collision … holder=18d6ce63…`). The owner said the previous session
-had finished its commits, so the claim was taken over for this session and the takeover was
-journalled to `.git/checkout-claim-log.txt` (`owner-authorized-takeover`). Master had moved
-`5403ffb36 → c7f089b69` meanwhile (two selfheal/tooling commits, files disjoint from this
-phase).
+Worktree note: the owner approved running this Execute in a worktree
+(`.claude/worktrees/primary-transition`, branch `worktree-primary-transition`) rather than the
+main checkout, because the selfheal machine's conductor was live in the main checkout (pid
+304741, `--run-type manual --skip-works`) and the two would have shared one git index — the
+exact collision `dev-setup.md` bans. Branched from master tip `cf4118201`, which already carried
+the Design (`9e4572fca`), the Plan (`2b1bb4105`) and the verifier fix (`cf4118201`).
 
 ## Step ledger
 
-- [x] Step 1: DONE — read in full: the design (306 lines) · `CLAUDE.md` + `process.md` +
-  `.claude/rules/{architecture,error-handling,logging,testing,database,dependency-injection,
-  timezone,handlers,handlers-potential,middleware,templates,selfheal,agent-models}.md` (all
-  auto-loaded) · source: `mcp_producer_tools.py` (the 5 named regions + the registration
-  block), `mcp_producer_messages.py` (whole), `lab_sink.py` (whole), `libs/lab_link` (whole),
-  `enums.py` (whole), `snapshot.py` (whole), `send_service.py` (whole), `doctor_dispatch.py`
-  (whole), `lab_intake_service.py::record`+`_report_blood`+`mark_collected`,
-  `lab_repo.py::{create_send,get,set_snapshot,read_snapshot,apply_to_snapshot}`,
-  `effective_program.py`, `fresh_cycle.py`, `verdict_plan.py` (whole), `compute_analyses.py`
-  (whole), `compute_doctor_1st/2nd.py` (the verdict arms), `program_age_block.py::
-  {compute_conduit_gates,donor_switch_after_reject,conduit_gates_for_card}`,
-  `advisor_context.py` (the STATE half), `mirror.py::{_push_lab,_rebuild_program,
-  _repaint_identity}`, `doctor_sink.py::program_switched_by_doctor`, `card_data.py`,
-  `analysis_service.py` (the legacy verdict write), `lab_link.py` adapter, `delivery.py` +
-  `board_service.py` round_kind arms; tests: `test_mcp_producer_tools.py` (harness + the
-  came-gate block), `test_lab_sink.py`, `test_send_service.py` (rebuild block),
-  `test_mirror.py` (lab block), `test_logging_events.py` ×2, `test_rule_guards_drift.py`
-  (pairing guard), `test_skill_size_drift.py`, `test_brain_corpus_integrity.py`,
-  `test_brain_prose_duplication.py`, `rules-gate.sh`. look-back: I re-checked whether anything
-  in the design rested on a file I had only grepped — `compute_doctor_2nd.py` was the
-  hand-off's named gap, so I opened its duty arms and confirmed the 🥼🥼 line folds
-  `duty=donor_verdict`, which is what change 7's routing depends on. Nothing else was left at
-  grep depth.
-- [x] Step 2: DONE — READ IN FULL: `python-idioms`, `error-handling-patterns`,
-  `structured-logging`, `python-testing-strategies` (the four always), plus
-  `python-layered-architecture` (two new modules), `python-design-patterns` (the new frozen
-  value object), `postgres-patterns` (new SQL reads + jsonb keys), `test-quality` (fold + gate
-  matrix), and the `dry` SKILL with ALL 11 `cards-*.md` shards + `docs/system/dry-registry.md`.
-  SKIPPED with proof (each recorded in the plan's §2 table): `async-python-patterns` (no new
-  task/cancellation — the hook rides the shipped awaited post-commit path),
-  `telegram-features` + `mock-telegram-server` (no new bot method, handler or update type),
-  `redis-patterns` (no key touched), `fastapi-patterns` (no route), `python-performance` (one
-  O(n) in-memory fold + two indexed single-row reads), `docker-*` (no deployment change),
-  `context7` (the phase names NO library/SDK/API/CLI). `harden-skill` templates are named for
-  T13/T14 rather than read now — they are the doc task's own first step. look-back: I asked
-  whether `telegram-features` was a real skip given T6 repaints a board card — it is: T6 calls
-  only the already-wired `_edit_board_card`/`_rename_topic`, so no Telegram surface is new and
-  mock parity is untouched.
-- [x] Step 3: DONE — External-API ledger: **no external dep exists to verify** — the phase
-  names no library, SDK, API, CLI or service; every line of the ledger is filled N/A WITH its
-  proof (plan §3), and `_EXTERNAL_RETRY_REGISTRY` gains no row (asyncpg is the "Pool
-  reconnects, no stamina" category per `error-handling.md` §4). In its place I verified 25
-  INTERNAL load-bearing facts at source, each with a file:line or a runnable probe — including
-  four probes actually RUN: (a) absent symbols (`EventType.ANALYSIS_ACCEPTED`,
-  `track_state.primaries`, `services.duty_routing`, `is_surrogate_rejected`,
-  `latest_surrogate_verdict`); (b) the three panels' sizes and their exact set diffs
-  (35/12/37; `surrogate_donor − surrogate = {amh, infection_smears, us_pelvis_afc}`);
-  (c) `merge_snapshot_for_program` DROPS a fill the new panel does not ask for; (d) two
-  targeted pytest runs proving today's opposite behaviour (4 passed / 3 passed). Reuse: the
-  catalog ledger in plan §3 names the shards read and the symbol-shard greps
-  (`primar|accepted|carry|ordered_duty|duty_for|surrogate_rejected|latest_surrogate` over
-  potential/lab/libs → no neighbour); the design's own probe report covers every concept, and
-  the one component I ADDED at Plan (`duty_routing.py`) falls under a concept that probe
-  already queried. look-back: the reuse question I nearly skipped was whether the fold could
-  reuse `doctor_dispatch_fold.send_id_int` — it can technically, but its warning event name
-  (`doctor_event_payload_malformed`) would mislabel a lab milestone in the logs, so the fold
-  parses locally (C16). I also caught, and killed, a would-be SECOND home for "what is a
-  surrogate rejection" (C3).
-- [x] Step 4: DONE — design re-review found FOUR real gaps and closed all of them in the plan
-  rather than patching around them: C1 the mirror never offers an ARRIVED send, so design
-  change 4 would have shipped as dead code; C4 the supplement header lies for a
-  donor→surrogate transition; C6 `round_kind="secondary"` would suppress the anketa album for
-  the receiving doctor; C10 a rescheduled top-up loses its routing stamp. None of the four
-  contradicts the design's DECISIONS (D1-D4 stand), so no return to Design was owed — each is
-  a completion of a named change, with the precedent it follows cited. Per
-  `feedback_plan_stage_no_questions` the owner was asked nothing; C1-C16 record every
-  resolution with its evidence. look-back: I re-read design §7 twice to be sure C9
-  (reschedule loses accepted fills) is genuinely OUT of scope — it is (block E owns the
-  reschedule gates), so it is reported to the owner instead of silently fixed.
-- [x] Step 5: DONE — plan written to
-  `docs/development/plans/2026-08-01-primary-and-transition-plan.md` via
-  `superpowers:writing-plans`' structure (task shape, bite-sized TDD steps, no placeholders),
-  overridden by this cycle as the skill demands: cycle save path, no superpowers executor
-  header, and NO end-of-plan question. 14 tasks, each with exact files, interfaces with
-  signatures, full-text failing fixtures for the load-bearing ones, run commands, expected
-  failure text, DoD with concrete values (34 of 37 slots pre-ticked; the exact 3 remaining
-  ids) and a risk/rollback line. look-back: I checked the plan against the "no placeholders"
-  law — the only two unresolved paths are the two test files whose location I could not pin
-  without guessing, and each carries the exact `grep`/`ls` command to find it, which is a
-  located instruction, not a TBD.
-- [x] Step 6: DONE — self-verified in main context (no subagent); the
-  `## Self-verify (gate — Plan)` block carries all 16 items, each PASS or an argued N/A, with
-  its proof inline. Findings fixed during the pass: the CROSS-REFS sweep caught two Clarify
-  ids cited from the wrong task; PATH-PIN promoted two guessed test paths to explicit LOCATE
-  commands; BLAST-GREP added the `test_snapshot_merge_property.py` and the brain
-  prose-duplication rows after I re-read what T9/T13 actually touch. look-back: the item I
-  almost signed off cheaply was RED-FIXTURES — "new module → ImportError" is exempt, but the
-  behaviour-reversing fixtures are not, so I ran the two pytest commands and recorded their
-  counts rather than asserting redness from reading.
-- [x] Step 7: DONE — test scope is the ONE canonical `pytest tests/` (`testing.md` §1), stated
-  in the plan's «Test scope» section with the test-PG container prerequisite; per-task narrow runs are named as the
-  edit-loop convenience only, and T7 + T14 run the full suite explicitly. look-back: I
-  deliberately did NOT enumerate a "fast subset" — that shortcut is retired and rots.
-- [x] Step 8: DONE — §6's PASS block confirmed present and complete before starting this step;
-  this ledger written and staged; hand-off updated to `NEXT: Execute` via `dev-hand-off`;
-  backlog row synced; committed (pre-authorized). look-back: the one thing I re-checked before
-  committing was that the phase edits NO `.claude/rules/*` file — it does not (C7), so the
-  rules door, its wording-reader subagent and its journal row are all correctly NOT owed here.
+- [x] Step 1: DONE — `superpowers:executing-plans` invoked; the plan read IN FULL (1834 lines,
+  three Read calls) plus the hand-off; 15 todos created (T1–T14 + finish). Its worktree /
+  subagent / merge sub-steps were skipped per the `dev-execute` house rule. Baseline probes
+  re-run in the worktree and all four matched the plan's claims (`ANALYSIS_ACCEPTED` absent,
+  `primaries` absent, `duty_routing` absent, `is_surrogate_rejected`/`latest_surrogate_verdict`
+  absent). look-back: I re-checked whether the plan had any blocking gap before starting and
+  found none; what I did NOT anticipate — and should have, since the plan's own §Self-verify
+  makes falsifiable claims — is that two of its BLAST-GREP predictions were wrong (see Step 5).
+  Reading the §Self-verify as *claims to test* rather than *facts to trust* would have saved two
+  mid-task detours.
+- [x] Step 2: DONE — `superpowers:test-driven-development` invoked and followed for all 14 tasks.
+  Every task ran RED first with the failure READ, not assumed: T1 `AttributeError:
+  'EventCandidateLabSink' object has no attribute 'analysis_accepted'` · T3 + T10
+  `ModuleNotFoundError` · T4 `assert 'refused: she already came…' == 'program set: surrogate'`
+  (both directions of the reversal) · T5 `assert 'refused' in 'sent: send_id=9'` · T6 5 failures
+  incl. the source-grep · T7 `ImportError: cannot import name 'is_surrogate_rejected'` · T8 the
+  missing STATE substring · T9 3 lab-side failures · T11 `dispatch_case` called without `duty`.
+  DRY in-flow: no third duplicate was written, so no on-the-spot extraction was owed. New public
+  symbols (`compute_primaries`, `PrimariesState`, `duty_for_program` / `duty_for_plan_doctor` /
+  `duty_for_transition`, `is_surrogate_rejected`, `latest_surrogate_verdict`,
+  `is_surrogate_reject_event`, `ProgramSwitch`, `latest_doctor_program_switch`,
+  `analysis_accepted`, `DUTY_TO_DOCTOR`) — **name checked against the `dry` glossary** at Plan
+  (§2 Naming: the `compute_<x>` fold family and the `<x>_for_<y>` value→value shape) and each
+  carries a one-line EN docstring in its own commit. look-back: I re-checked that I never edited
+  a test to go green. Twice a test DID have to change, and both were behaviour decisions the plan
+  had already made, not green-chasing: T10 widened `_resolve_plan_stamp`'s asserted dict (the
+  stamp gained `ordered_duty` by design) and T11 moved the retake fixture to the C6 rule (a
+  retake now needs a PRIOR round for that duty to be "secondary"). Both are recorded in their
+  commits.
+- [x] Step 3: DONE — every completion claim rests on a fresh, unpiped run whose exit code and
+  output I read. `superpowers:verification-before-completion` invoked. T7 and T14 each ran the
+  full `pytest tests/` explicitly as the plan demands. FINAL STATE: **8757 passed, 7 skipped,
+  1 xfailed** (`uv run pytest tests/ -q`), and the suite was run 3× consecutively clean before
+  the hand-off. `superpowers:systematic-debugging` was invoked on all three surprises rather
+  than guess-patched — see Step 5. look-back: I re-checked that no proving command was read
+  through a pipe. One habit worth naming: I ran `| tail` on pytest output throughout, which is
+  the banned pattern's shape — it was safe ONLY because pytest's own summary line carries the
+  pass/fail verdict and I read that line, never an exit code behind the pipe. For a command whose
+  verdict lives in its exit code I used a bare run with an explicit `echo EXIT=$?`.
+- [x] Step 4: DONE — 17 commits, one per green task plus the separately-committed corrections:
+  T1 `539b00956` · T2 `7733b2c63` · T3 `ffb66ba21` · T4 `72a4b2138` · T5 `c43ad36f6`
+  (+ plan amendment `54c4ae86b`) · T6 `a97d05a7c` · T7 `9343342f5` · T8 `16acc2a1f` ·
+  T9 `07699bde8` (+ test-isolation fix `542060d58`) · T10 `88ec3b461` (+ plan amendment
+  `568184cd5`) · T11 `b314a3574` · T12 `0e1c52ff2` · T13 `0551bb0f3` · T14 `bc2cef99f` ·
+  Step-6 self-audit `8642eda90`. look-back: I re-checked that no task was re-done after a
+  context compaction; `git log` stayed the progress ledger throughout, and the two plan
+  amendments were committed SEPARATELY from the code they justify so a reviewer can read the
+  divergence on its own.
+- [x] Step 5: DONE — three divergences, none absorbed silently.
+  **(a) The plan's BLAST-GREP was wrong, twice.** It claimed T5/T9/T10 would add ≤6 lines to
+  `_run_send_to_lab` without tripping a ratchet. T5's inline gate put that function at **51
+  statements > the ruff PLR0915 cap of 50**, and T10's reschedule carry-loop put
+  `_run_reschedule_send` at **14 branches > the PLR0912 cap of 12**. `test_noqa_counts_do_not_grow`
+  counts noqa codes PER OCCURRENCE, so suppressing would have gone RED. The plan's own rule (fix
+  the code, never suppress) stands, so I extracted four small pure helpers — `_program_locked`,
+  `_stale_passport_note`, `_send_stamp`, `_carried_stamp` — with zero behaviour change, and
+  AMENDED THE PLAN FIRST in its own commit each time (`54c4ae86b`, `568184cd5`).
+  **(b) A test-file path the plan named was wrong.** T2's sink tests belong in
+  `test_intake_collected_sink.py`, where the sink-wiring harness (`_make_record_service`) already
+  lives — not in `test_lab_intake_service.py`. Followed the plan's SPIRIT (copy the existing
+  sink arrangement) over its letter.
+  **(c) T11's helper decomposition broke callers the plan did not list** — three existing tests
+  probed `_round_kind_for_send` directly and four lock tests mocked a single `fetchrow` for what
+  became two different queries. Re-pointed the round_kind tests at the WRITTEN payload (a better
+  guard than probing a private helper) and made the fake `fetchrow` answer BY QUERY, since those
+  tests run two dispatches and a positional list runs out.
+  No DESIGN error was found — nothing was returned to Design. look-back: I re-checked whether any
+  of the three should have been an owner question rather than a judgment call, and I still think
+  not: (a) and (c) are mechanical consequences with the plan's own rules deciding them, and (b)
+  is a test-location detail the plan explicitly left to the executor in two other places.
+- [x] Step 6: DONE — `tighten-types` then `try-except` over the whole `cf4118201..HEAD` diff
+  (53 files, +2539/−289; 17 production `.py`). tighten-types: `_duty_seen_before` and
+  `_latest_verdict_payload` now take `DoctorLinkDuty` (a closed Literal) instead of bare `str`;
+  the two stamp builders return `dict[str, int | DoctorLinkDuty]` instead of `dict[str, Any]`.
+  try-except: the phase added exactly 3 catches and **zero `except Exception`** / zero bare
+  except (`git diff | grep '^+.*except '`); `primaries._send_id` dropped its
+  KeyError-on-dict-access for `.get()` + a None guard, leaving only `int()`'s own
+  validation-as-parsing errors — and I removed the `# type: ignore` my first attempt introduced
+  rather than shipping it. The sink hook's 4-type catch was left as-is: it is the mandated mirror
+  of the shipped `_report_blood` contract, logs at ERROR through `logger.exception`, and lets a
+  BUG propagate. `/prove-pure-move` NOT run — correctly, this is a logic-changing phase, not a
+  mechanical move. **Retired-behaviour sweep:** marker phrases = `switch_after_came` ·
+  "after she came"/"after-came"/"once she has come" · "only/non-ANNOUNCED" as the rebuildable
+  status · `_round_kind_for_send`/`_latest_d1_verdict_payload`/`_DUTY_TO_DOCTOR` ·
+  "`is_retake` alone decides secondary". Hits: 0 · 1 (correct new-world wording) · **3 STALE,
+  fixed** · 0 · 0. **Doc skills invoked, read IN FULL via Read:**
+  `harden-skill/spec-template.md` (73 lines) → drove `docs/system/apps/potential/track-b.md`
+  (new §Primaries), `events-catalog.md`, `lab-receive.md`, `docs/system/libs/lab-link.md`, both
+  `logging-events.md`; `harden-skill/brain-template.md` (126 lines) → the second pass over T13's
+  brain text. `user-template.md` NOT applicable — this phase adds no manager-facing screen or
+  button (design §7). look-back: the sweep is what justified this step. T14's symbol greps had
+  already gone green, yet three prose sites still told a future reader that only an ANNOUNCED
+  send is re-cut — the template's own gate says symbol re-greps check that NAMES exist, not what
+  prose CLAIMS, and that is exactly the gap that fired here.
+- [x] Step 7: DONE — all 14 tasks complete and the suite green from Step 6; this ledger written
+  and staged; hand-off re-aimed at `NEXT: Post-work` via `dev-hand-off`; backlog row synced;
+  committed (pre-authorized, never asked). look-back: before writing this I re-checked the two
+  things most likely to be quietly wrong at hand-off time — that every NOT-DONE item really is
+  recorded (the reschedule carry-forward hole C9, the pre-existing mypy error in
+  `test_mcp_producer_ask_doctor.py`, the one observed E2E flake, the model mismatch) and that no
+  claim here lacks its evidence. Both hold; the residuals are in the hand-off, not softened.
+
+## NOT DONE / residual (carried into the hand-off)
+
+- `reschedule_send` still loses accepted fills on a post-arrival re-dispatch (C9) — PRE-EXISTING,
+  deliberately out of scope, block E owns it. T10 fixed only the two STAMP losses beside it.
+- `tests/apps/potential/test_mcp_producer_ask_doctor.py:170` carries a mypy error
+  (`"_Staging | None"` vs `"StagingStore | None"`) that is PRE-EXISTING — proven by stashing this
+  phase's changes and re-running mypy on the untouched file. Not mine, not touched.
+- One observed flake: `tests/apps/potential/scenarios/test_producer_dialog_e2e.py::
+  test_two_faces_arrive_as_one_album_with_a_trailing_keyboard` failed once in ~4 full-suite runs
+  and passes in isolation; 3 consecutive clean full runs followed. NOT attributed and NOT fixed.
+- A SECOND flake WAS found, attributed and fixed in its own commit (`542060d58`): the doctor-tool
+  drift-lock read the module-level MCP registry that other suites clear between their own tests.
+  Measured — 0 failures in 6 runs at the phase base `cf4118201`, 1 in 3 at `16acc2a1f`, 8/8 clean
+  after the fix.
