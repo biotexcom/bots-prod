@@ -50,6 +50,7 @@ from apps.potential.services.track_state.effective_program import is_donor_rejec
 from apps.potential.services.track_state.pending_verdict import (
     pending_doctor_verdict,
 )
+from apps.potential.services.track_state.primaries import compute_primaries
 from apps.potential.services.track_state.question_state import (
     QuestionPerformer,
     QuestionStateKind,
@@ -932,17 +933,19 @@ async def _run_set_switch_program(args: dict[str, Any], ctx: ToolContext) -> Too
         )
         if block is not None:
             return _refuse(ctx, "set_switch_program", contact_id, block)
-        came_on = card.analyses.came_on
-        if card.analyses.kind is TrackBStageKind.ACTIVE and came_on is not None:
-            # fix-3 §4.14: the lab is already filling her panel — a switch would
-            # re-cut it mid-collection. The legal paths are finishing the panel
-            # or cancelling the visit; both close this send first.
+        if compute_primaries(card.events).started:
+            # primary-and-transition §4.3: the boundary is the round's FIRST
+            # ACCEPTED analysis (it REPLACES the fix-3 §4.14 came-gate — between
+            # arrival and the first accept a switch is allowed again, the owner's
+            # «пришла, но сдача сорвалась» escape). The wall never reads
+            # `decided_by`: a doctor-decided switch rides his own surface
+            # (`program_switched_by_doctor`), so the brain cannot lie past it.
             return _refuse(
                 ctx,
                 "set_switch_program",
                 contact_id,
-                f"already came on {came_on}",
-                reply=ProducerMsg.switch_after_came(came_on),
+                "primaries_started",
+                reply=ProducerMsg.SWITCH_AFTER_PRIMARIES,
             )
         prev_program = card.contact.program_type
         if (

@@ -17,6 +17,7 @@ from dishka import AsyncContainer, Provider, Scope, make_async_container, provid
 
 from apps.potential.errors import PassportDobMissingError
 from apps.potential.mcp_producer_messages import ProducerMsg
+from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.enums import EventType, TrackBStageKind
 from apps.potential.repositories.lab_partners_reader import LabPartnersReader, LabRow
 from apps.potential.repositories.passport_repo import (
@@ -130,11 +131,37 @@ def _passport_row(
     )
 
 
+def _accept_event(send_id: int = 9, eid: int = 500) -> CandidateEvent:
+    """The boundary milestone the primaries fold reads."""
+    return CandidateEvent(
+        id=eid,
+        contact_id=101,
+        event_type=EventType.ANALYSIS_ACCEPTED,
+        payload={"send_id": send_id, "panel_item": "hiv", "accepted_on": "2026-08-01"},
+        created_at=datetime(2026, 8, 1, tzinfo=UTC),
+        created_by=0,
+    )
+
+
+def _added_to_pipeline(eid: int = 501) -> CandidateEvent:
+    """A new cycle — `compute_primaries` resets on it (grill G3)."""
+    return CandidateEvent(
+        id=eid,
+        contact_id=101,
+        event_type=EventType.ADDED_TO_PIPELINE,
+        payload={"disposition": "wants_program"},
+        created_at=datetime(2026, 8, 2, tzinfo=UTC),
+        created_by=0,
+    )
+
+
 def _card(*, kind: TrackBStageKind, age: int | None = 24) -> MagicMock:
     card = MagicMock()
     card.analyses.kind = kind
-    # fix-3 §4.14: she has NOT come to the lab by default — a bare MagicMock
-    # attribute is truthy, and it would falsely trip the after-came switch gate.
+    # primary-and-transition §4.3: arrival no longer closes the switch — the
+    # boundary is her first ACCEPTED analysis, which lives in `card.events`.
+    # `came_on` stays None by default because a bare MagicMock attribute is
+    # truthy and other belts read it.
     card.analyses.came_on = None
     card.contact.age = age
     card.contact.date_of_birth = None
@@ -510,15 +537,14 @@ async def test_send_to_lab_implicit_switch_writes_event(
     assert switched[0].kwargs["payload"]["decided_by"] == "manager"
 
 
-async def test_switch_refused_after_she_came_to_the_lab(
+async def test_switch_refused_after_the_first_accepted_analysis(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    # fix-3 §4.14: from arrival the panel is already being filled — a switch
-    # would re-cut it under the operator's hands. Finish or cancel the visit
-    # first; the refusal names the day she came.
+    # primary-and-transition §4.3: from her first ACCEPTED analysis the program
+    # decision belongs to her doctor — the manager relays, never switches.
     card = _card(kind=TrackBStageKind.ACTIVE)
     card.contact.program_type = "donor"
-    card.analyses.came_on = date(2026, 7, 30)
+    card.events = [_accept_event(send_id=9)]
     mocks.fetcher.fetch_card.return_value = card
 
     out = await tools["set_switch_program"].run(
@@ -528,17 +554,17 @@ async def test_switch_refused_after_she_came_to_the_lab(
 
     text = out["content"][0]["text"]
     assert "refused" in text
-    assert "2026-07-30" in text
+    assert "belongs to her doctor" in text
     mocks.setter.set_program_type.assert_not_awaited()
 
 
-async def test_switch_after_came_stages_nothing_on_a_compose_turn(
+async def test_switch_after_primaries_stages_nothing_on_a_compose_turn(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
     # The gate sits ABOVE the stage point — a refused switch never parks.
     card = _card(kind=TrackBStageKind.ACTIVE)
     card.contact.program_type = "donor"
-    card.analyses.came_on = date(2026, 7, 30)
+    card.events = [_accept_event(send_id=9)]
     mocks.fetcher.fetch_card.return_value = card
     staging = _Staging()
 
@@ -551,12 +577,58 @@ async def test_switch_after_came_stages_nothing_on_a_compose_turn(
     assert staging.items == []
 
 
-async def test_switch_before_she_came_still_goes_through(
+async def test_switch_after_arrival_but_before_any_accept_still_goes_through(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    # An ANNOUNCED send is still switchable — the lab rebuilds it (§4.14).
+    # The owner's «пришла, но сдача сорвалась» escape: arrival alone no longer
+    # closes the switch — this REVERSES the fix-3 §4.14 came-gate.
     card = _card(kind=TrackBStageKind.ACTIVE)
     card.contact.program_type = "donor"
+    card.analyses.came_on = date(2026, 7, 30)
+    mocks.fetcher.fetch_card.return_value = card
+
+    out = await tools["set_switch_program"].run(
+        {"program": "surrogate", "full_ru": "передумала", "full_uz": "fikri o'zgardi"},
+        _ctx(container),
+    )
+
+    assert out["content"][0]["text"] == "program set: surrogate"
+    mocks.setter.set_program_type.assert_awaited_once()
+
+
+async def test_the_wall_ignores_a_doctor_decided_by_argument(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # §4.3 / D3: the wall never reads `decided_by` — a doctor-decided switch
+    # rides his OWN surface (`program_switched_by_doctor`), so the brain cannot
+    # talk its way past the gate by labelling the call.
+    card = _card(kind=TrackBStageKind.ACTIVE)
+    card.contact.program_type = "donor"
+    card.events = [_accept_event(send_id=9)]
+    mocks.fetcher.fetch_card.return_value = card
+
+    out = await tools["set_switch_program"].run(
+        {
+            "program": "surrogate",
+            "decided_by": "doctor",
+            "full_ru": "врач разрешил",
+            "full_uz": "shifokor ruxsat berdi",
+        },
+        _ctx(container),
+    )
+
+    assert "refused" in out["content"][0]["text"]
+    mocks.setter.set_program_type.assert_not_awaited()
+
+
+async def test_a_new_cycle_reopens_the_switch(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # Grill G3 end-to-end: primaries are cycle-scoped, so a girl re-entering
+    # потенциальные gets her program authority back.
+    card = _card(kind=TrackBStageKind.ACTIVE)
+    card.contact.program_type = "donor"
+    card.events = [_accept_event(send_id=9), _added_to_pipeline()]
     mocks.fetcher.fetch_card.return_value = card
 
     out = await tools["set_switch_program"].run(

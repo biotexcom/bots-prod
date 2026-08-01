@@ -108,19 +108,18 @@ class ProducerMsg:
         "error: a program CHANGE needs the reason in both languages (full_ru + full_uz)"
     )
     DECIDED_BY_INVALID = 'error: decided_by must be "manager" or "doctor"'
+    # primary-and-transition §4.3: REPLACES the fix-3 §4.14 after-came refusal —
+    # the boundary is her first ACCEPTED analysis, not her arrival.
+    SWITCH_AFTER_PRIMARIES = (
+        "refused: her first analysis of this cycle is already accepted — the "
+        "program decision now belongs to her doctor. Relay her wish to him "
+        "(ask_doctor where the program is still askable, otherwise "
+        "deliver_to_doctor) and tell the manager whose decision it is now."
+    )
 
     @staticmethod
     def program_set(program: object) -> str:
         return f"program set: {program}"
-
-    @staticmethod
-    def switch_after_came(came_on: object) -> str:
-        """fix-3 §4.14: from her arrival the panel is being filled — re-cutting
-        it under the operator's hands is closed until the visit ends."""
-        return (
-            f"refused: she already came to the lab on {came_on} — "
-            "finish or cancel the visit first"
-        )
 
     # -- reschedule_send ------------------------------------------------------
     NEW_DATE_ISO = "error: new_date must be ISO YYYY-MM-DD"
