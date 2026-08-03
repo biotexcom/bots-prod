@@ -115,8 +115,9 @@ def build_lab_operator_config(
     2026-07-27) over the reader's facts; UZ output; no SDK built-ins — since
     lab-one §4.13 its ONE hand is `read_file` (the slotting tools it used to
     hold are retired: code slots, the brain answers exceptions and relays);
-    memory-less — STATE/HISTORY rebuilt from the DB each call. `common_paths` (the shared `ai/common/rules/*` fragments —
-    messaging, conductor, dialog-output) are appended to the brain in order."""
+    memory-less — STATE/HISTORY rebuilt from the DB each call. `common_paths`
+    (the shared `ai/common/rules/*` fragments — messaging, conductor,
+    dialog-output) are appended to the brain in order."""
     return SurfaceConfig(
         surface=Surface.LAB_OPERATOR,
         brain_dir=brain_dir,

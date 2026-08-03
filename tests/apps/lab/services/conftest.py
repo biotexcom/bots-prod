@@ -43,7 +43,7 @@ def _stub_eye_not_in_panel(svc: LabIntakeService) -> None:
     """A real analysis that is NOT on her list — a CERTAIN rejection, so the
     file DOES get a code-voice reply (lab-one §4.15: only accepted files are
     silent). The reply-shape tests need a postable verdict."""
-    svc._prefetcher.claim = AsyncMock(  # type: ignore[method-assign]
+    svc._prefetcher.claim = AsyncMock(  # type: ignore[method-assign,union-attr]
         return_value=DocumentFacts(
             doc_type=DocType.ANALYSIS_FORM.value,
             structured={
@@ -58,7 +58,7 @@ def _stub_eye_not_in_panel(svc: LabIntakeService) -> None:
 def _stub_eye_escalates(svc: LabIntakeService) -> None:
     """The eye could not read this file — BUSINESS unreadable, so the matcher
     escalates to the conversational operator (ask for a clearer photo)."""
-    svc._prefetcher.claim = AsyncMock(  # type: ignore[method-assign]
+    svc._prefetcher.claim = AsyncMock(  # type: ignore[method-assign,union-attr]
         return_value=DocumentFacts.unreadable()
     )
 
@@ -66,7 +66,7 @@ def _stub_eye_escalates(svc: LabIntakeService) -> None:
 def _stub_eye_infra_error(svc: LabIntakeService, text: str = "gemini down") -> None:
     """The eye itself failed (INFRA) — the file was never looked at, so it
     parks and the poller retries. Distinct from business-unreadable above."""
-    svc._prefetcher.claim = AsyncMock(  # type: ignore[method-assign]
+    svc._prefetcher.claim = AsyncMock(  # type: ignore[method-assign,union-attr]
         return_value=DocumentFacts.unreadable(
             cause=InfraErrorCause.GEMINI_API, raw=text
         )
@@ -107,7 +107,7 @@ def _stub_eye(
         slots = [s.panel_item for s in snap.slots]
         return _facts_filling(slots if every_slot else slots[:1], snap.program)
 
-    svc._prefetcher.claim = AsyncMock(side_effect=_claim)  # type: ignore[method-assign]
+    svc._prefetcher.claim = AsyncMock(side_effect=_claim)  # type: ignore[method-assign,union-attr]
 
 
 def _stub_operator_records_trail(

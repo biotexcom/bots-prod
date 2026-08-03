@@ -327,6 +327,18 @@ def _name_escalation(printed_name: str, passport: tuple[str, ...]) -> Escalation
     return None
 
 
+def _was_read(doc_type: DocType | None, facts: DocumentFacts) -> bool:
+    """Did the eye actually SEE this file?
+
+    False for a failed parse and for both flavours of «I could not read it» — an
+    absent `doc_type` and an explicit `UNREADABLE`. Named because every rule
+    below depends on it and the inline form was a double negative.
+    """
+    return (
+        doc_type is not None and facts.parse_ok and doc_type is not DocType.UNREADABLE
+    )
+
+
 def match_perception(
     facts: DocumentFacts, snapshot: LabSnapshot, file_kind: FileKind
 ) -> MatchVerdict:
@@ -338,9 +350,10 @@ def match_perception(
     its own unreadable flag first.
     """
     doc_type = _doc_type(facts)
-    if file_kind == "video" and not (
-        doc_type is None or not facts.parse_ok or doc_type is DocType.UNREADABLE
-    ):
+    # A VIDEO that was read at all goes down the video arm: it is either her
+    # ultrasound recording or a certain rejection, and neither needs a name or
+    # an analysis list. An unread video falls through to the escalation below.
+    if file_kind == "video" and _was_read(doc_type, facts):
         return _video_verdict(facts, snapshot)
     if doc_type is DocType.ULTRASOUND_VIDEO:
         # A still typed as a video recording is not a recording — treat it as

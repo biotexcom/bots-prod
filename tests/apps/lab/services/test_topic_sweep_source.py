@@ -160,7 +160,7 @@ async def test_a_room_that_woke_up_between_query_and_verdict_is_withdrawn() -> N
     """G2: the per-row reads take time, and a file may land during them. The
     quiet arms decide on the re-read clock, not on the query's snapshot."""
     source = _source([_row(idle_hours=13)])
-    source._repo.get.return_value = SimpleNamespace(
+    source._repo.get.return_value = SimpleNamespace(  # type: ignore[attr-defined]
         last_activity_at=NOW - timedelta(minutes=2)
     )
     assert await _verdict(source) is False
@@ -170,7 +170,7 @@ async def test_the_ceiling_ignores_the_belt() -> None:
     """Activity never resets the hygiene ceiling (C12), so the belt must not be
     able to rescue a round closed 49h ago."""
     source = _source([_row(idle_hours=1)], closed_hours=49)
-    source._repo.get.return_value = SimpleNamespace(
+    source._repo.get.return_value = SimpleNamespace(  # type: ignore[attr-defined]
         last_activity_at=NOW - timedelta(minutes=1)
     )
     assert await _verdict(source) is True
@@ -178,7 +178,7 @@ async def test_the_ceiling_ignores_the_belt() -> None:
 
 async def test_a_still_quiet_room_survives_the_belt() -> None:
     source = _source([_row(idle_hours=13)])
-    source._repo.get.return_value = SimpleNamespace(
+    source._repo.get.return_value = SimpleNamespace(  # type: ignore[attr-defined]
         last_activity_at=NOW - timedelta(hours=13)
     )
     assert await _verdict(source) is True
@@ -224,7 +224,7 @@ async def test_the_query_asks_for_both_clocks() -> None:
     the ceiling — otherwise a chatty closed topic never reaches the 48h rule."""
     source = _source([])
     await source.overdue(NOW)
-    source._repo.overdue_topics.assert_awaited_once_with(
+    source._repo.overdue_topics.assert_awaited_once_with(  # type: ignore[attr-defined]
         NOW - timedelta(hours=CLOSED_QUIET_HOURS),
         NOW - timedelta(hours=CLOSED_CEILING_HOURS),
     )
