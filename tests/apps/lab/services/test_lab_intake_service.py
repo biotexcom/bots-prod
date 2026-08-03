@@ -12,9 +12,9 @@ import pytest
 import structlog.testing
 from aiogram.exceptions import TelegramNetworkError
 
-from apps.lab.features.board.templates import BoardTemplates
+from apps.lab.features.board.templates import SILENT_VERDICTS, BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabEventType, LabProgram
-from apps.lab.models.snapshot import build_initial_snapshot
+from apps.lab.models.snapshot import FileTrail, build_initial_snapshot
 from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.timezone import now_tashkent
 from libs.files.capture import CaptureResult
@@ -26,6 +26,7 @@ from libs.vision.reader import FileRef
 from tests.apps.lab.services.conftest import (
     _stub_eye_escalates,
     _stub_eye_infra_error,
+    _stub_eye_not_in_panel,
     _stub_operator_records_full_panel,
     _stub_operator_records_trail,
 )
@@ -154,7 +155,7 @@ async def test_intake_file_queues_on_a_vision_infra_error(
     assert any(r.file_id == "f1" for r in rows)  # journaled, not crashed
 
 
-async def test_intake_file_success_posts_reply_and_header(
+async def test_an_accepted_file_fills_its_slot_and_says_NOTHING(
     make_intake_service: Callable[..., Awaitable[Any]], db_pool: asyncpg.Pool
 ) -> None:
     # f8c row 24: exactly ONE outcome reply is POSTED (not edited) as a native
@@ -175,19 +176,18 @@ async def test_intake_file_success_posts_reply_and_header(
     )
     snap = await repo.read_snapshot(sid)
     assert any(s.filled and s.file_id == "f1" for s in snap.slots)
-    # ONE posted reply, the accepted status line (green), anchored on the file.
-    posts = svc._bot.send_message.await_args_list
-    assert len(posts) == 1
-    assert "🟢" in posts[0].kwargs["text"]
-    assert posts[0].kwargs["reply_parameters"].message_id == 333
-    svc._bot.edit_message_text.assert_not_awaited()  # posted, never edited
+    # lab-one §4.15 (owner): the slot card is the whole confirmation —
+    # an accepted file produces NO message at all.
+    svc._bot.send_message.assert_not_awaited()
     # the posted id (555, the fixture default) is persisted against the row
     reply_id = await db_pool.fetchval(
         "SELECT reply_message_id FROM call_bot.lab_intake_queue "
         "WHERE send_id=$1 AND file_id='f1'",
         sid,
     )
-    assert reply_id == 555
+    # …and nothing is persisted against the row either: there is no reply id
+    # to remember (lab-one §4.15).
+    assert reply_id is None
 
 
 async def test_sync_card_edits_both_captions_with_keyboards(
@@ -489,7 +489,9 @@ async def test_repaint_from_trail_repaints_without_operator(
     )
     assert outcome.repainted is True
     svc._prefetcher.claim.assert_not_awaited()  # NO second paid read
-    svc._bot.send_message.assert_awaited()  # NULL reply → posted anew
+    # lab-one §4.15: the repaint honours the silence too — without this the
+    # deleted «🟢 Принято» would come back on any crash-recovery repaint.
+    svc._bot.send_message.assert_not_awaited()
 
 
 async def test_repaint_returns_false_without_trail(
@@ -559,9 +561,9 @@ async def test_completion_raise_redues_but_does_not_reread(
     assert resolved is False  # re-dued → poller re-attempts the check
     (row,) = await repo.claim_due(now=now_tashkent() + timedelta(seconds=61))
     assert row.status == "queued"  # re-dued, NOT marked done
-    # The posted outcome keeps its verdict line — the file is NOT parked/re-read.
-    posted = svc._bot.send_message.call_args.kwargs["text"]
-    assert posted != BoardTemplates.queued_line()
+    # lab-one §4.15: the file was ACCEPTED, so nothing was posted at all — the
+    # point that survives is that it is not parked or re-read.
+    svc._bot.send_message.assert_not_awaited()
 
 
 async def test_completion_error_redues_not_done(
@@ -643,7 +645,10 @@ async def test_poller_retry_persists_posted_outcome_reply(
         next_attempt_at=now_tashkent(),
         status="queued",
     )
-    _stub_operator_records_trail(svc, repo, sid, file_id="f1")
+    # lab-one §4.15: an ACCEPTED file says nothing, so the reply-shape
+    # assertions below need a CERTAIN rejection — a real analysis that
+    # is not on her list.
+    _stub_eye_not_in_panel(svc)
     resolved = await svc.intake_file(
         send_id=sid,
         file_id="f1",
@@ -774,8 +779,11 @@ async def test_ladder_reply_anchored_on_source_message(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
     # The outcome reply is anchored ON the file message, so it sits under it.
-    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
-    _stub_operator_records_trail(svc, repo, sid, file_id="f1")
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    # lab-one §4.15: an ACCEPTED file says nothing, so the reply-shape
+    # assertions below need a CERTAIN rejection — a real analysis that
+    # is not on her list.
+    _stub_eye_not_in_panel(svc)
     await svc.intake_file(
         send_id=sid,
         file_id="f1",
@@ -1613,8 +1621,11 @@ async def test_legacy_null_source_message_id_posts_without_anchor(
     # Coverage review #4 (mutation-probed): a pre-mig-lab/009 row has no
     # source_message_id — the outcome reply degrades to a PLAIN post
     # (reply_parameters=None); replying to message id 0 would 400 on Telegram.
-    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
-    _stub_operator_records_trail(svc, repo, sid, file_id="f1")
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    # lab-one §4.15: an ACCEPTED file says nothing, so the reply-shape
+    # assertions below need a CERTAIN rejection — a real analysis that
+    # is not on her list.
+    _stub_eye_not_in_panel(svc)
 
     await svc.intake_file(
         send_id=sid,
@@ -1891,3 +1902,80 @@ async def test_the_retired_operator_machinery_is_gone() -> None:
     assert not hasattr(mod.LabIntakeService, "final_check")
     assert not hasattr(mod, "_build_prompt")
     assert not hasattr(mod.BoardTemplates, "could_not_process")
+
+
+# ---- lab-one §4.15: the ONE seam that decides whether a file speaks -------
+
+
+@pytest.mark.parametrize(
+    "verdict",
+    [v for v in FileVerdict if v not in SILENT_VERDICTS],
+)
+async def test_the_seam_speaks_for_every_postable_verdict(
+    make_intake_service: Callable[..., Awaitable[Any]], verdict: FileVerdict
+) -> None:
+    svc, _repo, _sid = await make_intake_service(LabProgram.DONOR)
+    trail = FileTrail(
+        file_id="f1",
+        verdict=verdict,
+        form_date=None,
+        seen_description="x",
+        panel_items=[],
+        processed_at=now_tashkent(),
+    )
+
+    mid = await svc._post_trail_outcome(
+        trail, group_id=-100, thread_id=7, source_message_id=None
+    )
+
+    assert mid is not None
+    svc._bot.send_message.assert_awaited_once()
+
+
+@pytest.mark.parametrize("verdict", sorted(SILENT_VERDICTS, key=str))
+async def test_the_seam_stays_silent_for_the_silent_set(
+    make_intake_service: Callable[..., Awaitable[Any]], verdict: FileVerdict
+) -> None:
+    svc, _repo, _sid = await make_intake_service(LabProgram.DONOR)
+    trail = FileTrail(
+        file_id="f1",
+        verdict=verdict,
+        form_date=None,
+        seen_description="x",
+        panel_items=[],
+        processed_at=now_tashkent(),
+    )
+
+    with structlog.testing.capture_logs() as logs:
+        mid = await svc._post_trail_outcome(
+            trail, group_id=-100, thread_id=7, source_message_id=None
+        )
+
+    assert mid is None
+    svc._bot.send_message.assert_not_awaited()
+    # The trail still records WHICH file and why — that is what this event is for.
+    assert any(e["event"] == "lab_intake_outcome_silent" for e in logs)
+
+
+async def test_a_byte_identical_resend_still_posts_its_duplicate_line(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    """The third caller was routed through the seam ON PURPOSE even though its
+    verdict is already DUPLICATE — otherwise «one place» would be «two places
+    and an exception». This proves the routing did not change its behaviour."""
+    svc, _repo, _sid = await make_intake_service(LabProgram.DONOR)
+    trail = FileTrail(
+        file_id="f1",
+        verdict=FileVerdict.DUPLICATE,
+        form_date=None,
+        seen_description="x",
+        panel_items=[],
+        processed_at=now_tashkent(),
+    )
+
+    mid = await svc._post_trail_outcome(
+        trail, group_id=-100, thread_id=7, source_message_id=None
+    )
+
+    assert mid is not None
+    assert "🔁" in svc._bot.send_message.await_args.kwargs["text"]

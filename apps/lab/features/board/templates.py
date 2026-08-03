@@ -5,6 +5,7 @@ This file is the SINGLE source the spec table is built from — keep UZ correct.
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Final
 
 from apps.lab.models.enums import FileVerdict
 from libs.core.i18n import _t
@@ -129,16 +130,20 @@ class BoardTemplates:
 # MISSING_FOLLICLE_COUNT's UZ variant, where only the summary clause (before
 # the em dash) bolds; its "ask" clause stays plain (owner's rule: the text
 # next to the emoji is bold, the explanation under/after it is plain).
+# lab-one §4.15 (owner 2026-08-03): a file that lands correctly says NOTHING —
+# the slot card is the whole confirmation. These verdicts have no line and are
+# never rendered; `status_line` is total over the POSTABLE verdicts only.
+#
+# The rule lives HERE and nowhere else. Its ONE consumer is
+# `LabIntakeService._post_trail_outcome`; a call site that re-tested the verdict
+# itself would be the same defect in three copies (owner: «чтобы с одного
+# места»), which is what the source drift-lock in
+# tests/apps/lab/features/board/test_templates.py forbids.
+SILENT_VERDICTS: Final[frozenset[FileVerdict]] = frozenset(
+    {FileVerdict.ACCEPTED, FileVerdict.ACCEPTED_STALE}
+)
+
 _STATUS_LINES: dict[FileVerdict, Callable[[], str]] = {
-    FileVerdict.ACCEPTED: lambda: _t(
-        ru="<b>🟢 Принято</b>", uz="<b>🟢 Qabul qilindi</b>"
-    ),
-    # fix-1 D4: ACCEPTED_STALE is legacy-read only (no writer) — the line stays to
-    # render pre-existing LAB dev trails that still carry the verdict.
-    FileVerdict.ACCEPTED_STALE: lambda: _t(
-        ru="<b>🟢 Принято, старше недели</b>",
-        uz="<b>🟢 Qabul qilindi, bir haftadan eski</b>",
-    ),
     FileVerdict.REJECTED_FOREIGN: lambda: _t(
         ru="<b>⛔ Другое имя</b>", uz="<b>⛔ Boshqa ism</b>"
     ),

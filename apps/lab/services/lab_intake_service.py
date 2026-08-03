@@ -41,7 +41,7 @@ from apps.lab.features.board.card_ops import edit_card_caption, post_card_photo
 from apps.lab.features.board.intake_render import file_reply
 from apps.lab.features.board.panels import BLOOD_SLOT_ID
 from apps.lab.features.board.render import force_uz, jump_url_for
-from apps.lab.features.board.templates import BoardTemplates
+from apps.lab.features.board.templates import SILENT_VERDICTS, BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabEventType
 from apps.lab.models.snapshot import FileTrail, finding_entries
 from apps.lab.models.snapshot import deviations as snapshot_deviations
@@ -917,6 +917,45 @@ class LabIntakeService:
                 return await self._reuse_known_file(ctx, reuse)
         return None
 
+    async def _post_trail_outcome(
+        self,
+        trail: FileTrail,
+        *,
+        group_id: int,
+        thread_id: int,
+        source_message_id: int | None,
+    ) -> int | None:
+        """Post a file's single outcome reply, or stay silent. Returns the
+        posted message id, or None when the verdict is silent (nothing said).
+
+        The silence rule lives HERE and nowhere else (lab-one §4.15, owner
+        2026-08-03: «чтобы с одного места»): three call paths used to build the
+        reply themselves, so a rule written at the call sites would be the same
+        defect in three copies. Each caller only honours a `None` return — none
+        of them re-tests the verdict."""
+        if trail.verdict in SILENT_VERDICTS:
+            # The slot card is the whole confirmation. The trail still records
+            # WHICH file and why, which is exactly what this event is for.
+            logger.info(
+                "lab_intake_outcome_silent",
+                file_id=trail.file_id,
+                verdict=trail.verdict.value,
+            )
+            return None
+        mid = await self._post_outcome_reply(
+            group_id,
+            thread_id,
+            file_reply(trail.verdict, trail.seen_description, trail.duplicate_of_name),
+            source_message_id=source_message_id,
+        )
+        logger.info(
+            "lab_intake_outcome_posted",
+            file_id=trail.file_id,
+            verdict=trail.verdict.value,
+            message_id=mid,
+        )
+        return mid
+
     async def _finalize_recorded(
         self, ctx: _FileCtx, trail: FileTrail, snapshot: LabSnapshot
     ) -> bool:
@@ -926,22 +965,14 @@ class LabIntakeService:
         check. Returns True when the file needs no retry."""
         outcome_row = ctx.queue_id if ctx.queue_id is not None else ctx.queue_row_id
         try:
-            mid = await self._post_outcome_reply(
-                ctx.group_id,
-                ctx.thread_id,
-                file_reply(
-                    trail.verdict, trail.seen_description, trail.duplicate_of_name
-                ),
+            mid = await self._post_trail_outcome(
+                trail,
+                group_id=ctx.group_id,
+                thread_id=ctx.thread_id,
                 source_message_id=ctx.source_message_id,
             )
-            if outcome_row is not None:
+            if outcome_row is not None and mid is not None:
                 await self._repo.set_queue_reply(outcome_row, mid)
-            logger.info(
-                "lab_intake_outcome_posted",
-                file_id=ctx.file_id,
-                verdict=trail.verdict.value,
-                message_id=mid,
-            )
             await self._sync_card(ctx.send_id, ctx.group_id, snapshot)
         except Exception:
             # A recorded file is NEVER parked (#11): a POST/render failure is
@@ -1011,19 +1042,11 @@ class LabIntakeService:
         posted_message_id: int | None = None
         with bound_contextvars(lab_send_id=send_id):
             if reply_id is None:
-                posted_message_id = await self._post_outcome_reply(
-                    group_id,
-                    thread_id,
-                    file_reply(
-                        trail.verdict, trail.seen_description, trail.duplicate_of_name
-                    ),
+                posted_message_id = await self._post_trail_outcome(
+                    trail,
+                    group_id=group_id,
+                    thread_id=thread_id,
                     source_message_id=None,
-                )
-                logger.info(
-                    "lab_intake_outcome_posted",
-                    file_id=file_id,
-                    verdict=trail.verdict.value,
-                    message_id=posted_message_id,
                 )
             await self._sync_card(send_id, group_id, snapshot)
             if is_complete(snapshot) and not snapshot.collected:
@@ -1086,14 +1109,17 @@ class LabIntakeService:
             return snap.model_copy(update={"trail": [*snap.trail, entry]}), [event]
 
         new_snap = await self._repo.apply_to_snapshot(ctx.send_id, mutate)
-        mid = await self._post_outcome_reply(
-            ctx.group_id,
-            ctx.thread_id,
-            file_reply(verdict, reuse.seen_description, reuse.duplicate_of_name),
+        # Routed through the SAME seam on purpose, even though this verdict is
+        # already converted to DUPLICATE before rendering: otherwise «one place»
+        # would really be «two places and an exception» (lab-one §4.15).
+        mid = await self._post_trail_outcome(
+            _last_trail(new_snap, ctx.file_id) or new_snap.trail[-1],
+            group_id=ctx.group_id,
+            thread_id=ctx.thread_id,
             source_message_id=ctx.source_message_id,
         )
         outcome_row = ctx.queue_id if ctx.queue_id is not None else ctx.queue_row_id
-        if outcome_row is not None:
+        if outcome_row is not None and mid is not None:
             await self._repo.set_queue_reply(outcome_row, mid)
         await self._sync_card(ctx.send_id, ctx.group_id, new_snap)
         if ctx.queue_id is not None:

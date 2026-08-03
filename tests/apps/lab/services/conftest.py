@@ -39,6 +39,22 @@ async def _instant(_seconds: float) -> None:
 # ------------------------------------------------------------------ #
 # EYE stubs (lab-one §4.13 — intake reads, it no longer runs a turn). #
 # ------------------------------------------------------------------ #
+def _stub_eye_not_in_panel(svc: LabIntakeService) -> None:
+    """A real analysis that is NOT on her list — a CERTAIN rejection, so the
+    file DOES get a code-voice reply (lab-one §4.15: only accepted files are
+    silent). The reply-shape tests need a postable verdict."""
+    svc._prefetcher.claim = AsyncMock(  # type: ignore[method-assign]
+        return_value=DocumentFacts(
+            doc_type=DocType.ANALYSIS_FORM.value,
+            structured={
+                "patient_name": "X",
+                "analyses": [{"name": "Спермограмма"}],
+            },
+            parse_ok=True,
+        )
+    )
+
+
 def _stub_eye_escalates(svc: LabIntakeService) -> None:
     """The eye could not read this file — BUSINESS unreadable, so the matcher
     escalates to the conversational operator (ask for a clearer photo)."""

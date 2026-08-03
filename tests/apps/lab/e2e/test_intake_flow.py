@@ -189,7 +189,7 @@ async def _harness(
     return svc, repo, bot, eye, send_id
 
 
-async def test_happy_path_slots_and_posts_reply(
+async def test_happy_path_slots_and_stays_silent(
     db_pool: asyncpg.Pool, cleanup_lab: None
 ) -> None:
     svc, repo, bot, _op, send_id = await _harness(db_pool, "accept")
@@ -205,7 +205,9 @@ async def test_happy_path_slots_and_posts_reply(
     assert any(s.filled and s.file_id == "f1" for s in snap.slots)
     assert await repo.has_event(send_id, LabEventType.ANALYSIS_SLOTTED)
     posts = [c.kwargs.get("text", "") for c in bot.send_message.await_args_list]
-    assert any("🟢" in t for t in posts)  # accepted status line posted
+    # lab-one §4.15 (owner): an accepted file produces NO reply — the slot
+    # card is the whole confirmation.
+    assert not any("🟢 Qabul" in t or "🟢 Принято" in t for t in posts)
 
 
 async def test_intake_tolerates_missing_header_before_background_post(
@@ -311,7 +313,9 @@ async def test_video_happy_path_slots_and_stores_video_id(
     assert snap.trail[-1].file_id == "v1"  # the VIDEO id stored
     assert await repo.has_event(send_id, LabEventType.ANALYSIS_SLOTTED)
     posts = [c.kwargs.get("text", "") for c in bot.send_message.await_args_list]
-    assert any("🟢" in t for t in posts)  # accepted status line posted
+    # lab-one §4.15 (owner): an accepted file produces NO reply — the slot
+    # card is the whole confirmation.
+    assert not any("🟢 Qabul" in t or "🟢 Принято" in t for t in posts)
 
 
 async def test_video_not_an_ultrasound_rejected(
