@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 import structlog
 
-from libs.models.enums import LlmProvider
+from libs.models.enums import LlmProvider, Surface
 from libs.vision.errors import InfraErrorCause, VisionErrorSource
 from libs.vision.reader import FileRef
 from libs.vision.route import route_vision_read
@@ -32,10 +32,10 @@ from libs.vision.route import route_vision_read
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from google.genai import types
     from redis.asyncio import Redis
 
     from libs.files.repo import FilesRepository
-    from libs.models.enums import Surface
     from libs.vision.escalation import VisionEscalator
     from libs.vision.reader import VisionReader
 
@@ -143,6 +143,16 @@ def parse_document_reply(text: str) -> DocumentFacts:
     return DocumentFacts.unreadable(raw=text)
 
 
+def _no_fallback_for(surface: Surface) -> bool:
+    """lab-one §4.19 (owner's word): the LAB arm is Gemini-ONLY.
+
+    An unreadable read there STAYS unreadable — the matcher escalates it and
+    the operator asks for a clearer photo, which is a better answer than a
+    second paid eye on the same blur. Every OTHER surface keeps its fallback,
+    and `claude_reader.py` is untouched."""
+    return surface is Surface.LAB_OPERATOR
+
+
 class DocumentReaderService:
     """The ONE shared vision service (unchanged external contract). Holds BOTH
     reader adapters — `GeminiVisionReader` and `ClaudeVisionReader` (Sonnet 5) —
@@ -175,7 +185,13 @@ class DocumentReaderService:
         self._escalator = escalator
 
     async def read(
-        self, *, telegram_id: int, prompt: str, file_id: str | None, surface: Surface
+        self,
+        *,
+        telegram_id: int,
+        prompt: str,
+        file_id: str | None,
+        surface: Surface,
+        response_schema: types.Schema | None = None,
     ) -> DocumentFacts:
         # design §10: NEVER log raw bytes. The started log fires AFTER file
         # resolution so it carries the chosen route; every pre-resolution failure
@@ -240,9 +256,10 @@ class DocumentReaderService:
             telegram_id=telegram_id,
             contact_id=record.contact_id,
             surface=surface,
+            response_schema=response_schema,
         )
         facts = primary_facts
-        if facts.doc_type == UNREADABLE:
+        if facts.doc_type == UNREADABLE and not _no_fallback_for(surface):
             logger.warning(
                 "vision_fallback",
                 tid=telegram_id,
@@ -255,6 +272,7 @@ class DocumentReaderService:
                 telegram_id=telegram_id,
                 contact_id=record.contact_id,
                 surface=surface,
+                response_schema=response_schema,
             )
             if facts.doc_type != UNREADABLE and primary_facts.infra_error is not None:
                 # Taxonomy case 1: the PRIMARY infra-failed but the fallback

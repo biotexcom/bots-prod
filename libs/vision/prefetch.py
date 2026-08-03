@@ -15,13 +15,14 @@ from __future__ import annotations
 
 import asyncio
 import time
+from contextlib import AsyncExitStack
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
 import structlog
 
 from libs.models.enums import Surface
-from libs.vision.prompt import perception_prompt_for
+from libs.vision.prompt import perception_prompt_for, perception_schema_for
 
 if TYPE_CHECKING:
     from libs.llm.engine.document_reader import DocumentFacts, DocumentReaderService
@@ -32,6 +33,17 @@ logger = structlog.get_logger(__name__)
 _PREFETCH_TTL_S: Final[float] = 900.0
 # A hard ceiling on the registry: an unclaimed entry is ~one DocumentFacts.
 _MAX_ENTRIES: Final[int] = 256
+# lab-one §4.20a: the LAB drops whole packs at once (a girl hands over 30 files
+# in one burst), so its arm bounds how many reads are in flight. Deliberately
+# NOT the same knob as `GEMINI_VISION_SEMAPHORE` (2), which bounds concurrent
+# HTTP calls across EVERY surface and is shared with the classifier — widening
+# that one would change manager and doctor behaviour (Clarify C7). This cap
+# bounds queued task objects and makes the belt explicit; a 30-file pack still
+# drains at 2 concurrent HTTP reads.
+LAB_PREFETCH_CONCURRENCY: Final[int] = 10
+_LAB_READ_SEMAPHORE: Final[asyncio.Semaphore] = asyncio.Semaphore(
+    LAB_PREFETCH_CONCURRENCY
+)
 
 
 @dataclass(slots=True)
@@ -50,10 +62,20 @@ class VisionPrefetchService:
         self._entries: dict[str, _Entry] = {}
 
     def start(
-        self, *, file_id: str, mime: str, telegram_id: int, contact_id: int | None
+        self,
+        *,
+        file_id: str,
+        mime: str,
+        telegram_id: int,
+        contact_id: int | None,
+        surface: Surface = Surface.MANAGER_ANALYSES,
     ) -> None:
         """Fire the read for a freshly captured file. Idempotent per file_id:
-        a second call while the first is live (or done) is a no-op."""
+        a second call while the first is live (or done) is a no-op.
+
+        `surface` picks the reading CONTRACT and attributes the `llm_usage` row
+        (lab-one §4.11) — the manager default keeps every shipped call site
+        unchanged."""
         self._evict()
         if file_id in self._entries:
             return
@@ -63,6 +85,7 @@ class VisionPrefetchService:
                 mime=mime,
                 telegram_id=telegram_id,
                 contact_id=contact_id,
+                surface=surface,
             ),
             name=f"vision-prefetch-{file_id}",
         )
@@ -105,7 +128,13 @@ class VisionPrefetchService:
             await asyncio.gather(*tasks, return_exceptions=True)
 
     async def _read(
-        self, *, file_id: str, mime: str, telegram_id: int, contact_id: int | None
+        self,
+        *,
+        file_id: str,
+        mime: str,
+        telegram_id: int,
+        contact_id: int | None,
+        surface: Surface,
     ) -> DocumentFacts:
         started = time.monotonic()
         logger.info(
@@ -113,13 +142,26 @@ class VisionPrefetchService:
             file_id=file_id,
             mime=mime,
             contact_id=contact_id,
+            surface=surface.value,
         )
-        facts = await self._reader.read(
-            telegram_id=telegram_id,
-            prompt=perception_prompt_for(mime),
-            file_id=file_id,
-            surface=Surface.MANAGER_ANALYSES,
-        )
+        # The lab arm holds the pack belt around its read; the manager arm does
+        # not, because its reads are one-at-a-time by construction.
+        async with AsyncExitStack() as stack:
+            if surface is Surface.LAB_OPERATOR:
+                await stack.enter_async_context(_LAB_READ_SEMAPHORE)
+            facts = await self._reader.read(
+                telegram_id=telegram_id,
+                prompt=perception_prompt_for(mime, surface=surface),
+                file_id=file_id,
+                surface=surface,
+                # lab-one §4.23: the lab read is enum-constrained on doc_type;
+                # the manager arm keeps its shipped schema-less behaviour.
+                response_schema=(
+                    perception_schema_for(mime, surface=surface)
+                    if surface is Surface.LAB_OPERATOR
+                    else None
+                ),
+            )
         logger.info(
             "vision_prefetch_completed",
             file_id=file_id,

@@ -6,7 +6,7 @@ import pytest
 
 from apps.lab.features.board.card_dates import CardDates
 from apps.lab.features.board.intake_render import card_caption, file_reply
-from apps.lab.features.board.templates import BoardTemplates
+from apps.lab.features.board.templates import SILENT_VERDICTS, BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabProgram
 from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import build_initial_snapshot
@@ -20,9 +20,9 @@ from libs.core.i18n import _lang_var
 
 def test_file_reply_two_lines_uz() -> None:
     _lang_var.set("uz")
-    out = file_reply(FileVerdict.ACCEPTED, "AMH, gormonlar")
+    out = file_reply(FileVerdict.REJECTED_OLD, "AMH, gormonlar")
     assert "AMH, gormonlar" in out
-    assert out.splitlines()[0] == BoardTemplates.status_line(FileVerdict.ACCEPTED)
+    assert out.splitlines()[0] == BoardTemplates.status_line(FileVerdict.REJECTED_OLD)
 
 
 def test_rejected_duplicate_foreign_line_uz() -> None:
@@ -44,12 +44,12 @@ def test_file_reply_names_the_other_girl_uz() -> None:
 
 def test_file_reply_without_name_is_unchanged() -> None:
     _lang_var.set("uz")
-    out = file_reply(FileVerdict.ACCEPTED, "AMH")
-    assert out.splitlines()[0] == "<b>🟢 Qabul qilindi</b>"
+    out = file_reply(FileVerdict.REJECTED_OLD, "AMH")
+    assert out.splitlines()[0] == "<b>⛔ 2 haftadan eski</b>"
 
 
 def test_file_reply_escapes_html_specials_in_seen_description() -> None:
-    reply = file_reply(FileVerdict.ACCEPTED, "A & B <test>")
+    reply = file_reply(FileVerdict.REJECTED_OLD, "A & B <test>")
     assert "&amp;" in reply
     assert "<test>" not in reply  # escaped, not passed through raw
 
@@ -65,7 +65,10 @@ def test_file_reply_never_names_a_girl_under_a_non_duplicate_verdict() -> None:
     # or an old snapshot) must NEVER print one girl's name on another girl's
     # unreadable file — «Не читается: Мария» in a topic operators read.
     _lang_var.set("uz")
-    for verdict in FileVerdict:
+    # lab-one §4.15: the silent verdicts have no line at all — asking for
+    # one raises, and `file_reply` is never called for them (the seam checks
+    # first).
+    for verdict in (v for v in FileVerdict if v not in SILENT_VERDICTS):
         out = file_reply(verdict, "", duplicate_of_name="Karimova Aziza")
         named = "Karimova Aziza" in out
         assert named is (verdict is FileVerdict.REJECTED_DUPLICATE_FOREIGN), (
@@ -73,15 +76,15 @@ def test_file_reply_never_names_a_girl_under_a_non_duplicate_verdict() -> None:
         )
 
 
-def test_status_line_has_uz_for_every_verdict() -> None:
+def test_status_line_has_uz_for_every_POSTABLE_verdict() -> None:
     _lang_var.set("uz")
-    for v in FileVerdict:
+    for v in (v for v in FileVerdict if v not in SILENT_VERDICTS):
         assert BoardTemplates.status_line(v)  # non-empty, no KeyError
 
 
-def test_status_line_has_ru_for_every_verdict() -> None:
+def test_status_line_has_ru_for_every_POSTABLE_verdict() -> None:
     _lang_var.set("ru")
-    for v in FileVerdict:
+    for v in (v for v in FileVerdict if v not in SILENT_VERDICTS):
         assert BoardTemplates.status_line(v)
 
 
@@ -330,10 +333,7 @@ def test_fixed_outcome_reply_templates_are_html_safe() -> None:
     for lang in ("ru", "uz"):
         _lang_var.set(lang)
         for text in (
-            BoardTemplates.could_not_process(),
-            BoardTemplates.download_retrying(),
             BoardTemplates.dead_letter_line(),
-            BoardTemplates.queued_line(),
         ):
             assert text.count("<b>") == text.count("</b>"), (lang, text)
             residue = text.replace("<b>", "").replace("</b>", "")

@@ -26,8 +26,10 @@ from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.timezone import business_today
 from libs.files.repo import FilesRepository
 from libs.llm.engine.claude_pool import LabOperatorPool
-from libs.llm.engine.claude_process_manager import ClaudeProcessManager
+from libs.llm.engine.document_reader import DocumentFacts
+from libs.models.enums import BloodType
 from libs.telegram.group_sender import GroupSender
+from libs.vision.prompt import DocType
 from tests.apps.lab.services.conftest import _instant
 from tests.conftest import create_test_contact_pg
 
@@ -74,7 +76,6 @@ async def _make_service(
     files.by_telegram_file_id.return_value = None
     svc = LabIntakeService(
         repo=repo,
-        operator=AsyncMock(spec=ClaudeProcessManager),
         bot=bot,
         redis=FakeRedis(server=FakeServer(), decode_responses=True),
         container=AsyncMock(),
@@ -106,7 +107,6 @@ async def _make_record_service(
     files.by_telegram_file_id.return_value = None
     svc = LabIntakeService(
         repo=repo,
-        operator=AsyncMock(spec=ClaudeProcessManager),
         bot=bot,
         redis=FakeRedis(server=FakeServer(), decode_responses=True),
         container=AsyncMock(),
@@ -248,7 +248,6 @@ def _svc_over(repo: LabRepository, sink: AsyncMock) -> LabIntakeService:
     files.by_telegram_file_id.return_value = None
     return LabIntakeService(
         repo=repo,
-        operator=AsyncMock(spec=ClaudeProcessManager),
         bot=bot,
         redis=FakeRedis(server=FakeServer(), decode_responses=True),
         container=AsyncMock(),
@@ -528,3 +527,92 @@ async def test_a_sink_failure_never_breaks_the_intake(
         e["event"] == "lab_accepted_sink_failed" and e["log_level"] == "error"
         for e in logs
     )
+
+
+async def test_the_blood_hook_survives_the_WHOLE_road_from_a_dropped_file(
+    db_pool: asyncpg.Pool,
+    cleanup_lab: None,
+    cleanup_pg: None,
+) -> None:
+    """lab-one T15b — the regression this file could not see.
+
+    The three tests above enter at `record()`, BELOW the matcher. When §4.13
+    replaced the `record_analysis` tool with the code matcher, the matcher did
+    not carry the printed group, so nothing passed `blood_type` any more: the
+    hook went dead and every test here stayed green. This one enters where a
+    real file enters — `intake_file` — so the road itself is under test.
+    """
+    contact = await create_test_contact_pg(db_pool, name="Road Blood Girl")
+    sink = AsyncMock()
+    svc, send_id = await _make_record_service(db_pool, contact_id=contact.id, sink=sink)
+    svc._prefetcher = AsyncMock()
+    svc._prefetcher.start = MagicMock()  # fire-and-forget, sync — not a coroutine
+    svc._prefetcher.claim = AsyncMock(
+        return_value=DocumentFacts(
+            doc_type=DocType.ANALYSIS_FORM.value,
+            structured={
+                "patient_name": "X",
+                "analyses": [{"name": "Qon guruhi va rezus omili"}],
+                "blood_group": "III+",
+            },
+            parse_ok=True,
+        )
+    )
+
+    await svc.intake_file(
+        send_id=send_id,
+        file_id="bf",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+    )
+
+    sink.blood_type_verified.assert_awaited_once_with(
+        contact_id=contact.id, value="III+", file_id="bf"
+    )
+
+
+async def test_a_group_the_enum_does_not_know_never_reaches_the_card(
+    db_pool: asyncpg.Pool,
+    cleanup_lab: None,
+    cleanup_pg: None,
+) -> None:
+    """lab-one T15b — the wall that came back with the road.
+
+    The enum re-validation lived in the retired `apps/lab/mcp_tools.py`, so
+    wiring the eye's printed group straight through would let any string
+    overwrite `contacts.blood_type`. The eye reads what is PRINTED, and a form
+    can print anything — so the wall belongs at `record()`, the one seam every
+    caller passes.
+    """
+    contact = await create_test_contact_pg(db_pool, name="Garbage Blood Girl")
+    sink = AsyncMock()
+    svc, send_id = await _make_record_service(db_pool, contact_id=contact.id, sink=sink)
+
+    await svc.record(
+        send_id=send_id, inp=_blood_input(), operator_id=9, blood_type="O positive-ish"
+    )
+
+    sink.blood_type_verified.assert_not_awaited()
+
+
+async def test_UNKNOWN_is_not_a_group_either(
+    db_pool: asyncpg.Pool,
+    cleanup_lab: None,
+    cleanup_pg: None,
+) -> None:
+    """«Не знаю» is a real enum member and an explicit NON-answer — persisting it
+    would overwrite a known group with ignorance (ф3 §4.3)."""
+    contact = await create_test_contact_pg(db_pool, name="Unknown Blood Girl")
+    sink = AsyncMock()
+    svc, send_id = await _make_record_service(db_pool, contact_id=contact.id, sink=sink)
+
+    await svc.record(
+        send_id=send_id,
+        inp=_blood_input(),
+        operator_id=9,
+        blood_type=BloodType.UNKNOWN.value,
+    )
+
+    sink.blood_type_verified.assert_not_awaited()

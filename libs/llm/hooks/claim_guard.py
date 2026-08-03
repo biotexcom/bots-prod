@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import json
 import re
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -116,6 +117,65 @@ class SelfReportCheck:
                 "SelfReportCheck: relay_tools and relay_by_confirm are "
                 "mutually exclusive — a surface discharges travels_out ONE way"
             )
+
+
+@dataclass(frozen=True, slots=True)
+class OpenQuestion:
+    """The unanswered manager message(s) standing in this room right now.
+
+    `message_ids` are the topic message ids the questions were delivered as —
+    the same ids the brain reports in `[[SELF:]] rests_on`, which is what makes
+    "this reply answers the open question" a comparison rather than a judgment.
+    """
+
+    message_ids: frozenset[int]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RelayDutyCheck:
+    """A question is OPEN and this reply answers it — the answer must ride a
+    relay card, anchored, of kind relay_out→manager (lab-one §4.6).
+
+    Only the MECHANICAL half is checked here: that the answer leaves the room
+    at all, that it names which question it answers, and that it is addressed
+    to the manager. Whether the WORDING is a good answer is not mechanizable
+    and stays with the brain's judge grades (design §4.6).
+
+    The trigger is deliberately narrow — it fires only when the ContextVar
+    carries an open question AND the reply's own `[[SELF:]] rests_on` names one
+    of its ids. Worst case is one wasted redo, never a blocked room.
+    """
+
+    open_question_var: ContextVar[OpenQuestion | None]
+    silent_retry_reason: str
+    anchor_retry_reason: str
+    kind_retry_reason: str
+    alert_event: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CandidateCoverageCheck:
+    """`search_identity` returned N candidates — every one must be COVERED by
+    the end of the turn: linked, or answered about (lab-one §4.21, case C39).
+
+    The live failure this makes impossible to repeat silently: a search returned
+    four candidates, the brain spoke about three, and the fourth vanished with
+    no identity event and no word to the manager. Nobody could see it.
+
+    Coverage is read from what the turn DID, not from what the reply says —
+    PostToolUse gives both the search's RESULT and every covering call's
+    arguments, so this is a comparison, never a judgment."""
+
+    search_tool: str = "search_identity"
+    covering_tools: frozenset[str] = frozenset(
+        {"link_by_passport", "record_identity_answer"}
+    )
+    # Where each covering tool names the candidate it covers.
+    covering_arg_names: frozenset[str] = frozenset(
+        {"linked_contact_id", "other_contact_id"}
+    )
+    retry_reason: str
+    alert_event: str = "identity_candidate_dropped"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -352,10 +412,153 @@ def _invented_excuse(
     )
 
 
+def _relay_duty_violation(check: RelayDutyCheck | None, text: str) -> _Violation | None:
+    """lab-one §4.6: an answer to an OPEN manager question must leave the room.
+
+    Three mechanical rules, in order — each one only reachable once the reply
+    has admitted (in its own `[[SELF:]]` report) that it rests on the open
+    question:
+    1. it must not be a silent pass, and it must carry the question's words out;
+    2. it must anchor to the message it answers;
+    3. it must be addressed to the manager, as a relay.
+    """
+    if check is None:
+        return None
+    question = check.open_question_var.get()
+    if question is None or not question.message_ids:
+        return None
+    parsed = parse_reply_markers(text)
+    if parsed.self_report is None:
+        # The self-report belt owns that failure and reports it better.
+        return None
+    try:
+        report = json.loads(parsed.self_report)
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return None
+    if not isinstance(report, dict):
+        return None
+    rests_on, _ = _ids(report.get("rests_on", []))
+    answered = question.message_ids & set(rests_on)
+    if not answered:
+        # This reply is not about the open question — nothing is owed.
+        return None
+    shown = ", ".join(f"#{i}" for i in sorted(answered))
+    travels_out, _ = _ids(report.get("travels_out", []))
+    if text.strip().startswith(SILENT_PREFIX) or not travels_out:
+        return _Violation(
+            retry_reason=check.silent_retry_reason.format(ids=shown),
+            alert_event=check.alert_event,
+            claim_label=f"open question {shown} answered without a relay",
+        )
+    if parsed.reply_to_id is None or parsed.reply_to_id not in question.message_ids:
+        return _Violation(
+            retry_reason=check.anchor_retry_reason.format(ids=shown),
+            alert_event=check.alert_event,
+            claim_label=f"open question {shown} answered without an anchor",
+        )
+    if not _is_relay_to_manager(parsed.facts):
+        return _Violation(
+            retry_reason=check.kind_retry_reason.format(ids=shown),
+            alert_event=check.alert_event,
+            claim_label=f"open question {shown} answered off-channel",
+        )
+    return None
+
+
+def _is_relay_to_manager(facts_raw: str | None) -> bool:
+    """`[[FACTS:]]` says this is a relay_out addressed to the manager."""
+    if facts_raw is None:
+        return False
+    try:
+        facts = json.loads(facts_raw)
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return False
+    if not isinstance(facts, dict):
+        return False
+    return facts.get("kind") == "relay_out" and facts.get("recipient") == "manager"
+
+
+def _content_text(response: object) -> str:
+    """The text an MCP tool returned, from whatever shape the CLI delivered.
+
+    Proven at Execute (lab-one T2 probe): for an in-process MCP tool the
+    PostToolUse `tool_response` is the tool's CONTENT BLOCK LIST —
+    `[{"type": "text", "text": …}]` — NOT the dict the tool function returned.
+    A plain str or a {"content": [...]} envelope are accepted too, so a CLI
+    change of shape degrades to «no ids found» (the guard goes quiet) rather
+    than crashing a turn."""
+    if isinstance(response, str):
+        return response
+    blocks = response
+    if isinstance(response, dict):
+        blocks = response.get("content", [])
+    if not isinstance(blocks, list):
+        return ""
+    return "\n".join(
+        str(b.get("text", "")) for b in blocks if isinstance(b, dict)
+    )
+
+
+def _candidate_ids(response: object) -> frozenset[int]:
+    """The contact ids `search_identity` returned, or empty."""
+    text = _content_text(response)
+    if not text.strip().startswith("["):
+        return frozenset()  # «no matches» is prose, not a payload
+    try:
+        rows = json.loads(text)
+    except (TypeError, ValueError):
+        # A payload-shaped reply that does not parse is envelope DRIFT, not a
+        # quiet «nothing found» — say so, or the C39 coverage belt goes dark
+        # with no signal anywhere (post-work silent-failure review).
+        logger.warning("claim_guard_candidates_unparsed", head=text[:80])
+        return frozenset()
+    if not isinstance(rows, list):
+        logger.warning("claim_guard_candidates_unparsed", head=text[:80])
+        return frozenset()
+    out: set[int] = set()
+    for row in rows:
+        if isinstance(row, dict) and "contact_id" in row:
+            try:
+                out.add(int(row["contact_id"]))
+            except (TypeError, ValueError):
+                continue
+    return frozenset(out)
+
+
+def _coverage_violation(
+    check: CandidateCoverageCheck | None,
+    found: frozenset[int],
+    covered: frozenset[int],
+) -> _Violation | None:
+    if check is None or not found:
+        return None
+    missing = sorted(found - covered)
+    if not missing:
+        return None
+    shown = ", ".join(f"#{i}" for i in missing)
+    return _Violation(
+        retry_reason=check.retry_reason.format(
+            count=len(found), ids=shown
+        ),
+        alert_event=check.alert_event,
+        claim_label=f"identity candidates {shown} left uncovered",
+    )
+
+
 class ClaimGuard:
     """Builds the SDK hook pair enforcing claim ↔ tool-call consistency."""
 
-    __slots__ = ("_called", "_claims", "_excuses", "_self_check", "_surface")
+    __slots__ = (
+        "_called",
+        "_claims",
+        "_coverage",
+        "_covered",
+        "_excuses",
+        "_found",
+        "_relay_duty",
+        "_self_check",
+        "_surface",
+    )
 
     def __init__(
         self,
@@ -364,6 +567,8 @@ class ClaimGuard:
         surface: str,
         excuse_claims: Sequence[ExcuseClaim] = (),
         self_check: SelfReportCheck | None = None,
+        relay_duty: RelayDutyCheck | None = None,
+        candidate_coverage: CandidateCoverageCheck | None = None,
     ) -> None:
         self._claims = tuple(claims)
         self._excuses = tuple(excuse_claims)
@@ -371,7 +576,22 @@ class ClaimGuard:
         # owner 2026-07-28: None = the surface has no self-report duty (its
         # replies carry no room ids), so nothing is demanded of it.
         self._self_check = self_check
+        # lab-one §4.6: None = this surface has no relay duty (only the lab's
+        # room can hold an unanswered manager question).
+        if relay_duty is not None and self_check is None:
+            # The relay belt READS the [[SELF:]] line and treats a malformed
+            # one as «no violation» — without SelfReportCheck enforcing that
+            # line, the belt is silently dark (post-work silent-failure
+            # review). Fail at wiring time, not at the first missed relay.
+            msg = "relay_duty requires self_check — the belt reads [[SELF:]]"
+            raise ValueError(msg)
+        self._relay_duty = relay_duty
+        # lab-one §4.21: None = this surface runs no identity search.
+        self._coverage = candidate_coverage
         self._called: dict[str, set[str]] = {}
+        # Per-session identity bookkeeping for the coverage check.
+        self._found: dict[str, set[int]] = {}
+        self._covered: dict[str, set[int]] = {}
 
     def hooks(self) -> dict[HookEvent, list[HookMatcher]]:
         """The value for `ClaudeProcessManager(hooks=...)`."""
@@ -397,7 +617,49 @@ class ClaimGuard:
                 self._called.pop(next(iter(self._called)))
             calls = self._called[session] = set()
         calls.add(name)
+        if self._coverage is not None:
+            self._track_identity(session, name, input_data)
         return {}
+
+    def _track_identity(
+        self, session: str, name: str, input_data: Mapping[str, Any]
+    ) -> None:
+        """lab-one §4.21: remember what the search FOUND and what the turn
+        COVERED, so Stop can compare the two."""
+        assert self._coverage is not None
+        if name == self._coverage.search_tool:
+            if session not in self._found and len(self._found) >= (
+                _MAX_TRACKED_SESSIONS
+            ):
+                # The _called eviction, mirrored — a session that dies between
+                # PostToolUse and Stop must not leak its entry forever
+                # (post-work code review).
+                self._found.pop(next(iter(self._found)))
+            found = self._found.setdefault(session, set())
+            found |= _candidate_ids(input_data.get("tool_response"))
+            return
+        if name not in self._coverage.covering_tools:
+            return
+        args = input_data.get("tool_input")
+        if not isinstance(args, dict):
+            return
+        if session not in self._covered and len(self._covered) >= (
+            _MAX_TRACKED_SESSIONS
+        ):
+            self._covered.pop(next(iter(self._covered)))
+        covered = self._covered.setdefault(session, set())
+        for key in self._coverage.covering_arg_names:
+            if key in args:
+                try:
+                    covered.add(int(args[key]))
+                except (TypeError, ValueError):
+                    continue
+
+    def _forget_session(self, session: str) -> None:
+        """Drop every per-session tracking dict once its turn is resolved."""
+        self._called.pop(session, None)
+        self._found.pop(session, None)
+        self._covered.pop(session, None)
 
     async def on_stop(
         self,
@@ -417,16 +679,22 @@ class ClaimGuard:
                 surface=self._surface,
                 session_id=session,
             )
-            self._called.pop(session, None)
+            self._forget_session(session)
             return {}
         calls = self._called.get(session, set())
         match = (
             _violated_claim(self._claims, text, calls)
             or _invented_excuse(self._excuses, text, calls)
             or _self_report_violation(self._self_check, text, calls)
+            or _relay_duty_violation(self._relay_duty, text)
+            or _coverage_violation(
+                self._coverage,
+                frozenset(self._found.get(session, set())),
+                frozenset(self._covered.get(session, set())),
+            )
         )
         if match is None:
-            self._called.pop(session, None)
+            self._forget_session(session)
             return {}
         if input_data.get("stop_hook_active"):
             # Already retried once and the claim is still unbacked — let the
@@ -440,7 +708,7 @@ class ClaimGuard:
                 tools_called=sorted(calls),
                 final_text=text,
             )
-            self._called.pop(session, None)
+            self._forget_session(session)
             return {}
         logger.info(
             "claim_guard_retry",

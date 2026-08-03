@@ -58,7 +58,7 @@ Stored as plain text; in code they are `StrEnum`s so a typo is a type error.
 | Engine seam + automint floor | `libs/llm/engine/claude_process_manager.py::ClaudeProcessManager.send` |
 | MCP tool seam | `libs/llm/mcp/server.py::_handler` (+ `_result_payload`) |
 | Frame seam | `libs/flows/brain_dialog.py` (`_open_capture` / `_close_capture` / `feed_input` / `_turn_task_body` / `_confirm_turn_body`) + `libs/llm/engine/claude_runner.py::run_once` / `leave_claude_surface` |
-| Two-way link (event writers) | `apps/potential/mcp_producer_tools.py` (9 payload sites) · `apps/lab/mcp_tools.py` → `apps/lab/services/lab_intake_service.py::record`/`mark_collected` |
+| Two-way link (event writers) | `apps/potential/mcp_producer_tools.py` (9 payload sites). The lab arm is GONE since lab-one §4.13 — `apps/lab/mcp_tools.py` is deleted, so nothing passes `dialog_id` into `lab_intake_service.py::record`/`mark_collected` even though both still accept it |
 
 ## Write path (D2 — no reply-path latency)
 `record_turn` assigns `seq` SYNCHRONOUSLY (in-memory counter) and enqueues onto the handle's
@@ -119,10 +119,12 @@ never a per-turn context UPDATE, TOAST cliff).
 ## Two-way link (D6)
 An event written by a tool DURING a captured dialog carries `payload.dialog_id`
 (`ctx.signals.dialog_id`, injected by the engine). Producer write tools stamp it into 9
-payload dicts; the lab `record_analysis` / `mark_collected` tools pass `dialog_id` into
-`LabIntakeService`, which stamps it into the ANALYSIS_SLOTTED / ANALYSIS_REJECTED / COLLECTED
-event payloads. Drift-lock: `tests/libs/llm/capture/test_dialog_id_drift.py` source-greps both
-write-tool modules for `signals.dialog_id`.
+payload dicts. `LabIntakeService.record` / `.mark_collected` still take `dialog_id` and stamp
+it into the ANALYSIS_SLOTTED / ANALYSIS_REJECTED / COLLECTED payloads, but since lab-one §4.13
+NO lab tool passes it: `apps/lab/mcp_tools.py` is retired and code calls those write paths
+in-process, so the lab's events carry `dialog_id=None` unless a future in-dialog caller supplies
+one. Drift-lock: `tests/libs/llm/capture/test_dialog_id_drift.py` source-greps the REMAINING
+write-tool modules (the producer's) for `signals.dialog_id`.
 
 ## Log events (this doc IS their registry — logging.md §8)
 `dialog_capture_opened` (INFO: dialog_id, surface, flow_run_id, automint, registered),

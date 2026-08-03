@@ -376,7 +376,7 @@ async def test_mark_came_topic_rename_graceful_when_topic_swept(
     bot.edit_forum_topic.assert_awaited_once()
 
 
-async def test_mark_no_show_deletes_live_topic(
+async def test_mark_no_show_keeps_the_topic_and_renames_it_red(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
@@ -398,9 +398,11 @@ async def test_mark_no_show_deletes_live_topic(
     svc = _service(registry, repo, bot, topics)
     await svc.mark_no_show(5, operator_id=111)
 
+    # lab-one §4.1: her room outlives the close — no delete, just the 🔴 tail.
     repo.mark_no_show.assert_awaited_once_with(5, created_by=111)
-    topics.delete_topic.assert_awaited_once_with(group_id=GROUP_ID, thread_id=88)
-    repo.mark_topic_swept.assert_awaited_once_with(5)
+    topics.delete_topic.assert_not_awaited()
+    repo.mark_topic_swept.assert_not_awaited()
+    assert bot.edit_forum_topic.await_args.kwargs["name"].startswith("🔴")
 
 
 async def test_mark_no_show_no_topic_no_delete(
@@ -428,14 +430,14 @@ async def test_mark_no_show_no_topic_no_delete(
     repo.mark_topic_swept.assert_not_awaited()
 
 
-async def test_mark_no_show_delete_failure_keeps_topic_mark_but_shows_no_button(
+async def test_mark_no_show_card_never_shows_a_recreate_button(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
-    # When the immediate topic delete FAILS (bot kicked / lost rights), the mark
-    # is kept: no forget_thread, no mark_topic_swept — but the card NEVER shows
-    # a recreate button on a closed send (F2-40's unconditional contract; the
-    # append-only topic_created event can no longer force it True, closing the
-    # reproduced thread-442 bug where a stale event outlived a successful sweep).
+    # F2-40's unconditional contract: the card NEVER shows a recreate button on
+    # a closed send — the append-only topic_created event cannot force it True
+    # (the reproduced thread-442 bug, where a stale event outlived a sweep).
+    # lab-one §4.1 removed the immediate delete this test used to drive; the
+    # keyboard contract it actually guards is unchanged.
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
@@ -450,12 +452,11 @@ async def test_mark_no_show_delete_failure_keeps_topic_mark_but_shows_no_button(
     repo.closed_at.return_value = None
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
-    topics.delete_topic.return_value = False  # delete failed
 
     svc = _service(registry, repo, bot, topics)
     await svc.mark_no_show(5, operator_id=111)
 
-    topics.delete_topic.assert_awaited_once_with(group_id=GROUP_ID, thread_id=88)
+    topics.delete_topic.assert_not_awaited()
     topics.forget_thread.assert_not_awaited()
     repo.mark_topic_swept.assert_not_awaited()
     # card re-rendered (caption + keyboard in one edit) with NO topic button
@@ -570,31 +571,46 @@ async def test_cancel_send_idempotent_when_already_cancelled(
     topics.delete_topic.assert_not_awaited()
 
 
-async def test_cancel_send_reschedule_deletes_board_card_and_topic(
+async def test_cancel_send_reschedule_deletes_board_card_but_keeps_the_topic(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
     # F2-35: a reschedule deletes the OLD board card (a replacement follows
-    # right after) AND its live topic — no tombstone caption anymore.
+    # right after) — no tombstone caption. lab-one §4.1: the TOPIC survives and
+    # is renamed 📅; the board-card half is deliberately unchanged.
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
-    repo.get.return_value = make_lab_send(
-        send_id=5,
-        lab_id=LAB_ID,
-        status="announced",
-        board_message_id=42,
-        topic_thread_id=88,
-    )
+    # get() is called twice: the pre-flight read, then the post-transition
+    # read the rename paints from — so the second sees the flipped status.
+    repo.get.side_effect = [
+        make_lab_send(
+            send_id=5,
+            lab_id=LAB_ID,
+            status="announced",
+            board_message_id=42,
+            topic_thread_id=88,
+        ),
+        make_lab_send(
+            send_id=5,
+            lab_id=LAB_ID,
+            status="cancelled",
+            board_message_id=42,
+            topic_thread_id=88,
+        ),
+    ]
     repo.closed_at.return_value = None
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
+    repo.manager_pseudonym.return_value = None
+    repo.cancel_reason.return_value = "rescheduled"
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
-    topics.delete_topic.return_value = True
     svc = _service(registry, repo, bot, topics)
 
     await svc.cancel_send(5, reason="rescheduled")
 
     repo.mark_cancelled.assert_awaited_once_with(5, reason="rescheduled", created_by=0)
-    topics.delete_topic.assert_awaited_once_with(group_id=GROUP_ID, thread_id=88)
-    repo.mark_topic_swept.assert_awaited_once_with(5)
+    topics.delete_topic.assert_not_awaited()
+    repo.mark_topic_swept.assert_not_awaited()
+    assert bot.edit_forum_topic.await_args.kwargs["name"].startswith("📅")
     bot.delete_messages.assert_awaited_once_with(GROUP_ID, [42])
     bot.edit_message_caption.assert_not_awaited()
 

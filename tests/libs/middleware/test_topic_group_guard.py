@@ -1,10 +1,10 @@
 import asyncio
 from collections.abc import Awaitable, Callable
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
-from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import CallbackQuery, Message
 
+from libs.core.i18n import _lang_var
 from libs.middleware.feature.topic_group_guard import TopicGroupGuard
 from libs.templates.topic_group import TopicGroupTemplates
 
@@ -39,6 +39,7 @@ def _message(*, is_bot: bool = False, content_type: str = "text") -> AsyncMock:
     msg.from_user.is_bot = is_bot
     msg.content_type = content_type
     msg.text = "junk"
+    msg.message_id = 555
     msg.delete = AsyncMock()
     msg.answer = AsyncMock(return_value=MagicMock(message_id=999))
     msg.bot = AsyncMock()
@@ -94,8 +95,13 @@ async def test_text_in_board_topic_deleted_for_outsider() -> None:
     msg = _message()
     msg.message_thread_id = 2  # the board topic
     handler = AsyncMock()
-    await guard(handler, msg, {})
-    msg.delete.assert_awaited()  # junk removed
+    with patch(
+        "libs.middleware.feature.topic_group_guard.schedule_delete"
+    ) as scheduled:
+        await guard(handler, msg, {})
+    # lab-one §4.7: junk removed — scheduled with the hint, not deleted instantly.
+    scheduled.assert_called_once()
+    assert 555 in scheduled.call_args.args[2]
     handler.assert_not_called()
 
 
@@ -123,8 +129,10 @@ async def test_an_operators_text_on_the_board_is_deleted_and_pointed_home() -> N
     result = await guard(handler, msg, {})
 
     assert result is None
-    msg.delete.assert_awaited()
-    msg.answer.assert_awaited_once_with(TopicGroupTemplates.write_in_girl_topic())
+    # lab-one §4.7: the hint posts FIRST and the human's own message rides the
+    # SAME schedule_delete — no instant delete under the writer's eyes.
+    msg.delete.assert_not_awaited()
+    msg.answer.assert_awaited_once_with(TopicGroupTemplates.no_writing_here())
     handler.assert_not_called()
 
 
@@ -136,7 +144,7 @@ async def test_an_outsiders_text_on_the_board_still_says_no_access() -> None:
 
     await guard(handler, msg, {})
 
-    msg.delete.assert_awaited()
+    msg.delete.assert_not_awaited()
     msg.answer.assert_awaited_once_with(TopicGroupTemplates.no_access())
     handler.assert_not_called()
 
@@ -160,8 +168,8 @@ async def test_media_on_the_board_is_deleted_like_everything_else() -> None:
 
     await guard(handler, msg, {})
 
-    msg.delete.assert_awaited()
-    msg.answer.assert_awaited_once_with(TopicGroupTemplates.write_in_girl_topic())
+    msg.delete.assert_not_awaited()
+    msg.answer.assert_awaited_once_with(TopicGroupTemplates.no_writing_here())
     handler.assert_not_called()
 
 
@@ -171,7 +179,7 @@ async def test_denied_user_in_personal_topic_deleted_with_no_access() -> None:
     msg.message_thread_id = 99  # non-board topic
     handler = AsyncMock()
     await guard(handler, msg, {})
-    msg.delete.assert_awaited()
+    msg.delete.assert_not_awaited()
     msg.answer.assert_awaited_once_with(TopicGroupTemplates.no_access())
     handler.assert_not_called()
 
@@ -259,22 +267,46 @@ async def test_human_junk_text_still_deleted() -> None:
     msg.message_thread_id = 2  # the board topic
     handler = AsyncMock()
     await guard(handler, msg, {})
-    msg.delete.assert_awaited_once()
+    # lab-one §4.7: the delete is scheduled with the hint, not immediate.
+    msg.delete.assert_not_awaited()
 
 
-async def test_delete_failure_is_suppressed_and_hint_still_sent() -> None:
-    # A routine delete failure (already gone / too old / lost rights) must NOT
-    # propagate to the error topic — the guard swallows it and still posts the
-    # self-deleting hint.
+async def test_both_messages_ride_one_schedule_delete() -> None:
+    # lab-one §4.7: the human's message and the hint die TOGETHER after the
+    # shared 3 s (the DM content-filter pattern). A routine delete failure is
+    # swallowed inside schedule_delete, which is fire-and-forget and
+    # error-suppressed — the guard itself never calls msg.delete() any more.
     guard = TopicGroupGuard(_allow(False), group_id=-100500, board_topic_id=2)
     msg = _message()
     msg.message_thread_id = 2
-    msg.delete = AsyncMock(
-        side_effect=TelegramBadRequest(
-            method=MagicMock(), message="message can't be deleted"
-        )
-    )
     handler = AsyncMock()
-    await guard(handler, msg, {})  # must not raise
+    with patch(
+        "libs.middleware.feature.topic_group_guard.schedule_delete"
+    ) as scheduled:
+        await guard(handler, msg, {})  # must not raise
     msg.answer.assert_awaited_once()  # hint still posted
+    scheduled.assert_called_once()
+    assert scheduled.call_args.args[2] == [555, 999]
     handler.assert_not_called()
+
+
+async def test_each_writer_sees_the_hint_in_their_own_language() -> None:
+    """lab-one §4.7 belt (a): the hint rides `_t()` under LangMiddleware's
+    per-writer contextvar, yet the owner OBSERVED a wrong language live. This
+    pins the mechanism; the LIVE check is a separate acceptance step that code
+    cannot close."""
+    guard = TopicGroupGuard(_allow(True), group_id=-100500, board_topic_id=2)
+    seen: dict[str, str] = {}
+    for lang, expected in (
+        ("ru", "🔴 Здесь писать запрещено"),
+        ("uz", "🔴 Bu yerda yozish taqiqlanadi"),
+    ):
+        _lang_var.set(lang)
+        msg = _message()
+        msg.message_thread_id = 2
+        with patch("libs.middleware.feature.topic_group_guard.schedule_delete"):
+            await guard(AsyncMock(), msg, {})
+        seen[lang] = msg.answer.await_args.args[0]
+        assert seen[lang] == expected
+    _lang_var.set("ru")
+    assert seen["ru"] != seen["uz"]

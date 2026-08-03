@@ -29,6 +29,7 @@ from libs.files.capture import FileCaptureService
 from libs.lab_link import LabDispatcher
 from libs.llm.engine.claude_pool import DoctorOperatorPool, LabOperatorPool
 from libs.llm.engine.claude_process_manager import DENY_ALL_FS, MODEL_OPUS
+from libs.llm.engine.document_reader import DocumentReaderService
 from libs.llm.engine.normalizer_surface import SURFACES, surface_config
 from libs.models.enums import Surface
 from libs.providers.claude_pools import ClaudePoolProvider
@@ -39,11 +40,25 @@ from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.providers.topic_turns import TopicTurnsProvider
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.storage.blob import BlobStore
+from libs.vision.prefetch import VisionPrefetchService
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
 
 
 class _TestInfra(Provider):
+    @provide(scope=Scope.APP)
+    def document_reader(self) -> DocumentReaderService:
+        # lab-one §4.13: the intake's live-read fallback. The real one builds a
+        # Gemini client that fail-fasts on empty creds, so the boundary is mocked.
+        return AsyncMock(spec=DocumentReaderService)
+
+    @provide(scope=Scope.APP)
+    def vision_prefetch(self) -> VisionPrefetchService:
+        # lab-one §4.11: LabIntakeProvider takes the prefetch registry; the real
+        # one hangs off the whole vision stack, so the boundary is mocked here
+        # exactly like every other external in this container.
+        return AsyncMock(spec=VisionPrefetchService)
+
     @provide(scope=Scope.APP)
     def storage(self) -> BaseStorage:
         return MemoryStorage()

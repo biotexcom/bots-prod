@@ -33,8 +33,6 @@ from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
 from apps.lab.features.board.card_ops import edit_card_caption_raw
 from apps.lab.features.board.intake_batch import submit_file
 from apps.lab.features.board.render import confirm_keyboard, force_uz
-from apps.lab.features.board.templates import BoardTemplates
-from apps.lab.models.enums import LabSendStatus
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_intake_service import LabIntakeService
@@ -56,7 +54,12 @@ def _extract_file(message: Message) -> tuple[str, FileKind, str] | None:
         return message.photo[-1].file_id, "photo", "image/jpeg"
     if message.document is not None:
         mime = message.document.mime_type or "application/octet-stream"
-        return message.document.file_id, "document", mime
+        # lab-one §4.17: a VIDEO sent as a DOCUMENT is still a video. Without
+        # this the transport branch would ride `bot.download` as a document and
+        # a big УЗИ clip would hang on the cloud path. The MIME is returned
+        # unchanged — only the KIND is normalised.
+        kind: FileKind = "video" if mime.startswith("video/") else "document"
+        return message.document.file_id, kind, mime
     if message.video is not None:  # LAB2b: local Bot API + Gemini-native read
         mime = message.video.mime_type or "video/mp4"
         return message.video.file_id, "video", mime
@@ -197,15 +200,14 @@ def create_board_router() -> Router:  # noqa: C901, PLR0915
             return
         send = await repo.by_thread(thread_id)
         force_uz()
-        if send is None or send.status is not LabSendStatus.ARRIVED:
-            # Rides the sender (closes F-C3-kin); reply-anchoring returns in fix-2.
-            await sender.send_message(
-                message.chat.id,
-                message_thread_id=thread_id,
-                text=BoardTemplates.not_arrived_yet(),
-                parse_mode=None,
-            )
+        if send is None:
+            # A girl topic with no live send is plain group chatter.
             return
+        # lab-one §4.5: the ARRIVED half of this guard is GONE. A file dropped
+        # before she is marked arrived takes the SAME capture path; slotting
+        # needs ARRIVED, so the matcher escalates it to the conversational
+        # operator, which asks the lab whether to mark her arrived — a sentence
+        # instead of a 🔴 refusal that lost the file.
         extracted = _extract_file(message)
         if extracted is None:
             return  # defensive: the F.photo|F.document|F.video filter excludes this

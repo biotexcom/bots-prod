@@ -1,0 +1,456 @@
+"""lab-one §4.12 — the CODE matcher that replaced the intake operator.
+
+The one unacceptable error is a false ACCEPT (another girl's analysis filed
+into this girl's panel — invisible and irreversible). An unnecessary escalation
+costs one brain sentence and is visible. Every case below is written from that
+asymmetry.
+"""
+
+from __future__ import annotations
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from apps.lab.features.board.panels import AFC_SLOT_ID
+from apps.lab.models.enums import LabProgram
+from apps.lab.models.snapshot import build_initial_snapshot
+from apps.lab.services.slot_matcher import (
+    MAX_TOKEN_EDITS,
+    Escalation,
+    EscalationReason,
+    _edit_distance_within,
+    match_perception,
+)
+from apps.lab.services.slotting import SlottingInput
+from libs.llm.engine.document_reader import DocumentFacts
+from libs.vision.prompt import DocType
+
+NAME = "Majidova Muslima Anvarovna"
+
+
+def _snapshot(program: LabProgram = LabProgram.SURROGATE, name: str | None = NAME):  # type: ignore[no-untyped-def]
+    return build_initial_snapshot(program, name)
+
+
+def _facts(
+    *,
+    doc_type: str = DocType.ANALYSIS_FORM.value,
+    patient_name: str = NAME,
+    analyses: list[dict[str, object]] | None = None,
+    parse_ok: bool = True,
+    **extra: object,
+) -> DocumentFacts:
+    structured: dict[str, object] = {
+        "patient_name": patient_name,
+        "analyses": analyses if analyses is not None else [],
+        **extra,
+    }
+    return DocumentFacts(doc_type=doc_type, structured=structured, parse_ok=parse_ok)
+
+
+# -- rule 1: doc_type routing --------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "doc_type",
+    [
+        DocType.PASSPORT,
+        DocType.SELFIE,
+        DocType.RECEIPT,
+        DocType.SCREENSHOT,
+        DocType.DOCUMENT,
+        DocType.OTHER,
+    ],
+)
+def test_a_non_analysis_escalates(doc_type: DocType) -> None:
+    verdict = match_perception(_facts(doc_type=doc_type.value), _snapshot(), "document")
+    assert isinstance(verdict, Escalation)
+    assert verdict.reason is EscalationReason.NON_ANALYSIS
+
+
+def test_unreadable_escalates_before_anything_else() -> None:
+    verdict = match_perception(
+        _facts(doc_type=DocType.UNREADABLE.value, patient_name=""),
+        _snapshot(),
+        "document",
+    )
+    assert isinstance(verdict, Escalation)
+    assert verdict.reason is EscalationReason.UNREADABLE
+
+
+def test_a_failed_parse_is_unreadable_whatever_the_doc_type_says() -> None:
+    verdict = match_perception(_facts(parse_ok=False), _snapshot(), "document")
+    assert isinstance(verdict, Escalation)
+    assert verdict.reason is EscalationReason.UNREADABLE
+
+
+def test_an_unknown_doc_type_token_escalates_rather_than_guesses() -> None:
+    verdict = match_perception(_facts(doc_type="лабораторка"), _snapshot(), "document")
+    assert isinstance(verdict, Escalation)
+    assert verdict.reason is EscalationReason.UNREADABLE
+
+
+# -- videos ----------------------------------------------------------------
+
+
+def test_an_ultrasound_video_fills_the_video_slot_mechanically() -> None:
+    verdict = match_perception(
+        _facts(doc_type=DocType.ULTRASOUND_VIDEO.value), _snapshot(), "video"
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.is_ultrasound is True
+    assert [d.panel_item for d in verdict.decisions] == ["uzi_video"]
+
+
+def test_a_video_typed_anything_else_is_not_an_ultrasound() -> None:
+    verdict = match_perception(
+        _facts(doc_type=DocType.OTHER.value), _snapshot(), "video"
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.is_ultrasound is False
+    assert verdict.decisions == []
+
+
+# -- rule 2: whose file is this -------------------------------------------
+
+
+def test_a_matching_name_passes() -> None:
+    verdict = match_perception(
+        _facts(analyses=[{"name": "ВИЧ (HIV)"}]), _snapshot(), "document"
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.name_match is True
+
+
+def test_cyrillic_and_latin_spellings_of_one_name_match() -> None:
+    verdict = match_perception(
+        _facts(patient_name="Мажидова Муслима", analyses=[{"name": "ВИЧ"}]),
+        _snapshot(name="Majidova Muslima"),
+        "document",
+    )
+    assert isinstance(verdict, SlottingInput)
+
+
+def test_one_letter_of_transliteration_slip_still_matches() -> None:
+    verdict = match_perception(
+        _facts(patient_name="Majidova Muslimа", analyses=[{"name": "ВИЧ"}]),
+        _snapshot(name="Majidova Muslima"),
+        "document",
+    )
+    assert isinstance(verdict, SlottingInput)
+
+
+def test_a_different_person_is_unknown_whose() -> None:
+    verdict = match_perception(
+        _facts(patient_name="Karimova Dilnoza Baxtiyorovna"), _snapshot(), "document"
+    )
+    assert isinstance(verdict, Escalation)
+    assert verdict.reason is EscalationReason.UNKNOWN_WHOSE
+
+
+def test_only_the_surname_matching_is_DISPUTED_not_accepted() -> None:
+    """Half the region shares a surname — one token is a coincidence, and a
+    coincidence must never file a stranger's analysis."""
+    verdict = match_perception(
+        _facts(patient_name="Majidova Dilnoza"), _snapshot(), "document"
+    )
+    assert isinstance(verdict, Escalation)
+    assert verdict.reason is EscalationReason.DISPUTED_MATCH
+
+
+def test_an_empty_printed_name_is_unknown_whose() -> None:
+    verdict = match_perception(_facts(patient_name=""), _snapshot(), "document")
+    assert isinstance(verdict, Escalation)
+    assert verdict.reason is EscalationReason.UNKNOWN_WHOSE
+
+
+def test_a_girl_with_no_passport_name_yet_escalates() -> None:
+    verdict = match_perception(_facts(), _snapshot(name=None), "document")
+    assert isinstance(verdict, Escalation)
+    assert verdict.reason is EscalationReason.UNKNOWN_WHOSE
+
+
+# -- rule 3: which slot ----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("printed", "slot"),
+    [
+        ("ВИЧ (HIV)", "hiv"),
+        ("Анализ на ВИЧ", "hiv"),
+        ("Гепатит B", "hep_b"),
+        ("HBsAg", "hep_b"),
+        ("Общий анализ крови + СОЭ", "cbc_esr"),
+        ("ОАК", "cbc_esr"),
+        ("ТТГ (тиреотропный гормон)", "tsh"),
+        ("Коагулограмма", "coagulogram"),
+        ("ПЦР: хламидия", "pcr_chlamydia"),
+        ("УЗИ щитовидной железы", "us_thyroid"),
+        ("АЛТ", "alt"),
+    ],
+)
+def test_printed_names_reach_their_slot(printed: str, slot: str) -> None:
+    verdict = match_perception(
+        _facts(analyses=[{"name": printed}]), _snapshot(), "document"
+    )
+    assert isinstance(verdict, SlottingInput), verdict
+    assert [d.panel_item for d in verdict.decisions] == [slot]
+
+
+def test_one_file_may_fill_several_slots() -> None:
+    verdict = match_perception(
+        _facts(analyses=[{"name": "ВИЧ"}, {"name": "Гепатит C"}, {"name": "Сифилис"}]),
+        _snapshot(),
+        "document",
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert sorted(d.panel_item for d in verdict.decisions) == [
+        "hep_c",
+        "hiv",
+        "syphilis",
+    ]
+
+
+def test_an_analysis_not_on_her_list_is_a_certain_rejection() -> None:
+    """`in_panel=False` is the shipped «not in her list» line — a rejection the
+    CODE can state, so it never reaches the brain (D10)."""
+    verdict = match_perception(
+        _facts(analyses=[{"name": "Спермограмма"}]), _snapshot(), "document"
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.in_panel is False
+    assert verdict.decisions == []
+
+
+def test_her_panel_only_a_donor_never_gets_a_surrogate_only_slot() -> None:
+    verdict = match_perception(
+        _facts(analyses=[{"name": "ПЦР: хламидия"}]),
+        _snapshot(LabProgram.DONOR),
+        "document",
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.in_panel is False
+
+
+def test_one_name_hitting_two_slots_is_disputed() -> None:
+    verdict = match_perception(
+        _facts(analyses=[{"name": "Общий анализ крови + СОЭ и общий анализ мочи"}]),
+        _snapshot(),
+        "document",
+    )
+    assert isinstance(verdict, Escalation)
+    assert verdict.reason is EscalationReason.DISPUTED_MATCH
+
+
+# -- what rides along ------------------------------------------------------
+
+
+def test_the_form_date_and_finding_ride_the_verdict() -> None:
+    verdict = match_perception(
+        _facts(
+            analyses=[{"name": "ВИЧ"}],
+            form_date="2026-07-30",
+            names_pathology="yes",
+            conclusion_text="в пределах нормы",
+        ),
+        _snapshot(),
+        "document",
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.form_date is not None
+    assert verdict.form_date.isoformat() == "2026-07-30"
+    assert verdict.decisions[0].has_finding is True
+    assert verdict.decisions[0].conclusion == "в пределах нормы"
+
+
+def test_an_unparseable_form_date_is_absent_not_invented() -> None:
+    verdict = match_perception(
+        _facts(analyses=[{"name": "ВИЧ"}], form_date="30 июля"), _snapshot(), "document"
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.form_date is None
+
+
+def test_seen_description_is_facts_not_voice() -> None:
+    verdict = match_perception(
+        _facts(analyses=[{"name": "ВИЧ"}]), _snapshot(), "document"
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert "analysis_form" in verdict.seen_description
+    assert NAME in verdict.seen_description
+
+
+def test_the_eye_may_nest_its_reading_under_fields() -> None:
+    """A model that answers in the MANAGER contract's shape must not read as an
+    empty form — that would silently escalate every file."""
+    facts = DocumentFacts(
+        doc_type=DocType.ANALYSIS_FORM.value,
+        fields={"patient_name": NAME},
+        structured={"analyses": [{"name": "ВИЧ"}]},
+        parse_ok=True,
+    )
+    verdict = match_perception(facts, _snapshot(), "document")
+    assert isinstance(verdict, SlottingInput)
+    assert [d.panel_item for d in verdict.decisions] == ["hiv"]
+
+
+# -- the property that matters ---------------------------------------------
+
+
+@given(
+    printed_name=st.text(max_size=40),
+    analysis_name=st.text(max_size=40),
+    doc_type=st.sampled_from([m.value for m in DocType]),
+)
+def test_the_matcher_never_invents_a_slot(
+    printed_name: str, analysis_name: str, doc_type: str
+) -> None:
+    """For ANY reading, the verdict is either an escalation or a SlottingInput
+    whose every slot exists in her snapshot. Inventing a slot id would write a
+    fill nobody can see."""
+    snapshot = _snapshot()
+    known = {slot.panel_item for slot in snapshot.slots}
+    verdict = match_perception(
+        _facts(
+            doc_type=doc_type,
+            patient_name=printed_name,
+            analyses=[{"name": analysis_name}],
+        ),
+        snapshot,
+        "document",
+    )
+    if isinstance(verdict, SlottingInput):
+        assert {d.panel_item for d in verdict.decisions} <= known
+
+
+@given(left=st.text(max_size=8), right=st.text(max_size=8))
+def test_edit_distance_gate_agrees_with_true_levenshtein(
+    left: str, right: str
+) -> None:
+    """`_edit_distance_within(l, r, 1)` must equal `levenshtein(l, r) <= 1`.
+
+    The name gate's whole tolerance rides this predicate: too loose lets a
+    DIFFERENT name through (the one unacceptable error), too tight escalates
+    every transliteration slip. Pinned against a full Wagner-Fischer table so
+    the bounded shortcut can never drift from real edit distance."""
+    prev = list(range(len(right) + 1))
+    for i, a in enumerate(left, 1):
+        cur = [i]
+        for j, b in enumerate(right, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a != b)))
+        prev = cur
+    within = _edit_distance_within(left, right, MAX_TOKEN_EDITS)
+    assert within == (prev[-1] <= MAX_TOKEN_EDITS)
+
+
+def test_the_printed_rows_reach_the_slot() -> None:
+    """lab-one §4.13: the eye supplies the table rows the operator used to type.
+    Without them the accordion is empty AND the deviations fold sees nothing —
+    every collection would then ask for an all-normal summary."""
+    verdict = match_perception(
+        _facts(
+            analyses=[
+                {
+                    "name": "ВИЧ",
+                    "rows": [
+                        {
+                            "name": "HIV Ag/Ab",
+                            "value": "отрицательно",
+                            "unit": "",
+                            "reference": "отрицательно",
+                            "flag": "normal",
+                        }
+                    ],
+                }
+            ]
+        ),
+        _snapshot(),
+        "document",
+    )
+    assert isinstance(verdict, SlottingInput)
+    (param,) = verdict.decisions[0].parameters
+    assert param.name == "HIV Ag/Ab"
+    assert param.value == "отрицательно"
+
+
+def test_an_advisory_flag_the_code_does_not_know_falls_back() -> None:
+    """The incoming `flag` is ADVISORY — an unknown value must not persist."""
+    verdict = match_perception(
+        _facts(analyses=[{"name": "ВИЧ", "rows": [{"name": "x", "flag": "критично"}]}]),
+        _snapshot(),
+        "document",
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.decisions[0].parameters[0].flag == "normal"
+
+
+# -- the two ф3 seatbelts the matcher must keep alive (T15b) ---------------
+#
+# Both were live BEFORE lab-one and both are invisible from below: the shipped
+# tests for them call `record()` / `apply_slotting` directly, so they stayed
+# green while the matcher — the only remaining road to those gates — stopped
+# supplying the field they key on. These two tests enter at the seam instead.
+
+
+def test_a_donor_pelvic_form_without_a_follicle_count_keeps_the_afc_seatbelt() -> None:
+    """ф3 §4.5: the eye reports `afc_counts_present`, and the matcher MUST carry
+    it into the decision — `SlotDecision.afc_present` defaults True, so a matcher
+    that drops the field silently disarms `MISSING_FOLLICLE_COUNT` and closes the
+    slot as if the count were there."""
+    verdict = match_perception(
+        _facts(
+            analyses=[{"name": "УЗИ малого таза с подсчётом антральных фолликулов"}],
+            afc_counts_present="no",
+        ),
+        _snapshot(LabProgram.DONOR),
+        "document",
+    )
+
+    assert isinstance(verdict, SlottingInput)
+    (decision,) = verdict.decisions
+    assert decision.panel_item == AFC_SLOT_ID
+    assert decision.afc_present is False
+
+
+def test_a_present_follicle_count_leaves_the_slot_fillable() -> None:
+    verdict = match_perception(
+        _facts(
+            analyses=[{"name": "УЗИ малого таза с подсчётом антральных фолликулов"}],
+            afc_counts_present="yes",
+        ),
+        _snapshot(LabProgram.DONOR),
+        "document",
+    )
+
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.decisions[0].afc_present is True
+
+
+def test_a_blood_group_form_carries_its_printed_group_out_of_the_matcher() -> None:
+    """ф3 blood hook: `record()` fires `blood_type_verified` only when it is GIVEN
+    a group. The eye reads it off the form; the matcher is the only thing that can
+    hand it on, so a matcher that drops it stops the lab verifying
+    `contacts.blood_type` at all — with nothing going red."""
+    verdict = match_perception(
+        _facts(
+            analyses=[{"name": "Группа крови и резус-фактор"}],
+            blood_group="O(I) Rh+",
+        ),
+        _snapshot(),
+        "document",
+    )
+
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.blood_group == "O(I) Rh+"
+
+
+def test_no_printed_group_means_no_claim() -> None:
+    verdict = match_perception(
+        _facts(analyses=[{"name": "Группа крови и резус-фактор"}]),
+        _snapshot(),
+        "document",
+    )
+
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.blood_group is None

@@ -9,7 +9,11 @@ the queue/retry, and the invariants. English-only; never shipped as a skill.
 `lab/features/board/handlers.py::on_premature_file` (`F.photo | F.document | F.video`):
 1. Resolve the lab by `chat.id`; ignore the board/General thread (`GENERAL_THREAD_ID`).
 2. `LabRepository.by_thread(message_thread_id)` → the live send.
-3. Send not found / not `ARRIVED` → LAB1 `not_arrived_yet()` reply.
+3. Send not found → defensive return. **lab-one §4.5: arrival is NO LONGER a gate.**
+   A file dropped BEFORE «Пришла» is accepted and processed exactly like one dropped
+   after; `not_arrived_yet()` is deleted (grep empty). The lab's real order of work is
+   «take the papers, then press the button», and a pre-arrival drop used to be refused
+   and lost.
 4. `_extract_file` returns `(file_id, "photo"|"document"|"video", mime)` (conduit-1a
    added `mime`: `image/jpeg` for photo, `message.{document,video}.mime_type` else) —
    `video` → `(message.video.file_id, "video", …)` (LAB2b; the refusal is gone).
@@ -46,11 +50,23 @@ the queue/retry, and the invariants. English-only; never shipped as a skill.
 
 ## 2. AI / code / vision split (reuse §5 determinism)
 
-- **AI — lab-operator (Opus 5 — owner 2026-07-27, Opus 5 everywhere; `Surface.LAB_OPERATOR`, memory-less):** name-match,
-  is-form, analysis→panel-slot mapping, the UZ "what I saw" line, the final
-  «collected» check. Its hands are the MCP tools `read_file` + `record_analysis`
-  (+ `mark_collected`); `tools=""` (no SDK built-ins). STATE/HISTORY are rebuilt
-  from the DB snapshot each call (no SDK resume — the $200/mo budget).
+**lab-one §4.13 moved the whole slotting decision into CODE.** A clean file now
+costs ZERO Claude turns: the eye reads it once (§2 VISION, usually already
+prefetched), `apps/lab/services/slot_matcher.py::match_perception` routes the
+reading to a slot, and `LabIntakeService.record` writes it. The conversational
+operator is reached ONLY for the four exceptions the matcher declines
+(`EscalationReason`: `UNREADABLE` · `UNKNOWN_WHOSE` · `DISPUTED_MATCH` ·
+`NON_ANALYSIS`) and for manager↔lab correspondence.
+
+- **AI — lab-operator (Opus 5 — owner 2026-07-27, Opus 5 everywhere; `Surface.LAB_OPERATOR`,
+  memory-less):** answers the declined files in its own words, and carries the
+  correspondence both ways. It no longer name-matches, judges is-form, maps slots or
+  runs the «collected» check — CODE does all four. Its ONE hand is `read_file`;
+  `tools=""` (no SDK built-ins). `apps/lab/mcp_tools.py` (`record_analysis`,
+  `mark_collected`) is DELETED (grep empty), so nothing on this surface writes the
+  snapshot through a model argument. STATE/HISTORY are rebuilt from the DB snapshot
+  each call (no SDK resume) and stay as READING context — that is what lets a sentence
+  about an exception be specific.
   Since fix-6 post-Execute the lab DIALOG surface wears the SELF-REPORT belt —
   its first seatbelt (`apps/lab/providers/dialog.py` wires
   `SelfReportCheck(relay_by_confirm=True)`; duty text `ai/common/rules/
@@ -69,9 +85,42 @@ the queue/retry, and the invariants. English-only; never shipped as a skill.
   mandatory `uzi_video` slot for a video, never a per-zone `us_*` slot regardless of
   which region(s) the reader names (LAB2d). Full technical detail:
   `docs/system/libs/vision/vision-capture.md`.
-- **CODE — `lab/services/slotting.py` (pure, no I/O):** freshness, duplicate/replace,
-  the per-file `FileVerdict`, completeness. The determinism guarantee; property +
+- **CODE — two pure modules, no I/O.** `lab/services/slot_matcher.py::match_perception`
+  (lab-one §4.12) turns ONE reading + her panel into either a `SlottingInput` or an
+  `Escalation`; `lab/services/slotting.py::apply_slotting` (UNCHANGED) then owns
+  freshness, duplicate/replace, the per-file `FileVerdict`, the УЗИ gate, the
+  foreign-duplicate guard and completeness. The determinism guarantee; property +
   mutation tested.
+
+### The matcher's rules (`slot_matcher.py`) — conservative by construction
+
+The shaping constraint: **a false ACCEPT is the one unacceptable error.** Filing
+another girl's analysis into this girl's panel is invisible and irreversible; an
+unnecessary escalation costs one brain sentence and is visible to everyone. So every
+rule escalates on ambiguity rather than guessing. Order is load-bearing —
+`unreadable` first, because an unreadable file has no reliable name and no reliable
+analysis list, so no later rule may fire on its empty fields (the same reason
+`apply_slotting` checks its own unreadable flag first):
+1. **Video** (`file_kind == "video"` with a usable read) → `_video_verdict`: always the
+   ONE mandatory `uzi_video` slot, never a per-zone `us_*` (§9b).
+2. **Routing escalation** — unreadable / unparsed → `UNREADABLE`; a `doc_type` in
+   `_NON_ANALYSIS` (passport · selfie · receipt · screenshot · document · other) →
+   `NON_ANALYSIS`. A still typed `ULTRASOUND_VIDEO` is re-read as `CONCLUSION` — a
+   picture is not a recording.
+3. **Name** — the printed `patient_name` vs `snapshot.passport_name`, tokenized and
+   Latinized (`libs/core/uzbek_latin.py::latinize_uzbek`, so a Cyrillic form and a
+   Latin passport compare on one alphabet). A token counts as matched within
+   `MAX_TOKEN_EDITS = 1` (absorbs one transliteration slip); fewer than
+   `MIN_MATCHED_TOKENS = 2` matched tokens → `UNKNOWN_WHOSE`. Two is the
+   surname+given-name pair; one match is a coincidence — half the region shares a
+   surname — which is why one escalates rather than accepts.
+4. **Slots** — each read analysis name is matched exact-or-substring against the alias
+   set of HER slots only (`panels.py::PanelItem.aliases`; `_panel_of` intersects
+   `panel_items(program)` with the snapshot's slots, so a file naming an analysis
+   that is not on her list can never match one). More than one hit →
+   `DISPUTED_MATCH` (the code refuses to pick). No hit at all is NOT an escalation: the
+   file IS an analysis, so `in_panel=False` returns the shipped, CERTAIN «not in her
+   list» rejection (D10).
 
 ### Pools (locked — the deadlock fix)
 
@@ -88,10 +137,11 @@ Sonnet split; the model is one builder line per surface in
 ## 3. Orchestration — `lab/services/lab_intake_service.py`
 
 `intake_file(*, send_id, file_id, file_kind, group_id, thread_id, operator_id,
-mime="application/octet-stream", reply_message_id=None, source_message_id=None,
-conductor=None, attempt=0) -> bool` (conduit-1a added `mime`; fix-2 added
+mime="application/octet-stream", source_message_id=None, attempt=0,
+queue_row_id=None) -> bool` (conduit-1a added `mime`; fix-2 added
 `source_message_id`; f8c row 24 repurposes it to anchor the ONE outcome reply now
-that the ladder is gone, and adds the `conductor` seam for the glance fork).
+that the ladder is gone; `reply_message_id` is GONE with the ladder, and the
+`conductor` is a constructor dep, not a per-call arg).
 **fix-2 §4.11а/§4.11б — journal FIRST OF ALL:** the queue row is born before the
 download, so EVERY later failure (now including the download) leaves a claimable
 row. The order (f8c row 24 — silent intake: no per-stage reply edits; ONE outcome
@@ -108,14 +158,24 @@ reply at the end, or silence on a reuse/fork):
    or not at all on a reuse/fork. `_ensure_reply` and the ⏳ ladder frames are
    RETIRED; `set_queue_reply` survives repurposed — it persists the POSTED outcome
    reply's id on the queue row so a poller retry never double-posts (§8).
-3. **Download inside a stamina mini-retry** (`on=TelegramNetworkError, attempts=3,
-   timeout=10 s`): `_download` splits the video (absolute on-disk `file_path` from
-   the local Bot API server — empty path → `VideoExtractError`) vs photo/PDF
-   (`bot.download` to the /tmp scratch; an absolute server copy is captured for
-   `finally` cleanup). A hard failure → `_on_download_failure`: edit the ladder to
-   `download_retrying()`, `redue` the row (queued, due at `retry_seconds`), return
-   `False` (`lab_intake_download_failed` WARNING). conduit-1a: the video is NOT
-   montaged at intake — Gemini reads the `gs://` object natively.
+3. **Download inside a stamina mini-retry** (`on=TelegramNetworkError, attempts=3`,
+   `timeout=DOWNLOAD_TIMEOUT_LONG_S=180 s` — lab-one §4.18: a 60 MB УЗИ over the
+   local server needs minutes, and the old short timeout aborted it mid-stream):
+   `_download` splits the video (absolute on-disk `file_path` from the local Bot API
+   server — empty path → `VideoExtractError`) vs photo/PDF (`bot.download` to the
+   /tmp scratch; an absolute server copy is captured for `finally` cleanup).
+   - **Size pre-flight (lab-one §4.18).** A file larger than
+     `CLOUD_FILE_SIZE_LIMIT_BYTES = 19 MiB` on the CLOUD transport raises
+     `FileTooLargeForCloudError` — a CERTAIN rejection, not a failure: one honest
+     line (`BoardTemplates.file_too_large_for_cloud()`), `mark_done`, return `True`.
+     Retrying identical bytes on the same transport fails identically, so it must
+     never park. On the local server there is no such limit and no pre-flight.
+   - A hard failure → `_on_download_failure`: `redue` the row and return `False`,
+     SILENTLY (lab-one §4.16 deleted the `download_retrying()` notice — a retry that
+     will probably succeed is not an outcome; the poller's dead-letter line stays the
+     single terminal notice). `lab_intake_download_failed` WARNING.
+   - conduit-1a: the video is NOT montaged at intake — Gemini reads the `gs://`
+     object natively.
 4. **Idempotent capture + glance (fix-2 §4.11а B2 + f8c row 27):** probe
    `files.by_telegram_file_id`; a row already exists → reuse its stored `category`
    (no re-capture; a NULL-`gs_uri` row is repaired by the hourly `gcs-reupload` job);
@@ -126,46 +186,59 @@ reply at the end, or silence on a reuse/fork):
    counter. The captured `FileRecord` is re-read (`by_telegram_file_id`) for its
    `content_hash` + row id (the reuse probe + the fork marker need them). See
    `docs/system/libs/vision/vision-capture.md`.
-4b. **Glance fork (f8c row 27, `_fork_non_analysis`) — girl topic.** A file whose
-   category is NOT in `_ANALYSIS_ARM` (`ANALYSIS_FORM` / `ULTRASOUND_VIDEO` /
-   `UNCLASSIFIED` / `CONCLUSION` — fix-3 F2-51 added `CONCLUSION`: a УЗИ protocol
-   the glance labels «заключение» IS a form for a slot, same as blood/urine, never
-   the observer's job) — a selfie, a receipt, a passport page — never touches the
-   paid operator. With a `conductor` wired it lands as a `[file f<id>] <category>` marker
-   line in the girl-topic observer (`lab_glance_forked`, `mark_done`, silent — no
-   reply) and the operator decides in-dialog whether it is for the manager. With no
-   conductor it falls through to the analysis arm with a `lab_glance_no_conductor`
-   WARNING (clarify 19 — the seam is optional).
-4c. **Known-file reuse (f8c row 26, `_find_reusable_trail` → `_reuse_known_file`) —
-   analysis arm only.** A byte-identical re-send (the captured row's `content_hash`
-   matches an EXISTING `FileTrail` entry of HER snapshot) copies the stored outcome
-   with NO paid vision (`lab_known_file_reused`, `mark_done`, silent). Foreign bytes
-   never match her trail → they fall through to the operator, where the
-   foreign-duplicate guard fires as today.
-5. **Operator run — `on_stage=None` (f8c row 24).** `_run_operator(..., on_stage=None)`
-   threads `ToolContext(surface=LAB_OPERATOR, container=<the APP parent>, file_kind=…,
-   file_id=…, on_stage=None)`. The ⏳→👀→🧾 ladder edits (`_make_stage_hook`) are gone;
-   the `on_stage` seam is kept for a future consumer.
-6. After the run, read the snapshot, look for the file's `FileTrail` entry FIRST. If
-   it exists the file IS slotted. **#11 — a recorded file is NEVER re-queued:** POST
-   the single outcome reply (`_post_outcome_reply`, anchored on `source_message_id`),
-   persist its message id (the poller's idempotency marker), then `_sync_card`
+   The glance label is stored on the `files` row for analytics; **lab-one §4.13 took
+   it OUT of routing** — intake never reads it again (see 4b).
+4b. **Glance fork — RETIRED (lab-one §4.13).** `_fork_non_analysis` and `_ANALYSIS_ARM`
+   are deleted (grep empty). The fork routed on the classifier's `FileCategory` while
+   the matcher routes on the eye's `doc_type`; two vocabularies deciding one question
+   is exactly the mis-route Clarify C5 warns of. The matcher's `NON_ANALYSIS`
+   escalation owns that job now, and it reaches the SAME conductor seam (4d).
+4c. **Known-file reuse (f8c row 26, `_try_shortcut` → `_find_reusable_trail` →
+   `_reuse_known_file`) — the ONE remaining shortcut.** A byte-identical re-send (the
+   captured row's `content_hash` matches an EXISTING `FileTrail` entry of HER snapshot)
+   copies the stored outcome with NO paid vision (`lab_known_file_reused`, `mark_done`,
+   silent). Foreign bytes never match her trail → they fall through to the matcher,
+   where the foreign-duplicate guard fires as today.
+5. **MATCH — `_match_and_record` (lab-one §4.13). ZERO Claude turns on a clean file:**
+   - `_perceive` claims the PREFETCHED `DocumentFacts` (§4.11 — the read was started
+     at capture) or reads live via the `VisionReader` with
+     `perception_prompt_for(mime, surface=LAB_OPERATOR)`. A prefetch miss is only
+     slower, never wrong.
+   - `facts.infra_error` set → the eye itself is down / out of quota. The file was
+     never really looked at, so it PARKS and the poller retries. (A
+     business-`unreadable` file escalates instead: asking the girl for a clearer photo
+     is the right answer, and retrying identical bytes would never change it.)
+   - `match_perception(facts, snapshot, file_kind)` → an `Escalation` (log
+     `lab_slot_escalated` with `reason` + `detail`) or a `SlottingInput` (log
+     `lab_slot_matched` with `slots` + `in_panel`), which goes straight to `record()`.
+4d. **Exception fork — `_fork_exception`.** The escalation lands as the SAME
+   `file_marker_line(record_id, category)` marker in the girl-topic conductor, suffixed
+   with the MACHINE reason (`[…detail]`) so the brain sees both what the file looks
+   like and why code declined; the file is stashed in the topic FSM's `pending_files`
+   (Redis, restart-safe) and the queue row is `mark_done`. `lab_glance_forked` logs the
+   reason. **No conductor wired → the file PARKS and pages** (`lab_glance_no_conductor`
+   WARNING + a queued row): marking it handled would drop it silently, which is the bug
+   its own test pins.
+6. Read the snapshot, look for the file's `FileTrail` entry FIRST. If it exists the
+   file IS slotted. **#11 — a recorded file is NEVER re-queued:** `_finalize_recorded`
+   posts the single outcome reply IF the verdict speaks (§8 — silent verdicts post
+   nothing), persists its message id (the poller's idempotency marker), then `_sync_card`
    repaints BOTH the pinned topic card and the board card — all in their OWN
    `try/except` (`lab_intake_render_failed` ERROR, never a park). OUTSIDE that guard, if
-   `is_complete` → `fc_error = final_check(...)`. **fix-2 H1:** a RETURNED
-   `final_check` error → `redue` the row (bounded by `MAX_ATTEMPTS`), `outcome=
-   final_check_failed`, return `False`; else `mark_done(queue_id)`, return `True`.
+   `is_complete` → `complete_collection(...)` (§4.14 — code closes the round; the
+   retired `final_check` operator turn is gone).
 7. No trail entry → the file was not recorded:
-   - `error_text` non-empty (engine failure) → `_on_failure`: classify (`credit_limit`
-     vs `transient`), on attempt 0 `redue` the SAME row + append `file_queued`,
-     throttle the error topic (`SET lab:err_throttle:{category} NX EX 3600`), post the
-     `queued_line()` outcome reply; return `False`.
-   - clean turn, nothing recorded → `lab_intake_no_trail` WARNING, post the
-     `could_not_process()` outcome reply, on attempt 0 `mark_done`, return `True` — NO
-     paid re-run (#12E). `outcome=no_trail_fallback`.
+   - `error_text` non-empty (engine/vision-infra failure) → `_on_failure`: classify
+     (`credit_limit` vs `transient`), on attempt 0 `redue` the SAME row + append
+     `file_queued`, throttle the error topic (`SET lab:err_throttle:{category} NX EX
+     3600`); SILENT in-topic (f8c clarify 5 — no queued line); return `False`.
+   - **A clean run with no trail is now UNREACHABLE by construction:** the matcher
+     either records (a trail exists) or forks (returned at 4d). Reaching here is a BUG,
+     so it PARKS and pages rather than inventing a reply — `could_not_process()` is
+     deleted (grep empty) along with the `no_trail_fallback` outcome.
 9. `except Exception` (last resort) — `logger.exception` (→ error topic),
-   `_park_unexpected(queue_id=queue_id)` (best-effort `redue` + `queued_line()`, each
-   suppressed), return `False`. `intake_file` NEVER raises into its caller; the poller
+   `_park_unexpected(queue_id=queue_id)` (best-effort `redue`, suppressed), return
+   `False`, SILENT in-topic. `intake_file` NEVER raises into its caller; the poller
    retries and dead-letters at `MAX_ATTEMPTS` (posting the resend outcome reply via
    `post_notice`, f8c T3).
 10. `finally` — delete the scratch file AND the shared-volume
@@ -182,8 +255,11 @@ supervised spawner and the five `lab_general_file_*` events are deleted (grep em
 Files are eaten in the GIRL'S topic, where the sorter lives.
 
 `record(*, send_id, inp: SlottingInput, operator_id, file_kind=None,
-blood_type=None) -> dict` — the tool's CODE write-path (ф3 added the enum-validated
-`blood_type`). BEFORE the locked mutate it runs the **cross-contact
+blood_type=None) -> dict` — the CODE write-path (ф3 added the enum-validated
+`blood_type`). Its caller is now `_match_and_record`, in-process — lab-one §4.13
+retired the `record_analysis` tool that used to reach it, so every belt below now
+guards a code path rather than a model argument. BEFORE the locked mutate it runs the
+**cross-contact
 duplicate guard** (fix-2b §4.3, `_foreign_duplicate(send, file_id)`): read-only —
 looks up the file's `content_hash` (via `FilesRepository.by_telegram_file_id`) and
 asks `LabRepository.foreign_slotted_contact(content_hash, exclude_contact_id=
@@ -194,9 +270,13 @@ DIFFERENT girl (authority = `lab_events`, NEVER `files.contact_id` — fork 2). 
 `contact_id=None`, or no files row = capture-bug signal) → `lab_duplicate_guard_
 skipped` WARNING and intake proceeds (never blocked, no error-topic page — F4).
 Next the **Uzbek Latin-script guard** (ф1а §4.23-H item 8, `libs/core/
-uzbek_latin.py::guard_uzbek_latin`): the operator brain slips a Cyrillic character
-into its Uzbek `seen_description` ≈1/3 of runs (measured live; prompt wording
-cannot stop it), so `record()` deterministically transliterates the line before
+uzbek_latin.py::guard_uzbek_latin`): a Cyrillic character used to reach the Uzbek
+`seen_description` ≈1/3 of runs when the operator brain wrote that line (measured
+live; prompt wording could not stop it). Since §4.13 the line is composed by CODE
+from the eye's reading, but the guard STAYS — the eye transcribes what the FORM
+prints, and Uzbek lab forms are printed in Cyrillic often enough that the same
+mixed-script line arrives by a different road. `record()` deterministically
+transliterates it before
 the write — `dataclasses.replace(inp, seen_description=…)` + `uzbek_latin_guard_
 fired` INFO with `original`/`latinized`. Character-level and total over all 507
 Cyrillic codepoints — a mapped letter transliterates, an unmapped one is DROPPED
@@ -225,19 +305,31 @@ returns `{ok, reason?}`). On success (or a `reason=already_collected` whose
 `collected_reported` flag is still False — **fix-2 H2 replay**) `_report_collected`
 calls the sink; an INFRA failure is swallowed (the flag stays False → replayed next
 call), a BUG propagates; on success it persists `collected_reported` + the event.
-`final_check` — a second operator turn that may call `mark_collected`; returns `""`
-or the engine error (**H1**: routed to the error topic, the caller re-dues); the
-green card renders on success.
+`final_check` — **RETIRED (lab-one §4.14, grep empty).** The completeness turn was a
+paid operator run whose only job was to notice the panel was full. Code notices that
+in `_finalize_recorded` and calls `complete_collection` instead.
 
-## 4. MCP tools — `lab/mcp_tools.py` (surface-gated `{LAB_OPERATOR}`, roles=∅)
+`complete_collection(send_id, *, group_id, operator_id) -> str | None` — the round
+closes by CODE. Deviations or ultrasound findings exist → `mark_collected` DIRECTLY
+(the accordion already carries the data; F2-59 demands no summary). ALL-NORMAL → the
+ONE narrow brain duty (`_compose_collected_summary`): the code asks the operator for
+the two texts, gets them back as a `[[FACTS:]]` line and passes them into
+`mark_collected(composed_ru=…, composed_uz=…)`. Logs
+`lab_collect_summary_started` / `lab_collect_summary_completed` (the pair the
+`*_started`/`*_completed` guard requires; `lab_collect_summary_raised` on a failure).
 
-`record_analysis` (CODE authority) parses the operator's slotting JUDGMENT into a
-`SlottingInput`, resolves `LabIntakeService` from `ctx.container` (the APP parent —
-the MCP1 lesson; the service + its repo/operator/bot/redis are APP-scoped), returns
-the per-file verdict + N/M. `mark_collected` records the final approval. Both
-self-register on import; `lab/providers/intake.py` does the LIVE
-`import lab.mcp_tools` + `import libs.mcp.tools.read_file` (MED0 leaves both
-unregistered) and `register_surface(build_lab_operator_config(...))`.
+## 4. MCP tools — `lab/mcp_tools.py` is DELETED (lab-one §4.13)
+
+The lab surface has **no write tool**. `record_analysis` and `mark_collected` are gone
+with the module (grep empty), so a model argument can no longer reach the snapshot;
+`apps/lab/providers/intake.py` imports only `libs.llm.mcp.tools.read_file` and calls
+`register_surface(build_lab_operator_config(...))`. The single remaining tool,
+`read_file`, still resolves shared deps from `ctx.container` = the APP parent (the
+MCP1 lesson; the service + its repo/bot/redis are APP-scoped). Two consequences worth
+stating outright: the `dialog_id` two-way link no longer reaches lab events (nothing
+passes it — `docs/system/libs/llm/capture.md`), and the `_RECORD_SCHEMA`'s
+model-facing validation (`is_ultrasound`, `blood_type`, the confidence re-check) moved
+into `slot_matcher.py`, where it validates the EYE's typed output instead.
 
 ## 5. Data
 
@@ -298,7 +390,8 @@ unregistered) and `register_surface(build_lab_operator_config(...))`.
 ## 5а. Receive milestones + classification (1d)
 
 - `LabIntakeService` takes optional `sink: CandidateLabSink` + `registry`
-  kwargs: when the operator's FINAL `mark_collected` lands,
+  kwargs: when the round's `mark_collected` lands (CODE's, via
+  `complete_collection` — lab-one §4.14 retired the operator's final approval),
   `_report_collected` sends `analyses_collected` (deviations serialized WITH
   the §9А provenance fields) through the seam — the manager's card turns 🟢
   (`docs/system/apps/potential/lab-receive.md`). ф3 §4.4: the `deviations`
@@ -344,10 +437,11 @@ through the whole write path (fix-2 H4).
 rows (`FOR UPDATE SKIP LOCKED`; single uvicorn worker + APScheduler `max_instances=1`
 make this belt-and-suspenders). **fix-1 #12C — trail repaint FIRST:** before any
 re-run, `intake.repaint_from_trail(...)` (returns a `RepaintOutcome`); if the file
-already has a trail (a crash/flood struck AFTER the paid operator recorded) the poller
+already has a trail (a crash/flood struck AFTER the fill was recorded) the poller
 repaints the reply + the card from the trail, `mark_done`s, logs `outcome=repainted`,
-and NEVER re-runs the
-operator (no double-read, no false «🔁 Dublikat»). Otherwise re-run
+and NEVER re-reads the file (no double vision spend, no false «🔁 Dublikat»). The
+repaint goes through the SAME `_post_trail_outcome` seam, so a silent verdict stays
+silent on a repaint too. Otherwise re-run
 `intake_file(attempt=row.attempts+1)`. On
 `True` → `mark_done`; on `False` with `attempts+1 >= MAX_ATTEMPTS (5)` → `mark_dead`
 + an ERROR line (error topic); else `bump_attempt(next_attempt_at = now +
@@ -358,27 +452,48 @@ isolation (one row's failure never aborts the batch). Registered as
 
 ## 8. Signalling
 
-**f8c LAB PARITY — one silent-intake outcome reply (row 24).** The ⏳→👀→🧾 per-file
+**lab-one §4.15/§4.16 — at most ONE visible outcome per file, and a good file says
+NOTHING.** One seam decides (`_post_trail_outcome`, owner 2026-08-03 «чтобы с одного
+места» — three call paths used to build the reply themselves, so a rule written at the
+call sites would have been the same defect in three copies; each caller now only
+honours a `None` return and none re-tests the verdict):
+- `trail.verdict in SILENT_VERDICTS` (`{ACCEPTED, ACCEPTED_STALE}`,
+  `board/templates.py`) → **no reply at all.** The slot card is the whole
+  confirmation; a «✅ принято» line under every good photo was noise on a 35-slot
+  panel. `lab_intake_outcome_silent` records WHICH file and why, so the trail still
+  answers «what happened to this one».
+- Everything else → the ONE reply. The two positive status lines
+  (`ACCEPTED` / `ACCEPTED_STALE`) are DELETED from `_STATUS_LINES` (grep empty), so a
+  future caller cannot re-introduce the noise by reaching past the seam.
+- A download failure and an internal park are also silent (§3 steps 3, 7, 9); the
+  poller's dead-letter notice remains the single terminal line.
+
+**f8c LAB PARITY — the reply itself (row 24).** The ⏳→👀→🧾 per-file
 ladder is RETIRED (`ladder_stage` / `_LADDER_POOLS` / the rotating `seq` / `edit_reply`
-are gone). Processing runs silent; the service posts exactly ONE reply at the end
-(`_post_outcome_reply`, anchored on `source_message_id`, HTML since fix-3 F2-50)
-carrying the final `file_reply(verdict, seen_description, duplicate_of_name)` — a
-fixed code status line (bold, F2-50 — every one of the 12 `_STATUS_LINES` wraps in
-`<b>`, `MISSING_FOLLICLE_COUNT`'s UZ variant excepted, summary clause only) + the
-operator's UZ "what I saw" (HTML-escaped at the embedding boundary); for
+are gone). Processing runs silent; when the verdict speaks, the service posts exactly
+ONE reply at the end (`_post_outcome_reply`, anchored on `source_message_id`, HTML
+since fix-3 F2-50) carrying `file_reply(verdict, seen_description, duplicate_of_name)` — a
+fixed code status line (bold, F2-50 — every one of the 10 remaining `_STATUS_LINES`
+wraps in `<b>`, `MISSING_FOLLICLE_COUNT`'s UZ variant excepted, summary clause only) +
+the CODE-composed UZ "what I saw" (`slot_matcher._seen_description` — a fact summary
+`doc_type · name · analyses`, HTML-escaped at the embedding boundary); for
 `REJECTED_DUPLICATE_FOREIGN` the status line RU «<b>⛔ Файл другой девушки</b>» / UZ
 «<b>⛔ Boshqa qizning fayli</b>» gains `: {other girl's name}` (also escaped) from the
 trail field, so a poller repaint renders the same named warning (fix-2b §4.3).
-A download failure / dead-letter / no-trail posts its own single reply
-(`download_retrying()` / `queued_line()` / `could_not_process()`). A known-file reuse
-or a glance fork posts NOTHING (silent). A poller repaint re-posts the same outcome
-reply from the trail.
+A file too large for the cloud transport posts its own single line
+(`file_too_large_for_cloud()`, §3 step 3); a dead-letter posts the resend notice via
+`post_notice`. A known-file reuse, an exception fork, a download failure and an
+internal park post NOTHING. A poller repaint re-posts the same outcome reply from the
+trail — through the same seam, so a silent verdict stays silent.
 Aggregate = the ONE unified checklist card (`card_caption`), IDENTICAL on the board and
 pinned in the girl's topic (fix-2 §4.11; layout shared via `libs/telegram/board_card.py`
 since fix-3 F2-60): a bold `<b>Фамилия И.О. <date></b>` header (F2-34+доп: visit date
-live, close date once `no_show`/`cancelled`), blank line, the state line (no date, the
-header owns it) via `header_caption`: `⏳ Проверяю/Tekshiraman N/M` → `🟡 Собираю/
-Yig'yapman N/M` → `🟢 Собрано/Yig'ildi M/M`. Expanded appends a blank line + 3
+live, close date once `no_show`/`cancelled`), blank line, then zone 2 —
+`intake_render._state_zone`, what the card asserts right now: a `progress_bar` +
+`bar_counter` (RU «N из M» / UZ «N / M») above a dated state line
+(`waiting_line` → `came_line` → `collected_line`, or `no_show_line` /
+`cancelled_line`). A TERMINAL state is one line and NO bar — a bar frozen at 3/34 would
+only invite «is it still filling?». Expanded appends a blank line + 3
 blank-line-separated checklist blocks (`checklist_blocks`: analyses / УЗИ incl. the
 mandatory video slot / anketa) instead of one flat ✅/⬜ list; over the UTF-16 caption
 budget it degrades deterministically to the header + `collected_short` + missing-⬜
@@ -398,8 +513,9 @@ here:** the per-zone ultrasound sub-slots (surrogate 5, donor 2 — the paper-fo
 zones) are filled by their own PAPER FORM only; a video NEVER targets a per-zone slot
 anymore (the old ambiguous "which region?" prompt let the model mis-target one — the
 root cause of 5 lost УЗИ protocols). A video ALWAYS fills the separate mandatory
-`uzi_video` slot (one per program) instead — `_build_prompt`'s video branch names
-`uzi_video` explicitly, closing the ambiguity.
+`uzi_video` slot (one per program) instead. lab-one §4.13: the instruction that used to
+say so lived in `_build_prompt`, which is deleted with the operator run — the rule is
+now `slot_matcher._video_verdict`, which cannot target anything else.
 
 ### 9a. Frame pipeline — `libs/vision/frames.py` (conduit-1a: the FALLBACK path only)
 
@@ -421,55 +537,61 @@ is reused unchanged and the draw on the $200/mo pool is one Opus 5 vision read.
 
 ### 9b. УЗИ gate (deterministic), file_kind threading, mandatory video slot (LAB2d, fix-3 F2-56)
 
-**Belt — `is_ultrasound` REQUIRED.** `is_ultrasound: bool` is now a REQUIRED field of
-`record_analysis` (`_RECORD_SCHEMA.required`): the operator answers it for EVERY file
-(a УЗИ photo/PDF/video → true, a blood test / non-ultrasound video → false). The
-`_run_record` parse still tolerates a missing key (→ `None`) so CODE stays the
-authority.
+**Belt — `is_ultrasound` comes from the EYE, not a model argument (lab-one §4.13).**
+`_RECORD_SCHEMA` died with `apps/lab/mcp_tools.py`. The flag is now derived in
+`slot_matcher._video_verdict` as `doc_type is DocType.ULTRASOUND_VIDEO` — a typed
+enum field of the perception schema (§4.23), so an omitted or garbage value is a
+`None` `doc_type` and the video branch is not even entered.
 **Suspenders — CODE-supplied `file_kind`.** `file_kind` ("video"/"photo"/"document")
 is the Telegram message type known at the seam, NEVER a model arg. It is threaded
-`on_premature_file → intake_file → _run_operator → ToolContext.file_kind →
-_run_record → record() → apply_slotting`. `ToolContext.file_kind: str | None = None`
-(additive in shared `libs/mcp/registry.py`; other surfaces leave it None).
-**The gate (`apply_slotting`) — VIDEO-ONLY.** Reject `FileVerdict.NOT_AN_ULTRASOUND` when
-the file is a video AND `is_ultrasound is not True` — a video must POSITIVELY be a УЗИ, so
-both an explicit `is_ultrasound=False` and a still-omitted `None` reject, closing the
-model-omission bypass (the model proposes, CODE decides). A non-video (photo/PDF) is NEVER
-УЗИ-gated: a blood-test document answers `is_ultrasound=False` under the required-field
-schema and MUST still slot normally — the document path stays unchanged (design pre-mortem:
-required-for-all must not break the document path). The not-an-ultrasound outcome emits the
-existing `analysis_rejected` event, reply `⚠️ Bu UZI videosi emas`.
+`on_premature_file → intake_file → _match_and_record → match_perception →
+record() → apply_slotting` (the `ToolContext.file_kind` hop is gone with the operator
+run; the field survives in shared `libs/mcp/registry.py` for other surfaces).
+**The gate (`apply_slotting`) — VIDEO-ONLY, UNCHANGED.** Reject
+`FileVerdict.NOT_AN_ULTRASOUND` when the file is a video AND `is_ultrasound is not
+True` — a video must POSITIVELY be a УЗИ, so both an explicit `False` and a
+still-omitted `None` reject. A non-video (photo/PDF) is NEVER УЗИ-gated: a blood-test
+document MUST still slot normally, so the document path is untouched (design
+pre-mortem). The not-an-ultrasound outcome emits the existing `analysis_rejected`
+event, reply `⚠️ Bu UZI videosi emas`.
 **`is_form` skipped for video.** For `file_kind == "video"` the `is_form` gate is
 skipped (a clip is not a paper form); DOCUMENTS keep it (a PDF conclusion IS a form).
-Since a non-video is never УЗИ-gated, the photo/document path is byte-for-byte unchanged
-regardless of the operator's `is_ultrasound` answer.
+Since a non-video is never УЗИ-gated, the photo/document path is byte-for-byte
+unchanged whatever the eye answers.
 **Mandatory `uzi_video` slot, not per-zone routing (fix-3 F2-56/F2-51 — supersedes the
 original LAB2d region-routing design).** An accepted УЗИ video ALWAYS fills the ONE
 `UZI_VIDEO_SLOT_ID = "uzi_video"` slot (`panels.py`, present on every program beside
 the per-zone paper-form slots) — it NEVER targets a specific `us_*` region slot,
-regardless of which region(s) the clip shows. `_build_prompt`'s video branch
-(`lab_intake_service.py`) names `uzi_video` explicitly in the operator instructions,
-closing the original design's ambiguity: the vision brain (`read_file`/document-reader,
-§2) may still report the region(s) shown or "ultrasound, region unclear", but that
-report is now informational only — it is NEVER the input for picking a slot. The
-per-zone `us_*` slots (pelvis/abdomen/kidneys+bladder/thyroid/breast) are filled ONLY
-by their own paper form. This closes the reproduced live bug: 5 real УЗИ protocol
-files were glance-classified `conclusion`, forked to the observer, and never slotted at
-all (F2-51's `_ANALYSIS_ARM` fix is the companion half — a `conclusion`-labelled file
-now takes the operator arm like any other analysis form).
+regardless of which region(s) the clip shows. lab-one §4.13 made this STRUCTURAL rather
+than instructed: `_video_verdict` hardcodes `_UZI_VIDEO_SLOT`, so no prompt wording is
+involved and no model can target a different slot. The eye may still report the
+region(s) shown or "ultrasound, region unclear" — informational only, never the input
+for picking a slot. The per-zone `us_*` slots
+(pelvis/abdomen/kidneys+bladder/thyroid/breast) are filled ONLY by their own paper
+form. This closes the reproduced live bug: 5 real УЗИ protocol files were
+glance-classified `conclusion`, forked to the observer, and never slotted at all.
+lab-one removed the whole glance-routing arm that made that possible (§3, 4b) — a
+`conclusion`-typed file is an analysis to the matcher, by `_ANALYSIS_DOC_TYPES`.
 **Freshness.** УЗИ videos rarely carry a printed date → `form_date=None` is normal; a
 dateless first fill is ACCEPTED (the existing «missing date never replaces a dated fill»
 rule applies). No new freshness logic.
 
 ### 9e. ф3 enrichment — УЗИ storage, donor AFC seatbelt, анкета multi-page, blood
 
-**`record_analysis` schema (`lab/mcp_tools.py`).** Each slot item gains optional
-`conclusion`/`recommendation` (strings), `has_finding` (bool), `afc_present` (bool,
-defaults True when absent). A top-level optional `blood_type` (string) is enum-validated
-by `_valid_blood_type` against `BloodType` (UNKNOWN/garbage → `None`, mirroring the
-`_parameter` confidence re-validation) and threaded into `record(..., blood_type=…)`. The
-schema `required` list is UNCHANGED — every new field is optional, so a blood-test document
-slots exactly as before. `_decisions` threads the four УЗИ fields into `SlotDecision`.
+**Where the ф3 fields come from now (lab-one §4.13/T15b).** The `record_analysis`
+schema died with `apps/lab/mcp_tools.py`; the same facts are read off the FORM by the
+eye and carried by `slot_matcher.match_perception`:
+
+| ф3 field | Old source (model arg) | Now |
+|---|---|---|
+| `conclusion` / `recommendation` | `record_analysis` slot item | `conclusion_text` / `recommendation_text` of the reading |
+| `has_finding` | `record_analysis` slot item | `names_pathology == "yes"` (the ONE reading-level judgment delegated to the eye, enum-constrained) |
+| `afc_present` | `record_analysis` slot item | `_afc_present(facts)` ← `afc_counts_present`; **absent means present** — only a literal «no» disarms a fill, because the field is filled for pelvic forms only and a silent field must not reject the rest of the panel |
+| `blood_type` | top-level `record_analysis` arg | `SlottingInput.blood_group` ← the printed group; `record()` still enum-validates it via `_valid_blood_type` against `BloodType` (UNKNOWN/garbage → `None`) before the sink sees it |
+
+Both bottom rows were dropped by the first matcher and restored at T15b, each with a
+test at the matcher AND one that enters at `intake_file` — the shipped seatbelt tests
+call `record()` directly, below the seam, so they could not see the road being cut.
 **Donor-pelvic AFC seatbelt (`apply_slotting`, deterministic, code-only).** When a decision
 targets `AFC_SLOT_ID` (`us_pelvis_afc`) and `afc_present is False`, `apply_slotting` returns
 `FileVerdict.MISSING_FOLLICLE_COUNT` and the slot does NOT close (the file is kept in the
@@ -542,12 +664,15 @@ container) + `--dir`, run as the host uid so the app can read AND unlink. The
 
 ## 10. Prompt-injection accepted limit
 
-The operator reads attacker-influenceable document text (a form could embed
-instructions). Mitigations: the operator's `settings.json` denies Edit/Write/Bash/
-NotebookEdit AND Read (it reads only via `read_file`); the CODE authority owns every
-freshness/dedup/verdict decision (the model only proposes name-match/is-form/slot);
-the tool surface is gated to `{LAB_OPERATOR}`. Residual risk (a crafted form steering
-the "what I saw" line or a slot mapping) is accepted for LAB2 — the manager reviews
+A document's text is attacker-influenceable (a form could embed instructions). The
+surface it can reach is now much smaller: **lab-one §4.13 left the lab surface with no
+write tool at all**, so crafted text can no longer propose a slot, a name-match or an
+is-form answer — those are code decisions over the eye's typed, enum-constrained
+fields. Remaining mitigations, unchanged: the operator's `settings.json` denies
+Edit/Write/Bash/NotebookEdit AND Read (it reads only via `read_file`); the CODE
+authority owns every freshness/dedup/verdict decision; the tool surface is gated to
+`{LAB_OPERATOR}`. Residual risk — a crafted form steering the CODE-composed "what I
+saw" line, or an escalation's brain sentence — is accepted: the manager reviews
 deviations in LAB3, and no irreversible action is taken in the lab.
 
 ## 11. Events
@@ -607,7 +732,9 @@ returns `{"ok": False, "reason": "composed_summary_required"}` with NO
 On success both texts ride the `COLLECTED` lab_event payload AND
 `CandidateLabSink.analyses_collected(..., composed_ru=…, composed_uz=…)` into
 the girl's `analyses_collected` payload (additive keys —
-`apps/potential/adapters/lab_sink.py`). The tool relay
-(`apps/lab/mcp_tools.py::_run_collected`) turns the refusal into a directive
-naming exactly what is missing. A panel WITH deviations or ultrasound findings still
+`apps/potential/adapters/lab_sink.py`). A refusal is surfaced by
+`lab_intake_service.py::complete_collection` — it logs `lab_collect_refused`
+and returns the reason as an error text, so the caller re-dues the row (the
+old `apps/lab/mcp_tools.py::_run_collected` relay died with the tool, lab-one
+§4.13). A panel WITH deviations or ultrasound findings still
 collects without a summary — the accordion shows the data itself.

@@ -19,12 +19,15 @@ from apps.potential.providers.thread_notify import ThreadNotifyProvider
 from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from libs.core.config import Settings
 from libs.files.capture import FileCaptureService
+from libs.llm.engine.document_reader import DocumentReaderService
 from libs.middleware.feature.topic_group_guard import TopicGroupGuard
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.link_tokens import LinkTokenProvider
+from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.providers.topic_turns import TopicTurnsProvider
+from libs.vision.prefetch import VisionPrefetchService
 
 
 class _TestInfra(Provider):
@@ -55,6 +58,18 @@ class _TestInfra(Provider):
         return FakeRedis(decode_responses=True)
 
     @provide(scope=Scope.APP)
+    def document_reader(self) -> DocumentReaderService:
+        # lab-one §4.13: the intake's live-read fallback. The real one builds a
+        # Gemini client that fail-fasts on empty creds, so the boundary is mocked.
+        return AsyncMock(spec=DocumentReaderService)
+
+    @provide(scope=Scope.APP)
+    def vision_prefetch(self) -> VisionPrefetchService:
+        # lab-one §4.11: the intake service takes the prefetch registry; the
+        # real one hangs off the whole vision stack, so the boundary is mocked.
+        return AsyncMock(spec=VisionPrefetchService)
+
+    @provide(scope=Scope.APP)
     def pool(self) -> asyncpg.Pool:
         return AsyncMock(spec=asyncpg.Pool)
 
@@ -72,6 +87,7 @@ def _container(settings: Settings) -> AsyncContainer:
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
         DeliveredRefsProvider(),
+        ObserverProposalsProvider(),  # lab-one: the sweep predicate's relay side
         TopicTurnsProvider(),  # f8b deliveries map (Pool from _TestInfra)
         LabSinkProvider(),
         MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook  # C-Exec-4

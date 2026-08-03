@@ -1,6 +1,6 @@
 # FEATURES — generated, do not edit
 <!-- regenerate: uv run python -m tooling.dry.features.build_feature_index -->
-<!-- generated: 76491b34a -->
+<!-- generated: 013eb0fe3 -->
 features: 84 · specs without a description: 15 ⚠️
 
 ## ad_telegram
@@ -44,9 +44,9 @@ features: 84 · specs without a description: 15 ⚠️
 
 | feature | description | last modified |
 |---|---|---|
-| [General board (system reference)](apps/lab/general-board.md) | Living technical twin of `ai/surfaces/qa-assistant/lab/skills/lab-general-board/SKILL.md`. The lab side of the medical | 2026-07-30 |
-| [Logging Event Registry](apps/lab/logging-events.md) | > `module=lab`. Analytics keys — renaming any `event` breaks dashboards; add, never rename. | 2026-08-01 |
-| [intake (photo/PDF) — SYSTEM spec](apps/lab/intake.md) | Technical twin of `ai/surfaces/qa-assistant/lab/skills/lab-intake/SKILL.md`. The living reference for the post-arrival | 2026-07-30 |
+| [General board (system reference)](apps/lab/general-board.md) | Living technical twin of `ai/surfaces/qa-assistant/lab/skills/lab-general-board/SKILL.md`. The lab side of the medical | 2026-08-03 |
+| [Logging Event Registry](apps/lab/logging-events.md) | > `module=lab`. Analytics keys — renaming any `event` breaks dashboards; add, never rename. | 2026-08-03 |
+| [intake (photo/PDF) — SYSTEM spec](apps/lab/intake.md) | Technical twin of `ai/surfaces/qa-assistant/lab/skills/lab-intake/SKILL.md`. The living reference for the post-arrival | 2026-08-03 |
 | [the DB registry + operator whitelist (1c §4.9)](apps/lab/lab-partners.md) | Lab identity left `.env` and the `laboratory` manager role: a lab is a ROW in | 2026-07-08 |
 
 ## libs
@@ -55,7 +55,7 @@ features: 84 · specs without a description: 15 ⚠️
 |---|---|---|
 | [Logging events registry (analytics keys)](libs/middleware/dispatcher/logging-events.md) | Event names are analytics keys — renaming breaks dashboards. This file is the | 2026-07-31 |
 | [RETIRED (1c §4.9)](libs/models/laboratory-role.md) | `ManagerRole.LABORATORY` and `Manager.lab_id` are GONE. A lab operator is no | 2026-07-04 |
-| [brain-dialog capture (conveyor-2 ф2)](libs/llm/capture.md) | Technical twin of the append-only store that records every brain conversation of every | 2026-07-13 |
+| [brain-dialog capture (conveyor-2 ф2)](libs/llm/capture.md) | Technical twin of the append-only store that records every brain conversation of every | 2026-08-03 |
 | [forum-topic lifecycle engine (MED0 D6)](libs/topics/topic-service.md) | System reference for the ONE generic forum-topic engine (lab now, doctor later, | 2026-07-04 |
 | [generic group-surface guard (MED0 D6)](libs/middleware/feature/group-guard.md) | System reference for the outer middleware that gates a forum-group surface (lab | 2026-06-30 |
 | [libs/flows/topic_turns (per-topic queue + conductor)](libs/flows/topic-turns.md) | Shared many-writers engine for group brain dialogs (ф5а D2): a Redis LIST buffers every human line restart-safely; a process-local conductor debounces a burst into ONE batched runner call per topic, FIFO, with rebuild-before-send and startup recovery. Consumed by the doctor and lab dialog adapters. Source of truth: `libs/flows/topic_turns.py`. | 2026-07-24 |
@@ -64,7 +64,7 @@ features: 84 · specs without a description: 15 ⚠️
 | [surface = data (MED0 D2)](libs/llm/engine/surfaces.md) | System reference for the `Surface` enum + `SurfaceConfig` registry that lets a new | 2026-07-31 |
 | [the ONLY potential→lab seam (foundation §17)](libs/lab-link.md) | `apps/potential` may never import `apps.lab`; the producer dispatches a girl | 2026-08-01 |
 | [the one shared vision adapter (MED0 D3)](libs/llm/mcp/tools/read-file-service.md) | System reference for the single document-reading port every surface uses (manager | 2026-07-31 |
-| [vision + capture + storage (conduit-1a foundation)](libs/vision/vision-capture.md) | Technical twin of the conduit vision foundation. Source of truth: | 2026-07-31 |
+| [vision + capture + storage (conduit-1a foundation)](libs/vision/vision-capture.md) | Technical twin of the conduit vision foundation. Source of truth: | 2026-08-03 |
 
 ## potential
 

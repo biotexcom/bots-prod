@@ -17,7 +17,8 @@ from aiogram import BaseMiddleware
 from aiogram.exceptions import (
     TelegramBadRequest,
     TelegramForbiddenError,
-    TelegramNotFound,
+    TelegramNetworkError,
+    TelegramServerError,
 )
 from aiogram.types import CallbackQuery, Message, TelegramObject
 
@@ -141,7 +142,7 @@ class TopicGroupGuard(BaseMiddleware):
             self._board_topic_id == 1 and msg.message_thread_id is None
         ):
             hint = (
-                TopicGroupTemplates.write_in_girl_topic()
+                TopicGroupTemplates.no_writing_here()
                 if allowed
                 else TopicGroupTemplates.no_access()
             )
@@ -163,15 +164,33 @@ class TopicGroupGuard(BaseMiddleware):
         return await handler(msg, data)
 
     async def _delete_with_hint(self, msg: Message, hint: str) -> None:
-        # delete the offending message + a self-deleting hint (3 s, like the
-        # content filter). schedule_delete is fire-and-forget + error-suppressed.
-        try:
-            await msg.delete()
-        except (TelegramBadRequest, TelegramForbiddenError, TelegramNotFound) as exc:
-            # already gone / too old / lost rights — same defensive stance as
-            # delete_topic + schedule_delete (handlers.md §18); never spam the
-            # error topic on a routine junk delete.
-            logger.info("group_delete_skipped", chat_id=msg.chat.id, error=exc.message)
-        reply = await msg.answer(hint)
+        """lab-one §4.7: the hint posts FIRST, then BOTH ids die together.
+
+        The old order deleted the human's message instantly and answered into
+        the gap, so the writer saw a hint with nothing to attach it to. Now the
+        message lives its 3 seconds beside the answer and they go together —
+        the DM content-filter pattern, the unified transient rule
+        (`middleware.md` §11). The guard still returns before any handler, so a
+        General file never reaches paid intake during those 3 seconds.
+        """
         assert msg.bot is not None
-        schedule_delete(msg.bot, msg.chat.id, [reply.message_id])
+        to_delete = [msg.message_id]
+        try:
+            reply = await msg.answer(hint)
+            to_delete.append(reply.message_id)
+        except (
+            TelegramBadRequest,
+            TelegramForbiddenError,
+            TelegramNetworkError,
+            TelegramServerError,
+        ):
+            # The hint is a courtesy; the DELETION is the guard's contract. A
+            # failed answer (rights revoked, migration, transient network) must
+            # not leave the junk standing forever (post-work, error-handling.md
+            # §5 transient-complete set).
+            logger.exception(
+                "general_hint_post_failed",
+                chat_id=msg.chat.id,
+                user_id=msg.from_user.id if msg.from_user else 0,
+            )
+        schedule_delete(msg.bot, msg.chat.id, to_delete)

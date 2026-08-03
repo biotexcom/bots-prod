@@ -15,8 +15,6 @@ from pathlib import Path
 
 from apps.lab.models.enums import LabProgram, LabSendStatus
 from apps.lab.models.send import LabSend
-from apps.lab.models.snapshot import build_initial_snapshot
-from apps.lab.services.lab_intake_service import _build_prompt
 from libs.core.timezone import now_tashkent
 
 _PROGRAM_TOKENS = tuple(m.value for m in LabProgram)
@@ -38,12 +36,16 @@ def _send(program: LabProgram) -> LabSend:
     )
 
 
-def test_the_intake_prompt_never_names_her_program() -> None:
-    for program in LabProgram:
-        snapshot = build_initial_snapshot(program, "Aziza Karimova")
-        prompt = _build_prompt(_send(program), snapshot, "photo", "PHOTO_7")
-        for token in _PROGRAM_TOKENS:
-            assert token not in prompt, f"the lab intake prompt leaks `{token}`"
+def test_the_lab_perception_prompt_never_names_her_program() -> None:
+    """lab-one §4.13: the intake PROMPT that used to be built per file is gone —
+    intake no longer talks to a brain. What the eye now reads is the lab
+    perception contract, and it must not leak her program either (T2b)."""
+    from libs.vision.prompt import LAB_PERCEPTION_PROMPT
+
+    for token in _PROGRAM_TOKENS:
+        assert token not in LAB_PERCEPTION_PROMPT, (
+            f"the lab perception prompt leaks `{token}`"
+        )
 
 
 def test_the_dialog_place_line_names_only_the_girl() -> None:

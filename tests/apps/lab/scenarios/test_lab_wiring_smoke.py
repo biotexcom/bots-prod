@@ -21,12 +21,15 @@ from apps.potential.providers.thread_notify import ThreadNotifyProvider
 from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from libs.core.config import LabBindingConfig, Settings
 from libs.files.capture import FileCaptureService
+from libs.llm.engine.document_reader import DocumentReaderService
 from libs.providers import get_libs_providers
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.link_tokens import LinkTokenProvider
+from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.providers.topic_turns import TopicTurnsProvider
+from libs.vision.prefetch import VisionPrefetchService
 
 # testing.md §19: a hung await must not wedge the xdist worker.
 pytestmark = [pytest.mark.timeout(30)]
@@ -44,6 +47,20 @@ class _Infra(Provider):
     @provide(scope=Scope.APP)
     def settings(self) -> Settings:
         return self._settings
+
+    @provide(scope=Scope.APP)
+    def document_reader(self) -> DocumentReaderService:
+        # lab-one §4.13: the intake's live-read fallback. The real one builds a
+        # Gemini client that fail-fasts on empty creds, so the boundary is mocked.
+        return AsyncMock(spec=DocumentReaderService)
+
+    @provide(scope=Scope.APP)
+    def vision_prefetch(self) -> VisionPrefetchService:
+        # lab-one §4.11: the intake service takes the prefetch registry. The
+        # real one hangs off the whole vision stack (a live Gemini client that
+        # fail-fasts on empty creds) — this test proves the LAB graph, so the
+        # boundary is mocked like every other external.
+        return AsyncMock(spec=VisionPrefetchService)
 
     @provide(scope=Scope.APP)
     def doctor_dispatch(self) -> DoctorDispatchService:
@@ -88,6 +105,7 @@ async def test_lab_providers_resolve_in_container(settings: Settings) -> None:
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _Infra)
         DeliveredRefsProvider(),  # f8b deliveries map (Pool from _Infra)
+        ObserverProposalsProvider(),  # lab-one: the sweep predicate's relay side
         TopicTurnsProvider(),  # ф5а conductor (setup registers the lab runner)
         LabSinkProvider(),
         MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook  # C-Exec-4
@@ -118,6 +136,7 @@ async def test_discover_lab_features_returns_board_router(settings: Settings) ->
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _Infra)
         DeliveredRefsProvider(),  # f8b deliveries map (Pool from _Infra)
+        ObserverProposalsProvider(),  # lab-one: the sweep predicate's relay side
         TopicTurnsProvider(),  # ф5а conductor (setup registers the lab runner)
         LabSinkProvider(),
         MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook  # C-Exec-4

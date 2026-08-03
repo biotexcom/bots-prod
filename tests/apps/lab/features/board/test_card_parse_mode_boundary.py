@@ -41,8 +41,10 @@ def test_plain_sites_stay_none() -> None:
         # caller now composes relayed speech (🔬/👩‍💼 + bold name), so the text
         # send carries HTML like the card sites.
         "apps/lab/services/board_service.py": 0,
-        # board/handlers.on_premature_file — "not arrived yet" reply
-        "apps/lab/features/board/handlers.py": 1,
+        # board/handlers — 0 since lab-one §4.5: the "not arrived yet" refusal
+        # (the only plain send here) is gone; a pre-arrival file is captured
+        # like any other and the operator answers in words.
+        "apps/lab/features/board/handlers.py": 0,
         # board/intake_batch — 0 since f8c row 24: the collector posts nothing
         # (the outcome reply moved to the intake service)
         "apps/lab/features/board/intake_batch.py": 0,

@@ -20,7 +20,10 @@ from apps.lab.config import LabConfig
 from apps.lab.models.enums import LabProgram
 from apps.lab.services.intake_queue_poller import _poll_due
 from libs.core.timezone import now_tashkent
-from tests.apps.lab.services.conftest import _stub_operator_records_trail
+from tests.apps.lab.services.conftest import (
+    _stub_eye_not_in_panel,
+    _stub_operator_records_trail,
+)
 
 pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),
@@ -48,7 +51,9 @@ async def test_fc7_flood_at_first_send_loses_nothing(
         return MagicMock(message_id=5)
 
     svc._bot.send_message.side_effect = flood_once
-    _stub_operator_records_trail(svc, repo, send_id, file_id="f1")
+    # lab-one §4.15: an ACCEPTED file posts nothing, so the 429 the sender
+    # must absorb needs a file that DOES speak — a certain rejection.
+    _stub_eye_not_in_panel(svc)
     resolved = await svc.intake_file(
         send_id=send_id,
         file_id="f1",
@@ -93,8 +98,8 @@ async def test_fc4_cascade_runs_vision_exactly_once(
         thread_id=9,
         operator_id=1,
     )
-    operator_runs_before = svc._operator.send.call_count
+    reads_before = svc._prefetcher.claim.await_count
     await _poll_due(repo, registry, svc, now=now_tashkent())
-    assert svc._operator.send.call_count == operator_runs_before  # NO re-run
+    assert svc._prefetcher.claim.await_count == reads_before  # NO re-read
     rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1))
     assert qid not in {r.id for r in rows}  # repainted + done

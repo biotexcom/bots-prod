@@ -19,6 +19,7 @@ from aiogram import Router
 
 from apps.lab.config import LabConfig
 from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
+from libs.core.config import Settings
 from libs.middleware.feature.topic_group_guard import TopicGroupGuard
 from libs.models.enums import ManagerRole
 from libs.repositories.protocols import ManagerAuthChecker
@@ -36,8 +37,25 @@ async def setup(container: AsyncContainer) -> Router:
     # __init__ would pull the services that import this package's render).
     from apps.lab.features.board.filters import LabGroupFilter
     from apps.lab.features.board.handlers import create_board_router
+    from apps.lab.features.board.templates import LabTransportMode
 
     registry: dict[int, LabConfig] = await container.get(dict[int, LabConfig])
+
+    # lab-one §4.18 (G9): say WHICH transport this process has, once, at boot.
+    # It is a log line and NOT a hard failure on purpose — the 2026-08-01
+    # incident was a dev box silently on the cloud path with big files, and the
+    # cure for that is visibility, not a refusal to start.
+    settings = await container.get(Settings)
+    mode = (
+        LabTransportMode.CLOUD
+        if not settings.lab.bot_api_base_url
+        else LabTransportMode.LOCAL
+    )
+    logger.info(
+        "lab_transport_mode",
+        mode=mode.value,
+        base_url=settings.lab.bot_api_base_url or None,
+    )
 
     router = create_board_router()  # name="lab_board"
 

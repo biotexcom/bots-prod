@@ -34,7 +34,11 @@ from apps.potential.services.protocols import CardFetcher, ProgramTypeSetter
 from libs.core.timezone import TASHKENT
 from libs.doctor_link import DoctorCaseNotFoundError, DoctorDispatcher
 from libs.files.repo import FilesRepository
-from libs.lab_link import LabDispatcher, LabNotLoadedError
+from libs.lab_link import (
+    LabChannelClosedError,
+    LabDispatcher,
+    LabNotLoadedError,
+)
 from libs.llm.mcp.registry import ToolContext, all_tools, clear_registry
 from libs.llm.mcp.server import build_assistant_server
 from libs.models.enums import SpeakerRole, Surface
@@ -1571,6 +1575,86 @@ async def test_deliver_before_dispatch_names_the_send_first_path(
     mocks.dispatcher.deliver.assert_not_awaited()
 
 
+# ---- lab-one §4.8: the first accepted analysis walls reschedule + close ----
+
+
+async def test_reschedule_is_walled_after_the_first_accepted_analysis(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    card = _active_card()  # carries the SENT_TO_LAB row the tool resolves first
+    card.events = [*card.events, _accept_event()]
+    mocks.fetcher.fetch_card.return_value = card
+
+    out = await tools["reschedule_send"].run(
+        {"new_date": "2026-08-15", "full_ru": "причина", "full_uz": "sabab"},
+        _ctx(container),
+    )
+
+    assert ProducerMsg.RESCHEDULE_AFTER_PRIMARIES in out["content"][0]["text"]
+    mocks.events.append.assert_not_awaited()
+    mocks.dispatcher.cancel_send.assert_not_awaited()
+
+
+async def test_close_is_walled_after_the_first_accepted_analysis(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    card = _card(kind=TrackBStageKind.ACTIVE)
+    card.events = [_accept_event()]
+    mocks.fetcher.fetch_card.return_value = card
+
+    out = await tools["close_send"].run(
+        {"full_ru": "причина", "full_uz": "sabab"}, _ctx(container)
+    )
+
+    assert ProducerMsg.CLOSE_AFTER_PRIMARIES in out["content"][0]["text"]
+    mocks.events.append.assert_not_awaited()
+    mocks.dispatcher.cancel_send.assert_not_awaited()
+
+
+async def test_the_escape_survives_before_the_boundary(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """The owner's «пришла, но сдача сорвалась» escape: with NO accepted
+    analysis both tools still work, arrival or not."""
+    card = _card(kind=TrackBStageKind.ACTIVE)
+    card.events = []
+    mocks.fetcher.fetch_card.return_value = card
+
+    out = await tools["close_send"].run(
+        {"full_ru": "причина", "full_uz": "sabab"}, _ctx(container)
+    )
+
+    assert ProducerMsg.CLOSE_AFTER_PRIMARIES not in out["content"][0]["text"]
+
+
+async def test_a_new_cycle_reopens_the_wall(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """`compute_primaries` resets on ADDED_TO_PIPELINE — a girl re-entering the
+    pipeline is reschedulable again."""
+    card = _card(kind=TrackBStageKind.ACTIVE)
+    card.events = [_accept_event(), _added_to_pipeline()]
+    mocks.fetcher.fetch_card.return_value = card
+
+    out = await tools["close_send"].run(
+        {"full_ru": "причина", "full_uz": "sabab"}, _ctx(container)
+    )
+
+    assert ProducerMsg.CLOSE_AFTER_PRIMARIES not in out["content"][0]["text"]
+
+
+async def test_deliver_to_topic_refuses_a_closed_lab_channel(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """lab-one §4.4: the sweep ended this channel — the tool refuses and writes
+    no event; a new dispatch opens a fresh one."""
+    mocks.fetcher.fetch_card.return_value = _active_card()
+    mocks.dispatcher.deliver.side_effect = LabChannelClosedError("gone")
+    out = await tools["deliver_to_topic"].run({"text_uz": "Savol?"}, _ctx(container))
+    assert ProducerMsg.LAB_CHANNEL_CLOSED in out["content"][0]["text"]
+    mocks.events.append.assert_not_awaited()
+
+
 async def test_deliver_refuses_a_girl_who_was_never_dispatched(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
@@ -2616,3 +2700,18 @@ async def test_a_reschedule_without_a_mark_invents_none(
     assert "ordered_duty" not in payload
     assert "verdict_event_id" not in payload
     assert "plan_step" not in payload
+
+
+def test_producer_msg_prefixes_cannot_typo() -> None:
+    """The ProducerMsg docstring convention — `error:` = malformed call,
+    `refused:` = business gate, anything else = success — is machine-read by
+    the brain. A typo'd prefix (`refuse:`/`err:`) silently changes a message's
+    category, so every constant that starts down one of the two prefixes must
+    spell it exactly (post-work type-design review)."""
+    for name, value in vars(ProducerMsg).items():
+        if name.startswith("_") or not isinstance(value, str):
+            continue
+        if value.startswith(("err", "Err")):
+            assert value.startswith("error: "), name
+        if value.startswith(("refus", "Refus")):
+            assert value.startswith("refused: "), name

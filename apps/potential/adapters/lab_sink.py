@@ -303,3 +303,20 @@ class EventCandidateLabSink:
             contact_id=contact_id,
             performer=ConversationPerformer.LAB,
         )
+
+    async def lab_channel_closed(self, *, contact_id: int, send_id: int) -> None:
+        """lab-one §4.3: her lab topic was swept, so the manager's [Ответить]
+        would post into a room that no longer exists — strip the affordance and
+        kill the round's file links. The thread HISTORY on her card stays; no
+        event is written, because nothing happened to HER.
+
+        Awaited (not fire-and-forget): the sweep's `_report_milestone` contract
+        already makes it best-effort-and-loud, and the caller wants the strip
+        done before it reports the topic swept.
+        """
+        if self._threads is None:
+            return
+        await self._threads.close_thread(
+            contact_id=contact_id, performer=ConversationPerformer.LAB
+        )
+        logger.info("lab_channel_closed", contact_id=contact_id, send_id=send_id)

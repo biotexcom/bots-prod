@@ -20,6 +20,7 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import InlineKeyboardMarkup, ReplyParameters
 from structlog.contextvars import bound_contextvars
 
+from libs.lab_link import LabChannelClosedError
 from libs.models.enums import FileKind
 
 if TYPE_CHECKING:
@@ -114,11 +115,16 @@ class BoardService:
         fix-3 §4.19 (item t): there is no girl-less destination any more — the
         General thread carries board cards only, so `send_id` is required and
         the caller refuses before ever reaching here."""
+        send = await self._repo.get(send_id)
+        assert send is not None, f"send {send_id} gone"
         if lab_id is None:
             # f7: the doctor side knows only the round's send — resolve here.
-            send = await self._repo.get(send_id)
-            assert send is not None, f"send {send_id} gone"
             lab_id = send.lab_id
+        if send.topic_thread_id is None:
+            # lab-one §4.4: no live topic. For an OPEN round `open_topic` below
+            # rebuilds it (F2-32's lazy self-heal); for a CLOSED one that would
+            # RESURRECT a channel the sweep deliberately ended.
+            await self._ensure_channel_open(send_id)
         logger.info("lab_deliver_started", lab_id=lab_id, send_id=send_id)
         cfg = self._registry[lab_id]
         ref_thread_id: int | None = None
@@ -153,6 +159,7 @@ class BoardService:
                 send_id=send_id,
                 thread_id=thread_id,
             )
+            await self._ensure_channel_open(send_id)
             await self._repo.mark_topic_swept(send_id)
             await self._topics.forget_thread(
                 group_id=cfg.group_id, key=f"send:{send_id}"
@@ -161,6 +168,9 @@ class BoardService:
             # the rebuilt topic lost the anchor message — no native reply
             msg_id, file_msg_ids = await self._post(cfg, thread_id, text_uz, files)
         ref_thread_id = thread_id
+        # lab-one §4.1: a manager's message into her topic is the room being
+        # alive — it resets the 5h quiet clock the sweep computes.
+        await self._repo.touch_activity(send_id)
         for (file_id, kind), file_mid in zip(files, file_msg_ids, strict=True):
             await record_delivered_ref(
                 self._delivered,
@@ -367,6 +377,38 @@ class BoardService:
 
     def jump_link(self, group_id: int, thread_id: int) -> str:
         return _jump_link(group_id, thread_id)
+
+    async def _ensure_channel_open(self, send_id: int) -> None:
+        """lab-one §4.4: refuse to rebuild a CLOSED round's swept topic.
+
+        The open-round lazy rebuild (F2-32) is untouched — this only fires when
+        the round already has a closing event, i.e. the channel ENDED. Reads
+        the same closing-event fact the sweep decides on, so the two can never
+        disagree."""
+        if await self._repo.closing_event_at(send_id) is not None:
+            raise LabChannelClosedError(
+                f"send {send_id}: the round is closed and its channel is gone"
+            )
+
+    async def strip_board_keyboard(self, send_id: int) -> None:
+        """lab-one §4.3: a CLOSED round whose topic was swept keeps no buttons
+        at all — no 🔵 recreate, no [📋] toggle. Markup-only edit; the caption
+        (the tombstone or the collected card) is untouched.
+
+        Distinct from `refresh_board_keyboard(force_no_topic=True)`, which
+        repaints the OPEN round's Mavzu button blue so the lazy rebuild path
+        (F2-32) stays reachable — for a closed round there is nothing to
+        rebuild (§4.4)."""
+        send = await self._repo.get(send_id)
+        if send is None:
+            return
+        cfg = self._registry.get(send.lab_id)
+        if cfg is None or send.board_message_id is None:
+            logger.warning("lab_board_card_missing_id", send_id=send_id)
+            return
+        await self._sender.edit_message_reply_markup(
+            cfg.group_id, send.board_message_id, None
+        )
 
     async def refresh_board_keyboard(
         self, send_id: int, *, force_no_topic: bool = False

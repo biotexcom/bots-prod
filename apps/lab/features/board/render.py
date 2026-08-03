@@ -8,6 +8,7 @@ green (`success`) URL jump-link once the topic exists. Captions mirror design §
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import Literal, assert_never
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
@@ -55,29 +56,58 @@ def jump_url_for(group_id: int, send: LabSend) -> str | None:
     return jump_link(group_id, send.topic_thread_id)
 
 
-def status_glyph(status: LabSendStatus, *, collected: bool) -> str:
+class ClosedGlyph(StrEnum):
+    """How a round ENDED, in one mark (lab-one §4.2).
+
+    A closed round keeps its topic for a while now, so the title has to say
+    which ending it was — the four are visually distinct on purpose, and
+    no-show gets its own 🔴 instead of sharing the manager's ❌.
+    """
+
+    RESCHEDULED = "📅"
+    CANCELLED = "❌"
+    NO_SHOW = "🔴"
+    COLLECTED = "🟢"
+
+
+def status_glyph(
+    status: LabSendStatus, *, collected: bool, cancel_reason: str | None = None
+) -> str:
     """The topic-title glyph, keyed on arrival status AND slot completeness
     (item 10): ⏳ announced · 🔵 arrived+incomplete · 🟢 arrived+complete ·
-    ❌ no-show/cancelled. Total over LabSendStatus — a new member without a branch
-    trips `assert_never` at type-check AND runtime (mirrors verdict-coverage)."""
+    🔴 no-show · 📅 rescheduled · ❌ any other close. Total over LabSendStatus —
+    a new member without a branch trips `assert_never` at type-check AND runtime
+    (mirrors verdict-coverage)."""
     match status:
         case LabSendStatus.ANNOUNCED:
             return "⏳"
         case LabSendStatus.ARRIVED:
-            return "🟢" if collected else "🔵"
-        case LabSendStatus.NO_SHOW | LabSendStatus.CANCELLED:
-            return "❌"
+            return ClosedGlyph.COLLECTED.value if collected else "🔵"
+        case LabSendStatus.NO_SHOW:
+            return ClosedGlyph.NO_SHOW.value
+        case LabSendStatus.CANCELLED:
+            return (
+                ClosedGlyph.RESCHEDULED.value
+                if cancel_reason == "rescheduled"
+                else ClosedGlyph.CANCELLED.value
+            )
     assert_never(status)
 
 
 def topic_title(
-    send: LabSend, *, passport_name: str | None, manager: str | None, collected: bool
+    send: LabSend,
+    *,
+    passport_name: str | None,
+    manager: str | None,
+    collected: bool,
+    cancel_reason: str | None = None,
 ) -> str:
-    """Personal-topic title: `⏳/🔵/🟢/❌ Фамилия И.О. (Manager)`, clamped to the
-    128-char limit. The glyph reads status + completeness (item 10). No passport
-    name yet → the round date; no manager → no parenthetical (design §4.12)."""
+    """Personal-topic title: `⏳/🔵/🟢/🔴/📅/❌ Фамилия И.О. (Manager)`, clamped to
+    the 128-char limit. The glyph reads status + completeness (item 10) and, for
+    a closed round, HOW it closed (lab-one §4.2). No passport name yet → the
+    round date; no manager → no parenthetical (design §4.12)."""
     force_uz()
-    glyph = status_glyph(send.status, collected=collected)
+    glyph = status_glyph(send.status, collected=collected, cancel_reason=cancel_reason)
     name = (
         short_name(passport_name)
         if passport_name

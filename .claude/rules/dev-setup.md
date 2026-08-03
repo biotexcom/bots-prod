@@ -12,7 +12,7 @@
   local Bot API server container (setup steps in the «Local Bot API server» section, further
   down this same file) REQUIRED at boot, not optional — with it down, startup dies in
   `setup_bot_info` with a `TelegramNetworkError` to `localhost:8081`. This is the authoritative
-  statement of that requirement; the section below only covers how to bring the container up.
+  statement of that requirement; the section below covers why the container exists and how to bring it up.
 ## Test database — dedicated per-worker Postgres container (always-on)
 Tests run against a SEPARATE disposable Postgres in Docker — NOT the native systemd
 Postgres (that one still serves `bots_dev` for the locally-run bot). The test container
@@ -41,17 +41,37 @@ CI test job would run pg-test as an explicit `docker run --tmpfs …` step (GitH
 Worker count: `-n auto` (= physical cores, 16 on LAB) is the committed default and the
 fastest — full suite ~15 s vs the 32.5 s single-worker-group baseline. Light oversubscribe
 (`-n 24`) measured ~3 s SLOWER (DB-bound tests contend on the pool), so keep `-n auto`.
-## Local Bot API server (dev)
-To test >20 MB files (УЗИ video) with on-disk paths like prod: a `telegram-bot-api --local`
-container runs beside host uvicorn. The webhook is UNCHANGED (`DOMAIN` → Caddy → uvicorn :8080).
-Whether this container is required (not just useful) depends on `.env.test` — see the boot-time
-warning in the earlier «Running locally» section (§1, before «Test database»); this section only
-covers HOW to bring the container up, not whether it is required.
+## Local Bot API server — run it to exercise `apps/lab` file intake (dev)
+<!-- harden: lab-one T21 §4.18 · guard `tests/apps/lab/services/test_lab_intake_video.py::test_a_big_file_on_a_cloud_session_is_refused_at_once` -->
+Two separate facts, do not conflate them (they were once merged from two rule repairs):
+- FUNCTIONALLY the container serves ONE thing — running `apps/lab`'s file intake with big files
+  on your own box. Editing lab code and every other project need nothing from it.
+- OPERATIONALLY, while your `.env.test` sets `LAB__BOT_API_BASE_URL`, the WHOLE app needs the
+  container at boot — startup dies in `setup_bot_info` without it (the Warning bullet in
+  «Running locally» above is the authoritative statement). To boot without the container,
+  unset `LAB__BOT_API_BASE_URL` in your `.env.test` — then everything except big-file lab
+  intake works on Telegram's cloud API.
+
+On the cloud API a downloaded file's bytes stream through the bot and hit a size cap (the number
+lives at `core.telegram.org/bots/api#getfile` — read it there). A УЗИ clip exceeds it, so the bot
+answers «⚠️ Файл слишком большой для этого режима» and closes the file. That is the CORRECT
+production answer for that transport (pinned by the guard test named in the marker above:
+`test_a_big_file_on_a_cloud_session_is_refused_at_once`) — it just is not the path you meant to
+exercise. With the container, downloads have no size limit and `getFile` returns an absolute
+on-disk path, so the bytes never pass through the bot.
+
+When boot succeeds, the transport the process ended up with is printed once:
+`lab_transport_mode mode=local|cloud` (`cloud` is observable only with
+`LAB__BOT_API_BASE_URL` unset — with it set, a missing container kills boot instead).
+
+A `telegram-bot-api --local` container runs beside host uvicorn. The webhook is UNCHANGED
+(`DOMAIN` → Caddy → uvicorn :8080).
 - `.env.test`: `TELEGRAM_API_ID`/`TELEGRAM_API_HASH` (my.telegram.org),
   `LAB__BOT_API_BASE_URL=http://localhost:8081`, and set BOTH `TG_BOT_API_DIR` and
   `LAB__BOT_API_WORK_DIR` to the SAME absolute host path, `HOST_UID`/`HOST_GID` = your
-  `id -u`/`id -g`. **The two dir vars MUST match** — else every intake parks (host must open &
-  unlink the exact path `getFile` returns).
+  `id -u`/`id -g`. **Set both dir vars to the SAME path.** A mismatch stalls every intake permanently — the
+  host has to open and unlink the exact path `getFile` returns, and a different path never
+  resolves itself.
 - One-time logOut (DEV token, NEVER prod): `curl ".../bot<DEV_TOKEN>/logOut"` — one-way for ~10 min.
 - Up: `docker compose --env-file .env.test -f deployment/dev/compose.dev.yaml up -d`, then run uvicorn
   as usual. Teardown: same with `down`.

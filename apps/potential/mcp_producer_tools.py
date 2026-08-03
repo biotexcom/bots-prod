@@ -82,7 +82,12 @@ from libs.doctor_link import (
 from libs.files.pdf_preview import first_page_jpeg, is_pdf
 from libs.files.repo import FilesRepository
 from libs.flows.observer_proposals import ProposalPressSide
-from libs.lab_link import LabDispatcher, LabLinkProgram, LabNotLoadedError
+from libs.lab_link import (
+    LabChannelClosedError,
+    LabDispatcher,
+    LabLinkProgram,
+    LabNotLoadedError,
+)
 from libs.llm.mcp.registry import (
     AssistantTool,
     ToolContext,
@@ -1133,6 +1138,18 @@ def _reschedule_preflight(
     re-dispatches) and the fix-6 T5 F2-36 reason belt (owner 2026-07-28
     «добавь»). Each refusal IS the one free in-turn retry.
     """
+    # lab-one §4.8: the boundary is the first accepted analysis of the cycle —
+    # past it the round completes normally. CALLS the one fold and never reads
+    # the boundary event itself (test_one_boundary.py). Before the boundary the
+    # shipped escape survives: reschedule and cancel stay allowed after arrival.
+    if compute_primaries(card.events).started:
+        return _refuse(
+            ctx,
+            "reschedule_send",
+            contact_id,
+            "first analysis already accepted",
+            reply=ProducerMsg.RESCHEDULE_AFTER_PRIMARIES,
+        )
     age_block = _age_blocked(row.dob, card.contact.age, card.events)
     if age_block is not None:
         return _refuse(ctx, "reschedule_send", contact_id, age_block)
@@ -1316,6 +1333,17 @@ async def _run_close_send(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
                 contact_id,
                 "doctor verdict pending",
                 reply=ProducerMsg.close_pending_verdict(blocking),
+            )
+        # lab-one §4.8: immediately after the pending-verdict seatbelt and
+        # before ANY write — past the first accepted analysis the round
+        # completes normally. CALLS the one fold (test_one_boundary.py).
+        if compute_primaries(card.events).started:
+            return _refuse(
+                ctx,
+                "close_send",
+                contact_id,
+                "first analysis already accepted",
+                reply=ProducerMsg.CLOSE_AFTER_PRIMARIES,
             )
         state = card.analyses
         is_active = state.kind is TrackBStageKind.ACTIVE
@@ -1891,13 +1919,25 @@ async def _deliver_into_lab_topic(
     name = manager.pseudonym if manager is not None else str(ctx.telegram_id)
     files = _attached_files(ctx)
     dispatcher = await req.get(LabDispatcher)
-    topic_message_id = await dispatcher.deliver(
-        lab_id=lab_id,
-        send_id=send_id,
-        text_uz=compose_relayed_speech(SpeakerRole.MANAGER, name, text_uz),
-        files=files,
-        sender_id=ctx.telegram_id,
-    )
+    try:
+        topic_message_id = await dispatcher.deliver(
+            lab_id=lab_id,
+            send_id=send_id,
+            text_uz=compose_relayed_speech(SpeakerRole.MANAGER, name, text_uz),
+            files=files,
+            sender_id=ctx.telegram_id,
+        )
+    except LabChannelClosedError:
+        # lab-one §4.4: her round closed and the sweep took the topic. The lab
+        # side raises BEFORE it would rebuild, so nothing was posted and no
+        # event is written — this refusal is the whole effect.
+        return _refuse(
+            ctx,
+            tool,
+            contact_id,
+            "lab channel closed",
+            reply=ProducerMsg.LAB_CHANNEL_CLOSED,
+        )
     # fix-4 §4.1: the delivery is COMMITTED the moment the Telegram call
     # returns — record the code-set truth BEFORE the event append (an append
     # crash must not turn a real delivery into a failure banner; same principle

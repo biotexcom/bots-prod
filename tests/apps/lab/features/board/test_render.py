@@ -8,6 +8,7 @@ import pytest
 from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
 from apps.lab.features.board.panels import panel_items
 from apps.lab.features.board.render import (
+    ClosedGlyph,
     card_keyboard,
     confirm_keyboard,
     jump_link,
@@ -201,8 +202,25 @@ def test_status_glyph_reads_status_and_completeness() -> None:
     assert status_glyph(LabSendStatus.ANNOUNCED, collected=False) == "⏳"
     assert status_glyph(LabSendStatus.ARRIVED, collected=False) == "🔵"
     assert status_glyph(LabSendStatus.ARRIVED, collected=True) == "🟢"
-    assert status_glyph(LabSendStatus.NO_SHOW, collected=False) == "❌"
+    # lab-one §4.2: a closed round keeps its topic, so the title says HOW it
+    # closed — no-show is its own 🔴, distinct from a manager's ❌ close.
+    assert status_glyph(LabSendStatus.NO_SHOW, collected=False) == "🔴"
     assert status_glyph(LabSendStatus.CANCELLED, collected=False) == "❌"
+    assert (
+        status_glyph(
+            LabSendStatus.CANCELLED, collected=False, cancel_reason="rescheduled"
+        )
+        == "📅"
+    )
+
+
+def test_closed_glyph_members_are_the_four_closing_marks() -> None:
+    assert (
+        ClosedGlyph.RESCHEDULED,
+        ClosedGlyph.CANCELLED,
+        ClosedGlyph.NO_SHOW,
+        ClosedGlyph.COLLECTED,
+    ) == ("📅", "❌", "🔴", "🟢")
 
 
 @pytest.mark.parametrize(
@@ -211,7 +229,7 @@ def test_status_glyph_reads_status_and_completeness() -> None:
         (LabSendStatus.ANNOUNCED, False, "⏳"),
         (LabSendStatus.ARRIVED, False, "🔵"),
         (LabSendStatus.ARRIVED, True, "🟢"),
-        (LabSendStatus.NO_SHOW, False, "❌"),
+        (LabSendStatus.NO_SHOW, False, "🔴"),
         (LabSendStatus.CANCELLED, False, "❌"),
     ],
 )

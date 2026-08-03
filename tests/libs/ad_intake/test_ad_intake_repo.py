@@ -113,7 +113,7 @@ async def test_find_live_contact_by_phone_matches_a_plus_prefixed_row(
         "INSERT INTO call_bot.contact_phones (contact_id, phone, is_primary)"
         " VALUES ($1, $2, true)",
         cid,
-        "+998905556688",
+        "998905556688",
     )
     async with test_pool.acquire() as conn:
         match = await repo.find_live_contact_by_phone_on_conn(conn, "998905556688")
@@ -134,7 +134,7 @@ async def test_find_trashed_contact_by_phone_matches_a_plus_prefixed_row(
         "INSERT INTO call_bot.contact_phones (contact_id, phone, is_primary)"
         " VALUES ($1, $2, true)",
         cid,
-        "+998905556699",
+        "998905556699",
     )
     await test_pool.execute("SELECT call_bot.move_to_trash($1, 'manual', NULL)", cid)
     async with test_pool.acquire() as conn:

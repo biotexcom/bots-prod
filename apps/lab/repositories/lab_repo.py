@@ -32,11 +32,15 @@ type LabEventRow = tuple[LabEventType, dict[str, Any], int | None]
 
 @dataclass(frozen=True, slots=True)
 class OverdueTopicRow:
-    """A send with a live topic that is idle past the cutoff — sweep candidate."""
+    """A send with a live topic that is idle past the cutoff — sweep candidate.
+
+    `last_activity_at` rides along because the 12h open-round test moved out of
+    the SQL cutoff and into the source's Python arm (lab-one §4.1)."""
 
     id: int
     lab_id: int
     topic_thread_id: int
+    last_activity_at: datetime
 
 
 @dataclass(frozen=True, slots=True)
@@ -214,6 +218,36 @@ class LabRepository:
         )
         return created_at
 
+    async def closing_event_at(self, send_id: int) -> datetime | None:
+        """The NEWEST closing event's created_at — COLLECTED / CANCELLED /
+        NO_SHOW — or None while the round is open. The lab-one §4.1 `closed_at`
+        the deletion clock counts its 48h hygiene ceiling from.
+
+        Deliberately a DIFFERENT set from `closed_at` above, which answers the
+        CARD header's question («which day did this send close WITHOUT a
+        collection?») and therefore must not see `collected`. Rides the shipped
+        `(send_id, created_at)` index, like `came_at`."""
+        created_at: datetime | None = await self._pool.fetchval(
+            "SELECT created_at FROM call_bot.lab_events "
+            "WHERE send_id=$1 AND event_type IN ('collected', 'cancelled', 'no_show') "
+            "ORDER BY id DESC LIMIT 1",
+            send_id,
+        )
+        return created_at
+
+    async def cancel_reason(self, send_id: int) -> str | None:
+        """The NEWEST `cancelled` event's reason (lab-one §4.2): the closed
+        topic's title keeps 📅 for a reschedule and ❌ for a reasoned close, and
+        every later repaint must reach the same verdict — so the glyph reads
+        the persisted reason, never a threaded argument."""
+        reason: str | None = await self._pool.fetchval(
+            "SELECT payload->>'reason' FROM call_bot.lab_events "
+            "WHERE send_id=$1 AND event_type='cancelled' "
+            "ORDER BY id DESC LIMIT 1",
+            send_id,
+        )
+        return reason
+
     async def came_at(self, send_id: int) -> datetime | None:
         """The CAME event's timestamp (fix-3 §4.10): from her arrival the card
         header shows the day she CAME, not the day she was expected. Derived
@@ -235,22 +269,45 @@ class LabRepository:
             return []
         return [FileRef(file_id=row["passport_file_id"], kind="photo", caption="")]
 
-    async def overdue_topics(self, cutoff: datetime) -> list[OverdueTopicRow]:
-        """Sends with a live topic, not no-show, idle since before `cutoff`."""
+    async def overdue_topics(
+        self, quiet_cutoff: datetime, ceiling_cutoff: datetime
+    ) -> list[OverdueTopicRow]:
+        """Sweep CANDIDATES: sends with a live topic that are either quiet since
+        before `quiet_cutoff`, or closed since before `ceiling_cutoff`.
+
+        A SUPERSET for both lab-one §4.1 clocks — `LabOverdueTopicSource` makes
+        the actual per-row decision. The closed arm cannot be folded into the
+        quiet cutoff: a round closed 49h ago whose topic got a message an hour
+        ago must still hit the 48h hygiene ceiling (Clarify C12).
+
+        `status <> 'no_show'` is deliberately GONE (lab-one §4.1): it was only
+        correct while `mark_no_show` deleted the topic itself, and from now on a
+        no-show topic keeps its 🔴 tail and needs this sweeper like any other."""
         rows = await self._pool.fetch(
             """
-            SELECT id, lab_id, topic_thread_id
-            FROM call_bot.lab_sends
+            SELECT id, lab_id, topic_thread_id, last_activity_at
+            FROM call_bot.lab_sends s
             WHERE topic_thread_id IS NOT NULL
-              AND status <> 'no_show'
-              AND last_activity_at <= $1
+              AND (
+                s.last_activity_at <= $1
+                OR EXISTS (
+                  SELECT 1 FROM call_bot.lab_events e
+                  WHERE e.send_id = s.id
+                    AND e.event_type IN ('collected', 'cancelled', 'no_show')
+                    AND e.created_at <= $2
+                )
+              )
             ORDER BY id
             """,
-            cutoff,
+            quiet_cutoff,
+            ceiling_cutoff,
         )
         return [
             OverdueTopicRow(
-                id=r["id"], lab_id=r["lab_id"], topic_thread_id=r["topic_thread_id"]
+                id=r["id"],
+                lab_id=r["lab_id"],
+                topic_thread_id=r["topic_thread_id"],
+                last_activity_at=r["last_activity_at"],
             )
             for r in rows
         ]
@@ -373,7 +430,7 @@ class LabRepository:
 
     async def set_header_message_id(self, send_id: int, message_id: int) -> None:
         """Surgically set ONE snapshot key (jsonb_set) — never clobbers slots a
-        concurrent record_analysis just filled (the header is posted once)."""
+        concurrent file's fill just wrote (the header is posted once)."""
         await self._pool.execute(
             "UPDATE call_bot.lab_sends "
             "SET snapshot = jsonb_set(snapshot, '{header_message_id}', "
@@ -411,7 +468,7 @@ class LabRepository:
         """Atomic read-modify-write in ONE txn: take the row's `FOR UPDATE` lock,
         read the CURRENT snapshot UNDER that lock, let `mutate` compute the new
         snapshot + events, then persist both. Reading under the same lock that gates
-        the write is what serializes concurrent record_analysis on the same send —
+        the write is what serializes concurrent fills on the same send —
         a stale read can no longer clobber a fill another file just made. `mutate`
         MUST be pure (no I/O — it runs inside the open transaction)."""
         async with self._pool.acquire() as conn, conn.transaction():

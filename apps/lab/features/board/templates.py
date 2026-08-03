@@ -5,9 +5,24 @@ This file is the SINGLE source the spec table is built from — keep UZ correct.
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from enum import StrEnum
+from typing import Final
 
 from apps.lab.models.enums import FileVerdict
 from libs.core.i18n import _t
+
+
+class LabTransportMode(StrEnum):
+    """How this process fetches lab files (lab-one §4.18).
+
+    LOCAL — a Bot API server on the shared volume: `get_file` returns an on-disk
+    path and the bytes never stream through us, so size is not a limit.
+    CLOUD — Telegram's own API: files stream through this process and stop at
+    ~20 MB, which is smaller than a УЗИ clip.
+    """
+
+    LOCAL = "local"
+    CLOUD = "cloud"
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,11 +66,6 @@ class BoardTemplates:
 
     # ---- caption fragments ----------------------------------------------
     @staticmethod
-    def not_arrived_yet() -> str:
-        # 🔴 reply when a file is dropped in a personal topic before arrival.
-        return _t(ru="🔴 Девушка ещё не пришла", uz="🔴 Qiz hali kelmadi")
-
-    @staticmethod
     def board_topic_title() -> str:
         # item 13: the General topic is renamed to this (plain — Telegram titles
         # have no HTML). Hard-UZ on screen.
@@ -69,10 +79,14 @@ class BoardTemplates:
 
     # ---- intake: per-file one-shot notices (f8c row 24 — no ladder) ------
     @staticmethod
-    def download_retrying() -> str:
+    def file_too_large_for_cloud() -> str:
+        """The file cannot be fetched at all on this transport — send a smaller one."""
+        # lab-one §4.18: a CERTAIN rejection in code voice — this process cannot
+        # fetch the file at all, and saying so at once beats a 28 s hang and a
+        # park loop the lab cannot read.
         return _t(
-            ru="⚠️ Не удалось загрузить, попробую ещё раз",
-            uz="⚠️ Yuklab ololmadim, yana urinib ko'raman",
+            ru="⚠️ Файл слишком большой для этого режима — пришлите файл поменьше",
+            uz="⚠️ Fayl bu rejim uchun juda katta — kichikroq fayl yuboring",
         )
 
     @staticmethod
@@ -83,33 +97,6 @@ class BoardTemplates:
             ru="⚠️ Не удалось обработать — пришлите этот файл ещё раз",
             uz="⚠️ Yuklab bo'lmadi — shu faylni qayta yuboring",
         )
-
-    @staticmethod
-    def queued_line() -> str:
-        # Legacy render only (f8c row 24 / clarify 5): no writer posts this line
-        # anymore — QUEUED trail rows still render it. Same string as the QUEUED
-        # status line (one source — no spec drift).
-        return BoardTemplates.status_line(FileVerdict.QUEUED)
-
-    @staticmethod
-    def could_not_process() -> str:
-        # fix-1 §4.5E: the last-resort per-file reply when a clean operator turn
-        # recorded nothing — replaces the false «queued» promise (no paid re-run).
-        return _t(
-            ru=(
-                "Не удалось понять этот файл. Если это анализ — пришлите "
-                "бланк чётче. Если это сообщение менеджеру — напишите, "
-                "что передать."
-            ),
-            uz=(
-                "Bu faylni tushunolmadim. Tahlil bo'lsa — blankani aniqroq "
-                "qilib qayta yuboring. Menejerga xabar bo'lsa — nima "
-                "yetkazishni yozing."
-            ),
-        )
-
-    # ---- the collapsed card's state line (fix-3 §4.17, item r) -----------
-    # One line, one fact, the date INSIDE it — no middle dots, no parentheses.
 
     @staticmethod
     def waiting_line(date_str: str) -> str:
@@ -154,16 +141,20 @@ class BoardTemplates:
 # MISSING_FOLLICLE_COUNT's UZ variant, where only the summary clause (before
 # the em dash) bolds; its "ask" clause stays plain (owner's rule: the text
 # next to the emoji is bold, the explanation under/after it is plain).
+# lab-one §4.15 (owner 2026-08-03): a file that lands correctly says NOTHING —
+# the slot card is the whole confirmation. These verdicts have no line and are
+# never rendered; `status_line` is total over the POSTABLE verdicts only.
+#
+# The rule lives HERE and nowhere else. Its ONE consumer is
+# `LabIntakeService._post_trail_outcome`; a call site that re-tested the verdict
+# itself would be the same defect in three copies (owner: «чтобы с одного
+# места»), which is what the source drift-lock in
+# tests/apps/lab/features/board/test_templates.py forbids.
+SILENT_VERDICTS: Final[frozenset[FileVerdict]] = frozenset(
+    {FileVerdict.ACCEPTED, FileVerdict.ACCEPTED_STALE}
+)
+
 _STATUS_LINES: dict[FileVerdict, Callable[[], str]] = {
-    FileVerdict.ACCEPTED: lambda: _t(
-        ru="<b>🟢 Принято</b>", uz="<b>🟢 Qabul qilindi</b>"
-    ),
-    # fix-1 D4: ACCEPTED_STALE is legacy-read only (no writer) — the line stays to
-    # render pre-existing LAB dev trails that still carry the verdict.
-    FileVerdict.ACCEPTED_STALE: lambda: _t(
-        ru="<b>🟢 Принято, старше недели</b>",
-        uz="<b>🟢 Qabul qilindi, bir haftadan eski</b>",
-    ),
     FileVerdict.REJECTED_FOREIGN: lambda: _t(
         ru="<b>⛔ Другое имя</b>", uz="<b>⛔ Boshqa ism</b>"
     ),
@@ -180,6 +171,10 @@ _STATUS_LINES: dict[FileVerdict, Callable[[], str]] = {
     FileVerdict.UNREADABLE: lambda: _t(
         ru="<b>⚠️ Не удалось прочитать</b>", uz="<b>⚠️ O'qib bo'lmadi</b>"
     ),
+    # LEGACY-READ, no writer since lab-one §4.16: a park is silent now, so
+    # nothing composes this line any more. Kept because `status_line` is a bare
+    # dict lookup and a dev trail row stamped `queued` before the change would
+    # KeyError a poller repaint. Delete it only together with those rows.
     FileVerdict.QUEUED: lambda: _t(
         ru="<b>⏳ Ожидает обработки</b>", uz="<b>⏳ Tanishishni kutmoqda</b>"
     ),

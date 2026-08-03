@@ -1,8 +1,10 @@
 """Typed lab-send snapshot (design §2.1) — stored as `lab_sends.snapshot jsonb`.
 
 The DB is the source of truth (the topic is a disposable rendering). One
-`LabSnapshot` per send holds the per-panel-item `Slot`s (filled by the operator
-via `record_analysis`) plus an append-only `FileTrail` of every file seen.
+`LabSnapshot` per send holds the per-panel-item `Slot`s (filled by CODE — the
+matcher's verdict through `LabIntakeService.record`; the `record_analysis` tool
+the operator used to call is retired, lab-one §4.13) plus an append-only
+`FileTrail` of every file seen.
 Deviations are a DERIVED view over filled slots' parameters — never stored
 separately, so they cannot drift. Frozen Pydantic; immutable updates via
 `model_copy`.

@@ -18,13 +18,14 @@ class TopicGroupTemplates:
         return _t(ru="Пользуйтесь кнопками 👇", uz="Tugmalardan foydalaning 👇")
 
     @staticmethod
-    def write_in_girl_topic() -> str:
-        """fix-3 §4.19: General carries board cards only — the hint that names
-        where the message she just wrote actually belongs."""
-        return _t(
-            ru="Пишите в топик девушки",
-            uz="Faqat qizning mavzusida yozing — u yerga yozing",
-        )
+    def no_writing_here() -> str:
+        """lab-one §4.7 (owner wording): General carries board cards only.
+
+        Replaces `write_in_girl_topic` — the old hint told people where to go
+        instead; the owner's line simply states the rule, and the message it
+        answers now lives its 3 seconds beside it rather than vanishing under
+        the reader's eyes."""
+        return _t(ru="🔴 Здесь писать запрещено", uz="🔴 Bu yerda yozish taqiqlanadi")
 
     @staticmethod
     def file_unavailable() -> str:

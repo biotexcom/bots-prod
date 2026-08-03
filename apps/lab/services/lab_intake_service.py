@@ -1,24 +1,25 @@
 """LabIntakeService — the intake orchestrator (design §1, reuse §2/§5).
 
-`record` / `mark_collected` are the CODE write-paths the MCP tools call (Task 11):
-they run the pure slotting authority and persist the snapshot + events. The
-fire-and-forget orchestration (`intake_file` / `final_check` — download, operator
-run, reply edit, header sync, queue-on-error) is added in Task 13.
+`record` / `mark_collected` are the CODE write-paths: they run the pure slotting
+authority and persist the snapshot + events. Since lab-one §4.13 they have NO
+model caller — the retired `apps/lab/mcp_tools.py` used to reach them, and today
+`_match_and_record` and `complete_collection` call them in-process, so every belt
+they wear now guards a code path rather than a tool argument.
 
-The service is resolved by the MCP tool from `ctx.container` = the APP parent
-(NEVER the closed REQUEST sub-container — the MCP1 lesson), so it is provided at
-APP scope (Task 14).
+The service stays APP-scoped (Task 14): `read_file` still resolves shared deps
+from `ctx.container` = the APP parent (NEVER the closed REQUEST sub-container —
+the MCP1 lesson).
 """
 
 from __future__ import annotations
 
-import contextlib
 import dataclasses
+import json
 import tempfile
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal
 from uuid import uuid4
 
 import asyncpg
@@ -39,31 +40,50 @@ from apps.lab.config import LabConfig
 from apps.lab.features.board.card_dates import card_dates_for
 from apps.lab.features.board.card_ops import edit_card_caption, post_card_photo
 from apps.lab.features.board.intake_render import file_reply
-from apps.lab.features.board.panels import BLOOD_SLOT_ID, UZI_VIDEO_SLOT_ID
+from apps.lab.features.board.panels import BLOOD_SLOT_ID
 from apps.lab.features.board.render import force_uz, jump_url_for
-from apps.lab.features.board.templates import BoardTemplates
+from apps.lab.features.board.templates import (
+    SILENT_VERDICTS,
+    BoardTemplates,
+    LabTransportMode,
+)
 from apps.lab.models.enums import FileVerdict, LabEventType
 from apps.lab.models.snapshot import FileTrail, finding_entries
 from apps.lab.models.snapshot import deviations as snapshot_deviations
+from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.lab.services.intake_queue_poller import RETRY_TRANSIENT_S, retry_seconds
 from apps.lab.services.passport_photo_source import PassportPhotoSource
+from apps.lab.services.slot_matcher import (
+    Escalation,
+    EscalationReason,
+    match_perception,
+    seen_description,
+)
 from apps.lab.services.slotting import SlottingInput, apply_slotting, is_complete
 from libs.core.timezone import business_today, now_tashkent
 from libs.core.uzbek_latin import guard_uzbek_latin
 from libs.files.markers import file_marker_line
+from libs.flows.brain_markers import parse_reply_markers
 from libs.flows.observer_proposals import PendingGlanceFile
 from libs.flows.topic_turns import TopicKey, TopicLine
 from libs.lab_link import CandidateLabSink
-from libs.llm.capture.model import DialogMeta, DialogOutcome
-from libs.llm.mcp.registry import ToolContext, ToolLadderStage
-from libs.models.enums import FileCategory, FileSource, Surface
-from libs.telegram.download import DOWNLOAD_RETRY_ATTEMPTS, DOWNLOAD_RETRY_TIMEOUT_S
+from libs.llm.engine.document_reader import (
+    DocumentFacts,
+    DocumentReaderService,
+)
+from libs.models.enums import BloodType, FileCategory, FileSource, Surface
+from libs.telegram.download import (
+    DOWNLOAD_RETRY_ATTEMPTS,
+    DOWNLOAD_RETRY_TIMEOUT_S,
+    DOWNLOAD_TIMEOUT_LONG_S,
+)
 from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
 from libs.topics.topic_service import GENERAL_THREAD_ID
 from libs.vision.frames import VideoExtractError
+from libs.vision.prefetch import VisionPrefetchService
+from libs.vision.prompt import perception_prompt_for, perception_schema_for
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
 
     from aiogram import Bot
     from dishka import AsyncContainer
@@ -83,7 +103,6 @@ if TYPE_CHECKING:
     from libs.flows.topic_turns import TopicTurnConductor
     from libs.llm.capture.recorder import DialogRecorder
     from libs.llm.engine.claude_pool import LabOperatorPool
-    from libs.llm.engine.claude_process_manager import ClaudeProcessManager
     from libs.models.enums import FileKind
     from libs.telegram.group_sender import GroupSender
     from libs.templates.claude_banners import ClassifiedError
@@ -102,20 +121,60 @@ _RECREATE_DEGRADE = (
 # ACCEPTED_STALE: legacy-read only (fix-1 D4) — kept so pre-existing LAB dev
 # trails still count as accepted; NO writer emits it (drift-locked).
 _ACCEPT_VERDICTS = (FileVerdict.ACCEPTED, FileVerdict.ACCEPTED_STALE)
-# Row 27 glance fork: these labels take the paid ANALYSIS arm (the operator reads
-# the form / video). UNCLASSIFIED is the fail-safe default (dev without Vertex, a
-# classifier error, a hash miss) — a missing label costs one vision read, never a
-# lost file. Every OTHER label (selfie/receipt/passport/…) takes the dialog arm.
-_ANALYSIS_ARM = frozenset(
-    {
-        FileCategory.ANALYSIS_FORM,
-        FileCategory.ULTRASOUND_VIDEO,
-        FileCategory.UNCLASSIFIED,
-        # F2-51: a УЗИ protocol classified «conclusion» by the glance is a
-        # FORM for a slot — same as blood/urine — never the observer's job.
-        FileCategory.CONCLUSION,
-    }
+def _all_normal(snapshot: LabSnapshot) -> bool:
+    """The F2-59 condition, read from ONE place: no deviations and no findings.
+
+    `mark_collected`'s belt refuses an all-normal flip without the composed
+    summary — this predicate is what decides whether to go and get one, so the
+    two must agree by construction (same two folds, same order)."""
+    return not snapshot_deviations(snapshot) and not finding_entries(snapshot)
+
+
+# lab-one §4.18: Telegram's cloud API stops at 20 MB; the refusal fires a hair
+# under it so a file that WOULD fail is refused before the attempt.
+CLOUD_FILE_SIZE_LIMIT_BYTES: Final[int] = 19 * 1024 * 1024
+
+
+class FileTooLargeForCloudError(Exception):
+    """This process cannot fetch the file at all on a cloud session (§4.18).
+
+    A `UserError` in spirit — the lab's own fix is «send a smaller file» — so it
+    is caught at the intake boundary and answered with one honest line, never
+    parked and retried (a retry of the same bytes fails identically)."""
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class _MatchOutcome:
+    """What step 5 did: forked to the operator, recorded cleanly, or failed.
+
+    Three states the caller must tell apart — a bare `str | None` could not say
+    «forked» without overloading the error string."""
+
+    forked: bool = False
+    error: str | None = None
+
+
+# lab-one §4.13: which glance label the marker line carries per escalation. The
+# label is what the OPERATOR reads; the machine reason rides beside it, so the
+# brain sees both what the file looks like and why code declined.
+_ESCALATION_CATEGORY: dict[EscalationReason, FileCategory] = {
+    EscalationReason.UNREADABLE: FileCategory.OTHER,
+    EscalationReason.UNKNOWN_WHOSE: FileCategory.ANALYSIS_FORM,
+    EscalationReason.DISPUTED_MATCH: FileCategory.ANALYSIS_FORM,
+    EscalationReason.NON_ANALYSIS: FileCategory.OTHER,
+}
+
+# `_ANALYSIS_ARM` lived here until lab-one §4.13. It listed the glance categories
+# that took the operator arm — a routing question the matcher now answers from the
+# eye's `doc_type` instead, so the set had no reader left. Deleted, not kept "just
+# in case": a second routing vocabulary is exactly the mis-route Clarify C5 warns of.
+# ф3 §4.3: the real blood groups the hook may persist. UNKNOWN («Не знаю») is
+# EXCLUDED — it is an explicit non-answer, and writing it would overwrite a known
+# group with ignorance.
+_VALID_BLOOD_TYPES: Final[frozenset[str]] = frozenset(
+    bt.value for bt in BloodType if bt is not BloodType.UNKNOWN
 )
+
 _ERR_THROTTLE_TTL = 3600  # one error-topic line per category per hour (design §4)
 # fix-2 §4.11б J1: an attempt-0 row is born 'processing' and due this many seconds
 # out — the poller reclaims it ONLY if the in-flight run crashed (never reruns a
@@ -136,7 +195,7 @@ class RepaintOutcome:
     the trail, and any error the re-attempted completeness check reported."""
 
     repainted: bool
-    final_check_error: str | None = None
+    completion_error: str | None = None
     # f8c row 24: the outcome reply the repaint POSTED (NULL reply_message_id
     # rows), so the poller can persist it against the queue row. None when the
     # outcome was already posted (reply_message_id set) or nothing was repainted.
@@ -165,9 +224,11 @@ class LabIntakeService:
         "_capture",
         "_conductor",
         "_container",
+        "_dialog",
         "_files",
-        "_operator",
         "_operator_pool",
+        "_prefetcher",
+        "_reader",
         "_recorder",
         "_redis",
         "_registry",
@@ -175,13 +236,13 @@ class LabIntakeService:
         "_sender",
         "_sink",
         "_storage",
+        "_transport",
     )
 
     def __init__(  # noqa: PLR0913
         self,
         *,
         repo: LabRepository,
-        operator: ClaudeProcessManager,
         bot: Bot,
         redis: Redis,
         container: AsyncContainer,
@@ -194,10 +255,14 @@ class LabIntakeService:
         registry: dict[int, LabConfig] | None = None,
         recorder: DialogRecorder | None = None,
         conductor: TopicTurnConductor | None = None,
+        prefetcher: VisionPrefetchService | None = None,
+        reader: DocumentReaderService | None = None,
+        dialog: LabDialogProcessManager | None = None,
+        transport: LabTransportMode = LabTransportMode.LOCAL,
     ) -> None:
         self._repo = repo
-        self._operator = operator
-        # ф2 capture: opens a per-file lab_operator dialog in _run_operator
+        # ф2 capture: the dialog recorder (the intake operator it used to
+        # open per file is retired — lab-one §4.13).
         # (Task 10). None → capture off (tests that build the service directly).
         self._recorder = recorder
         self._bot = bot
@@ -217,6 +282,22 @@ class LabIntakeService:
         # line is submitted to. None → the fork is off (legacy) and every file
         # takes the analysis arm (a WARNING flags the missing wiring).
         self._conductor = conductor
+        # lab-one §4.11: the lab is the SECOND prefetch surface. None → no
+        # prefetch and the matcher reads live (the shipped fallback), which is
+        # what every unit test that builds this service directly gets.
+        self._prefetcher = prefetcher
+        # lab-one §4.13: the live-read fallback when the prefetch missed. None →
+        # a miss escalates as unreadable, which is the safe direction.
+        self._reader = reader
+        # lab-one §4.14: the TOPIC operator — the same brain the girl's room
+        # talks to, so the collected summary is composed with its memory hot
+        # (D5). None → `complete_collection` reports an error and re-dues.
+        self._dialog = dialog
+        # lab-one §4.18: how this process fetches files. LOCAL by default —
+        # prod and the standard lab dev setup both run the Bot API server, and
+        # a wrong LOCAL guess only means the shipped behaviour, while a wrong
+        # CLOUD guess would refuse files it could actually fetch.
+        self._transport = transport
 
     async def record(
         self,
@@ -309,15 +390,18 @@ class LabIntakeService:
         )
         # ф3 §4.5 blood-group hook (post-commit, best-effort): a confidently-read
         # «группа крови» that closed the blood slot THIS call overwrites the card's
-        # group. Deterministic: the value was enum-validated in the tool layer.
+        # group. The enum wall used to live in the tool layer; lab-one T15b moved
+        # it HERE with the caller, because the value now comes off the FORM (the
+        # eye transcribes what is printed) and a form can print anything.
+        group = _valid_blood_type(blood_type, send_id=send_id)
         blood_filled_now = any(
             slot.panel_item == BLOOD_SLOT_ID
             and slot.filled
             and slot.file_id == inp.file_id
             for slot in new_snap.slots
         )
-        if verdict in _ACCEPT_VERDICTS and blood_type is not None and blood_filled_now:
-            await self._report_blood(send_id, blood_type, inp.file_id)
+        if verdict in _ACCEPT_VERDICTS and group is not None and blood_filled_now:
+            await self._report_blood(send_id, group, inp.file_id)
         if verdict in _ACCEPT_VERDICTS:
             await self._report_accepted(send_id, new_snap, inp.file_id)
         return {
@@ -406,7 +490,7 @@ class LabIntakeService:
     ) -> dict[str, Any]:
         """The final AI «collected» approval: verify completeness, write the
         `collected` event + flip the snapshot flag (idempotent). The check + flip run
-        under the row lock so a concurrent record_analysis cannot race the gate.
+        under the row lock so a concurrent fill cannot race the gate.
 
         fix-1 F2-59: when EVERY result is normal (no deviations, no ultrasound
         findings) the manager's card would otherwise carry nothing human, so
@@ -430,13 +514,11 @@ class LabIntakeService:
                 result.update(ok=True, reason="already_collected")
                 captured.append(snapshot)
                 return snapshot, []
-            if (
-                not snapshot_deviations(snapshot)
-                and not finding_entries(snapshot)
-                and not (composed_ru and composed_uz)
-            ):
+            if _all_normal(snapshot) and not (composed_ru and composed_uz):
                 # F2-59 belt: an all-normal panel needs the live summary BEFORE
-                # anything is flipped or written.
+                # anything is flipped or written. Same predicate `_all_normal`
+                # gates on in `complete_collection` — sharing it is what makes
+                # the two agree BY CONSTRUCTION, not by two hand-kept copies.
                 result.update(ok=False, reason="composed_summary_required")
                 captured.append(snapshot)
                 return snapshot, []
@@ -566,6 +648,9 @@ class LabIntakeService:
             status="processing",
             source_message_id=source_message_id,
         )
+        # lab-one §4.1: a file landing in her topic is the room being alive —
+        # it resets the 5h quiet clock the sweep computes.
+        await self._repo.touch_activity(send_id)
         logger.info("lab_intake_journaled", queue_id=queue_id, file_id=file_id)
         return queue_id
 
@@ -606,7 +691,7 @@ class LabIntakeService:
 
         The steps below are each a private helper (`_ensure_journaled` /
         `_download_with_retries` / `_capture_or_classify` / `_try_shortcut` /
-        `_finalize_recorded` / `_finalize_no_trail`) purely to keep this method
+        `_finalize_recorded`) purely to keep this method
         readable — the control flow, every log event and every branch decision
         is unchanged from the single-function version."""
         force_uz()
@@ -636,6 +721,24 @@ class LabIntakeService:
                     capture_path, local_file = await self._download_with_retries(
                         file_id, file_kind, scratch
                     )
+                except FileTooLargeForCloudError:
+                    # lab-one §4.18: a CERTAIN rejection — one honest line and
+                    # the row is DONE. Retrying identical bytes on the same
+                    # transport fails identically, so it must not park.
+                    logger.warning(
+                        "lab_file_too_large_for_cloud",
+                        file_id=file_id,
+                        send_id=send_id,
+                    )
+                    await self._post_outcome_reply(
+                        group_id,
+                        thread_id,
+                        BoardTemplates.file_too_large_for_cloud(),
+                        source_message_id=source_message_id,
+                    )
+                    if queue_id is not None:
+                        await self._repo.mark_done(queue_id)
+                    return True
                 except (TelegramNetworkError, VideoExtractError) as exc:
                     await self._on_download_failure(
                         group_id,
@@ -647,8 +750,10 @@ class LabIntakeService:
                     return False
                 # 3/4a. CAPTURE + GLANCE (fix-2 §4.11а B2 + row 27): idempotent
                 # probe — reuse an existing files row's label, else total-capture +
-                # AWAITED classify. See `_capture_or_classify`.
-                category, record = await self._capture_or_classify(
+                # AWAITED classify. See `_capture_or_classify`. The glance label is
+                # stored on the `files` row for analytics; §4.13 took it OUT of
+                # routing, so intake itself never reads it again.
+                _glance_category, record = await self._capture_or_classify(
                     send_id=send_id,
                     file_id=file_id,
                     capture_path=capture_path,
@@ -666,21 +771,20 @@ class LabIntakeService:
                     queue_id=queue_id,
                     queue_row_id=queue_row_id,
                 )
-                # 4b/4c. Row 27 GLANCE FORK + row 26 KNOWN-FILE REUSE: both skip
-                # the paid operator entirely when they fire. See `_try_shortcut`
-                # for the exact fallthrough (no conductor wired still tries reuse).
-                shortcut = await self._try_shortcut(ctx, category, record)
+                # 4c. Row 26 KNOWN-FILE REUSE — the one remaining shortcut that
+                # skips paid vision entirely. §4.13 retired its sibling glance fork.
+                shortcut = await self._try_shortcut(ctx, record)
                 if shortcut is not None:
                     return shortcut
-                # 5. OPERATOR run — on_stage=None (the ⏳→👀→🧾 ladder is gone,
-                # f8c row 24); the seam stays for future consumers (clarify 19).
-                error_text = await self._run_operator(
-                    send_id,
-                    file_kind,
-                    operator_id,
-                    file_id=file_id,
-                    on_stage=None,
+                # 5. MATCH (lab-one §4.13): the reading the eye already made at
+                # capture, routed by CODE. ZERO Claude turns on a clean file —
+                # the ONE conversational operator answers EXCEPTIONS only.
+                matched = await self._match_and_record(
+                    ctx, mime=mime, record_id=record.id if record is not None else None
                 )
+                if matched.forked:
+                    return True
+                error_text = matched.error
                 snapshot = await self._repo.read_snapshot(send_id)
                 trail = _last_trail(snapshot, file_id)
                 if trail is not None:
@@ -700,7 +804,17 @@ class LabIntakeService:
                     return False
                 # Clean turn, nothing recorded: the operator handled it as a dialog
                 # (or a brain gap) — POST the last-resort reply, NO paid re-run (#12E).
-                return await self._finalize_no_trail(ctx)
+                # lab-one §4.13: unreachable by construction — the matcher either
+                # records (a trail exists) or forks (returned above). A trail-less
+                # fall-through is a bug, so it PARKS and pages rather than
+                # inventing a reply.
+                await self._on_failure(
+                    send_id,
+                    file_id,
+                    "matched but no trail was written",
+                    queue_id=queue_id,
+                )
+                return False
             except Exception:
                 # Last resort: an unexpected infra error or bug must never lose the
                 # file. Log the traceback (→ error topic) + re-due the journal row (if
@@ -808,37 +922,38 @@ class LabIntakeService:
         # re-read the FULL row (content_hash for the row-26 probe — the capture
         # returns only ref/id/category)
         record = await self._files.by_telegram_file_id(file_id)
+        # lab-one §4.11: the eye starts reading the moment the file LANDS, not
+        # when the matcher asks — a NEW capture only (a reused row was already
+        # read on the turn that captured it). The prefetch is speculative: if it
+        # crashes or is missed the matcher falls back to a live read.
+        if self._prefetcher is not None:
+            self._prefetcher.start(
+                file_id=file_id,
+                mime=mime,
+                telegram_id=operator_id,
+                contact_id=(send_row.contact_id if send_row is not None else None),
+                surface=Surface.LAB_OPERATOR,
+            )
         return captured.category, record
 
     async def _try_shortcut(
-        self, ctx: _FileCtx, category: FileCategory, record: FileRecord | None
+        self, ctx: _FileCtx, record: FileRecord | None
     ) -> bool | None:
         """intake_file steps 4b/4c — the two shortcuts that skip the paid
         operator entirely, tried in order. Returns intake_file's final bool the
-        instant one fires, else None to fall through to the operator run.
+        instant one fires, else None to fall through to the matcher.
 
-        4b GLANCE FORK (row 27): a non-analysis file (selfie/receipt/…) never
-        touches the paid operator — it lands as a marker line in the observer's
-        topic. No conductor wired → analysis arm + a WARNING, THEN still falls
-        through to 4c (unchanged from before this extraction).
+        KNOWN-FILE REUSE (row 26): the girl re-sent byte-identical bytes she
+        already sent (same content_hash from the captured row) → copy the stored
+        outcome, no paid vision. Foreign bytes never match HER trail, so they
+        fall through to the matcher, where the foreign-duplicate guard fires as
+        today.
 
-        4c KNOWN-FILE REUSE (row 26) — analysis arm only: the girl re-sent
-        byte-identical bytes she already sent (same content_hash from the
-        captured row) → copy the stored outcome, no paid vision. Foreign bytes
-        never match HER trail, so they fall through to the operator path where
-        the foreign-duplicate guard fires as today."""
-        if category not in _ANALYSIS_ARM:
-            if self._conductor is not None:
-                return await self._fork_non_analysis(
-                    ctx,
-                    category=category,
-                    record_id=record.id if record is not None else None,
-                )
-            logger.warning(
-                "lab_glance_no_conductor",
-                file_id=ctx.file_id,
-                category=category.value,
-            )
+        lab-one §4.13 REMOVED the sibling glance fork that used to sit here: it
+        routed on the classifier's `FileCategory` while the matcher routes on
+        the eye's `doc_type`, and two vocabularies deciding one question is
+        exactly the mis-route Clarify C5 warns about. The matcher's NON_ANALYSIS
+        escalation owns it now."""
         content_hash = record.content_hash if record is not None else None
         if content_hash is not None:
             reuse = await self._find_reusable_trail(
@@ -847,6 +962,45 @@ class LabIntakeService:
             if reuse is not None:
                 return await self._reuse_known_file(ctx, reuse)
         return None
+
+    async def _post_trail_outcome(
+        self,
+        trail: FileTrail,
+        *,
+        group_id: int,
+        thread_id: int,
+        source_message_id: int | None,
+    ) -> int | None:
+        """Post a file's single outcome reply, or stay silent. Returns the
+        posted message id, or None when the verdict is silent (nothing said).
+
+        The silence rule lives HERE and nowhere else (lab-one §4.15, owner
+        2026-08-03: «чтобы с одного места»): three call paths used to build the
+        reply themselves, so a rule written at the call sites would be the same
+        defect in three copies. Each caller only honours a `None` return — none
+        of them re-tests the verdict."""
+        if trail.verdict in SILENT_VERDICTS:
+            # The slot card is the whole confirmation. The trail still records
+            # WHICH file and why, which is exactly what this event is for.
+            logger.info(
+                "lab_intake_outcome_silent",
+                file_id=trail.file_id,
+                verdict=trail.verdict.value,
+            )
+            return None
+        mid = await self._post_outcome_reply(
+            group_id,
+            thread_id,
+            file_reply(trail.verdict, trail.seen_description, trail.duplicate_of_name),
+            source_message_id=source_message_id,
+        )
+        logger.info(
+            "lab_intake_outcome_posted",
+            file_id=trail.file_id,
+            verdict=trail.verdict.value,
+            message_id=mid,
+        )
+        return mid
 
     async def _finalize_recorded(
         self, ctx: _FileCtx, trail: FileTrail, snapshot: LabSnapshot
@@ -857,22 +1011,14 @@ class LabIntakeService:
         check. Returns True when the file needs no retry."""
         outcome_row = ctx.queue_id if ctx.queue_id is not None else ctx.queue_row_id
         try:
-            mid = await self._post_outcome_reply(
-                ctx.group_id,
-                ctx.thread_id,
-                file_reply(
-                    trail.verdict, trail.seen_description, trail.duplicate_of_name
-                ),
+            mid = await self._post_trail_outcome(
+                trail,
+                group_id=ctx.group_id,
+                thread_id=ctx.thread_id,
                 source_message_id=ctx.source_message_id,
             )
-            if outcome_row is not None:
+            if outcome_row is not None and mid is not None:
                 await self._repo.set_queue_reply(outcome_row, mid)
-            logger.info(
-                "lab_intake_outcome_posted",
-                file_id=ctx.file_id,
-                verdict=trail.verdict.value,
-                message_id=mid,
-            )
             await self._sync_card(ctx.send_id, ctx.group_id, snapshot)
         except Exception:
             # A recorded file is NEVER parked (#11): a POST/render failure is
@@ -888,20 +1034,20 @@ class LabIntakeService:
         fc_error: str | None = None
         try:
             if is_complete(snapshot) and not snapshot.collected:
-                fc_error = await self.final_check(
+                fc_error = await self.complete_collection(
                     ctx.send_id, group_id=ctx.group_id, operator_id=ctx.operator_id
                 )
         except Exception as exc:
-            logger.exception("lab_intake_final_check_raised")
-            fc_error = f"final_check raised: {exc}"
+            logger.exception("lab_intake_completion_raised")
+            fc_error = f"complete_collection raised: {exc}"
         if fc_error:
             # H1: re-attempt the completeness check. On attempt-0 we own the
             # journal row → re-due it here; on a poller RETRY (queue_id is None,
             # the poller owns the row) we MUST still return False so the poller
             # bumps + re-attempts — otherwise a first-time record whose
-            # final_check errors would be marked done and the 🟢 flip + sink
+            # completion errors would be marked done and the 🟢 flip + sink
             # report lost forever (code-review #1). The failure already
-            # surfaced at ERROR via final_check.
+            # surfaced at ERROR via complete_collection.
             if ctx.queue_id is not None:
                 await self._repo.redue(
                     ctx.queue_id,
@@ -909,30 +1055,11 @@ class LabIntakeService:
                     + timedelta(seconds=retry_seconds("transient")),
                     category="transient",
                 )
-            logger.info("lab_intake_completed", outcome="final_check_failed")
+            logger.info("lab_intake_completed", outcome="completion_failed")
             return False
         if ctx.queue_id is not None:
             await self._repo.mark_done(ctx.queue_id)
         logger.info("lab_intake_completed", outcome=trail.verdict.value)
-        return True
-
-    async def _finalize_no_trail(self, ctx: _FileCtx) -> bool:
-        """intake_file's last-resort path: a clean operator turn that recorded
-        nothing (handled as a dialog, or a brain gap) — POST the fallback reply,
-        NO paid re-run (#12E)."""
-        logger.warning("lab_intake_no_trail", file_id=ctx.file_id)
-        mid = await self._post_outcome_reply(
-            ctx.group_id,
-            ctx.thread_id,
-            BoardTemplates.could_not_process(),
-            source_message_id=ctx.source_message_id,
-        )
-        outcome_row = ctx.queue_id if ctx.queue_id is not None else ctx.queue_row_id
-        if outcome_row is not None:
-            await self._repo.set_queue_reply(outcome_row, mid)
-        if ctx.queue_id is not None:
-            await self._repo.mark_done(ctx.queue_id)
-        logger.info("lab_intake_completed", outcome="no_trail_fallback")
         return True
 
     async def repaint_from_trail(
@@ -950,7 +1077,7 @@ class LabIntakeService:
         Idempotent by construction (f8c clarify 3): a non-NULL `reply_id` means the
         outcome was ALREADY posted → repaint the card only, post nothing. A NULL
         `reply_id` posts the outcome once and returns its id so the poller persists
-        it. Returns whether it repainted + any final_check error (H1) + the posted
+        it. Returns whether it repainted + any completion error (H1) + the posted
         message id (None when nothing was posted)."""
         force_uz()
         snapshot = await self._repo.read_snapshot(send_id)
@@ -960,29 +1087,37 @@ class LabIntakeService:
         fc_error: str | None = None
         posted_message_id: int | None = None
         with bound_contextvars(lab_send_id=send_id):
-            if reply_id is None:
-                posted_message_id = await self._post_outcome_reply(
-                    group_id,
-                    thread_id,
-                    file_reply(
-                        trail.verdict, trail.seen_description, trail.duplicate_of_name
-                    ),
-                    source_message_id=None,
-                )
-                logger.info(
-                    "lab_intake_outcome_posted",
-                    file_id=file_id,
-                    verdict=trail.verdict.value,
-                    message_id=posted_message_id,
-                )
-            await self._sync_card(send_id, group_id, snapshot)
-            if is_complete(snapshot) and not snapshot.collected:
-                fc_error = await self.final_check(
-                    send_id, group_id=group_id, operator_id=operator_id
-                )
+            try:
+                if reply_id is None:
+                    posted_message_id = await self._post_trail_outcome(
+                        trail,
+                        group_id=group_id,
+                        thread_id=thread_id,
+                        source_message_id=None,
+                    )
+                await self._sync_card(send_id, group_id, snapshot)
+            except Exception:
+                # A recorded file is NEVER parked (#11), the _finalize_recorded
+                # contract mirrored onto the poller path (post-work): a
+                # POST/render blip is loud, not queued — without this, five
+                # transient Telegram hiccups dead-letter a file whose analysis
+                # is already correctly slotted, and the completeness check
+                # below never runs.
+                logger.exception("lab_intake_render_failed")
+            try:
+                if is_complete(snapshot) and not snapshot.collected:
+                    fc_error = await self.complete_collection(
+                        send_id, group_id=group_id, operator_id=operator_id
+                    )
+            except Exception as exc:
+                # F3, as in _finalize_recorded: a RAISED completion and a
+                # RETURNED error are treated alike — both ride
+                # RepaintOutcome.completion_error into the poller's re-due.
+                logger.exception("lab_intake_completion_raised")
+                fc_error = f"complete_collection raised: {exc}"
         return RepaintOutcome(
             repainted=True,
-            final_check_error=fc_error,
+            completion_error=fc_error,
             posted_message_id=posted_message_id,
         )
 
@@ -1036,14 +1171,19 @@ class LabIntakeService:
             return snap.model_copy(update={"trail": [*snap.trail, entry]}), [event]
 
         new_snap = await self._repo.apply_to_snapshot(ctx.send_id, mutate)
-        mid = await self._post_outcome_reply(
-            ctx.group_id,
-            ctx.thread_id,
-            file_reply(verdict, reuse.seen_description, reuse.duplicate_of_name),
+        # Routed through the SAME seam on purpose, even though this verdict is
+        # already converted to DUPLICATE before rendering: otherwise «one place»
+        # would really be «two places and an exception» (lab-one §4.15).
+        # `mutate` appended `entry` last, so it IS `new_snap.trail[-1]` — no
+        # lookup needed to find the row this call just wrote.
+        mid = await self._post_trail_outcome(
+            new_snap.trail[-1],
+            group_id=ctx.group_id,
+            thread_id=ctx.thread_id,
             source_message_id=ctx.source_message_id,
         )
         outcome_row = ctx.queue_id if ctx.queue_id is not None else ctx.queue_row_id
-        if outcome_row is not None:
+        if outcome_row is not None and mid is not None:
             await self._repo.set_queue_reply(outcome_row, mid)
         await self._sync_card(ctx.send_id, ctx.group_id, new_snap)
         if ctx.queue_id is not None:
@@ -1056,15 +1196,128 @@ class LabIntakeService:
         )
         return True
 
-    async def _fork_non_analysis(
-        self, ctx: _FileCtx, *, category: FileCategory, record_id: int | None
+    async def _match_and_record(
+        self, ctx: _FileCtx, *, mime: str, record_id: int | None
+    ) -> _MatchOutcome:
+        """lab-one §4.13, the whole of step 5: read → match → record, or fork.
+
+        NOTHING here spends a Claude turn on a clean file — that is the phase's
+        headline guarantee."""
+        try:
+            facts = await self._perceive(
+                ctx.file_id, mime=mime, operator_id=ctx.operator_id
+            )
+        except Exception as exc:
+            logger.exception("lab_perceive_raised", file_id=ctx.file_id)
+            return _MatchOutcome(error=f"perception raised: {exc}")
+        if facts.infra_error is not None:
+            # INFRA (the eye itself is down / out of quota), not «this file is
+            # unreadable»: the file was never really looked at, so it PARKS and
+            # the poller retries. A business-unreadable file escalates instead —
+            # asking the girl for a clearer photo is the right answer there, and
+            # retrying identical bytes would never change it.
+            return _MatchOutcome(error=f"vision infra: {facts.infra_error.value}")
+        snapshot = await self._repo.read_snapshot(ctx.send_id)
+        verdict = match_perception(facts, snapshot, ctx.file_kind)
+        if isinstance(verdict, Escalation):
+            logger.info(
+                "lab_slot_escalated",
+                file_id=ctx.file_id,
+                reason=verdict.reason.value,
+                detail=verdict.detail,
+            )
+            if not await self._fork_exception(
+                ctx,
+                escalation=verdict,
+                record_id=record_id,
+                # The SAME one-liner the trail stores for a matched file, built
+                # from the reading the eye already made — so an exception costs
+                # no extra read.
+                seen=seen_description(facts),
+            ):
+                # No conductor wired: the file has nowhere to be answered. It
+                # must PARK and page — never be marked handled, which would
+                # drop it silently (caught by the no-conductor test).
+                return _MatchOutcome(
+                    error=f"no conductor for escalation {verdict.reason.value}"
+                )
+            return _MatchOutcome(forked=True)
+        logger.info(
+            "lab_slot_matched",
+            file_id=ctx.file_id,
+            slots=[d.panel_item for d in verdict.decisions],
+            in_panel=verdict.in_panel,
+        )
+        await self.record(
+            send_id=ctx.send_id,
+            inp=dataclasses.replace(verdict, file_id=ctx.file_id),
+            operator_id=ctx.operator_id,
+            file_kind=ctx.file_kind,
+            # T15b: the ф3 blood hook's road. `record()` enum-validates the
+            # printed group and only fires the sink when the blood slot closed
+            # on THIS call, so passing it unconditionally is safe.
+            blood_type=verdict.blood_group,
+        )
+        return _MatchOutcome()
+
+    async def _perceive(
+        self, file_id: str, *, mime: str, operator_id: int
+    ) -> DocumentFacts:
+        """The prefetched reading, or a live one. A miss is only slower, never
+        wrong (the prefetch component's shipped contract)."""
+        if self._prefetcher is not None:
+            claimed = await self._prefetcher.claim(file_id)
+            if claimed is not None:
+                return claimed
+        if self._reader is None:
+            return DocumentFacts.unreadable()
+        return await self._reader.read(
+            telegram_id=operator_id,
+            prompt=perception_prompt_for(mime, surface=Surface.LAB_OPERATOR),
+            file_id=file_id,
+            surface=Surface.LAB_OPERATOR,
+            # lab-one §4.23: doc_type is enum-constrained on the lab read.
+            response_schema=perception_schema_for(
+                mime, surface=Surface.LAB_OPERATOR
+            ),
+        )
+
+    async def _fork_exception(
+        self,
+        ctx: _FileCtx,
+        *,
+        escalation: Escalation,
+        record_id: int | None,
+        seen: str,
     ) -> bool:
-        """Row 27: route a non-analysis file to the observer, not the paid operator.
-        Its `file_marker_line` is submitted to the conductor as a topic line, its
-        (file_id, category) is stashed on the topic FSM for the fate hook (Task 8),
-        and the queue row is done — no vision, no per-file reply."""
-        assert self._conductor is not None  # gated by the caller
-        marker = file_marker_line(record_id, category)
+        """lab-one §4.13: the ONE conversational operator answers this file.
+
+        Generalizes the shipped glance fork (row 27) — the SAME
+        `file_marker_line` carries the file. The design gives the marker THREE
+        parts and all three earn their place:
+
+        `[file f<id>] <category> [<reason>: <detail>] <what the eye saw>`
+
+        The REASON is the classification the code decided with, byte-identical
+        to `EscalationReason`, so the brain answers the right one of the four
+        cases instead of inferring it from a debug string. The DETAIL is the
+        evidence behind that call. The last part is the perception one-liner —
+        without it the brain knows nothing about the document, and saying
+        anything specific would cost a second paid read of a file the eye has
+        already read. The operator answers by principle; the wording is always
+        its own."""
+        if self._conductor is None:
+            logger.warning(
+                "lab_glance_no_conductor",
+                file_id=ctx.file_id,
+                reason=escalation.reason.value,
+            )
+            return False
+        category = _ESCALATION_CATEGORY.get(escalation.reason, FileCategory.OTHER)
+        marker = (
+            f"{file_marker_line(record_id, category)} "
+            f"[{escalation.reason.value}: {escalation.detail}] {seen}".rstrip()
+        )
         await self._conductor.submit(
             TopicKey(chat_id=ctx.group_id, thread_id=ctx.thread_id),
             TopicLine(
@@ -1094,6 +1347,7 @@ class LabIntakeService:
             send_id=ctx.send_id,
             file_id=ctx.file_id,
             category=category.value,
+            reason=escalation.reason.value,
             files_row_id=record_id,
         )
         return True
@@ -1117,26 +1371,107 @@ class LabIntakeService:
         pending = [*data.get("pending_files", []), entry.dump()]
         await state.update_data(pending_files=pending)
 
-    async def final_check(
+    async def complete_collection(
         self, send_id: int, *, group_id: int, operator_id: int
     ) -> str | None:
-        """The «collected» approval: a second operator turn that may call
-        `mark_collected`. On approval the card goes green. Returns None on success or
-        the engine error text — routed to the error topic (H1) so a failed
-        completeness turn is never silent and the caller can re-due."""
+        """Close the round when the panel is full (lab-one §4.14).
+
+        Deviations or findings exist → `mark_collected` DIRECTLY: the accordion
+        already carries the data and F2-59 demands no summary. ALL-NORMAL → ONE
+        system turn on the topic operator that returns the two texts via
+        `[[FACTS:]]`, then `mark_collected`.
+
+        The summary turn does NOT ride `run_topic_turn` (Clarify C2, pinned by
+        `tests/libs/flows/test_brain_markers_silent_contract.py`): that engine
+        drops `[[FACTS:]]` on a silent turn and POSTS a fallback question into
+        the girl's topic. Here nothing can post, because this path has no
+        posting call at all — a structural guarantee, not a contractual one.
+
+        Returns None on success, or the error text (H1 — the caller re-dues)."""
         force_uz()
-        error_text = await self._run_operator(send_id, "final_check", operator_id)
-        if error_text:
-            # H1: surface through the choke point (ERROR → error topic), not a lone
-            # warning. The caller re-dues so the poller re-attempts (bounded).
-            classified = ClaudeBannerTemplates.classify_error(error_text)
-            await self._throttled_error_topic(classified, error_text)
-            return error_text
+        snapshot = await self._repo.read_snapshot(send_id)
+        if snapshot.collected:
+            return None  # idempotent: a re-dued row must not re-run the turn
+        composed_ru: str | None = None
+        composed_uz: str | None = None
+        if _all_normal(snapshot):
+            composed, error_text = await self._compose_collected_summary(
+                send_id, operator_id=operator_id
+            )
+            if error_text is not None:
+                classified = ClaudeBannerTemplates.classify_error(error_text)
+                await self._throttled_error_topic(classified, error_text)
+                return error_text
+            composed_ru, composed_uz = composed
+        result = await self.mark_collected(
+            send_id,
+            operator_id=operator_id,
+            composed_ru=composed_ru,
+            composed_uz=composed_uz,
+        )
+        if not result.get("ok"):
+            reason = str(result.get("reason", "unknown"))
+            logger.error(
+                "lab_collect_refused", send_id=send_id, reason=reason
+            )
+            return f"mark_collected refused: {reason}"
         snapshot = await self._repo.read_snapshot(send_id)
         if snapshot.collected:
             await self._sync_card(send_id, group_id, snapshot)
             logger.info("lab_collected_confirmed", send_id=send_id)
         return None
+
+    async def _compose_collected_summary(
+        self, send_id: int, *, operator_id: int
+    ) -> tuple[tuple[str, str], str | None]:
+        """ONE direct turn on the topic operator for the all-normal summary.
+
+        Same session key as the girl's dialog, so it is the SAME operator with
+        its memory hot (D5). Reads the stream, parses `[[FACTS:]]` in lab code.
+        Returns ((ru, uz), None) or (("", ""), error)."""
+        # `_started`, not `_requested`: the park-wide pairing guard
+        # (logging.md §13) pairs `*_started` with `*_completed`.
+        logger.info("lab_collect_summary_started", send_id=send_id)
+        snapshot = await self._repo.read_snapshot(send_id)
+        prompt = (
+            "ROLE: lab-collected-summary\n"
+            f"PLACE: send {send_id}, {snapshot.passport_name or 'the girl'}\n"
+            "Every result of her panel is normal. Compose the collected summary "
+            "for her manager's card: one or two sentences, her own words, no "
+            "system vocabulary. Answer with NOTHING but the facts line:\n"
+            '[[FACTS: {"kind": "collected_summary", "composed_ru": "…", '
+            '"composed_uz": "…"}]]'
+        )
+        if self._dialog is None:
+            return ("", ""), "no dialog manager wired for the collected summary"
+        final_text = ""
+        error_text: str | None = None
+        try:
+            async for event in self._dialog.send(
+                send_id, prompt, remember=True, tool_context=None
+            ):
+                if event.kind == "error":
+                    error_text = event.text
+                elif event.kind in {"end", "text"}:
+                    final_text = event.text or final_text
+        except Exception as exc:
+            logger.exception("lab_collect_summary_raised", send_id=send_id)
+            return ("", ""), f"collected summary raised: {exc}"
+        if error_text:
+            return ("", ""), error_text
+        facts_raw = parse_reply_markers(final_text).facts
+        if not facts_raw:
+            return ("", ""), "collected summary carried no [[FACTS:]] line"
+        try:
+            facts = json.loads(facts_raw)
+        except (TypeError, ValueError):
+            return ("", ""), f"collected summary FACTS unparseable: {facts_raw!r}"
+        ru = str(facts.get("composed_ru", "") or "")
+        uz = str(facts.get("composed_uz", "") or "")
+        if not ru or not uz:
+            return ("", ""), "collected summary missing composed_ru/composed_uz"
+        logger.info("lab_collect_summary_completed", send_id=send_id)
+        return (ru, uz), None
 
     # ------------------------------------------------------------------ #
     # Private helpers.                                                    #
@@ -1198,6 +1533,22 @@ class LabIntakeService:
         cloud session. Raises TelegramNetworkError on a transient blip (retried by
         the caller) / VideoExtractError when the local server yields no video path."""
         file = await self._bot.get_file(file_id)
+        if self._transport is LabTransportMode.CLOUD and file.file_size is None:
+            # §4.18's pre-flight cannot judge a size Telegram did not send —
+            # proceed (refusing a possibly-small file would be a false
+            # rejection), but say so: if the download then hangs into the park
+            # loop, this line is the only trace that the guard was bypassed.
+            logger.warning("lab_size_preflight_bypassed", file_id=file_id)
+        if (
+            self._transport is LabTransportMode.CLOUD
+            and file.file_size is not None
+            and file.file_size > CLOUD_FILE_SIZE_LIMIT_BYTES
+        ):
+            # lab-one §4.18: on a CLOUD session the bytes stream through this
+            # process and stop at ~20 MB. Refusing NOW is an honest, certain
+            # rejection; attempting it is a 28 s hang followed by a park loop
+            # nobody in the topic can read.
+            raise FileTooLargeForCloudError(file_id)
         if file_kind == "video":
             # Local Bot API server: get_file returns an absolute on-disk path on the
             # shared volume; the bytes never stream through us. Gemini reads gs://
@@ -1210,7 +1561,12 @@ class LabIntakeService:
         if file.file_path and Path(file.file_path).is_absolute():
             # Local Bot API server wrote the file to the shared volume already.
             server_copy = Path(file.file_path)
-        await self._bot.download(file, destination=str(scratch))
+        # lab-one §4.18: the cloud branch gets the LONG timeout — aiogram's 30 s
+        # default is what a big clip runs out of. On the LOCAL server this call
+        # reads from disk and the timeout never applies.
+        await self._bot.download(
+            file, destination=str(scratch), timeout=DOWNLOAD_TIMEOUT_LONG_S
+        )
         return scratch, server_copy
 
     async def _on_download_failure(
@@ -1222,17 +1578,15 @@ class LabIntakeService:
         source_message_id: int | None,
         error: str,
     ) -> None:
-        """A download that exhausted its inline retries. On attempt 0 (queue_id set)
-        POST the «retrying» notice once (f8c clarify 4) and re-due the journal row so
-        the poller picks it up. On a poller re-run queue_id is None → stay SILENT and
-        let the returned False bump/dead-letter the row."""
+        """A download that exhausted its inline retries: re-due the journal row
+        so the poller picks it up, SILENTLY.
+
+        lab-one §4.16: the «retrying» notice is gone. At most ONE visible
+        outcome per file — a retry that will probably succeed is not an
+        outcome, and the poller's dead-letter line remains the single terminal
+        notice when the retries really are exhausted. On a poller re-run
+        queue_id is None and the returned False bumps/dead-letters the row."""
         if queue_id is not None:
-            await self._post_outcome_reply(
-                group_id,
-                thread_id,
-                BoardTemplates.download_retrying(),
-                source_message_id=source_message_id,
-            )
             await self._repo.redue(
                 queue_id,
                 next_attempt_at=now_tashkent()
@@ -1265,9 +1619,10 @@ class LabIntakeService:
             text=text,
             # F2-50: the status line now carries <b> — every caller's free
             # field (file_reply's seen_description/duplicate_of_name) is
-            # escaped at its own boundary; the 4 fixed literal callers
-            # (could_not_process/download_retrying/dead_letter_line/
-            # queued_line) carry no HTML-special characters (verified).
+            # escaped at its own boundary; the TWO literal-template callers
+            # left after lab-one §4.16 (the poller's dead-letter line and
+            # §4.18's file-too-large line) carry no HTML-special characters
+            # (verified).
             parse_mode="HTML",
             reply_parameters=reply_parameters,
         )
@@ -1286,84 +1641,6 @@ class LabIntakeService:
         return await self._post_outcome_reply(
             group_id, thread_id, text, source_message_id=source_message_id
         )
-
-    async def _run_operator(
-        self,
-        send_id: int,
-        file_kind: str,
-        operator_id: int,
-        *,
-        file_id: str | None = None,
-        on_stage: Callable[[ToolLadderStage], None] | None = None,
-    ) -> str:
-        snapshot = await self._repo.read_snapshot(send_id)
-        send = await self._send(send_id)
-        prompt = _build_prompt(send, snapshot, file_kind, file_id)
-        # ф2 capture: a per-file lab_operator dialog, UNREGISTERED (register=False)
-        # so it never collides with the composer's topic-keyed dialog on
-        # (lab_operator, send_id). The engine injects its id/handle into the ctx
-        # signals, so the write tools stamp payload.dialog_id (two-way link).
-        handle = None
-        if self._recorder is not None:
-            # try_open degrades to None on a DB failure — an intake run must not
-            # fail because capture could not open its per-file dialog.
-            handle = await self._recorder.try_open(
-                DialogMeta(
-                    surface=Surface.LAB_OPERATOR,
-                    party="lab",
-                    flow_run_id=str(uuid4()),
-                    initiator_id=operator_id,
-                    contact_id=send.contact_id,
-                    context={
-                        "send_id": send_id,
-                        "file_kind": file_kind,
-                        "file_id": file_id,
-                    },
-                ),
-                register=False,
-            )
-        ctx = ToolContext(
-            telegram_id=operator_id,
-            role=None,
-            bot=self._bot,
-            container=self._container,
-            surface=Surface.LAB_OPERATOR,
-            file_kind=file_kind,
-            # Deterministic FileRef resolution (1a §4.1/D1): read_file resolves the
-            # captured files row by this id, never the model's echoed text.
-            file_id=file_id,
-            # The stage hook survives for future consumers; the lab surface passes
-            # on_stage=None — the ⏳→👀→🧾 ladder is gone (f8c row 24).
-            on_stage=on_stage,
-        )
-        error_text = ""
-        try:
-            async with contextlib.aclosing(
-                self._operator.send(
-                    operator_id,
-                    prompt,
-                    remember=False,
-                    tool_context=ctx,
-                    capture=handle,
-                )
-            ) as stream:
-                async for ev in stream:
-                    if ev.kind == "error":
-                        error_text = ev.text
-            if handle is not None:
-                handle.close(
-                    DialogOutcome.ERROR if error_text else DialogOutcome.ANSWERED
-                )
-        finally:
-            # This per-file handle is UNREGISTERED (register=False), so the engine's
-            # automint safety net never covers it and close_for can't reach it — the
-            # ONLY closer is above. If the run is cancelled/errors before it (deploy
-            # mid-intake, upstream timeout), close CANCELLED here so the dialog never
-            # leaks open forever (code-review). close is idempotent → no-op on the
-            # happy path.
-            if handle is not None and not handle.is_closed:
-                handle.close(DialogOutcome.CANCELLED)
-        return error_text
 
     async def _on_failure(
         self,
@@ -1599,58 +1876,18 @@ def _last_trail(snapshot: LabSnapshot, file_id: str) -> FileTrail | None:
     return None
 
 
-def _build_prompt(
-    send: LabSend,
-    snapshot: LabSnapshot,
-    file_kind: str,
-    file_id: str | None,
-) -> str:
-    filled = [
-        f"{slot.panel_item} ({slot.analysis_name})"
-        for slot in snapshot.slots
-        if slot.filled
-    ]
-    missing = [slot.panel_item for slot in snapshot.slots if not slot.filled]
-    lines = [
-        "STATE:",
-        f"- send_id: {send.id}",
-        f"- passport_name: {snapshot.passport_name or 'unknown'}",
-        f"- today: {business_today().isoformat()}",
-        # fix-6 T2b: her program never reaches the lab — the PANEL below is the
-        # whole answer; the program only derives it internally (`panels.py`).
-        "- arrival: confirmed (file routed only after the ✅ arrival button)",
-        f"- collected ({len(filled)}/{len(snapshot.slots)}): "
-        f"{', '.join(filled) or '—'}",
-        f"- missing: {', '.join(missing) or '—'}",
-    ]
-    # 1a: the file lives in the capture archive; read_file resolves it by the
-    # code-supplied file_id (ctx.file_id) — the prompt no longer names a disk path.
-    if file_kind == "final_check":
-        lines += [
-            "INPUT:",
-            "Every panel slot is filled. Do the FINAL completeness check — confirm "
-            "each slot is closed by the RIGHT analysis (no mis-slot) — and if "
-            f"genuinely complete call mark_collected "
-            f"(send_id={send.id}).",
-        ]
-    elif file_kind == "video":
-        lines += [
-            "INPUT:",
-            f"An ultrasound video (file_id={file_id}) arrived. Read it with "
-            "read_file: is this an ultrasound? Then call record_analysis with "
-            f"send_id={send.id}, file_id={file_id} (echo this exact id so the "
-            f"reply attaches to the video), is_ultrasound=<your judgment>, and "
-            f"slots=[{{'panel_item': '{UZI_VIDEO_SLOT_ID}', ...}}] — the video "
-            "ALWAYS fills this ONE slot, never a per-zone one (the paper "
-            "forms cover the zones separately). If it is NOT an ultrasound, "
-            "set is_ultrasound=false.",
-        ]
-    else:
-        lines += [
-            "INPUT:",
-            f"A {file_kind} file (file_id={file_id}) arrived. Read it with "
-            f"read_file, then call record_analysis with send_id={send.id} and "
-            f"file_id={file_id} (echo this exact file_id so the reply attaches to "
-            "the right file).",
-        ]
-    return "\n".join(lines)
+def _valid_blood_type(raw: str | None, *, send_id: int) -> str | None:
+    """ф3 §4.3: the printed group is ADVISORY — re-validate against `BloodType`.
+
+    Moved here from the retired `apps/lab/mcp_tools.py` (lab-one T15b) together
+    with the caller. Unknown / garbage / UNKNOWN → None, so a misread form never
+    persists a bad group; a genuinely garbage value is logged loud, since it
+    means the eye read something the enum has never heard of.
+    """
+    if raw in _VALID_BLOOD_TYPES:
+        return raw
+    if raw not in (None, ""):
+        logger.warning("lab_blood_type_rejected", send_id=send_id, raw=str(raw))
+    return None
+
+

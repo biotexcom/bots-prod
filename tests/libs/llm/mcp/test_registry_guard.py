@@ -21,12 +21,13 @@ import pytest
 
 # Module-level (not in-test) so ANY worker that collects this file has the tool
 # modules imported — that is the precondition the guard is expected to restore.
-import apps.lab.mcp_tools
 import apps.potential.mcp_producer_tools  # noqa: F401
 from libs.llm.mcp.registry import all_tools, clear_registry
 from tests.conftest import _TOOL_MODULES, _registry_guard, rebuild_tool_registry
 
-_EXPECTED = frozenset({"send_to_lab", "deliver_to_topic", "record_analysis"})
+# lab-one §4.13 dropped `record_analysis` with the lab intake operator —
+# the lab surface has no model-facing write tool any more.
+_EXPECTED = frozenset({"send_to_lab", "deliver_to_topic"})
 _REPO_ROOT = Path(__file__).parents[4]
 
 

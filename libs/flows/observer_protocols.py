@@ -13,6 +13,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Protocol
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from libs.flows.observer_proposals import (
         DesignatedPresser,
         ObserverPayload,
@@ -121,6 +123,12 @@ class ProposalStateReader(Protocol):
         self, chat_id: int, thread_id: int | None, *, limit: int = 5
     ) -> list[ProposalRow]:
         """The last N delivered relays — the brain's dedup source."""
+
+    async def latest_confirmed_relay_at(
+        self, chat_id: int, thread_id: int | None
+    ) -> datetime | None:
+        """The newest confirmed relay's fate instant (lab-one §4.1: the lab's
+        «I answered» half of the unanswered-exchange predicate)."""
 
 
 class ProposalSweepSide(Protocol):

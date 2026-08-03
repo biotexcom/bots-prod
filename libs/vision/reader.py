@@ -15,6 +15,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from google.genai import types
+
     from libs.llm.engine.document_reader import DocumentFacts
     from libs.models.enums import Surface
 
@@ -51,4 +53,5 @@ class VisionReader(Protocol):
         telegram_id: int,
         contact_id: int | None,
         surface: Surface,
+        response_schema: types.Schema | None = None,
     ) -> DocumentFacts: ...

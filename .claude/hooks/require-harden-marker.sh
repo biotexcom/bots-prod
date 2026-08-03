@@ -51,11 +51,30 @@ ROOT=$(git -C "${CWD:-.}" rev-parse --show-toplevel 2>/dev/null) \
 [ -z "$ROOT" ] \
   && { echo "BLOCKED - harden gate: empty repo root (fail-closed)" >&2; exit 2; }
 MARKER="$ROOT/others/harden/marker.md"
-if [ -f "$MARKER" ] && grep -q '^docs-fetch:' "$MARKER"; then exit 0; fi
+# A marker must be COMPLETE, not merely present. `form:` was added 2026-08-03 after
+# an independent verifier showed that gating on presence alone leaves the message
+# silent in every legitimate repair: §0 writes the marker BEFORE the first edit, so
+# a session that never opens SKILL.md never meets the routing rule. Completeness
+# fires on the first edit of EVERY repair, which is the only moment that reaches
+# a session already inside the pipeline — the exact case that was missed live.
+if [ -f "$MARKER" ] && grep -q '^docs-fetch:' "$MARKER" \
+   && grep -q '^form:' "$MARKER"; then exit 0; fi
 {
-  echo "BLOCKED — edit into .claude/{skills,commands,rules,hooks} without the harden pipeline."
-  echo "Invoke the harden-skill skill: its §0 fetches current official docs and writes"
-  echo "others/harden/marker.md (target: <path> · date: <today> · docs-fetch: <source url>)."
-  echo "Owner-authorized restructure: create the marker manually, citing the authorization."
+  if [ -f "$MARKER" ] && grep -q '^docs-fetch:' "$MARKER"; then
+    echo "BLOCKED — the harden marker has no 'form:' line, so the FORM of this repair"
+    echo "was never decided. Read superpowers:writing-skills FIRST (the harden routing"
+    echo "makes it mandatory), then add ONE line to others/harden/marker.md:"
+    echo "  form: test | prose — <why this failure needs that form>"
+    echo "It decides the shape: a mechanical constraint belongs in a test, never in the"
+    echo "prose you are about to write. Deciding after the prose exists is how the prose"
+    echo "survives a check it should have failed."
+  else
+    echo "BLOCKED — edit into .claude/{skills,commands,rules,hooks} without the harden pipeline."
+    echo "Invoke the harden-skill skill: its §0 fetches current official docs and writes"
+    echo "others/harden/marker.md — target: <path> · date: <today> · docs-fetch: <source url>"
+    echo "· form: test | prose — <why>. Read superpowers:writing-skills FIRST for that last"
+    echo "line; the harden routing makes it mandatory, not advisory."
+    echo "Owner-authorized restructure: create the marker manually, citing the authorization."
+  fi
 } >&2
 exit 2

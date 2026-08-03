@@ -9,7 +9,12 @@ so both eyes import THIS name.
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import Final
+
+from google.genai import types
+
+from libs.models.enums import Surface
 
 # Neutral extraction persona (DRAFT — tuned against real LAB samples at
 # acceptance, harden-skill brain-template.md). The caller's per-file
@@ -79,9 +84,99 @@ PERCEPTION_PROMPT_VIDEO = (
 )
 
 
-def perception_prompt_for(mime: str) -> str:
-    """The perception prompt for a file's mime — the ONLY branch that matters is
-    video vs everything else (a PDF scan is read as a picture)."""
+class DocType(StrEnum):
+    """The canonical vision vocabulary — ONE home (lab-one Clarify C5).
+
+    Deliberately NOT `libs.models.enums.FileCategory`: that is the 8-member
+    GLANCE label the card shows a human, with no `selfie` and no `document`.
+    This is the 10-token set the EYE emits and the lab matcher routes on.
+    Conflating them silently mis-routes selfies and documents.
+    """
+
+    ANALYSIS_FORM = "analysis_form"
+    CONCLUSION = "conclusion"
+    ULTRASOUND_VIDEO = "ultrasound_video"
+    PASSPORT = "passport"
+    SELFIE = "selfie"
+    RECEIPT = "receipt"
+    SCREENSHOT = "screenshot"
+    DOCUMENT = "document"
+    OTHER = "other"
+    UNREADABLE = "unreadable"
+
+
+# The LAB surface's perception layer (lab-one §4.11). Transcription-first like
+# the manager contract, plus the typed fields `slot_matcher` consumes. The ONE
+# reading-level judgment delegated to the eye is `names_pathology` — whether the
+# form's own words call a value out of range; everything else is copying.
+#
+# `doc_type_detail` on the passport branch: `booklet` = the paper booklet,
+# INCLUDING international passports; `id_card` = the plastic card. The ambiguous
+# `international` label collapses into `booklet` at the vocabulary level — a
+# writer-side narrowing, safe because no reader ever keyed on it (G4).
+LAB_PERCEPTION_PROMPT = (
+    "You are a reading eye for a laboratory. Transcribe EXACTLY what is printed "
+    "or shown in the attached file. Never interpret, diagnose, judge or add "
+    "anything that is not there. Dates are ISO YYYY-MM-DD; every other value is "
+    "copied AS PRINTED, in the script it is printed in. Reply with a single "
+    "JSON object.\n"
+    "Always include: "
+    '{"doc_type": "<analysis_form|conclusion|ultrasound_video|passport|selfie|'
+    'receipt|screenshot|document|other|unreadable>", '
+    '"patient_name": "<the name printed on the form, exactly>", '
+    '"form_date": "<the form\'s own date>"}.\n'
+    "If it is an analysis form or a conclusion, also include: "
+    '{"analyses": [{"name": "<the analysis name AS PRINTED>", '
+    '"rows": [{"name": "", "value": "", "unit": "", "reference": "", '
+    '"flag": "<the out-of-range mark as printed, or empty>"}]}], '
+    '"conclusion_text": "", "recommendation_text": "", '
+    '"names_pathology": "<yes|no>", '
+    '"blood_group": "<the printed group, or omit>", '
+    '"afc_counts_present": "<yes|no>"}.\n'
+    "`names_pathology` is yes ONLY when the form itself marks a value out of "
+    "its own printed reference range, or its written conclusion says so. It is "
+    "never your own opinion about a number.\n"
+    "If it is a passport or ID card: "
+    '{"doc_type": "passport", "fields": {"surname": "", "given_name": "", '
+    '"patronymic": "", "dob": "", "passport_no": "", "expiry_date": "", '
+    '"doc_type_detail": "booklet|id_card"}} — an unreadable field is an empty '
+    "string, never a guess.\n"
+    "If it is not a document: "
+    '{"doc_type": "<selfie|screenshot|other>", "visible_text": "<ALL text '
+    'visible in the picture, verbatim>"}.\n'
+    'If you cannot read it: {"doc_type": "unreadable"}.'
+)
+
+
+def perception_prompt_for(mime: str, *, surface: Surface | None = None) -> str:
+    """The perception prompt for a file's mime and the reading SURFACE.
+
+    `surface` is keyword-with-a-default on purpose: the manager call sites pass
+    one positional argument and must keep working (lab-one Clarify C10). The
+    mime branch that matters is video vs everything else (a PDF scan is read as
+    a picture); the lab reads its own contract for BOTH."""
+    if surface is Surface.LAB_OPERATOR:
+        return LAB_PERCEPTION_PROMPT
     if mime.startswith("video/"):
         return PERCEPTION_PROMPT_VIDEO
     return PERCEPTION_PROMPT_IMAGE
+
+
+def perception_schema_for(mime: str, *, surface: Surface | None = None) -> types.Schema:
+    """The response schema constraining the eye's JSON (lab-one §4.23).
+
+    Only `doc_type` is ENUM-constrained — that is the field a consumer routes
+    on, and the one whose drift silently mis-routes a file. Everything else
+    stays free-form because it is transcription: constraining it would make the
+    eye drop what it actually read."""
+    del mime, surface  # one shape today; the parameters keep the call sites
+    #                    honest for the day a surface needs its own.
+    return types.Schema(
+        type=types.Type.OBJECT,
+        properties={
+            "doc_type": types.Schema(
+                type=types.Type.STRING, enum=[m.value for m in DocType]
+            )
+        },
+        required=["doc_type"],
+    )

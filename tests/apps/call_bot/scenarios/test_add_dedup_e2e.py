@@ -116,7 +116,7 @@ async def test_happy_path_free_number_offers_the_create_button(  # type: ignore[
     e2e_bot, seeded_trainee, test_pool: asyncpg.Pool, settings: Settings
 ) -> None:
     del seeded_trainee
-    text = await _screen_text(e2e_bot, "+998931110001")
+    text = await _screen_text(e2e_bot, "998931110001")
 
     assert text == "✅ Номер свободен"
     edits = e2e_bot.get_edited_messages()
@@ -141,13 +141,13 @@ async def test_adopt_from_another_manager_is_silent(  # type: ignore[no-untyped-
         test_pool, telegram_id=_HOLDER, role="trainee", pseudonym="Nigora"
     )
     existing = await _card_with_phone(
-        test_pool, "+998931110002", status="called", assigned_to=_HOLDER
+        test_pool, "998931110002", status="called", assigned_to=_HOLDER
     )
     redis = e2e_bot._redis
     holder_session = RedisTraineeSession(redis)
     await holder_session.save_batch(_HOLDER, [existing], existing)
 
-    text = await _screen_text(e2e_bot, "+998931110002")
+    text = await _screen_text(e2e_bot, "998931110002")
     # The screen says NOTHING about the manager whose list she sits in.
     assert text == "✅ Номер свободен"
     assert "Nigora" not in text
@@ -173,11 +173,11 @@ async def test_a_number_with_a_past_shows_one_accordion(  # type: ignore[no-unty
     e2e_bot, seeded_trainee, test_pool: asyncpg.Pool
 ) -> None:
     del seeded_trainee
-    rejected = await _card_with_phone(test_pool, "+998931110003")
+    rejected = await _card_with_phone(test_pool, "998931110003")
     await test_pool.execute(
         "SELECT call_bot.move_to_trash($1, 'rejected', NULL)", rejected
     )
-    archived = await _card_with_phone(test_pool, "+998931110003")
+    archived = await _card_with_phone(test_pool, "998931110003")
     await test_pool.execute(
         """INSERT INTO call_bot.candidate_events
                (contact_id, event_type, payload, created_by)
@@ -194,7 +194,7 @@ async def test_a_number_with_a_past_shows_one_accordion(  # type: ignore[no-unty
         "SELECT call_bot.move_to_trash($1, 'archived_by_manager', NULL)", archived
     )
 
-    text = await _screen_text(e2e_bot, "+998931110003")
+    text = await _screen_text(e2e_bot, "998931110003")
 
     assert text.startswith("♻️ История")
     assert text.count("<blockquote expandable>") == 1
@@ -213,7 +213,7 @@ async def test_a_georgian_number_passes_the_screen_and_the_save(  # type: ignore
     assert text == "✅ Номер свободен"
 
     georgian = PhoneUpdate(
-        phone="+995571078522",
+        phone="995571078522",
         country_code="GE",
         is_primary=True,
         has_telegram=False,
@@ -228,7 +228,7 @@ async def test_a_georgian_number_passes_the_screen_and_the_save(  # type: ignore
         "SELECT phone FROM call_bot.contact_phones WHERE contact_id = $1",
         outcome.contact_id,
     )
-    assert stored == "+995571078522"
+    assert stored == "995571078522"
     # A Georgian-only card is deliberately not обзвон-eligible.
     has_uz = await test_pool.fetchval(
         "SELECT has_uz_phone FROM call_bot.contacts WHERE id = $1", outcome.contact_id

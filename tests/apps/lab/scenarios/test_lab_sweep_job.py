@@ -21,6 +21,7 @@ from apps.potential.providers.mirror import MirrorProvider
 from apps.potential.providers.potential_session import PotentialSessionProvider
 from apps.potential.providers.thread_notify import ThreadNotifyProvider
 from apps.potential.services.doctor_dispatch import DoctorDispatchService
+from db.migrate import run_migrations
 from libs.core.config import Settings
 from libs.core.timezone import now_tashkent
 from libs.files.capture import FileCaptureService
@@ -31,13 +32,16 @@ from libs.flows.observer_proposals import (
     ProposalConfidence,
     ProposalFate,
 )
+from libs.llm.engine.document_reader import DocumentReaderService
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.link_tokens import LinkTokenProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.providers.topic_turns import TopicTurnsProvider
+from libs.vision.prefetch import VisionPrefetchService
 from scheduled_jobs import _run_lab_topic_sweep_once
+from tests.conftest import create_test_contact_pg
 
 pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),
@@ -62,6 +66,20 @@ class _Infra(Provider):
     @provide(scope=Scope.APP)
     def settings(self) -> Settings:
         return self._settings
+
+    @provide(scope=Scope.APP)
+    def document_reader(self) -> DocumentReaderService:
+        # lab-one §4.13: the intake's live-read fallback. The real one builds a
+        # Gemini client that fail-fasts on empty creds, so the boundary is mocked.
+        return AsyncMock(spec=DocumentReaderService)
+
+    @provide(scope=Scope.APP)
+    def vision_prefetch(self) -> VisionPrefetchService:
+        # lab-one §4.11: the intake service takes the prefetch registry. The
+        # real one hangs off the whole vision stack (a live Gemini client that
+        # fail-fasts on empty creds) — this test proves the LAB graph, so the
+        # boundary is mocked like every other external.
+        return AsyncMock(spec=VisionPrefetchService)
 
     @provide(scope=Scope.APP)
     def doctor_dispatch(self) -> DoctorDispatchService:
@@ -105,7 +123,8 @@ async def test_sweep_deletes_idle_writes_back_skips_fresh_and_noshow(
     await repo.mark_came(fresh, created_by=1)
     await repo.set_topic_thread(fresh, 56, restored=False, created_by=1)
 
-    # no-show with a (stale) topic id → excluded by the overdue query
+    # no-show with a topic → a CANDIDATE since lab-one §4.1 (the status
+    # exclusion is gone), but closed moments ago, so not deletable yet
     noshow = await repo.create_send(
         lab_id=LAB_ID, program="donor", passport_file_id="p3"
     )
@@ -192,3 +211,92 @@ async def test_sweep_deletes_idle_writes_back_skips_fresh_and_noshow(
     # f7: the swept topic's pending proposal was marked expired
     expired_row = await proposals.get(pending_pid)
     assert expired_row is not None and expired_row.fate is ProposalFate.EXPIRED
+
+
+async def test_a_closed_rounds_deletion_kills_the_whole_channel(
+    settings: Settings,
+    test_pool: asyncpg.Pool,
+    cleanup_lab: None,
+    cleanup_pg: None,
+) -> None:
+    """lab-one §4.3: when a CLOSED round's topic goes, the board buttons, the
+    operator's Claude surface and the manager's reply affordance go with it —
+    and no 🔵 recreate is ever painted (§4.4: a new dispatch, not a rebuild)."""
+    await run_migrations(test_pool)
+    repo = LabRepository(test_pool)
+    contact = await create_test_contact_pg(test_pool, name="Closed Girl")
+    await test_pool.execute(
+        "UPDATE call_bot.contacts SET assigned_to = $2 WHERE id = $1", contact.id, 777
+    )
+    sid = await repo.create_send(
+        lab_id=LAB_ID,
+        program="donor",
+        passport_file_id="p1",
+        contact_id=contact.id,
+    )
+    await repo.set_topic_thread(sid, 55, restored=False, created_by=1)
+    await repo.set_board_message_id(sid, 42)
+    await repo.mark_cancelled(sid, reason="closed_by_manager", created_by=1)
+    # closed 6h ago and quiet since — the 5h arm fires, the exchange is empty
+    await test_pool.execute(
+        "UPDATE call_bot.lab_events SET created_at=$2 "
+        "WHERE send_id=$1 AND event_type='cancelled'",
+        sid,
+        now_tashkent() - timedelta(hours=6),
+    )
+    await test_pool.execute(
+        "UPDATE call_bot.lab_sends SET last_activity_at=$2 WHERE id=$1",
+        sid,
+        now_tashkent() - timedelta(hours=6),
+    )
+    await test_pool.execute(
+        "DELETE FROM call_bot.lab_partner_operators WHERE lab_id = $1", LAB_ID
+    )
+    await test_pool.execute("DELETE FROM call_bot.lab_partners WHERE id = $1", LAB_ID)
+    await test_pool.execute(
+        """
+        INSERT INTO call_bot.lab_partners (id, name, language, group_id)
+        OVERRIDING SYSTEM VALUE VALUES ($1, 'Lab', 'uz', $2)
+        """,
+        LAB_ID,
+        GROUP_ID,
+    )
+
+    bot = AsyncMock(spec=Bot)
+    container = make_async_container(
+        LinkTokenProvider(),
+        ThreadNotifyProvider(),
+        PotentialSessionProvider(),
+        _Infra(settings, test_pool, bot),
+        ClaudePoolProvider(),
+        DialogCaptureProvider(),
+        ObserverProposalsProvider(),
+        DeliveredRefsProvider(),
+        TopicTurnsProvider(),
+        LabSinkProvider(),
+        MirrorProvider(),
+        *get_lab_providers(),
+    )
+    app = MagicMock()
+    app.state.dishka_container = container
+    try:
+        await _run_lab_topic_sweep_once(app)
+    finally:
+        await container.close()
+
+    bot.delete_forum_topic.assert_awaited_once_with(
+        chat_id=GROUP_ID, message_thread_id=55
+    )
+    swept = await repo.get(sid)
+    assert swept is not None and swept.topic_thread_id is None
+    # the board card lost its keyboard entirely — no 🔵 recreate for a closed round
+    card_edits = [
+        c
+        for c in bot.edit_message_reply_markup.await_args_list
+        if c.args[:2] == (GROUP_ID, 42) or c.kwargs.get("message_id") == 42
+    ]
+    assert card_edits, "the closed round's board card was never repainted"
+    assert all(
+        (c.args[2] if len(c.args) > 2 else c.kwargs.get("reply_markup")) is None
+        for c in card_edits
+    )

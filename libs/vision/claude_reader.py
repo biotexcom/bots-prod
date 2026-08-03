@@ -33,6 +33,8 @@ from libs.vision.frames import VideoExtractError, extract_montage
 from libs.vision.prompt import NEUTRAL_VISION_PROMPT
 
 if TYPE_CHECKING:
+    from google.genai import types
+
     from libs.llm.engine.claude_process_manager import ClaudeProcessManager
     from libs.storage.blob import BlobStore
     from libs.vision.reader import FileRef
@@ -93,7 +95,12 @@ class ClaudeVisionReader:
         telegram_id: int,
         contact_id: int | None,
         surface: Surface,
+        response_schema: types.Schema | None = None,
     ) -> DocumentFacts:
+        # lab-one §4.23: accepted and IGNORED — a response schema is a Gemini
+        # generate-content feature; the Claude eye keeps the Protocol satisfied
+        # so a caller never has to ask which adapter it is talking to.
+        del response_schema
         logger.info(
             "vision_claude_started",
             tid=telegram_id,

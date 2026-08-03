@@ -1,12 +1,14 @@
-"""Lab-operator intake DI (design §1.2) — the operator manager + LabIntakeService,
-plus the LIVE tool registration MED0 deferred.
+"""Lab-operator intake DI (design §1.2) — `LabIntakeService` and its collaborators.
 
-The module-top imports of `apps.lab.mcp_tools` and
-`libs.llm.mcp.tools.read_file` trigger their self-registration (MED0 ships
-neither live in prod; LAB2 is the first caller
-surface). `LabIntakeService` is APP-scoped because the MCP `record_analysis` tool
-resolves it from `ctx.container` = the APP parent AFTER the request closed (the
-MCP1 lesson) — its repository/operator/bot/redis are all reachable at APP scope.
+lab-one §4.13 retired the intake brain and its two write tools: intake READS
+(the eye) and routes in CODE, so `apps/lab/mcp_tools.py` is gone and nothing on
+this surface registers a model-facing write any more. `LabIntakeService.record`
+/ `.mark_collected` are still the write path — called directly, with every belt
+around them untouched.
+
+The module-top import of `libs.llm.mcp.tools.read_file` triggers its
+self-registration (the lab dialog's one read tool). `LabIntakeService` stays
+APP-scoped: the poller and the sweep reach it outside any request.
 """
 
 from __future__ import annotations
@@ -17,9 +19,10 @@ from aiogram.fsm.storage.base import BaseStorage
 from dishka import AsyncContainer, Provider, Scope, provide
 from redis.asyncio import Redis
 
-import apps.lab.mcp_tools  # noqa: F401 — triggers record_analysis + mark_collected
 import libs.llm.mcp.tools.read_file  # noqa: F401 — triggers read_file (unregistered in MED0)
 from apps.lab.config import LabConfig
+from apps.lab.features.board.templates import LabTransportMode
+from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.lab_intake_service import LabIntakeService
 from libs.core.config import Settings
@@ -29,7 +32,7 @@ from libs.flows.topic_turns import TopicTurnConductor
 from libs.lab_link import CandidateLabSink
 from libs.llm.capture.recorder import DialogRecorder
 from libs.llm.engine.claude_pool import LabOperatorPool
-from libs.llm.engine.claude_process_manager import ClaudeProcessManager
+from libs.llm.engine.document_reader import DocumentReaderService
 from libs.llm.engine.normalizer_surface import (
     SURFACES,
     build_lab_operator_config,
@@ -37,6 +40,7 @@ from libs.llm.engine.normalizer_surface import (
 )
 from libs.models.enums import Surface
 from libs.telegram.group_sender import GroupSender
+from libs.vision.prefetch import VisionPrefetchService
 
 
 class LabIntakeProvider(Provider):
@@ -56,6 +60,9 @@ class LabIntakeProvider(Provider):
         registry: dict[int, LabConfig],
         recorder: DialogRecorder,
         conductor: TopicTurnConductor,
+        prefetcher: VisionPrefetchService,
+        reader: DocumentReaderService,
+        dialog: LabDialogProcessManager,
     ) -> LabIntakeService:
         brain_dir = settings.lab_operator_project_path
         if not brain_dir:
@@ -79,21 +86,8 @@ class LabIntakeProvider(Provider):
         )
         if Surface.LAB_OPERATOR not in SURFACES:
             register_surface(cfg)
-        operator = ClaudeProcessManager(
-            cwd=cfg.brain_dir,
-            brain_dir=cfg.brain_dir,
-            common=cfg.common,
-            disallowed_tools=cfg.disallowed_tools,
-            tools=cfg.tools,
-            model=cfg.model,
-            session_store=None,  # memory-less; STATE rebuilt from the DB snapshot
-            pool=cfg.pool,
-            recorder=recorder,
-            surface=Surface.LAB_OPERATOR,
-        )
         return LabIntakeService(
             repo=LabRepository(pool),
-            operator=operator,
             bot=bot,
             redis=redis,
             container=container,
@@ -106,4 +100,23 @@ class LabIntakeProvider(Provider):
             registry=registry,
             recorder=recorder,
             conductor=conductor,
+            # lab-one §4.11: the key is already provided APP-scope by
+            # `VisionProvider.vision_prefetch`, and `VisionProvider` is already
+            # in `get_libs_providers()` — NO registration line is added anywhere
+            # (DI §6's trap is about libs providers NOT self-registering; this
+            # one is already listed).
+            prefetcher=prefetcher,
+            # lab-one §4.13: the live-read fallback when the prefetch missed.
+            reader=reader,
+            # lab-one §4.14: the TOPIC operator composes the all-normal summary
+            # on the SAME session key as her dialog — same brain, memory hot.
+            dialog=dialog,
+            # lab-one §4.18: which transport this process actually has. An
+            # empty base url means Telegram's own API, where the bytes stream
+            # through us and stop at ~20 MB.
+            transport=(
+                LabTransportMode.CLOUD
+                if not settings.lab.bot_api_base_url
+                else LabTransportMode.LOCAL
+            ),
         )

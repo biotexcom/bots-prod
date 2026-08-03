@@ -4,6 +4,7 @@ message id (the C12 pairing anchor)."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -13,9 +14,12 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.methods import SendMessage
 
 from apps.lab.config import LabConfig
+from apps.lab.models.send import LabSend
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
+from libs.core.timezone import now_tashkent
 from libs.flows.delivered_refs import DeliveredKind, DeliveredRefsRepo
+from libs.lab_link import LabChannelClosedError
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
 from tests.apps.lab.services.conftest import _instant
@@ -52,8 +56,12 @@ def _service(
     bot.send_message.return_value = MagicMock(message_id=901)
     bot.send_photo.return_value = MagicMock(message_id=902)
     bot.send_document.return_value = MagicMock(message_id=903)
+    repo = AsyncMock(spec=LabRepository)
+    # Default: the round is OPEN — lab-one §4.4's guard only fires on a closed
+    # one, and an AsyncMock's default truthy return would fire it everywhere.
+    repo.closing_event_at.return_value = None
     svc = BoardService(
-        repo=AsyncMock(spec=LabRepository),
+        repo=repo,
         topic_service=topics or AsyncMock(spec=TopicService),
         sender=GroupSender(bot, sleeper=_instant),
         registry=registry,
@@ -164,7 +172,7 @@ async def test_lab_deliver_with_origin_merges_it_into_manager_ref() -> None:
     }
 
 
-async def test_deliver_thread_gone_rebuilds_and_redelivers() -> None:
+async def test_deliver_thread_gone_rebuilds_and_redelivers_an_OPEN_round() -> None:
     topics = AsyncMock(spec=TopicService)
     svc, bot = _service(registry=_cfg(), topics=topics)
     bot.send_message.side_effect = [_thread_gone(), MagicMock(message_id=905)]
@@ -190,3 +198,37 @@ async def test_deliver_double_thread_gone_raises() -> None:
         pytest.raises(TelegramBadRequest),
     ):
         await svc.deliver_message(lab_id=LAB_ID, send_id=5, text_uz="Savol?", files=[])
+
+
+async def test_deliver_into_a_closed_rounds_gone_thread_refuses_to_rebuild() -> None:
+    """lab-one §4.4: the sweep ended this channel on purpose — a delivery must
+    not resurrect it. A new dispatch opens a fresh one."""
+    topics = AsyncMock(spec=TopicService)
+    svc, bot = _service(registry=_cfg(), topics=topics)
+    bot.send_message.side_effect = [_thread_gone(), MagicMock(message_id=905)]
+    repo = cast(AsyncMock, svc._repo)
+    repo.closing_event_at.return_value = now_tashkent()
+    with (
+        patch.object(BoardService, "open_topic", AsyncMock(side_effect=[16, 77])),
+        pytest.raises(LabChannelClosedError),
+    ):
+        await svc.deliver_message(lab_id=LAB_ID, send_id=5, text_uz="Savol?", files=[])
+    # nothing was rebuilt and nothing was re-posted
+    repo.mark_topic_swept.assert_not_awaited()
+    topics.forget_thread.assert_not_awaited()
+
+
+async def test_deliver_into_a_closed_round_with_no_thread_refuses_immediately(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    """The swept round has topic_thread_id NULL, so `open_topic` would create a
+    brand-new topic before any post — the guard fires first."""
+    svc, bot = _service(registry=_cfg())
+    repo = cast(AsyncMock, svc._repo)
+    repo.get.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="cancelled", topic_thread_id=None
+    )
+    repo.closing_event_at.return_value = now_tashkent()
+    with pytest.raises(LabChannelClosedError):
+        await svc.deliver_message(lab_id=LAB_ID, send_id=5, text_uz="Savol?", files=[])
+    bot.send_message.assert_not_awaited()

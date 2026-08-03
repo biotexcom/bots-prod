@@ -216,10 +216,10 @@ async def _finish_repaint(
         intake,
         cfg,
         row,
-        resolved=not outcome.final_check_error,
+        resolved=not outcome.completion_error,
         now=now,
         done_outcome="repainted",
-        fail_outcome="final_check_failed",
+        fail_outcome="completion_failed",
     )
 
 

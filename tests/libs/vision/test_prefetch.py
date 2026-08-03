@@ -11,7 +11,16 @@ import structlog.testing
 
 from libs.llm.engine.document_reader import DocumentFacts, DocumentReaderService
 from libs.models.enums import Surface
-from libs.vision.prefetch import _MAX_ENTRIES, VisionPrefetchService
+from libs.vision.prefetch import (
+    _MAX_ENTRIES,
+    LAB_PREFETCH_CONCURRENCY,
+    VisionPrefetchService,
+)
+from libs.vision.prompt import LAB_PERCEPTION_PROMPT
+
+
+def _facts() -> DocumentFacts:
+    return DocumentFacts(doc_type="analysis_form", parse_ok=True)
 
 
 def _service(facts: DocumentFacts | None = None) -> AsyncMock:
@@ -153,3 +162,97 @@ async def test_eviction_never_cancels_a_read_still_in_flight() -> None:
     release.set()
     assert (await svc.claim("f0")) is not None
     await svc.drain()
+
+
+async def test_the_lab_arm_reads_its_own_contract_and_is_attributed_to_it() -> None:
+    """lab-one §4.11: the lab's prefetch runs the LAB perception contract and
+    its llm_usage row is attributed to Surface.LAB_OPERATOR."""
+    reader = AsyncMock()
+    reader.read.return_value = _facts()
+    svc = VisionPrefetchService(reader)
+
+    svc.start(
+        file_id="f-lab",
+        mime="image/jpeg",
+        telegram_id=1,
+        contact_id=2,
+        surface=Surface.LAB_OPERATOR,
+    )
+    await svc.drain()
+
+    kwargs = reader.read.await_args.kwargs
+    assert kwargs["surface"] is Surface.LAB_OPERATOR
+    assert kwargs["prompt"] is LAB_PERCEPTION_PROMPT
+
+
+async def test_the_manager_arm_is_unchanged_by_default() -> None:
+    reader = AsyncMock()
+    reader.read.return_value = _facts()
+    svc = VisionPrefetchService(reader)
+
+    svc.start(file_id="f-mgr", mime="image/jpeg", telegram_id=1, contact_id=2)
+    await svc.drain()
+
+    kwargs = reader.read.await_args.kwargs
+    assert kwargs["surface"] is Surface.MANAGER_ANALYSES
+    assert kwargs["prompt"] is not LAB_PERCEPTION_PROMPT
+
+
+async def test_the_lab_pack_never_exceeds_its_in_flight_cap() -> None:
+    """§4.20a: a 30-file drop must not put 30 reads in flight. The cap bounds
+    queued task objects; the inner GEMINI_VISION_SEMAPHORE (2) still bounds the
+    HTTP calls and is deliberately NOT widened (C7)."""
+    live = 0
+    peak = 0
+
+    async def _read(**_kwargs: object) -> DocumentFacts:
+        nonlocal live, peak
+        live += 1
+        peak = max(peak, live)
+        await asyncio.sleep(0)
+        live -= 1
+        return _facts()
+
+    reader = AsyncMock()
+    reader.read.side_effect = _read
+    svc = VisionPrefetchService(reader)
+
+    for i in range(30):
+        svc.start(
+            file_id=f"pack-{i}",
+            mime="image/jpeg",
+            telegram_id=1,
+            contact_id=2,
+            surface=Surface.LAB_OPERATOR,
+        )
+    await svc.drain()
+
+    assert peak <= LAB_PREFETCH_CONCURRENCY
+    assert reader.read.await_count == 30
+
+
+async def test_the_lab_read_carries_the_enum_schema_and_the_manager_read_none() -> None:
+    # lab-one §4.23 post-work: the schema was once BUILT and never PASSED —
+    # this pins that the lab arm hands it to the reader and the manager arm
+    # keeps its shipped schema-less behaviour.
+    from libs.vision.prompt import DocType
+
+    lab_reader = _service()
+    lab = VisionPrefetchService(lab_reader)
+    lab.start(
+        file_id="f1",
+        mime="image/jpeg",
+        telegram_id=7,
+        contact_id=1,
+        surface=Surface.LAB_OPERATOR,
+    )
+    await lab.claim("f1")
+    schema = lab_reader.read.await_args.kwargs["response_schema"]
+    assert schema is not None
+    assert schema.properties["doc_type"].enum == [m.value for m in DocType]
+
+    manager_reader = _service()
+    manager = VisionPrefetchService(manager_reader)
+    manager.start(file_id="f2", mime="image/jpeg", telegram_id=7, contact_id=1)
+    await manager.claim("f2")
+    assert manager_reader.read.await_args.kwargs["response_schema"] is None

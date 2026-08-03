@@ -58,9 +58,9 @@ class TestRpcDedup:
             cast(
                 "list[PhoneRow]",
                 [
-                    {"phone": "+998975092200", "is_primary": True},
+                    {"phone": "998975092200", "is_primary": True},
                     {
-                        "phone": "+998975092200",
+                        "phone": "998975092200",
                         "is_primary": False,
                         "has_telegram": True,
                         "telegram_username": "zaynab",
@@ -70,7 +70,7 @@ class TestRpcDedup:
         )
         assert len(result) == 1
         merged = result[0]
-        assert merged.phone == "+998975092200"  # first-seen text kept
+        assert merged.phone == "998975092200"  # lab-one §4.22: stored as digits
         assert merged.is_primary is True  # bool_or
         assert merged.has_telegram is True  # bool_or
         assert merged.telegram_username == "zaynab"  # first non-null username
@@ -88,13 +88,13 @@ class TestRpcDedup:
             cast(
                 "list[PhoneRow]",
                 [
-                    {"phone": "+998900000001", "is_primary": True},
-                    {"phone": "+998900000002", "is_primary": False},
-                    {"phone": "+998900000001", "has_whatsapp": True},
+                    {"phone": "998900000001", "is_primary": True},
+                    {"phone": "998900000002", "is_primary": False},
+                    {"phone": "998900000001", "has_whatsapp": True},
                 ],
             ),
         )
-        assert [p.phone for p in result] == ["+998900000001", "+998900000002"]
+        assert [p.phone for p in result] == ["998900000001", "998900000002"]
         assert result[0].has_whatsapp is True  # A-dup's flag merged in
 
     async def test_mixed_format_same_digits_merge(
@@ -112,7 +112,7 @@ class TestRpcDedup:
                 "list[PhoneRow]",
                 [
                     {
-                        "phone": "+998975092200",
+                        "phone": "998975092200",
                         "is_primary": True,
                         "country_code": "UZ",
                     },
@@ -143,8 +143,8 @@ class TestRpcDedup:
             cast(
                 "list[PhoneRow]",
                 [
-                    {"phone": "+998900000001", "is_primary": True},
-                    {"phone": "+998900000002", "is_primary": True},
+                    {"phone": "998900000001", "is_primary": True},
+                    {"phone": "998900000002", "is_primary": True},
                 ],
             ),
         )
@@ -160,7 +160,7 @@ class TestRpcDedup:
         contact = await create_test_contact_pg(test_pool)
         await phone_repo.replace_phones(
             contact.id,
-            cast("list[PhoneRow]", [{"phone": "+998900000003", "is_primary": True}]),
+            cast("list[PhoneRow]", [{"phone": "998900000003", "is_primary": True}]),
         )
         # Replace-with-empty wipes every phone and returns nothing — no all-NULL
         # row leaks out of the merge CTE, no error.
@@ -177,14 +177,16 @@ class TestUniqueConstraint:
     async def test_direct_duplicate_insert_raises(
         self, test_pool: asyncpg.Pool, _with_clean_db: None
     ) -> None:
+        # lab-one §4.22: the raw text is digits everywhere now (the CHECK sees
+        # to that), so this proves what survives — the digit-keyed index still
+        # rejects the SAME number twice for one contact.
         contact = await create_test_contact_pg(test_pool)
         await test_pool.execute(
             "INSERT INTO call_bot.contact_phones (contact_id, phone) VALUES ($1, $2)",
             contact.id,
-            "+998975092200",
+            "998975092200",
         )
         with pytest.raises(asyncpg.UniqueViolationError):
-            # Same digits, different raw text -> digit-keyed index still rejects.
             await test_pool.execute(
                 "INSERT INTO call_bot.contact_phones (contact_id, phone)"
                 " VALUES ($1, $2)",
@@ -200,13 +202,13 @@ class TestUniqueConstraint:
         await test_pool.execute(
             "INSERT INTO call_bot.contact_phones (contact_id, phone) VALUES ($1, $2)",
             c1.id,
-            "+998975092200",
+            "998975092200",
         )
         # Index is per-contact: the same number may belong to a different card.
         await test_pool.execute(
             "INSERT INTO call_bot.contact_phones (contact_id, phone) VALUES ($1, $2)",
             c2.id,
-            "+998975092200",
+            "998975092200",
         )
 
 
@@ -234,14 +236,14 @@ class TestCleanupLogic:
                 "INSERT INTO cp_clean "
                 "(contact_id, phone, is_primary, has_telegram, "
                 " telegram_username, has_whatsapp) VALUES "
-                "(1, '+998975092200', true,  false, NULL,     false),"
-                "(1, '+998975092200', false, true,  'zaynab', false),"
+                "(1, '998975092200', true,  false, NULL,     false),"
+                "(1, '998975092200', false, true,  'zaynab', false),"
                 "(1, '998975092200',  false, false, NULL,     true)"
             )
             # contact 2: a single distinct number — must survive untouched.
             await conn.execute(
                 "INSERT INTO cp_clean (contact_id, phone, is_primary)"
-                " VALUES (2, '+998900000009', true)"
+                " VALUES (2, '998900000009', true)"
             )
             # The lowest id of contact 1's dup group is the survivor §(a) keeps.
             expected_keep_id = await conn.fetchval(
@@ -262,7 +264,7 @@ class TestCleanupLogic:
         assert merged["has_telegram"] is True
         assert merged["has_whatsapp"] is True
         assert merged["telegram_username"] == "zaynab"
-        assert by_contact[2]["phone"] == "+998900000009"
+        assert by_contact[2]["phone"] == "998900000009"
 
 
 class TestPostMigrationInvariant:

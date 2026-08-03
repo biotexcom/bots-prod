@@ -15,6 +15,10 @@ from libs.llm.engine.document_reader import (
     DocumentReaderService,
     parse_document_reply,
 )
+
+# lab-one §4.19: the LAB arm is Gemini-ONLY now, so these fallback-mechanics
+# tests run on MANAGER_ANALYSES — the surface that still has a fallback. The
+# lab's no-fallback rule has its own tests in tests/libs/vision/test_route.py.
 from libs.models.enums import FileCategory, FileSource, Surface
 from libs.vision.errors import InfraErrorCause
 
@@ -159,7 +163,7 @@ async def test_read_resolves_fileref_and_uses_primary() -> None:
     fallback = _reader(DocumentFacts(doc_type="unreadable"))
     svc = DocumentReaderService(gemini=primary, claude=fallback, files_repo=files)
     facts = await svc.read(
-        telegram_id=1, prompt="x", file_id="F1", surface=Surface.LAB_OPERATOR
+        telegram_id=1, prompt="x", file_id="F1", surface=Surface.MANAGER_ANALYSES
     )
     assert facts.doc_type == "analysis_form"
     fallback.read.assert_not_awaited()
@@ -176,7 +180,7 @@ async def test_read_falls_back_when_primary_unreadable() -> None:
     fallback = _reader(DocumentFacts(doc_type="passport", parse_ok=True))
     svc = DocumentReaderService(gemini=primary, claude=fallback, files_repo=files)
     facts = await svc.read(
-        telegram_id=1, prompt="x", file_id="F", surface=Surface.LAB_OPERATOR
+        telegram_id=1, prompt="x", file_id="F", surface=Surface.MANAGER_ANALYSES
     )
     assert facts.doc_type == "passport"
     fallback.read.assert_awaited_once()
@@ -192,7 +196,7 @@ async def test_read_dead_letters_when_both_unreadable() -> None:
     )
     with structlog.testing.capture_logs() as logs:
         facts = await svc.read(
-            telegram_id=1, prompt="x", file_id="F", surface=Surface.LAB_OPERATOR
+            telegram_id=1, prompt="x", file_id="F", surface=Surface.MANAGER_ANALYSES
         )
     assert facts.doc_type == "unreadable"
     # A genuinely-unreadable document is a WARNING business outcome, NOT an
@@ -207,7 +211,7 @@ async def test_read_missing_file_id_is_error_not_silent() -> None:
     )
     with structlog.testing.capture_logs() as logs:
         facts = await svc.read(
-            telegram_id=1, prompt="x", file_id=None, surface=Surface.LAB_OPERATOR
+            telegram_id=1, prompt="x", file_id=None, surface=Surface.MANAGER_ANALYSES
         )
     assert facts.doc_type == "unreadable"
     assert any(log["log_level"] == "error" for log in logs)
@@ -221,7 +225,7 @@ async def test_read_unknown_file_id_is_error_not_silent() -> None:
     )
     with structlog.testing.capture_logs() as logs:
         facts = await svc.read(
-            telegram_id=1, prompt="x", file_id="ghost", surface=Surface.LAB_OPERATOR
+            telegram_id=1, prompt="x", file_id="ghost", surface=Surface.MANAGER_ANALYSES
         )
     assert facts.doc_type == "unreadable"
     assert any(log["log_level"] == "error" for log in logs)
@@ -301,7 +305,7 @@ async def test_taxonomy_degraded_pages_but_read_succeeds() -> None:
     )
     with structlog.testing.capture_logs() as logs:
         out = await svc.read(
-            telegram_id=1, prompt="p", file_id="F", surface=Surface.LAB_OPERATOR
+            telegram_id=1, prompt="p", file_id="F", surface=Surface.MANAGER_ANALYSES
         )
     assert out.doc_type == "analysis_form"
     errors = [e for e in logs if e["log_level"] == "error"]
@@ -317,7 +321,7 @@ async def test_taxonomy_both_down_pages_combined_line() -> None:
     )
     with structlog.testing.capture_logs() as logs:
         await svc.read(
-            telegram_id=1, prompt="p", file_id="F", surface=Surface.LAB_OPERATOR
+            telegram_id=1, prompt="p", file_id="F", surface=Surface.MANAGER_ANALYSES
         )
     errors = [e for e in logs if e["log_level"] == "error"]
     assert len(errors) == 1  # the double-page risk pin
@@ -343,7 +347,9 @@ async def test_taxonomy_claude_credit_uses_claude_throttle_key() -> None:
         redis=redis,
         escalator=VisionEscalator(redis),
     )
-    await svc.read(telegram_id=1, prompt="p", file_id="F", surface=Surface.LAB_OPERATOR)
+    await svc.read(
+        telegram_id=1, prompt="p", file_id="F", surface=Surface.MANAGER_ANALYSES
+    )
     assert await redis.get("vision:err:claude:credit") is not None
     assert await redis.get("vision:err:gemini:credit") is None
 
@@ -353,7 +359,7 @@ async def test_taxonomy_business_unreadable_stays_warning() -> None:
     svc = _svc_with_escalation(DocumentFacts.unreadable(), DocumentFacts.unreadable())
     with structlog.testing.capture_logs() as logs:
         await svc.read(
-            telegram_id=1, prompt="p", file_id="F", surface=Surface.LAB_OPERATOR
+            telegram_id=1, prompt="p", file_id="F", surface=Surface.MANAGER_ANALYSES
         )
     assert not [e for e in logs if e["log_level"] == "error"]
     assert any(e["event"] == "document_read_dead_letter" for e in logs)
@@ -376,7 +382,7 @@ async def test_kill_switch_short_circuits() -> None:
         escalator=VisionEscalator(redis),
     )
     out = await svc.read(
-        telegram_id=1, prompt="p", file_id="F", surface=Surface.LAB_OPERATOR
+        telegram_id=1, prompt="p", file_id="F", surface=Surface.MANAGER_ANALYSES
     )
     assert out.doc_type == "unreadable"
     primary.read.assert_not_awaited()
@@ -394,7 +400,7 @@ async def test_known_passport_label_reads_gemini_first() -> None:
     claude = _reader(DocumentFacts(doc_type="analysis_form", parse_ok=True))
     svc = DocumentReaderService(gemini=gemini, claude=claude, files_repo=files)
     facts = await svc.read(
-        telegram_id=1, prompt="x", file_id="F", surface=Surface.LAB_OPERATOR
+        telegram_id=1, prompt="x", file_id="F", surface=Surface.MANAGER_ANALYSES
     )
     assert facts.doc_type == "passport"
     claude.read.assert_not_awaited()
@@ -438,7 +444,7 @@ async def test_a_passport_read_falls_back_to_claude() -> None:
     claude = _reader(DocumentFacts(doc_type="passport", parse_ok=True))
     svc = DocumentReaderService(gemini=gemini, claude=claude, files_repo=files)
     facts = await svc.read(
-        telegram_id=1, prompt="x", file_id="F", surface=Surface.LAB_OPERATOR
+        telegram_id=1, prompt="x", file_id="F", surface=Surface.MANAGER_ANALYSES
     )
     assert facts.doc_type == "passport"
     claude.read.assert_awaited_once()
@@ -485,7 +491,7 @@ async def test_degradation_page_names_actual_primary_claude(
     )
     with structlog.testing.capture_logs() as logs:
         out = await svc.read(
-            telegram_id=1, prompt="p", file_id="F", surface=Surface.LAB_OPERATOR
+            telegram_id=1, prompt="p", file_id="F", surface=Surface.MANAGER_ANALYSES
         )
     assert out.doc_type == "passport"
     errors = [e for e in logs if e["log_level"] == "error"]
@@ -514,7 +520,7 @@ async def test_double_page_invariant_holds_for_claude_primary_order(
     )
     with structlog.testing.capture_logs() as logs:
         await svc.read(
-            telegram_id=1, prompt="p", file_id="F", surface=Surface.LAB_OPERATOR
+            telegram_id=1, prompt="p", file_id="F", surface=Surface.MANAGER_ANALYSES
         )
     errors = [e for e in logs if e["log_level"] == "error"]
     assert len(errors) == 1
@@ -532,11 +538,11 @@ async def test_started_log_carries_route_and_rule() -> None:
     )
     with structlog.testing.capture_logs() as logs:
         await svc.read(
-            telegram_id=1, prompt="x", file_id="F", surface=Surface.LAB_OPERATOR
+            telegram_id=1, prompt="x", file_id="F", surface=Surface.MANAGER_ANALYSES
         )
     started = [e for e in logs if e["event"] == "document_read_started"]
     assert started and started[0]["route"] == "gemini"
-    assert started[0]["rule"] == "default_surface"
+    assert started[0]["rule"] == "manager_surface"
     assert started[0]["file_id"] == "F"
 
 
@@ -560,9 +566,29 @@ async def test_kill_switch_without_escalator_still_speaks() -> None:
     )
     with structlog.testing.capture_logs() as logs:
         out = await svc.read(
-            telegram_id=1, prompt="p", file_id="F", surface=Surface.LAB_OPERATOR
+            telegram_id=1, prompt="p", file_id="F", surface=Surface.MANAGER_ANALYSES
         )
     assert out.doc_type == "unreadable"
     assert logs, "the kill branch must never return silently"
     unescalated = [e for e in logs if e["event"] == "vision_infra_error_unescalated"]
     assert unescalated and unescalated[0]["cause"] is InfraErrorCause.KILLED
+
+
+async def test_read_forwards_the_response_schema_to_both_readers() -> None:
+    # lab-one §4.23 post-work: the seam must PASS the schema through — it was
+    # once accepted nowhere, so the enum constraint lived only in a unit test.
+    files = AsyncMock()
+    files.by_telegram_file_id.return_value = _record()
+    primary = _reader(DocumentFacts(doc_type="unreadable"))
+    fallback = _reader(DocumentFacts(doc_type="passport", parse_ok=True))
+    svc = DocumentReaderService(gemini=primary, claude=fallback, files_repo=files)
+    marker = object()
+    await svc.read(
+        telegram_id=1,
+        prompt="x",
+        file_id="F",
+        surface=Surface.MANAGER_ANALYSES,
+        response_schema=marker,  # type: ignore[arg-type]
+    )
+    assert primary.read.call_args.kwargs["response_schema"] is marker
+    assert fallback.read.call_args.kwargs["response_schema"] is marker

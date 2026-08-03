@@ -208,13 +208,15 @@ class TestMoveToTrash:
     ) -> None:
         """Two archive records sharing the same contact number keep their phones
         separated by surrogate trash_id (no cross-linking)."""
-        # Live contact with phone P (contacts.id is GENERATED ALWAYS — we take
+        # Live contact with phone P (…101; the mnemonic P/Q letters became digits
+        # when lab-one §4.22 walled the column to digits only).
+        # (contacts.id is GENERATED ALWAYS — we take
         # whatever id Postgres assigns and reuse it for the pre-seeded record).
         contact = await create_test_contact_pg(test_pool, name="Dup")
         await test_pool.execute(
             "INSERT INTO call_bot.contact_phones"
             " (contact_id, phone, country_code, is_primary)"
-            " VALUES ($1, '998900000P01', 'UZ', true)",
+            " VALUES ($1, '998900000101', 'UZ', true)",
             contact.id,
         )
 
@@ -228,7 +230,7 @@ class TestMoveToTrash:
         await test_pool.execute(
             "INSERT INTO call_bot.contact_phones_trash"
             " (contact_trash_id, phone, country_code, is_primary)"
-            " VALUES ($1, '998900000Q01', 'UZ', true)",
+            " VALUES ($1, '998900000201', 'UZ', true)",
             old_trash_id,
         )
 
@@ -242,7 +244,7 @@ class TestMoveToTrash:
             " WHERE contact_trash_id = $1",
             old_trash_id,
         )
-        assert [r["phone"] for r in old_phones] == ["998900000Q01"]
+        assert [r["phone"] for r in old_phones] == ["998900000201"]
         new_trash_id = await test_pool.fetchval(
             "SELECT trash_id FROM call_bot.contacts_trash"
             " WHERE id = $1 AND trash_reason = 'wrong_gender'",
@@ -253,4 +255,4 @@ class TestMoveToTrash:
             " WHERE contact_trash_id = $1",
             new_trash_id,
         )
-        assert [r["phone"] for r in new_phones] == ["998900000P01"]
+        assert [r["phone"] for r in new_phones] == ["998900000101"]

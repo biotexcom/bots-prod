@@ -171,11 +171,21 @@ a confirm row; `cxl` restores it; `arr_ok` → `mark_came`, `nsh_ok` → `mark_n
   (`lab_topic_anchor_stuck`); a delivery into a topic whose anchor has not
   landed drops its native reply quote (`lab_deliver_quote_dropped`). The topic title glyph
   reads **status + slot completeness** (fix-2a item 10, `render.status_glyph`):
-  ⏳ announced · 🔵 arrived+incomplete · 🟢 arrived+complete · ❌ no-show/cancelled —
-  `⏳/🔵/🟢/❌ Фамилия И.О. (Manager)`, clamped to 128 chars, NO file counter.
-- **No-show delete** (immediate): `send_service.mark_no_show` deletes the live
-  topic via `topic_service.delete_topic`, clears the Redis cache
-  (`forget_thread`), and writes back through `mark_topic_swept`.
+  ⏳ announced · 🔵 arrived+incomplete · 🟢 arrived+complete — and, since lab-one
+  §4.2, a DISTINCT mark per ending rather than one shared ❌ (`ClosedGlyph`,
+  `render.py`): 🔴 no-show · 📅 rescheduled (a cancel whose reason is
+  `rescheduled`) · ❌ any other cancel · 🟢 collected. A closed round now keeps its
+  topic for hours, so the title has to say WHICH ending it was — reading a list of
+  surviving rooms is only possible if the endings look different. `status_glyph` is
+  TOTAL over `LabSendStatus` (`assert_never` at type-check and runtime), so a new
+  status cannot silently inherit someone else's glyph.
+  Format `⏳/🔵/🟢/🔴/📅/❌ Фамилия И.О. (Manager)`, clamped to 128 chars, NO file counter.
+- **A closing event NO LONGER deletes the topic (lab-one §4.1/§4.2).** `mark_no_show`
+  and the cancel path used to delete the room the instant the round closed, which cut
+  the manager↔lab conversation mid-sentence — the lab often has the last word AFTER
+  «Kelmadi». Both now only CLOSE: the board card and the topic title take a closed
+  glyph (`ClosedGlyph`) and the room keeps living until the sweep's closed-round rule
+  below decides it is finished. Deletion happens in exactly one place now — the sweep.
 - **12h-idle sweep** (fix-2a item 16): `scheduled_jobs._run_lab_topic_sweep_once`
   runs every 15 min (`CronTrigger(minute="*/15", timezone=TASHKENT)`) plus a one-shot
   startup catch-up pass in `main.py`. It resolves `TopicService` + `LabRepository` +
@@ -185,10 +195,36 @@ a confirm row; `cxl` restores it; `arr_ok` → `mark_came`, `nsh_ok` → `mark_n
   `board.refresh_board_keyboard` to repaint the card's Mavzu button 🟢 → 🔵 (fix-2
   §4.10 — a swept topic's green link never dangles). A topic idle 12h with no
   activity self-heals to the lazy rebuild-on-press.
-- **Deletable predicate (LAB1)**: a personal topic, not `no_show`, idle ≥ 12h
-  (`_IDLE_HOURS`) → always deletable (no round-open / unanswered-question gate yet).
-  In the normal flow the 12h trigger mostly reaps abandoned opened topics; the
-  immediate no-show delete is the live path.
+- **Deletable predicate — two rules, picked per row by whether the round is CLOSED**
+  (`apps/lab/services/topic_sweep_source.py::LabOverdueTopicSource._is_deletable`,
+  lab-one §4.1):
+  - **OPEN round** — the shipped blanket 12h-idle rule, unchanged (`_IDLE_HOURS`): a
+    topic idle past it self-heals to the lazy rebuild-on-press.
+  - **CLOSED round** — her room survives the close so the last words can still be
+    said, and dies when EITHER (a) it has been quiet for `CLOSED_QUIET_HOURS = 5`
+    **and** the exchange is finished, or (b) `CLOSED_CEILING_HOURS = 48` have passed
+    since the CLOSING instant, unconditionally (hygiene).
+  - **The two clocks read different instants, deliberately (Clarify C12):** the quiet
+    clock reads `max(closed_at, last_activity_at)` — a message at t+47h resets it —
+    while the ceiling reads `closed_at` alone, so no amount of chatter can keep a
+    closed room alive forever. The ceiling is therefore evaluated BEFORE the
+    freshest-activity re-read, or a late message would postpone it.
+  - **«Exchange finished»** (`_exchange_closed`) = no relay is still open AND the
+    manager has not spoken since the lab's last confirmed answer. It reads the
+    thread-keyed libs rows (`DeliveredRefsRepo` / `ProposalStateReader`), never the
+    potential-side fold (design D2) — the room's own state decides its own life.
+  - **Race belt + its residual (G2, stated on purpose):** the per-row reads take time,
+    so `_fresh_activity` re-reads the clock as late as possible before the quiet
+    verdict. This NARROWS the window to one sweep iteration, it does not close it — a
+    file landing in the same sub-second still loses its channel. Its BYTES survive
+    (intake journals first) and the poller dead-letters loudly, so nothing is lost
+    silently. Closing it fully would need a lab-specific branch inside the shared
+    `TopicService.sweep`, which is not worth the coupling.
+  - **One query, two cutoffs.** `LabRepository.overdue_topics(quiet_cutoff,
+    ceiling_cutoff)` returns a SUPERSET for both arms: the ceiling arm needs rows whose
+    activity is RECENT, so it cannot be expressed by the quiet cutoff alone. A
+    single-cutoff query silently made the 48h ceiling unreachable — caught before
+    coding, and why the plan was amended first.
 - **Reliability**: only the bot deletes; a delete failure (kicked / lost rights)
   keeps the mark and retries next sweep; "thread not found" is treated as
   already-gone; a stale `file_id` on rebuild posts a placeholder, never crashes
@@ -247,13 +283,21 @@ New girl cards post to thread 1; the guard + handlers compare against
 
 `TopicGroupGuard` (MED0) on the lab router: `is_allowed(chat_id, user_id)`
 resolves the operator manager from the container per check and applies
-`lab_surface_allowed` (owner bypass; otherwise `laboratory` role bound to this
-`lab_id`). fix-3 §4.19 (item t): the board/General thread holds BOT CARDS ONLY —
+`board/__init__.py::_make_is_allowed` — the `lab_partner_operators` whitelist for
+this `lab_id` (`LabPartnersRepository.is_operator`), plus an ACTIVE-OWNER bypass.
+The `laboratory` manager role is retired (1c §4.9); a chat that maps to no lab is
+refused outright. fix-3 §4.19 (item t): the board/General thread holds BOT CARDS ONLY —
 the guard deletes EVERY human message there, text or media, allowed operator
-included, and replies with a self-deleting hint that names where it belongs
-(`TopicGroupTemplates.write_in_girl_topic()` RU «Пишите в топик девушки» / UZ
-«Faqat qizning mavzusida yozing — u yerga yozing»); a non-operator still gets
-`no_access`. The `board_files_pass` flag and the girl-less general Q&A that
+included; a non-operator still gets `no_access`. **lab-one §4.7 changed the
+manners of that deletion.** The human's message is no longer deleted INSTANTLY:
+the hint posts first, then BOTH ids ride one `schedule_delete` at the default 3 s
+(the DM content-filter pattern, `middleware.md` §11), so the writer sees the rule
+beside the message it answers instead of watching their own text vanish. The belt
+is kept — the guard still returns before any handler, so a file in General never
+reaches paid intake during its 3 s of life. The hint text is now
+`TopicGroupTemplates.no_writing_here()` RU «🔴 Здесь писать запрещено» / UZ
+«🔴 Bu yerda yozish taqiqlanadi» (owner wording): it states the rule rather than
+directing traffic. `write_in_girl_topic` is deleted (grep empty). The `board_files_pass` flag and the girl-less general Q&A that
 used to live here are gone with it (`general_message_deleted` at INFO). The board is deliberately NOT a Telegram-closed topic. The
 trainee dialing surface is restricted to the `trainee` role so a `laboratory`
 operator can never reach it.
@@ -332,6 +376,23 @@ observer STATE lines for THIS topic (f7 — `runner.py::_with_observer_head`;
 see `system/apps/doctor/observer.md`) + ОЖИДАЕТСЯ + INPUT (raw lines with
 inline reply quotes). Observer semantics (f7): `observer=True` deps (an unsure
 raise gets `[✏️][◀]`), the posted reply writes a fate row (surface `lab`).
+
+**lab-one §4.6 — the relay-duty belt.** A question the manager asked and the lab
+answered must COME BACK to him; the live failure was a naked «Tasdiqlaysizmi?» with
+an empty `travels_out` sitting on the only open question. `RelayDutyCheck`
+(`libs/llm/hooks/claim_guard.py`, wired in `providers/dialog.py`) fires in
+`build_lab_batch_runner` after the reply parses and BEFORE the outcome commits, and
+only when an open question exists AND the reply's own `[[SELF:]] rests_on` names it —
+a deliberately narrow trigger whose worst case is one wasted redo, never a blocked
+room. Three mechanical rules: a silent pass / empty `travels_out` → REDO; a confirm
+with no `[[REPLY:#id]]` anchor → REDO; a `[[FACTS:]]` kind that is not
+`relay_out`→`manager` → REDO. ONE redo (the reason is appended to a re-run of the same
+batch, session hot — nothing was posted, so the lab never sees the rejected draft);
+a second violation passes LOUDLY (`lab_relay_duty_unbacked` → error topic) rather than
+holding the room hostage. The WORDING half — does the card name the question and quote
+the answer — is NOT mechanizable and lives as judge grades in the brain case bank (C41):
+walls check facts, judges check words. Turn budget `max_turns` 6 (D9: compose up to 2 +
+2 belt redos + margin 2).
 **f8c LAB PARITY (Task 11):** the girl-less General thread is NO LONGER proposal-free
 — `_lab_observer_seam` now builds the fate-hook seam for the General slot too, so a
 girl-less operator confirm raises a `RELAY_OUT` proposal (recipient `manager` or
@@ -350,7 +411,8 @@ with the questions that used to arrive there. The GIRL-topic confirm is pure-cod
 on ✅ under the topic lock (`run_exclusive` — commit-what-is-on-screen): f8a §4.3
 SINK-FIRST — `[[FACTS: {"text_ru": …}]]` writes to the sink as `lab_message`
 (girl topics only) BEFORE any group edit, so the manager's badge lights first;
-then `_write_fate_and_delete` closes the row (`confirmed`/`edited_confirmed`) and
+then `libs/flows/observer_proposals.py::write_confirmed_fate` closes the row
+(`confirmed`/`edited_confirmed`) and the handler
 DELETES the confirm screen + every earlier bot draft. NO final Uzbek body is
 reposted and NO sent-stamp is appended (retired) — the sink event is the record,
 the operator's own human messages stay. ◀ writes `cancelled`.
@@ -381,7 +443,9 @@ priority: `lab_board=0`, `lab_dialog=1`.
 `module=lab`. Business events at INFO with `send_id` + `flow_run_id`:
 `lab_send_created` (`*_started`/`*_completed`), `lab_came`, `lab_no_show`,
 `lab_send_cancelled` (+ `lab_send_cancel_noop`), `lab_dialog_started/turn/
-confirmed/completed`, `lab_topic_sweep`. Raw button/message capture is inherited from
+confirmed/completed`. The sweep logs through the SHARED
+`libs/topics/topic_service.py::sweep` as `topic_sweep_run` (with a `deleted` count),
+not a lab-specific event. Raw button/message capture is inherited from
 `BehaviourLogMiddleware`. Full registry: `docs/system/apps/lab/logging-events.md`.
 
 ## Scope boundary

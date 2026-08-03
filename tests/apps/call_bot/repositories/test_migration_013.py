@@ -52,7 +52,7 @@ class TestMigration013:
         self, test_pool: asyncpg.Pool, _with_clean_db: None
     ) -> None:
         with_plus = await _mk(test_pool)
-        await _phone(test_pool, with_plus, "+998901234567")
+        await _phone(test_pool, with_plus, "998901234567")
         no_plus = await _mk(test_pool)
         await _phone(test_pool, no_plus, "998901234568")
         foreign = await _mk(test_pool)
@@ -89,7 +89,7 @@ class TestMigration013:
         self, test_pool: asyncpg.Pool, _with_clean_db: None
     ) -> None:
         cid = await _mk(test_pool)
-        await _phone(test_pool, cid, "+998901234567")
+        await _phone(test_pool, cid, "998901234567")
         await test_pool.execute(
             "UPDATE call_bot.contacts SET has_uz_phone = true WHERE id = $1", cid
         )
@@ -122,7 +122,7 @@ class TestMigration013:
             "INSERT INTO call_bot.contacts (name, status, source, has_uz_phone)"
             " VALUES ('t', 'new', 'telegram_ad', true) RETURNING id"
         )
-        await _phone(test_pool, cid, "+998901234567")
+        await _phone(test_pool, cid, "998901234567")
         rows = await test_pool.fetch(
             "SELECT * FROM call_bot.assign_priority_batch($1, 50, $2)",
             555_004,

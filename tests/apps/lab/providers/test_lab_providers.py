@@ -27,6 +27,7 @@ from libs.doctor_link import CandidateDoctorSink, CaseHistoryReader
 from libs.files.capture import FileCaptureService
 from libs.lab_link import LabDispatcher
 from libs.llm.engine.claude_process_manager import DENY_ALL_FS
+from libs.llm.engine.document_reader import DocumentReaderService
 from libs.models.enums import Surface
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
@@ -36,6 +37,7 @@ from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.providers.topic_turns import TopicTurnsProvider
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.storage.blob import BlobStore
+from libs.vision.prefetch import VisionPrefetchService
 
 
 class _TestInfra(Provider):
@@ -58,6 +60,18 @@ class _TestInfra(Provider):
     @provide(scope=Scope.APP)
     def redis(self) -> Redis:
         return FakeRedis(decode_responses=True)
+
+    @provide(scope=Scope.APP)
+    def document_reader(self) -> DocumentReaderService:
+        # lab-one §4.13: the intake's live-read fallback. The real one builds a
+        # Gemini client that fail-fasts on empty creds, so the boundary is mocked.
+        return AsyncMock(spec=DocumentReaderService)
+
+    @provide(scope=Scope.APP)
+    def vision_prefetch(self) -> VisionPrefetchService:
+        # lab-one §4.11: the intake service takes the prefetch registry; the
+        # real one hangs off the whole vision stack, so the boundary is mocked.
+        return AsyncMock(spec=VisionPrefetchService)
 
     @provide(scope=Scope.APP)
     def pool(self) -> asyncpg.Pool:
@@ -183,13 +197,13 @@ async def test_container_resolves_lab_services(settings: Settings) -> None:
         await container.close()
 
 
-async def test_lab_intake_service_wires_operator_brain(settings: Settings) -> None:
-    # Resolving LabIntakeService end-to-end exercises the provider's brain-flip:
-    # it reads the lab-operator brain AND the real
-    # `ai_root/common/rules/messaging.md` fragment at construction. A wrong path
-    # would raise FileNotFoundError here — the config-builder test (fake path)
-    # cannot catch that. Asserts brain-injection mode + the messaging common +
-    # Read denied.
+async def test_lab_intake_service_resolves_with_its_eye_and_operator(
+    settings: Settings,
+) -> None:
+    # lab-one §4.13: intake no longer constructs a brain of its own — it reads
+    # (the eye) and routes in code, and it holds the TOPIC operator only for the
+    # all-normal collected summary (§4.14). Resolving the service end-to-end is
+    # what proves the whole graph still closes.
     container = make_async_container(
         LinkTokenProvider(),
         ThreadNotifyProvider(),
@@ -211,23 +225,24 @@ async def test_lab_intake_service_wires_operator_brain(settings: Settings) -> No
         pool = await container.get(asyncpg.Pool)
         pool.fetch.return_value = []  # registry not under test here
         svc = await container.get(LabIntakeService)
-        assert svc._operator._system_prompt is not None  # brain injected
-        assert svc._operator._disallowed == DENY_ALL_FS
-        # ф2 wiring drift-lock: the operator manager carries recorder + surface.
-        assert svc._operator.recorder is not None
-        assert svc._operator.surface is Surface.LAB_OPERATOR
-        assert svc._recorder is not None  # service also holds it (Task 10)
-        # ф1 Post-work: pinned by EQUALITY — an opt-in per-fragment assert only
-        # guards what somebody remembered to name (1c §4.11: messaging +
-        # conductor + dialog-output; ф1 §4.23-B1: uzbek-latin, the lab is hard-UZ).
-        assert [Path(c).name for c in svc._operator._common] == [
+        assert svc._reader is not None  # the eye — the only reader intake has
+        assert svc._prefetcher is not None  # the capture-time speculative read
+        assert svc._recorder is not None  # ф2 capture (Task 10)
+        # §4.14: the TOPIC operator, for the all-normal collected summary only.
+        assert svc._dialog is not None
+        assert svc._dialog.surface is Surface.LAB_OPERATOR
+        assert svc._dialog._system_prompt is not None  # brain injected
+        # ф1 Post-work: pinned by EQUALITY — the lab's brain fragments, incl.
+        # uzbek-latin (the lab is hard-UZ) and the shared self-report duty.
+        assert [Path(c).name for c in svc._dialog._common] == [
             "messaging.md",
             "conductor.md",
             "dialog-output.md",
             "uzbek-latin.md",
+            "self-report.md",
         ]
         # The rule's CONTENT reached the prompt, not merely its path.
-        assert "Uzbek is written in Latin script" in svc._operator._system_prompt
+        assert "Uzbek is written in Latin script" in svc._dialog._system_prompt
     finally:
         await container.close()
 
@@ -236,8 +251,9 @@ async def test_lab_dialog_manager_distinct_key_lab_namespace(
     settings: Settings,
 ) -> None:
     # 1d C5: the Q&A composer manager is a DISTINCT Dishka key with per-topic
-    # session memory (surface "lab") on the LabOperatorPool — the memory-less
-    # intake operator stays untouched.
+    # session memory (surface "lab") on the LabOperatorPool. lab-one §4.13
+    # retired the memory-less intake operator entirely — this is the lab's ONE
+    # brain now.
     from apps.lab.providers.dialog import LabDialogProcessManager
     from libs.llm.engine.claude_pool import LabOperatorPool
 
@@ -281,8 +297,11 @@ async def test_lab_dialog_manager_distinct_key_lab_namespace(
             "self-report.md",
         ]
         svc = await container.get(LabIntakeService)
-        assert svc._operator is not mgr  # distinct instances
-        assert svc._operator.session_store is None  # intake stays memory-less
+        # lab-one §4.13: intake HOLDS this very manager now (for the
+        # collected summary) — the distinct-key point is that it is the
+        # LabDialogProcessManager subclass, not a second intake brain.
+        assert svc._dialog is mgr
+        assert mgr.session_store is not None  # per-topic memory (surface 'lab')
     finally:
         await container.close()
 

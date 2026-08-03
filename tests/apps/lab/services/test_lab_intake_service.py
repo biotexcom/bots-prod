@@ -12,21 +12,23 @@ import pytest
 import structlog.testing
 from aiogram.exceptions import TelegramNetworkError
 
-from apps.lab.features.board.panels import UZI_VIDEO_SLOT_ID
-from apps.lab.features.board.templates import BoardTemplates
+from apps.lab.features.board.templates import SILENT_VERDICTS
 from apps.lab.models.enums import FileVerdict, LabEventType, LabProgram
-from apps.lab.models.send import LabSend
-from apps.lab.models.snapshot import build_initial_snapshot
-from apps.lab.services.lab_intake_service import _build_prompt
+from apps.lab.models.snapshot import FileTrail, build_initial_snapshot
+from apps.lab.repositories.lab_repo import LabRepository
+from apps.lab.services.slot_matcher import EscalationReason
 from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.timezone import now_tashkent
 from libs.files.capture import CaptureResult
 from libs.llm.engine.claude_process_manager import StreamEvent
-from libs.models.enums import FileCategory, FileSource
+from libs.llm.engine.document_reader import DocumentFacts
+from libs.models.enums import FileCategory, FileSource, Surface
+from libs.vision.prompt import DocType
 from libs.vision.reader import FileRef
 from tests.apps.lab.services.conftest import (
-    _stub_operator_error,
-    _stub_operator_no_trail,
+    _stub_eye_escalates,
+    _stub_eye_infra_error,
+    _stub_eye_not_in_panel,
     _stub_operator_records_full_panel,
     _stub_operator_records_trail,
 )
@@ -39,20 +41,6 @@ pytestmark = [
 async def _aiter(events: list[StreamEvent]) -> AsyncIterator[StreamEvent]:
     for e in events:
         yield e
-
-
-def test_build_prompt_video_branch_names_the_video_slot(
-    make_lab_send: Callable[..., LabSend],
-) -> None:
-    # F2-56: the INPUT instructions (not just the STATE "missing:" list, which
-    # already names every unfilled slot including uzi_video) explicitly tell
-    # the model which slot a video fills — closing the ambiguity that let it
-    # target a per-zone slot instead (Clarify 8's root-cause note).
-    send = make_lab_send(program=LabProgram.DONOR)
-    snapshot = build_initial_snapshot(LabProgram.DONOR, None)
-    prompt = _build_prompt(send, snapshot, "video", "f1")
-    input_section = prompt.split("INPUT:", 1)[1]
-    assert f"'{UZI_VIDEO_SLOT_ID}'" in input_section
 
 
 async def test_record_writes_snapshot_and_returns_counts(
@@ -104,36 +92,49 @@ async def test_record_video_omitted_is_ultrasound_rejected_via_file_kind(
     assert out["verdict"] == FileVerdict.NOT_AN_ULTRASOUND.value
 
 
-async def test_intake_file_captures_before_operator_with_file_id(
+async def test_intake_file_captures_before_the_read_with_file_id(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # 1a seam: every inbound file is captured (one files row + GCS blob) BEFORE the
-    # operator runs, and the operator's ToolContext carries the code-supplied
-    # file_id so read_file resolves the FileRef deterministically.
+    # 1a seam, lab-one §4.13: every inbound file is captured (one files row +
+    # GCS blob) BEFORE it is read, and the read is claimed by the CODE-supplied
+    # file_id so the FileRef resolves deterministically.
     svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
-    seen: dict[str, object] = {}
+    _stub_eye_escalates(svc)
 
-    def _send(*_a: object, **k: object) -> AsyncIterator[StreamEvent]:
-        seen["ctx"] = k.get("tool_context")
-        return _aiter([StreamEvent(kind="end", text="ok")])
-
-    svc._operator.send = _send
     await svc.intake_file(
         send_id=sid,
-        file_id="F1",
+        file_id="f-abc",
         file_kind="photo",
-        mime="application/pdf",
         group_id=-100,
         thread_id=5,
         operator_id=9,
     )
+
     svc._capture.capture_and_classify.assert_awaited_once()
-    ckw = svc._capture.capture_and_classify.call_args.kwargs
-    assert ckw["file_id"] == "F1"
-    assert ckw["source"] is FileSource.LAB
-    assert ckw["contact_id"] is None
-    assert ckw["mime"] == "application/pdf"
-    assert seen["ctx"].file_id == "F1"  # type: ignore[attr-defined]
+    svc._prefetcher.claim.assert_awaited_once_with("f-abc")
+
+
+async def test_perceive_falls_back_to_a_live_read_on_a_prefetch_miss(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # `_perceive`'s own contract: "a miss is only slower, never wrong". Every
+    # OTHER test in this file stubs `_prefetcher.claim` to return the desired
+    # DocumentFacts directly (a HIT) — none exercises a genuine MISS (no entry,
+    # TTL evicted, or a crashed read all return None), which must still fall
+    # through to a LIVE read via `self._reader`, never degrade to unreadable().
+    svc, _repo, _sid = await make_intake_service(LabProgram.DONOR)
+    svc._prefetcher.claim = AsyncMock(return_value=None)
+    live_facts = DocumentFacts(
+        doc_type=DocType.ANALYSIS_FORM.value,
+        structured={"patient_name": "X", "analyses": []},
+        parse_ok=True,
+    )
+    svc._reader.read = AsyncMock(return_value=live_facts)
+
+    facts = await svc._perceive("f-miss", mime="image/jpeg", operator_id=9)
+
+    svc._reader.read.assert_awaited_once()
+    assert facts is live_facts
 
 
 async def test_recapture_skipped_when_files_row_exists(
@@ -146,7 +147,7 @@ async def test_recapture_skipped_when_files_row_exists(
     svc._files.by_telegram_file_id.return_value = MagicMock(
         gs_uri="gs://x", category=FileCategory.ANALYSIS_FORM, content_hash=None
     )
-    svc._operator.send = lambda *a, **k: _aiter([StreamEvent(kind="end", text="ok")])
+    _stub_eye_escalates(svc)
     await svc.intake_file(
         send_id=sid,
         file_id="F1",
@@ -159,13 +160,14 @@ async def test_recapture_skipped_when_files_row_exists(
     svc._capture.capture_and_classify.assert_not_awaited()
 
 
-async def test_intake_file_queues_on_claude_error(
+async def test_intake_file_queues_on_a_vision_infra_error(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
+    # lab-one §4.13: the paid operator is gone, but the PARK path survives for
+    # the eye being down — the file was never really looked at, so retrying it
+    # can still work. (A business-unreadable file escalates instead.)
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
-    svc._operator.send = lambda *a, **k: _aiter(
-        [StreamEvent(kind="error", text="credit_limit reached")]
-    )
+    _stub_eye_infra_error(svc)
     await svc.intake_file(
         send_id=sid,
         file_id="f1",
@@ -179,34 +181,16 @@ async def test_intake_file_queues_on_claude_error(
     assert any(r.file_id == "f1" for r in rows)  # journaled, not crashed
 
 
-async def test_intake_file_success_posts_reply_and_header(
+async def test_an_accepted_file_fills_its_slot_and_says_NOTHING(
     make_intake_service: Callable[..., Awaitable[Any]], db_pool: asyncpg.Pool
 ) -> None:
     # f8c row 24: exactly ONE outcome reply is POSTED (not edited) as a native
     # reply to the file message; no edit_message_text; set_queue_reply stores the
     # posted id against the row.
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
-    item = (await repo.read_snapshot(sid)).slots[0].panel_item
 
-    async def _op(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
-        await svc.record(
-            send_id=sid,
-            inp=SlottingInput(
-                file_id="f1",
-                name_match=True,
-                is_form=True,
-                in_panel=True,
-                form_date=None,
-                decisions=[
-                    SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])
-                ],
-                seen_description="AMH ko'rdim",
-            ),
-            operator_id=9,
-        )
-        yield StreamEvent(kind="end", text="done")
+    _stub_operator_records_trail(svc, repo, sid, file_id="f1")
 
-    svc._operator.send = lambda *a, **k: _op()
     await svc.intake_file(
         send_id=sid,
         file_id="f1",
@@ -218,19 +202,45 @@ async def test_intake_file_success_posts_reply_and_header(
     )
     snap = await repo.read_snapshot(sid)
     assert any(s.filled and s.file_id == "f1" for s in snap.slots)
-    # ONE posted reply, the accepted status line (green), anchored on the file.
-    posts = svc._bot.send_message.await_args_list
-    assert len(posts) == 1
-    assert "🟢" in posts[0].kwargs["text"]
-    assert posts[0].kwargs["reply_parameters"].message_id == 333
-    svc._bot.edit_message_text.assert_not_awaited()  # posted, never edited
+    # lab-one §4.15 (owner): the slot card is the whole confirmation —
+    # an accepted file produces NO message at all.
+    svc._bot.send_message.assert_not_awaited()
     # the posted id (555, the fixture default) is persisted against the row
     reply_id = await db_pool.fetchval(
         "SELECT reply_message_id FROM call_bot.lab_intake_queue "
         "WHERE send_id=$1 AND file_id='f1'",
         sid,
     )
-    assert reply_id == 555
+    # …and nothing is persisted against the row either: there is no reply id
+    # to remember (lab-one §4.15).
+    assert reply_id is None
+
+
+async def test_an_accepted_file_never_calls_set_queue_reply(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The row above (test_an_accepted_file_fills_its_slot_and_says_NOTHING)
+    # asserts `reply_message_id IS NULL` — but that column starts NULL, so it
+    # reads the same whether `_finalize_recorded` skips the write or writes
+    # NULL itself (lab_intake_service.py's `mid is not None` guard). Spy on
+    # the repo call directly: a silent verdict must never reach it at all.
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    _stub_operator_records_trail(svc, repo, sid, file_id="f1")
+    spy = AsyncMock()
+    monkeypatch.setattr(LabRepository, "set_queue_reply", spy)
+
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+        source_message_id=333,
+    )
+
+    spy.assert_not_awaited()
 
 
 async def test_sync_card_edits_both_captions_with_keyboards(
@@ -382,31 +392,6 @@ async def test_a_failed_topic_recreate_never_skips_the_board_one(
     assert fresh_send.board_message_id == 777  # the sibling still recovered
 
 
-async def test_run_operator_gets_no_stage_hook(
-    make_intake_service: Callable[..., Awaitable[Any]],
-) -> None:
-    # f8c row 24 / clarify 19: the ladder is gone — intake_file drives the operator
-    # with on_stage=None (the seam stays for future consumers, never a lab ticker).
-    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
-    seen: dict[str, object] = {}
-
-    def _send(*_a: object, **k: object) -> AsyncIterator[StreamEvent]:
-        ctx = k["tool_context"]
-        seen["on_stage"] = ctx.on_stage  # type: ignore[attr-defined]
-        return _aiter([StreamEvent(kind="end", text="ok")])
-
-    svc._operator.send = _send
-    await svc.intake_file(
-        send_id=sid,
-        file_id="f1",
-        file_kind="photo",
-        group_id=-100,
-        thread_id=7,
-        operator_id=5,
-    )
-    assert seen["on_stage"] is None
-
-
 async def test_stage_machinery_is_gone() -> None:
     # The ladder-stage hook, its strong-ref set and edit_reply are deleted (f8c
     # row 24) — pin their absence so nothing resurrects the ticker.
@@ -496,12 +481,18 @@ async def test_render_failure_after_record_never_parks(
     assert not [r for r in rows if r.file_id == "f1"]  # done, not re-dued
 
 
-async def test_clean_no_trail_turn_gets_fallback_reply_not_queue(
+async def test_an_unreadable_file_forks_and_never_queues(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # C-1: the brain asked a question (no trail, no error) — no paid re-run.
+    # lab-one §4.13: an unreadable file is an EXCEPTION — it goes to the
+    # conversational operator as a marker line and the row is closed. It is not
+    # queued (retrying identical bytes would read the same blur) and it gets no
+    # code-voice reply: the operator's own sentence is the answer.
+    from libs.flows.topic_turns import TopicTurnConductor
+
     svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
-    _stub_operator_no_trail(svc)
+    svc._conductor = AsyncMock(spec=TopicTurnConductor)
+    _stub_eye_escalates(svc)
     resolved = await svc.intake_file(
         send_id=send_id,
         file_id="f1",
@@ -513,8 +504,8 @@ async def test_clean_no_trail_turn_gets_fallback_reply_not_queue(
     assert resolved is True
     rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1))
     assert not [r for r in rows if r.file_id == "f1"]
-    posted = svc._bot.send_message.call_args.kwargs["text"]
-    assert posted == BoardTemplates.could_not_process()
+    svc._conductor.submit.assert_awaited_once()
+    svc._bot.send_message.assert_not_awaited()
 
 
 async def _write_trail(svc: Any, repo: Any, send_id: int, *, file_id: str) -> None:
@@ -550,8 +541,10 @@ async def test_repaint_from_trail_repaints_without_operator(
         operator_id=0,
     )
     assert outcome.repainted is True
-    svc._operator.send.assert_not_called()  # NO second paid run
-    svc._bot.send_message.assert_awaited()  # NULL reply → posted anew
+    svc._prefetcher.claim.assert_not_awaited()  # NO second paid read
+    # lab-one §4.15: the repaint honours the silence too — without this the
+    # deleted «🟢 Принято» would come back on any crash-recovery repaint.
+    svc._bot.send_message.assert_not_awaited()
 
 
 async def test_repaint_returns_false_without_trail(
@@ -569,7 +562,7 @@ async def test_repaint_returns_false_without_trail(
     assert outcome.repainted is False
 
 
-async def test_final_check_runs_even_when_render_fails(
+async def test_completion_runs_even_when_render_fails(
     make_intake_service: Callable[..., Awaitable[Any]],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -578,10 +571,10 @@ async def test_final_check_runs_even_when_render_fails(
     svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
     _stub_operator_records_full_panel(svc, repo, send_id, file_id="f1")
     svc._bot.send_message.side_effect = RuntimeError("post bug")
-    final_check = AsyncMock()
+    complete_collection = AsyncMock()
     # __slots__ forbids shadowing the bound method on the instance — patch the
     # class attribute (an AsyncMock is not a descriptor, so `self` is not bound).
-    monkeypatch.setattr(svc.__class__, "final_check", final_check)
+    monkeypatch.setattr(svc.__class__, "complete_collection", complete_collection)
     await svc.intake_file(
         send_id=send_id,
         file_id="f1",
@@ -590,15 +583,15 @@ async def test_final_check_runs_even_when_render_fails(
         thread_id=9,
         operator_id=1,
     )
-    final_check.assert_awaited_once()
+    complete_collection.assert_awaited_once()
 
 
-async def test_final_check_raise_redues_but_does_not_reread(
+async def test_completion_raise_redues_but_does_not_reread(
     make_intake_service: Callable[..., Awaitable[Any]],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # F3: the LAST file records (trail written), then the completeness turn RAISES.
-    # A RAISED final_check is now treated like a RETURNED error — re-due (so the poller
+    # A RAISED completion is treated like a RETURNED error — re-due (so the poller
     # re-attempts the check and the 🟢 flip is never stranded), bounded by MAX_ATTEMPTS
     # and loud each time. #11 still holds: the recorded file is NEVER re-read / parked —
     # only the completeness CHECK retries, so the reply keeps its verdict line.
@@ -606,10 +599,10 @@ async def test_final_check_raise_redues_but_does_not_reread(
     _stub_operator_records_full_panel(svc, repo, send_id, file_id="f1")
 
     async def _boom(*_a: object, **_kw: object) -> None:
-        raise RuntimeError("final_check operator stream died")
+        raise RuntimeError("completion turn died")
 
     # __slots__ forbids shadowing the bound method on the instance — patch the class.
-    monkeypatch.setattr(svc.__class__, "final_check", _boom)
+    monkeypatch.setattr(svc.__class__, "complete_collection", _boom)
     resolved = await svc.intake_file(
         send_id=send_id,
         file_id="f1",
@@ -621,12 +614,12 @@ async def test_final_check_raise_redues_but_does_not_reread(
     assert resolved is False  # re-dued → poller re-attempts the check
     (row,) = await repo.claim_due(now=now_tashkent() + timedelta(seconds=61))
     assert row.status == "queued"  # re-dued, NOT marked done
-    # The posted outcome keeps its verdict line — the file is NOT parked/re-read.
-    posted = svc._bot.send_message.call_args.kwargs["text"]
-    assert posted != BoardTemplates.queued_line()
+    # lab-one §4.15: the file was ACCEPTED, so nothing was posted at all — the
+    # point that survives is that it is not parked or re-read.
+    svc._bot.send_message.assert_not_awaited()
 
 
-async def test_final_check_error_redues_not_done(
+async def test_completion_error_redues_not_done(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
     # H1: the LAST file records (full panel), then the completeness turn errors.
@@ -635,33 +628,14 @@ async def test_final_check_error_redues_not_done(
     import structlog
 
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
-    calls = {"n": 0}
 
-    async def _op(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
-        calls["n"] += 1
-        if calls["n"] == 1:  # the file turn — record the whole panel
-            snap = await repo.read_snapshot(sid)
-            await svc.record(
-                send_id=sid,
-                inp=SlottingInput(
-                    file_id="f1",
-                    name_match=True,
-                    is_form=True,
-                    in_panel=True,
-                    form_date=None,
-                    decisions=[
-                        SlotDecision(panel_item=s.panel_item, analysis_name="OAK")
-                        for s in snap.slots
-                    ],
-                    seen_description="ok",
-                ),
-                operator_id=5,
-            )
-            yield StreamEvent(kind="end", text="done")
-        else:  # the final_check turn — engine error
-            yield StreamEvent(kind="error", text="Claude down")
-
-    svc._operator.send = lambda *a, **k: _op(*a, **k)
+    _stub_operator_records_full_panel(svc, repo, sid, file_id="f1")
+    # lab-one §4.14: the completion turn is the TOPIC operator, and it fails.
+    svc._dialog.send = MagicMock(
+        side_effect=lambda *a, **k: _aiter(
+            [StreamEvent(kind="error", text="Claude down")]
+        )
+    )
     with structlog.testing.capture_logs() as logs:
         ok = await svc.intake_file(
             send_id=sid,
@@ -671,7 +645,7 @@ async def test_final_check_error_redues_not_done(
             thread_id=7,
             operator_id=5,
         )
-    assert ok is False  # final_check failed → not done
+    assert ok is False  # completion failed → not done
     (row,) = await repo.claim_due(now=now_tashkent() + timedelta(seconds=61))
     assert row.status == "queued"  # re-dued, NOT done
     assert any(
@@ -679,7 +653,7 @@ async def test_final_check_error_redues_not_done(
     )
 
 
-async def test_final_check_error_on_poller_retry_returns_false(
+async def test_completion_error_on_poller_retry_returns_false(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
     # code-review #1: on a poller RETRY (attempt>0 → intake_file holds NO queue_id)
@@ -688,33 +662,14 @@ async def test_final_check_error_on_poller_retry_returns_false(
     # marked the row done → the card never went 🟢 and the girl was never notified.
     # The return MUST be False so the poller bumps + re-attempts (bounded by cap).
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
-    calls = {"n": 0}
 
-    async def _op(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
-        calls["n"] += 1
-        if calls["n"] == 1:  # the (retry) file turn — record the whole panel
-            snap = await repo.read_snapshot(sid)
-            await svc.record(
-                send_id=sid,
-                inp=SlottingInput(
-                    file_id="f1",
-                    name_match=True,
-                    is_form=True,
-                    in_panel=True,
-                    form_date=None,
-                    decisions=[
-                        SlotDecision(panel_item=s.panel_item, analysis_name="OAK")
-                        for s in snap.slots
-                    ],
-                    seen_description="ok",
-                ),
-                operator_id=5,
-            )
-            yield StreamEvent(kind="end", text="done")
-        else:  # the final_check turn — engine error
-            yield StreamEvent(kind="error", text="Claude down")
-
-    svc._operator.send = lambda *a, **k: _op(*a, **k)
+    _stub_operator_records_full_panel(svc, repo, sid, file_id="f1")
+    # lab-one §4.14: the completion turn is the TOPIC operator, and it fails.
+    svc._dialog.send = MagicMock(
+        side_effect=lambda *a, **k: _aiter(
+            [StreamEvent(kind="error", text="Claude down")]
+        )
+    )
     ok = await svc.intake_file(
         send_id=sid,
         file_id="f1",
@@ -743,7 +698,10 @@ async def test_poller_retry_persists_posted_outcome_reply(
         next_attempt_at=now_tashkent(),
         status="queued",
     )
-    _stub_operator_records_trail(svc, repo, sid, file_id="f1")
+    # lab-one §4.15: an ACCEPTED file says nothing, so the reply-shape
+    # assertions below need a CERTAIN rejection — a real analysis that
+    # is not on her list.
+    _stub_eye_not_in_panel(svc)
     resolved = await svc.intake_file(
         send_id=sid,
         file_id="f1",
@@ -797,7 +755,7 @@ async def test_journal_precedes_the_download_and_engine_error_is_silent(
         return _FILE_REF, 1, FileCategory.ANALYSIS_FORM
 
     svc._capture.capture_and_classify.side_effect = record_classify
-    _stub_operator_error(svc, "Claude down")
+    _stub_eye_infra_error(svc)
     await svc.intake_file(
         send_id=send_id,
         file_id="f1",
@@ -814,12 +772,14 @@ async def test_journal_precedes_the_download_and_engine_error_is_silent(
     assert any(r.file_id == "f1" and r.reply_message_id is None for r in rows)
 
 
-async def test_download_failure_posts_retrying_and_redues(
+async def test_download_failure_redues_SILENTLY(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # f8c clarify 4: a download failure at attempt 0 POSTS the «retrying» notice as a
-    # reply to the file and re-dues the journal row (queued, claimable at 60 s not
-    # 900) — the file is never lost and the operator is never left in silence.
+    # lab-one §4.16: at most ONE visible outcome per file. A download failure at
+    # attempt 0 re-dues the journal row (queued, claimable at 60 s not 900) and
+    # says NOTHING — a retry that will probably succeed is not an outcome, and
+    # the poller's dead-letter line is the single terminal notice if the
+    # retries really run out. The file is never lost.
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     svc._bot.get_file.side_effect = TelegramNetworkError(
         method=None,  # type: ignore[arg-type]
@@ -835,9 +795,7 @@ async def test_download_failure_posts_retrying_and_redues(
         source_message_id=333,
     )
     assert ok is False
-    (post,) = svc._bot.send_message.await_args_list
-    assert post.kwargs["text"] == BoardTemplates.download_retrying()
-    assert post.kwargs["reply_parameters"].message_id == 333
+    svc._bot.send_message.assert_not_awaited()
     (row,) = await repo.claim_due(now=now_tashkent() + timedelta(seconds=61))
     assert row.status == "queued"  # re-dued, claimable at 60 s not 900
 
@@ -873,9 +831,12 @@ async def test_network_blips_resolve_without_redue(
 async def test_ladder_reply_anchored_on_source_message(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # The ⏳ fallback reply is anchored ON the file message so the ladder sits under it.
+    # The outcome reply is anchored ON the file message, so it sits under it.
     svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
-    _stub_operator_no_trail(svc)
+    # lab-one §4.15: an ACCEPTED file says nothing, so the reply-shape
+    # assertions below need a CERTAIN rejection — a real analysis that
+    # is not on her list.
+    _stub_eye_not_in_panel(svc)
     await svc.intake_file(
         send_id=sid,
         file_id="f1",
@@ -911,7 +872,7 @@ async def test_engine_failure_redues_the_same_row(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
     svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
-    _stub_operator_error(svc, "Claude down")  # error_text non-empty
+    _stub_eye_infra_error(svc)  # the eye is down → park + retry
     await svc.intake_file(
         send_id=send_id,
         file_id="f1",
@@ -929,7 +890,7 @@ async def test_poller_rerun_never_touches_the_queue(
 ) -> None:
     # attempt > 0: the poller owns the row — intake must not insert/mark.
     svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
-    _stub_operator_no_trail(svc)
+    _stub_eye_escalates(svc)
     await svc.intake_file(
         send_id=send_id,
         file_id="f1",
@@ -954,7 +915,6 @@ async def test_intake_file_reuses_arrival_journal_row(
         send_id=sid, file_id="f1", file_kind="photo", thread_id=5
     )
     assert await svc.claim_buffered(qid) is True  # unclaimed → flush may run it
-    svc._operator.send = lambda *a, **k: _aiter([StreamEvent(kind="end", text="ok")])
     await svc.intake_file(
         send_id=sid,
         file_id="f1",
@@ -1481,7 +1441,7 @@ async def test_known_file_reuse_posts_duplicate_without_operator(
         source_message_id=333,
     )
     assert resolved is True
-    svc._operator.send.assert_not_called()  # zero vision
+    svc._prefetcher.claim.assert_not_awaited()  # zero vision
     svc._capture.capture_and_classify.assert_awaited_once()  # total capture still ran
     post = svc._bot.send_message.await_args
     assert "🔁" in post.kwargs["text"]  # Дубликат line
@@ -1515,29 +1475,24 @@ async def test_known_file_reuse_copies_a_rejection_verdict(
         operator_id=1,
         source_message_id=333,
     )
-    svc._operator.send.assert_not_called()
+    svc._prefetcher.claim.assert_not_awaited()
     snap = await repo.read_snapshot(sid)
     assert snap.trail[-1].verdict is FileVerdict.REJECTED_OLD  # copied, not DUPLICATE
     post = svc._bot.send_message.await_args
     assert "⛔" in post.kwargs["text"]  # the rejection line, not 🔁
 
 
-async def test_foreign_bytes_do_not_reuse_and_run_the_operator(
+async def test_foreign_bytes_do_not_reuse_and_run_the_matcher(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
     # Guard: bytes hash-matching ANOTHER girl's file only (not in HER trail) miss the
-    # reuse probe → the operator path runs (the foreign-duplicate guard fires there).
-    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    # reuse probe → the MATCHER path runs (the foreign-duplicate guard fires in
+    # record(), lab-one §4.13 — the paid operator is gone).
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     svc._files.by_telegram_file_id.side_effect = [None, _captured_record("NEW")]
     # hash H maps to a telegram id THIS girl never sent → no trail match
     svc._files.telegram_ids_by_hash.return_value = ["OTHER_GIRL"]
-    ran = {"op": False}
-
-    def _op(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
-        ran["op"] = True
-        return _aiter([StreamEvent(kind="end", text="ok")])
-
-    svc._operator.send = _op
+    _stub_operator_records_trail(svc, repo, sid, file_id="f1")
     await svc.intake_file(
         send_id=sid,
         file_id="NEW",
@@ -1546,7 +1501,7 @@ async def test_foreign_bytes_do_not_reuse_and_run_the_operator(
         thread_id=9,
         operator_id=1,
     )
-    assert ran["op"] is True  # reuse missed → operator ran
+    svc._prefetcher.claim.assert_awaited()  # reuse missed → the matcher ran
 
 
 def _fsm_storage_for(svc: Any, group_id: int, thread_id: int | None) -> Any:
@@ -1571,8 +1526,9 @@ def _fsm_storage_for(svc: Any, group_id: int, thread_id: int | None) -> Any:
 async def test_non_analysis_file_forks_to_the_observer(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # Row 27: a receipt-classified file never touches the paid operator — its marker
-    # line goes to the conductor, its (file_id, category) is stashed, the row is done.
+    # Row 27, re-seated by lab-one §4.13: a NON-ANALYSIS file (the EYE's
+    # doc_type, not the classifier's category) never reaches a slot — its
+    # marker line goes to the conductor, its entry is stashed, the row is done.
     from libs.files.markers import file_marker_line
     from libs.flows.topic_turns import TopicKey, TopicTurnConductor
 
@@ -1583,6 +1539,11 @@ async def test_non_analysis_file_forks_to_the_observer(
         FileRef(gs_uri="gs://b/k", mime="image/jpeg", file_id="x"),
         1,
         FileCategory.RECEIPT,
+    )
+    svc._prefetcher.claim = AsyncMock(
+        return_value=DocumentFacts(
+            doc_type=DocType.RECEIPT.value, structured={}, parse_ok=True
+        )
     )
     state = _fsm_storage_for(svc, -100, 9)
 
@@ -1597,12 +1558,16 @@ async def test_non_analysis_file_forks_to_the_observer(
             source_message_id=333,
         )
     assert resolved is True
-    svc._operator.send.assert_not_called()  # no vision
     svc._bot.send_message.assert_not_awaited()  # no per-file reply
     # the marker line was submitted to the girl's topic
     key, line = svc._conductor.submit.await_args.args
     assert key == TopicKey(chat_id=-100, thread_id=9)
-    assert line.text == file_marker_line(1, FileCategory.RECEIPT)
+    # lab-one §4.13: the marker keeps its shape and gains the machine REASON,
+    # its evidence detail, and what the eye saw — the three parts the design
+    # names, so the brain can answer without a second paid read.
+    assert line.text.startswith(file_marker_line(1, FileCategory.OTHER))
+    assert EscalationReason.NON_ANALYSIS.value in line.text
+    assert "doc_type=receipt" in line.text
     assert line.file_id == "NEW" and line.file_kind == "photo"
     # the pending-file stash gained one entry with the fork shape
     pending = (await state.get_data())["pending_files"]
@@ -1610,8 +1575,13 @@ async def test_non_analysis_file_forks_to_the_observer(
         {
             "file_id": "NEW",
             "file_kind": "photo",
-            "category": FileCategory.RECEIPT.value,
-            "marker": file_marker_line(1, FileCategory.RECEIPT),
+            # lab-one §4.13: the label the OPERATOR reads comes from the
+            # escalation, not the classifier — a non-analysis reads as `other`.
+            "category": FileCategory.OTHER.value,
+            "marker": (
+                f"{file_marker_line(1, FileCategory.OTHER)} "
+                f"[{EscalationReason.NON_ANALYSIS.value}: doc_type=receipt] receipt"
+            ),
         }
     ]
     assert any(e["event"] == "lab_glance_forked" for e in logs)
@@ -1631,20 +1601,14 @@ async def test_analysis_and_unclassified_files_take_the_operator_arm(
     # never the observer's job) all take the paid operator arm.
     from libs.flows.topic_turns import TopicTurnConductor
 
-    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     svc._conductor = AsyncMock(spec=TopicTurnConductor)
     svc._capture.capture_and_classify.return_value = CaptureResult(
         FileRef(gs_uri="gs://b/k", mime="image/jpeg", file_id="x"),
         1,
         category,
     )
-    ran = {"op": False}
-
-    def _op(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
-        ran["op"] = True
-        return _aiter([StreamEvent(kind="end", text="ok")])
-
-    svc._operator.send = _op
+    _stub_operator_records_trail(svc, repo, sid, file_id="f1")
     await svc.intake_file(
         send_id=sid,
         file_id="f1",
@@ -1653,15 +1617,17 @@ async def test_analysis_and_unclassified_files_take_the_operator_arm(
         thread_id=9,
         operator_id=5,
     )
-    assert ran["op"] is True  # operator ran, no fork
+    svc._prefetcher.claim.assert_awaited()  # the matcher path ran, no fork
     svc._conductor.submit.assert_not_called()
 
 
-async def test_non_analysis_without_conductor_takes_the_operator_arm(
+async def test_non_analysis_without_conductor_parks_loudly(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # No conductor wired (legacy) → the fork is off; a non-analysis file falls back
-    # to the operator arm with a WARNING rather than being lost.
+    # lab-one §4.13: no conductor wired (legacy) → the exception has nowhere to
+    # be answered. The paid operator it used to fall back to is GONE, so the
+    # file must PARK with a WARNING and be retried — never marked handled,
+    # which would drop it silently.
     svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
     assert svc._conductor is None  # the fixture builds without one
     svc._capture.capture_and_classify.return_value = CaptureResult(
@@ -1669,13 +1635,7 @@ async def test_non_analysis_without_conductor_takes_the_operator_arm(
         1,
         FileCategory.RECEIPT,
     )
-    ran = {"op": False}
-
-    def _op(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
-        ran["op"] = True
-        return _aiter([StreamEvent(kind="end", text="ok")])
-
-    svc._operator.send = _op
+    _stub_eye_escalates(svc)  # unreadable → an EXCEPTION with nowhere to go
     with structlog.testing.capture_logs() as logs:
         await svc.intake_file(
             send_id=sid,
@@ -1685,8 +1645,11 @@ async def test_non_analysis_without_conductor_takes_the_operator_arm(
             thread_id=9,
             operator_id=5,
         )
-    assert ran["op"] is True  # fell back to the operator
+    svc._prefetcher.claim.assert_awaited()  # the file WAS read
     assert any(e["event"] == "lab_glance_no_conductor" for e in logs)
+    assert any(
+        e["event"] == "lab_intake_error" and e["log_level"] == "error" for e in logs
+    )
 
 
 async def test_repaint_skips_repost_when_outcome_already_persisted(
@@ -1716,28 +1679,12 @@ async def test_legacy_null_source_message_id_posts_without_anchor(
     # Coverage review #4 (mutation-probed): a pre-mig-lab/009 row has no
     # source_message_id — the outcome reply degrades to a PLAIN post
     # (reply_parameters=None); replying to message id 0 would 400 on Telegram.
-    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
-    item = (await repo.read_snapshot(sid)).slots[0].panel_item
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    # lab-one §4.15: an ACCEPTED file says nothing, so the reply-shape
+    # assertions below need a CERTAIN rejection — a real analysis that
+    # is not on her list.
+    _stub_eye_not_in_panel(svc)
 
-    async def _op(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
-        await svc.record(
-            send_id=sid,
-            inp=SlottingInput(
-                file_id="f1",
-                name_match=True,
-                is_form=True,
-                in_panel=True,
-                form_date=None,
-                decisions=[
-                    SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])
-                ],
-                seen_description="AMH ko'rdim",
-            ),
-            operator_id=9,
-        )
-        yield StreamEvent(kind="end", text="done")
-
-    svc._operator.send = lambda *a, **k: _op()
     await svc.intake_file(
         send_id=sid,
         file_id="f1",
@@ -1756,7 +1703,7 @@ async def test_poller_retry_landing_on_the_glance_fork(
     make_intake_service: Callable[..., Awaitable[Any]], db_pool: asyncpg.Pool
 ) -> None:
     # Owner-proposals follow-up (coverage review #7): a POLLER retry (attempt>0,
-    # queue_row_id set) whose capture classifies non-analysis takes the fork —
+    # queue_row_id set) whose READING is non-analysis takes the fork —
     # no paid operator, no posted reply, marker submitted, resolved=True so the
     # POLLER closes the claimed row (_finish_retry owns retry-row closure; the
     # fork itself closes only its own attempt-0 journal row via queue_id).
@@ -1769,6 +1716,11 @@ async def test_poller_retry_landing_on_the_glance_fork(
         FileRef(gs_uri="gs://b/k", mime="image/jpeg", file_id="x"),
         1,
         FileCategory.RECEIPT,
+    )
+    svc._prefetcher.claim = AsyncMock(
+        return_value=DocumentFacts(
+            doc_type=DocType.RECEIPT.value, structured={}, parse_ok=True
+        )
     )
     qid = await repo.enqueue(
         send_id=sid, file_id="NEW", file_kind="photo", thread_id=9, category="transient"
@@ -1786,7 +1738,9 @@ async def test_poller_retry_landing_on_the_glance_fork(
         queue_row_id=qid,
     )
     assert resolved is True  # the poller layer closes the claimed row on True
-    svc._operator.send.assert_not_called()  # fork, no paid run on the retry either
+    # lab-one §4.13: the fork now routes on the EYE's doc_type, so the read
+    # DOES happen — what it never costs is a Claude turn.
+    svc._prefetcher.claim.assert_awaited_once()
     svc._bot.send_message.assert_not_awaited()  # fork stays silent on retry too
     key, _line = svc._conductor.submit.await_args.args
     assert key == TopicKey(chat_id=-100, thread_id=9)
@@ -1891,3 +1845,264 @@ async def test_collected_summary_uz_is_latinized(
 
     assert not contains_cyrillic(payload["composed_uz"])
     assert payload["composed_ru"] == "Все в норме."  # RU untouched
+
+
+async def test_a_new_capture_starts_the_lab_prefetch(
+    make_intake_service: Callable[..., Any],
+) -> None:
+    """lab-one §4.11: the eye starts when the file LANDS. Attribution is the
+    lab surface, so the read runs the lab contract and its usage row is the
+    lab's."""
+    svc, _repo, send_id = await make_intake_service(LabProgram.DONOR)
+    await svc.intake_file(
+        send_id=send_id,
+        file_id="f-new",
+        file_kind="document",
+        group_id=-100,
+        thread_id=7,
+        operator_id=42,
+        mime="application/pdf",
+    )
+    svc._prefetcher.start.assert_called_once()
+    kwargs = svc._prefetcher.start.call_args.kwargs
+    assert kwargs["file_id"] == "f-new"
+    assert kwargs["surface"] is Surface.LAB_OPERATOR
+
+
+async def test_a_reused_files_row_never_re_reads(
+    make_intake_service: Callable[..., Any],
+) -> None:
+    """The probe that keeps capture idempotent keeps the EYE idempotent too —
+    a file already captured was already read on that turn."""
+    svc, _repo, send_id = await make_intake_service(LabProgram.DONOR)
+    svc._files.by_telegram_file_id.return_value = SimpleNamespace(
+        category=FileCategory.ANALYSIS_FORM, gs_uri="gs://b/k", id=1
+    )
+    await svc.intake_file(
+        send_id=send_id,
+        file_id="f-old",
+        file_kind="document",
+        group_id=-100,
+        thread_id=7,
+        operator_id=42,
+        mime="application/pdf",
+    )
+    svc._prefetcher.start.assert_not_called()
+
+
+# ---- lab-one §4.13: exceptions-only Claude -------------------------------
+
+
+async def test_a_clean_file_costs_ZERO_claude_turns(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    """The phase's headline guarantee: a file that lands correctly is recorded
+    by CODE. Nothing on the intake path may talk to a brain."""
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    _stub_operator_records_trail(svc, repo, sid, file_id="f1")
+
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=7,
+        operator_id=5,
+    )
+
+    svc._dialog.send.assert_not_called()
+    snap = await repo.read_snapshot(sid)
+    assert any(s.filled and s.file_id == "f1" for s in snap.slots)
+
+
+@pytest.mark.parametrize(
+    ("doc_type", "reason"),
+    [
+        ("unreadable", "unreadable"),
+        ("receipt", "non_analysis"),
+    ],
+)
+async def test_each_escalation_reaches_the_conductor(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    doc_type: str,
+    reason: str,
+) -> None:
+    from libs.flows.topic_turns import TopicTurnConductor
+
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    svc._conductor = AsyncMock(spec=TopicTurnConductor)
+    svc._prefetcher.claim = AsyncMock(
+        return_value=DocumentFacts(doc_type=doc_type, structured={}, parse_ok=True)
+    )
+
+    resolved = await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=7,
+        operator_id=5,
+    )
+
+    assert resolved is True
+    svc._conductor.submit.assert_awaited_once()
+    _key, line = svc._conductor.submit.await_args.args
+    assert reason in line.text or "doc_type" in line.text
+    svc._dialog.send.assert_not_called()  # the FORK is not a turn either
+
+
+async def test_the_retired_operator_machinery_is_gone() -> None:
+    """lab-one §4.13: `_run_operator` / `_build_prompt` / the intake brain are
+    deleted, not merely unused — a future reader must not find a second path."""
+    from apps.lab.features.board.templates import BoardTemplates
+    from apps.lab.services import lab_intake_service as mod
+
+    assert not hasattr(mod.LabIntakeService, "_run_operator")
+    assert not hasattr(mod.LabIntakeService, "final_check")
+    assert not hasattr(mod, "_build_prompt")
+    # §4.13 / §4.16: the per-file notices die with the machinery that posted
+    # them — at most ONE visible outcome per file, and none on the happy path.
+    for retired in ("could_not_process", "download_retrying", "queued_line"):
+        assert not hasattr(BoardTemplates, retired), retired
+
+
+# ---- lab-one §4.15: the ONE seam that decides whether a file speaks -------
+
+
+@pytest.mark.parametrize(
+    "verdict",
+    [v for v in FileVerdict if v not in SILENT_VERDICTS],
+)
+async def test_the_seam_speaks_for_every_postable_verdict(
+    make_intake_service: Callable[..., Awaitable[Any]], verdict: FileVerdict
+) -> None:
+    svc, _repo, _sid = await make_intake_service(LabProgram.DONOR)
+    trail = FileTrail(
+        file_id="f1",
+        verdict=verdict,
+        form_date=None,
+        seen_description="x",
+        panel_items=[],
+        processed_at=now_tashkent(),
+    )
+
+    mid = await svc._post_trail_outcome(
+        trail, group_id=-100, thread_id=7, source_message_id=None
+    )
+
+    assert mid is not None
+    svc._bot.send_message.assert_awaited_once()
+
+
+@pytest.mark.parametrize("verdict", sorted(SILENT_VERDICTS, key=str))
+async def test_the_seam_stays_silent_for_the_silent_set(
+    make_intake_service: Callable[..., Awaitable[Any]], verdict: FileVerdict
+) -> None:
+    svc, _repo, _sid = await make_intake_service(LabProgram.DONOR)
+    trail = FileTrail(
+        file_id="f1",
+        verdict=verdict,
+        form_date=None,
+        seen_description="x",
+        panel_items=[],
+        processed_at=now_tashkent(),
+    )
+
+    with structlog.testing.capture_logs() as logs:
+        mid = await svc._post_trail_outcome(
+            trail, group_id=-100, thread_id=7, source_message_id=None
+        )
+
+    assert mid is None
+    svc._bot.send_message.assert_not_awaited()
+    # The trail still records WHICH file and why — that is what this event is for.
+    assert any(e["event"] == "lab_intake_outcome_silent" for e in logs)
+
+
+async def test_a_byte_identical_resend_still_posts_its_duplicate_line(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    """The third caller was routed through the seam ON PURPOSE even though its
+    verdict is already DUPLICATE — otherwise «one place» would be «two places
+    and an exception». This proves the routing did not change its behaviour."""
+    svc, _repo, _sid = await make_intake_service(LabProgram.DONOR)
+    trail = FileTrail(
+        file_id="f1",
+        verdict=FileVerdict.DUPLICATE,
+        form_date=None,
+        seen_description="x",
+        panel_items=[],
+        processed_at=now_tashkent(),
+    )
+
+    mid = await svc._post_trail_outcome(
+        trail, group_id=-100, thread_id=7, source_message_id=None
+    )
+
+    assert mid is not None
+    assert "🔁" in svc._bot.send_message.await_args.kwargs["text"]
+
+
+async def test_the_fork_marker_carries_the_reason_AND_what_the_eye_saw(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    """lab-one §4.13 promised the marker three parts, and it shipped with one.
+
+    The design says the escalated file rides `[file f<id>] <category>` + a
+    machine reason + the perception one-liner. Only the evidence detail was
+    there. Both gaps cost real money at runtime: without the REASON the brain
+    infers which of the four cases it is from a debug string, and without the
+    ONE-LINER it knows nothing about the document — so to say anything specific
+    it must call `read_file` and pay for a second read of a file the eye has
+    already read. That is the exact expense this phase exists to remove.
+    """
+    from libs.flows.topic_turns import TopicKey, TopicTurnConductor
+
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    svc._conductor = AsyncMock(spec=TopicTurnConductor)
+    svc._files.by_telegram_file_id.side_effect = [None, _captured_record("F")]
+    svc._capture.capture_and_classify.return_value = CaptureResult(
+        FileRef(gs_uri="gs://b/k", mime="image/jpeg", file_id="x"),
+        1,
+        FileCategory.ANALYSIS_FORM,
+    )
+    # A real analysis form printed with ANOTHER girl's name — the matcher
+    # escalates `unknown_whose`, and the brain has to ask the room whose it is.
+    svc._prefetcher.claim = AsyncMock(
+        return_value=DocumentFacts(
+            doc_type=DocType.ANALYSIS_FORM.value,
+            structured={
+                "patient_name": "Boshqa Odam",
+                "analyses": [{"name": "ВИЧ (HIV)"}],
+            },
+            parse_ok=True,
+        )
+    )
+
+    await svc.intake_file(
+        send_id=sid,
+        file_id="F",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=9,
+        operator_id=5,
+        source_message_id=1,
+    )
+
+    _key, line = svc._conductor.submit.await_args.args
+    assert isinstance(_key, TopicKey)
+    # 1. the REASON, byte-identical to the enum the code decided with
+    assert EscalationReason.UNKNOWN_WHOSE.value in line.text
+    # 2. what the EYE saw — so a sentence about this file can be specific
+    #    without paying for a second read
+    assert "Boshqa Odam" in line.text
+    assert "ВИЧ (HIV)" in line.text
+
+
+def test_every_escalation_reason_has_its_own_category_row() -> None:
+    """`_ESCALATION_CATEGORY` falls back to OTHER via `.get` — a 5th
+    `EscalationReason` member would silently mis-categorize every one of its
+    files (post-work type-design review). Exhaustiveness is pinned here."""
+    from apps.lab.services.lab_intake_service import _ESCALATION_CATEGORY
+
+    assert set(_ESCALATION_CATEGORY) == set(EscalationReason)
