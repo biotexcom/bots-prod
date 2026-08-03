@@ -1,0 +1,344 @@
+"""perception → slot: the CODE that replaced the intake operator (lab-one §4.12).
+
+A file's reading (`DocumentFacts` from the eye) plus HER panel is enough to
+decide, mechanically, which slots the file fills — or that the file is an
+EXCEPTION a human sentence must answer. Nothing here talks to a model; the
+output feeds the UNCHANGED `apply_slotting` rulebook, which still owns
+freshness, dedup, the УЗИ gate and the foreign-duplicate guard.
+
+The design constraint that shapes every rule below: **a false ACCEPT is the one
+unacceptable error.** Filing another girl's analysis into this girl's panel is
+invisible and irreversible; an unnecessary ESCALATION costs one brain sentence
+and is visible to everyone. So every rule here is conservative by construction —
+exact-or-substring for slots, a strict per-token distance for names, and an
+escalation wherever the evidence is ambiguous rather than absent.
+
+Pure: no I/O, no logging, no clock. The service layer supplies the facts.
+"""
+
+from __future__ import annotations
+
+import unicodedata
+from dataclasses import dataclass
+from datetime import date
+from enum import StrEnum
+from typing import TYPE_CHECKING, Any, Final
+
+from apps.lab.features.board.panels import panel_items
+from apps.lab.services.slotting import SlotDecision, SlottingInput
+from libs.core.uzbek_latin import latinize_uzbek
+from libs.vision.prompt import DocType
+
+if TYPE_CHECKING:
+    from apps.lab.models.snapshot import LabSnapshot
+    from libs.llm.engine.document_reader import DocumentFacts
+    from libs.models.enums import FileKind
+
+# How far one passport token may be from its printed twin and still count as
+# the same word — one edit absorbs a transliteration slip («Muslima» /
+# «Muslimа») without letting a different name through.
+MAX_TOKEN_EDITS: Final[int] = 1
+# How many tokens must match before the file is HERS at all. Two is the
+# surname+given-name pair; one is a coincidence (half the region shares a
+# surname), which is why one match escalates rather than accepts.
+MIN_MATCHED_TOKENS: Final[int] = 2
+
+# doc_types that are not an analysis at all — a human sentence answers them.
+_NON_ANALYSIS: Final[frozenset[DocType]] = frozenset(
+    (
+        DocType.PASSPORT,
+        DocType.SELFIE,
+        DocType.RECEIPT,
+        DocType.SCREENSHOT,
+        DocType.DOCUMENT,
+        DocType.OTHER,
+    )
+)
+_ANALYSIS_DOC_TYPES: Final[frozenset[DocType]] = frozenset(
+    (DocType.ANALYSIS_FORM, DocType.CONCLUSION)
+)
+
+_UZI_VIDEO_SLOT: Final[str] = "uzi_video"
+
+
+class EscalationReason(StrEnum):
+    """Why this file needs the ONE conversational operator (§4.13)."""
+
+    UNREADABLE = "unreadable"
+    UNKNOWN_WHOSE = "unknown_whose"
+    DISPUTED_MATCH = "disputed_match"
+    NON_ANALYSIS = "non_analysis"
+
+
+@dataclass(frozen=True, slots=True)
+class Escalation:
+    """The matcher declined to decide. `detail` is the MACHINE reason the
+    marker line carries into the topic — never a sentence for a human; the
+    brain composes those."""
+
+    reason: EscalationReason
+    detail: str
+
+
+type MatchVerdict = SlottingInput | Escalation
+
+
+def _normalize(text: str) -> str:
+    """Casefold, transliterate Cyrillic→Latin, strip punctuation and accents.
+
+    Uses the PURE half of `latinize_uzbek` (no logging) — this module is a
+    non-seam caller, per the component's card."""
+    latin = latinize_uzbek(text)
+    decomposed = unicodedata.normalize("NFKD", latin)
+    stripped = "".join(c for c in decomposed if not unicodedata.combining(c))
+    spaced = "".join(c if c.isalnum() or c.isspace() else " " for c in stripped)
+    return spaced.casefold()
+
+
+def _tokens(text: str) -> tuple[str, ...]:
+    return tuple(t for t in _normalize(text).split() if t)
+
+
+def _edit_distance_within(left: str, right: str, budget: int) -> bool:
+    """True when `left` and `right` are within `budget` single-character edits.
+
+    Bounded on purpose: a full Levenshtein table over long strings is wasted
+    work when the answer is only ever «≤1 edit or not»."""
+    if abs(len(left) - len(right)) > budget:
+        return False
+    if left == right:
+        return True
+    if budget <= 0:
+        return False
+    # One insertion/deletion/substitution — walk to the first divergence.
+    for i, (a, b) in enumerate(zip(left, right, strict=False)):
+        if a != b:
+            return (
+                _edit_distance_within(left[i + 1 :], right[i + 1 :], budget - 1)
+                or _edit_distance_within(left[i:], right[i + 1 :], budget - 1)
+                or _edit_distance_within(left[i + 1 :], right[i:], budget - 1)
+            )
+    return True
+
+
+def _matched_token_count(passport: tuple[str, ...], printed: tuple[str, ...]) -> int:
+    """How many PASSPORT tokens appear in the printed name, each within the
+    edit budget. A printed token is consumed once — two passport tokens cannot
+    both match the same printed word."""
+    remaining = list(printed)
+    matched = 0
+    for token in passport:
+        hit = next(
+            (
+                other
+                for other in remaining
+                if _edit_distance_within(token, other, MAX_TOKEN_EDITS)
+            ),
+            None,
+        )
+        if hit is not None:
+            remaining.remove(hit)
+            matched += 1
+    return matched
+
+
+def _str(value: Any) -> str:
+    return value if isinstance(value, str) else ""
+
+
+def _facts_field(facts: DocumentFacts, key: str) -> Any:
+    """One reading, wherever the eye put it: top-level `structured`, then
+    `fields`. The lab prompt asks for a flat object, but a model that nests it
+    under the manager contract's `fields` must not silently read as empty."""
+    if key in facts.structured:
+        return facts.structured[key]
+    return facts.fields.get(key, "")
+
+
+def _parse_form_date(raw: str) -> date | None:
+    try:
+        return date.fromisoformat(raw.strip()[:10])
+    except ValueError:
+        return None
+
+
+def _panel_of(snapshot: LabSnapshot) -> dict[str, tuple[str, ...]]:
+    """Her slots, each with its alias set — HER panel only, so a file naming an
+    analysis that is not on her list can never match one."""
+    ids = {slot.panel_item for slot in snapshot.slots}
+    return {
+        item.id: item.aliases
+        for item in panel_items(snapshot.program)
+        if item.id in ids
+    }
+
+
+def _slots_for(analysis_name: str, panel: dict[str, tuple[str, ...]]) -> list[str]:
+    """Every slot whose alias set claims this printed analysis name.
+
+    Exact-or-substring against the NORMALIZED alias — deliberately dumb. A
+    fuzzy slot match is how another girl's «Гепатит B» quietly becomes this
+    girl's «Гепатит C»."""
+    printed = _normalize(analysis_name)
+    if not printed:
+        return []
+    return [
+        slot_id
+        for slot_id, aliases in panel.items()
+        if any(
+            alias and (alias == printed or alias in printed)
+            for alias in (_normalize(a) for a in aliases)
+        )
+    ]
+
+
+def _seen_description(facts: DocumentFacts, patient_name: str) -> str:
+    """A FACT summary built by CODE (§4.12 rule 5) — never brain voice. The
+    Latin guard still applies at `record()`, as today."""
+    doc_type = _str(facts.doc_type) or "?"
+    parts = [doc_type]
+    if patient_name:
+        parts.append(patient_name)
+    names = [
+        _str(a.get("name"))
+        for a in _analyses(facts)
+        if isinstance(a, dict) and _str(a.get("name"))
+    ]
+    if names:
+        parts.append(", ".join(names[:5]))
+    return " · ".join(parts)
+
+
+def _analyses(facts: DocumentFacts) -> list[Any]:
+    raw = _facts_field(facts, "analyses")
+    return raw if isinstance(raw, list) else []
+
+
+def _video_verdict(facts: DocumentFacts, snapshot: LabSnapshot) -> MatchVerdict:
+    """A VIDEO is either her ultrasound recording or it is not — the code gate
+    in `apply_slotting` then rejects a non-ultrasound video (a certain
+    rejection, D10), so nothing here needs a brain."""
+    is_ultrasound = _doc_type(facts) is DocType.ULTRASOUND_VIDEO
+    return SlottingInput(
+        file_id="",
+        name_match=True,
+        is_form=True,
+        in_panel=any(s.panel_item == _UZI_VIDEO_SLOT for s in snapshot.slots),
+        form_date=None,
+        decisions=(
+            [SlotDecision(panel_item=_UZI_VIDEO_SLOT, analysis_name="UZI video")]
+            if is_ultrasound
+            else []
+        ),
+        seen_description=_seen_description(facts, ""),
+        is_ultrasound=is_ultrasound,
+    )
+
+
+def _doc_type(facts: DocumentFacts) -> DocType | None:
+    try:
+        return DocType(_str(facts.doc_type))
+    except ValueError:
+        return None
+
+
+def _routing_escalation(
+    doc_type: DocType | None, facts: DocumentFacts
+) -> Escalation | None:
+    """Rule 1, as a gate: is this file an ANALYSIS at all?
+
+    `unreadable` is checked before anything else because an unreadable file
+    yields no reliable name and no reliable analysis list, so no later rule may
+    fire on its empty fields — the same ordering `apply_slotting` uses for its
+    own unreadable flag."""
+    if doc_type is None or doc_type is DocType.UNREADABLE or not facts.parse_ok:
+        return Escalation(
+            EscalationReason.UNREADABLE,
+            f"doc_type={_str(facts.doc_type) or '?'} parse_ok={facts.parse_ok}",
+        )
+    if doc_type not in _ANALYSIS_DOC_TYPES:
+        return Escalation(EscalationReason.NON_ANALYSIS, f"doc_type={doc_type.value}")
+    return None
+
+
+def _name_escalation(printed_name: str, passport: tuple[str, ...]) -> Escalation | None:
+    """Rule 2, as a gate: is this file HERS?"""
+    matched = _matched_token_count(passport, _tokens(printed_name))
+    if not passport or matched == 0:
+        return Escalation(
+            EscalationReason.UNKNOWN_WHOSE,
+            f"printed_name={printed_name!r} matched=0/{len(passport)}",
+        )
+    if matched < MIN_MATCHED_TOKENS and len(passport) >= MIN_MATCHED_TOKENS:
+        # Some evidence, not enough of it — the pressure valve (G3).
+        return Escalation(
+            EscalationReason.DISPUTED_MATCH,
+            f"printed_name={printed_name!r} matched={matched}/{len(passport)}",
+        )
+    return None
+
+
+def match_perception(
+    facts: DocumentFacts, snapshot: LabSnapshot, file_kind: FileKind
+) -> MatchVerdict:
+    """The whole matcher: one reading + her panel → slots, or an escalation.
+
+    Rule order is load-bearing. `unreadable` comes first because an unreadable
+    file yields no reliable name and no reliable analysis list, so no later
+    rule may fire on its empty fields — the same reason `apply_slotting` checks
+    its own unreadable flag first.
+    """
+    doc_type = _doc_type(facts)
+    if file_kind == "video" and not (
+        doc_type is None or not facts.parse_ok or doc_type is DocType.UNREADABLE
+    ):
+        return _video_verdict(facts, snapshot)
+    if doc_type is DocType.ULTRASOUND_VIDEO:
+        # A still typed as a video recording is not a recording — treat it as
+        # the picture it is and let the analysis rules below decide.
+        doc_type = DocType.CONCLUSION
+    if (routing := _routing_escalation(doc_type, facts)) is not None:
+        return routing
+
+    printed_name = _str(_facts_field(facts, "patient_name"))
+    if (
+        whose := _name_escalation(printed_name, _tokens(snapshot.passport_name or ""))
+    ) is not None:
+        return whose
+
+    panel = _panel_of(snapshot)
+    decisions: list[SlotDecision] = []
+    for entry in _analyses(facts):
+        if not isinstance(entry, dict):
+            continue
+        name = _str(entry.get("name"))
+        hits = _slots_for(name, panel)
+        if len(hits) > 1:
+            return Escalation(
+                EscalationReason.DISPUTED_MATCH,
+                f"analysis={name!r} matches {sorted(hits)}",
+            )
+        if hits:
+            decisions.append(
+                SlotDecision(
+                    panel_item=hits[0],
+                    analysis_name=name,
+                    conclusion=_str(_facts_field(facts, "conclusion_text")) or None,
+                    recommendation=(
+                        _str(_facts_field(facts, "recommendation_text")) or None
+                    ),
+                    has_finding=_str(_facts_field(facts, "names_pathology")).casefold()
+                    == "yes",
+                )
+            )
+    return SlottingInput(
+        file_id="",
+        name_match=True,
+        is_form=True,
+        # No slot matched but the file IS an analysis → the shipped «not in her
+        # list» rejection, a CERTAIN one the code can state (D10).
+        in_panel=bool(decisions),
+        form_date=_parse_form_date(_str(_facts_field(facts, "form_date"))),
+        decisions=decisions,
+        seen_description=_seen_description(facts, printed_name),
+    )

@@ -39,14 +39,97 @@ class PanelItem:
     is_document: bool = (
         False  # a paper document (анкета): multi-page, no freshness dedup
     )
+    # lab-one §4.12: the printed spellings `slot_matcher` matches an analysis
+    # name against. Filled from `_ALIASES` by the constructors below, never by
+    # hand at a call site — one table, so a new spelling has one home.
+    aliases: tuple[str, ...] = ()
+
+
+# lab-one §4.12 — the printed-spelling dictionary the CODE matcher routes on.
+#
+# Matching is exact-or-substring against the NORMALIZED (casefolded, Cyrillic
+# transliterated, punctuation stripped) alias, so every entry must be a
+# DISTINCTIVE fragment: «B» would claim every form on the table. Each slot's
+# own `display` (UZ) and `label_ru` are added automatically — this table is the
+# extra spellings real forms print, including the abbreviations Uzbek labs use.
+#
+# A missing alias costs an escalation (visible, one brain sentence). A
+# too-greedy alias costs a WRONG slot fill (invisible) — so when in doubt, the
+# longer fragment wins.
+_ALIASES: dict[str, tuple[str, ...]] = {
+    "cbc_esr": ("ОАК", "общий анализ крови", "клинический анализ крови", "СОЭ"),
+    "cbc": ("ОАК", "общий анализ крови", "клинический анализ крови"),
+    "urinalysis": ("ОАМ", "общий анализ мочи", "анализ мочи", "siydik tahlili"),
+    "pap_smear": (
+        "ПАП",
+        "PAP",
+        "цитология",
+        "онкоцитология",
+        "цитологическое исследование",
+    ),
+    "toxoplasma": ("токсоплазм", "toxoplasma", "toksoplazma"),
+    "rubella": ("краснух", "rubella", "qizilcha"),
+    "cmv": ("цитомегаловирус", "ЦМВ", "CMV", "sitomegalovirus"),
+    "tsh": ("ТТГ", "TSH", "тиреотропный", "tireotrop"),
+    "free_t4": ("Т4 свободный", "свободный Т4", "FT4", "erkin T4"),
+    "free_t3": ("Т3 свободный", "свободный Т3", "FT3", "erkin T3"),
+    "anti_tpo": ("анти-ТПО", "АТ-ТПО", "anti-TPO", "антитела к ТПО"),
+    "prolactin": ("пролактин", "prolactin", "prolaktin"),
+    "coagulogram": ("коагулограмм", "гемостазиограмм", "koagulogramma"),
+    "blood_group_rh": ("группа крови", "резус", "qon guruhi", "rezus"),
+    "fasting_glucose": ("глюкоза", "сахар крови", "glyukoza", "glucose"),
+    "hba1c": ("HbA1c", "гликированный гемоглобин", "гликозилированный гемоглобин"),
+    "homa_ir": ("HOMA", "индекс HOMA", "инсулинорезистентност"),
+    "total_bilirubin": ("билирубин", "bilirubin"),
+    "alt": ("АЛТ", "аланинаминотрансфераза"),
+    "ast": ("АСТ", "аспартатаминотрансфераза"),
+    "hiv": ("ВИЧ", "HIV", "OIV", "форма 50"),
+    "hep_b": ("гепатит B", "гепатит В", "HBsAg", "HBs Ag", "gepatit B"),
+    "hep_c": ("гепатит C", "гепатит С", "anti-HCV", "HCV", "gepatit C"),
+    # «RW» is how Uzbek labs print it, but a two-character alias matched as a
+    # SUBSTRING claims almost any form — the wrong-slot failure mode. The
+    # spelled-out form covers the same documents safely.
+    "syphilis": ("сифилис", "вассерман", "РМП", "TPHA", "zaxm", "sifilis"),
+    "pcr_gonococcus": ("гонокок", "Neisseria gonorrhoeae", "gonokokk"),
+    "pcr_ureaplasma": ("уреаплазм", "Ureaplasma", "ureaplazma"),
+    "pcr_trichomonas": ("трихомонад", "Trichomonas", "trixomonada"),
+    "pcr_mycoplasma": ("микоплазм", "Mycoplasma", "mikoplazma"),
+    "pcr_chlamydia": ("хламид", "Chlamydia", "xlamidiya"),
+    "us_pelvis": ("УЗИ малого таза", "УЗИ ОМТ", "органов малого таза", "kichik tos"),
+    "us_abdomen": ("УЗИ брюшной", "органов брюшной полости", "УЗИ ОБП"),
+    "us_kidneys_bladder": ("УЗИ почек", "мочевого пузыря", "buyraklar"),
+    "us_thyroid": ("щитовидной железы", "УЗИ ЩЖ", "qalqonsimon"),
+    "us_breast": ("молочных желёз", "молочных желез", "УЗИ МЖ", "ko'krak bezlari"),
+    "amh": ("АМГ", "AMH", "антимюллеров", "anti-Mullerian"),
+    "infection_smears": ("мазок на инфекции", "мазки на инфекции", "мазок на флору"),
+    AFC_SLOT_ID: ("антральных фолликулов", "подсчёт фолликулов", "antral follikula"),
+    UZI_VIDEO_SLOT_ID: ("видео УЗИ", "UZI videosi"),
+    ANKETA_SLOT_ID: ("анкета", "anketa"),
+}
+
+
+def _aliases_for(slot_id: str, display: str, label_ru: str) -> tuple[str, ...]:
+    return (display, label_ru, *_ALIASES.get(slot_id, ()))
 
 
 def _a(slot_id: str, display: str, label_ru: str) -> PanelItem:
-    return PanelItem(id=slot_id, display=display, kind="analysis", label_ru=label_ru)
+    return PanelItem(
+        id=slot_id,
+        display=display,
+        kind="analysis",
+        label_ru=label_ru,
+        aliases=_aliases_for(slot_id, display, label_ru),
+    )
 
 
 def _us(slot_id: str, display: str, label_ru: str) -> PanelItem:
-    return PanelItem(id=slot_id, display=display, kind="ultrasound", label_ru=label_ru)
+    return PanelItem(
+        id=slot_id,
+        display=display,
+        kind="ultrasound",
+        label_ru=label_ru,
+        aliases=_aliases_for(slot_id, display, label_ru),
+    )
 
 
 def _doc(slot_id: str, display: str, label_ru: str) -> PanelItem:
@@ -56,6 +139,7 @@ def _doc(slot_id: str, display: str, label_ru: str) -> PanelItem:
         kind="analysis",
         label_ru=label_ru,
         is_document=True,
+        aliases=_aliases_for(slot_id, display, label_ru),
     )
 
 

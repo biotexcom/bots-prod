@@ -40,3 +40,22 @@ def test_blood_slot_on_every_program() -> None:
 
 def test_uzi_video_slot_on_every_program() -> None:
     assert _carriers(UZI_VIDEO_SLOT_ID) == set(LabProgram)
+
+
+def test_every_panel_item_of_every_program_has_aliases() -> None:
+    """lab-one §4.12: the CODE matcher routes on `PanelItem.aliases`. A slot
+    with none can never be filled — the file would escalate forever, silently
+    turning one panel line into permanent brain work."""
+    for program in LabProgram:
+        for item in panel_items(program):
+            assert item.aliases, f"{program.value}/{item.id} has no aliases"
+            assert len(item.aliases) >= 2, f"{program.value}/{item.id}: {item.aliases}"
+
+
+def test_no_alias_is_short_enough_to_claim_every_form() -> None:
+    """Matching is exact-or-SUBSTRING, so a two-character alias would fire on
+    almost any printed name — the wrong-slot failure mode."""
+    for program in LabProgram:
+        for item in panel_items(program):
+            for alias in item.aliases:
+                assert len(alias.strip()) >= 3, f"{item.id}: {alias!r}"

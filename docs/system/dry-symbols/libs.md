@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 40cf6a061 · symbols 726 · documented 440 · undocumented 286 -->
+<!-- generated: 100c2b433 · symbols 730 · documented 442 · undocumented 288 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -131,7 +131,7 @@
 
 ## drain
 `drain() -> None` — Await every pending write of every live handle, then stop the · `libs/llm/capture/recorder.py:217`
-`drain() -> None` — Await every live prefetch — the tests' and shutdown's flush. · `libs/vision/prefetch.py:101`
+`drain() -> None` — Await every live prefetch — the tests' and shutdown's flush. · `libs/vision/prefetch.py:124`
 `drain_pending_calendar_edits() -> None` · `libs/telegram/calendar.py:99`
 `drain_pending_classifications() -> None` — Test/shutdown helper (testing.md §21 drain discipline). · `libs/files/capture.py:83`
 `drain_pending_streams() -> None` · `libs/llm/engine/claude_runner.py:84`
@@ -311,6 +311,10 @@
 `pending_of_kind(chat_id, thread_id, kind) -> ProposalRow | None` — The topic's pending proposal of one kind (the supersede subject). · `libs/flows/observer_proposals.py:498`
 `pending_of_kind(chat_id, thread_id, kind) -> ProposalRow | None` — The topic's pending proposal of one kind (the supersede subject). · `libs/flows/observer_protocols.py:58`
 
+## perception
+`perception_prompt_for(mime, surface) -> str` — The perception prompt for a file's mime and the reading SURFACE. · `libs/vision/prompt.py:151`
+`perception_schema_for(mime, surface) -> types.Schema` — The response schema constraining the eye's JSON (lab-one §4.23). · `libs/vision/prompt.py:165`
+
 ## post
 `post_file_albums(sender, chat_id, thread_id, files) -> list[int]` — Post the pairs directly under the current message: a single file → one · `libs/telegram/media_albums.py:63`
 `post_group_confirm(bot, sender, chat_id, thread_id, body_md, files, keyboard, reply_parameters) -> list[int]` — Post one group confirm in the owner's shapes; the keyboard carrier is · `libs/flows/group_confirm.py:54`
@@ -320,9 +324,9 @@
 `put_file(path, key, mime) -> str` · `libs/storage/gcs.py:35`
 
 ## read
-`read(ref, prompt, telegram_id, contact_id, surface) -> DocumentFacts` · `libs/vision/claude_reader.py:88`
-`read(ref, prompt, telegram_id, contact_id, surface) -> DocumentFacts` · `libs/vision/gemini_reader.py:98`
-`read(ref, prompt, telegram_id, contact_id, surface) -> DocumentFacts` · `libs/vision/reader.py:46`
+`read(ref, prompt, telegram_id, contact_id, surface, response_schema) -> DocumentFacts` · `libs/vision/claude_reader.py:90`
+`read(ref, prompt, telegram_id, contact_id, surface, response_schema) -> DocumentFacts` · `libs/vision/gemini_reader.py:98`
+`read(ref, prompt, telegram_id, contact_id, surface, response_schema) -> DocumentFacts` · `libs/vision/reader.py:48`
 `read(telegram_id, prompt, file_id, surface) -> DocumentFacts` · `libs/llm/engine/document_reader.py:177`
 
 ## recent
@@ -449,7 +453,7 @@
 `split_toast_line(text) -> tuple[str, str | None]` — Strip the FIRST whole `[[TOAST: …]]` line; return (text, toast|None). · `libs/flows/brain_markers.py:89`
 
 ## start
-`start(file_id, mime, telegram_id, contact_id) -> None` — Fire the read for a freshly captured file. Idempotent per file_id: · `libs/vision/prefetch.py:52`
+`start(file_id, mime, telegram_id, contact_id, surface) -> None` — Fire the read for a freshly captured file. Idempotent per file_id: · `libs/vision/prefetch.py:64`
 `start_calendar(year, month, extra_rows) -> InlineKeyboardMarkup` · `libs/telegram/calendar.py:119`
 
 ## state
@@ -516,7 +520,7 @@
 `card_button_rows(toggle, topic, place) -> list[list[InlineKeyboardButton]]` — The shared card row assembly: the pinned topic card shows the [toggle] only · `libs/telegram/board_card.py:78`
 `category_by_hash(content_hash) -> FileCategory | None` — The newest NON-unclassified label of the same bytes (1d Task 18 · `libs/files/repo.py:79`
 `check_digit(field) -> str` · `libs/core/mrz.py:44`
-`claim(file_id) -> DocumentFacts | None` — The prefetched facts, or None when there is nothing to claim (the · `libs/vision/prefetch.py:75`
+`claim(file_id) -> DocumentFacts | None` — The prefetched facts, or None when there is nothing to claim (the · `libs/vision/prefetch.py:98`
 `collapse_dialog(bot, chat_id, dialog_msg_ids, last_bot_msg_id, policy) -> None` · `libs/flows/dialog_collapse.py:35`
 `commit(key, n) -> None` — Drop the first `n` consumed lines (peek-then-commit durability). · `libs/flows/topic_turns.py:229`
 `compacting_message() -> str` · `libs/templates/claude_banners.py:124`
@@ -563,7 +567,6 @@
 `party_for_surface(surface) -> str` — Default §4.20 party for an autominted dialog. A frame passes an · `libs/llm/capture/model.py:69`
 `passport_date_checks(fields, today) -> PassportDateChecks | None` — Ready-made date facts for a passport read. MRZ dates win over printed · `libs/core/passport_dates.py:62`
 `peek(key, limit) -> tuple[TopicLine, ...]` — The first `limit` buffered lines, oldest first — WITHOUT removing them. · `libs/flows/topic_turns.py:222`
-`perception_prompt_for(mime) -> str` — The perception prompt for a file's mime — the ONLY branch that matters is · `libs/vision/prompt.py:82`
 `period_picker_title() -> str` · `libs/templates/report_picker.py:24`
 `pick_least_recently_assigned(seats) -> ManagerSeat | None` — Pick the seat assigned an ad lead least recently. · `libs/ad_intake/round_robin.py:12`
 `pin_chat_message(chat_id, message_id, disable_notification) -> None` · `libs/telegram/group_sender.py:316`
@@ -650,6 +653,7 @@
 `DialogOutcome` — A dialog's terminal verdict (`abandoned` is DERIVED, never written). · `libs/llm/capture/model.py:38`
 `DialogTarget` · `libs/flows/brain_dialog.py:103`
 `Disposition` — Disposition after a call — trainee's assessment of the contact. · `libs/models/enums.py:141`
+`DocType` — The canonical vision vocabulary — ONE home (lab-one Clarify C5). · `libs/vision/prompt.py:87`
 `DoctorOperatorPool` — The doctor-operator pool (ф5). Own semaphore so a doctor's interrogation · `libs/llm/engine/claude_pool.py:54`
 `DocumentFacts` · `libs/llm/engine/document_reader.py:63`
 `ExcuseClaim` — A fabricated unavailability EXCUSE (F2-22): the reply blames a tool · `libs/llm/hooks/claim_guard.py:73`
@@ -657,7 +661,7 @@
 `FileCategory` — What a captured file IS. Stored as text in call_bot.files.category. In · `libs/models/enums.py:78`
 `FileRecord` · `libs/files/model.py:15`
 `FileRef` · `libs/topics/topic_service.py:118`
-`FileRef` — A vision handle for one captured file (NOT the DB row — that is · `libs/vision/reader.py:22`
+`FileRef` — A vision handle for one captured file (NOT the DB row — that is · `libs/vision/reader.py:24`
 `FileSendApi` — The bot-shaped transport subset this module drives — satisfied by · `libs/telegram/file_send.py:79`
 `FileSource` — Which surface an inbound file arrived through. Stored as text in · `libs/models/enums.py:68`
 `FlowPrompts` — Bilingual prompt strings for text-input + date-picker flows. · `libs/templates/flows.py:21`
@@ -744,7 +748,7 @@
 `TurnRow` — One turn's insertable columns — the repo arg-bundle for insert_turn. · `libs/llm/capture/model.py:17`
 `UnseenLabCounts` · `libs/repositories/unseen_lab_messages.py:68`
 `VisionErrorSource` — WHICH eye/stage failed — the throttle-key namespace (`vision:err:{source}:…`). · `libs/vision/errors.py:13`
-`VisionReader` — Reads one file into `DocumentFacts`. Adapters: Gemini (primary) / Claude · `libs/vision/reader.py:41`
+`VisionReader` — Reads one file into `DocumentFacts`. Adapters: Gemini (primary) / Claude · `libs/vision/reader.py:43`
 `VisionRoute` · `libs/vision/route.py:69`
 `WorkingDay` — Named hours (post-work review: the bare 2-tuple read as magic numbers). · `libs/flows/topic_turns.py:55`
 
@@ -767,7 +771,7 @@
 `CachedManagerLookup` — Resolve a manager by telegram_id with a 60s positive+negative cache. · `libs/telegram/manager_lookup.py:22`
 `ClaimGuard` — Builds the SDK hook pair enforcing claim ↔ tool-call consistency. · `libs/llm/hooks/claim_guard.py:456`
 `ClaudeProcessManager` · `libs/llm/engine/claude_process_manager.py:228`
-`ClaudeVisionReader` · `libs/vision/claude_reader.py:81`
+`ClaudeVisionReader` · `libs/vision/claude_reader.py:83`
 `ContentFilterMiddleware` — Block message-events whose content type is not allowed for the current FSM state. · `libs/middleware/dialog/content_filter.py:38`
 `DeliveredRefsRepo` — asyncpg persistence for the deliveries map; raises — callers degrade. · `libs/flows/delivered_refs.py:64`
 `DialogHandle` — One open dialog: assigns seq synchronously and enqueues every DB write. · `libs/llm/capture/recorder.py:39`
@@ -804,7 +808,7 @@
 `TopicTurnConductor` — Process-local debounce timers + per-topic FIFO workers over the queue. · `libs/flows/topic_turns.py:278`
 `TopicTurnQueue` — Redis ops for the topic engine — the durable, restart-safe line buffer · `libs/flows/topic_turns.py:196`
 `VisionEscalator` · `libs/vision/escalation.py:29`
-`VisionPrefetchService` — One APP-scope registry of in-flight/finished reads, keyed by file_id. · `libs/vision/prefetch.py:43`
+`VisionPrefetchService` — One APP-scope registry of in-flight/finished reads, keyed by file_id. · `libs/vision/prefetch.py:55`
 
 ## constants
 `AD_ASSIGN_ADVISORY_LOCK_KEY = 778866001` · `libs/core/constants.py:11`
@@ -832,6 +836,8 @@
 `HALVED_DRAIN_WINDOW_S = 60.0` · `libs/telegram/group_sender.py:55`
 `KEYBOARD_KINDS = _DECISION_HOOK_KINDS | {ObserverProposalKind.RELAY_OUT}` · `libs/flows/observer_proposals.py:666`
 `KYIV = ZoneInfo('Europe/Kyiv')` · `libs/core/timezone.py:12`
+`LAB_PERCEPTION_PROMPT = 'You are a reading eye for a laboratory. Transcribe EXACTLY …` · `libs/vision/prompt.py:117`
+`LAB_PREFETCH_CONCURRENCY = 10` · `libs/vision/prefetch.py:43`
 `LARGE_RETRY_AFTER_S = 10` · `libs/telegram/group_sender.py:54`
 `LOCKED_TABS = frozenset({'potential', 'qa'})` · `libs/templates/main_keyboard.py:42`
 `MARKER_LINE_RE = re.compile('^\\[\\[[A-Z][A-Z0-9_]*(?::|\\]\\])')` · `libs/flows/brain_markers.py:143`
@@ -842,12 +848,12 @@
 `MAX_REBUILD_STREAK = 2` · `libs/flows/topic_turns.py:44`
 `MODEL_OPUS = 'opus'` · `libs/llm/engine/claude_process_manager.py:78`
 `MODEL_SONNET = 'sonnet'` · `libs/llm/engine/claude_process_manager.py:77`
-`NEUTRAL_VISION_PROMPT = 'You are a document-reading eye. Transcribe EXACTLY what is …` · `libs/vision/prompt.py:17`
+`NEUTRAL_VISION_PROMPT = 'You are a document-reading eye. Transcribe EXACTLY what is …` · `libs/vision/prompt.py:22`
 `OBZVON_LABELS = frozenset({_OBZVON_RU, _OBZVON_UZ})` · `libs/templates/main_keyboard.py:35`
 `PACING_WINDOW_S = 60.0` · `libs/telegram/group_sender.py:50`
-`PASSPORT_FIELDS = ('surname', 'given_name', 'patronymic', 'dob', 'passport_no'…` · `libs/vision/prompt.py:35`
-`PERCEPTION_PROMPT_IMAGE = 'You are a reading eye. Transcribe EXACTLY what is on the at…` · `libs/vision/prompt.py:45`
-`PERCEPTION_PROMPT_VIDEO = 'You are a watching eye. Describe EXACTLY what happens in th…` · `libs/vision/prompt.py:69`
+`PASSPORT_FIELDS = ('surname', 'given_name', 'patronymic', 'dob', 'passport_no'…` · `libs/vision/prompt.py:40`
+`PERCEPTION_PROMPT_IMAGE = 'You are a reading eye. Transcribe EXACTLY what is on the at…` · `libs/vision/prompt.py:50`
+`PERCEPTION_PROMPT_VIDEO = 'You are a watching eye. Describe EXACTLY what happens in th…` · `libs/vision/prompt.py:74`
 `PHONE_GUARD_LOCK_NS = 778866002` · `libs/core/constants.py:16`
 `PHOTO_PREFIX = '[[PHOTO:'` · `libs/flows/brain_markers.py:43`
 `POOL_FLAG_SOURCES = MappingProxyType({'receives_ad_leads': frozenset({TELEGRAM_A…` · `libs/ad_intake/pool_flags.py:17`

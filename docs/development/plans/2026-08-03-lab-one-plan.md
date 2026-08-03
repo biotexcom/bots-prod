@@ -1398,13 +1398,43 @@ def match_perception(
 5. Implement the module and seed `aliases` for every panel item from the
    labeled corpus (задача №24: 4352 real messages — the alias dictionary is
    BUILT here, it does not exist yet).
-6. **Acceptance gate:** `test_slot_matcher_corpus.py` runs the matcher over the
-   labeled corpus and asserts a **measured false-accept rate of ZERO** (a false
-   accept files another girl's analysis — the one unacceptable error). False
-   ESCALATES are counted and reported, not failed (they cost one brain reply
-   each — cheap and visible). Run:
-   `uv run pytest tests/apps/lab/services/test_slot_matcher_corpus.py -q`
-   → expect `false_accepts=0` in the assertion message.
+6. **Acceptance gate — AMENDED AT EXECUTE (2026-08-03), the corpus is not what
+   the plan assumed.** The №24 corpus (`others/harvest/data/`, 4332 labeled
+   rows) labels MESSAGES by DISCOURSE category — `other`, `own_question`,
+   `verdict`, `prescription`… — plus a media inventory of raw files. It carries
+   NO per-file ground truth: no doc_type, no panel slot, no «this form belongs
+   to that girl». So «run the matcher over the labeled corpus and compare slot
+   decisions» has nothing to compare against and CANNOT be computed. Building
+   that ground truth means reading thousands of medical images and hand-
+   labelling them — a phase of its own, not a task step.
+
+   What the corpus DOES carry is real names as managers typed them, which is
+   exactly the axis of the one unacceptable error. The gate that shipped
+   measures THAT, adversarially:
+   - every WRONG pairing of 60 real corpus names (girl A's form offered to girl
+     B's panel) → **measured false accepts: 0 of 3532**;
+   - her OWN form still lands → **60/60 (100%)**, so the gate is not passing by
+     escalating everything;
+   - the escalation mix on wrong pairings: 3484 `unknown_whose` + 48
+     `disputed_match`;
+   - the **indistinguishable band** — names within one edit per token, which
+     the matcher treats as ONE person BY DESIGN — is **8 pairs (0.23%)** and is
+     pinned to stay under 1%.
+
+   The band is a stated RESIDUAL, not a hidden failure: in this corpus every
+   such pair is one girl typed twice («Ендирбаева Фарида» / «Ендербаева
+   Фарида», 34 seconds apart in the same manager's messages; «Элчибаева Роза» /
+   «Элчибоева Руза», likewise). Two genuinely different girls whose names are
+   that close WOULD be conflated — the accepted price of absorbing
+   transliteration slips. Owner decision if that price is wrong: drop
+   `MAX_TOKEN_EDITS` to 0 and pay in escalations instead.
+
+   Thresholds shipped UNCHANGED at `MAX_TOKEN_EDITS=1` / `MIN_MATCHED_TOKENS=2`
+   — the measurement gave no reason to tighten them.
+
+   The corpus lives in gitignored `others/`, so the module SKIPS where it is
+   absent (the pg-test precedent) and runs for real on the LAB box. Run:
+   `uv run pytest tests/apps/lab/services/test_slot_matcher_corpus.py -q`.
 7. Commit: `feat(lab-one): T15 code slotting — pure perception→slot matcher (§4.12)`.
 
 **DoD (G3):** zero false accepts on the corpus; conservative rules only
