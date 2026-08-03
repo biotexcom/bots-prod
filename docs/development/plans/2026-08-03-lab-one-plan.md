@@ -654,7 +654,10 @@ Design §4.1. `LabOverdueTopicSource.overdue` grows a second arm; the OPEN-round
 12 h rule stays byte-identical.
 
 **Files:** `apps/lab/services/topic_sweep_source.py`,
-`tests/apps/lab/services/test_topic_sweep_source.py`.
+`apps/lab/repositories/lab_repo.py` (`overdue_topics` — see the AMENDED note
+below), `apps/lab/providers/lab.py` (the two new deps),
+`tests/apps/lab/services/test_topic_sweep_source.py`,
+`tests/apps/lab/repositories/test_lab_repo.py` (the widened query).
 
 **Interfaces:**
 ```python
@@ -689,10 +692,52 @@ class LabOverdueTopicSource:
   `relay_at = await proposals.latest_confirmed_relay_at(...)`.
 - A lab not in the registry is skipped (shipped behaviour).
 
-`overdue_topics(cutoff)` must now return rows for BOTH clocks: widen the repo
-query's cutoff to the LOOSEST (`now - 5 h`) and keep the per-row decision in
-Python — one query, no N+1 on the row scan (the ≤3 extra reads are per CANDIDATE,
-a bounded set, per design §6).
+`overdue_topics(...)` must now return rows for BOTH clocks and keep the per-row
+decision in Python — one query, no N+1 on the row scan (the ≤3 extra reads are
+per CANDIDATE, a bounded set, per design §6).
+
+**AMENDED AT EXECUTE (2026-08-03) — the single-cutoff version was WRONG twice.**
+The plan said «widen the cutoff to the LOOSEST (`now - 5 h`)» and named only
+`topic_sweep_source.py`. Both halves fail against the shipped query
+(`lab_repo.py:255-273`):
+
+1. **The 48 h ceiling could never fire.** The query filters on
+   `last_activity_at <= cutoff` alone, so a round closed 49 h ago whose topic
+   got a message 1 h ago is NOT returned — and C12 states the opposite intent
+   in as many words («a message at t+47 h resets the 5 h clock but NOT the
+   ceiling, so the topic still dies at t+48 h»). A chatty closed topic would
+   have lived forever.
+2. **No-show rounds could never be swept.** The query carries
+   `AND status <> 'no_show'`, which was correct only because `mark_no_show`
+   DELETED the topic on the spot. T6 removes that deletion, so from T6 onward a
+   no-show topic lingers with no sweeper — the exclusion must go with it.
+
+So T5 ALSO edits `apps/lab/repositories/lab_repo.py`: `overdue_topics` takes
+TWO cutoffs and drops the status filter —
+
+```python
+async def overdue_topics(
+    self, quiet_cutoff: datetime, ceiling_cutoff: datetime
+) -> list[OverdueTopicRow]: ...
+```
+```sql
+SELECT id, lab_id, topic_thread_id
+FROM call_bot.lab_sends s
+WHERE topic_thread_id IS NOT NULL
+  AND (
+    s.last_activity_at <= $1
+    OR EXISTS (
+      SELECT 1 FROM call_bot.lab_events e
+      WHERE e.send_id = s.id
+        AND e.event_type IN ('collected', 'cancelled', 'no_show')
+        AND e.created_at <= $2
+    )
+  )
+ORDER BY id
+```
+It stays ONE query returning a superset of candidates; the arms below decide.
+The doctor's own `overdue_topics` (`apps/doctor/repositories/case_repo.py:248`)
+is a DIFFERENT method on a different class — untouched.
 
 **TDD steps:**
 1. Write the table-driven test with a fake repo + fake readers and a frozen `now`
