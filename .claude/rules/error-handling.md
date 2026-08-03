@@ -29,9 +29,15 @@ Every `except` in a handler must follow this matrix:
 - Card handler infra errors (SIP_NOT_FOUND, API_DOWN) → `logger.error()` → forwards.
 - **Prod-reachable errors MUST surface in the topic** — any error path possible in production MUST emit `logger.error` / `logger.exception` (never swallow silently) so `TelegramErrorHandler` forwards it to the error topic (`settings.error_topic_group_id` / `error_topic_id`). If a developer can't see it in the topic, it is NOT handled.
 - **No silent bot failure toward the user** — when a flow error would leave the user with no bot response, reply with a bilingual fallback ("что-то пошло не так, попробуйте позже / менеджер уведомлён") AND `logger.exception`. Dead silence on the user is a rejected change. See `logging.md` §5.
-## 4. Retry with backoff for ALL external I/O (CRITICAL)
-Every call that leaves the process MUST have a retry story — WHICH mechanism is a per-boundary
-decision, and SDK-native retry counts. Three categories:
+## 4. Retry with backoff for ALL external I/O
+**Guidance (no mechanical guard)** — "every call that leaves the process MUST have a retry
+story" cannot be a blanket MUST: `call_service.py` calls out through the injected
+`CallInitiator`/`CallHistoryReader` protocols and is covered by delegation (the retry lives in
+`unitalk_service.py`, the implementation), while `libs/storage/gcs.py` and
+`libs/llm/gemini/client.py` deliberately use SDK-native retry instead of `@stamina.retry`. The
+enforceable half already has its own guard — `_EXTERNAL_RETRY_REGISTRY`
+(`tests/test_rule_guards_drift.py`) — which does not need a MUST restated here. WHICH mechanism
+is a per-boundary decision, and SDK-native retry counts. Three categories:
 - **asyncpg (call_bot + potential repos)** — no `@stamina.retry` (Pool handles reconnection). Webhook handlers keep explicit `except (asyncpg.PostgresError, asyncpg.InterfaceError)` at HTTP boundary for 500 response.
 - **Redis (local Docker)** — no `@stamina.retry` (redis-py handles reconnection). Webhook handlers keep explicit `try/except (ConnectionError, TimeoutError)` at HTTP boundary for 500 response.
 - **External APIs** — retry REQUIRED; mechanism per boundary: `@stamina.retry(on=SpecificError)` for plain HTTP clients (telephony etc.), OR the SDK's native retry where the SDK ships one (google-genai `HttpRetryOptions`, GCS `DEFAULT_RETRY`) — never stack stamina on top of SDK retry. Every external-client module holds a row in `_EXTERNAL_RETRY_REGISTRY` (`tests/test_rule_guards_drift.py`) so a lost retry goes red; a NEW external client adds its row in the phase that ships it.

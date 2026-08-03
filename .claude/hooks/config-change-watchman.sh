@@ -8,6 +8,14 @@
 # Degrade-silent ONLY for a missing manifest (genuinely pre-install) -> exit 0.
 # A MISSING sha lib blocks (fail-closed, repair 49): deleting the checker is a
 # stronger attack than crashing it and must not be treated more permissively.
+# A CRASHING sha lib blocks too (fail-closed, repair 377 — the repair-48 pattern the
+# ledger and rules gates already follow): the lib's EXIT STATUS decides, never the
+# shape of its stdout, and its stderr is QUOTED instead of discarded, so a broken
+# checker is told apart from an absent feature and from real tampering. A lib that
+# dies AFTER printing a digest (an unreadable governed file under `set -euo pipefail`
+# still yields a sha256sum of the truncated stream) used to read as a successful
+# computation — waved the change through when that digest happened to match, and
+# advertised "regenerate the stamp" with a garbage digest when it did not.
 set -uo pipefail
 
 ROOT=$(git -C "${CLAUDE_PROJECT_DIR:-$(pwd)}" rev-parse --show-toplevel 2>/dev/null) \
@@ -23,11 +31,19 @@ LIB="$ROOT/.claude/hooks/lib-config-sha.sh"
 }
 
 APPROVED=$(tr -d '[:space:]' < "$MANIFEST")
-CURRENT=$(CLAUDE_PROJECT_DIR="$ROOT" bash "$LIB" 2>/dev/null | tr -d '[:space:]')
+LIBERR=$(mktemp 2>/dev/null) || LIBERR=""
+[ -n "$LIBERR" ] && trap 'rm -f "$LIBERR"' EXIT
+CURRENT=$(CLAUDE_PROJECT_DIR="$ROOT" bash "$LIB" 2>"${LIBERR:-/dev/null}")
+LIBRC=$?
+CURRENT=$(printf '%s' "$CURRENT" | tr -d '[:space:]')
 
-[ -n "$CURRENT" ] || {
-  { echo "BLOCKED - watchman: manifest computation FAILED (lib crashed) -"
-    echo "fail-closed; fix .claude/hooks/lib-config-sha.sh or ask the owner."; } >&2
+[ "$LIBRC" = 0 ] && [ -n "$CURRENT" ] || {
+  { echo "BLOCKED - watchman: manifest computation FAILED (lib crashed, rc=$LIBRC) -"
+    echo "fail-closed (repair 377): a crashed checker is NOT an absent feature, and"
+    echo "whatever it printed proves nothing — matching or not."
+    echo "Fix .claude/hooks/lib-config-sha.sh or ask the owner. lib stderr:"
+    if [ -n "$LIBERR" ] && [ -s "$LIBERR" ]; then sed 's/^/  | /' "$LIBERR"
+    else echo "  | (empty)"; fi; } >&2
   exit 2
 }
 [ "$APPROVED" = "$CURRENT" ] && exit 0

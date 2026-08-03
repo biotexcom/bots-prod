@@ -4,10 +4,15 @@
 - A public HTTPS domain for the dev box (Telegram + Unitalk webhooks). The LAB/dev server uses `46-62-224-67.sslip.io` (sslip.io wildcard DNS → server IP → Caddy reverse-proxy → `localhost:8080`, auto Let's Encrypt). Set it via `DOMAIN` in `.env.test`. ngrok is gone.
 - System locales (`ru_RU.UTF-8`, `uz_UZ.UTF-8`) are **no longer required** — the custom calendar renderer in `libs/telegram/calendar.py` uses hardcoded bilingual dictionaries.
 ## Running locally
-1. Run: `ENV=test uvicorn main:create_app --factory --port 8080 --reload`
+1. Run: `ENV=test .venv/bin/uvicorn main:create_app --factory --port 8080 --reload` — bare `uvicorn` is not on PATH and exits 127; always invoke the venv's binary.
 2. Caddy (already running on the server) reverse-proxies `https://{DOMAIN}` → `localhost:8080`.
 3. On startup the bot registers its Telegram webhook at `https://{DOMAIN}/webhook/telegram`.
 - Note: Postgres + Redis must be running. If not: `sudo systemctl start postgresql redis-server`
+- Warning: the checked-in `.env.test` already sets `LAB__BOT_API_BASE_URL`, which makes the
+  local Bot API server container (setup steps in the «Local Bot API server» section, further
+  down this same file) REQUIRED at boot, not optional — with it down, startup dies in
+  `setup_bot_info` with a `TelegramNetworkError` to `localhost:8081`. This is the authoritative
+  statement of that requirement; the section below only covers how to bring the container up.
 ## Test database — dedicated per-worker Postgres container (always-on)
 Tests run against a SEPARATE disposable Postgres in Docker — NOT the native systemd
 Postgres (that one still serves `bots_dev` for the locally-run bot). The test container
@@ -36,9 +41,12 @@ CI test job would run pg-test as an explicit `docker run --tmpfs …` step (GitH
 Worker count: `-n auto` (= physical cores, 16 on LAB) is the committed default and the
 fastest — full suite ~15 s vs the 32.5 s single-worker-group baseline. Light oversubscribe
 (`-n 24`) measured ~3 s SLOWER (DB-bound tests contend on the pool), so keep `-n auto`.
-## Local Bot API server (dev — optional)
-Only to test >20 MB files (УЗИ video) with on-disk paths like prod: a `telegram-bot-api --local`
+## Local Bot API server (dev)
+To test >20 MB files (УЗИ video) with on-disk paths like prod: a `telegram-bot-api --local`
 container runs beside host uvicorn. The webhook is UNCHANGED (`DOMAIN` → Caddy → uvicorn :8080).
+Whether this container is required (not just useful) depends on `.env.test` — see the boot-time
+warning in the earlier «Running locally» section (§1, before «Test database»); this section only
+covers HOW to bring the container up, not whether it is required.
 - `.env.test`: `TELEGRAM_API_ID`/`TELEGRAM_API_HASH` (my.telegram.org),
   `LAB__BOT_API_BASE_URL=http://localhost:8081`, and set BOTH `TG_BOT_API_DIR` and
   `LAB__BOT_API_WORK_DIR` to the SAME absolute host path, `HOST_UID`/`HOST_GID` = your

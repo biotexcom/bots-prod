@@ -391,3 +391,29 @@ def test_tests_dir_mypy_errors_do_not_grow() -> None:
         "shrink-only — testing.md §28): fix the new error(s) instead of raising "
         "the ceiling.\n" + proc.stdout
     )
+
+
+# --- testing.md §19: every E2E/scenario module carries pytest.mark.timeout in
+# its module-level pytestmark, else a hung await wedges the whole xdist worker
+# (retro 2026-07-18 §11: 8 live violations found before the 2026-07 sweep fixed
+# every module — nothing since stopped the next one from shipping without it).
+_E2E_GLOBS = (
+    "tests/apps/*/scenarios/test_*.py",
+    "tests/mock_server/tests/test_e2e*.py",
+)
+_PYTESTMARK = re.compile(r"^pytestmark\s*=\s*\[(.*?)\]", re.DOTALL | re.MULTILINE)
+
+
+def test_e2e_modules_carry_timeout_mark() -> None:
+    modules = [p for pattern in _E2E_GLOBS for p in sorted(_REPO_ROOT.glob(pattern))]
+    assert modules, "E2E/scenario glob matched nothing — extraction broken"
+    offenders = []
+    for p in modules:
+        src = p.read_text(encoding="utf-8")
+        m = _PYTESTMARK.search(src)
+        if not m or "pytest.mark.timeout" not in m.group(1):
+            offenders.append(_rel(p))
+    assert offenders == [], (
+        "E2E/scenario module missing pytest.mark.timeout in its module-level "
+        "pytestmark (testing.md §19):\n" + "\n".join(offenders)
+    )

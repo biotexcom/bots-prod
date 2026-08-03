@@ -20,9 +20,10 @@ Auto-fixes style, imports, simplifications. Report remaining unfixable errors.
 ### 2. Mypy type check (CLI)
 
 ```bash
-mypy --ignore-missing-imports --no-error-summary <file>
+uv run mypy apps libs main.py
 ```
 
+Full-project scope, not per-file — see `.claude/rules/testing.md`'s mypy scope one-liner.
 Report and fix type errors. Re-run mypy after fixes to confirm.
 
 ## Report Format

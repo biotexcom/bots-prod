@@ -16,17 +16,40 @@
 # Known limits: gates the Edit/Write TOOLS only — a bash redirect bypasses it (deliberate
 # circumvention, owned by the retro loop); memory files under ~/.claude are OUTSIDE the repo
 # and cannot be gated here — their repairs rely on marker discipline alone (audit F5).
-command -v jq >/dev/null 2>&1 \
-  || { echo "BLOCKED - harden gate: jq unavailable (fail-closed)" >&2; exit 2; }
-INPUT=$(cat)
+# FAIL-CLOSED on the gate's OWN tool failure: a missing/broken jq, git or grep, or an empty
+# stdin, must never be read as "nothing to gate" — that silently passes the edit it exists to
+# block. Every tool this hook depends on is checked present up front; every later failure of
+# one exits 2. (The marker grep at the bottom already falls through to BLOCKED on error.)
+for _tool in jq git grep; do
+  command -v "$_tool" >/dev/null 2>&1 \
+    || { echo "BLOCKED - harden gate: $_tool unavailable (fail-closed)" >&2; exit 2; }
+done
+INPUT=$(cat) \
+  || { echo "BLOCKED - harden gate: cannot read hook input (fail-closed)" >&2; exit 2; }
+[ -z "$INPUT" ] \
+  && { echo "BLOCKED - harden gate: empty hook input (fail-closed)" >&2; exit 2; }
 FILE=$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // empty') \
   || { echo "BLOCKED - harden gate: cannot parse hook input (fail-closed)" >&2; exit 2; }
 [ -z "$FILE" ] && exit 0
-printf '%s' "$FILE" | grep -qE '(^|/)\.claude/(skills|commands|rules|hooks)/|(^|/)CLAUDE\.md$|(^|/)\.claude/settings(\.local)?\.json$' || exit 0
-printf '%s' "$FILE" | grep -qE '(^|/)\.claude/skills/dry/' && exit 0
-printf '%s' "$FILE" | grep -qE '(^|/)ai/surfaces/' && exit 0
-ROOT=$(git -C "$(printf '%s' "$INPUT" | jq -r '.cwd // "."')" rev-parse --show-toplevel 2>/dev/null) \
+# grep exit status: 0 = match, 1 = NO match, >1 = grep ITSELF failed. Only 1 may be read as
+# "no match"; >1 is a tool failure and exits 2 instead of falling through to a pass.
+path_matches() { # path_matches <ere> -> 0 match / 1 no match; grep failure exits the hook
+  local rc
+  printf '%s' "$FILE" | grep -qE "$1"
+  rc=$?
+  [ "$rc" -gt 1 ] \
+    && { echo "BLOCKED - harden gate: grep failed rc=$rc (fail-closed)" >&2; exit 2; }
+  return "$rc"
+}
+path_matches '(^|/)\.claude/(skills|commands|rules|hooks)/|(^|/)CLAUDE\.md$|(^|/)\.claude/settings(\.local)?\.json$' || exit 0
+path_matches '(^|/)\.claude/skills/dry/' && exit 0
+path_matches '(^|/)ai/surfaces/' && exit 0
+CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // "."') \
+  || { echo "BLOCKED - harden gate: cannot parse cwd (fail-closed)" >&2; exit 2; }
+ROOT=$(git -C "${CWD:-.}" rev-parse --show-toplevel 2>/dev/null) \
   || { echo "BLOCKED - harden gate: not a git repo (fail-closed)" >&2; exit 2; }
+[ -z "$ROOT" ] \
+  && { echo "BLOCKED - harden gate: empty repo root (fail-closed)" >&2; exit 2; }
 MARKER="$ROOT/others/harden/marker.md"
 if [ -f "$MARKER" ] && grep -q '^docs-fetch:' "$MARKER"; then exit 0; fi
 {

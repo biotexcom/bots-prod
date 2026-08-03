@@ -5,11 +5,23 @@
 # (repairs.artifact_id -> artifacts.path; exact file or directory prefix),
 # plus tests/** (the guard the rules-gate demands) and others/** scratch.
 # Sessions without the env var pass untouched (this hook is inert until f3).
-# Fail-closed (repair-31 law): inside a fixer session, jq/psql/git failure or
-# a missing declared path blocks ALL gated writes.
+# Fail-closed (repair-31 law): inside a fixer session, jq/psql/git failure, an
+# empty/malformed repair id or a missing declared path blocks ALL gated writes.
 # Known limit (same as require-harden-marker.sh): gates the Edit/Write TOOLS;
 # a bash redirect bypasses it - the fixer's deny rules (f3) close that side.
-[ -z "${SELFHEAL_REPAIR_ID:-}" ] && exit 0
+# repair 380: UNSET and SET-BUT-EMPTY are two different animals; the old
+# `-z "${VAR:-}"` conflated them and let an empty id sail through fail-OPEN.
+#   - truly unset = not a fixer session at all -> inert, exit 0. Blocking here
+#     would freeze EVERY ordinary session in the repo (this hook is wired on
+#     Edit|Write for all of them); pinned by battery-c scenario 9.
+#   - set but empty = the f3 launcher exported a lease and it was lost or
+#     mangled -> the session claims to be a fixer yet holds NO licence, so it
+#     is blocked like a malformed id (fail-closed, repair-31 law). Recorded
+#     RED: battery-c 2026-07-28 — an empty id made the want-0 scenarios pass
+#     VACUOUSLY while unlicensed writes went through ungated.
+[ -z "${SELFHEAL_REPAIR_ID+set}" ] && exit 0
+[ -n "$SELFHEAL_REPAIR_ID" ] \
+  || { echo "BLOCKED - write-gate: SELFHEAL_REPAIR_ID is set but EMPTY - no lease (fail-closed)" >&2; exit 2; }
 command -v jq >/dev/null 2>&1 \
   || { echo "BLOCKED - write-gate: jq unavailable (fail-closed)" >&2; exit 2; }
 command -v psql >/dev/null 2>&1 \

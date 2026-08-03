@@ -11,10 +11,15 @@
 REQUIRED_GATES="OBSERVABILITY ERROR-SURFACING GROUND-TRUTH CROSS-REFS RED-FIXTURES PATH-PIN BLAST-GREP REUSE-CATALOG"
 INPUT=$(cat)
 CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty')
+# Shared classifier (repair 366/split-245a): quote/heredoc stripping + command-initial
+# anchoring live in the lib, not here (repair-48 pattern — fail closed if it's missing/broken).
+. "$(dirname "$0")/lib-git-classify.sh"
+declare -F is_git_commit >/dev/null \
+  || { echo "BLOCKED - require-selfverify: lib-git-classify.sh missing/broken (fail-closed, repair 48)" >&2; exit 2; }
 # `git -C <dir> commit` counts as a commit too, and ROOT follows the -C target (retro P1,
 # owner-applied 2026-07-12: a worktree commit otherwise resolved ROOT from the session cwd,
 # read the WRONG index — no staged plans there — and passed silently).
-printf '%s' "$CMD" | grep -qE 'git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+commit' || exit 0      # only commits
+is_git_commit "$CMD" || exit 0      # only commits
 
 CD=$(printf '%s' "$CMD" | grep -oE '(^|[;&|[:space:]])git[[:space:]]+-C[[:space:]]+[^[:space:];&|]+' | head -1 | awk '{print $NF}' | sed -e "s/^['\"]//" -e "s/['\"]\$//")
 ROOT=$(git -C "${CD:-$(printf '%s' "$INPUT" | jq -r '.cwd // "."')}" rev-parse --show-toplevel 2>/dev/null) || exit 0
@@ -23,7 +28,7 @@ ROOT=$(git -C "${CD:-$(printf '%s' "$INPUT" | jq -r '.cwd // "."')}" rev-parse -
 # a combined `git add … && git commit` (or `git commit -a…`) stages the doc AFTER this hook
 # reads --cached → the gate sees nothing. If any plan OR design doc is dirty/untracked while
 # the command both stages and commits, force separate calls so the staged docs are inspectable.
-if printf '%s' "$CMD" | grep -qE 'git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+(add|commit[[:space:]]+-[A-Za-z]*a)'; then
+if printf '%s' "$CMD" | grep -qE '(^|[;&|])[[:space:]]*git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+(add|commit[[:space:]]+-[A-Za-z]*a)'; then
   DIRTY_PLANS=$( { git -C "$ROOT" diff --name-only; git -C "$ROOT" ls-files --others --exclude-standard; } 2>/dev/null \
         | grep -E '^docs/development/plans/.+\.md$' | grep -vE '\-(design|archive)\.md$' || true)
   # untracked (would-be-added) design docs also hide from the reuse-verdict gate below

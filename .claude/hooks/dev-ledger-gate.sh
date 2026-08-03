@@ -6,8 +6,14 @@
 # must carry `citation-sweep` evidence in the staged ledger — dev-post-work §9 greps every doomed
 # filename repo-wide and repoints hits BEFORE deleting; without recorded evidence the sweep is
 # presumed skipped. Then delegate to the generic pre-tested commit-ledger-gate.sh.
+# Fail-closed (repair-31 law, repair-48 pattern, widened by repair 379): a jq OR git
+# tooling failure BLOCKS. A git that answers `rev-parse` but fails on `diff`/`show`
+# used to hand every check an EMPTY staged list, so the gate passed the commit it
+# exists to stop — each read below now carries its own fail-closed guard.
 command -v jq >/dev/null 2>&1 \
   || { echo "BLOCKED - ledger gate: jq unavailable (fail-closed)" >&2; exit 2; }
+command -v git >/dev/null 2>&1 \
+  || { echo "BLOCKED - ledger gate: git unavailable (fail-closed)" >&2; exit 2; }
 INPUT=$(cat)
 . "$(dirname "$0")/lib-git-classify.sh"
 declare -F is_git_commit >/dev/null \
@@ -15,10 +21,18 @@ declare -F is_git_commit >/dev/null \
 CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty') \
   || { echo "BLOCKED - ledger gate: cannot parse hook input (fail-closed)" >&2; exit 2; }
 if is_git_commit "$CMD"; then
-  ROOT=$(git -C "$(printf '%s' "$INPUT" | jq -r '.cwd // "."')" rev-parse --show-toplevel 2>/dev/null) \
+  CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // "."') \
+    || { echo "BLOCKED - ledger gate: cannot parse hook input cwd (fail-closed)" >&2; exit 2; }
+  ROOT=$(git -C "$CWD" rev-parse --show-toplevel 2>/dev/null) \
     || { echo "BLOCKED - ledger gate: not a git repo (fail-closed)" >&2; exit 2; }
   if [ -n "$ROOT" ]; then
-    DELETED=$(git -C "$ROOT" diff --cached --name-only --diff-filter=D 2>/dev/null \
+    # One staged-file read, fail-closed, reused by every check below (repair 379):
+    # a swallowed `git diff` failure used to look exactly like "nothing staged".
+    STAGED=$(git -C "$ROOT" diff --cached --name-only 2>/dev/null) \
+      || { echo "BLOCKED - ledger gate: git diff failed (fail-closed)" >&2; exit 2; }
+    DELETED_ALL=$(git -C "$ROOT" diff --cached --name-only --diff-filter=D 2>/dev/null) \
+      || { echo "BLOCKED - ledger gate: git diff (deletions) failed (fail-closed)" >&2; exit 2; }
+    DELETED=$(printf '%s\n' "$DELETED_ALL" \
               | grep -E '^docs/development/(plans|handoff)/.+\.md$' || true)
     if [ -n "$DELETED" ]; then
       LEDGER=$(git -C "$ROOT" show :docs/development/ledger.md 2>/dev/null || true)
@@ -35,7 +49,9 @@ if is_git_commit "$CMD"; then
     # NOT-DONE gate (owner-authorized 2026-07-05): every added/modified hand-off must carry the
     # honest '## NOT DONE / residual' section (dev-hand-off §Integrity). Deletions are exempt
     # (diff-filter=AM) — they are covered by the citation-sweep check above.
-    CHANGED=$(git -C "$ROOT" diff --cached --name-only --diff-filter=AM 2>/dev/null \
+    CHANGED_ALL=$(git -C "$ROOT" diff --cached --name-only --diff-filter=AM 2>/dev/null) \
+      || { echo "BLOCKED - ledger gate: git diff (added/modified) failed (fail-closed)" >&2; exit 2; }
+    CHANGED=$(printf '%s\n' "$CHANGED_ALL" \
               | grep -E '^docs/development/handoff/.+\.md$' || true)
     while IFS= read -r F; do
       [ -n "$F" ] || continue
@@ -68,9 +84,9 @@ if is_git_commit "$CMD"; then
     # self-check - "look-back: <what did I re-check / miss>" - inline or on an
     # indented continuation line. Steps without it block the commit. Scoped to
     # commits that actually STAGE the ledger (any dev stage close).
-    if git -C "$ROOT" diff --cached --name-only 2>/dev/null \
-        | grep -qx 'docs/development/ledger.md'; then
-      LEDGER=$(git -C "$ROOT" show :docs/development/ledger.md 2>/dev/null || true)
+    if printf '%s\n' "$STAGED" | grep -qx 'docs/development/ledger.md'; then
+      LEDGER=$(git -C "$ROOT" show :docs/development/ledger.md 2>/dev/null) \
+        || { echo "BLOCKED - ledger gate: cannot read the staged ledger (fail-closed)" >&2; exit 2; }
       SEC=$(printf '%s\n' "$LEDGER" \
         | awk '/^## Step ledger/{f=1;next} f&&/^## /{f=0} f')
       # repair 50: per-step association - a duplicated look-back on one step
@@ -93,7 +109,7 @@ if is_git_commit "$CMD"; then
 
     # Brain-sync trigger (f2, repair 26): a commit that stages a prod-brain
     # file must declare its sync in the message - mechanical, not recall.
-    BRAIN=$(git -C "$ROOT" diff --cached --name-only 2>/dev/null \
+    BRAIN=$(printf '%s\n' "$STAGED" \
       | grep -E '^ai/surfaces/.+/(CLAUDE\.md|\.claude/rules/.+)$' || true)
     if [ -n "$BRAIN" ] && ! printf '%s' "$CMD" | grep -q 'brain-sync:'; then
       { echo "BLOCKED - commit stages brain files but the message has no"

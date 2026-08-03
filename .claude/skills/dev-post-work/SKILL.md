@@ -29,7 +29,9 @@ Each step is **BLOCKING**: do not advance until it is green / every finding is r
   defect → STOP, fix the CODE, never the test.
 
 ## 1. `/lint` — BLOCKING
-ruff + mypy on the changed files → loop until both are clean.
+ruff on the changed files + mypy via the canonical `uv run mypy apps libs main.py` (the
+maintained surface — testing.md's mypy scope one-liner; `tests/`/`tooling/` are excluded, not
+re-judged per phase) → loop until both are clean.
 
 ## 2. Conditional gates — run EACH whose trigger the diff matches (MANDATORY when triggered)
 - migrations / repo / SQL touched → `/db-audit`
