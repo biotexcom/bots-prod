@@ -41,7 +41,7 @@ from apps.lab.features.board.card_ops import edit_card_caption, post_card_photo
 from apps.lab.features.board.intake_render import file_reply
 from apps.lab.features.board.panels import BLOOD_SLOT_ID
 from apps.lab.features.board.render import force_uz, jump_url_for
-from apps.lab.features.board.templates import SILENT_VERDICTS, BoardTemplates
+from apps.lab.features.board.templates import SILENT_VERDICTS
 from apps.lab.models.enums import FileVerdict, LabEventType
 from apps.lab.models.snapshot import FileTrail, finding_entries
 from apps.lab.models.snapshot import deviations as snapshot_deviations
@@ -1461,17 +1461,15 @@ class LabIntakeService:
         source_message_id: int | None,
         error: str,
     ) -> None:
-        """A download that exhausted its inline retries. On attempt 0 (queue_id set)
-        POST the «retrying» notice once (f8c clarify 4) and re-due the journal row so
-        the poller picks it up. On a poller re-run queue_id is None → stay SILENT and
-        let the returned False bump/dead-letter the row."""
+        """A download that exhausted its inline retries: re-due the journal row
+        so the poller picks it up, SILENTLY.
+
+        lab-one §4.16: the «retrying» notice is gone. At most ONE visible
+        outcome per file — a retry that will probably succeed is not an
+        outcome, and the poller's dead-letter line remains the single terminal
+        notice when the retries really are exhausted. On a poller re-run
+        queue_id is None and the returned False bumps/dead-letters the row."""
         if queue_id is not None:
-            await self._post_outcome_reply(
-                group_id,
-                thread_id,
-                BoardTemplates.download_retrying(),
-                source_message_id=source_message_id,
-            )
             await self._repo.redue(
                 queue_id,
                 next_attempt_at=now_tashkent()
@@ -1505,8 +1503,8 @@ class LabIntakeService:
             # F2-50: the status line now carries <b> — every caller's free
             # field (file_reply's seen_description/duplicate_of_name) is
             # escaped at its own boundary; the 4 fixed literal callers
-            # (could_not_process/download_retrying/dead_letter_line/
-            # queued_line) carry no HTML-special characters (verified).
+            # (the dead-letter line — the only one left after lab-one §4.16)
+            # carries no HTML-special characters (verified).
             parse_mode="HTML",
             reply_parameters=reply_parameters,
         )

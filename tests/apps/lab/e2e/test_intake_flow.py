@@ -373,7 +373,6 @@ async def test_download_failure_then_poller_resolves(
     # f8c end-to-end: the download dies at attempt 0 → the «retrying» notice is
     # POSTED as a reply to the file and the row is parked; a poller pass (download
     # recovers) runs the operator and the file reaches its verdict — never lost.
-    from apps.lab.features.board.templates import BoardTemplates
     from libs.core.timezone import now_tashkent
 
     svc, repo, bot, _op, send_id = await _harness(db_pool, "accept")
@@ -392,7 +391,8 @@ async def test_download_failure_then_poller_resolves(
     )
     assert ok is False
     posts = [c.kwargs.get("text", "") for c in bot.send_message.await_args_list]
-    assert BoardTemplates.download_retrying() in posts
+    # lab-one §4.16: the retry is SILENT — no «retrying» notice any more.
+    assert posts == [] or all("⚠️" not in p for p in posts)
     (row,) = await repo.claim_due(now=now_tashkent() + timedelta(seconds=61))
     assert row.status == "queued"
 

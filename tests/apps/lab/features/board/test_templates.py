@@ -47,7 +47,6 @@ def test_collected_short_uz_branch() -> None:
 
 def test_download_and_dead_letter_lines_uz() -> None:
     _lang_var.set("uz")
-    assert "urinib" in BoardTemplates.download_retrying()
     assert "qayta yuboring" in BoardTemplates.dead_letter_line()
 
 

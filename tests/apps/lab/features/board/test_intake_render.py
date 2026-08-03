@@ -333,9 +333,7 @@ def test_fixed_outcome_reply_templates_are_html_safe() -> None:
     for lang in ("ru", "uz"):
         _lang_var.set(lang)
         for text in (
-            BoardTemplates.download_retrying(),
             BoardTemplates.dead_letter_line(),
-            BoardTemplates.queued_line(),
         ):
             assert text.count("<b>") == text.count("</b>"), (lang, text)
             residue = text.replace("<b>", "").replace("</b>", "")

@@ -12,7 +12,7 @@ import pytest
 import structlog.testing
 from aiogram.exceptions import TelegramNetworkError
 
-from apps.lab.features.board.templates import SILENT_VERDICTS, BoardTemplates
+from apps.lab.features.board.templates import SILENT_VERDICTS
 from apps.lab.models.enums import FileVerdict, LabEventType, LabProgram
 from apps.lab.models.snapshot import FileTrail, build_initial_snapshot
 from apps.lab.services.slotting import SlotDecision, SlottingInput
@@ -719,12 +719,14 @@ async def test_journal_precedes_the_download_and_engine_error_is_silent(
     assert any(r.file_id == "f1" and r.reply_message_id is None for r in rows)
 
 
-async def test_download_failure_posts_retrying_and_redues(
+async def test_download_failure_redues_SILENTLY(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # f8c clarify 4: a download failure at attempt 0 POSTS the «retrying» notice as a
-    # reply to the file and re-dues the journal row (queued, claimable at 60 s not
-    # 900) — the file is never lost and the operator is never left in silence.
+    # lab-one §4.16: at most ONE visible outcome per file. A download failure at
+    # attempt 0 re-dues the journal row (queued, claimable at 60 s not 900) and
+    # says NOTHING — a retry that will probably succeed is not an outcome, and
+    # the poller's dead-letter line is the single terminal notice if the
+    # retries really run out. The file is never lost.
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     svc._bot.get_file.side_effect = TelegramNetworkError(
         method=None,  # type: ignore[arg-type]
@@ -740,9 +742,7 @@ async def test_download_failure_posts_retrying_and_redues(
         source_message_id=333,
     )
     assert ok is False
-    (post,) = svc._bot.send_message.await_args_list
-    assert post.kwargs["text"] == BoardTemplates.download_retrying()
-    assert post.kwargs["reply_parameters"].message_id == 333
+    svc._bot.send_message.assert_not_awaited()
     (row,) = await repo.claim_due(now=now_tashkent() + timedelta(seconds=61))
     assert row.status == "queued"  # re-dued, claimable at 60 s not 900
 
@@ -1896,12 +1896,16 @@ async def test_each_escalation_reaches_the_conductor(
 async def test_the_retired_operator_machinery_is_gone() -> None:
     """lab-one §4.13: `_run_operator` / `_build_prompt` / the intake brain are
     deleted, not merely unused — a future reader must not find a second path."""
+    from apps.lab.features.board.templates import BoardTemplates
     from apps.lab.services import lab_intake_service as mod
 
     assert not hasattr(mod.LabIntakeService, "_run_operator")
     assert not hasattr(mod.LabIntakeService, "final_check")
     assert not hasattr(mod, "_build_prompt")
-    assert not hasattr(mod.BoardTemplates, "could_not_process")
+    # §4.13 / §4.16: the per-file notices die with the machinery that posted
+    # them — at most ONE visible outcome per file, and none on the happy path.
+    for retired in ("could_not_process", "download_retrying", "queued_line"):
+        assert not hasattr(BoardTemplates, retired), retired
 
 
 # ---- lab-one §4.15: the ONE seam that decides whether a file speaks -------

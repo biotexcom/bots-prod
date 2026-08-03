@@ -65,13 +65,6 @@ class BoardTemplates:
 
     # ---- intake: per-file one-shot notices (f8c row 24 — no ladder) ------
     @staticmethod
-    def download_retrying() -> str:
-        return _t(
-            ru="⚠️ Не удалось загрузить, попробую ещё раз",
-            uz="⚠️ Yuklab ololmadim, yana urinib ko'raman",
-        )
-
-    @staticmethod
     def dead_letter_line() -> str:
         # A dead-lettered file (download or processing exhausted its retries) —
         # the operator's fix is always the same: resend the file.
@@ -79,13 +72,6 @@ class BoardTemplates:
             ru="⚠️ Не удалось обработать — пришлите этот файл ещё раз",
             uz="⚠️ Yuklab bo'lmadi — shu faylni qayta yuboring",
         )
-
-    @staticmethod
-    def queued_line() -> str:
-        # Legacy render only (f8c row 24 / clarify 5): no writer posts this line
-        # anymore — QUEUED trail rows still render it. Same string as the QUEUED
-        # status line (one source — no spec drift).
-        return BoardTemplates.status_line(FileVerdict.QUEUED)
 
     @staticmethod
     def waiting_line(date_str: str) -> str:
