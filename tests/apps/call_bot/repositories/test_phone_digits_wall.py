@@ -104,7 +104,8 @@ async def test_the_trash_table_carries_the_same_wall(
     with pytest.raises(asyncpg.CheckViolationError):
         await test_pool.execute(
             "INSERT INTO call_bot.contact_phones_trash "
-            "(contact_trash_id, phone, country_code) VALUES ($1, '+998901234567', 'UZ')",
+            "(contact_trash_id, phone, country_code) "
+            "VALUES ($1, '+998901234567', 'UZ')",
             trash_id,
         )
 
