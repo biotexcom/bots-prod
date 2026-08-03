@@ -17,7 +17,7 @@ the girl-topic's life (unified 5h/48h deletion timer, no instant kills, no resur
 brain conduct + mechanical relay-duty check, General-thread manners, first-accepted
 reschedule/cancel wall); PART B — fast quiet intake (Gemini prefetch per file at capture,
 CODE slotting via a new pure matcher, exceptions-only conversational Claude, code-closed
-collection, receipt-reaction UX, big-video transport fix); PART C — identity hardening
+collection, silence on a good file, big-video transport fix); PART C — identity hardening
 (candidate coverage guard, digits-only phone wall, doc_type enum schema).
 
 ## LOCKED decisions
@@ -38,19 +38,27 @@ Design-stage locks (unchanged — never re-litigate):
 - Phones stored as DIGITS ONLY everywhere, forever (owner 2026-08-03 «да, оставляем
   цифры»); the phase edits his `others/acceptance/` seed too; «+» is added only at a
   future external API's own boundary if one ever demands E.164.
-- The arrival reaction is a RECEIPT, never a verdict (D8). Turn budget 6 (D9). Certain
-  rejections keep code status lines; only unreadable/unknown-whose/disputed/non-analysis
-  reach the brain (D10).
+- **D8 is SUPERSEDED — there is NO arrival reaction at all** (owner 2026-08-03, see the
+  Plan lock C15 below). Turn budget 6 (D9). Certain rejections keep code status lines;
+  only unreadable/unknown-whose/disputed/non-analysis reach the brain (D10).
 - Owner's 2026-08-01 seed rulings are preserved verbatim in the design — never
   re-litigate the 5h/48h numbers, the 48-over-24 choice, «только лабораторию», big-bang.
 
-NEW Plan-stage locks — four design DETAILS were proven wrong against live code; every
-DECISION survives, only the mechanism moved. Full evidence in plan §4 (Clarify log):
-- **C1 — the receipt glyph is NOT ✅.** Telegram's `ReactionTypeEmoji` allow-list is
-  closed and contains no U+2705 (proof: aiogram 3.29.1's auto-generated docstring, which
-  mirrors the Bot API — 73 members, ✅ absent). Ship
-  `RECEIPT_REACTION: Final = "👌"` as a named constant behind an allow-list drift-lock;
-  a one-line swap if the owner names another member. **🟡 open for his word.**
+NEW Plan-stage locks — four design DETAILS were proven wrong against live code (three
+kept their DECISION and moved only the mechanism; the fourth was reversed by the owner).
+Full evidence in plan §4 (Clarify log):
+- **C1 → C15 — the receipt is DROPPED entirely (owner's word 2026-08-03, CLOSED).**
+  C1 found that Telegram's `ReactionTypeEmoji` allow-list is closed and contains no
+  U+2705 (verified three ways: the official Bot API wording, the aiogram docs page, and
+  the installed aiogram 3.29.1 source — 73 members, identical, ✅ absent). The owner then
+  ruled on the idea itself: «оставляем без реакции, только реплай если что-то не так —
+  дубликат и так далее — и удалить все старые положительные шаблоны реплаев». So T18 is
+  now a DELETION task: no reaction anywhere, and the two POSITIVE reply templates
+  («🟢 Принято» / «🟢 Qabul qilindi» and the legacy `ACCEPTED_STALE`) die with it. An
+  accepted file produces NOTHING — the slot card is the whole confirmation. Do not
+  reopen: the reasons (the receipt only covers seconds; through `GroupSender` it would
+  land AFTER the tick it was meant to precede; bypassing the sender is an unmeasured bet
+  against undocumented reaction limits) are recorded in plan Clarify C15.
 - **C2 — the collected summary does NOT ride `run_topic_turn`.** Probe (run at Plan):
   `[[FACTS:]]` never survive a SILENT turn, and the FACTS+SILENT shape POSTS a fallback
   question into the girl's topic (`brain_dialog.py:651-657/669/687-692`). Task 17 runs a
@@ -158,6 +166,17 @@ NEW, learned at Plan (each cost real time to find — do not re-derive):
   `LabConfirmDeps` bundle, never a 6th `FromDishka` and never a new `container.get`.
 - **`libs/lab_link` is stdlib-only and drift-locked** — `lab_channel_closed` takes
   primitives only.
+- **Deleting the two positive status lines breaks a totality lock.**
+  `tests/apps/lab/features/board/test_templates.py:112` parametrizes
+  `test_every_status_line_is_bold_in_both_languages` over `list(FileVerdict)`. T18 narrows
+  the source to the POSTABLE verdicts and adds a test pinning `_SILENT_VERDICTS` to
+  exactly `{ACCEPTED, ACCEPTED_STALE}` — the contract becomes «every verdict that can be
+  POSTED has a bold line», which is stronger than dropping the lock.
+- **An accepted file must stay silent on BOTH render paths.** `file_reply` has three call
+  sites (`lab_intake_service.py:863` live, `:967` the poller repaint, `:1042` the
+  byte-identical re-send). The first two must skip for accepted verdicts; the third
+  already converts an accepted original to `DUPLICATE`, so its 🔁 line survives untouched.
+  Forgetting `:967` would resurrect the deleted text on any crash-recovery repaint.
 - **The `require-selfverify` hook needs a literal `## Self-verify` heading** — a numbered
   `## 8. Self-verify` does not match and blocks the commit. Cost one round-trip this stage.
 - **Stage and commit in SEPARATE Bash calls** — a combined `git add … && git commit` is
@@ -184,7 +203,6 @@ NEW, learned at Plan (each cost real time to find — do not re-derive):
 - **The live General-hint language check was NOT run** — it needs a real group session.
 - **New bank case numbers (C41+) are NOT assigned** — Execute assigns them against the
   bank's then-current tail (C40 as of 2026-08-03).
-- **The receipt-emoji choice (👌) is my pick, not the owner's** — 🟡 in the session report.
 - **No test was executed this stage** beyond the two read-only probes
   (`split_silent_line`/`parse_reply_markers` and the dev-DB phone audit). The full suite
   was NOT run — nothing changed that could affect it.

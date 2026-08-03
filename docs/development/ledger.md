@@ -132,6 +132,23 @@ gate-checked at its own commit `b76b6d324`); this stage's live ledger is the
   CROSS-REFS / RED-FIXTURES / PATH-PIN / BLAST-GREP / REUSE-CATALOG) before
   starting this step.
 
+## Post-commit amendment (same session, owner's word 2026-08-03)
+
+- [x] Step 9 (Owner decision applied): DONE — after the plan committed (`aaa9760c3`) the
+  owner reviewed the receipt idea itself and reversed it: «оставляем без реакции, только
+  реплай если что-то не так — дубликат и так далее — и удалить все старые положительные
+  шаблоны реплаев». Applied: Clarify **C15** added (with the three reasons, so it is not
+  reopened), C1 marked SUPERSEDED but KEPT (the allow-list fact outlives the decision),
+  T18 rewritten from «build the receipt» to «delete the positive templates» incl. the
+  totality-lock narrowing and the second render path (`repaint_from_trail`) that would
+  otherwise resurrect the deleted line, the whole doc re-grepped for `reaction`, the
+  spec-coverage row, the skill audit trail (mock parity no longer owed), the reuse ledger
+  and the self-verify CROSS-REFS line updated; hand-off LOCKED/GOTCHAS/NOT-DONE and the
+  backlog row synced. look-back: the thing I nearly missed was the SECOND render path —
+  I had only skipped the live one; grepping `file_reply(` found all three call sites and
+  showed the third (`_reuse_known_file`) already converts to DUPLICATE, so it needed no
+  change. Also re-checked that the doc no longer promises mock-server work it will not do.
+
 ## Archived — DESIGN stage (closed 2026-08-03, commit `b76b6d324`)
 
 Gate-checked at its own commit; kept here as phase history, not re-checked.

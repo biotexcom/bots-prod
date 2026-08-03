@@ -74,7 +74,7 @@ Claude fallback · ANY deploy (big-bang stands; `master` only).
 | `postgres-patterns` | READ | Task 24's migration (data fix → NOT VALID CHECK → VALIDATE), functional-index interaction, `$1` params only. |
 | `telegram-features` | READ (SKILL + its `~/.claude/skills/telegram-features/references/messages.md`) | `setMessageReaction` shape, the emoji ALLOW-LIST (Clarify C1), `ReactionTypeEmoji`, reaction updates opt-in. |
 | `async-python-patterns` | READ | Task 14's bounded semaphore + supervised tasks; `asyncio.shield` in `claim`; never bare `create_task`; `CancelledError` re-raise. |
-| `mock-telegram-server` | READ | Task 18's mock parity for `setMessageReaction` (method + route + feature test + `/mock-sync`). |
+| `mock-telegram-server` | READ | read for T18's then-planned `setMessageReaction` parity; the owner dropped the reaction (C15), so NO mock work is owed this phase — kept in the trail because the read happened and its rule (mock parity in the SAME phase) still binds any future Telegram method. |
 | `python-layered-architecture` | READ | placement of the new pure module `apps/lab/services/slot_matcher.py` (service layer, no I/O) and the `MatchVerdict` boundary type. |
 | `python-design-patterns` | READ | the matcher is a pure strategy over a rulebook; no speculative abstraction — one module, no class hierarchy. |
 | `test-quality` | READ | the matcher IS complex business logic → property tests + the zero-false-accept corpus gate (Task 15). |
@@ -180,9 +180,8 @@ this plan introduces no concept the design's probe did not cover, so no re-run.
 - `libs.llm.hooks.claim_guard` — the identity coverage check is one more
   guard-family check (Task 23); the lab relay-duty check reuses its
   one-retry-then-loud contract (Task 10).
-- `libs.telegram.group_sender` — `set_message_reaction` joins it as one more
-  paced group action (Task 18); NEVER `bot.set_message_reaction` directly
-  (`test_no_direct_group_io.py`).
+- `libs.telegram.group_sender` — untouched this phase (C15 dropped the reaction);
+  every lab group send/edit keeps riding it (`test_no_direct_group_io.py`).
 - `apps.potential.services.track_state.primaries.compute_primaries` — the ONE
   boundary, read (never counted again) by Task 12.
 - `apps.lab.features.board.card_ops` / `card_dates` — every card repaint.
@@ -214,12 +213,12 @@ Bot API verbatim — 73 members, ❤ 👍 👎 🔥 🥰 👏 😁 🤔 … 😡
 `set_message_reaction(reaction=[ReactionTypeEmoji(emoji="✅")])` therefore returns
 `Bad Request: REACTION_INVALID`. A custom-emoji ✅ needs a `custom_emoji_id` from
 a premium pack explicitly allowed by chat admins — not available here.
-*Resolution:* the DESIGN's intent («receipt at arrival = получено, в работе»)
-is preserved; only the glyph changes. Ship `RECEIPT_REACTION: Final = "👌"` as a
-named module constant in `apps/lab/features/board/templates.py`, with a drift-lock
-asserting membership in the Bot-API allow-list tuple. Changing the glyph is a
-one-line edit. Recorded as a 🟡 owner row in the session report — his word can
-swap it to any other allow-list member (👍 / 🤝 / 👀) without touching logic.
+*Resolution:* **SUPERSEDED by C15 — the receipt is dropped entirely.** Kept here
+because the FACT (Telegram's allow-list is closed and has no ✅) outlives the
+decision: any future «put a tick on the file» idea hits the same wall, and the
+allow-list is the reason. Verified independently three ways on 2026-08-03: the
+official Bot API wording quoted via search, the aiogram docs page, and the
+installed aiogram 3.29.1 source — all 73 members identical, ✅ absent.
 
 **C2 — `[[FACTS:]]` are NOT delivered on a SILENT turn (design §4.14 / G5).**
 *Finding (probe, run this session):* with
@@ -334,6 +333,28 @@ ceiling, so the topic still dies at t+48 h. That is the design's stated intent
 
 **C13 — `lab_channel_closed` fires on BOTH deletion paths.** Design §4.3 is
 explicit; the plan does not gate it on which clock won.
+
+**C15 — the arrival receipt is DROPPED entirely (owner 2026-08-03, supersedes D8
+and the receipt half of §4.15).** After C1 surfaced that ✅ is unsettable, the
+owner reviewed what the receipt actually buys and ruled: «оставляем без реакции,
+только реплай если что-то не так — дубликат и так далее — и удалить все старые
+положительные шаблоны реплаев». Reasons on record, so nobody reopens it:
+(a) the receipt only covers the few seconds between the drop and the card tick,
+and after this phase that window is seconds;
+(b) through `GroupSender` it costs a share of the group's ~20-actions/minute
+budget (the sender drains 18, sends and edits SHARED —
+`libs/telegram/group_sender.py:4-10,48`), so a 30-file pack would spend ~1.7
+minutes of budget and the receipt would land AFTER the tick it was meant to
+precede — self-defeating;
+(c) bypassing the sender is possible (the `test_no_direct_group_io.py` regex
+covers only send/edit/pin/topic) but Telegram publishes no per-method reaction
+limit — only «20 messages per minute in a group» plus dynamic 429s — so it would
+be an unmeasured bet.
+*Consequence:* T18 becomes a DELETION task. No reaction anywhere, and the two
+POSITIVE reply templates die with it — an accepted file produces nothing at all.
+The four visible outcomes the lab can still see are: silence + a card tick
+(happy path) · one code status line for a certain rejection · one brain reply for
+an exception · one dead-letter line after 5 failed attempts.
 
 **C14 — no new DI keys for the matcher.** `slot_matcher` is a pure module
 imported by `lab_intake_service`; no provider, no container edit → the BLAST-GREP
@@ -1470,71 +1491,80 @@ renamed).
 
 ---
 
-### T18 [P] — Quiet success: the arrival receipt
+### T18 [P] — Quiet success: silence on a good file, a reply only when something is wrong
 
-Design §4.15 + D8, with Clarify C1's glyph.
+Design §4.15, **as revised by the owner 2026-08-03 (Clarify C15 — supersedes D8)**:
+**NO reaction at all.** A file that lands correctly produces NOTHING in the topic;
+the slot card is the whole confirmation. A reply appears ONLY when something is
+wrong. Every positive reply template is DELETED.
 
-**Files:** `libs/telegram/group_sender.py` (`set_message_reaction`),
-`apps/lab/features/board/templates.py` (`RECEIPT_REACTION`),
-`apps/lab/services/lab_intake_service.py` (`journal_drop` fires it;
-`_finalize_recorded` posts nothing for ACCEPTED), `apps/lab/features/board/intake_render.py`
-(`file_reply`'s accepted arm dies), `tests/mock_server/methods/messages.py`
-(+ route in `tests/mock_server/server.py::_route_method`),
-`tests/mock_server/tests/test_reactions.py` (NEW),
-`tests/libs/telegram/test_group_sender.py`,
-`tests/apps/lab/services/test_lab_intake_service.py`,
+**Files:** `apps/lab/services/lab_intake_service.py` (`_finalize_recorded` and
+`repaint_from_trail` post nothing for an accepted verdict),
+`apps/lab/features/board/intake_render.py` (`file_reply`'s accepted arm dies),
+`apps/lab/features/board/templates.py` (`_STATUS_LINES` loses its two positive
+entries), `tests/apps/lab/services/test_lab_intake_service.py`,
 `tests/apps/lab/features/board/test_intake_render.py`,
-`tests/apps/lab/test_no_direct_group_io.py` (the guard must still pass).
+`tests/apps/lab/features/board/test_templates.py`.
 
 **Interfaces:**
 ```python
 # apps/lab/features/board/templates.py
-# Telegram's reaction allow-list is CLOSED and contains no ✅ (lab-one Clarify
-# C1, verified against aiogram 3.29.1's ReactionTypeEmoji docstring). 👌 is the
-# nearest «получено, в работе» member. One-line swap if the owner picks another.
-RECEIPT_REACTION: Final[str] = "👌"
-
-# libs/telegram/group_sender.py
-async def set_message_reaction(
-    self, chat_id: int, message_id: int, emoji: str, *, is_big: bool = False
-) -> None:
-    """Paced like every group action. Degrades silently — a reaction is never
-    load-bearing."""
+# owner 2026-08-03: a file that lands correctly says NOTHING — the slot card is
+# the confirmation. These two verdicts therefore have no line and are never
+# rendered; `status_line` is total over the POSTABLE verdicts only.
+_SILENT_VERDICTS: Final[frozenset[FileVerdict]] = frozenset(
+    {FileVerdict.ACCEPTED, FileVerdict.ACCEPTED_STALE}
+)
 ```
 
 **Behaviour:**
-- ✅-class receipt at ARRIVAL: `submit_file`/`journal_drop` fires the reaction
-  right after journaling — receipt semantics, never a verdict (D8).
-- No per-file reply for ACCEPTED files: `_finalize_recorded` posts nothing for
-  verdict ACCEPTED (the card tick is the confirmation). Certain REJECTIONS keep
-  their one status reply (D10); exceptions answer through the brain (§4.13).
-- NO batch summary message — the slot card IS the batch surface (design's
-  decision on seed item 4; declined as noise).
-
-**Mock parity (MANDATORY, `testing.md`):** add the `setMessageReaction` handler
-to `tests/mock_server/methods/`, register it in `server.py::_route_method`, add a
-mock-feature test, and run `/mock-sync`.
+- **No reaction anywhere.** `GroupSender` gains nothing; no
+  `set_message_reaction`; no mock-server work; no emoji constant. (The receipt
+  idea and why it died are recorded in Clarify C15 — do not reintroduce it.)
+- **Nothing is posted for an accepted file.** BOTH render sites skip:
+  `_finalize_recorded` (`lab_intake_service.py:863`) and `repaint_from_trail`
+  (`:967`). The third `file_reply` site, `_reuse_known_file` (`:1042`), already
+  converts an accepted original to `DUPLICATE` before rendering, so it is
+  unaffected — a byte-identical re-send still gets its 🔁 line.
+- **The two positive templates are DELETED** from `_STATUS_LINES`:
+  `ACCEPTED` («🟢 Принято» / «🟢 Qabul qilindi») and the legacy-read
+  `ACCEPTED_STALE`. Neither can render anywhere after the two skips above, so
+  they are dead text.
+- Certain REJECTIONS keep their one status reply (D10); exceptions answer
+  through the brain (§4.13); the dead-letter line stays (T19).
+- NO batch summary message — the slot card IS the batch surface.
 
 **TDD steps:**
-1. Drift-lock: `RECEIPT_REACTION` is a member of the Bot-API allow-list — copy
-   the 73-emoji tuple into the test from aiogram's docstring and assert
-   membership. (This is the guard that would have caught ✅.)
-2. Test: `submit_file` fires exactly one reaction per file with
-   `RECEIPT_REACTION`; a `TelegramBadRequest` from it does NOT abort the intake.
-3. Test: an ACCEPTED file posts NO outcome reply; a REJECTED_OLD file still posts
-   its status line.
-4. Mock test: `setMessageReaction` returns ok and the mock records the reaction.
-5. Run → **expect FAIL** (`AttributeError: 'GroupSender' object has no attribute
-   'set_message_reaction'`).
-6. Implement; run `/mock-sync` and fix any gap it reports.
-7. Run `uv run pytest tests/ -q`.
-8. Commit: `feat(lab-one): T18 arrival receipt reaction; accepted files answer with the card (§4.15)`.
+1. Test: an ACCEPTED file posts NO reply at all — assert the `GroupSender` was
+   never asked to send in `_finalize_recorded`; the card IS repainted.
+2. Test: `repaint_from_trail` on an ACCEPTED trail entry posts nothing either
+   (this is the poller path — without it a crash-recovery repaint would resurrect
+   the deleted line).
+3. Test: a REJECTED_OLD file still posts «⛔ Старше 2 недель»; a byte-identical
+   re-send still posts 🔁.
+4. Test: `BoardTemplates.status_line(FileVerdict.ACCEPTED)` raises `KeyError` /
+   the two entries are absent from `_STATUS_LINES`.
+5. **Narrow the totality drift-lock:**
+   `tests/apps/lab/features/board/test_templates.py:112`
+   (`@pytest.mark.parametrize("verdict", list(FileVerdict))` →
+   `test_every_status_line_is_bold_in_both_languages`) walks EVERY member today
+   and will go red. Change the parametrize source to
+   `[v for v in FileVerdict if v not in _SILENT_VERDICTS]` and add one test
+   asserting the silent set is exactly those two — the contract becomes «every
+   verdict that can be POSTED has a bold line», which is stronger than a hole.
+6. Run → **expect FAIL** on steps 1/2/4 (today an accepted file posts «🟢 Принято»).
+7. Implement.
+8. Run `uv run pytest tests/apps/lab/ -q`, then `uv run pytest tests/ -q`.
+9. Commit: `feat(lab-one): T18 a correct file says nothing; positive reply templates deleted (§4.15, owner 2026-08-03)`.
 
-**DoD:** allow-list drift-lock green; mock parity complete; `test_no_direct_group_io.py`
-still green (the reaction rides `GroupSender`, never `bot.*`).
+**DoD:** an accepted file produces ZERO messages on both the live path and the
+poller repaint path; the two positive templates are grep-empty
+(`grep -rn "Принято\|Qabul qilindi" apps/lab` returns nothing); the narrowed
+totality lock is green and names the silent set explicitly.
 
-**Risk/rollback:** a wrong emoji 400s per file — the allow-list drift-lock makes
-that impossible to ship. Rollback = revert.
+**Risk/rollback:** the lab worker now sees nothing at all for several seconds
+after dropping a file (the design's own accepted residual — the card is the
+answer). Rollback = revert; the «🟢 Принято» reply returns.
 
 ---
 
@@ -1551,8 +1581,8 @@ line stays), the four test files that name them.
 dead-letter line remains the single terminal notice). `queued_line()` references
 (4 sites) → already dead on the happy path, removed. The dead-letter line and the
 certain-rejection replies are the only non-brain in-topic texts left. The lab
-sees: receipt reaction → (card tick | one rejection line | one brain exception
-reply) — exactly one visible outcome per file.
+sees: silence + a card tick, OR one rejection line, OR one brain exception reply
+— at most ONE visible outcome per file, and none at all on the happy path.
 
 **TDD steps:**
 1. Test: a download failure at attempt 0 posts NOTHING and re-dues the row.
@@ -1950,7 +1980,7 @@ a placeholder, proven fix-3 `3bce22c0`):**
    `lab_topic_tail_deleted` · `lab_channel_closed` · `lab_relay_duty_retry` ·
    `lab_relay_duty_unbacked` (ERROR) · `lab_slot_matched` · `lab_slot_escalated` ·
    `lab_collect_summary_requested` / `lab_collect_summary_completed` ·
-   `lab_file_received_reaction` · `lab_transport_mode` ·
+   `lab_transport_mode` ·
    `identity_candidate_dropped` (ERROR) · `vision_prefetch_*` (shipped — the lab
    surface joins).
 5. Update the two dry cards: `cards-lab.md` gains a `apps.lab.services.slot_matcher`
@@ -1981,7 +2011,7 @@ Design §4.24.
    the producer's `deliver_to_topic` then refuses with `LAB_CHANNEL_CLOSED`.
 2. **Clean batch:** N files land, ZERO Claude calls (assert the mocked
    `LabDialogProcessManager.send` / intake manager call count is 0), one receipt
-   reaction per file, the card reaches N/M, no per-file accepted replies.
+   ZERO messages posted for the accepted files, the card reaches N/M.
 3. The §4.17 matrix (already written at T20).
 
 Module-level `pytestmark = [pytest.mark.asyncio(loop_scope="session"),
@@ -2028,7 +2058,7 @@ Commit: `test(lab-one): T28 tail-lifecycle, clean-batch and capture-matrix E2E`.
 | 12 code slotting | T15 |
 | 13 exceptions-only Claude | T16 |
 | 14 collected closes by code | T1, T17 |
-| 15 quiet success (receipt, no accepted replies, no batch summary) | T18 |
+| 15 quiet success (no accepted replies, no batch summary; the receipt reaction is DROPPED — owner 2026-08-03, C15) | T18 |
 | 16 one visible outcome per file | T19 |
 | 17 any input form = one path | T20 |
 | 18 big-video delivery | T21 |
@@ -2097,8 +2127,7 @@ verification duties, G5 and §4.21).
   guard and the per-project enumeration lock both cover them.
 - [x] **ERROR-SURFACING: PASS** — every prod-reachable failure path names its
   `logger.error`/`logger.exception`: sink failures (`_report_milestone`), the
-  summary turn (H1 re-due + `_throttled_error_topic`), the reaction (silent
-  degrade, non-load-bearing, explicitly justified), the size refusal (a
+  summary turn (H1 re-due + `_throttled_error_topic`), the size refusal (a
   bilingual in-topic line so the lab is never left silent — `logging.md` §5),
   the two guard alert events.
 - [x] **GROUND-TRUTH: PASS** — the §3a ledger has a proven, cited line for every
@@ -2111,9 +2140,12 @@ verification duties, G5 and §4.21).
   `contact_form_service.py:196-291`, `webapp/src/i18n.js:147`). No deferral was
   needed; none is silently assumed.
 - [x] **CROSS-REFS: PASS** — after the final numbering, every internal pointer
-  was re-checked: Clarify C1–C14 are each cited from the task that consumes them
-  (C1→T18, C2→T1/T17, C3→T10, C4→T24, C5→T13/T15, C6→T24, C7→T14, C8→T16,
-  C9→T16, C10→T13, C11→T12, C12/C13→T5/T7, C14→T14/T16); every `T<N>` reference
+  was re-checked: Clarify C1–C15 are each cited from the task that consumes them
+  (C1 SUPERSEDED by C15→T18, C2→T1/T17, C3→T10, C4→T24, C5→T13/T15, C6→T24,
+  C7→T14, C8→T16, C9→T16, C10→T13, C11→T12, C12/C13→T5/T7, C14→T14/T16); after
+  the owner's 2026-08-03 reversal the whole doc was re-grepped for `reaction`
+  and every surviving mention now either records the superseded fact or states
+  the deletion — no task still builds one; every `T<N>` reference
   in §5, §6 and §7 points at the intended task; the T9 ordering correction is
   stated in BOTH §5's graph note and T9's own body.
 - [x] **RED-FIXTURES: PASS** — every fixture claimed to fail was proven against
@@ -2132,7 +2164,7 @@ verification duties, G5 and §4.21).
   `test_activity_touch_points.py` (T3), `test_capture_coverage_matrix.py` (T20),
   `test_topic_tail_lifecycle.py` / `test_clean_batch.py` (T28),
   `test_slot_matcher*.py` (T15), `test_producer_guard.py` (T23),
-  `test_reactions.py` (T18), `others/probe_*.py` (T2, T10 — gitignored).
+  `others/probe_*.py` (T2, T10 — gitignored).
 - [x] **BLAST-GREP: PASS** — (a) hardcoded counts: `tests/libs/test_migrate_fresh_db.py:77`
   `applied == 55 → 56` named in T24. (b) apply order: migration 026 lives in
   `call_bot`, FKs nothing across namespaces — no cross-namespace order proof
@@ -2141,7 +2173,7 @@ verification duties, G5 and §4.21).
   `_FileCtx` bundling pattern is used instead); no new `container.get` — the
   per-file pins 2/9 stay; the file-length allowlist may HEAL and T16 handles it
   (C9). (e) boundary guards per touched package, each with its update step:
-  `tests/apps/lab/test_no_direct_group_io.py` (T18's reaction rides `GroupSender`),
+  `tests/apps/lab/test_no_direct_group_io.py` (unchanged — T18 adds no transport call),
   `tests/apps/lab/features/board/test_card_parse_mode_boundary.py` (T7's
   markup-only strip rides `card_ops`),
   `tests/apps/potential/drift_locks/test_one_boundary.py` (T12 CALLS the fold),
