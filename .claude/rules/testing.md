@@ -4,6 +4,8 @@
 2. **Dishka test container** — `TestProvider` overrides real providers with in-memory / mock implementations.
 3. **`stamina.set_testing(active=True)`** — autouse fixture in root conftest; disables retries globally.
 4. **Testing pyramid** — unit for services / workers, integration for handlers / repos, E2E for multi-step flows.
+## Mypy scope — MANDATORY
+The maintained mypy surface is `uv run mypy apps libs main.py` (the 659-file Success run) — the ONE canonical scope, never duplicated elsewhere. `tests/` and `tooling/` are NOT maintained mypy surfaces: run against them, error counts drift with the tree (26–71 pre-existing tree-wide errors observed across recent runs) rather than holding at zero. Typing `tests/` is its own future phase, not a per-phase decision — don't spend a phase chasing `tests/`/`tooling/` mypy errors incidental to unrelated work.
 ## HIGH
 5. **Mock at service boundary** — mock the injected dependency (repo / client), not deep internals.
 6. **Factory fixtures** — `make_contact()`, `make_call_result()` callables; sequential IDs; avoid raw dict construction.
