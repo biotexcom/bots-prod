@@ -104,6 +104,13 @@ async def test_closed_quiet_4h_not_deletable() -> None:
     assert await _verdict(_source([_row(idle_hours=4)], closed_hours=4)) is False
 
 
+async def test_closed_quiet_exactly_5h_is_deletable() -> None:
+    # Pin the `>=` at the exact boundary: the 4h/6h probes around it both stay
+    # off the line, so a stray `>` (one extra hour of life for every closed
+    # round) would pass every other test in this file.
+    assert await _verdict(_source([_row(idle_hours=5)], closed_hours=5)) is True
+
+
 async def test_closed_quiet_6h_exchange_closed_deletable() -> None:
     assert await _verdict(_source([_row(idle_hours=6)], closed_hours=6)) is True
 

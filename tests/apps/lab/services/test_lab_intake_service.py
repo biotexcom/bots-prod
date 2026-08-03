@@ -15,6 +15,7 @@ from aiogram.exceptions import TelegramNetworkError
 from apps.lab.features.board.templates import SILENT_VERDICTS
 from apps.lab.models.enums import FileVerdict, LabEventType, LabProgram
 from apps.lab.models.snapshot import FileTrail, build_initial_snapshot
+from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.slot_matcher import EscalationReason
 from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.timezone import now_tashkent
@@ -112,6 +113,30 @@ async def test_intake_file_captures_before_the_read_with_file_id(
     svc._capture.capture_and_classify.assert_awaited_once()
     svc._prefetcher.claim.assert_awaited_once_with("f-abc")
 
+
+async def test_perceive_falls_back_to_a_live_read_on_a_prefetch_miss(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # `_perceive`'s own contract: "a miss is only slower, never wrong". Every
+    # OTHER test in this file stubs `_prefetcher.claim` to return the desired
+    # DocumentFacts directly (a HIT) — none exercises a genuine MISS (no entry,
+    # TTL evicted, or a crashed read all return None), which must still fall
+    # through to a LIVE read via `self._reader`, never degrade to unreadable().
+    svc, _repo, _sid = await make_intake_service(LabProgram.DONOR)
+    svc._prefetcher.claim = AsyncMock(return_value=None)
+    live_facts = DocumentFacts(
+        doc_type=DocType.ANALYSIS_FORM.value,
+        structured={"patient_name": "X", "analyses": []},
+        parse_ok=True,
+    )
+    svc._reader.read = AsyncMock(return_value=live_facts)
+
+    facts = await svc._perceive("f-miss", mime="image/jpeg", operator_id=9)
+
+    svc._reader.read.assert_awaited_once()
+    assert facts is live_facts
+
+
 async def test_recapture_skipped_when_files_row_exists(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
@@ -189,6 +214,33 @@ async def test_an_accepted_file_fills_its_slot_and_says_NOTHING(
     # …and nothing is persisted against the row either: there is no reply id
     # to remember (lab-one §4.15).
     assert reply_id is None
+
+
+async def test_an_accepted_file_never_calls_set_queue_reply(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The row above (test_an_accepted_file_fills_its_slot_and_says_NOTHING)
+    # asserts `reply_message_id IS NULL` — but that column starts NULL, so it
+    # reads the same whether `_finalize_recorded` skips the write or writes
+    # NULL itself (lab_intake_service.py's `mid is not None` guard). Spy on
+    # the repo call directly: a silent verdict must never reach it at all.
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    _stub_operator_records_trail(svc, repo, sid, file_id="f1")
+    spy = AsyncMock()
+    monkeypatch.setattr(LabRepository, "set_queue_reply", spy)
+
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+        source_message_id=333,
+    )
+
+    spy.assert_not_awaited()
 
 
 async def test_sync_card_edits_both_captions_with_keyboards(
