@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 0585ad5ef · symbols 732 · documented 443 · undocumented 289 -->
+<!-- generated: 013eb0fe3 · symbols 732 · documented 443 · undocumented 289 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -286,8 +286,8 @@
 `now_tashkent() -> datetime` — Current time in Asia/Tashkent (UTC+5, no DST). · `libs/core/timezone.py:21`
 
 ## on
-`on_stop(input_data, tool_use_id, context) -> SyncHookJSONOutput` — Stop: block ONCE on a claim without its tool call; page on repeat. · `libs/llm/hooks/claim_guard.py:641`
-`on_tool_use(input_data, tool_use_id, context) -> SyncHookJSONOutput` — PostToolUse: record the turn's tool calls, keyed by session. · `libs/llm/hooks/claim_guard.py:591`
+`on_stop(input_data, tool_use_id, context) -> SyncHookJSONOutput` — Stop: block ONCE on a claim without its tool call; page on repeat. · `libs/llm/hooks/claim_guard.py:664`
+`on_tool_use(input_data, tool_use_id, context) -> SyncHookJSONOutput` — PostToolUse: record the turn's tool calls, keyed by session. · `libs/llm/hooks/claim_guard.py:603`
 
 ## open
 `open(meta, register) -> DialogHandle` — Find-or-create the dialog + start its consumer; reuse a same-flow handle. · `libs/llm/capture/recorder.py:143`
@@ -297,7 +297,7 @@
 ## parse
 `parse(raw) -> PendingGlanceFile | None` — A malformed/legacy stash entry reads as None — never blocks a raise. · `libs/flows/observer_proposals.py:118`
 `parse(raw) -> TriggerSpan | None` — {} (the tool-raise shape) -> None; a malformed legacy analytics row · `libs/flows/observer_proposals.py:144`
-`parse_document_reply(text) -> DocumentFacts` · `libs/llm/engine/document_reader.py:117`
+`parse_document_reply(text) -> DocumentFacts` · `libs/llm/engine/document_reader.py:118`
 `parse_payload(kind, payload) -> ObserverPayload` — RELAY_OUT -> RelayOutPayload; VERDICT/REPEAT_ENTRY/PROGRAM_SWITCH -> · `libs/flows/observer_proposals.py:214`
 `parse_phone_for_form(raw) -> ParsedPhone | PhoneFormError` — Parse a manager-typed phone into (country, local digits). · `libs/core/phone.py:86`
 `parse_reply_markers(final_text) -> ParsedReply` — Parse whole-line markers FIRST, in ANY order (F2-16 + F2-46): strip · `libs/flows/brain_markers.py:159`
@@ -327,7 +327,7 @@
 `read(ref, prompt, telegram_id, contact_id, surface, response_schema) -> DocumentFacts` · `libs/vision/claude_reader.py:90`
 `read(ref, prompt, telegram_id, contact_id, surface, response_schema) -> DocumentFacts` · `libs/vision/gemini_reader.py:98`
 `read(ref, prompt, telegram_id, contact_id, surface, response_schema) -> DocumentFacts` · `libs/vision/reader.py:48`
-`read(telegram_id, prompt, file_id, surface) -> DocumentFacts` · `libs/llm/engine/document_reader.py:186`
+`read(telegram_id, prompt, file_id, surface, response_schema) -> DocumentFacts` · `libs/llm/engine/document_reader.py:187`
 
 ## recent
 `recent_confirmed_relays(chat_id, thread_id, limit) -> list[ProposalRow]` — The last N delivered relays — the brain's dedup source (G9: STATE, · `libs/flows/observer_proposals.py:575`
@@ -545,7 +545,7 @@
 `guard_uzbek_latin(text, log_fields) -> str` — Latinize an Uzbek line on its way to storage or to a person, and SAY so. · `libs/core/uzbek_latin.py:141`
 `health() -> dict[str, str]` · `libs/api/routes/health.py:8`
 `heartbeat_at() -> datetime | None` — The last committed-turn time, or None (never a turn / key aged out). · `libs/flows/topic_turns.py:210`
-`hooks() -> dict[HookEvent, list[HookMatcher]]` — The value for `ClaudeProcessManager(hooks=...)`. · `libs/llm/hooks/claim_guard.py:584`
+`hooks() -> dict[HookEvent, list[HookMatcher]]` — The value for `ClaudeProcessManager(hooks=...)`. · `libs/llm/hooks/claim_guard.py:596`
 `input_media_for(kind, file_id, caption) -> MediaUnion` — One album item by its snapshot kind (photo/video/document 3-way) — one · `libs/telegram/media_albums.py:40`
 `jump_link(group_id, thread_id) -> str` — Deep link into a private-supergroup topic (members only). · `libs/telegram/board_card.py:42`
 `kill_conversation(conversation_key) -> None` — Kill every token of one conversation — what [Прочитано] does. · `libs/files/link_tokens.py:98`
@@ -603,7 +603,7 @@
 `translation_in_progress() -> str` · `libs/templates/content_filter.py:39`
 `try_open(meta, register) -> DialogHandle | None` — open() that DEGRADES to None on a DB failure — the answer path must · `libs/llm/capture/recorder.py:182`
 `unmapped_cyrillic(text) -> str` — The Cyrillic characters this guard would DROP rather than transliterate. · `libs/core/uzbek_latin.py:99`
-`unreadable(cause, raw) -> DocumentFacts` — The ONE unreadable constructor (owner proposal #4 — was 10 · `libs/llm/engine/document_reader.py:73`
+`unreadable(cause, raw) -> DocumentFacts` — The ONE unreadable constructor (owner proposal #4 — was 10 · `libs/llm/engine/document_reader.py:74`
 `unuploaded(older_than_minutes, limit) -> list[FileRecord]` — Rows whose GCS upload failed (gs_uri IS NULL) and are old enough · `libs/files/repo.py:112`
 `upload_bytes_as_photo(bot, chat_id, data, filename) -> str | None` — Turn raw image bytes into a PHOTO file_id, leaving no trace. · `libs/telegram/file_send.py:287`
 `usage_to_cost(usage, model) -> CostBreakdown` — cost = (prompt-cached)*in + cached*cache + (candidates+thoughts)*out, · `libs/llm/gemini/cost.py:27`
@@ -656,7 +656,7 @@
 `Disposition` — Disposition after a call — trainee's assessment of the contact. · `libs/models/enums.py:141`
 `DocType` — The canonical vision vocabulary — ONE home (lab-one Clarify C5). · `libs/vision/prompt.py:87`
 `DoctorOperatorPool` — The doctor-operator pool (ф5). Own semaphore so a doctor's interrogation · `libs/llm/engine/claude_pool.py:54`
-`DocumentFacts` · `libs/llm/engine/document_reader.py:62`
+`DocumentFacts` · `libs/llm/engine/document_reader.py:63`
 `ExcuseClaim` — A fabricated unavailability EXCUSE (F2-22): the reply blames a tool · `libs/llm/hooks/claim_guard.py:73`
 `FateHookSeams` — The runner's per-raise customization of the shared fate hook (f8a/f8b): · `libs/flows/observer_proposals.py:235`
 `FileCategory` — What a captured file IS. Stored as text in call_bot.files.category. In · `libs/models/enums.py:78`
@@ -770,14 +770,14 @@
 `BehaviourLogMiddleware` — Central raw capture: button_pressed / message_received / popup_shown. · `libs/middleware/dispatcher/behaviour_log.py:44`
 `BrainDialogsRepo` — asyncpg writes for brain_dialogs (+turns); raises — the recorder swallows. · `libs/llm/capture/repo.py:29`
 `CachedManagerLookup` — Resolve a manager by telegram_id with a 60s positive+negative cache. · `libs/telegram/manager_lookup.py:22`
-`ClaimGuard` — Builds the SDK hook pair enforcing claim ↔ tool-call consistency. · `libs/llm/hooks/claim_guard.py:543`
+`ClaimGuard` — Builds the SDK hook pair enforcing claim ↔ tool-call consistency. · `libs/llm/hooks/claim_guard.py:548`
 `ClaudeProcessManager` · `libs/llm/engine/claude_process_manager.py:228`
 `ClaudeVisionReader` · `libs/vision/claude_reader.py:83`
 `ContentFilterMiddleware` — Block message-events whose content type is not allowed for the current FSM state. · `libs/middleware/dialog/content_filter.py:38`
 `DeliveredRefsRepo` — asyncpg persistence for the deliveries map; raises — callers degrade. · `libs/flows/delivered_refs.py:64`
 `DialogHandle` — One open dialog: assigns seq synchronously and enqueues every DB write. · `libs/llm/capture/recorder.py:39`
 `DialogRecorder` — The ONE writer of brain_dialogs: opens handles + owns the drop-on-fail policy. · `libs/llm/capture/recorder.py:131`
-`DocumentReaderService` — The ONE shared vision service (unchanged external contract). Holds BOTH · `libs/llm/engine/document_reader.py:155`
+`DocumentReaderService` — The ONE shared vision service (unchanged external contract). Holds BOTH · `libs/llm/engine/document_reader.py:156`
 `FSMMessageTracker` — FSM-backed implementation of both bulk and named message tracking. · `libs/telegram/message_tracker.py:17`
 `FileCaptureService` · `libs/files/capture.py:89`
 `FileClassifier` · `libs/vision/classifier.py:45`
@@ -804,7 +804,7 @@
 `TelegramErrorMiddleware` — Global middleware: Telegram API errors + unhandled exception logging. · `libs/middleware/dispatcher/error_handler.py:19`
 `TelegramTransientRetryMiddleware` — Session-level transient retry for idempotent Telegram calls. · `libs/telegram/transient_retry.py:81`
 `ThrottleMiddleware` — Block duplicate callback_query from same user+data within TTL. · `libs/middleware/dispatcher/throttle.py:19`
-`TopicGroupGuard` · `libs/middleware/feature/topic_group_guard.py:39`
+`TopicGroupGuard` · `libs/middleware/feature/topic_group_guard.py:45`
 `TopicService` · `libs/topics/topic_service.py:149`
 `TopicTurnConductor` — Process-local debounce timers + per-topic FIFO workers over the queue. · `libs/flows/topic_turns.py:278`
 `TopicTurnQueue` — Redis ops for the topic engine — the durable, restart-safe line buffer · `libs/flows/topic_turns.py:196`
@@ -896,7 +896,7 @@
 `TURN_ERROR_SUBTYPES = frozenset({'error_max_turns'})` · `libs/llm/engine/claude_process_manager.py:68`
 `TURN_HEARTBEAT_KEY = 'observer:last_turn_done'` · `libs/flows/topic_turns.py:53`
 `UNDELETABLE_SERVICE_TYPES = frozenset({ContentType.FORUM_TOPIC_CREATED, ContentType.GROU…` · `libs/telegram/service_messages.py:60`
-`UNREADABLE = 'unreadable'` · `libs/llm/engine/document_reader.py:46`
+`UNREADABLE = 'unreadable'` · `libs/llm/engine/document_reader.py:47`
 `VOICE_TRANSCRIPT_PREFIX = '[voice transcript]'` · `libs/vision/transcribe.py:30`
 `VOICE_TRANSCRIPT_UNAVAILABLE = '[voice transcript unavailable]'` · `libs/vision/transcribe.py:31`
 `WAIT_INITIAL_S = 0.5` · `libs/telegram/transient_retry.py:67`
