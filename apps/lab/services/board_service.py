@@ -371,6 +371,26 @@ class BoardService:
     def jump_link(self, group_id: int, thread_id: int) -> str:
         return _jump_link(group_id, thread_id)
 
+    async def strip_board_keyboard(self, send_id: int) -> None:
+        """lab-one §4.3: a CLOSED round whose topic was swept keeps no buttons
+        at all — no 🔵 recreate, no [📋] toggle. Markup-only edit; the caption
+        (the tombstone or the collected card) is untouched.
+
+        Distinct from `refresh_board_keyboard(force_no_topic=True)`, which
+        repaints the OPEN round's Mavzu button blue so the lazy rebuild path
+        (F2-32) stays reachable — for a closed round there is nothing to
+        rebuild (§4.4)."""
+        send = await self._repo.get(send_id)
+        if send is None:
+            return
+        cfg = self._registry.get(send.lab_id)
+        if cfg is None or send.board_message_id is None:
+            logger.warning("lab_board_card_missing_id", send_id=send_id)
+            return
+        await self._sender.edit_message_reply_markup(
+            cfg.group_id, send.board_message_id, None
+        )
+
     async def refresh_board_keyboard(
         self, send_id: int, *, force_no_topic: bool = False
     ) -> None:
