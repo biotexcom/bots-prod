@@ -329,3 +329,88 @@ def test_doors_table_matches_the_state_keys() -> None:
         "the doors table names no row for these state keys — the rule and the "
         "engine would disagree about a door:\n" + "\n".join(missing)
     )
+
+
+_SESSION_START = ".claude/hooks/session-start.sh"
+
+
+def test_session_start_numbers_line_survives_a_null_doors_value() -> None:
+    """repair 381: a NULL doors value must not misparse the numbers line.
+
+    `doors` is the only NULLABLE field of the tuple, and psql renders NULL with
+    whatever `\\pset null` holds — psqlrc IS sourced (the hook passes no -X). A
+    null display carrying the '|' separator therefore splits into TWO fields,
+    and `read` — which fills DOORS/OPEN/FIXED positionally from the left —
+    shifts every later field. Measured on a real Postgres whose `state` has no
+    doors row, with `\\pset null 'n|a'`: the pre-fix hook printed
+    `doors=n open=a unreported-fixed=2|1` — free text where D27.3 allows only
+    numbers, and both counts wrong.
+
+    Two halves, both pinned here: the SQL never hands psql a NULL to render,
+    and the parse site accepts each field only in its own shape.
+    """
+    hook = (_REPO_ROOT / _SESSION_START).read_text(encoding="utf-8")
+
+    # Half 1 — the doors field carries a quoted literal instead of NULL, so
+    # psql's null renderer is never reached for it.
+    assert "coalesce((SELECT value FROM state WHERE key='doors'), '?')" in hook, (
+        "the doors sub-select no longer coalesces to a quoted literal — a NULL "
+        "doors value would reach psql's `\\pset null` rendering again"
+    )
+
+    # Half 2 — the parse site (the prescribed session-start.sh:12 area) refuses
+    # any field that is not shaped like what it names.
+    for shape in (
+        '[[ "$DOORS" =~ ^[a-z_]+$ ]] || DOORS=""',
+        '[[ "$OPEN"  =~ ^[0-9]+$ ]] || OPEN=""',
+        '[[ "$FIXED" =~ ^[0-9]+$ ]] || FIXED=""',
+    ):
+        assert shape in hook, (
+            f"the numbers-line parse site dropped its shape check: {shape} — a "
+            "shifted field would print as a number again"
+        )
+
+
+def test_session_start_prints_placeholders_when_the_tuple_is_shifted() -> None:
+    """The behavioural half: feed the hook the exact pre-fix RED bytes.
+
+    A stub psql replays `n|a|19|31` — what the live tuple looked like when a
+    NULL doors value rendered through a '|'-bearing null display. Whatever the
+    hook prints, the numbers line must stay numbers-only (D27.3): no free text
+    may ride in on a shifted field.
+    """
+    import re
+    import shutil
+    import subprocess
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        stub_dir = Path(tmp) / "bin"
+        stub_dir.mkdir()
+        for name in ("bash", "date"):
+            found = shutil.which(name)
+            assert found, f"{name} missing from PATH"
+            (stub_dir / name).symlink_to(found)
+        # Answers by CONTENT, like battery-c §23: an identical reply to every
+        # call would make the pending-run lookup fake a pending report.
+        (stub_dir / "psql").write_text(
+            '#!/bin/bash\ncase "$*" in\n'
+            "  *report_pending_run*) printf '' ;;\n"
+            "  *)                    printf 'n|a|19|31\\n' ;;\n"
+            "esac\n",
+            encoding="utf-8",
+        )
+        (stub_dir / "psql").chmod(0o755)
+
+        out = subprocess.run(
+            ["bash", str(_REPO_ROOT / _SESSION_START)],
+            capture_output=True,
+            text=True,
+            env={"PATH": str(stub_dir)},
+            check=True,
+        ).stdout
+
+    line = next(x for x in out.splitlines() if x.startswith("selfheal: doors="))
+    assert re.fullmatch(
+        r"selfheal: doors=(\?|[a-z_]+) open=\d+ unreported-fixed=\d+", line
+    ), f"a shifted tuple leaked non-numbers into the numbers line: {line!r}"
