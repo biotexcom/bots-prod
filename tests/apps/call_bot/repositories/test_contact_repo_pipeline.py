@@ -129,4 +129,4 @@ class TestReplacePhonesOnConn:
 
         phones = await phone_repo.get_by_contact_id(contact_id)
         assert len(phones) == 1
-        assert phones[0].phone == "+998901234567"
+        assert phones[0].phone == "998901234567"

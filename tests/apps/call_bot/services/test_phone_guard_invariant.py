@@ -135,7 +135,7 @@ class TestWriterOne:
         await test_pool.execute(
             "INSERT INTO call_bot.contact_phones (contact_id, phone) VALUES ($1,$2)",
             existing,
-            "+998921000001",
+            "998921000001",
         )
 
         adopted = await _save(_manual_add(test_pool), "998921000001")
@@ -147,7 +147,7 @@ class TestWriterOne:
         self, test_pool: asyncpg.Pool, cleanup_pg: None
     ) -> None:
         service = _manual_add(test_pool)
-        await _save(service, "+998921000009")
+        await _save(service, "998921000009")
 
         with pytest.raises(ManualAddRefused) as caught:
             await _save(service, "998921000009", adder=OTHER)
@@ -196,7 +196,7 @@ class TestWriterTwo:
         self, test_pool: asyncpg.Pool, cleanup_pg: None
     ) -> None:
         manual = _manual_add(test_pool)
-        card = await _save(manual, "+998921000006")
+        card = await _save(manual, "998921000006")
 
         await _edit(_form(test_pool), card, "998921000006")
 
@@ -208,7 +208,7 @@ class TestWriterThree:
         self, test_pool: asyncpg.Pool, cleanup_pg: None
     ) -> None:
         manual = _manual_add(test_pool)
-        await _save(manual, "+998921000007")
+        await _save(manual, "998921000007")
         intake = IntakeService(AdIntakeRepository(test_pool))
 
         await intake.submit(
@@ -216,7 +216,7 @@ class TestWriterThree:
             telegram_id=None,
             name="Ad Lead",
             age=None,
-            phone_e164="+998921000007",
+            phone_e164="998921000007",
             has_ad=True,
         )
 
@@ -236,7 +236,7 @@ class TestConcurrency:
                 telegram_id=None,
                 name="Ad Lead",
                 age=None,
-                phone_e164="+998921000008",
+                phone_e164="998921000008",
                 has_ad=True,
             ),
             return_exceptions=True,

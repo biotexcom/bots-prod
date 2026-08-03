@@ -116,7 +116,7 @@ class TestInsert:
     async def test_a_free_number_creates_a_new_card(
         self, service: ManualAddService, test_pool: asyncpg.Pool, cleanup_pg: None
     ) -> None:
-        outcome = await _save(service, _phone("+998911100001"))
+        outcome = await _save(service, _phone("998911100001"))
 
         row = await test_pool.fetchrow(
             "SELECT status, assigned_to, disposition"
@@ -134,7 +134,7 @@ class TestInsert:
         outcome = await service.create_contact(
             telegram_id=ADDER,
             name="мухаббатхон абдурахманова",
-            phones=[_phone("+998911100021")],
+            phones=[_phone("998911100021")],
         )
 
         name = await test_pool.fetchval(
@@ -148,7 +148,7 @@ class TestInsert:
         before = await test_pool.fetchval("SELECT count(*) FROM call_bot.contacts")
 
         with pytest.raises(PhoneValidationError):
-            await _save(service, _phone("+998911100022", primary=False))
+            await _save(service, _phone("998911100022", primary=False))
 
         assert (
             await test_pool.fetchval("SELECT count(*) FROM call_bot.contacts") == before
@@ -157,7 +157,7 @@ class TestInsert:
     async def test_a_trashed_number_gets_a_new_card_beside_the_trash_row(
         self, service: ManualAddService, test_pool: asyncpg.Pool, cleanup_pg: None
     ) -> None:
-        old = await _card_with_phone(test_pool, "+998911100002")
+        old = await _card_with_phone(test_pool, "998911100002")
         await test_pool.execute(
             "SELECT call_bot.move_to_trash($1, 'rejected', NULL)", old
         )
@@ -176,7 +176,7 @@ class TestAdopt:
         self, service: ManualAddService, test_pool: asyncpg.Pool, cleanup_pg: None
     ) -> None:
         existing = await _card_with_phone(
-            test_pool, "+998911100003", assigned_to=None, status="new"
+            test_pool, "998911100003", assigned_to=None, status="new"
         )
         before = await test_pool.fetchval("SELECT count(*) FROM call_bot.contacts")
 
@@ -291,7 +291,7 @@ class TestAdopt:
         self, service: ManualAddService, test_pool: asyncpg.Pool, cleanup_pg: None
     ) -> None:
         existing = await _card_with_phone(
-            test_pool, "+998911100005", assigned_to=None, status="new"
+            test_pool, "998911100005", assigned_to=None, status="new"
         )
 
         await _save(
@@ -303,7 +303,7 @@ class TestAdopt:
             existing,
         )
         stored = {r["phone"] for r in rows}
-        assert stored == {"+998911100005", "998911100055"}
+        assert stored == {"998911100005", "998911100055"}
         assert sum(1 for r in rows if r["is_primary"]) == 1
 
     async def test_the_adders_own_pipeline_card_is_updated_without_a_second_event(

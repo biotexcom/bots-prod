@@ -204,7 +204,7 @@ class TestGetPhoneHistory:
         test_pool: asyncpg.Pool,
         _with_clean_db: None,
     ) -> None:
-        await _trashed_with_phone(test_pool, "+998911000009", "rejected")
+        await _trashed_with_phone(test_pool, "998911000009", "rejected")
 
         entries = await phone_repo.get_phone_history(["998911000009"])
 

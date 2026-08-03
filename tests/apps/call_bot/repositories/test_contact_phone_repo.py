@@ -76,8 +76,8 @@ class TestGetByContactId:
             """INSERT INTO call_bot.contact_phones (contact_id, phone, is_primary)
                VALUES ($1, $2, true), ($1, $3, false)""",
             contact.id,
-            "+998900001111",
-            "+998900002222",
+            "998900001111",
+            "998900002222",
         )
         result = await phone_repo.get_by_contact_id(contact.id)
         assert len(result) == 2
@@ -93,12 +93,12 @@ class TestReplacePhones:
     ) -> None:
         contact = await create_test_contact_pg(test_pool)
         phones: list[PhoneRow] = [
-            _phone_row("+998900001111", is_primary=True),
-            _phone_row("+998900002222", is_primary=False),
+            _phone_row("998900001111", is_primary=True),
+            _phone_row("998900002222", is_primary=False),
         ]
         result = await phone_repo.replace_phones(contact.id, phones)
         assert len(result) == 2
-        assert result[0].phone == "+998900001111"
+        assert result[0].phone == "998900001111"
 
 
 async def _add_phone(pool: asyncpg.Pool, contact_id: int, phone: str) -> None:
@@ -119,7 +119,7 @@ class TestFindLiveCardsByDigits:
         _with_clean_db: None,
     ) -> None:
         contact = await create_test_contact_pg(test_pool)
-        await _add_phone(test_pool, contact.id, "+998900001111")
+        await _add_phone(test_pool, contact.id, "998900001111")
 
         found = await phone_repo.find_live_cards_by_digits(["998900001111"])
 
@@ -171,7 +171,7 @@ class TestFindLiveCardsByDigits:
         _with_clean_db: None,
     ) -> None:
         contact = await create_test_contact_pg(test_pool)
-        await _add_phone(test_pool, contact.id, "+998900005555")
+        await _add_phone(test_pool, contact.id, "998900005555")
         await test_pool.execute(
             "SELECT call_bot.move_to_trash($1, $2, $3)", contact.id, "rejected", None
         )

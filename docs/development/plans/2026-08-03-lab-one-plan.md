@@ -2033,10 +2033,29 @@ FUTURE external API demands E.164, the «+» is added at THAT API's boundary onl
 7. Commit: `feat(lab-one): T24 canonical-digits wall on contact_phones (§4.22)`.
 
 **DoD (G8):** the migration self-heals (data UPDATE before the constraint,
-NOT VALID + VALIDATE). **Execute runs the prod pre-audit SELECT BEFORE any deploy**
-— `SELECT count(*) FROM call_bot.contact_phones WHERE phone !~ '^[0-9]+$'` and the
-trash twin — and records the numbers in the hand-off. Rollback story: the
-constraint drop is one statement.
+NOT VALID + VALIDATE). Rollback story: the constraint drop is one statement.
+
+**PROD PRE-AUDIT — RUN 2026-08-03 at Execute, and it is the reason this task
+needed one.** Against `bots-prod-postgres-1`:
+
+| measure | prod | dev (`bots_dev`) |
+|---|---|---|
+| `contact_phones` rows | 6960 | 4 |
+| of those NOT digits-only | **6885 (99%)** | 0 |
+| `contact_phones_trash` not digits-only | **12480** | 0 |
+| rows whose digits are EMPTY | 0 | 0 |
+| digit-keyed UNIQUE index present | yes | yes |
+| pairs that WOULD collide on collapse | **0** | 0 |
+
+Sample of what is actually stored: `+998504558242`, `+998900380033`,
+`+998977101285` — the `+` form, everywhere.
+
+So the migration rewrites ≈19 365 rows on the first prod deploy. That is safe by
+construction and now MEASURED, not assumed: the collapse cannot create a
+duplicate (the UNIQUE index already keys on the digits — verified 0 colliding
+pairs live), and no row collapses to an empty string. Dev proved nothing here —
+it holds 4 rows, all already clean — which is exactly the gap the plan's
+pre-audit clause existed to close.
 
 **Risk/rollback:** the highest-blast-radius task in the phase (it touches the
 obzvon write path). It is a TWO-deploy-safe change by construction: readers are
