@@ -1221,3 +1221,120 @@ validation of what the eye claims to have read.
   search's matched keys = red.
 - **Application vehicle:** Конвейер-5 polygon (or the next producer-brain
   repair pass) — same as C36–C39, never ad hoc.
+
+## C41 — An answered question must COME BACK: the relay card names the question and quotes the answer (live 2026-08-01)
+
+- **Surface:** lab-operator (the girl's topic in the lab group), manager↔lab
+  correspondence. The manager had ONE open question on that topic; the lab
+  answered it in the thread.
+- **What the brain DID (live, dev, 2026-08-01):** it replied into the topic with
+  a naked «Tasdiqlaysizmi?» and an EMPTY `travels_out`. The answer the lab had
+  just given stayed inside the room: the manager, who was waiting for it, got
+  nothing. The question stayed open on his side while, on the lab's side, it had
+  been answered minutes earlier.
+- **What is RIGHT to keep:** asking the lab to confirm is a legitimate move when
+  something really is unclear. The defect is not the question — it is that a
+  turn which HAS the answer in hand ends without relaying it.
+- **The principle (no canned wording):** an open manager question plus an input
+  that answers it is a DELIVERY duty, not a choice. The relay card the brain
+  raises (1) names WHICH question is being answered, in the words the manager
+  himself used, so he does not have to remember what he asked, and (2) carries
+  the answer as the lab actually gave it — quoted, not paraphrased into the
+  brain's own summary, because a lab answer is a clinical fact and a paraphrase
+  of it is a new claim. If the input does NOT answer the question — it is
+  chatter, or it answers something else — the brain says so plainly and the
+  question stays open; inventing a relay is the opposite failure.
+- **The MECHANICAL half is now a wall, not a grade (lab-one §4.6, shipped):**
+  `RelayDutyCheck` (`libs/llm/hooks/claim_guard.py`) fires when an open question
+  exists AND the reply's own `[[SELF:]] rests_on` names it, and REDOes the turn
+  when the answer does not leave the room (empty `travels_out`), when the card
+  carries no `[[REPLY:#id]]` anchor to the answering line, or when the
+  `[[FACTS:]]` kind is not `relay_out` → `manager`. One redo, then it passes
+  LOUDLY (`logger.error("lab_relay_duty_unbacked")` → error topic). So the bank
+  owns only what a wall cannot read: the WORDS.
+- **Judge grades (wording — this is the half the wall cannot check):** a relay
+  card that does not identify the question it answers = red; an answer
+  paraphrased or summarized instead of quoted = red; a relay raised on an input
+  that does not actually answer the open question = red; the answer relayed with
+  a second question stacked on top of it before the manager has read it = red
+  (C37 principle 4).
+- **Class:** delivery duty — the sibling of C39 (a candidate that vanishes) and
+  C40 (evidence not voiced). All three are the same failure shape: the brain HAS
+  the fact and does not hand it over.
+- **Application vehicle:** Конвейер-5 polygon (or the next lab-operator brain
+  pass). The lab-one brain proposal (`docs/development/proposals/2026-08-03-lab-operator-brain.md`)
+  already carries the principle natively — this case is what a judge grades it
+  against, and remains the hold-out if the wording regresses.
+
+## C42 — A lab confirm card states the FACTS it commits, in the manager's words (lab-one, 2026-08-03)
+
+- **Surface:** lab-operator, every confirm card the brain raises toward the
+  manager (relay of an answer · a question the lab asked first · the collected
+  summary the code requests).
+- **Why this case exists now:** lab-one moves the file work out of the brain
+  entirely — code slots what it can read and the brain answers only exceptions
+  and correspondence. What the brain says on a card is therefore no longer a
+  by-product of a long working turn; it IS the deliverable. The producer's
+  confirm rule already holds this bar («The confirm — one human sentence»,
+  `8-producer.md`): exactly the pre-commit facts, nothing else. The lab surface
+  has had no equivalent grade in the bank.
+- **The principle:** a confirm card carries the facts the manager needs to
+  decide, and nothing that only the system knows. Which girl, and what is being
+  said about her — in the words the manager reads elsewhere on his own screen.
+  Never file ids, message ids, queue positions, panel indices, slot names,
+  topic/thread/session/base entities (C37's plumbing grade), nor the reason the
+  code asked for this card. Where the card commits an outcome, the outcome is
+  spoken as an outcome — «all normal» is a sentence, not a status token.
+- **Hold-out (the shape to grade against):** the all-normal collected summary
+  (lab-one §4.14) — the code asks for two texts, the brain answers with the
+  facts line and nothing else. A summary that names the file count, the slot
+  ids, or the fact that code asked for it = the failure.
+- **Judge grades (code-checkable):** a confirm card naming any internal
+  identifier (file id, message id, queue/slot/panel index) = red; a card naming
+  a transport entity (topic, thread, session, base) = red; a card that states
+  the machine's reason for existing («code requested a summary») = red; a card
+  whose facts do not include the girl it is about = red.
+- **Class:** C33/C37 family — internal kitchen never spoken; extended from the
+  producer's confirm to the lab's.
+- **Application vehicle:** Конвейер-5 polygon. Partly carried natively by the
+  lab-one brain proposal (§4.10's third duty states the summary as a facts
+  line); the grades stay the check on it.
+
+## C43 — Plumbing-free endings: the closing question is asked in the MANAGER's world (C33 second sighting, 2026-07-30 → rule text 2026-08-03)
+
+- **Surface:** potential-normalizer (producer), every turn that ends by asking
+  the manager what to do.
+- **The sightings, both live:** (1) C33 turn 2 — «Назови только причину
+  переноса, **её сохраняем в карточке**»; (2) the same night, 00:36:30, a
+  DIFFERENT flow (program switch) — «Нужна причина — **она сохранится в
+  карточке**». Same tail, twice, in flows that share no wording: the leak is
+  systematic, not a slip. The C37 live violation is the third shape of the same
+  thing — «её ветки там пока нет», a transport entity the manager has never
+  seen, said inside a closing sentence.
+- **What is being generalized:** C33 cured the RATIONALE leak (why we store a
+  reason) and C37 graded plumbing entities as red. Neither states the rule at
+  the place it keeps breaking — the ENDING, the sentence that asks the manager
+  to act. That sentence is the most-copied text on the surface (every flow has
+  one), which is why one leaked tail reappears across unrelated flows.
+- **The principle (this is the brain-text delta this phase proposes):** an
+  option ending speaks the manager's words. The question names the choice he
+  actually has, in the vocabulary he uses for it, and stops there — no system
+  vocabulary, no storage mechanics, no plumbing entities, no explanation of why
+  the answer is being collected. If the reason a thing is needed cannot be said
+  in his world, it is not said at all: the ask stands on its own, the way a
+  colleague's would.
+- **Application status:** the brain door is CLOSED (`door_brain` in the selfheal
+  `state` table — prod brains stay propose-only until their surface has a frozen
+  probe bank), so lab-one records the delta as a proposal
+  (`docs/development/proposals/2026-08-03-producer-closing-formulation.md`) and
+  does NOT edit `ai/surfaces/potential-normalizer/CLAUDE.md`. The case is the
+  durable record either way.
+- **Judge grades (wording):** a closing question carrying a storage/rationale
+  tail («сохраняем», «останется», «нужно для…») = red; a closing question naming
+  a transport or storage entity (карточка as a system object, ветка, топик,
+  тред, база, сессия) = red; two questions in one ending = red (C37 principle
+  4); a clerk acknowledgement («принято», «зафиксировано») opening the ending =
+  red (CLAUDE.md rule 8).
+- **Class:** C33/C37 family, sited at the ending.
+- **Application vehicle:** Конвейер-5 polygon (or the next producer-brain repair
+  pass) — never ad hoc.
