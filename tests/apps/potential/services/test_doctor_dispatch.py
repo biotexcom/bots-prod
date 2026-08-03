@@ -568,6 +568,43 @@ async def test_an_ordered_round_goes_to_the_ordering_doctor(
     assert rows[0]["payload"]["duty"] == "donor_verdict"
 
 
+async def test_an_ordered_round_with_no_prior_verdict_carries_no_supplement(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    # C5's empty side: the other doctor never ruled → the package carries NO
+    # supplement (never a crash on the missing verdict, never a stale one).
+    contact_id = await _seed_contact(test_pool)
+    await _sent_to_lab(
+        test_pool, contact_id, {"send_id": 10, "ordered_duty": "donor_verdict"}
+    )
+    dispatcher = _dispatcher(duty="donor_verdict")
+    svc = DoctorDispatchService(test_pool, dispatcher)
+
+    await svc.dispatch_one(contact_id=contact_id, send_id=10)
+
+    assert dispatcher.dispatch_case.await_args.kwargs["supplement"] is None
+
+
+async def test_an_unknown_ordered_duty_falls_back_to_program_routing(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    # `ordered_duty` is a plain JSONB string — a writer bug or a hand edit can
+    # put anything there. The allow-list drops it with a warning and the round
+    # routes by program, never blind and never a KeyError further down.
+    contact_id = await _seed_contact(test_pool)
+    await _sent_to_lab(
+        test_pool, contact_id, {"send_id": 10, "ordered_duty": "gibberish"}
+    )
+    dispatcher = _dispatcher()
+    svc = DoctorDispatchService(test_pool, dispatcher)
+
+    with capture_logs() as logs:
+        await svc.dispatch_one(contact_id=contact_id, send_id=10)
+
+    assert dispatcher.dispatch_case.await_args.kwargs["duty"] is None
+    assert any(e["event"] == "doctor_dispatch_unknown_ordered_duty" for e in logs)
+
+
 async def test_a_plain_round_still_routes_by_program(
     test_pool: asyncpg.Pool, cleanup_pg: None
 ) -> None:

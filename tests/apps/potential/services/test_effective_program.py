@@ -13,6 +13,7 @@ from apps.potential.services.track_state.effective_program import (
     compute_effective_program,
     is_donor_rejected,
     is_surrogate_rejected,
+    latest_doctor_program_switch,
     latest_donor_verdict,
     latest_surrogate_verdict,
 )
@@ -146,3 +147,66 @@ def test_a_donor_rejection_is_not_a_surrogate_block() -> None:
 def test_no_verdicts_means_no_surrogate_block() -> None:
     assert is_surrogate_rejected([]) is False
     assert latest_surrogate_verdict([]) is None
+
+
+# --- latest_doctor_program_switch — the §4.7 order-context lookup ------------
+
+
+def _switch(
+    id_: int, *, decided_by: str, program: str = "surrogate_donor"
+) -> CandidateEvent:
+    return CandidateEvent(
+        id=id_,
+        contact_id=1,
+        event_type=EventType.PROGRAM_SWITCHED,
+        payload={
+            "decided_by": decided_by,
+            "prev_program": "surrogate",
+            "program": program,
+        },
+        created_at=datetime(2026, 5, 20, tzinfo=UTC),
+        created_by=42,
+    )
+
+
+def _reset(id_: int) -> CandidateEvent:
+    return CandidateEvent(
+        id=id_,
+        contact_id=1,
+        event_type=EventType.ADDED_TO_PIPELINE,
+        payload={},
+        created_at=datetime(2026, 5, 20, tzinfo=UTC),
+        created_by=42,
+    )
+
+
+def test_the_latest_doctor_switch_wins() -> None:
+    found = latest_doctor_program_switch(
+        [
+            _switch(1, decided_by="doctor", program="donor"),
+            _switch(2, decided_by="doctor", program="surrogate_donor"),
+        ]
+    )
+    assert found is not None
+    assert found.program == "surrogate_donor"
+
+
+def test_a_manager_decided_switch_is_not_an_order() -> None:
+    assert latest_doctor_program_switch([_switch(1, decided_by="manager")]) is None
+
+
+def test_a_previous_cycles_switch_is_not_this_cycles_order() -> None:
+    # The §4.7 stamp routes a round to the doctor who ordered IT. A transition
+    # the doctor ordered in a PREVIOUS cycle did not order this cycle's top-up —
+    # after re-entry the lookup must reset exactly as `compute_primaries` does,
+    # so the stamp falls back to today's program routing.
+    assert (
+        latest_doctor_program_switch([_switch(1, decided_by="doctor"), _reset(2)])
+        is None
+    )
+
+
+def test_a_switch_after_re_entry_still_orders() -> None:
+    found = latest_doctor_program_switch([_reset(1), _switch(2, decided_by="doctor")])
+    assert found is not None
+    assert found.program == "surrogate_donor"

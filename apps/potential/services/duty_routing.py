@@ -21,7 +21,8 @@ _COMPONENTS: dict[str, frozenset[str]] = {
     ProgramType.SURROGATE_DONOR.value: frozenset({"s", "d"}),
 }
 
-# Derived from the ONE map above it, so the two can never drift apart.
+# Derived from DUTY_TO_DOCTOR (imported above), so the two can never drift
+# apart; the keys==duties lock lives in test_duty_routing.py.
 _DOCTOR_TO_DUTY: dict[PlanDoctor, DoctorLinkDuty] = {
     doctor: duty  # type: ignore[misc]
     for duty, doctor in DUTY_TO_DOCTOR.items()
@@ -46,7 +47,9 @@ def duty_for_transition(prev: str | None, new: str) -> DoctorLinkDuty | None:
     None when nothing was added (no change, or a pure narrowing).
 
     An unknown program string yields an empty component set → None, so a
-    malformed payload never routes a girl blind."""
+    malformed payload never routes a girl blind. The one both-at-once case —
+    a malformed `prev` making every component of `new` count as added —
+    resolves donor-first by the check order below."""
     if prev is None:
         return None  # a first SET is not a transition — nothing was crossed
     added = _COMPONENTS.get(new, frozenset()) - _COMPONENTS.get(prev, frozenset())

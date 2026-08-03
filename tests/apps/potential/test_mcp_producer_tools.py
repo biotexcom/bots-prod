@@ -1967,6 +1967,22 @@ def _pre_entry_deny_events(program: str) -> list[Any]:
     ]
 
 
+async def test_deliver_to_doctor_ignores_a_standing_refusal(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # G4, the lift path: free correspondence is NEVER gated — her wish must
+    # reach the very doctor whose program is closed, or he could never lift
+    # his own ruling. A gate added here would break the design's one escape.
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.events = _pre_entry_deny_events("surrogate")
+    mocks.fetcher.fetch_card.return_value = card
+    out = await tools["deliver_to_doctor"].run(
+        {"text_ru": "она просит пересмотра", "doctor": 1}, _ctx(container)
+    )
+    assert "is_error" not in out, out
+    mocks.doctor_dispatcher.deliver_manager_message.assert_awaited()
+
+
 async def test_send_to_lab_refused_after_a_surrogate_pre_entry_deny(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:

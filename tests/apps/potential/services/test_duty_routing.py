@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import get_args
+
 import pytest
 
 from apps.potential.models.enums import ProgramType
@@ -10,6 +12,8 @@ from apps.potential.services.duty_routing import (
     duty_for_program,
     duty_for_transition,
 )
+from apps.potential.services.track_state.verdict_plan import DUTY_TO_DOCTOR
+from libs.doctor_link import DoctorLinkDuty
 
 
 @pytest.mark.parametrize(
@@ -59,3 +63,11 @@ def test_a_transition_routes_to_the_side_it_added(
 def test_an_unknown_program_string_routes_nowhere() -> None:
     # Tolerant, never a blind route: an unparseable pair adds no component.
     assert duty_for_transition("surrogate", "gibberish") is None
+
+
+def test_duty_to_doctor_keys_are_exactly_the_link_duties() -> None:
+    # The derivation `_DOCTOR_TO_DUTY = {doctor: duty for ...}` rides a
+    # `type: ignore[misc]` because `DUTY_TO_DOCTOR` is typed `dict[str, ...]`.
+    # This lock is the real no-drift proof behind that ignore: the map's keys
+    # ARE the DoctorLinkDuty literals — no third duty, no misspelling.
+    assert set(DUTY_TO_DOCTOR) == set(get_args(DoctorLinkDuty.__value__))

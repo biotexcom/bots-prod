@@ -36,6 +36,16 @@ class PrimariesState:
     accepted_send_ids: frozenset[int] = frozenset()
     last_accepted_send_id: int | None = None
 
+    def __post_init__(self) -> None:
+        # `compute_primaries` is the one producer; this keeps any future
+        # hand-built instance (a factory, a backfill) honest about the
+        # cross-field invariant the boundary stands on.
+        if self.first_send_id is not None and (
+            self.first_send_id not in self.accepted_send_ids
+            or self.last_accepted_send_id is None
+        ):
+            raise ValueError("first_send_id demands a consistent accepted set")
+
     @property
     def started(self) -> bool:
         """The boundary. Keyed on the FIRST accepted send, never on the date — a
@@ -61,11 +71,17 @@ def _send_id(ev: CandidateEvent) -> int | None:
     return None
 
 
-def _day(raw: object) -> date | None:
+def _day(ev: CandidateEvent) -> date | None:
     """The accepted day, best-effort — renders want it, the boundary does not."""
     try:
-        return parse_iso_date(str(raw))
+        return parse_iso_date(str(ev.payload.get("accepted_on")))
     except (ValueError, TypeError):
+        logger.warning(
+            "primaries_payload_malformed",
+            event_id=ev.id,
+            contact_id=ev.contact_id,
+            field="accepted_on",
+        )
         return None
 
 
@@ -90,7 +106,7 @@ def compute_primaries(events: Iterable[CandidateEvent]) -> PrimariesState:
         last_send_id = send_id
         if first_send_id is None:
             first_send_id = send_id
-            started_on = _day(ev.payload.get("accepted_on"))
+            started_on = _day(ev)
     return PrimariesState(
         started_on=started_on,
         first_send_id=first_send_id,

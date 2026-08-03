@@ -42,7 +42,11 @@ from apps.lab.features.board.render import (
 )
 from apps.lab.models.enums import LabProgram, LabSendStatus
 from apps.lab.models.send import LabSend
-from apps.lab.models.snapshot import build_initial_snapshot, merge_snapshot_for_program
+from apps.lab.models.snapshot import (
+    build_initial_snapshot,
+    carried_forward_snapshot,
+    merge_snapshot_for_program,
+)
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.lab_send_watchman import fire_lab_surface
 from libs.core.timezone import business_today
@@ -165,23 +169,8 @@ class SendService:
             if carry_from_send_id is None:
                 snapshot = build_initial_snapshot(program, passport_name)
             else:
-                # The SLOTS carry (with their form_date / lab_source / file_id /
-                # parameters); the previous round's own bookkeeping does not —
-                # collected marks, header id, board state and file trail belong
-                # to the round that produced them.
                 previous = await self._repo.read_snapshot(carry_from_send_id)
-                snapshot = merge_snapshot_for_program(previous, program).model_copy(
-                    update={
-                        "passport_name": passport_name,
-                        "trail": [],
-                        "collected": False,
-                        "collected_by": None,
-                        "collected_at": None,
-                        "collected_reported": False,
-                        "header_message_id": None,
-                        "board_expanded": False,
-                    }
-                )
+                snapshot = carried_forward_snapshot(previous, program, passport_name)
                 logger.info(
                     "lab_send_carried_forward",
                     send_id=send_id,
@@ -505,11 +494,12 @@ class SendService:
             was=send.program,
             program=program,
         )
-        refused: list[str] = []
+        refused = False
 
         def mutate(snap: LabSnapshot) -> tuple[LabSnapshot, list[LabEventRow]]:
+            nonlocal refused
             if any(slot.filled for slot in snap.slots):
-                refused.append("filled_slots")
+                refused = True
                 return snap, []
             return merge_snapshot_for_program(snap, program), []
 

@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 76491b34a · symbols 964 · documented 269 · undocumented 695 -->
+<!-- generated: 120302d8e · symbols 964 · documented 269 · undocumented 695 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -242,7 +242,7 @@
 `compute_doctor_1st(events, now) -> Doctor1stState` · `apps/potential/services/track_state/compute_doctor_1st.py:155`
 `compute_doctor_2nd(events, now) -> Doctor2ndState` · `apps/potential/services/track_state/compute_doctor_2nd.py:120`
 `compute_effective_program(contact, events) -> str | None` · `apps/potential/features/potential_pipeline/render/program_line.py:27`
-`compute_effective_program(program_type, events) -> str | None` · `apps/potential/services/track_state/effective_program.py:129`
+`compute_effective_program(program_type, events) -> str | None` · `apps/potential/services/track_state/effective_program.py:137`
 `compute_filtered_sort_key(row, filter_, today) -> tuple[int, int, float, int]` — Filter-aware sort key: (sub_group, days_to_event, -pipeline_ts, -id). · `apps/potential/services/track_state/sort_key.py:145`
 `compute_finale_preconditions(events) -> FinalePreconditions` — Return the resolved finale precondition flag + supporting event ids. · `apps/potential/services/track_state/finale_preconditions.py:55`
 `compute_finality(events) -> FinalState | None` — Return the most recent finalization event, or None if still active. · `apps/potential/services/track_state/finality.py:41`
@@ -250,7 +250,7 @@
 `compute_is_fresh_cycle(events) -> bool` · `apps/potential/services/track_state/fresh_cycle.py:30`
 `compute_pending_identity(events) -> PendingIdentity | None` — The LAST IDENTITY_CHECK_PENDING not yet answered by a NEWER · `apps/potential/services/track_state/fold.py:140`
 `compute_period(events, now) -> PeriodState` — Pure fold for period sub-track only. · `apps/potential/services/track_state/period.py:26`
-`compute_primaries(events) -> PrimariesState` — Fold the cycle's accepted-analysis milestones into the boundary state. · `apps/potential/services/track_state/primaries.py:72`
+`compute_primaries(events) -> PrimariesState` — Fold the cycle's accepted-analysis milestones into the boundary state. · `apps/potential/services/track_state/primaries.py:88`
 `compute_priority_group(row) -> PriorityGroup` · `apps/potential/services/track_state/priority.py:104`
 `compute_program_age_block(dob, anketa_age, effective_program, donor_rejected, today, pin) -> ProgramAgeBlock` · `apps/potential/services/program_age_block.py:61`
 `compute_question_state(events) -> QuestionState` — Fold the girl's questions — one per PERFORMER (fix-5), plus the shipped · `apps/potential/services/track_state/question_state.py:337`
@@ -323,9 +323,9 @@
 `drain_pending_sub_treatment_renders() -> None` · `apps/potential/features/potential_pipeline/render/sub_treatment.py:154`
 
 ## duty
-`duty_for_plan_doctor(doctor) -> DoctorLinkDuty` — The inverse of `verdict_plan.DUTY_TO_DOCTOR` — DERIVED from that ONE map, · `apps/potential/services/duty_routing.py:37`
-`duty_for_program(program) -> DoctorLinkDuty` — The conveyor's default route: a pure donor round is the 2nd doctor's, · `apps/potential/services/duty_routing.py:31`
-`duty_for_transition(prev, new) -> DoctorLinkDuty | None` — A doctor-authorized transition routes to the side it ADDED: a new donor · `apps/potential/services/duty_routing.py:43`
+`duty_for_plan_doctor(doctor) -> DoctorLinkDuty` — The inverse of `verdict_plan.DUTY_TO_DOCTOR` — DERIVED from that ONE map, · `apps/potential/services/duty_routing.py:38`
+`duty_for_program(program) -> DoctorLinkDuty` — The conveyor's default route: a pure donor round is the 2nd doctor's, · `apps/potential/services/duty_routing.py:32`
+`duty_for_transition(prev, new) -> DoctorLinkDuty | None` — A doctor-authorized transition routes to the side it ADDED: a new donor · `apps/potential/services/duty_routing.py:44`
 
 ## empty
 `empty_placeholder() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:74`
@@ -649,7 +649,7 @@
 `prompt_treatment_supplement() -> str` · `apps/potential/features/potential_pipeline/templates/doctor_1st_templates.py:32`
 
 ## question
-`question_package(contact_id) -> QuestionPackage` — fix-5 F2-68 case-1: what a doctor-bound QUESTION carries beside the · `apps/potential/services/doctor_dispatch.py:597`
+`question_package(contact_id) -> QuestionPackage` — fix-5 F2-68 case-1: what a doctor-bound QUESTION carries beside the · `apps/potential/services/doctor_dispatch.py:595`
 `question_sent(message_id) -> str` — The ask_doctor success line — the posted question's message id. · `apps/potential/mcp_producer_messages.py:215`
 
 ## read
@@ -676,7 +676,7 @@
 `record_verdict_treatment(contact_id, telegram_id, previous_analysis_event_id, original_lang, normalized_by_llm, treatment_end_date, full_ru, full_uz) -> tuple[int, int]` · `apps/potential/services/protocols.py:192`
 
 ## register
-`register() -> None` · `apps/potential/mcp_producer_tools.py:2234`
+`register() -> None` · `apps/potential/mcp_producer_tools.py:2233`
 `register() -> None` · `apps/potential/mcp_tools.py:181`
 
 ## render
@@ -850,7 +850,7 @@
 `find_last_negative_event(events) -> CandidateEvent | None` — Find the LATEST negative event, with CONTACT_REJECTED priority. · `apps/potential/services/history_suggestion.py:168`
 `flew_col() -> str` · `apps/potential/services/report/templates/summary.py:109`
 `fly_ok_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:290`
-`forward_to_doctor(contact_id, verdict_payload) -> bool` — Forward her case to the NEXT doctor — ALL of the cycle's submissions · `apps/potential/services/doctor_dispatch.py:493`
+`forward_to_doctor(contact_id, verdict_payload) -> bool` — Forward her case to the NEXT doctor — ALL of the cycle's submissions · `apps/potential/services/doctor_dispatch.py:491`
 `funnel_label(col) -> str` · `apps/potential/services/report/templates/summary.py:124`
 `group_for_track(row, track_letter) -> PriorityGroup` · `apps/potential/services/track_state/priority.py:86`
 `icon_label(category) -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:33`
@@ -884,7 +884,7 @@
 `role_label_for(performer) -> str` — The bracketed role in the header — «(лаборатория)» / «(врач)». · `apps/potential/features/potential_pipeline/render/thread_message.py:83`
 `row(index, name, view, state_lines, is_new, program_icon) -> str` · `apps/potential/features/potential_pipeline/templates/list.py:108`
 `rows_to_cells(rows) -> list[list[object]]` · `apps/potential/services/report/detailed_rows.py:806`
-`run_sweep_once() -> int` — Re-dispatch every pending collected girl (ANALYSES_COLLECTED without a · `apps/potential/services/doctor_dispatch.py:395`
+`run_sweep_once() -> int` — Re-dispatch every pending collected girl (ANALYSES_COLLECTED without a · `apps/potential/services/doctor_dispatch.py:393`
 `safe_fetch_card(fetcher, contact_id, telegram_id) -> PotentialCardData | None` — Returns None if the contact was deleted between clicks (graceful no-op). · `apps/potential/services/safe_fetch.py:16`
 `scheduled(events, kind) -> bool` · `apps/potential/services/report/event_query.py:73`
 `search(passport_no, dob, phones, exclude_contact_id) -> list[IdentityCandidate]` · `apps/potential/services/identity_search.py:149`
@@ -1127,7 +1127,7 @@
 `DASH = '—'` · `apps/potential/services/report/templates/detail.py:19`
 `DEAD_END_POPUP = {0: ListTemplates.popup_already_first_page, -1: ListTemplate…` · `apps/potential/features/potential_pipeline/render/keyboard_parts.py:21`
 `DEFAULT_FILE_KIND = 'document'` · `apps/potential/services/track_state/conversation_state.py:42`
-`DELIVERY_TOOLS = frozenset({'ask_lab', 'deliver_to_topic', 'ask_doctor', 'del…` · `apps/potential/mcp_producer_tools.py:2229`
+`DELIVERY_TOOLS = frozenset({'ask_lab', 'deliver_to_topic', 'ask_doctor', 'del…` · `apps/potential/mcp_producer_tools.py:2228`
 `DOC_TYPES = frozenset(get_args(PassportDocType.__value__))` · `apps/potential/repositories/passport_repo.py:19`
 `DONOR_AGE_MAX_INCLUSIVE = 31` · `apps/potential/common/constants.py:8`
 `DUTY_TO_DOCTOR = {'surrogate_verdict': 'doctor_1st', 'donor_verdict': 'doctor…` · `apps/potential/services/track_state/verdict_plan.py:39`
@@ -1137,8 +1137,8 @@
 `PAGE_SIZE = 5` · `apps/potential/common/constants.py:5`
 `PASSPORT_FRESH_DAYS = 60` · `apps/potential/common/constants.py:14`
 `POPUP_MAX_LEN = 200` · `apps/potential/common/constants.py:22`
-`PRESS_PRECEDENCE = {'link_by_passport': 0, 'set_switch_program': 1, 'send_to_la…` · `apps/potential/mcp_producer_tools.py:2213`
-`PRODUCER_TOOL_RUNNERS = {'link_by_passport': _run_link_by_passport, 'send_to_lab': _…` · `apps/potential/mcp_producer_tools.py:2198`
+`PRESS_PRECEDENCE = {'link_by_passport': 0, 'set_switch_program': 1, 'send_to_la…` · `apps/potential/mcp_producer_tools.py:2212`
+`PRODUCER_TOOL_RUNNERS = {'link_by_passport': _run_link_by_passport, 'send_to_lab': _…` · `apps/potential/mcp_producer_tools.py:2197`
 `SCREEN_CARD = 'card'` · `apps/potential/repositories/redis_potential_session.py:36`
 `SCREEN_DIALOG = 'dialog'` · `apps/potential/repositories/redis_potential_session.py:39`
 `SCREEN_LIST = 'list'` · `apps/potential/repositories/redis_potential_session.py:35`

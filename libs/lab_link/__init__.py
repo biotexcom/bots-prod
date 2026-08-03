@@ -100,7 +100,8 @@ class LabDispatcher(Protocol):
     # primary-and-transition §4.4 (was fix-3 §4.14 item n): she switched program
     # while her panel is still EMPTY — the lab re-cuts it and repaints board +
     # topic instead of the send being cancelled and re-dispatched. From her
-    # first ACCEPTED analysis the switch is refused on the manager side, and the
+    # first ACCEPTED analysis the switch is refused on the manager side (§4.3),
+    # and the
     # lab-side belt refuses any panel that already holds a fill, so this never
     # arrives mid-collection.
     async def rebuild_send_program(

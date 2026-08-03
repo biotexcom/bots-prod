@@ -328,12 +328,11 @@ class DoctorDispatchService:
             # (`_forward_locked` passes "primary" for the same reason). Without
             # this, `is_retake` (True for EVERY post-close send) would suppress
             # his anketa album and chain replies to a round he never had.
-            round_kind: RoundKindLiteral = (
-                "secondary"
-                if ctxt.is_retake
-                and await self._duty_seen_before(contact_id, expected_duty)
-                else "primary"
-            )
+            round_kind: RoundKindLiteral = "primary"
+            if ctxt.is_retake and await self._duty_seen_before(
+                contact_id, expected_duty
+            ):
+                round_kind = "secondary"
             supplement = None
             if ctxt.ordered_duty is not None:
                 # C5: the package carries the conclusion of the doctor who has
@@ -341,9 +340,8 @@ class DoctorDispatchService:
                 prior = await self._latest_verdict_payload(
                     contact_id, _OTHER_DUTY[ctxt.ordered_duty]
                 )
-                supplement = (
-                    await self._build_supplement(prior) if prior is not None else None
-                )
+                if prior is not None:
+                    supplement = await self._build_supplement(prior)
             try:
                 result = await self._dispatcher.dispatch_case(
                     contact_id=contact_id,
@@ -706,7 +704,9 @@ class DoctorDispatchService:
         )
         return row is not None
 
-    async def _already_sent(self, contact_id: int, send_id: int, duty: str) -> bool:
+    async def _already_sent(
+        self, contact_id: int, send_id: int, duty: DoctorLinkDuty
+    ) -> bool:
         row = await self._pool.fetchval(
             "SELECT id FROM call_bot.candidate_events "
             "WHERE contact_id=$1 AND event_type='sent_to_doctor' "

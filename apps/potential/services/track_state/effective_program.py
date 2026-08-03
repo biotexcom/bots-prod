@@ -103,9 +103,17 @@ def latest_doctor_program_switch(
 ) -> ProgramSwitch | None:
     """The newest doctor-decided program switch, or None (primary-and-transition
     §4.7). Only the DOCTOR orders a transition — a manager-decided switch is not
-    an order and never stamps a routing duty."""
+    an order and never stamps a routing duty.
+
+    Cycle-scoped like `compute_primaries`: the lookup resets on
+    ADDED_TO_PIPELINE — a transition ordered in a previous cycle did not order
+    this cycle's top-up, so after re-entry the stamp falls back to program
+    routing instead of resurrecting the old order's duty."""
     latest: ProgramSwitch | None = None
     for ev in events:
+        if ev.event_type is EventType.ADDED_TO_PIPELINE:
+            latest = None
+            continue
         if (
             ev.event_type != EventType.PROGRAM_SWITCHED
             or ev.payload.get("decided_by") != "doctor"

@@ -110,11 +110,14 @@ def test_a_malformed_send_id_is_skipped_not_raised() -> None:
 
 def test_a_malformed_date_still_closes_the_boundary() -> None:
     # C11: `started` keys on the send id, never on the date — a damaged
-    # `accepted_on` must not leave the program wall open.
-    state = compute_primaries([_accept(1, 7, accepted_on="not-a-date")])
+    # `accepted_on` must not leave the program wall open. The damage itself is
+    # still logged (a silent None would be ungreppable six months later).
+    with capture_logs() as logs:
+        state = compute_primaries([_accept(1, 7, accepted_on="not-a-date")])
 
     assert state.started is True
     assert state.started_on is None
+    assert any(e["event"] == "primaries_payload_malformed" for e in logs)
 
 
 def test_duplicate_accepts_of_one_send_count_once() -> None:

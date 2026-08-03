@@ -576,6 +576,13 @@ def _resolve_plan_stamp(
     }
 
 
+# The ordering stamp's key set — ONE spelling shared by the writer
+# (`_resolve_plan_stamp` above builds exactly these) and the reschedule copy
+# (`_carried_stamp`), so a future 4th stamp key cannot be silently dropped on
+# a re-dispatch (the C10 failure class).
+_ORDERING_STAMP_KEYS: Final = ("verdict_event_id", "plan_step", "ordered_duty")
+
+
 def _carried_stamp(prev: dict[str, Any]) -> dict[str, Any]:
     """C10: a re-dispatch keeps BOTH the round's ordering context and its
     doctor-plan mark. The reschedule payload rebuild copies only program / lab /
@@ -586,11 +593,7 @@ def _carried_stamp(prev: dict[str, Any]) -> dict[str, Any]:
     Copied VERBATIM, never re-derived: the ordering doctor of a moved visit is
     still the doctor who ordered it. A previous payload without a key yields a
     new one without it (additive-only, `database.md` §20)."""
-    return {
-        key: prev[key]
-        for key in ("ordered_duty", "verdict_event_id", "plan_step")
-        if prev.get(key) is not None
-    }
+    return {key: prev[key] for key in _ORDERING_STAMP_KEYS if prev.get(key) is not None}
 
 
 def _send_stamp(
@@ -605,19 +608,15 @@ def _send_stamp(
     and — for a post-primaries top-up with no plan step — the duty of the side a
     doctor-authorized transition ADDED. Absent keys fall back to today's
     program-based routing."""
-    stamp: dict[str, int | DoctorLinkDuty] = dict(
-        _resolve_plan_stamp(
-            args, events, contact_id=contact_id, telegram_id=telegram_id
-        )
+    stamp = _resolve_plan_stamp(
+        args, events, contact_id=contact_id, telegram_id=telegram_id
     )
     if "ordered_duty" in stamp or not primaries.started:
         return stamp
     switch = latest_doctor_program_switch(events)
-    duty = (
-        duty_for_transition(switch.prev_program, switch.program)
-        if switch is not None
-        else None
-    )
+    if switch is None:
+        return stamp
+    duty = duty_for_transition(switch.prev_program, switch.program)
     if duty is not None:
         stamp["ordered_duty"] = duty
     return stamp

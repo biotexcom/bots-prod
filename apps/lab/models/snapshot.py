@@ -114,9 +114,9 @@ def build_initial_snapshot(
 def merge_snapshot_for_program(snap: LabSnapshot, program: LabProgram) -> LabSnapshot:
     """Re-cut the panel for a NEW program (fix-3 §4.14), keeping what survives.
 
-    primary-and-transition §4.6 gave it a SECOND role: it is also the
-    carry-forward constructor for a top-up round, seeding the new panel from
-    the previous round's final snapshot so she is never asked twice.
+    primary-and-transition §4.6 gave it a SECOND role: `carried_forward_snapshot`
+    below rides it to seed a top-up round's panel from the previous round's
+    final snapshot, so she is never asked twice.
 
     A slot the new panel still asks for travels whole — the operator's fills are
     hers, not the program's. A slot the new panel does not ask for drops, and a
@@ -128,6 +128,30 @@ def merge_snapshot_for_program(snap: LabSnapshot, program: LabProgram) -> LabSna
         by_id.get(item.id) or Slot(panel_item=item.id) for item in panel_items(program)
     ]
     return snap.model_copy(update={"program": program, "slots": slots})
+
+
+def carried_forward_snapshot(
+    previous: LabSnapshot, program: LabProgram, passport_name: str | None
+) -> LabSnapshot:
+    """A NEW round seeded from a previous round's final snapshot (§4.6).
+
+    The SLOTS carry (with their form_date / lab_source / file_id / parameters);
+    the previous round's own bookkeeping does not — collected marks, header id,
+    board state and file trail belong to the round that produced them. Living
+    beside the field declarations, this reset list is what a future bookkeeping
+    field must join — a call site three files away cannot know to."""
+    return merge_snapshot_for_program(previous, program).model_copy(
+        update={
+            "passport_name": passport_name,
+            "trail": [],
+            "collected": False,
+            "collected_by": None,
+            "collected_at": None,
+            "collected_reported": False,
+            "header_message_id": None,
+            "board_expanded": False,
+        }
+    )
 
 
 def deviations(snap: LabSnapshot) -> list[tuple[str, Parameter]]:
