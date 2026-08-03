@@ -1,6 +1,6 @@
 # dry symbols — ad_telegram — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: a4b52a7ca · symbols 35 · documented 1 · undocumented 34 -->
+<!-- generated: 4c14692c7 · symbols 35 · documented 1 · undocumented 34 -->
 
 ## already
 `already_in_work(pseudonym) -> str` · `apps/ad_telegram/features/intake/templates.py:145`

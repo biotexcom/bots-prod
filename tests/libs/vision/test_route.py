@@ -1,5 +1,7 @@
 """Precedence table for the per-read vision route (fix-2b §4.2) — pure unit."""
 
+from types import SimpleNamespace
+
 import pytest
 
 from libs.models.enums import FileCategory, LlmProvider, Surface
@@ -159,3 +161,60 @@ def test_every_provider_has_an_other_eye_and_an_error_source() -> None:
     assert set(_SOURCE_OF) == set(LlmProvider)
     for provider in LlmProvider:
         assert _OTHER_EYE[provider] is not provider
+
+
+# ---- lab-one §4.19: the lab eye is Gemini-only ---------------------------
+
+
+async def test_the_lab_surface_never_falls_back_to_the_claude_eye() -> None:
+    """Owner's word: one paid eye per lab file. An unreadable read STAYS
+    unreadable — the matcher escalates it and the operator asks for a clearer
+    photo, which beats a second eye on the same blur."""
+    from unittest.mock import AsyncMock
+
+    from libs.llm.engine.document_reader import DocumentFacts, DocumentReaderService
+    from libs.models.enums import Surface
+
+    gemini = AsyncMock()
+    gemini.read.return_value = DocumentFacts.unreadable()
+    claude = AsyncMock()
+    files = AsyncMock()
+    files.by_telegram_file_id.return_value = SimpleNamespace(
+        gs_uri="gs://b/k", mime="image/jpeg", category=None, contact_id=1
+    )
+    svc = DocumentReaderService(
+        gemini=gemini, claude=claude, files_repo=files, redis=None, escalator=None
+    )
+
+    facts = await svc.read(
+        telegram_id=1, prompt="p", file_id="f", surface=Surface.LAB_OPERATOR
+    )
+
+    assert facts.doc_type == "unreadable"
+    claude.read.assert_not_awaited()
+
+
+async def test_every_other_surface_keeps_its_fallback() -> None:
+    from unittest.mock import AsyncMock
+
+    from libs.llm.engine.document_reader import DocumentFacts, DocumentReaderService
+    from libs.models.enums import Surface
+
+    gemini = AsyncMock()
+    gemini.read.return_value = DocumentFacts.unreadable()
+    claude = AsyncMock()
+    claude.read.return_value = DocumentFacts(doc_type="passport", parse_ok=True)
+    files = AsyncMock()
+    files.by_telegram_file_id.return_value = SimpleNamespace(
+        gs_uri="gs://b/k", mime="image/jpeg", category=None, contact_id=1
+    )
+    svc = DocumentReaderService(
+        gemini=gemini, claude=claude, files_repo=files, redis=None, escalator=None
+    )
+
+    facts = await svc.read(
+        telegram_id=1, prompt="p", file_id="f", surface=Surface.MANAGER_ANALYSES
+    )
+
+    assert facts.doc_type == "passport"
+    claude.read.assert_awaited_once()

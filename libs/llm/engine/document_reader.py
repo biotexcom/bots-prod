@@ -143,6 +143,18 @@ def parse_document_reply(text: str) -> DocumentFacts:
     return DocumentFacts.unreadable(raw=text)
 
 
+def _no_fallback_for(surface: Surface) -> bool:
+    """lab-one §4.19 (owner's word): the LAB arm is Gemini-ONLY.
+
+    An unreadable read there STAYS unreadable — the matcher escalates it and
+    the operator asks for a clearer photo, which is a better answer than a
+    second paid eye on the same blur. Every OTHER surface keeps its fallback,
+    and `claude_reader.py` is untouched."""
+    from libs.models.enums import Surface as _Surface
+
+    return surface is _Surface.LAB_OPERATOR
+
+
 class DocumentReaderService:
     """The ONE shared vision service (unchanged external contract). Holds BOTH
     reader adapters — `GeminiVisionReader` and `ClaudeVisionReader` (Sonnet 5) —
@@ -242,7 +254,7 @@ class DocumentReaderService:
             surface=surface,
         )
         facts = primary_facts
-        if facts.doc_type == UNREADABLE:
+        if facts.doc_type == UNREADABLE and not _no_fallback_for(surface):
             logger.warning(
                 "vision_fallback",
                 tid=telegram_id,
