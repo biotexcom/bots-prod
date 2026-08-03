@@ -161,6 +161,9 @@ class BoardService:
             # the rebuilt topic lost the anchor message — no native reply
             msg_id, file_msg_ids = await self._post(cfg, thread_id, text_uz, files)
         ref_thread_id = thread_id
+        # lab-one §4.1: a manager's message into her topic is the room being
+        # alive — it resets the 5h quiet clock the sweep computes.
+        await self._repo.touch_activity(send_id)
         for (file_id, kind), file_mid in zip(files, file_msg_ids, strict=True):
             await record_delivered_ref(
                 self._delivered,

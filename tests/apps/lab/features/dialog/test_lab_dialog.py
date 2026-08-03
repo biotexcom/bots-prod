@@ -152,6 +152,7 @@ class _Deps(Provider):
             manager=self._m.manager,
             conductor=self._m.conductor,
             sender=self._m.sender,
+            repo=self._m.repo,
         )
 
 
@@ -226,12 +227,16 @@ async def test_girl_topic_text_is_enqueued(
     assert isinstance(line, TopicLine)
     assert line.surface == "lab_operator"
     assert line.from_id == 9001
+    # lab-one §4.1: the lab writing in her topic resets the 5h quiet clock.
+    mocks.repo.touch_activity.assert_awaited_once_with(5)
 
 
 async def test_dead_girl_topic_is_ignored(mocks: _Mocks) -> None:
     mocks.repo.by_thread.return_value = None
     conductor = await _run_text(mocks, _msg())
     conductor.submit.assert_not_awaited()
+    # …and a topic with no live send never touches a clock that is not hers.
+    mocks.repo.touch_activity.assert_not_awaited()
 
 
 async def test_mention_is_urgent(

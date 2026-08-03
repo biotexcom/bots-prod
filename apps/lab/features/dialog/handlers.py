@@ -110,9 +110,14 @@ def create_lab_dialog_router() -> Router:
         # messages arrive with message_thread_id=None.
         if thread_id is None or thread_id == GENERAL_THREAD_ID:
             return
-        if await repo.by_thread(thread_id) is None:
+        send = await repo.by_thread(thread_id)
+        if send is None:
             # A girl topic with no live send is plain group chatter.
             return
+        # lab-one §4.1: the lab writing in her topic is the room being alive —
+        # it resets the 5h quiet clock the sweep computes. The send is already
+        # fetched above; no second query.
+        await repo.touch_activity(send.id)
         force_uz()
         await _retire_live_keyboards(msg, state, sender)
         line = TopicLine(
@@ -221,6 +226,7 @@ async def _run_lab_confirm(
             data=data,
             sink=deps.sink,
             manager=deps.manager,
+            repo=deps.repo,
         )
         if committed and row is not None:
             edited = await write_confirmed_fate(proposals, row, presser_id=presser_id)
@@ -357,6 +363,7 @@ async def _commit_lab_verdict(
     data: dict[str, Any],
     sink: CandidateLabSink,
     manager: LabDialogProcessManager,
+    repo: LabRepository,
 ) -> bool:
     """C-Exec-6 pure-code commit (owner revision 2026-07-18): SINK FIRST — the
     sink event lights the manager's badge; the operator's own words already
@@ -377,6 +384,9 @@ async def _commit_lab_verdict(
     # fix-3 §4.19: every lab dialog now belongs to a girl's topic, so the FSM
     # always carries her send — the surface key is that send id.
     send_id = int(data["send_id"])
+    # lab-one §4.1: the ✅ commit is the lab acting in her room — it resets the
+    # 5h quiet clock the sweep computes.
+    await repo.touch_activity(send_id)
     contact_id = data.get("contact_id")
     flow_run_id = str(data.get("flow_run_id", ""))
     if contact_id is not None and send_id is not None:

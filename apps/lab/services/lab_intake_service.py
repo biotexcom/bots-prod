@@ -566,6 +566,9 @@ class LabIntakeService:
             status="processing",
             source_message_id=source_message_id,
         )
+        # lab-one §4.1: a file landing in her topic is the room being alive —
+        # it resets the 5h quiet clock the sweep computes.
+        await self._repo.touch_activity(send_id)
         logger.info("lab_intake_journaled", queue_id=queue_id, file_id=file_id)
         return queue_id
 
