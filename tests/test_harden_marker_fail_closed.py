@@ -118,7 +118,11 @@ def test_legitimate_edits_still_pass(repo: Path, relative: str) -> None:
 def test_marker_present_passes(repo: Path) -> None:
     marker = repo / "others/harden/marker.md"
     marker.parent.mkdir(parents=True)
-    marker.write_text("target: x\ndocs-fetch: y\n", encoding="utf-8")
+    # form: is part of the marker contract since lab-one (repair 425): the
+    # marker must DECIDE the repair's form, and the gate checks completeness.
+    marker.write_text(
+        "target: x\ndocs-fetch: y\nform: test — probe proves it\n", encoding="utf-8"
+    )
     assert _run(_gated(repo)) == 0
 
 

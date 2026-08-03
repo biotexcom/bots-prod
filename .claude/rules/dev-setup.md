@@ -8,11 +8,10 @@
 2. Caddy (already running on the server) reverse-proxies `https://{DOMAIN}` → `localhost:8080`.
 3. On startup the bot registers its Telegram webhook at `https://{DOMAIN}/webhook/telegram`.
 - Note: Postgres + Redis must be running. If not: `sudo systemctl start postgresql redis-server`
-- Warning: the checked-in `.env.test` already sets `LAB__BOT_API_BASE_URL`, which makes the
-  local Bot API server container (setup steps in the «Local Bot API server» section, further
-  down this same file) REQUIRED at boot, not optional — with it down, startup dies in
-  `setup_bot_info` with a `TelegramNetworkError` to `localhost:8081`. This is the authoritative
-  statement of that requirement; the section below covers why the container exists and how to bring it up.
+- Warning: the checked-in `.env.test` sets `LAB__BOT_API_BASE_URL`, making the local Bot API
+  container REQUIRED at boot — with it down, startup dies in `setup_bot_info` with a
+  `TelegramNetworkError` to `localhost:8081`. Authoritative; the «Local Bot API server»
+  section below covers why the container exists and how to bring it up.
 ## Test database — dedicated per-worker Postgres container (always-on)
 Tests run against a SEPARATE disposable Postgres in Docker — NOT the native systemd
 Postgres (that one still serves `bots_dev` for the locally-run bot). The test container
@@ -43,35 +42,23 @@ fastest — full suite ~15 s vs the 32.5 s single-worker-group baseline. Light o
 (`-n 24`) measured ~3 s SLOWER (DB-bound tests contend on the pool), so keep `-n auto`.
 ## Local Bot API server — run it to exercise `apps/lab` file intake (dev)
 <!-- harden: lab-one T21 §4.18 · guard `tests/apps/lab/services/test_lab_intake_video.py::test_a_big_file_on_a_cloud_session_is_refused_at_once` -->
-Two separate facts, do not conflate them (they were once merged from two rule repairs):
-- FUNCTIONALLY the container serves ONE thing — running `apps/lab`'s file intake with big files
-  on your own box. Editing lab code and every other project need nothing from it.
-- OPERATIONALLY, while your `.env.test` sets `LAB__BOT_API_BASE_URL`, the WHOLE app needs the
-  container at boot — startup dies in `setup_bot_info` without it (the Warning bullet in
-  «Running locally» above is the authoritative statement). To boot without the container,
-  unset `LAB__BOT_API_BASE_URL` in your `.env.test` — then everything except big-file lab
-  intake works on Telegram's cloud API.
-
-On the cloud API a downloaded file's bytes stream through the bot and hit a size cap (the number
-lives at `core.telegram.org/bots/api#getfile` — read it there). A УЗИ clip exceeds it, so the bot
-answers «⚠️ Файл слишком большой для этого режима» and closes the file. That is the CORRECT
-production answer for that transport (pinned by the guard test named in the marker above:
-`test_a_big_file_on_a_cloud_session_is_refused_at_once`) — it just is not the path you meant to
-exercise. With the container, downloads have no size limit and `getFile` returns an absolute
-on-disk path, so the bytes never pass through the bot.
-
-When boot succeeds, the transport the process ended up with is printed once:
-`lab_transport_mode mode=local|cloud` (`cloud` is observable only with
-`LAB__BOT_API_BASE_URL` unset — with it set, a missing container kills boot instead).
-
-A `telegram-bot-api --local` container runs beside host uvicorn. The webhook is UNCHANGED
-(`DOMAIN` → Caddy → uvicorn :8080).
+Two facts, not one: FUNCTIONALLY the container serves only `apps/lab`'s big-file intake —
+every other project needs nothing from it. OPERATIONALLY, while `.env.test` sets
+`LAB__BOT_API_BASE_URL`, the WHOLE app needs it at boot («Running locally» Warning above,
+authoritative). To boot without it, unset that var — then everything except big-file lab
+intake works on Telegram's cloud API.
+On the cloud API the bytes stream through the bot and hit a size cap (the number lives at
+`core.telegram.org/bots/api#getfile` — read it there); a УЗИ clip exceeds it → «⚠️ Файл слишком
+большой для этого режима», the file closed — the CORRECT cloud answer (pinned by the marker's
+guard test). With the container, downloads are uncapped and `getFile` returns an absolute
+on-disk path. A successful boot prints the chosen transport once: `lab_transport_mode
+mode=local|cloud` (`cloud` only with the var unset — set + no container = dead boot). The
+container runs beside host uvicorn; the webhook is UNCHANGED (`DOMAIN` → Caddy → uvicorn :8080).
 - `.env.test`: `TELEGRAM_API_ID`/`TELEGRAM_API_HASH` (my.telegram.org),
   `LAB__BOT_API_BASE_URL=http://localhost:8081`, and set BOTH `TG_BOT_API_DIR` and
-  `LAB__BOT_API_WORK_DIR` to the SAME absolute host path, `HOST_UID`/`HOST_GID` = your
-  `id -u`/`id -g`. **Set both dir vars to the SAME path.** A mismatch stalls every intake permanently — the
-  host has to open and unlink the exact path `getFile` returns, and a different path never
-  resolves itself.
+  `LAB__BOT_API_WORK_DIR` to the **SAME absolute host path**, `HOST_UID`/`HOST_GID` = your
+  `id -u`/`id -g`. A dir-var mismatch stalls every intake permanently — the host has to open
+  and unlink the exact path `getFile` returns, and a different path never resolves itself.
 - One-time logOut (DEV token, NEVER prod): `curl ".../bot<DEV_TOKEN>/logOut"` — one-way for ~10 min.
 - Up: `docker compose --env-file .env.test -f deployment/dev/compose.dev.yaml up -d`, then run uvicorn
   as usual. Teardown: same with `down`.
