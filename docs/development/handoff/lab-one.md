@@ -8,7 +8,7 @@
 ## Checklist
 - [x] Design · commit `48a8f8ee7`
 - [x] Plan · commit `aaa9760c3`
-- [ ] Execute · commit ``
+- [~] Execute · IN PROGRESS — T1–T8, T10–T15 done (17 commits, `23e068108`…`8d0ab9e3d`); T16 onward NOT started
 - [ ] Post-work · commit ``
 
 ## WHAT this phase is
@@ -77,9 +77,55 @@ Full evidence in plan §4 (Clarify log):
   statements: normalize inside `replace_contact_phones` + `move_to_trash` → data fix →
   `NOT VALID` CHECK → `VALIDATE`.
 
-## SCOPE of next step
-Execute the plan's 29 tasks IN ORDER, one commit per green task, with the three
-checkpoints. Sequence: T1–T2 (probes, FIRST) → PART A (T3–T8, T10–T12) → CHECKPOINT A →
+## SCOPE of next step — RESUME Execute at T16
+**16 of 29 tasks are DONE, green and committed.** The suite is at
+**8879 passed, 7 skipped, 1 xfailed** (baseline was 8768) and ruff+mypy are
+clean over `apps`, `libs`, `scheduled_jobs.py`, `main.py`. `git log` is the
+ledger: every task boundary is a green commit, so resume by reading it, not by
+re-deriving.
+
+DONE: T1 T2 (probes) · T3 T4 T5 T6 T7 T8 T10 T11 T12 (PART A) · CHECKPOINT A ·
+T13 T14 T15 (PART B so far).
+NEXT: **T16**, then T9 (immediately after T16 — it depends on `_fork_exception`),
+T17, T18–T22, CHECKPOINT B, T23 T24, CHECKPOINT C, T25 T26, T27 T28 T29.
+
+### T16 was STARTED and deliberately REVERTED — read this before redoing it
+The production half was written, typed clean and then rolled back, because it
+turns 23 tests red and its repointing only closes together with T17
+(`final_check` → `complete_collection`). Committing half of it would have left a
+red suite. Nothing of it is in the tree; these findings are, so the next session
+does not pay for them twice:
+
+1. **Step 5's replacement shape.** `intake_file`'s operator run becomes
+   `_match_and_record(ctx, mime=…, record_id=…)`. It must report THREE outcomes
+   — forked to the operator / recorded cleanly / failed — so a bare
+   `str | None` is not enough; a tiny frozen `_MatchOutcome(forked: bool,
+   error: str | None)` is what typed cleanly.
+2. **`_perceive` is its own seam:** `prefetcher.claim(file_id)` first, live
+   `reader.read(...)` on a miss, `DocumentFacts.unreadable()` when no reader is
+   wired (which escalates — the safe direction). `LabIntakeService` therefore
+   gains a `reader: DocumentReaderService | None` dep beside `prefetcher`.
+3. **DELETE the category glance fork in `_try_shortcut`, do not keep it beside
+   the matcher.** It routes on the classifier's `FileCategory` while the matcher
+   routes on the eye's `doc_type` — two vocabularies answering one question is
+   exactly the mis-route Clarify C5 warns about. `_try_shortcut` keeps ONLY the
+   known-file reuse (row 26).
+4. **`_fork_exception` needs a `FileCategory` for the marker line**, which the
+   escalation does not carry: map it (`UNKNOWN_WHOSE`/`DISPUTED_MATCH` →
+   `ANALYSIS_FORM`, the rest → `OTHER`) and append the machine reason in
+   brackets after `file_marker_line(...)`.
+5. **The test repointing is a FIXTURE change first, not 23 test changes.**
+   `tests/apps/lab/services/conftest.py`'s `_stub_operator_records_trail` /
+   `_stub_operator_records_full_panel` stub the OPERATOR TURN; they must stub
+   the EYE instead (`svc._prefetcher.claim` returning `DocumentFacts` whose
+   `analyses[].name` are the panel items' `display` values, `patient_name="X"`
+   — the fixture girl's one-token passport name, which matches itself). That
+   one change took the failures from 23 to 16; the remaining 16 are tests about
+   `final_check` / the operator arm / the glance fork specifically, and they
+   belong with T17.
+
+Then continue the plan's 29 tasks IN ORDER, one commit per green task, with the
+remaining checkpoints. Sequence: T1–T2 (probes, FIRST) → PART A (T3–T8, T10–T12) → CHECKPOINT A →
 PART B (T13–T22, with **T9 executed right after T16** — it depends on `_fork_exception`)
 → CHECKPOINT B → PART C (T23–T24) → CHECKPOINT C → brains (T25–T26) → knowledge
 (T27–T29). Every task in the plan names its exact files, interfaces, failing test, run
@@ -127,6 +173,32 @@ Carried from Design, still true:
   owes a LIVE acceptance check; do not assume the code reading closes it.
 - The design names exact refusal-SENSE strings for `ProducerMsg` (machine-facing English);
   user-facing wording is ALWAYS brain-composed — never turn a sense line into a template.
+
+NEW, learned at EXECUTE (each cost real time — do not re-derive):
+- **A DI SIGNATURE change is a park-wide change.** T14 added a dep to
+  `LabIntakeProvider`; four DOCTOR test containers list providers by hand and
+  include the lab set, so their graphs stopped resolving. I missed it because
+  after T14 I ran only `tests/apps/lab/` and `tests/libs/vision/`. After ANY
+  provider signature change, run `uv run pytest tests/`, not the subtree.
+- **Eight hand-written test containers now need `VisionPrefetchService`** —
+  four lab (`test_lab_wiring_smoke`, `test_lab_sweep_job`, `board/test_setup`,
+  `providers/test_lab_providers`) and four doctor. Production is fine:
+  `VisionProvider` is already in `get_libs_providers()`.
+- **The one-boundary drift-lock greps PROSE, not just code.** T12's explanatory
+  COMMENT named `ANALYSIS_ACCEPTED` and the lock went red. Say «the boundary
+  event», never its name, outside `primaries.py`.
+- **A retry reason that goes through `str.format` must double its literal JSON
+  braces.** T10's kind reason carried `{"kind": "relay_out"…}` and raised
+  `KeyError` at block time — caught only because a test drove the block path.
+- **The shipped self-report belt already owns the single-id anchor case**, so a
+  new anchor rule only covers the MULTI-id gap; a test that expects the new
+  wording on a single-id reply will fail with the old belt's message instead.
+- **`AsyncMock(spec=…)` defaults are TRUTHY**, which silently arms any new
+  `if await repo.something()` guard everywhere. T8's harness needed
+  `closing_event_at.return_value = None` as an explicit default.
+- **`mark_no_show`/`cancel_send` tests must re-fetch:** the rename paints from
+  the send read AFTER the transition, so a static `repo.get.return_value` shows
+  the pre-close status. Use `side_effect=[before, after]`.
 
 NEW, learned at Plan (each cost real time to find — do not re-derive):
 - **The migration number is 026, not 021.** The old «021 is taken» note was two migrations
@@ -187,7 +259,40 @@ NEW, learned at Plan (each cost real time to find — do not re-derive):
   blocked by the same hook so it can inspect the staged docs.
 
 ## NOT DONE / residual (mandatory)
-- No code was written this stage — Plan only. Zero production files changed.
+- **T16–T29 are not started** (see the resume block above). T16 was begun and
+  reverted on purpose; its findings are recorded there.
+- **The T15 acceptance gate could not be run as the plan specified — the corpus
+  is not what the plan assumed.** The №24 corpus (`others/harvest/data/`, 4332
+  labeled rows) labels MESSAGES by discourse category (`other`, `own_question`,
+  `verdict`, …) plus a media inventory of raw files. It has NO per-file ground
+  truth: no doc_type, no panel slot, no «this form belongs to that girl». So
+  «run the matcher over the labeled corpus and compare slot decisions» has
+  nothing to compare against. Building that ground truth means reading thousands
+  of medical images and hand-labelling them — a phase of its own.
+  What SHIPPED instead measures the actual risk axis against 60 REAL corpus
+  names: **0 false accepts in 3532 wrong pairings**, own form accepted 60/60,
+  escalation mix 3484 `unknown_whose` + 48 `disputed_match`, and an
+  **indistinguishable band of 8 pairs (0.23%)** pinned under 1%. The band is a
+  stated residual — names within one edit per token are ONE person by design,
+  and in this corpus every such pair IS one girl typed twice («Ендирбаева
+  Фарида»/«Ендербаева Фарида», 34 seconds apart in the same manager's
+  messages). **Owner decision, 🟡:** two genuinely different girls whose names
+  are that close would be conflated; the lever is `MAX_TOKEN_EDITS=0`, paid for
+  in escalations. Thresholds shipped UNCHANGED.
+- **The alias dictionary is SEEDED, not corpus-mined.** `_ALIASES` in
+  `apps/lab/features/board/panels.py` carries the RU/UZ/EN spellings and the
+  abbreviations Uzbek labs print, per slot. It was written from the panel
+  definitions and domain knowledge, NOT measured against real forms (see the
+  corpus finding above). A missing alias costs an escalation, which is visible
+  and cheap; the drift-lock only proves every slot HAS aliases and that none is
+  short enough to match as a substring by accident (it caught `"RW"`).
+- **T21's prod pre-audit SELECT, T24's migration, the live General-hint language
+  check and the new bank case numbers are all still owed** — they belong to
+  tasks not yet started.
+- Two probes were RUN this session and both came back GREEN, so no fallback
+  branch is owed: T2 (PostToolUse carries `tool_response`; for an MCP tool it is
+  the CONTENT BLOCK LIST, not the returned dict) and T10 step 0 (a ContextVar
+  set by the runner IS visible in the Stop hook).
 - **T2's probe (PostToolUse `tool_response` at runtime) was NOT run** — only the SDK TYPE
   was verified (`claude_agent_sdk/types.py:317-325` carries the field). Running it costs
   one real Claude turn on the shared rate limit, which belongs to Execute, not Plan. Task
@@ -269,8 +374,9 @@ The worktree is still on disk; remove it once Execute has a home
 (`git worktree remove <path>` + `git worktree prune`).
 
 ## NEXT
-Execute — invoke `dev-execute` → work through
-`docs/development/plans/2026-08-03-lab-one-plan.md` T1…T29, one commit per green task.
+Execute (RESUME) — invoke `dev-execute` → work through
+`docs/development/plans/2026-08-03-lab-one-plan.md` from **T16**, one commit per
+green task. T1–T15 are done; do NOT redo them (`git log` is the proof).
 Session model per `agent-models.md`: **Opus 5 + xhigh** (Plan/Execute — code against ready
 decisions; ultracode adds nothing there since subagents are forbidden for the stage's work).
 
