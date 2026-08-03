@@ -368,6 +368,9 @@ async def run_works(
         ),
     )
     for name, launch, ingest in legs:
+        if name not in config.works_legs:
+            logger.info("work_skipped_by_config", work=name)
+            continue
         logger.info("work_started", work=name)
         outcome = await run_claude(launch, claude_bin=config.claude_bin)
         # Works spend is recorded ON TOP of the repair budget (split

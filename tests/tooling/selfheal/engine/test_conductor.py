@@ -373,6 +373,43 @@ async def test_works_cost_is_recorded_but_never_eats_the_repair_budget(
     assert row["meta"]["retro_cost_usd"] == pytest.approx(4.68 * 3)
 
 
+async def test_works_legs_retro_only_runs_one_work(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Owner 2026-08-03: a manual re-equip pass wants ONLY the retro (parked
+    # rows advance) without paying for mock-sync + checkup every time.
+    monkeypatch.setenv("CLAUDE_SHIM_COST", "4.68")
+    monkeypatch.setenv("CLAUDE_SHIM_RESULT", "[]")
+    await run_selfheal_migrations(selfheal_pool)
+    await SelfhealStore(selfheal_pool).set_state(
+        "doors", "closed", reason="test", changed_by="test"
+    )
+
+    with structlog.testing.capture_logs() as logs:
+        summary = await run_conductor(
+            _config(
+                sandbox,
+                claude_shim,
+                tmp_path,
+                skip_works=False,
+                works_legs=("retro",),
+                limits=_WORKS_LIMITS,
+            ),
+            pool=selfheal_pool,
+        )
+
+    assert summary.status == "completed"
+    assert summary.works_cost_usd == pytest.approx(4.68)  # ONE leg, not three
+    started = [e["work"] for e in logs if e["event"] == "work_started"]
+    skipped = [e["work"] for e in logs if e["event"] == "work_skipped_by_config"]
+    assert started == ["retro"]
+    assert skipped == ["mock_sync", "checkup"]
+
+
 async def test_garbled_work_output_writes_nothing_and_never_fails_the_run(
     selfheal_pool: asyncpg.Pool,
     claude_shim: Path,

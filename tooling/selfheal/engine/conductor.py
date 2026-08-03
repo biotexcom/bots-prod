@@ -129,6 +129,10 @@ class ConductorConfig:
     holdback: Path = HOLDBACK_DIR
     lock_path: Path = DEFAULT_LOCK_PATH
     skip_works: bool = False
+    #: Which Saturday works run when they run at all. A manual re-equip pass
+    #: wants ONLY the retro (parked rows get advanced) without paying for
+    #: mock-sync + checkup every time (owner 2026-08-03).
+    works_legs: tuple[str, ...] = ("retro", "mock_sync", "checkup")
     skip_estate_refresh: bool = False
     backups_dir: Path = _REPO_ROOT / "tooling/selfheal/backups"
     projects_dir: Path = Path.home() / ".claude" / "projects"
@@ -979,13 +983,24 @@ async def _main() -> None:
         "--run-type", choices=("saturday", "manual"), default="saturday"
     )
     parser.add_argument("--skip-works", action="store_true")
+    parser.add_argument(
+        "--works",
+        choices=("all", "retro"),
+        default="all",
+        help="which Saturday works run: 'retro' re-equips parked rows without "
+        "paying for mock-sync + checkup (ignored with --skip-works)",
+    )
     args = parser.parse_args()
     setup_logging(json_logs=False)
+    legs = (
+        ("retro",) if args.works == "retro" else ("retro", "mock_sync", "checkup")
+    )
     summary = await run_conductor(
         ConductorConfig(
             run_type=args.run_type,
             triggered_by="timer" if args.run_type == "saturday" else "owner",
             skip_works=args.skip_works,
+            works_legs=legs,
         )
     )
     print(
