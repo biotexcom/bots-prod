@@ -243,12 +243,21 @@ NEW, learned at Plan (each cost real time to find — do not re-derive):
   certifies nothing — Execute is the real judge, and a task that turns out under-specified
   is a defect to journal, not to argue with.
 
-## Branch state
-The Plan stage's commits (`aaa9760c3` · `1ee1eab49` · `4d75524c3` · `ab9dbcb57`, plus the
-Design pair) were fast-forwarded from `worktree-primary-transition` into `master` at the
-end of this session — Execute starts from `master` in the main checkout and needs no
-merge step. The worktree itself is still on disk; remove it once Execute has a home
-(`git worktree remove <path>` + `git worktree prune`).
+## Branch state — NOT merged (read before starting Execute)
+Everything (the Design pair + the Plan commits `aaa9760c3` · `1ee1eab49` · `4d75524c3` ·
+`ab9dbcb57` · `ff9de55e5`) lives ONLY on `worktree-primary-transition`. `master` sits at
+`7ab395e0a` and is a strict ancestor, so the fast-forward is clean and conflict-free.
+
+The merge was ATTEMPTED at the end of the Plan session and BLOCKED: `checkout-claim-guard.sh`
+runs in enforce mode and the main checkout carries a live claim from another session
+(`a0ef4581-…`, PID 329926, claimed 09:55, still running). That checkout is ON `master`
+with a clean tree, so moving the ref under a live session is exactly what the guard exists
+to prevent — the block is correct in mechanism even if that session is working elsewhere.
+
+**Execute must NOT start on `master` assuming the plan is there.** Either work in this
+worktree (its branch already has everything), or first fast-forward `master` onto
+`worktree-primary-transition` from a session that owns the main checkout, then remove this
+worktree (`git worktree remove <path>` + `git worktree prune`).
 
 ## NEXT
 Execute — invoke `dev-execute` → work through
