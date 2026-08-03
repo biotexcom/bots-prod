@@ -88,6 +88,8 @@ Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_c
 | `lab_collect_summary_raised` | ERROR | (§4.14) `send_id` — the summary turn raised; the round does NOT close (F2-59 requires the texts), and the error reaches the topic |
 | `lab_intake_completion_raised` | ERROR | (§4.14) `send_id` — the completion check itself raised AFTER the file was recorded; logged loud rather than parked (a recorded file is never re-queued, #11) |
 | `lab_relay_duty_unbacked` | ERROR | (§4.6) the relay-duty belt's SECOND violation on one batch — the answer still does not leave the room after one redo, so the turn passes LOUDLY to the error topic rather than blocking the room. The first violation is a silent in-batch redo (`claim_guard_retry`, `libs/llm/hooks/claim_guard.py`) |
+| `claim_guard_candidates_unparsed` | WARNING | `head` (first 80 chars) — `search_identity`'s reply looked payload-shaped but did not parse: envelope DRIFT, not «nothing found»; without this line the §4.21 coverage belt would go dark silently (post-work) |
+| `lab_size_preflight_bypassed` | WARNING | `file_id` — Telegram's `getFile` omitted `file_size` on a CLOUD session, so §4.18's too-large refusal could not run; the download proceeds and this line is the only trace if it then hangs (post-work) |
 | `lab_transport_mode` | INFO | (§4.18) emitted at board boot — which Telegram transport this process is on (local Bot API vs cloud), so a size rejection in the log can be read against the transport that caused it |
 
 **Two names the lab-one PLAN listed that were never emitted** (recorded so nobody hunts for them): `lab_topic_tail_deleted` — the closed-round deletion runs through the SHARED sweep, which logs `topic_sweep_run` with a `deleted` count (`libs/topics/topic_service.py`); and `lab_relay_duty_retry` — the first relay violation reuses the shared belt event `claim_guard_retry` rather than minting a lab-specific one.
@@ -188,6 +190,7 @@ hunts for them; a ✅ press landing on General today logs only
 |---|---|---|
 | `group_access_denied` | INFO | `chat_id`, `user_id`, `surface` — a non-operator pressed a board button |
 | `group_text_deleted` | INFO | `chat_id`, `user_id`, `allowed` — text in the board topic (bot-cards-only) or non-operator text deleted |
+| `general_hint_post_failed` | ERROR | `chat_id`, `user_id` — the self-deleting hint could not be posted (rights revoked / migration / transient); the junk message is STILL scheduled for deletion — the deletion is the guard's contract, the hint a courtesy (post-work, error-handling.md §5) |
 | *(retired)* `group_delete_skipped` | — | no writer (grep empty): the guard now hands both ids to the shared `schedule_delete`, which suppresses an already-gone message itself rather than logging a skip |
 
 ## Receive milestones + dialog (Conveyor-1d)
