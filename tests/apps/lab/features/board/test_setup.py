@@ -24,6 +24,7 @@ from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.link_tokens import LinkTokenProvider
+from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.providers.topic_turns import TopicTurnsProvider
 
 
@@ -72,6 +73,7 @@ def _container(settings: Settings) -> AsyncContainer:
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
         DeliveredRefsProvider(),
+        ObserverProposalsProvider(),  # lab-one: the sweep predicate's relay side
         TopicTurnsProvider(),  # f8b deliveries map (Pool from _TestInfra)
         LabSinkProvider(),
         MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook  # C-Exec-4

@@ -32,11 +32,15 @@ type LabEventRow = tuple[LabEventType, dict[str, Any], int | None]
 
 @dataclass(frozen=True, slots=True)
 class OverdueTopicRow:
-    """A send with a live topic that is idle past the cutoff — sweep candidate."""
+    """A send with a live topic that is idle past the cutoff — sweep candidate.
+
+    `last_activity_at` rides along because the 12h open-round test moved out of
+    the SQL cutoff and into the source's Python arm (lab-one §4.1)."""
 
     id: int
     lab_id: int
     topic_thread_id: int
+    last_activity_at: datetime
 
 
 @dataclass(frozen=True, slots=True)
@@ -252,22 +256,45 @@ class LabRepository:
             return []
         return [FileRef(file_id=row["passport_file_id"], kind="photo", caption="")]
 
-    async def overdue_topics(self, cutoff: datetime) -> list[OverdueTopicRow]:
-        """Sends with a live topic, not no-show, idle since before `cutoff`."""
+    async def overdue_topics(
+        self, quiet_cutoff: datetime, ceiling_cutoff: datetime
+    ) -> list[OverdueTopicRow]:
+        """Sweep CANDIDATES: sends with a live topic that are either quiet since
+        before `quiet_cutoff`, or closed since before `ceiling_cutoff`.
+
+        A SUPERSET for both lab-one §4.1 clocks — `LabOverdueTopicSource` makes
+        the actual per-row decision. The closed arm cannot be folded into the
+        quiet cutoff: a round closed 49h ago whose topic got a message an hour
+        ago must still hit the 48h hygiene ceiling (Clarify C12).
+
+        `status <> 'no_show'` is deliberately GONE (lab-one §4.1): it was only
+        correct while `mark_no_show` deleted the topic itself, and from now on a
+        no-show topic keeps its 🔴 tail and needs this sweeper like any other."""
         rows = await self._pool.fetch(
             """
-            SELECT id, lab_id, topic_thread_id
-            FROM call_bot.lab_sends
+            SELECT id, lab_id, topic_thread_id, last_activity_at
+            FROM call_bot.lab_sends s
             WHERE topic_thread_id IS NOT NULL
-              AND status <> 'no_show'
-              AND last_activity_at <= $1
+              AND (
+                s.last_activity_at <= $1
+                OR EXISTS (
+                  SELECT 1 FROM call_bot.lab_events e
+                  WHERE e.send_id = s.id
+                    AND e.event_type IN ('collected', 'cancelled', 'no_show')
+                    AND e.created_at <= $2
+                )
+              )
             ORDER BY id
             """,
-            cutoff,
+            quiet_cutoff,
+            ceiling_cutoff,
         )
         return [
             OverdueTopicRow(
-                id=r["id"], lab_id=r["lab_id"], topic_thread_id=r["topic_thread_id"]
+                id=r["id"],
+                lab_id=r["lab_id"],
+                topic_thread_id=r["topic_thread_id"],
+                last_activity_at=r["last_activity_at"],
             )
             for r in rows
         ]

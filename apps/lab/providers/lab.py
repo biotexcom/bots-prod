@@ -25,6 +25,7 @@ from apps.lab.services.send_service import SendService
 from apps.lab.services.topic_sweep_source import LabOverdueTopicSource
 from libs.files.repo import FilesRepository
 from libs.flows.delivered_refs import DeliveredRefsRepo
+from libs.flows.observer_protocols import ProposalStateReader
 from libs.lab_link import CandidateLabSink, CollectedSetReader, LabDispatcher
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
@@ -125,9 +126,18 @@ class LabProvider(Provider):
 
     @provide(scope=Scope.REQUEST)
     def overdue_source(
-        self, repo: LabRepository, registry: dict[int, LabConfig]
+        self,
+        repo: LabRepository,
+        registry: dict[int, LabConfig],
+        delivered: DeliveredRefsRepo,
+        proposals: ProposalStateReader,
     ) -> LabOverdueTopicSource:
-        return LabOverdueTopicSource(repo, registry)
+        # Both new deps already resolve from `get_libs_providers()`
+        # (DeliveredRefsProvider / ObserverProposalsProvider) — no registration
+        # line is added anywhere (DI §6's trap).
+        return LabOverdueTopicSource(
+            repo, registry, delivered=delivered, proposals=proposals
+        )
 
     @provide(scope=Scope.APP)
     def lab_send_watchman(

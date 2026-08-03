@@ -739,6 +739,16 @@ It stays ONE query returning a superset of candidates; the arms below decide.
 The doctor's own `overdue_topics` (`apps/doctor/repositories/case_repo.py:248`)
 is a DIFFERENT method on a different class — untouched.
 
+Third consequence, same root: **`OverdueTopicRow` gains `last_activity_at`.**
+Today the 12 h open-round test IS the SQL cutoff, so the row never had to carry
+the column. Now the query returns a superset (quiet cutoff 5 h), so the open
+arm must re-test 12 h in Python and needs the value. Additive field, one extra
+column in the SELECT.
+
+`overdue()` emits EVERY registry-known candidate with `is_deletable` computed,
+rather than filtering the list: the field exists for exactly this and
+`TopicService.sweep` already skips a `False` item (`topic_service.py:317-318`).
+
 **TDD steps:**
 1. Write the table-driven test with a fake repo + fake readers and a frozen `now`
    (`frozen_now` per `testing.md` §16 — patch `libs.core.timezone`, never the

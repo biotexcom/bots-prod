@@ -26,6 +26,7 @@ from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.link_tokens import LinkTokenProvider
+from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.providers.topic_turns import TopicTurnsProvider
 
 # testing.md §19: a hung await must not wedge the xdist worker.
@@ -88,6 +89,7 @@ async def test_lab_providers_resolve_in_container(settings: Settings) -> None:
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _Infra)
         DeliveredRefsProvider(),  # f8b deliveries map (Pool from _Infra)
+        ObserverProposalsProvider(),  # lab-one: the sweep predicate's relay side
         TopicTurnsProvider(),  # ф5а conductor (setup registers the lab runner)
         LabSinkProvider(),
         MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook  # C-Exec-4
@@ -118,6 +120,7 @@ async def test_discover_lab_features_returns_board_router(settings: Settings) ->
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _Infra)
         DeliveredRefsProvider(),  # f8b deliveries map (Pool from _Infra)
+        ObserverProposalsProvider(),  # lab-one: the sweep predicate's relay side
         TopicTurnsProvider(),  # ф5а conductor (setup registers the lab runner)
         LabSinkProvider(),
         MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook  # C-Exec-4

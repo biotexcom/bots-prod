@@ -97,13 +97,15 @@ async def test_overdue_and_sweep_writeback_idempotent(
         now_tashkent() - timedelta(hours=25),
     )
     cutoff = now_tashkent() - timedelta(hours=24)
-    overdue = await repo.overdue_topics(cutoff)
+    ceiling = now_tashkent() - timedelta(hours=48)
+    overdue = await repo.overdue_topics(cutoff, ceiling)
     assert [r.id for r in overdue] == [sid]
     assert overdue[0].lab_id == 7
     assert overdue[0].topic_thread_id == 55
+    assert overdue[0].last_activity_at is not None
 
     await repo.mark_topic_swept(sid)
-    assert await repo.overdue_topics(cutoff) == []
+    assert await repo.overdue_topics(cutoff, ceiling) == []
     send = await repo.get(sid)
     assert send is not None and send.topic_thread_id is None
     last = await db_pool.fetchval(
@@ -114,14 +116,17 @@ async def test_overdue_and_sweep_writeback_idempotent(
     assert last == "topic_deleted"
 
 
-async def test_overdue_excludes_no_show_and_no_thread(
+async def test_overdue_excludes_a_send_without_a_thread_but_now_sees_no_show(
     db_pool: asyncpg.Pool, cleanup_lab: None
 ) -> None:
+    """lab-one §4.1: the `status <> 'no_show'` exclusion is GONE. It was only
+    correct while `mark_no_show` deleted the topic on the spot; now the topic
+    keeps its 🔴 tail and this sweeper is what eventually removes it."""
     repo = LabRepository(db_pool)
-    # no thread → excluded
+    # no thread → still excluded
     s1 = await repo.create_send(lab_id=7, program="donor", passport_file_id="p1")
     await repo.mark_came(s1, created_by=1)
-    # no_show with thread → excluded
+    # no_show WITH a thread → now a candidate
     s2 = await repo.create_send(lab_id=7, program="donor", passport_file_id="p2")
     await repo.set_topic_thread(s2, 60, restored=False, created_by=1)
     await repo.mark_no_show(s2, created_by=1)
@@ -130,7 +135,34 @@ async def test_overdue_excludes_no_show_and_no_thread(
         now_tashkent() - timedelta(hours=30),
     )
     cutoff = now_tashkent() - timedelta(hours=24)
-    assert await repo.overdue_topics(cutoff) == []
+    ceiling = now_tashkent() - timedelta(hours=48)
+    assert [r.id for r in await repo.overdue_topics(cutoff, ceiling)] == [s2]
+
+
+async def test_overdue_returns_a_chatty_but_long_closed_round(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    """The ceiling arm's whole reason to exist: closed 49h ago, spoken to an
+    hour ago. The quiet cutoff alone would never return this row, so the 48h
+    hygiene ceiling could never fire (Clarify C12)."""
+    repo = LabRepository(db_pool)
+    sid = await repo.create_send(lab_id=7, program="donor", passport_file_id="p1")
+    await repo.set_topic_thread(sid, 61, restored=False, created_by=1)
+    await repo.mark_cancelled(sid, reason="closed_by_manager", created_by=1)
+    await db_pool.execute(
+        "UPDATE call_bot.lab_events SET created_at=$2 "
+        "WHERE send_id=$1 AND event_type='cancelled'",
+        sid,
+        now_tashkent() - timedelta(hours=49),
+    )
+    await db_pool.execute(
+        "UPDATE call_bot.lab_sends SET last_activity_at=$2 WHERE id=$1",
+        sid,
+        now_tashkent() - timedelta(hours=1),
+    )
+    quiet = now_tashkent() - timedelta(hours=5)
+    ceiling = now_tashkent() - timedelta(hours=48)
+    assert [r.id for r in await repo.overdue_topics(quiet, ceiling)] == [sid]
 
 
 async def test_set_board_expanded_persists(
