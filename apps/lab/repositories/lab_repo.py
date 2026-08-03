@@ -430,7 +430,7 @@ class LabRepository:
 
     async def set_header_message_id(self, send_id: int, message_id: int) -> None:
         """Surgically set ONE snapshot key (jsonb_set) — never clobbers slots a
-        concurrent record_analysis just filled (the header is posted once)."""
+        concurrent file's fill just wrote (the header is posted once)."""
         await self._pool.execute(
             "UPDATE call_bot.lab_sends "
             "SET snapshot = jsonb_set(snapshot, '{header_message_id}', "
@@ -468,7 +468,7 @@ class LabRepository:
         """Atomic read-modify-write in ONE txn: take the row's `FOR UPDATE` lock,
         read the CURRENT snapshot UNDER that lock, let `mutate` compute the new
         snapshot + events, then persist both. Reading under the same lock that gates
-        the write is what serializes concurrent record_analysis on the same send —
+        the write is what serializes concurrent fills on the same send —
         a stale read can no longer clobber a fill another file just made. `mutate`
         MUST be pure (no I/O — it runs inside the open transaction)."""
         async with self._pool.acquire() as conn, conn.transaction():

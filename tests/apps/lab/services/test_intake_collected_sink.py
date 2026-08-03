@@ -27,6 +27,7 @@ from libs.core.timezone import business_today
 from libs.files.repo import FilesRepository
 from libs.llm.engine.claude_pool import LabOperatorPool
 from libs.llm.engine.document_reader import DocumentFacts
+from libs.models.enums import BloodType
 from libs.telegram.group_sender import GroupSender
 from libs.vision.prompt import DocType
 from tests.apps.lab.services.conftest import _instant
@@ -570,3 +571,48 @@ async def test_the_blood_hook_survives_the_WHOLE_road_from_a_dropped_file(
     sink.blood_type_verified.assert_awaited_once_with(
         contact_id=contact.id, value="III+", file_id="bf"
     )
+
+
+async def test_a_group_the_enum_does_not_know_never_reaches_the_card(
+    db_pool: asyncpg.Pool,
+    cleanup_lab: None,
+    cleanup_pg: None,
+) -> None:
+    """lab-one T15b — the wall that came back with the road.
+
+    The enum re-validation lived in the retired `apps/lab/mcp_tools.py`, so
+    wiring the eye's printed group straight through would let any string
+    overwrite `contacts.blood_type`. The eye reads what is PRINTED, and a form
+    can print anything — so the wall belongs at `record()`, the one seam every
+    caller passes.
+    """
+    contact = await create_test_contact_pg(db_pool, name="Garbage Blood Girl")
+    sink = AsyncMock()
+    svc, send_id = await _make_record_service(db_pool, contact_id=contact.id, sink=sink)
+
+    await svc.record(
+        send_id=send_id, inp=_blood_input(), operator_id=9, blood_type="O positive-ish"
+    )
+
+    sink.blood_type_verified.assert_not_awaited()
+
+
+async def test_UNKNOWN_is_not_a_group_either(
+    db_pool: asyncpg.Pool,
+    cleanup_lab: None,
+    cleanup_pg: None,
+) -> None:
+    """«Не знаю» is a real enum member and an explicit NON-answer — persisting it
+    would overwrite a known group with ignorance (ф3 §4.3)."""
+    contact = await create_test_contact_pg(db_pool, name="Unknown Blood Girl")
+    sink = AsyncMock()
+    svc, send_id = await _make_record_service(db_pool, contact_id=contact.id, sink=sink)
+
+    await svc.record(
+        send_id=send_id,
+        inp=_blood_input(),
+        operator_id=9,
+        blood_type=BloodType.UNKNOWN.value,
+    )
+
+    sink.blood_type_verified.assert_not_awaited()

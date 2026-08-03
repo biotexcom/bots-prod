@@ -171,6 +171,10 @@ _STATUS_LINES: dict[FileVerdict, Callable[[], str]] = {
     FileVerdict.UNREADABLE: lambda: _t(
         ru="<b>⚠️ Не удалось прочитать</b>", uz="<b>⚠️ O'qib bo'lmadi</b>"
     ),
+    # LEGACY-READ, no writer since lab-one §4.16: a park is silent now, so
+    # nothing composes this line any more. Kept because `status_line` is a bare
+    # dict lookup and a dev trail row stamped `queued` before the change would
+    # KeyError a poller repaint. Delete it only together with those rows.
     FileVerdict.QUEUED: lambda: _t(
         ru="<b>⏳ Ожидает обработки</b>", uz="<b>⏳ Tanishishni kutmoqda</b>"
     ),

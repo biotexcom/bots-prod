@@ -70,7 +70,7 @@ from libs.llm.engine.document_reader import (
     DocumentFacts,
     DocumentReaderService,
 )
-from libs.models.enums import FileCategory, FileSource, Surface
+from libs.models.enums import BloodType, FileCategory, FileSource, Surface
 from libs.telegram.download import (
     DOWNLOAD_RETRY_ATTEMPTS,
     DOWNLOAD_RETRY_TIMEOUT_S,
@@ -171,6 +171,13 @@ _ESCALATION_CATEGORY: dict[EscalationReason, FileCategory] = {
 # that took the operator arm — a routing question the matcher now answers from the
 # eye's `doc_type` instead, so the set had no reader left. Deleted, not kept "just
 # in case": a second routing vocabulary is exactly the mis-route Clarify C5 warns of.
+# ф3 §4.3: the real blood groups the hook may persist. UNKNOWN («Не знаю») is
+# EXCLUDED — it is an explicit non-answer, and writing it would overwrite a known
+# group with ignorance.
+_VALID_BLOOD_TYPES: Final[frozenset[str]] = frozenset(
+    bt.value for bt in BloodType if bt is not BloodType.UNKNOWN
+)
+
 _ERR_THROTTLE_TTL = 3600  # one error-topic line per category per hour (design §4)
 # fix-2 §4.11б J1: an attempt-0 row is born 'processing' and due this many seconds
 # out — the poller reclaims it ONLY if the in-flight run crashed (never reruns a
@@ -386,15 +393,18 @@ class LabIntakeService:
         )
         # ф3 §4.5 blood-group hook (post-commit, best-effort): a confidently-read
         # «группа крови» that closed the blood slot THIS call overwrites the card's
-        # group. Deterministic: the value was enum-validated in the tool layer.
+        # group. The enum wall used to live in the tool layer; lab-one T15b moved
+        # it HERE with the caller, because the value now comes off the FORM (the
+        # eye transcribes what is printed) and a form can print anything.
+        group = _valid_blood_type(blood_type, send_id=send_id)
         blood_filled_now = any(
             slot.panel_item == BLOOD_SLOT_ID
             and slot.filled
             and slot.file_id == inp.file_id
             for slot in new_snap.slots
         )
-        if verdict in _ACCEPT_VERDICTS and blood_type is not None and blood_filled_now:
-            await self._report_blood(send_id, blood_type, inp.file_id)
+        if verdict in _ACCEPT_VERDICTS and group is not None and blood_filled_now:
+            await self._report_blood(send_id, group, inp.file_id)
         if verdict in _ACCEPT_VERDICTS:
             await self._report_accepted(send_id, new_snap, inp.file_id)
         return {
@@ -1815,6 +1825,21 @@ def _last_trail(snapshot: LabSnapshot, file_id: str) -> FileTrail | None:
     for entry in reversed(snapshot.trail):
         if entry.file_id == file_id:
             return entry
+    return None
+
+
+def _valid_blood_type(raw: str | None, *, send_id: int) -> str | None:
+    """ф3 §4.3: the printed group is ADVISORY — re-validate against `BloodType`.
+
+    Moved here from the retired `apps/lab/mcp_tools.py` (lab-one T15b) together
+    with the caller. Unknown / garbage / UNKNOWN → None, so a misread form never
+    persists a bad group; a genuinely garbage value is logged loud, since it
+    means the eye read something the enum has never heard of.
+    """
+    if raw in _VALID_BLOOD_TYPES:
+        return raw
+    if raw not in (None, ""):
+        logger.warning("lab_blood_type_rejected", send_id=send_id, raw=str(raw))
     return None
 
 
