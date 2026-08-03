@@ -22,7 +22,7 @@ import unicodedata
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, Literal
 
 from apps.lab.features.board.panels import panel_items
 from apps.lab.models.snapshot import Parameter
@@ -193,8 +193,30 @@ def _slots_for(analysis_name: str, panel: dict[str, tuple[str, ...]]) -> list[st
     ]
 
 
-_VALID_FLAGS: Final[frozenset[str]] = frozenset({"normal", "above", "below"})
-_VALID_CONFIDENCE: Final[frozenset[str]] = frozenset({"high", "medium", "low"})
+# The two ADVISORY vocabularies, typed exactly as `Parameter` types them.
+# Coercing through a `match` on literal patterns rather than a set membership
+# test is deliberate: the checker NARROWS on the patterns, so it verifies that
+# what comes out is a legal value. A `raw in _VALID_FLAGS` guard is just as
+# correct at runtime and completely unchecked — and these two fields are the
+# ones an eye is most likely to answer in its own words.
+type ParamFlag = Literal["normal", "above", "below"]
+type ParamConfidence = Literal["high", "medium", "low"]
+
+
+def _as_flag(raw: object) -> ParamFlag:
+    match raw:
+        case "normal" | "above" | "below":
+            return raw
+        case _:
+            return "normal"
+
+
+def _as_confidence(raw: object) -> ParamConfidence | None:
+    match raw:
+        case "high" | "medium" | "low":
+            return raw
+        case _:
+            return None
 
 
 def parameter_from_row(raw: dict[str, Any]) -> Parameter:
@@ -205,11 +227,8 @@ def parameter_from_row(raw: dict[str, Any]) -> Parameter:
     same re-validation applies — the incoming `flag` and `extraction_confidence`
     are ADVISORY, so an unknown value falls back rather than persisting.
     `needs_review` stays CODE-derived and is never taken from the input."""
-    flag = str(raw.get("flag", "normal")) or "normal"
-    if flag not in _VALID_FLAGS:
-        flag = "normal"
-    confidence_raw = raw.get("extraction_confidence")
-    confidence = str(confidence_raw) if confidence_raw in _VALID_CONFIDENCE else None
+    flag = _as_flag(raw.get("flag"))
+    confidence = _as_confidence(raw.get("extraction_confidence"))
     ref_version_raw = raw.get("ref_version")
     return Parameter(
         name=str(raw.get("name", "")),

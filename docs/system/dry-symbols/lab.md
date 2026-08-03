@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: b263a4054 · symbols 195 · documented 122 · undocumented 73 -->
+<!-- generated: 2ce4aee5c · symbols 195 · documented 122 · undocumented 73 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:180`
@@ -182,13 +182,13 @@
 `intake_file(send_id, file_id, file_kind, group_id, thread_id, operator_id, mime, source_message_id, attempt, queue_row_id) -> bool` — Journal-first-of-all → download → capture → operator run → ONE posted · `apps/lab/services/lab_intake_service.py:672`
 `journal_drop(send_id, file_id, file_kind, thread_id, source_message_id) -> int` — Journal a file AT ARRIVAL (owner 2026-07-08, restart-loss fix): the · `apps/lab/services/lab_intake_service.py:630`
 `manager_pseudonym(send_id) -> str | None` — The pseudonym of the manager who owns this send's girl, for the topic · `apps/lab/repositories/lab_repo.py:365`
-`match_perception(facts, snapshot, file_kind) -> MatchVerdict` — The whole matcher: one reading + her panel → slots, or an escalation. · `apps/lab/services/slot_matcher.py:342`
+`match_perception(facts, snapshot, file_kind) -> MatchVerdict` — The whole matcher: one reading + her panel → slots, or an escalation. · `apps/lab/services/slot_matcher.py:361`
 `merge_snapshot_for_program(snap, program) -> LabSnapshot` — Re-cut the panel for a NEW program (fix-3 §4.14), keeping what survives. · `apps/lab/models/snapshot.py:116`
 `mime_of(file_id) -> str | None` — The mime recorded when the file was captured — None when the file has · `apps/lab/services/passport_photo_source.py:53`
 `no_show_line(date_str) -> str` — She did not come on the day she was due (never the press day). · `apps/lab/features/board/templates.py:116`
 `not_came() -> str` · `apps/lab/features/board/templates.py:43`
 `open_topic(send_id, operator_id) -> int` — Ensure the personal topic exists (create / rebuild) and return its id. · `apps/lab/services/board_service.py:243`
-`parameter_from_row(raw) -> Parameter` — One printed table row → one stored `Parameter`. · `apps/lab/services/slot_matcher.py:200`
+`parameter_from_row(raw) -> Parameter` — One printed table row → one stored `Parameter`. · `apps/lab/services/slot_matcher.py:222`
 `passport_files(send_id) -> list[FileRef]` — Files to re-post on rebuild (LAB1: just the passport photo). · `apps/lab/repositories/lab_repo.py:263`
 `program_emoji(program) -> str` — The lab card's program glyph — 🤰 carrying mother · 👶 donor · 👑 both. · `apps/lab/features/board/render.py:120`
 `progress_bar(filled, total) -> str` — The collection's shape in 8 cells (fix-3 §4.17): 🟩 filled, ⬜ pending. · `apps/lab/features/board/intake_render.py:88`
