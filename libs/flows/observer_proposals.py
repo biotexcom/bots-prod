@@ -552,6 +552,26 @@ class ObserverProposalsRepo:
         )
         return [_row_from(r) for r in recs]
 
+    async def latest_confirmed_relay_at(
+        self, chat_id: int, thread_id: int | None
+    ) -> datetime | None:
+        """The newest CONFIRMED/EDITED_CONFIRMED relay fate of this thread —
+        the lab's «I answered» instant in lab-one §4.1's unanswered-exchange
+        predicate. `relay IS NOT NULL` (the `recent_confirmed_relays`
+        precedent): a proposal confirmed but never delivered never opened an
+        exchange, so it cannot close one. Rides the same index as its sibling —
+        no new index."""
+        fate_at: datetime | None = await self._pool.fetchval(
+            f"SELECT fate_at FROM call_bot.observer_proposals WHERE {_TOPIC_WHERE}"
+            " AND relay IS NOT NULL"
+            " AND fate IN ($3, $4) ORDER BY id DESC LIMIT 1",
+            chat_id,
+            thread_id,
+            ProposalFate.CONFIRMED.value,
+            ProposalFate.EDITED_CONFIRMED.value,
+        )
+        return fate_at
+
     async def recent_confirmed_relays(
         self, chat_id: int, thread_id: int | None, *, limit: int = 5
     ) -> list[ProposalRow]:

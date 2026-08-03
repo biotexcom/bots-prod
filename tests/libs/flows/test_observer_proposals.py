@@ -831,3 +831,54 @@ def test_no_retired_kind_lingers_in_the_decision_hook_set() -> None:
     # fix-6 T5b: the hook set follows the vocabulary — nothing named
     # `donor_answer` survives anywhere in it.
     assert "donor_answer" not in {k.value for k in _DECISION_HOOK_KINDS}
+
+
+@_db_test
+async def test_latest_confirmed_relay_at_returns_the_newest_fate_instant(
+    test_pool: asyncpg.Pool,
+) -> None:
+    """lab-one §4.1: the other half of the unanswered-exchange predicate — the
+    lab's last confirmed relay OUT. A manager message newer than this instant
+    means the exchange is still open and the topic must not be swept."""
+    repo = _repo(test_pool)
+    chat = next(_chat_ids)
+    older = await _raise(repo, chat)
+    await repo.record_relay_sent(older, {"recipient": "manager", "sent_msg_ids": [1]})
+    await repo.set_fate(older, ProposalFate.CONFIRMED, actor_id=9, actor_role="lab")
+    newer = await _raise(repo, chat)
+    await repo.record_relay_sent(newer, {"recipient": "manager", "sent_msg_ids": [2]})
+    await repo.set_fate(
+        newer, ProposalFate.EDITED_CONFIRMED, actor_id=9, actor_role="lab"
+    )
+    at = await repo.latest_confirmed_relay_at(chat, 7)
+    row = await repo.get(newer)
+    assert row is not None
+    assert at == row.fate_at
+
+
+@_db_test
+async def test_latest_confirmed_relay_at_ignores_pending_and_cancelled(
+    test_pool: asyncpg.Pool,
+) -> None:
+    repo = _repo(test_pool)
+    chat = next(_chat_ids)
+    pending = await _raise(repo, chat)
+    await repo.record_relay_sent(pending, {"recipient": "manager"})
+    cancelled = await _raise(repo, chat)
+    await repo.record_relay_sent(cancelled, {"recipient": "manager"})
+    await repo.set_fate(cancelled, ProposalFate.CANCELLED, actor_id=9, actor_role="lab")
+    assert await repo.latest_confirmed_relay_at(chat, 7) is None
+
+
+@_db_test
+async def test_latest_confirmed_relay_at_ignores_a_confirmed_row_never_sent(
+    test_pool: asyncpg.Pool,
+) -> None:
+    """`relay IS NULL` = the proposal was confirmed but never delivered — it
+    never opened an exchange, so it cannot close one (the
+    `recent_confirmed_relays` precedent)."""
+    repo = _repo(test_pool)
+    chat = next(_chat_ids)
+    pid = await _raise(repo, chat)
+    await repo.set_fate(pid, ProposalFate.CONFIRMED, actor_id=9, actor_role="lab")
+    assert await repo.latest_confirmed_relay_at(chat, 7) is None

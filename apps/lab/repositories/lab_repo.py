@@ -214,6 +214,23 @@ class LabRepository:
         )
         return created_at
 
+    async def closing_event_at(self, send_id: int) -> datetime | None:
+        """The NEWEST closing event's created_at — COLLECTED / CANCELLED /
+        NO_SHOW — or None while the round is open. The lab-one §4.1 `closed_at`
+        the deletion clock counts its 48h hygiene ceiling from.
+
+        Deliberately a DIFFERENT set from `closed_at` above, which answers the
+        CARD header's question («which day did this send close WITHOUT a
+        collection?») and therefore must not see `collected`. Rides the shipped
+        `(send_id, created_at)` index, like `came_at`."""
+        created_at: datetime | None = await self._pool.fetchval(
+            "SELECT created_at FROM call_bot.lab_events "
+            "WHERE send_id=$1 AND event_type IN ('collected', 'cancelled', 'no_show') "
+            "ORDER BY id DESC LIMIT 1",
+            send_id,
+        )
+        return created_at
+
     async def came_at(self, send_id: int) -> datetime | None:
         """The CAME event's timestamp (fix-3 §4.10): from her arrival the card
         header shows the day she CAME, not the day she was expected. Derived

@@ -271,3 +271,54 @@ async def test_latest_with_origin_none_when_only_plain_refs(
         ref={"sender_id": 5, "event_id": None},
     )
     assert await repo.latest_with_origin(chat, None) is None
+
+
+@_db_test
+async def test_latest_manager_msg_at_returns_the_newest_of_the_thread(
+    test_pool: asyncpg.Pool,
+) -> None:
+    """lab-one §4.1: half of the unanswered-exchange predicate — «the manager
+    is waiting on the lab» is a MANAGER_MSG newer than the last confirmed
+    relay."""
+    repo = DeliveredRefsRepo(test_pool)
+    chat = next(_chat_ids)
+    for message_id in (10, 11):
+        await repo.record(
+            chat_id=chat,
+            message_id=message_id,
+            thread_id=7,
+            kind=DeliveredKind.MANAGER_MSG,
+            ref={"sender_id": 42, "send_id": 1},
+        )
+    # A FILE ref and another thread must not win.
+    await repo.record(
+        chat_id=chat,
+        message_id=12,
+        thread_id=7,
+        kind=DeliveredKind.FILE,
+        ref={"file_id": "f-1"},
+    )
+    await repo.record(
+        chat_id=chat,
+        message_id=13,
+        thread_id=8,
+        kind=DeliveredKind.MANAGER_MSG,
+        ref={"sender_id": 42},
+    )
+    newest = await repo.latest_manager_msg_at(chat, 7)
+    assert newest is not None
+    rec = await test_pool.fetchrow(
+        "SELECT created_at FROM call_bot.delivered_refs "
+        "WHERE chat_id=$1 AND message_id=11",
+        chat,
+    )
+    assert rec is not None
+    assert newest == rec["created_at"]
+
+
+@_db_test
+async def test_latest_manager_msg_at_is_none_for_a_silent_thread(
+    test_pool: asyncpg.Pool,
+) -> None:
+    repo = DeliveredRefsRepo(test_pool)
+    assert await repo.latest_manager_msg_at(next(_chat_ids), 7) is None

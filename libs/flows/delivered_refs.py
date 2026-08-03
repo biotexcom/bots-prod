@@ -21,6 +21,7 @@ import structlog
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+    from datetime import datetime
 
 logger = structlog.get_logger(__name__)
 
@@ -138,6 +139,30 @@ class DeliveredRefsRepo:
             *args,
         )
         return [int(r["sender_id"]) for r in recs]
+
+    async def latest_manager_msg_at(
+        self, chat_id: int, thread_id: int | None
+    ) -> datetime | None:
+        """The newest MANAGER_MSG delivery into this thread — the «manager is
+        waiting on the lab» half of lab-one §4.1's unanswered-exchange
+        predicate. Two thread-WHERE variants (the `recent_manager_senders`
+        precedent): the planner cannot probe `delivered_refs_thread_idx` past
+        `chat_id` for `IS NOT DISTINCT FROM`, and this index exists for exactly
+        this scan — no new index is needed."""
+        thread_where = "thread_id IS NULL" if thread_id is None else "thread_id = $3"
+        args: list[Any] = [chat_id, DeliveredKind.MANAGER_MSG.value]
+        if thread_id is not None:
+            args.append(thread_id)
+        created_at: datetime | None = await self._pool.fetchval(
+            f"""
+            SELECT created_at FROM call_bot.delivered_refs
+            WHERE chat_id = $1 AND {thread_where} AND kind = $2
+            ORDER BY created_at DESC, message_id DESC
+            LIMIT 1
+            """,
+            *args,
+        )
+        return created_at
 
     async def latest_with_origin(
         self, chat_id: int, thread_id: int | None

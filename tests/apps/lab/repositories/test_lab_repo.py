@@ -156,3 +156,45 @@ async def test_pending_surface_sends_returns_board_message_id_null_rows(
     # before the window", not "created within the last day").
     rows = await repo.pending_surface_sends(now_tashkent() + timedelta(days=1))
     assert [r.id for r in rows] == [stuck_id]
+
+
+async def test_closing_event_at_returns_the_newest_closing_event(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    """lab-one §4.1: the 48h hygiene ceiling counts from the round's close, and
+    a round closes three ways — collected, cancelled or no_show."""
+    repo = LabRepository(db_pool)
+    sid = await repo.create_send(lab_id=7, program="donor", passport_file_id="p1")
+    await repo.mark_no_show(sid, created_by=111)
+    older = await repo.closing_event_at(sid)
+    assert older is not None
+    await repo.mark_cancelled(sid, reason="closed_by_manager", created_by=111)
+    newest = await repo.closing_event_at(sid)
+    assert newest is not None
+    assert newest >= older
+
+
+async def test_closing_event_at_is_none_while_the_round_is_open(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    repo = LabRepository(db_pool)
+    sid = await repo.create_send(lab_id=7, program="donor", passport_file_id="p1")
+    await repo.mark_came(sid, created_by=111)
+    assert await repo.closing_event_at(sid) is None
+
+
+async def test_closing_event_at_sees_collected_which_closed_at_does_not(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    """The two readers are deliberately different sets: `closed_at` is the CARD
+    header's «closed without collection» day, `closing_event_at` is the deletion
+    clock's «the round is over, whichever way» instant."""
+    repo = LabRepository(db_pool)
+    sid = await repo.create_send(lab_id=7, program="donor", passport_file_id="p1")
+    await db_pool.execute(
+        "INSERT INTO call_bot.lab_events (send_id, event_type, payload, created_by) "
+        "VALUES ($1, 'collected', '{}'::jsonb, 111)",
+        sid,
+    )
+    assert await repo.closing_event_at(sid) is not None
+    assert await repo.closed_at(sid) is None
