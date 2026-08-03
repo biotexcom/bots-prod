@@ -84,6 +84,7 @@ from tooling.selfheal.engine.worktrees import (
     remove_fixer_worktree,
 )
 from tooling.selfheal.miner import mine_window
+from tooling.selfheal.model import CloseLabel
 from tooling.selfheal.packages import propose_updates, refresh_package_registry
 from tooling.selfheal.retro import (
     demote_veto_patterns,
@@ -128,6 +129,10 @@ class ConductorConfig:
     holdback: Path = HOLDBACK_DIR
     lock_path: Path = DEFAULT_LOCK_PATH
     skip_works: bool = False
+    #: Which Saturday works run when they run at all. A manual re-equip pass
+    #: wants ONLY the retro (parked rows get advanced) without paying for
+    #: mock-sync + checkup every time (owner 2026-08-03).
+    works_legs: tuple[str, ...] = ("retro", "mock_sync", "checkup")
     skip_estate_refresh: bool = False
     backups_dir: Path = _REPO_ROOT / "tooling/selfheal/backups"
     projects_dir: Path = Path.home() / ".claude" / "projects"
@@ -552,6 +557,20 @@ async def _run_repair_loop(
         await store.merge_run_meta(
             run_id, {f"skipped_{reason}": n for reason, n in counts.items()}
         )
+    for skip in skipped:
+        # A bot-code row re-queues itself every Saturday if merely skipped —
+        # close it ONCE, marked, so the report hands it to the dev cycle
+        # (owner design 2026-08-03: "помечать и убирать из очереди").
+        if skip.reason == "bot_code":
+            await store.merge_repair_meta(skip.repair.repair_id, {"bot_code": True})
+            await store.close_repair(
+                skip.repair.repair_id,
+                label=CloseLabel.BECAME_TASK,
+                reason=(
+                    "prescription orders edits in bot code (apps/libs/webapp) — "
+                    "dev-cycle work, outside the machine's estate remit"
+                ),
+            )
     context = _RunContext(
         config=config,
         store=store,
@@ -615,6 +634,39 @@ async def _attempt_repair(
         artifact_path=repair.artifact_path or "",
     )
     try:
+        # Fail-to-pass pre-start (run 15): a fact probe that is ALREADY green
+        # on the unfixed tree cannot measure any fix (inverted, comment-bound,
+        # or satisfied by a survived side effect — 5 of 20 queue probes on
+        # 2026-08-03). Park for re-equip WITHOUT burning attempts. Decoys are
+        # exempt: their verifier exam must always run.
+        if (
+            attempt == 1
+            and spec.tier == "fact"
+            and repair.repair_id not in context.decoy_ids
+        ):
+            _, already_green = await _rerun_probe(spec, worktree)
+            if already_green:
+                logger.warning(
+                    "repair_probe_vacuous",
+                    repair_id=repair.repair_id,
+                    probe=spec.body[:200],
+                )
+                await context.store.record_attempt_result(
+                    repair.repair_id,
+                    AttemptResult(
+                        attempts=repair.attempts,
+                        status="waiting",
+                        run_id=context.run_id,
+                        tokens=0,
+                        cost_usd=0.0,
+                        verdict="red",
+                    ),
+                )
+                await context.store.merge_repair_meta(
+                    repair.repair_id, {"probe_vacuous": True}
+                )
+                context.tally.skipped += 1
+                return True
         logger.info(
             "repair_attempt_started",
             repair_id=repair.repair_id,
@@ -862,6 +914,7 @@ async def _ask_verifier(
                 red_evidence_present=bool(repair.red_evidence),
                 cwd=sandbox,
                 limits=context.config.limits,
+                prescription=repair.action,
             ),
             claude_bin=context.config.claude_bin,
         )
@@ -930,13 +983,24 @@ async def _main() -> None:
         "--run-type", choices=("saturday", "manual"), default="saturday"
     )
     parser.add_argument("--skip-works", action="store_true")
+    parser.add_argument(
+        "--works",
+        choices=("all", "retro"),
+        default="all",
+        help="which Saturday works run: 'retro' re-equips parked rows without "
+        "paying for mock-sync + checkup (ignored with --skip-works)",
+    )
     args = parser.parse_args()
     setup_logging(json_logs=False)
+    legs = (
+        ("retro",) if args.works == "retro" else ("retro", "mock_sync", "checkup")
+    )
     summary = await run_conductor(
         ConductorConfig(
             run_type=args.run_type,
             triggered_by="timer" if args.run_type == "saturday" else "owner",
             skip_works=args.skip_works,
+            works_legs=legs,
         )
     )
     print(

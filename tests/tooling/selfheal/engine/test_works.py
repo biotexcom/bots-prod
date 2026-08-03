@@ -30,6 +30,41 @@ def test_retro_digest_holds_100_rows_before_truncating() -> None:
     assert "... and 20 more rows" in truncated
 
 
+def test_retro_digest_carries_parked_rows_with_the_refusal() -> None:
+    # Run 17 gap (journal 365): parked rows were invisible to the retro —
+    # their only automatic exit was the 90-day expiry. The digest now shows
+    # each with the verifier's last refusal, so the verbs can advance them.
+    parked = [
+        {
+            "id": 245,
+            "repair_class": "hook-defect",
+            "attempts": 2,
+            "action": "three-part hook + shared lib fix",
+            "probe": "cmd: bash battery.sh",
+            "verdict_reason": "only 1 of 3 prescribed parts is done",
+        },
+        {
+            "id": 24,
+            "repair_class": "naked-promise",
+            "attempts": 2,
+            "action": "add the timeout drift-lock",
+            "probe": "cmd: uv run pytest -q",
+            "verdict_reason": None,
+        },
+    ]
+
+    digest = works_mod.build_retro_digest([], [], parked)
+
+    header = "PARKED (id | attempts | action | probe | verifier's last refusal):"
+    assert header in digest
+    assert "245 | 2 | three-part hook + shared lib fix" in digest
+    assert "only 1 of 3 prescribed parts is done" in digest
+    assert "24 | 2 |" in digest and "(none recorded)" in digest
+
+    empty = works_mod.build_retro_digest([], [], [])
+    assert "PARKED" in empty  # the section renders even when empty
+
+
 class _RecordingStore:
     """Captures what ingest_retro did, without a database."""
 
@@ -37,6 +72,7 @@ class _RecordingStore:
         self.equipped: list[tuple[int, str, str]] = []
         self.closed: list[tuple[int, str, str]] = []
         self.seeds: list[RepairSeed] = []
+        self.meta_merges: list[tuple[int, dict[str, object]]] = []
         self.next_id = 100
 
     async def equip_repair(
@@ -54,6 +90,11 @@ class _RecordingStore:
         self.seeds.append(seed)
         self.next_id += 1
         return self.next_id
+
+    async def merge_repair_meta(
+        self, repair_id: int, meta: dict[str, object]
+    ) -> None:
+        self.meta_merges.append((repair_id, meta))
 
 
 async def test_equip_verb_equips_an_existing_row() -> None:
@@ -107,6 +148,26 @@ async def test_reject_verb_closes_with_the_reason() -> None:
 
     assert written == 1
     assert store.closed == [(77, "rejected", "not worth the churn")]
+
+
+async def test_bot_task_verb_closes_marked_for_the_dev_cycle() -> None:
+    # Run 16: a fix ordering apps/ edits is dev-cycle work — the row closes
+    # became_task WITH the bot_code marker so the report hands it over.
+    store = _RecordingStore()
+
+    written = await works_mod.ingest_retro(
+        store,
+        [{"bot_task": {"id": 91, "reason": "renames live in apps/potential"}}],
+        run_id=1,
+    )
+
+    assert written == 1
+    assert store.meta_merges == [(91, {"bot_code": True})]
+    assert len(store.closed) == 1
+    closed_id, label, reason = store.closed[0]
+    assert (closed_id, label) == (91, "became_task")
+    assert "outside the machine's estate remit" in reason
+    assert "renames live in apps/potential" in reason
 
 
 async def test_unknown_verb_writes_nothing() -> None:

@@ -21,7 +21,12 @@ from tooling.selfheal.store import ArtifactSeed, RepairSeed, SelfhealStore
 _ALL_OPEN = dict.fromkeys(DOOR_KEYS, "open")
 
 
-def _qr(i: int, path: str | None, probe: str | None = "cmd: true") -> QueuedRepair:
+def _qr(
+    i: int,
+    path: str | None,
+    probe: str | None = "cmd: true",
+    action: str | None = None,
+) -> QueuedRepair:
     return QueuedRepair(
         repair_id=i,
         artifact_id=i,
@@ -32,6 +37,7 @@ def _qr(i: int, path: str | None, probe: str | None = "cmd: true") -> QueuedRepa
         attempts=0,
         hard=False,
         priority_rank=2,
+        action=action,
         kind="rule",
         world="dev",
     )
@@ -66,6 +72,25 @@ def test_split_ready_skips_unparseable_and_pathless() -> None:
     )
     assert [r.repair_id for r in ready] == [1]
     assert [s.repair.repair_id for s in skipped] == [2, 3]
+
+
+def test_a_prescription_ordering_bot_code_edits_is_skipped_as_bot_code() -> None:
+    # Run 16: estate-leased rows ordering apps/ file edits wall-blocked every
+    # fixer. A CONCRETE bot file in the action = dev-cycle work; a rule that
+    # merely CITES a bot directory (no file extension) stays launchable.
+    bot = _qr(
+        1,
+        "r/logging.md",
+        action="rename apps/potential/services/period_service.py:203 coke_finished",
+    )
+    libs_bot = _qr(2, "r/x.md", action="add the emit in libs/flows/topic_turns.py")
+    citing = _qr(3, "r/y.md", action="the rule governs handlers under apps/ only")
+    ready, skipped = split_ready((bot, libs_bot, citing), doors=_ALL_OPEN)
+    assert [r.repair_id for r in ready] == [3]
+    assert [(s.repair.repair_id, s.reason) for s in skipped] == [
+        (1, "bot_code"),
+        (2, "bot_code"),
+    ]
 
 
 def test_batch_by_nonoverlap_splits_same_artifact() -> None:

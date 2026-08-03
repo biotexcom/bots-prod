@@ -449,6 +449,49 @@ async def test_equip_repair_leaves_an_unripe_proposal_alone(
     assert status == "proposal"
 
 
+async def test_equip_repair_revives_a_parked_row_with_fresh_attempts(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    """Re-equipping a `waiting` row IS its revival: open again, attempts 0.
+
+    Run 16: a hand-lifted row kept its 2 stale attempts and was instantly
+    re-demoted — the reset must be part of the revival, never a separate
+    step a caller can forget.
+    """
+    await store.upsert_artifact(_artifact(".claude/rules/parked.md"))
+    repair_id = await store.insert_repair_seed(
+        RepairSeed(
+            seed_key="parked-1",
+            found_by=FoundBy.COLLISION,
+            repair_class="friction",
+            red_evidence="evidence long enough to be self-contained " * 2,
+            status=RepairStatus.OPEN,
+            artifact_path=".claude/rules/parked.md",
+            action="the original two-home prescription",
+            probe="cmd: false",
+        )
+    )
+    assert repair_id is not None
+    await selfheal_pool.execute(
+        "UPDATE repairs SET status = 'waiting', attempts = 2 WHERE id = $1",
+        repair_id,
+    )
+
+    moved = await store.equip_repair(
+        repair_id, action="the per-home shard", probe="text: judged on the diff"
+    )
+
+    assert moved is True
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, attempts, action, probe FROM repairs WHERE id = $1",
+        repair_id,
+    )
+    assert row is not None
+    assert row["status"] == "open" and row["attempts"] == 0
+    assert row["action"] == "the per-home shard"
+    assert row["probe"] == "text: judged on the diff"
+
+
 async def test_mark_report_shown_stamps_and_clears_atomically(
     store: SelfhealStore, selfheal_pool: asyncpg.Pool
 ) -> None:

@@ -193,8 +193,11 @@ UPDATE repairs SET
         WHEN status = 'proposal'
          AND artifact_id IS NOT NULL
          AND coalesce((meta ->> 'hits')::int, 0) >= $4 THEN 'open'
+        WHEN status = 'waiting'
+         AND artifact_id IS NOT NULL THEN 'open'
         ELSE status
     END,
+    attempts = CASE WHEN status = 'waiting' THEN 0 ELSE attempts END,
     updated_at = now()
 WHERE id = $1
 RETURNING id
@@ -448,7 +451,11 @@ class SelfhealStore:
 
         A `proposal` that is already RIPE (>= `ripe_hits` distinct-day hits)
         and carries an artifact is promoted to `open` in the same statement —
-        equipping a ripe row IS its promotion (§4.4).
+        equipping a ripe row IS its promotion (§4.4). A `waiting` row is
+        REVIVED the same way: re-equipping a parked row returns it to `open`
+        with attempts reset to 0 (run 16: a lifted row with 2 stale attempts
+        was instantly re-demoted — the reset is part of the revival, never a
+        separate step a caller can forget).
         """
         row_id: int | None = await self._pool.fetchval(
             _EQUIP_REPAIR,

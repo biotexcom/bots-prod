@@ -33,7 +33,7 @@ logger = structlog.get_logger(__name__)
 
 
 class RetroStore(Protocol):
-    """The three writes the retro verbs need — narrow, so tests need no DB."""
+    """The four writes the retro verbs need — narrow, so tests need no DB."""
 
     async def equip_repair(
         self,
@@ -50,6 +50,10 @@ class RetroStore(Protocol):
 
     async def insert_repair_seed(self, seed: RepairSeed) -> int | None: ...
 
+    async def merge_repair_meta(
+        self, repair_id: int, meta: dict[str, object]
+    ) -> None: ...
+
 
 RetroVerb = Callable[[RetroStore, dict[str, object], int], Awaitable[bool]]
 
@@ -58,6 +62,17 @@ RetroVerb = Callable[[RetroStore, dict[str, object], int], Awaitable[bool]]
 _DIGEST_ROWS = """\
 SELECT id, repair_class, red_evidence FROM repairs
 WHERE status = 'proposal' ORDER BY id
+"""
+
+#: Parked rows: two attempts spent, then silence. Without this section the
+#: retro never saw them — a demoted row's only automatic exit was the 90-day
+#: expiry (run 17 gap, journal 365). The verifier's last refusal rides along:
+#: it names exactly which prescription parts were missing.
+_DIGEST_PARKED = """\
+SELECT id, repair_class, attempts, action, probe,
+       meta ->> 'verdict_reason' AS verdict_reason
+FROM repairs
+WHERE status = 'waiting' ORDER BY id
 """
 
 _DIGEST_MEDIANS = """\
@@ -73,7 +88,9 @@ _DIGEST_MAX_CHARS = 500
 
 
 def build_retro_digest(
-    rows: Sequence[asyncpg.Record], medians: Sequence[asyncpg.Record]
+    rows: Sequence[asyncpg.Record],
+    medians: Sequence[asyncpg.Record],
+    parked: Sequence[asyncpg.Record] = (),
 ) -> str:
     """Render the retro's inputs, truncating HONESTLY (never silently)."""
     lines: list[str] = ["OBSERVATIONS (id | class | evidence):"]
@@ -83,6 +100,22 @@ def build_retro_digest(
     if len(rows) > _DIGEST_MAX_ROWS:
         lines.append(f"... and {len(rows) - _DIGEST_MAX_ROWS} more rows")
     if not rows:
+        lines.append("(none)")
+
+    lines.append("")
+    lines.append(
+        "PARKED (id | attempts | action | probe | verifier's last refusal):"
+    )
+    for row in parked[:_DIGEST_MAX_ROWS]:
+        action = (row["action"] or "")[:_DIGEST_MAX_CHARS]
+        probe = (row["probe"] or "")[:_DIGEST_MAX_CHARS]
+        refusal = (row["verdict_reason"] or "(none recorded)")[:_DIGEST_MAX_CHARS]
+        lines.append(
+            f"{row['id']} | {row['attempts']} | {action} | {probe} | {refusal}"
+        )
+    if len(parked) > _DIGEST_MAX_ROWS:
+        lines.append(f"... and {len(parked) - _DIGEST_MAX_ROWS} more rows")
+    if not parked:
         lines.append("(none)")
 
     lines.append("")
@@ -200,10 +233,34 @@ async def _verb_reject(
     return True
 
 
+async def _verb_bot_task(
+    store: RetroStore, payload: dict[str, object], run_id: int
+) -> bool:
+    """The fix needs bot-code edits — dev-cycle work, not the machine's.
+
+    Run 16: six estate-leased rows ordered apps/ renames; every fixer was
+    wall-blocked by the write gate. The row closes MARKED (`meta.bot_code`)
+    so the report can hand it to the dev cycle instead of re-queueing it.
+    """
+    ids = _as_ids(payload.get("id"))
+    reason = _as_text(payload, "reason")
+    if len(ids) != 1 or not reason:
+        logger.warning("retro_bot_task_malformed", payload=str(payload)[:200])
+        return False
+    await store.merge_repair_meta(ids[0], {"bot_code": True})
+    await store.close_repair(
+        ids[0],
+        label=CloseLabel.BECAME_TASK,
+        reason=f"bot-code work, outside the machine's estate remit: {reason}",
+    )
+    return True
+
+
 _VERBS: dict[str, RetroVerb] = {
     "equip": _verb_equip,
     "cluster": _verb_cluster,
     "reject": _verb_reject,
+    "bot_task": _verb_bot_task,
 }
 
 
@@ -287,7 +344,9 @@ async def run_works(
     the DB rights and moves their sanitized output mechanically (C2 split).
     """
     digest = build_retro_digest(
-        await pool.fetch(_DIGEST_ROWS), await pool.fetch(_DIGEST_MEDIANS)
+        await pool.fetch(_DIGEST_ROWS),
+        await pool.fetch(_DIGEST_MEDIANS),
+        await pool.fetch(_DIGEST_PARKED),
     )
     legs = (
         (
@@ -309,6 +368,9 @@ async def run_works(
         ),
     )
     for name, launch, ingest in legs:
+        if name not in config.works_legs:
+            logger.info("work_skipped_by_config", work=name)
+            continue
         logger.info("work_started", work=name)
         outcome = await run_claude(launch, claude_bin=config.claude_bin)
         # Works spend is recorded ON TOP of the repair budget (split

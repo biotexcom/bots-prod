@@ -97,6 +97,24 @@ def _repo_seed(
     )
 
 
+def _tool_seeds(repo_root: Path) -> list[ArtifactSeed]:
+    """Machine-auxiliary tooling, ONE artifact per top-level dir.
+
+    A dir-level artifact makes a repair's lease cover the whole toolset
+    (owner 2026-08-03; repairs 19/23 had no home). tooling/selfheal/** is
+    EXCLUDED on purpose: the machine must never repair its own engine or
+    judges (verify-the-verifier).
+    """
+    tool_home = repo_root / "tooling"
+    if not tool_home.is_dir():
+        return []
+    return [
+        _repo_seed(repo_root, tool_dir, world=World.DEV, kind=Kind.TOOL)
+        for tool_dir in sorted(p for p in tool_home.iterdir() if p.is_dir())
+        if tool_dir.name not in ("selfheal", "__pycache__")
+    ]
+
+
 def enumerate_estate(repo_root: Path, home: Path) -> tuple[ArtifactSeed, ...]:
     """Walk the instruction estate and build one passport seed per artifact."""
     seeds: list[ArtifactSeed] = []
@@ -130,6 +148,7 @@ def enumerate_estate(repo_root: Path, home: Path) -> tuple[ArtifactSeed, ...]:
                 category=_project_skill_category(skill.parent.name),
             )
         )
+    seeds.extend(_tool_seeds(repo_root))
     dev_brain = repo_root / "CLAUDE.md"
     if dev_brain.is_file():
         seeds.append(_repo_seed(repo_root, dev_brain, world=World.DEV, kind=Kind.BRAIN))
