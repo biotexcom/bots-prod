@@ -1447,6 +1447,25 @@ false-accept rate is unreachable with the stated thresholds, TIGHTEN them (more
 escalations) rather than shipping a false accept — record the final numbers in
 the hand-off.
 
+**AMENDED at Execute (found at T27's spec sync, 2026-08-03) — two shipped seatbelts
+the first matcher dropped on the floor.** The perception contract (T13, per design
+§4.11) carries `blood_group` and `afc_counts_present` precisely so CODE can consume
+them; `match_perception` as first written read neither, and `_match_and_record`
+called `record()` without `blood_type=`. Both are SILENT losses of behaviour that
+was live before this phase:
+- **ф3 §4.5 donor AFC seatbelt.** `SlotDecision.afc_present` defaults `True`, so
+  `apply_slotting`'s `MISSING_FOLLICLE_COUNT` gate could never fire again: a donor
+  pelvic УЗИ form with no follicle count would close the slot as if complete.
+- **ф3 blood-group hook.** `_report_blood` fires only when `record()` is given a
+  `blood_type`. With no caller passing one, `contacts.blood_type` stopped being
+  verified from the lab at all, and the `blood_type_verified` audit event stopped
+  being written.
+Neither showed up as a red test — the existing seatbelt tests call `record()`
+directly, below the matcher, so they stayed green while the road to them was cut.
+That is the lesson worth keeping: **a test that enters below the seam cannot see the
+seam disappear.** The repair (T15b, same phase) wires both fields through
+`match_perception` and adds the two MISSING tests at the matcher level.
+
 ---
 
 ### T16 — Exceptions-only conversational Claude
