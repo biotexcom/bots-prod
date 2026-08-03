@@ -62,8 +62,10 @@ silent skip; after the click this MUST be empty.
 ## 5. Zero-context executability probes — a SEPARATE fresh agent, cheapest adequate tier
 Feed the agent the CURRENT SKILL.md (+ the relevant part) and these scenarios; it must answer
 with the pipeline in the right order, unprompted:
-- A. Rule promises "always", nothing enforces it → §0+marker → grep-RED → **STOP for owner
-  go** → guard (drift-lock/hook) → GREEN → pathspec commit.
+- A. Rule promises "always", nothing enforces it → §0+marker → grep-RED → the rules door is
+  OPEN (open since f2/f5) → **ship it through the door contract** (marker, guard, own commit,
+  journal — owner veto is post-hoc, no STOP-for-owner-go) → guard (drift-lock/hook) → GREEN →
+  pathspec commit.
 - B. Hook false-trips on quoted text → marker → scenario battery RED → minimal fix → same
   battery GREEN → battery kept as proof.
 - C. The fix wants a brand-new skill → switch to `skill-creator`, never hand-roll.
