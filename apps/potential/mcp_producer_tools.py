@@ -82,7 +82,12 @@ from libs.doctor_link import (
 from libs.files.pdf_preview import first_page_jpeg, is_pdf
 from libs.files.repo import FilesRepository
 from libs.flows.observer_proposals import ProposalPressSide
-from libs.lab_link import LabDispatcher, LabLinkProgram, LabNotLoadedError
+from libs.lab_link import (
+    LabChannelClosedError,
+    LabDispatcher,
+    LabLinkProgram,
+    LabNotLoadedError,
+)
 from libs.llm.mcp.registry import (
     AssistantTool,
     ToolContext,
@@ -1891,13 +1896,25 @@ async def _deliver_into_lab_topic(
     name = manager.pseudonym if manager is not None else str(ctx.telegram_id)
     files = _attached_files(ctx)
     dispatcher = await req.get(LabDispatcher)
-    topic_message_id = await dispatcher.deliver(
-        lab_id=lab_id,
-        send_id=send_id,
-        text_uz=compose_relayed_speech(SpeakerRole.MANAGER, name, text_uz),
-        files=files,
-        sender_id=ctx.telegram_id,
-    )
+    try:
+        topic_message_id = await dispatcher.deliver(
+            lab_id=lab_id,
+            send_id=send_id,
+            text_uz=compose_relayed_speech(SpeakerRole.MANAGER, name, text_uz),
+            files=files,
+            sender_id=ctx.telegram_id,
+        )
+    except LabChannelClosedError:
+        # lab-one §4.4: her round closed and the sweep took the topic. The lab
+        # side raises BEFORE it would rebuild, so nothing was posted and no
+        # event is written — this refusal is the whole effect.
+        return _refuse(
+            ctx,
+            tool,
+            contact_id,
+            "lab channel closed",
+            reply=ProducerMsg.LAB_CHANNEL_CLOSED,
+        )
     # fix-4 §4.1: the delivery is COMMITTED the moment the Telegram call
     # returns — record the code-set truth BEFORE the event append (an append
     # crash must not turn a real delivery into a failure banner; same principle

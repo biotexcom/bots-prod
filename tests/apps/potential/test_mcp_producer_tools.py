@@ -34,7 +34,11 @@ from apps.potential.services.protocols import CardFetcher, ProgramTypeSetter
 from libs.core.timezone import TASHKENT
 from libs.doctor_link import DoctorCaseNotFoundError, DoctorDispatcher
 from libs.files.repo import FilesRepository
-from libs.lab_link import LabDispatcher, LabNotLoadedError
+from libs.lab_link import (
+    LabChannelClosedError,
+    LabDispatcher,
+    LabNotLoadedError,
+)
 from libs.llm.mcp.registry import ToolContext, all_tools, clear_registry
 from libs.llm.mcp.server import build_assistant_server
 from libs.models.enums import SpeakerRole, Surface
@@ -1569,6 +1573,18 @@ async def test_deliver_before_dispatch_names_the_send_first_path(
     assert "refused" in out["content"][0]["text"]
     assert "send her to the lab first" in out["content"][0]["text"]
     mocks.dispatcher.deliver.assert_not_awaited()
+
+
+async def test_deliver_to_topic_refuses_a_closed_lab_channel(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """lab-one §4.4: the sweep ended this channel — the tool refuses and writes
+    no event; a new dispatch opens a fresh one."""
+    mocks.fetcher.fetch_card.return_value = _active_card()
+    mocks.dispatcher.deliver.side_effect = LabChannelClosedError("gone")
+    out = await tools["deliver_to_topic"].run({"text_uz": "Savol?"}, _ctx(container))
+    assert ProducerMsg.LAB_CHANNEL_CLOSED in out["content"][0]["text"]
+    mocks.events.append.assert_not_awaited()
 
 
 async def test_deliver_refuses_a_girl_who_was_never_dispatched(

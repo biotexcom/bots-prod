@@ -184,6 +184,13 @@ class ProducerMsg:
         "refused: she has not been dispatched yet — her lab topic is born with "
         "the dispatch, so send her to the lab first"
     )
+    # lab-one §4.4. MACHINE-facing English carrying a Russian SENSE hint — the
+    # brain composes the manager-facing wording; never turn it into a template.
+    LAB_CHANNEL_CLOSED = (
+        "refused: her lab round is closed and its channel is gone — a new "
+        "dispatch opens a fresh one; tell the manager in her words (sense: "
+        "оформите направление снова)"
+    )
 
     @staticmethod
     def delivered(message_id: object) -> str:

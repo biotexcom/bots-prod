@@ -32,7 +32,7 @@ from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.enums import EventType, TrackBStageKind
 from apps.potential.repositories.protocols import EventReader, EventWriter
 from apps.potential.services.protocols import CardFetcher
-from libs.lab_link import LabDispatcher
+from libs.lab_link import LabChannelClosedError, LabDispatcher
 from libs.llm.mcp.registry import ToolContext, all_tools, clear_registry
 from libs.models.enums import Surface
 from libs.repositories.protocols import ManagerAuthChecker
@@ -299,4 +299,18 @@ async def test_unconfirmed_ask_lab_stages_after_its_belt(
     assert "staged" in out["content"][0]["text"]
     assert staging.items == [{"tool": "ask_lab", "args": _args()}]
     mocks.lab_dispatcher.deliver.assert_not_awaited()
+    mocks.events.append.assert_not_awaited()
+
+
+async def test_a_closed_lab_channel_refuses_and_writes_no_event(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """lab-one §4.4: her round closed and the sweep took the topic. The lab
+    side raises before it would rebuild, so the tool refuses cleanly and the
+    girl's history gains nothing."""
+    mocks.lab_dispatcher.deliver.side_effect = LabChannelClosedError("gone")
+
+    result = await tools["ask_lab"].run(_args(), _ctx(container))
+
+    assert ProducerMsg.LAB_CHANNEL_CLOSED in _text_of(result)
     mocks.events.append.assert_not_awaited()

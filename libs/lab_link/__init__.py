@@ -77,6 +77,11 @@ class LabNotLoadedError(LookupError):
     restart). Raised BEFORE any row is written — safe to refuse cleanly."""
 
 
+class LabChannelClosedError(LookupError):
+    """Her round is CLOSED and its topic has been swept — a delivery must not
+    rebuild it (lab-one §4.4). A NEW dispatch opens a fresh channel."""
+
+
 class LabDispatcher(Protocol):
     async def create_send(
         self,
