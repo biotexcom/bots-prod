@@ -61,6 +61,7 @@ from libs.telegram.download import DOWNLOAD_RETRY_ATTEMPTS, DOWNLOAD_RETRY_TIMEO
 from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
 from libs.topics.topic_service import GENERAL_THREAD_ID
 from libs.vision.frames import VideoExtractError
+from libs.vision.prefetch import VisionPrefetchService
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -168,6 +169,7 @@ class LabIntakeService:
         "_files",
         "_operator",
         "_operator_pool",
+        "_prefetcher",
         "_recorder",
         "_redis",
         "_registry",
@@ -194,6 +196,7 @@ class LabIntakeService:
         registry: dict[int, LabConfig] | None = None,
         recorder: DialogRecorder | None = None,
         conductor: TopicTurnConductor | None = None,
+        prefetcher: VisionPrefetchService | None = None,
     ) -> None:
         self._repo = repo
         self._operator = operator
@@ -217,6 +220,10 @@ class LabIntakeService:
         # line is submitted to. None → the fork is off (legacy) and every file
         # takes the analysis arm (a WARNING flags the missing wiring).
         self._conductor = conductor
+        # lab-one §4.11: the lab is the SECOND prefetch surface. None → no
+        # prefetch and the matcher reads live (the shipped fallback), which is
+        # what every unit test that builds this service directly gets.
+        self._prefetcher = prefetcher
 
     async def record(
         self,
@@ -811,6 +818,18 @@ class LabIntakeService:
         # re-read the FULL row (content_hash for the row-26 probe — the capture
         # returns only ref/id/category)
         record = await self._files.by_telegram_file_id(file_id)
+        # lab-one §4.11: the eye starts reading the moment the file LANDS, not
+        # when the matcher asks — a NEW capture only (a reused row was already
+        # read on the turn that captured it). The prefetch is speculative: if it
+        # crashes or is missed the matcher falls back to a live read.
+        if self._prefetcher is not None:
+            self._prefetcher.start(
+                file_id=file_id,
+                mime=mime,
+                telegram_id=operator_id,
+                contact_id=(send_row.contact_id if send_row is not None else None),
+                surface=Surface.LAB_OPERATOR,
+            )
         return captured.category, record
 
     async def _try_shortcut(

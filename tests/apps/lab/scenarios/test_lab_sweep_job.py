@@ -38,6 +38,7 @@ from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.link_tokens import LinkTokenProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.providers.topic_turns import TopicTurnsProvider
+from libs.vision.prefetch import VisionPrefetchService
 from scheduled_jobs import _run_lab_topic_sweep_once
 from tests.conftest import create_test_contact_pg
 
@@ -64,6 +65,14 @@ class _Infra(Provider):
     @provide(scope=Scope.APP)
     def settings(self) -> Settings:
         return self._settings
+
+    @provide(scope=Scope.APP)
+    def vision_prefetch(self) -> VisionPrefetchService:
+        # lab-one §4.11: the intake service takes the prefetch registry. The
+        # real one hangs off the whole vision stack (a live Gemini client that
+        # fail-fasts on empty creds) — this test proves the LAB graph, so the
+        # boundary is mocked like every other external.
+        return AsyncMock(spec=VisionPrefetchService)
 
     @provide(scope=Scope.APP)
     def doctor_dispatch(self) -> DoctorDispatchService:

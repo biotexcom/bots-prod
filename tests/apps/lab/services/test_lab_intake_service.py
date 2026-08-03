@@ -22,7 +22,7 @@ from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.timezone import now_tashkent
 from libs.files.capture import CaptureResult
 from libs.llm.engine.claude_process_manager import StreamEvent
-from libs.models.enums import FileCategory, FileSource
+from libs.models.enums import FileCategory, FileSource, Surface
 from libs.vision.reader import FileRef
 from tests.apps.lab.services.conftest import (
     _stub_operator_error,
@@ -1891,3 +1891,46 @@ async def test_collected_summary_uz_is_latinized(
 
     assert not contains_cyrillic(payload["composed_uz"])
     assert payload["composed_ru"] == "Все в норме."  # RU untouched
+
+
+async def test_a_new_capture_starts_the_lab_prefetch(
+    make_intake_service: Callable[..., Any],
+) -> None:
+    """lab-one §4.11: the eye starts when the file LANDS. Attribution is the
+    lab surface, so the read runs the lab contract and its usage row is the
+    lab's."""
+    svc, _repo, send_id = await make_intake_service(LabProgram.DONOR)
+    await svc.intake_file(
+        send_id=send_id,
+        file_id="f-new",
+        file_kind="document",
+        group_id=-100,
+        thread_id=7,
+        operator_id=42,
+        mime="application/pdf",
+    )
+    svc._prefetcher.start.assert_called_once()
+    kwargs = svc._prefetcher.start.call_args.kwargs
+    assert kwargs["file_id"] == "f-new"
+    assert kwargs["surface"] is Surface.LAB_OPERATOR
+
+
+async def test_a_reused_files_row_never_re_reads(
+    make_intake_service: Callable[..., Any],
+) -> None:
+    """The probe that keeps capture idempotent keeps the EYE idempotent too —
+    a file already captured was already read on that turn."""
+    svc, _repo, send_id = await make_intake_service(LabProgram.DONOR)
+    svc._files.by_telegram_file_id.return_value = SimpleNamespace(
+        category=FileCategory.ANALYSIS_FORM, gs_uri="gs://b/k", id=1
+    )
+    await svc.intake_file(
+        send_id=send_id,
+        file_id="f-old",
+        file_kind="document",
+        group_id=-100,
+        thread_id=7,
+        operator_id=42,
+        mime="application/pdf",
+    )
+    svc._prefetcher.start.assert_not_called()

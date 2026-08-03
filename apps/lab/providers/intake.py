@@ -37,6 +37,7 @@ from libs.llm.engine.normalizer_surface import (
 )
 from libs.models.enums import Surface
 from libs.telegram.group_sender import GroupSender
+from libs.vision.prefetch import VisionPrefetchService
 
 
 class LabIntakeProvider(Provider):
@@ -56,6 +57,7 @@ class LabIntakeProvider(Provider):
         registry: dict[int, LabConfig],
         recorder: DialogRecorder,
         conductor: TopicTurnConductor,
+        prefetcher: VisionPrefetchService,
     ) -> LabIntakeService:
         brain_dir = settings.lab_operator_project_path
         if not brain_dir:
@@ -106,4 +108,10 @@ class LabIntakeProvider(Provider):
             registry=registry,
             recorder=recorder,
             conductor=conductor,
+            # lab-one §4.11: the key is already provided APP-scope by
+            # `VisionProvider.vision_prefetch`, and `VisionProvider` is already
+            # in `get_libs_providers()` — NO registration line is added anywhere
+            # (DI §6's trap is about libs providers NOT self-registering; this
+            # one is already listed).
+            prefetcher=prefetcher,
         )

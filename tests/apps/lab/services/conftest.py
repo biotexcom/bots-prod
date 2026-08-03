@@ -25,6 +25,7 @@ from libs.llm.engine.claude_pool import LabOperatorPool
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager, StreamEvent
 from libs.models.enums import FileCategory
 from libs.telegram.group_sender import GroupSender
+from libs.vision.prefetch import VisionPrefetchService
 from libs.vision.reader import FileRef
 
 
@@ -174,6 +175,9 @@ async def make_intake_service(
             sender=sender,
             files=files,
             operator_pool=operator_pool,
+            # lab-one §4.11: the capture-time speculative read. A MagicMock (not
+            # Async) — `start` is a plain method that fires a task.
+            prefetcher=MagicMock(spec=VisionPrefetchService),
         )
         return svc, repo, send_id
 

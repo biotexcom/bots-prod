@@ -26,6 +26,7 @@ from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.link_tokens import LinkTokenProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.providers.topic_turns import TopicTurnsProvider
+from libs.vision.prefetch import VisionPrefetchService
 
 
 class _TestInfra(Provider):
@@ -54,6 +55,12 @@ class _TestInfra(Provider):
     @provide(scope=Scope.APP)
     def redis(self) -> Redis:
         return FakeRedis(decode_responses=True)
+
+    @provide(scope=Scope.APP)
+    def vision_prefetch(self) -> VisionPrefetchService:
+        # lab-one §4.11: the intake service takes the prefetch registry; the
+        # real one hangs off the whole vision stack, so the boundary is mocked.
+        return AsyncMock(spec=VisionPrefetchService)
 
     @provide(scope=Scope.APP)
     def pool(self) -> asyncpg.Pool:
