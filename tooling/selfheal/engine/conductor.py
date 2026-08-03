@@ -84,6 +84,7 @@ from tooling.selfheal.engine.worktrees import (
     remove_fixer_worktree,
 )
 from tooling.selfheal.miner import mine_window
+from tooling.selfheal.model import CloseLabel
 from tooling.selfheal.packages import propose_updates, refresh_package_registry
 from tooling.selfheal.retro import (
     demote_veto_patterns,
@@ -552,6 +553,20 @@ async def _run_repair_loop(
         await store.merge_run_meta(
             run_id, {f"skipped_{reason}": n for reason, n in counts.items()}
         )
+    for skip in skipped:
+        # A bot-code row re-queues itself every Saturday if merely skipped —
+        # close it ONCE, marked, so the report hands it to the dev cycle
+        # (owner design 2026-08-03: "помечать и убирать из очереди").
+        if skip.reason == "bot_code":
+            await store.merge_repair_meta(skip.repair.repair_id, {"bot_code": True})
+            await store.close_repair(
+                skip.repair.repair_id,
+                label=CloseLabel.BECAME_TASK,
+                reason=(
+                    "prescription orders edits in bot code (apps/libs/webapp) — "
+                    "dev-cycle work, outside the machine's estate remit"
+                ),
+            )
     context = _RunContext(
         config=config,
         store=store,

@@ -372,14 +372,19 @@ CONTRACT (all of it applies):
 3. Every observation you judge either ADVANCES or CLOSES. Do NOT emit new
    bare proposals: they would land back in the very pile you are draining.
 4. Your FINAL message must be ONLY a JSON array of single-key objects, no
-   prose around it. Exactly three verbs exist:
+   prose around it. Exactly four verbs exist:
    [{{"equip":   {{"id": 42, "action": "...", "probe": "cmd: ..."}}}},
     {{"cluster": {{"ids": [24, 93, 161], "action": "...",
                   "probe": "cmd: ...", "artifact": "path/to/file"}}}},
-    {{"reject":  {{"id": 77, "reason": "..."}}}}]
+    {{"reject":  {{"id": 77, "reason": "..."}}}},
+    {{"bot_task": {{"id": 91, "reason": "..."}}}}]
    - equip:   the row is real and doable — give it its prescription + probe.
    - cluster: several rows are ONE finding — one new task, members closed.
    - reject:  not worth doing — say WHY; the reason lands on the row.
+   - bot_task: the fix requires editing the BOT's code (apps/, libs/,
+     webapp/) — that is dev-cycle work, outside this machine's estate
+     remit; the row closes marked for the dev cycle's backlog. The machine
+     repairs the ESTATE only: rules, skills, hooks, commands, packages.
    A `probe` MUST start with `cmd: ` (a command that exits 0 once fixed) or
    `text: ` (what to re-read). An `action` is the prescription, not a summary.
    A probe MUST be DECISIVE: a `cmd:` probe is a command that FAILS before the

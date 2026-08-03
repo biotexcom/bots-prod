@@ -85,7 +85,13 @@ def _config(
     return ConductorConfig(**(defaults | over))  # type: ignore[arg-type]
 
 
-async def _seed_repair(pool: asyncpg.Pool, *, probe: str, seed_key: str = "r-1") -> int:
+async def _seed_repair(
+    pool: asyncpg.Pool,
+    *,
+    probe: str,
+    seed_key: str = "r-1",
+    action: str = "fix the thing",
+) -> int:
     await run_selfheal_migrations(pool)
     store = SelfhealStore(pool)
     await store.upsert_artifact(
@@ -100,7 +106,7 @@ async def _seed_repair(pool: asyncpg.Pool, *, probe: str, seed_key: str = "r-1")
             status=RepairStatus.OPEN,
             artifact_path=_ARTIFACT,
             probe=probe,
-            action="fix the thing",
+            action=action,
         )
     )
     assert repair_id is not None
@@ -668,6 +674,45 @@ async def test_a_probe_green_before_any_fix_parks_without_burning_attempts(
     assert row is not None
     assert row["status"] == "waiting" and row["attempts"] == 0
     assert row["meta"]["probe_vacuous"] is True
+
+
+async def test_a_bot_code_prescription_is_closed_for_the_dev_cycle(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Run 16: a prescription ordering apps/ file edits cannot be done under an
+    # estate lease — the row must close MARKED for the dev cycle, launch no
+    # fixer, and never re-queue itself next Saturday.
+    repair_id = await _seed_repair(
+        selfheal_pool,
+        probe=_MARKER_PROBE,
+        action="rename apps/potential/services/period_service.py:203 coke_finished",
+    )
+    await _open_doors(selfheal_pool)
+    sentinel = tmp_path / "shim-invocations"
+    monkeypatch.setenv("CLAUDE_SHIM_SENTINEL", str(sentinel))
+
+    with structlog.testing.capture_logs() as logs:
+        summary = await run_conductor(
+            _config(sandbox, claude_shim, tmp_path), pool=selfheal_pool
+        )
+
+    assert summary.done == 0 and summary.planned == 0
+    assert summary.skipped == 1
+    _assert_no_paid_session(sentinel)
+    skips = [e for e in logs if e["event"] == "repair_skipped"]
+    assert [(s["repair_id"], s["reason"]) for s in skips] == [(repair_id, "bot_code")]
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, close_label, close_reason, meta FROM repairs WHERE id = $1",
+        repair_id,
+    )
+    assert row is not None
+    assert row["status"] == "closed" and row["close_label"] == "became_task"
+    assert "dev-cycle work" in row["close_reason"]
+    assert row["meta"]["bot_code"] is True
 
 
 async def test_decoys_are_evaluated_even_when_the_run_times_out(

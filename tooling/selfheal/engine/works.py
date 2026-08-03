@@ -33,7 +33,7 @@ logger = structlog.get_logger(__name__)
 
 
 class RetroStore(Protocol):
-    """The three writes the retro verbs need — narrow, so tests need no DB."""
+    """The four writes the retro verbs need — narrow, so tests need no DB."""
 
     async def equip_repair(
         self,
@@ -49,6 +49,10 @@ class RetroStore(Protocol):
     ) -> None: ...
 
     async def insert_repair_seed(self, seed: RepairSeed) -> int | None: ...
+
+    async def merge_repair_meta(
+        self, repair_id: int, meta: dict[str, object]
+    ) -> None: ...
 
 
 RetroVerb = Callable[[RetroStore, dict[str, object], int], Awaitable[bool]]
@@ -200,10 +204,34 @@ async def _verb_reject(
     return True
 
 
+async def _verb_bot_task(
+    store: RetroStore, payload: dict[str, object], run_id: int
+) -> bool:
+    """The fix needs bot-code edits — dev-cycle work, not the machine's.
+
+    Run 16: six estate-leased rows ordered apps/ renames; every fixer was
+    wall-blocked by the write gate. The row closes MARKED (`meta.bot_code`)
+    so the report can hand it to the dev cycle instead of re-queueing it.
+    """
+    ids = _as_ids(payload.get("id"))
+    reason = _as_text(payload, "reason")
+    if len(ids) != 1 or not reason:
+        logger.warning("retro_bot_task_malformed", payload=str(payload)[:200])
+        return False
+    await store.merge_repair_meta(ids[0], {"bot_code": True})
+    await store.close_repair(
+        ids[0],
+        label=CloseLabel.BECAME_TASK,
+        reason=f"bot-code work, outside the machine's estate remit: {reason}",
+    )
+    return True
+
+
 _VERBS: dict[str, RetroVerb] = {
     "equip": _verb_equip,
     "cluster": _verb_cluster,
     "reject": _verb_reject,
+    "bot_task": _verb_bot_task,
 }
 
 

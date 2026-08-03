@@ -7,6 +7,7 @@ SelfhealStore (the sanitize choke point, D29-C2).
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
@@ -16,6 +17,13 @@ import asyncpg
 from tooling.selfheal.engine.interlocks import door_key_for
 
 _PRIORITY_RANK = {"urgent": 0, "quick": 1}
+
+#: A prescription ordering edits to a CONCRETE bot-code file (run 16: six
+#: shards ordered apps/ renames under an estate lease — every fixer was
+#: wall-blocked by the write gate and burned attempts committing nothing).
+#: The machine's remit is the estate; bot code belongs to the dev cycle.
+#: Extension required so a rule merely CITING a bot directory does not match.
+_BOT_CODE_RE = re.compile(r"\b(?:apps|libs|webapp)/[^\s`'\"]+\.\w+")
 
 _FETCH_OPEN = """\
 SELECT r.id, r.artifact_id, a.path AS artifact_path, r.repair_class,
@@ -56,7 +64,9 @@ class QueuedRepair:
 #: Why a queued row was passed over. Counted and logged PER REASON — run 3's
 #: twelve skips were all reported as "unparseable probe" and two of them
 #: were not.
-SkipReason = Literal["no_artifact", "unparseable_probe", "door_closed", "no_battery"]
+SkipReason = Literal[
+    "no_artifact", "bot_code", "unparseable_probe", "door_closed", "no_battery"
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,6 +156,8 @@ def _skip_reason(repair: QueuedRepair, doors: Mapping[str, str]) -> SkipReason |
     """The FIRST reason this row cannot launch; None when it can."""
     if repair.artifact_path is None:
         return "no_artifact"
+    if repair.action is not None and _BOT_CODE_RE.search(repair.action):
+        return "bot_code"
     if parse_probe(repair.probe) is None:
         return "unparseable_probe"
     key = door_key_for(repair.kind, repair.world)

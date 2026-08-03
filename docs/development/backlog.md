@@ -100,6 +100,12 @@ Row format: title · Status (`NEXT: <step> · hand-off: …`) · Design · Plan.
 | selfheal-ф8 — Specs → skills (docs/system → specs/) | AUTONOMOUS | same design | — |
 | selfheal-ф9 — User-behavior skills reform (EN prose + verbatim tables RU\|UZ + coverage guard) | AUTONOMOUS | same design | — |
 
+### bot-code debt handed over by the selfheal machine (2026-08-03 — the machine repairs the ESTATE only; these need bot-code edits)
+| Phase | Status | Design | Plan |
+|---|---|---|---|
+| logging-events-pairing — rename/pair the 22 unpaired `*_started`/`*_completed` log events (potential 13 · call_bot 3 · libs/flows 3 incl. the ONE genuinely missing emit `topic_batch_completed` · libs/llm 1 · doctor 1 · ad_telegram 1); shrink `_UNPAIRED_EVENT_ALLOWLIST` in `tests/test_rule_guards_drift.py` to empty; sync the affected `logging-events.md` registries in the same pass (renames change analytics keys). Small ad-hoc fix session — no design needed | seed only | full file:line prescriptions: selfheal DB `repairs` rows 340–345 (closed `became_task`, `meta.bot_code`) | — |
+| board-service-primitives + dry-ratchet — (a) pass primitives instead of aiogram `Message` in `apps/doctor/services/board_service.py`, then drop its `test_no_telegram_types_in_services` allowlist entry (selfheal row 13); (b) count real C901/PLR09xx violations in `tooling/dry/size_ratchet.py` instead of `# noqa` literals + give dev-execute the note-and-proceed ledger branch (selfheal row 23 — outside the machine too: its artifact registry has no `tooling/**` rows) | seed only | selfheal DB rows 13, 23 | — |
+
 ### dry
 | Item | Added | Evidence |
 |---|---|---|

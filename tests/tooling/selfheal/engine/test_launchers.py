@@ -218,6 +218,9 @@ def test_retro_launch_is_read_only_and_carries_the_data_warning() -> None:
     # registered, and an action naming many parts must be split into rows.
     assert "PROVE the red" in prompt and "non-zero on the current tree" in prompt
     assert "SIZE the task" in prompt and "split it into per-part rows" in prompt
+    # Run 16: bot-code findings leave the machine via their own verb.
+    assert "Exactly four verbs exist" in prompt
+    assert '"bot_task"' in prompt and "repairs the ESTATE only" in prompt
 
 
 def test_mock_sync_and_checkup_launches_use_sonnet() -> None:
