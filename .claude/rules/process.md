@@ -73,7 +73,10 @@ Before `git merge master → main`, run code-quality audits via the slash comman
   scratch that dies with this session lives in `others/**` (gitignored, `CLAUDE.md`);
   this bullet does not narrow that.
 - Subagents FORBIDDEN for the WORK of Design / Plan / Execute (they summarize + lose detail) —
-  author and self-review in main context. EXCEPTIONS, and the list is closed: read-only
+  author and self-review in main context. This is a PROCESS NORM, not a hook-gated one: no
+  mechanical signal can tell stage work from a sanctioned research/review dispatch, so
+  enforcement rests on the EXCEPTIONS list below being FIXED AND ENUMERATED, not on any hook —
+  a dispatch not named there is forbidden by omission. EXCEPTIONS: read-only
   RESEARCH agents at Design (`dev-design §3` Discover) · `/pr-review-toolkit:review-pr` at
   Post-work · the zero-context WORDING READER any stage must dispatch when it edits a rule
   or root `CLAUDE.md` (the door contract in `.claude/rules/selfheal.md`). The reader is not
