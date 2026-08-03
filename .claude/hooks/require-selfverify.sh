@@ -94,13 +94,13 @@ PROBLEMS=""
 while IFS= read -r f; do
   [ -z "$f" ] && continue
   BLOB=$(git -C "$ROOT" show ":$f" 2>/dev/null) || continue          # the STAGED version
-  if ! printf '%s' "$BLOB" | grep -q '^## Self-verify'; then
+  if ! printf '%s' "$BLOB" | grep -qE '^## *[0-9.]* *Self-verify'; then
     PROBLEMS="${PROBLEMS}
   - ${f}: missing '## Self-verify' block"
     continue
   fi
   # scope the unchecked-box scan to the Self-verify section only
-  SECTION=$(printf '%s\n' "$BLOB" | awk '/^## Self-verify/{i=1;print;next} i&&/^## /{i=0} i{print}')
+  SECTION=$(printf '%s\n' "$BLOB" | awk '/^## *[0-9.]* *Self-verify/{i=1;print;next} i&&/^## /{i=0} i{print}')
   if printf '%s' "$SECTION" | grep -qE '^[[:space:]]*- \[ \]'; then
     PROBLEMS="${PROBLEMS}
   - ${f}: Self-verify still has unchecked '- [ ]' items"
