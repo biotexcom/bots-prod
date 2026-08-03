@@ -115,3 +115,17 @@ this docs commit (step 9).
   look-back: checked the main checkout's dirt twice before deciding not to touch it — the
   kpi.json overlap makes the ff refuse anyway; nothing about this branch blocks the next
   session; deletions verified by re-grep (1 remaining mention = the dry row's attribution).
+
+## Post-close addendum — owner-ordered backlog sweep (2026-08-03)
+- [x] Owner's word («они в мастер и можно снести верно») — deleted the Обзвон-1 row + its
+  three files and the Конвейер-2 Врач row (dev fully in master's git log since July; deploy
+  waits for the big-bang, blocker knowledge in memory; live-acceptance checklist stays in
+  `others/acceptance/conveyor-2/`, pointer preserved in
+  `docs/development/conveyor-5-brain-case-bank.md`).
+  citation-sweep: 2026-07-07-obzvon-1-design.md + 2026-07-07-obzvon-1-plan.md +
+  handoff/obzvon-1.md → cited by each other + the deleted backlog row + ONE external hit in
+  `2026-07-07-obzvon-disposition-redesign-archive.md` §A, repointed to git log in the same
+  commit; 0 other external hits.
+  look-back: the seed archive stays (Обзвон-2/3 rows reference it); the Конвейер-2 design was
+  already deleted at f9 Post-work, so only the row went; re-grepped after deletion — zero
+  dangling references to the three deleted files outside git history.
