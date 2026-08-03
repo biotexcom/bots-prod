@@ -154,6 +154,31 @@ class RelayDutyCheck:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class CandidateCoverageCheck:
+    """`search_identity` returned N candidates — every one must be COVERED by
+    the end of the turn: linked, or answered about (lab-one §4.21, case C39).
+
+    The live failure this makes impossible to repeat silently: a search returned
+    four candidates, the brain spoke about three, and the fourth vanished with
+    no identity event and no word to the manager. Nobody could see it.
+
+    Coverage is read from what the turn DID, not from what the reply says —
+    PostToolUse gives both the search's RESULT and every covering call's
+    arguments, so this is a comparison, never a judgment."""
+
+    search_tool: str = "search_identity"
+    covering_tools: frozenset[str] = frozenset(
+        {"link_by_passport", "record_identity_answer"}
+    )
+    # Where each covering tool names the candidate it covers.
+    covering_arg_names: frozenset[str] = frozenset(
+        {"linked_contact_id", "other_contact_id"}
+    )
+    retry_reason: str
+    alert_event: str = "identity_candidate_dropped"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class _Violation:
     """One matched violation. `required_tools` is None when nothing was
     required of the turn — an excuse, or any self-report violation."""
@@ -453,13 +478,78 @@ def _is_relay_to_manager(facts_raw: str | None) -> bool:
     return facts.get("kind") == "relay_out" and facts.get("recipient") == "manager"
 
 
+def _content_text(response: object) -> str:
+    """The text an MCP tool returned, from whatever shape the CLI delivered.
+
+    Proven at Execute (lab-one T2 probe): for an in-process MCP tool the
+    PostToolUse `tool_response` is the tool's CONTENT BLOCK LIST —
+    `[{"type": "text", "text": …}]` — NOT the dict the tool function returned.
+    A plain str or a {"content": [...]} envelope are accepted too, so a CLI
+    change of shape degrades to «no ids found» (the guard goes quiet) rather
+    than crashing a turn."""
+    if isinstance(response, str):
+        return response
+    blocks = response
+    if isinstance(response, dict):
+        blocks = response.get("content", [])
+    if not isinstance(blocks, list):
+        return ""
+    return "\n".join(
+        str(b.get("text", "")) for b in blocks if isinstance(b, dict)
+    )
+
+
+def _candidate_ids(response: object) -> frozenset[int]:
+    """The contact ids `search_identity` returned, or empty."""
+    text = _content_text(response)
+    if not text.strip().startswith("["):
+        return frozenset()  # «no matches» is prose, not a payload
+    try:
+        rows = json.loads(text)
+    except (TypeError, ValueError):
+        return frozenset()
+    if not isinstance(rows, list):
+        return frozenset()
+    out: set[int] = set()
+    for row in rows:
+        if isinstance(row, dict) and "contact_id" in row:
+            try:
+                out.add(int(row["contact_id"]))
+            except (TypeError, ValueError):
+                continue
+    return frozenset(out)
+
+
+def _coverage_violation(
+    check: CandidateCoverageCheck | None,
+    found: frozenset[int],
+    covered: frozenset[int],
+) -> _Violation | None:
+    if check is None or not found:
+        return None
+    missing = sorted(found - covered)
+    if not missing:
+        return None
+    shown = ", ".join(f"#{i}" for i in missing)
+    return _Violation(
+        retry_reason=check.retry_reason.format(
+            count=len(found), ids=shown
+        ),
+        alert_event=check.alert_event,
+        claim_label=f"identity candidates {shown} left uncovered",
+    )
+
+
 class ClaimGuard:
     """Builds the SDK hook pair enforcing claim ↔ tool-call consistency."""
 
     __slots__ = (
         "_called",
         "_claims",
+        "_coverage",
+        "_covered",
         "_excuses",
+        "_found",
         "_relay_duty",
         "_self_check",
         "_surface",
@@ -473,6 +563,7 @@ class ClaimGuard:
         excuse_claims: Sequence[ExcuseClaim] = (),
         self_check: SelfReportCheck | None = None,
         relay_duty: RelayDutyCheck | None = None,
+        candidate_coverage: CandidateCoverageCheck | None = None,
     ) -> None:
         self._claims = tuple(claims)
         self._excuses = tuple(excuse_claims)
@@ -483,7 +574,12 @@ class ClaimGuard:
         # lab-one §4.6: None = this surface has no relay duty (only the lab's
         # room can hold an unanswered manager question).
         self._relay_duty = relay_duty
+        # lab-one §4.21: None = this surface runs no identity search.
+        self._coverage = candidate_coverage
         self._called: dict[str, set[str]] = {}
+        # Per-session identity bookkeeping for the coverage check.
+        self._found: dict[str, set[int]] = {}
+        self._covered: dict[str, set[int]] = {}
 
     def hooks(self) -> dict[HookEvent, list[HookMatcher]]:
         """The value for `ClaudeProcessManager(hooks=...)`."""
@@ -509,7 +605,32 @@ class ClaimGuard:
                 self._called.pop(next(iter(self._called)))
             calls = self._called[session] = set()
         calls.add(name)
+        if self._coverage is not None:
+            self._track_identity(session, name, input_data)
         return {}
+
+    def _track_identity(
+        self, session: str, name: str, input_data: Mapping[str, Any]
+    ) -> None:
+        """lab-one §4.21: remember what the search FOUND and what the turn
+        COVERED, so Stop can compare the two."""
+        assert self._coverage is not None
+        if name == self._coverage.search_tool:
+            found = self._found.setdefault(session, set())
+            found |= _candidate_ids(input_data.get("tool_response"))
+            return
+        if name not in self._coverage.covering_tools:
+            return
+        args = input_data.get("tool_input")
+        if not isinstance(args, dict):
+            return
+        covered = self._covered.setdefault(session, set())
+        for key in self._coverage.covering_arg_names:
+            if key in args:
+                try:
+                    covered.add(int(args[key]))
+                except (TypeError, ValueError):
+                    continue
 
     async def on_stop(
         self,
@@ -537,9 +658,16 @@ class ClaimGuard:
             or _invented_excuse(self._excuses, text, calls)
             or _self_report_violation(self._self_check, text, calls)
             or _relay_duty_violation(self._relay_duty, text)
+            or _coverage_violation(
+                self._coverage,
+                frozenset(self._found.get(session, set())),
+                frozenset(self._covered.get(session, set())),
+            )
         )
         if match is None:
             self._called.pop(session, None)
+            self._found.pop(session, None)
+            self._covered.pop(session, None)
             return {}
         if input_data.get("stop_hook_active"):
             # Already retried once and the claim is still unbacked — let the
@@ -554,6 +682,8 @@ class ClaimGuard:
                 final_text=text,
             )
             self._called.pop(session, None)
+            self._found.pop(session, None)
+            self._covered.pop(session, None)
             return {}
         logger.info(
             "claim_guard_retry",

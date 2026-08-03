@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 4c14692c7 · symbols 731 · documented 442 · undocumented 289 -->
+<!-- generated: 343e4913c · symbols 732 · documented 443 · undocumented 289 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -286,8 +286,8 @@
 `now_tashkent() -> datetime` — Current time in Asia/Tashkent (UTC+5, no DST). · `libs/core/timezone.py:21`
 
 ## on
-`on_stop(input_data, tool_use_id, context) -> SyncHookJSONOutput` — Stop: block ONCE on a claim without its tool call; page on repeat. · `libs/llm/hooks/claim_guard.py:514`
-`on_tool_use(input_data, tool_use_id, context) -> SyncHookJSONOutput` — PostToolUse: record the turn's tool calls, keyed by session. · `libs/llm/hooks/claim_guard.py:495`
+`on_stop(input_data, tool_use_id, context) -> SyncHookJSONOutput` — Stop: block ONCE on a claim without its tool call; page on repeat. · `libs/llm/hooks/claim_guard.py:635`
+`on_tool_use(input_data, tool_use_id, context) -> SyncHookJSONOutput` — PostToolUse: record the turn's tool calls, keyed by session. · `libs/llm/hooks/claim_guard.py:591`
 
 ## open
 `open(meta, register) -> DialogHandle` — Find-or-create the dialog + start its consumer; reuse a same-flow handle. · `libs/llm/capture/recorder.py:143`
@@ -545,7 +545,7 @@
 `guard_uzbek_latin(text, log_fields) -> str` — Latinize an Uzbek line on its way to storage or to a person, and SAY so. · `libs/core/uzbek_latin.py:141`
 `health() -> dict[str, str]` · `libs/api/routes/health.py:8`
 `heartbeat_at() -> datetime | None` — The last committed-turn time, or None (never a turn / key aged out). · `libs/flows/topic_turns.py:210`
-`hooks() -> dict[HookEvent, list[HookMatcher]]` — The value for `ClaudeProcessManager(hooks=...)`. · `libs/llm/hooks/claim_guard.py:488`
+`hooks() -> dict[HookEvent, list[HookMatcher]]` — The value for `ClaudeProcessManager(hooks=...)`. · `libs/llm/hooks/claim_guard.py:584`
 `input_media_for(kind, file_id, caption) -> MediaUnion` — One album item by its snapshot kind (photo/video/document 3-way) — one · `libs/telegram/media_albums.py:40`
 `jump_link(group_id, thread_id) -> str` — Deep link into a private-supergroup topic (members only). · `libs/telegram/board_card.py:42`
 `kill_conversation(conversation_key) -> None` — Kill every token of one conversation — what [Прочитано] does. · `libs/files/link_tokens.py:98`
@@ -626,6 +626,7 @@
 `BrainTurnDeps` · `libs/flows/brain_dialog.py:143`
 `CalendarAct` · `libs/telegram/calendar.py:32`
 `CallBotConfig` — Call-bot domain settings (env prefix: CALL__). · `libs/core/config.py:18`
+`CandidateCoverageCheck` — `search_identity` returned N candidates — every one must be COVERED by · `libs/llm/hooks/claim_guard.py:156`
 `CaptureResult` — `capture_and_classify`'s labelled return (post-work type-design review #4) · `libs/files/capture.py:40`
 `Channel` · `libs/ad_intake/channel.py:13`
 `City` — Uzbekistan regions stored in contacts. DB stores Russian values. · `libs/models/enums.py:109`
@@ -769,7 +770,7 @@
 `BehaviourLogMiddleware` — Central raw capture: button_pressed / message_received / popup_shown. · `libs/middleware/dispatcher/behaviour_log.py:44`
 `BrainDialogsRepo` — asyncpg writes for brain_dialogs (+turns); raises — the recorder swallows. · `libs/llm/capture/repo.py:29`
 `CachedManagerLookup` — Resolve a manager by telegram_id with a 60s positive+negative cache. · `libs/telegram/manager_lookup.py:22`
-`ClaimGuard` — Builds the SDK hook pair enforcing claim ↔ tool-call consistency. · `libs/llm/hooks/claim_guard.py:456`
+`ClaimGuard` — Builds the SDK hook pair enforcing claim ↔ tool-call consistency. · `libs/llm/hooks/claim_guard.py:543`
 `ClaudeProcessManager` · `libs/llm/engine/claude_process_manager.py:228`
 `ClaudeVisionReader` · `libs/vision/claude_reader.py:83`
 `ContentFilterMiddleware` — Block message-events whose content type is not allowed for the current FSM state. · `libs/middleware/dialog/content_filter.py:38`
