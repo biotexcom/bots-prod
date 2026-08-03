@@ -112,6 +112,14 @@ a "raise max_turns" fix built on an unreproduced bug was refuted by owner probes
 ## 5. Clarify — resolve ambiguity BEFORE brainstorming
 List every unclear / open point in the statement. Resolve each: ASK the owner (one question at a
 time) or dig back into Discover. Never brainstorm on a fuzzy problem.
+**Decision-critical content must be READ by the owner, not just emitted.** Anything the owner
+must read to decide — facts, a restated decision, a rights/options matrix, analysis — goes
+EITHER inside the `AskUserQuestion` `question` field ITSELF, OR in a standalone reply that
+carries no tool call in the same turn. Plain assistant text written in the same turn BEFORE a
+tool call (incl. `AskUserQuestion`) may never reach the owner — he sees only the question UI, not
+the text preceding it (proven: a rights-matrix confirmation stated before the question call went
+unseen; the owner asked twice «you have not answered me» until it was restated with no
+following tool call).
 
 ## 6. Brainstorm — generate options ONLY
 The problem is already framed (§3-5) — do NOT re-run problem discovery. Invoke
