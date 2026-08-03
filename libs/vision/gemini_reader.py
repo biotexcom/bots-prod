@@ -103,6 +103,7 @@ class GeminiVisionReader:
         telegram_id: int,
         contact_id: int | None,
         surface: Surface,
+        response_schema: types.Schema | None = None,
     ) -> DocumentFacts:
         logger.info(
             "vision_gemini_started",
@@ -125,6 +126,10 @@ class GeminiVisionReader:
         ]
         config = types.GenerateContentConfig(
             response_mime_type="application/json",
+            # lab-one §4.23: an enum-constrained `doc_type` when the caller asks
+            # for one. Only the ROUTING field is constrained — the transcription
+            # stays free-form, or the eye would drop what it actually read.
+            response_schema=response_schema,
             # vision-speed: extraction is verbatim by definition — a sampled
             # temperature only invents variants of a printed value.
             temperature=0,
