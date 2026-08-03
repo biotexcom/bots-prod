@@ -276,9 +276,13 @@ NEW, learned at Plan (each cost real time to find — do not re-derive):
   stated residual — names within one edit per token are ONE person by design,
   and in this corpus every such pair IS one girl typed twice («Ендирбаева
   Фарида»/«Ендербаева Фарида», 34 seconds apart in the same manager's
-  messages). **Owner decision, 🟡:** two genuinely different girls whose names
-  are that close would be conflated; the lever is `MAX_TOKEN_EDITS=0`, paid for
-  in escalations. Thresholds shipped UNCHANGED.
+  messages). **Owner decision TAKEN 2026-08-03 — CLOSED, do not reopen:** the
+  thresholds stay as they are (`MAX_TOKEN_EDITS=1` / `MIN_MATCHED_TOKENS=2`).
+  Dropping to 0 was weighed and REJECTED — every lab typo would become an extra
+  brain question, and typos are routine there. The owner chose cheap insurance
+  instead: cross-check the patient's DATE OF BIRTH when the form prints one,
+  filed as the backlog row **`lab-dob-cross-check`** — its own phase, NOT
+  lab-one's scope. Do not fold it into a remaining task.
 - **The alias dictionary is SEEDED, not corpus-mined.** `_ALIASES` in
   `apps/lab/features/board/panels.py` carries the RU/UZ/EN spellings and the
   abbreviations Uzbek labs print, per slot. It was written from the panel
@@ -289,6 +293,21 @@ NEW, learned at Plan (each cost real time to find — do not re-derive):
 - **T21's prod pre-audit SELECT, T24's migration, the live General-hint language
   check and the new bank case numbers are all still owed** — they belong to
   tasks not yet started.
+- **Owner decision TAKEN 2026-08-03 — the architecture stays as designed (D4):
+  CLOSED, do not reopen.** The owner asked whether letting Claude read Gemini's
+  extraction and decide the routing itself would be more reliable than code
+  deciding. Researched online and answered NO: the messy half (crooked photo,
+  varied forms, handwriting) is absorbed by Gemini, where the model is
+  irreplaceable, while a decision over already-extracted text is where a model
+  adds nothing but run-to-run variance (non-determinism even at temperature=0,
+  plus prompt sensitivity). Anthropic's own «Building Effective Agents»
+  recommends encoding decomposable decisions in code, and «deterministic first,
+  escalate to the model on ambiguity» is the reported industry pattern — which
+  is exactly what shipped. The honest counter-argument (a hand-written
+  dictionary is brittle to spellings its author did not foresee) is answered by
+  the failure DIRECTION: a missing alias escalates VISIBLY, it never fills a
+  wrong slot. What it does argue for is mining the alias dictionary from real
+  forms — the ⚪ residual above.
 - Two probes were RUN this session and both came back GREEN, so no fallback
   branch is owed: T2 (PostToolUse carries `tool_response`; for an MCP tool it is
   the CONTENT BLOCK LIST, not the returned dict) and T10 step 0 (a ContextVar
