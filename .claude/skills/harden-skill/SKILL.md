@@ -65,10 +65,14 @@ Fetch TODAY's guidance before touching the target; model memory is never a sourc
 Mirror rule: NO fetched fact (a limit, a version, a "current" number) is hardcoded into the repaired
 artifact — numbers rot when the docs change; write a live-lookup instruction into the artifact
 instead. Dated snapshots belong in reports/journals only.
-Then write the work marker `others/harden/marker.md` — three lines: `target: <path>` ·
-`date: <today>` · `docs-fetch: <source url>`. The write-gate hook
+Then write the work marker `others/harden/marker.md` — FOUR lines: `target: <path>` ·
+`date: <today>` · `docs-fetch: <source url>` · `form: test | prose — <why this failure needs
+that form>`. The `form:` line is decided by reading `superpowers:writing-skills` (the Routing
+rule above), and it is decided BEFORE any prose exists: a mechanical constraint belongs in a
+test, and once the prose is written it tends to survive the question. The write-gate hook
 (`require-harden-marker.sh`) BLOCKS every Edit/Write into `.claude/{skills,commands,rules,hooks}/`
-while this marker is absent — repairs cannot bypass this pipeline silently. Delete the marker
+while the marker is absent OR incomplete — presence alone was silent for every session already
+inside the pipeline, which is how the rule was broken live on 2026-08-03. Delete the marker
 AFTER the closing commit, never earlier.
 
 ## World×kind routing — the router
