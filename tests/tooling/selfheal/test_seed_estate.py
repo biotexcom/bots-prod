@@ -27,6 +27,8 @@ def _fixture_tree(tmp_path: Path) -> tuple[Path, Path]:
     _write(repo / ".claude/skills/dev-plan/SKILL.md")
     _write(repo / ".claude/skills/webapp-audit/SKILL.md")
     _write(repo / "CLAUDE.md")
+    # a TOOL seed; the tooling/selfheal dir written below must stay OUT
+    _write(repo / "tooling/dry/check.sh")
     _write(repo / "ai/surfaces/x/CLAUDE.md")
     _write(repo / "ai/surfaces/x/.claude/rules/r.md")
     _write(repo / "ai/common/rules/c.md")
@@ -58,6 +60,7 @@ def test_enumerates_all_groups(tmp_path: Path) -> None:
         (".claude/skills/dev-plan", World.DEV, Kind.SKILL, "process"),
         (".claude/skills/webapp-audit", World.DEV, Kind.SKILL, "utility"),
         ("CLAUDE.md", World.DEV, Kind.BRAIN, None),
+        ("tooling/dry", World.DEV, Kind.TOOL, None),
         (str(home / "skills/good"), World.DEV, Kind.SKILL, "knowledge"),
         ("ai/surfaces/x/CLAUDE.md", World.PROD, Kind.BRAIN, None),
         ("ai/surfaces/x/.claude/rules/r.md", World.PROD, Kind.RULE, None),
@@ -122,11 +125,11 @@ async def test_seed_estate_idempotent_and_seeds_doors(
     first = await seed_estate(selfheal_pool, repo_root=repo, home=home)
     second = await seed_estate(selfheal_pool, repo_root=repo, home=home)
 
-    assert first == second == 11
+    assert first == second == 12
     live = await selfheal_pool.fetchval(
         "SELECT count(*) FROM artifacts WHERE invalid_at IS NULL"
     )
-    assert live == 11
+    assert live == 12
     assert await SelfhealStore(selfheal_pool).get_state("doors") == "closed"
 
 
@@ -167,7 +170,7 @@ def test_enumeration_covers_every_installed_hook_and_rule(tmp_path: Path) -> Non
     assert hooks <= seeds and rules <= seeds
 
 
-async def test_the_eight_per_kind_doors_are_seeded_once(
+async def test_the_per_kind_doors_are_seeded_once(
     selfheal_pool: asyncpg.Pool, tmp_path: Path
 ) -> None:
     """Seeded when absent, NEVER overwritten — the conductor re-seeds weekly."""

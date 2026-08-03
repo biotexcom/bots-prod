@@ -74,6 +74,9 @@ DEFAULT_DOORS: dict[str, str] = {
     "door_command": "open",
     "door_hook": "open",
     "door_package": "open",
+    # Machine-auxiliary tooling (owner 2026-08-03); tooling/selfheal/** never
+    # even enters the registry — the seeder excludes the machine's own body.
+    "door_tool": "open",
 }
 
 #: One `state` key per artifact class — the closed set `door_key_for` may

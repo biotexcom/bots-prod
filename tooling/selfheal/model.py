@@ -24,6 +24,10 @@ class Kind(StrEnum):
     HOOK = "hook"
     PACKAGE = "package"
     MEMORY = "memory"
+    #: Machine-auxiliary scripts under tooling/** (owner 2026-08-03) —
+    #: EXCEPT tooling/selfheal/**: the machine never repairs its own
+    #: engine or judges (verify-the-verifier).
+    TOOL = "tool"
 
 
 class FoundBy(StrEnum):

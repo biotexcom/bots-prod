@@ -72,6 +72,8 @@ def test_owner_claim_state_against_the_real_checkout_never_raises() -> None:
         ("hook", "dev", "door_hook"),
         ("package", "dev", "door_package"),
         ("memory", "dev", "door_memory"),
+        ("tool", "dev", "door_tool"),
+        ("tool", "prod", "door_brain"),  # prod bundle wins for every kind
     ],
 )
 def test_door_key_for_maps_kind_and_world(kind: str, world: str, expected: str) -> None:
@@ -82,7 +84,9 @@ def test_every_door_key_the_mapper_can_emit_is_declared() -> None:
     """DOOR_KEYS is the closed set the doors table mirrors (T20 locks it)."""
     emitted = {
         door_key_for(kind, world)
-        for kind in ("brain", "rule", "skill", "command", "hook", "package", "memory")
+        for kind in (
+            "brain", "rule", "skill", "command", "hook", "package", "memory", "tool"
+        )
         for world in ("dev", "prod")
     }
     assert emitted <= set(DOOR_KEYS)
