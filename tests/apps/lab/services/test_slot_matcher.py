@@ -319,3 +319,44 @@ def test_the_matcher_never_invents_a_slot(
     )
     if isinstance(verdict, SlottingInput):
         assert {d.panel_item for d in verdict.decisions} <= known
+
+
+def test_the_printed_rows_reach_the_slot() -> None:
+    """lab-one §4.13: the eye supplies the table rows the operator used to type.
+    Without them the accordion is empty AND the deviations fold sees nothing —
+    every collection would then ask for an all-normal summary."""
+    verdict = match_perception(
+        _facts(
+            analyses=[
+                {
+                    "name": "ВИЧ",
+                    "rows": [
+                        {
+                            "name": "HIV Ag/Ab",
+                            "value": "отрицательно",
+                            "unit": "",
+                            "reference": "отрицательно",
+                            "flag": "normal",
+                        }
+                    ],
+                }
+            ]
+        ),
+        _snapshot(),
+        "document",
+    )
+    assert isinstance(verdict, SlottingInput)
+    (param,) = verdict.decisions[0].parameters
+    assert param.name == "HIV Ag/Ab"
+    assert param.value == "отрицательно"
+
+
+def test_an_advisory_flag_the_code_does_not_know_falls_back() -> None:
+    """The incoming `flag` is ADVISORY — an unknown value must not persist."""
+    verdict = match_perception(
+        _facts(analyses=[{"name": "ВИЧ", "rows": [{"name": "x", "flag": "критично"}]}]),
+        _snapshot(),
+        "document",
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.decisions[0].parameters[0].flag == "normal"

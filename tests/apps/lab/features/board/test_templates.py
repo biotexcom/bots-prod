@@ -80,15 +80,6 @@ def test_video_needs_local_server_removed() -> None:
     assert not hasattr(BoardTemplates, "video_needs_local_server")
 
 
-def test_could_not_process_uz_branch() -> None:
-    token = _lang_var.set("uz")
-    try:
-        text = BoardTemplates.could_not_process()
-    finally:
-        _lang_var.reset(token)
-    assert "tushunolmadim" in text.lower()
-
-
 def test_rejected_old_says_two_weeks_uz() -> None:
     # fix-1 D4: the rejection threshold moved from 2 months to 2 weeks.
     from apps.lab.models.enums import FileVerdict

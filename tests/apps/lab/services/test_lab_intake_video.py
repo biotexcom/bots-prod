@@ -2,7 +2,7 @@
 gs:// natively; no montage here — the montage moved to ClaudeVisionReader). The
 video file_id is stored; a missing on-disk path parks; server copies are cleaned."""
 
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import Awaitable, Callable
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -12,9 +12,10 @@ from unittest.mock import AsyncMock
 import pytest
 
 from apps.lab.models.enums import FileVerdict, LabProgram
-from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.timezone import now_tashkent
-from libs.llm.engine.claude_process_manager import StreamEvent
+from libs.llm.engine.document_reader import DocumentFacts
+from libs.vision.prompt import DocType
+from tests.apps.lab.services.conftest import _stub_operator_records_trail
 
 pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),
@@ -30,29 +31,14 @@ async def test_video_captured_raw_not_montaged(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
-    item = (await repo.read_snapshot(sid)).slots[0].panel_item
     svc._bot.get_file = AsyncMock(return_value=_file("/data/videos/v1.mp4"))
 
-    async def _op(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
-        await svc.record(
-            send_id=sid,
-            inp=SlottingInput(
-                file_id="v1",
-                name_match=True,
-                is_form=True,
-                in_panel=True,
-                form_date=None,
-                seen_description="UZI",
-                is_ultrasound=True,
-                decisions=[
-                    SlotDecision(panel_item=item, analysis_name="US", parameters=[])
-                ],
-            ),
-            operator_id=9,
+    # A real УЗИ recording: the matcher fills the video slot mechanically.
+    svc._prefetcher.claim = AsyncMock(
+        return_value=DocumentFacts(
+            doc_type=DocType.ULTRASOUND_VIDEO.value, structured={}, parse_ok=True
         )
-        yield StreamEvent(kind="end", text="done")
-
-    svc._operator.send = lambda *a, **k: _op()
+    )
     ok = await svc.intake_file(
         send_id=sid,
         file_id="v1",
@@ -102,34 +88,14 @@ async def test_photo_server_copy_deleted(
     make_intake_service: Callable[..., Awaitable[Any]],
     tmp_path: Path,
 ) -> None:
-    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
-    item = (await svc._repo.read_snapshot(sid)).slots[0].panel_item
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     # The local server's on-disk copy on the shared volume (absolute path).
     server_copy = tmp_path / "tok" / "photos" / "p1.jpg"
     server_copy.parent.mkdir(parents=True)
     server_copy.write_bytes(b"\xff\xd8 photo")
     svc._bot.get_file = AsyncMock(return_value=_file(str(server_copy)))
 
-    async def _op(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
-        await svc.record(
-            send_id=sid,
-            inp=SlottingInput(
-                file_id="p1",
-                name_match=True,
-                is_form=True,
-                in_panel=True,
-                form_date=None,
-                seen_description="blood",
-                is_ultrasound=False,
-                decisions=[
-                    SlotDecision(panel_item=item, analysis_name="CBC", parameters=[])
-                ],
-            ),
-            operator_id=9,
-        )
-        yield StreamEvent(kind="end", text="done")
-
-    svc._operator.send = lambda *a, **k: _op()
+    _stub_operator_records_trail(svc, repo, sid, file_id="f1")
     ok = await svc.intake_file(
         send_id=sid,
         file_id="p1",
@@ -149,34 +115,14 @@ async def test_relative_path_server_copy_not_captured(
     # Cloud mode: get_file returns a RELATIVE path (the conftest default) → there is
     # no on-disk server copy, so the unified `finally` must NEVER unlink it. Pins the
     # `is_absolute()` guard; only the scratch download is cleaned.
-    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
-    item = (await svc._repo.read_snapshot(sid)).slots[0].panel_item
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     unlinked: list[str] = []
     monkeypatch.setattr(
         "apps.lab.services.lab_intake_service._best_effort_unlink",
         lambda p: unlinked.append(str(p)),
     )
 
-    async def _op(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
-        await svc.record(
-            send_id=sid,
-            inp=SlottingInput(
-                file_id="p1",
-                name_match=True,
-                is_form=True,
-                in_panel=True,
-                form_date=None,
-                seen_description="blood",
-                is_ultrasound=False,
-                decisions=[
-                    SlotDecision(panel_item=item, analysis_name="CBC", parameters=[])
-                ],
-            ),
-            operator_id=9,
-        )
-        yield StreamEvent(kind="end", text="done")
-
-    svc._operator.send = lambda *a, **k: _op()
+    _stub_operator_records_trail(svc, repo, sid, file_id="f1")
     ok = await svc.intake_file(
         send_id=sid,
         file_id="p1",

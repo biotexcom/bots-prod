@@ -14,7 +14,8 @@ from pathlib import Path
 
 _WRITE_TOOL_MODULES = (
     Path("apps/potential/mcp_producer_tools.py"),
-    Path("apps/lab/mcp_tools.py"),
+    # lab-one §4.13: apps/lab/mcp_tools.py is RETIRED — the lab has no
+    # model-facing write tool any more, so it has no dialog_id to stamp.
 )
 
 # READ-ONLY tools legitimately write no event, so they carry no two-way link.

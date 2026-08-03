@@ -92,26 +92,6 @@ class BoardTemplates:
         return BoardTemplates.status_line(FileVerdict.QUEUED)
 
     @staticmethod
-    def could_not_process() -> str:
-        # fix-1 §4.5E: the last-resort per-file reply when a clean operator turn
-        # recorded nothing — replaces the false «queued» promise (no paid re-run).
-        return _t(
-            ru=(
-                "Не удалось понять этот файл. Если это анализ — пришлите "
-                "бланк чётче. Если это сообщение менеджеру — напишите, "
-                "что передать."
-            ),
-            uz=(
-                "Bu faylni tushunolmadim. Tahlil bo'lsa — blankani aniqroq "
-                "qilib qayta yuboring. Menejerga xabar bo'lsa — nima "
-                "yetkazishni yozing."
-            ),
-        )
-
-    # ---- the collapsed card's state line (fix-3 §4.17, item r) -----------
-    # One line, one fact, the date INSIDE it — no middle dots, no parentheses.
-
-    @staticmethod
     def waiting_line(date_str: str) -> str:
         """She is expected on this day — the card's state before she arrives."""
         return _t(ru=f"Ждём {date_str}", uz=f"{date_str} kutyapmiz")

@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 100c2b433 · symbols 194 · documented 118 · undocumented 76 -->
+<!-- generated: ec8e5388f · symbols 193 · documented 119 · undocumented 74 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:175`
@@ -14,7 +14,7 @@
 ## came
 `came() -> str` · `apps/lab/features/board/templates.py:24`
 `came_at(send_id) -> datetime | None` — The CAME event's timestamp (fix-3 §4.10): from her arrival the card · `apps/lab/repositories/lab_repo.py:251`
-`came_line(date_str) -> str` — She arrived on this day; the panel above is still filling. · `apps/lab/features/board/templates.py:119`
+`came_line(date_str) -> str` — She arrived on this day; the panel above is still filling. · `apps/lab/features/board/templates.py:99`
 
 ## cancel
 `cancel_reason(send_id) -> str | None` — The NEWEST `cancelled` event's reason (lab-one §4.2): the closed · `apps/lab/repositories/lab_repo.py:238`
@@ -23,7 +23,7 @@
 
 ## cancelled
 `cancelled_by_manager() -> str` · `apps/lab/features/board/templates.py:32`
-`cancelled_line(date_str) -> str` — The send was cancelled on this day — the decision is the fact. · `apps/lab/features/board/templates.py:134`
+`cancelled_line(date_str) -> str` — The send was cancelled on this day — the decision is the fact. · `apps/lab/features/board/templates.py:114`
 
 ## card
 `card_caption(send, snapshot, expanded, manager, dates) -> str` — The ONE checklist-card caption — board and pinned topic share this render. · `apps/lab/features/board/intake_render.py:194`
@@ -31,13 +31,13 @@
 `card_keyboard(send, place, expanded, collected, jump_url) -> InlineKeyboardMarkup` — The ONE checklist-card keyboard. `place="topic"` omits the Mavzu button · `apps/lab/features/board/render.py:183`
 
 ## claim
-`claim_buffered(queue_id) -> bool` — Flush-side CAS on a drop journaled by `journal_drop`: re-arm the crash · `apps/lab/services/lab_intake_service.py:582`
+`claim_buffered(queue_id) -> bool` — Flush-side CAS on a drop journaled by `journal_drop`: re-arm the crash · `apps/lab/services/lab_intake_service.py:629`
 `claim_due(now, limit) -> list[QueueRow]` — Due rows — both 'queued' (parked) and 'processing' (in-flight past its · `apps/lab/repositories/lab_repo.py:560`
 
 ## collected
-`collected_line(date_str) -> str` — The collection finished on this day — the panel is complete. · `apps/lab/features/board/templates.py:124`
+`collected_line(date_str) -> str` — The collection finished on this day — the panel is complete. · `apps/lab/features/board/templates.py:104`
 `collected_set(send_id) -> CollectedSet` — Read + assemble the fully-collected lab set for `send_id`. · `apps/lab/adapters/collected_set.py:43`
-`collected_short(n) -> str` · `apps/lab/features/board/templates.py:145`
+`collected_short(n) -> str` · `apps/lab/features/board/templates.py:125`
 
 ## confirm
 `confirm_came() -> str` · `apps/lab/features/board/templates.py:36`
@@ -88,7 +88,7 @@
 `mark_came(send_id, created_by) -> None` · `apps/lab/repositories/lab_repo.py:133`
 `mark_came(send_id, operator_id) -> None` · `apps/lab/services/send_service.py:234`
 `mark_cancelled(send_id, reason, created_by) -> None` — 1d №6: status→cancelled + the reasoned audit row, ONE txn (the · `apps/lab/repositories/lab_repo.py:149`
-`mark_collected(send_id, operator_id, dialog_id, composed_ru, composed_uz) -> dict[str, Any]` — The final AI «collected» approval: verify completeness, write the · `apps/lab/services/lab_intake_service.py:405`
+`mark_collected(send_id, operator_id, dialog_id, composed_ru, composed_uz) -> dict[str, Any]` — The final AI «collected» approval: verify completeness, write the · `apps/lab/services/lab_intake_service.py:452`
 `mark_dead(queue_id) -> None` · `apps/lab/repositories/lab_repo.py:613`
 `mark_done(queue_id) -> None` · `apps/lab/repositories/lab_repo.py:608`
 `mark_no_show(send_id, created_by) -> None` · `apps/lab/repositories/lab_repo.py:141`
@@ -114,7 +114,7 @@
 
 ## post
 `post_card_photo(sender, group_id, thread_id, photo, send, snapshot, place, expanded, jump_url, manager, photo_source, dates) -> Message` — Post the passport photo as a checklist card (caption + keyboard) — the ONE · `apps/lab/features/board/card_ops.py:52`
-`post_notice(group_id, thread_id, source_message_id, text) -> int` — Poller entrypoint: post a one-off notice (the dead-letter line) as a fresh · `apps/lab/services/lab_intake_service.py:1298`
+`post_notice(group_id, thread_id, source_message_id, text) -> int` — Poller entrypoint: post a one-off notice (the dead-letter line) as a fresh · `apps/lab/services/lab_intake_service.py:1489`
 `post_topic_anchor(send, cfg, thread_id, snapshot, manager, restored) -> None` — Post the pinned passport card into the (already-created) personal topic · `apps/lab/services/board_service.py:337`
 
 ## rebuild
@@ -126,7 +126,7 @@
 `refresh_processing_deadline(queue_id, next_attempt_at) -> bool` — CAS: re-arm the crash deadline of a still-unclaimed attempt-0 · `apps/lab/repositories/lab_repo.py:591`
 
 ## repaint
-`repaint_from_trail(send_id, file_id, group_id, thread_id, reply_id, operator_id) -> RepaintOutcome` — #12C: a queued row whose file ALREADY has a trail is a RENDER debt, not · `apps/lab/services/lab_intake_service.py:960`
+`repaint_from_trail(send_id, file_id, group_id, thread_id, reply_id, operator_id) -> RepaintOutcome` — #12C: a queued row whose file ALREADY has a trail is a RENDER debt, not · `apps/lab/services/lab_intake_service.py:988`
 `repaint_identity(send_id) -> None` — Repaint the board card + topic title after a transfer / name fix. · `apps/lab/adapters/lab_link.py:62`
 `repaint_identity(send_id) -> None` — fix-3 §4.8 (item o): her identity changed on the potential side — a · `apps/lab/services/send_service.py:438`
 
@@ -159,7 +159,7 @@
 ## other verbs
 `active() -> list[LabPartner]` · `apps/lab/repositories/lab_partners_repo.py:31`
 `back_no() -> str` · `apps/lab/features/board/templates.py:44`
-`bar_counter(filled, total) -> str` — The number under the progress bar — the bar shows the shape, this · `apps/lab/features/board/templates.py:139`
+`bar_counter(filled, total) -> str` — The number under the progress bar — the bar shows the shape, this · `apps/lab/features/board/templates.py:119`
 `board_topic_title() -> str` · `apps/lab/features/board/templates.py:58`
 `bump_attempt(queue_id, next_attempt_at) -> None` · `apps/lab/repositories/lab_repo.py:579`
 `by_thread(thread_id) -> LabSend | None` — Reverse lookup a live send by its bound topic thread (the intake seam). · `apps/lab/repositories/lab_repo.py:416`
@@ -168,7 +168,7 @@
 `classify_freshness(form_date, today) -> Freshness` — ≤14d FRESH · else TOO_OLD (rejected). Undated forms never reach here — · `apps/lab/services/slotting.py:26`
 `closed_at(send_id) -> datetime | None` — The terminal event's timestamp for a NO_SHOW/CANCELLED send (F2-34 · `apps/lab/repositories/lab_repo.py:210`
 `closing_event_at(send_id) -> datetime | None` — The NEWEST closing event's created_at — COLLECTED / CANCELLED / · `apps/lab/repositories/lab_repo.py:221`
-`could_not_process() -> str` · `apps/lab/features/board/templates.py:94`
+`complete_collection(send_id, group_id, operator_id) -> str | None` — Close the round when the panel is full (lab-one §4.14). · `apps/lab/services/lab_intake_service.py:1252`
 `dead_letter_line() -> str` · `apps/lab/features/board/templates.py:78`
 `deviations(snap) -> list[tuple[str, Parameter]]` — Derived view: every filled slot's parameter whose flag is not normal, · `apps/lab/models/snapshot.py:157`
 `download_retrying() -> str` · `apps/lab/features/board/templates.py:71`
@@ -176,43 +176,42 @@
 `expected_line_for_snapshot(snap, now) -> str` — Extract the composer's inputs from a send snapshot: the RU labels of the · `apps/lab/services/expected_line.py:40`
 `fetch_bytes(file_id) -> bytes | None` — The file's raw bytes, straight from Telegram — the same route the · `apps/lab/services/passport_photo_source.py:59`
 `file_reply(verdict, seen_description, duplicate_of_name) -> str` — Per-file reply = the code-set status line + the operator's UZ 'what I · `apps/lab/features/board/intake_render.py:40`
-`final_check(send_id, group_id, operator_id) -> str | None` — The «collected» approval: a second operator turn that may call · `apps/lab/services/lab_intake_service.py:1142`
 `finding_entries(snap) -> list[dict[str, object]]` — Derived view (ф3 §4.4): one finding dict per filled slot flagged · `apps/lab/models/snapshot.py:169`
 `force_uz() -> None` — The lab group surface renders in Uzbek for everyone. · `apps/lab/features/board/render.py:47`
 `foreign_slotted_contact(content_hash, exclude_contact_id) -> ForeignDuplicate | None` — fix-2b §4.3 anti-fraud authority: has a byte-identical file (same · `apps/lab/repositories/lab_repo.py:381`
 `get(send_id) -> LabSend | None` · `apps/lab/repositories/lab_repo.py:120`
 `has_event(send_id, event_type) -> bool` · `apps/lab/repositories/lab_repo.py:200`
-`intake_file(send_id, file_id, file_kind, group_id, thread_id, operator_id, mime, source_message_id, attempt, queue_row_id) -> bool` — Journal-first-of-all → download → capture → operator run → ONE posted · `apps/lab/services/lab_intake_service.py:592`
-`journal_drop(send_id, file_id, file_kind, thread_id, source_message_id) -> int` — Journal a file AT ARRIVAL (owner 2026-07-08, restart-loss fix): the · `apps/lab/services/lab_intake_service.py:550`
+`intake_file(send_id, file_id, file_kind, group_id, thread_id, operator_id, mime, source_message_id, attempt, queue_row_id) -> bool` — Journal-first-of-all → download → capture → operator run → ONE posted · `apps/lab/services/lab_intake_service.py:639`
+`journal_drop(send_id, file_id, file_kind, thread_id, source_message_id) -> int` — Journal a file AT ARRIVAL (owner 2026-07-08, restart-loss fix): the · `apps/lab/services/lab_intake_service.py:597`
 `manager_pseudonym(send_id) -> str | None` — The pseudonym of the manager who owns this send's girl, for the topic · `apps/lab/repositories/lab_repo.py:365`
-`match_perception(facts, snapshot, file_kind) -> MatchVerdict` — The whole matcher: one reading + her panel → slots, or an escalation. · `apps/lab/services/slot_matcher.py:281`
+`match_perception(facts, snapshot, file_kind) -> MatchVerdict` — The whole matcher: one reading + her panel → slots, or an escalation. · `apps/lab/services/slot_matcher.py:319`
 `merge_snapshot_for_program(snap, program) -> LabSnapshot` — Re-cut the panel for a NEW program (fix-3 §4.14), keeping what survives. · `apps/lab/models/snapshot.py:114`
 `mime_of(file_id) -> str | None` — The mime recorded when the file was captured — None when the file has · `apps/lab/services/passport_photo_source.py:53`
-`no_show_line(date_str) -> str` — She did not come on the day she was due (never the press day). · `apps/lab/features/board/templates.py:129`
+`no_show_line(date_str) -> str` — She did not come on the day she was due (never the press day). · `apps/lab/features/board/templates.py:109`
 `open_topic(send_id, operator_id) -> int` — Ensure the personal topic exists (create / rebuild) and return its id. · `apps/lab/services/board_service.py:243`
+`parameter_from_row(raw) -> Parameter` — One printed table row → one stored `Parameter`. · `apps/lab/services/slot_matcher.py:200`
 `passport_files(send_id) -> list[FileRef]` — Files to re-post on rebuild (LAB1: just the passport photo). · `apps/lab/repositories/lab_repo.py:263`
 `program_emoji(program) -> str` — The lab card's program glyph — 🤰 carrying mother · 👶 donor · 👑 both. · `apps/lab/features/board/render.py:120`
 `progress_bar(filled, total) -> str` — The collection's shape in 8 cells (fix-3 §4.17): 🟩 filled, ⬜ pending. · `apps/lab/features/board/intake_render.py:88`
 `prune_orphan_files(root, now_ts, max_age_s) -> int` — Delete EVERY file under `root` older than `max_age_s` (all types — the local · `apps/lab/services/lab_orphan_sweep.py:21`
 `queued_line() -> str` · `apps/lab/features/board/templates.py:87`
 `read_snapshot(send_id) -> LabSnapshot` — Validate the typed snapshot off the jsonb column (DB = source of truth). · `apps/lab/repositories/lab_repo.py:453`
-`record(send_id, inp, operator_id, file_kind, dialog_id, blood_type) -> dict[str, Any]` — The tool's write path (CODE authority): atomically read the snapshot · `apps/lab/services/lab_intake_service.py:228`
+`record(send_id, inp, operator_id, file_kind, dialog_id, blood_type) -> dict[str, Any]` — The tool's write path (CODE authority): atomically read the snapshot · `apps/lab/services/lab_intake_service.py:275`
 `redue(queue_id, next_attempt_at, category) -> None` — Re-arm the existing journal row after a failed run — flips a born- · `apps/lab/repositories/lab_repo.py:546`
-`register() -> None` · `apps/lab/mcp_tools.py:320`
 `registry_from_partners(rows) -> LabRegistry` — Map active `lab_partners` rows to the in-process registry · `apps/lab/config.py:34`
 `retry_seconds(category) -> int` — The single source of truth for the re-due interval per retry category — · `apps/lab/services/intake_queue_poller.py:43`
 `send_id_from_key(key) -> int` — Inverse of the `send:{id}` topic key — used by the sweep writeback. · `apps/lab/services/topic_sweep_source.py:43`
 `strip_board_keyboard(send_id) -> None` — lab-one §4.3: a CLOSED round whose topic was swept keeps no buttons · `apps/lab/services/board_service.py:393`
 `submit_file(intake, sender, send_id, group_id, thread_id, file_id, file_kind, mime, source_message_id, operator_id) -> None` — Journal the drop (durable BEFORE any buffering — restart-safe), then · `apps/lab/features/board/intake_batch.py:120`
 `touch_activity(send_id) -> None` · `apps/lab/repositories/lab_repo.py:195`
-`waiting_line(date_str) -> str` — She is expected on this day — the card's state before she arrives. · `apps/lab/features/board/templates.py:114`
+`waiting_line(date_str) -> str` — She is expected on this day — the card's state before she arrives. · `apps/lab/features/board/templates.py:94`
 
 ## types
 `BoardTemplates` · `apps/lab/features/board/templates.py:13`
 `CardDates` — The header's date inputs — absent (`None`) means «not applicable or not · `apps/lab/features/board/card_dates.py:30`
 `ClosedGlyph` — How a round ENDED, in one mark (lab-one §4.2). · `apps/lab/features/board/render.py:59`
-`Escalation` — The matcher declined to decide. `detail` is the MACHINE reason the · `apps/lab/services/slot_matcher.py:73`
-`EscalationReason` — Why this file needs the ONE conversational operator (§4.13). · `apps/lab/services/slot_matcher.py:64`
+`Escalation` — The matcher declined to decide. `detail` is the MACHINE reason the · `apps/lab/services/slot_matcher.py:74`
+`EscalationReason` — Why this file needs the ONE conversational operator (§4.13). · `apps/lab/services/slot_matcher.py:65`
 `FileTrail` · `apps/lab/models/snapshot.py:63`
 `FileVerdict` — The per-file outcome the code authority assigns (drives the reply line + · `apps/lab/models/enums.py:53`
 `ForeignDuplicate` · `apps/lab/models/duplicate.py:11`
@@ -230,7 +229,7 @@
 `Parameter` · `apps/lab/models/snapshot.py:22`
 `PendingSurfaceRow` — A send whose board card never posted — F2-29 watchman sweep candidate. · `apps/lab/repositories/lab_repo.py:46`
 `QueueRow` — A claimed intake-queue row the poller re-runs (Tasks 8/16). · `apps/lab/repositories/lab_repo.py:64`
-`RepaintOutcome` — The result of a poller repaint (H1): whether the card was repainted from · `apps/lab/services/lab_intake_service.py:134`
+`RepaintOutcome` — The result of a poller repaint (H1): whether the card was repainted from · `apps/lab/services/lab_intake_service.py:172`
 `Slot` · `apps/lab/models/snapshot.py:37`
 `SlotDecision` — One operator-decided slot fill (which panel item, the analysis, its rows). · `apps/lab/services/slotting.py:36`
 `SlottingInput` — The operator's judgment about one file, fed to the code authority. · `apps/lab/services/slotting.py:53`
@@ -240,7 +239,7 @@
 ## services
 `BoardService` · `apps/lab/services/board_service.py:68`
 `LabGroupFilter` · `apps/lab/features/board/filters.py:13`
-`LabIntakeService` · `apps/lab/services/lab_intake_service.py:163`
+`LabIntakeService` · `apps/lab/services/lab_intake_service.py:201`
 `LabOverdueTopicSource` · `apps/lab/services/topic_sweep_source.py:48`
 `LabPartnersRepository` · `apps/lab/repositories/lab_partners_repo.py:25`
 `LabRepository` · `apps/lab/repositories/lab_repo.py:81`
@@ -259,13 +258,13 @@
 `CLOSED_QUIET_HOURS = 5` · `apps/lab/services/topic_sweep_source.py:39`
 `MAX_AGE_DAYS = 14` · `apps/lab/services/slotting.py:23`
 `MAX_ATTEMPTS = 5` · `apps/lab/services/intake_queue_poller.py:40`
-`MAX_TOKEN_EDITS = 1` · `apps/lab/services/slot_matcher.py:40`
-`MIN_MATCHED_TOKENS = 2` · `apps/lab/services/slot_matcher.py:44`
+`MAX_TOKEN_EDITS = 1` · `apps/lab/services/slot_matcher.py:41`
+`MIN_MATCHED_TOKENS = 2` · `apps/lab/services/slot_matcher.py:45`
 `NO_CARD_DATES = CardDates()` · `apps/lab/features/board/card_dates.py:39`
 `ORPHAN_AGE_S = 3600` · `apps/lab/services/lab_orphan_sweep.py:18`
 `PANEL_ITEMS = {LabProgram.SURROGATE: _SURROGATE, LabProgram.SURROGATE_DONO…` · `apps/lab/features/board/panels.py:226`
 `POLL_BATCH = 5` · `apps/lab/services/intake_queue_poller.py:49`
-`PROCESSING_DEADLINE_S = 900` · `apps/lab/services/lab_intake_service.py:124`
+`PROCESSING_DEADLINE_S = 900` · `apps/lab/services/lab_intake_service.py:162`
 `RETRY_CREDIT_S = 3600` · `apps/lab/services/intake_queue_poller.py:39`
 `RETRY_TRANSIENT_S = 60` · `apps/lab/services/intake_queue_poller.py:38`
 `UZI_VIDEO_SLOT_ID = 'uzi_video'` · `apps/lab/features/board/panels.py:28`

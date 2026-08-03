@@ -242,7 +242,7 @@ async def test_poller_repaint_fc_error_bumps_not_done(
     _sid, qid = await _enqueue(repo)
     intake = AsyncMock()
     intake.repaint_from_trail.return_value = RepaintOutcome(
-        repainted=True, final_check_error="Claude down"
+        repainted=True, completion_error="Claude down"
     )
     now = now_tashkent()
     await _poll_due(repo, _REGISTRY, intake, now=now)
@@ -283,7 +283,7 @@ async def test_poller_repaint_fc_error_dead_letters_at_max_attempts(
     )
     intake = AsyncMock()
     intake.repaint_from_trail.return_value = RepaintOutcome(
-        repainted=True, final_check_error="still failing"
+        repainted=True, completion_error="still failing"
     )
     await _poll_due(repo, _REGISTRY, intake, now=now_tashkent())
     intake.post_notice.assert_awaited_once()  # the dead-letter line

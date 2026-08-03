@@ -56,7 +56,8 @@ def test_both_providers_wire_opus() -> None:
 # configured model. Keep in sync with `grep -rn "model=cfg.model" apps/ libs/`.
 _SURFACE_PROVIDERS: dict[str, int] = {
     "apps/potential/providers/normalizer.py": 2,  # normalizer + treatment
-    "apps/lab/providers/intake.py": 1,  # lab-operator
+    # lab-one §4.13: apps/lab/providers/intake.py builds NO manager any more
+    # — intake reads with the eye and routes in code.
     "apps/lab/providers/dialog.py": 1,  # lab dialog
     "libs/providers/vision.py": 1,  # the Claude vision eye
     "apps/doctor/providers/operator.py": 1,  # ф5 doctor-operator

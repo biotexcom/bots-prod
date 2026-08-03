@@ -330,7 +330,6 @@ def test_fixed_outcome_reply_templates_are_html_safe() -> None:
     for lang in ("ru", "uz"):
         _lang_var.set(lang)
         for text in (
-            BoardTemplates.could_not_process(),
             BoardTemplates.download_retrying(),
             BoardTemplates.dead_letter_line(),
             BoardTemplates.queued_line(),

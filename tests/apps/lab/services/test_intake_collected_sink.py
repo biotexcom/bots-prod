@@ -26,7 +26,6 @@ from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.timezone import business_today
 from libs.files.repo import FilesRepository
 from libs.llm.engine.claude_pool import LabOperatorPool
-from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.telegram.group_sender import GroupSender
 from tests.apps.lab.services.conftest import _instant
 from tests.conftest import create_test_contact_pg
@@ -74,7 +73,6 @@ async def _make_service(
     files.by_telegram_file_id.return_value = None
     svc = LabIntakeService(
         repo=repo,
-        operator=AsyncMock(spec=ClaudeProcessManager),
         bot=bot,
         redis=FakeRedis(server=FakeServer(), decode_responses=True),
         container=AsyncMock(),
@@ -106,7 +104,6 @@ async def _make_record_service(
     files.by_telegram_file_id.return_value = None
     svc = LabIntakeService(
         repo=repo,
-        operator=AsyncMock(spec=ClaudeProcessManager),
         bot=bot,
         redis=FakeRedis(server=FakeServer(), decode_responses=True),
         container=AsyncMock(),
@@ -248,7 +245,6 @@ def _svc_over(repo: LabRepository, sink: AsyncMock) -> LabIntakeService:
     files.by_telegram_file_id.return_value = None
     return LabIntakeService(
         repo=repo,
-        operator=AsyncMock(spec=ClaudeProcessManager),
         bot=bot,
         redis=FakeRedis(server=FakeServer(), decode_responses=True),
         container=AsyncMock(),

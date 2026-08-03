@@ -6,9 +6,9 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 
-from apps.lab.mcp_tools import _parameter
 from apps.lab.models.enums import FileVerdict, LabProgram
 from apps.lab.models.snapshot import LabSnapshot, build_initial_snapshot
+from apps.lab.services.slot_matcher import parameter_from_row as _parameter
 from apps.lab.services.slotting import SlotDecision, SlottingInput, apply_slotting
 
 _TODAY = date(2026, 7, 9)

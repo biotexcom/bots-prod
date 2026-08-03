@@ -14,18 +14,21 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
 
+from apps.lab.features.board.panels import panel_items
 from apps.lab.models.enums import LabProgram
 from apps.lab.models.snapshot import build_initial_snapshot
+from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.lab_intake_service import LabIntakeService
-from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.files.capture import CaptureResult
 from libs.files.repo import FilesRepository
 from libs.llm.engine.claude_pool import LabOperatorPool
-from libs.llm.engine.claude_process_manager import ClaudeProcessManager, StreamEvent
+from libs.llm.engine.document_reader import DocumentFacts, DocumentReaderService
 from libs.models.enums import FileCategory
 from libs.telegram.group_sender import GroupSender
+from libs.vision.errors import InfraErrorCause
 from libs.vision.prefetch import VisionPrefetchService
+from libs.vision.prompt import DocType
 from libs.vision.reader import FileRef
 
 
@@ -34,27 +37,61 @@ async def _instant(_seconds: float) -> None:
 
 
 # ------------------------------------------------------------------ #
-# Operator-stream stubs (shared by test_lab_intake_service + Task 20  #
-# regressions). Each sets `svc._operator.send` to a MagicMock so the  #
-# call count/`assert_not_called` still work AND calling it yields the #
-# desired StreamEvents (records a trail as a side effect where noted).#
+# EYE stubs (lab-one §4.13 — intake reads, it no longer runs a turn). #
 # ------------------------------------------------------------------ #
-def _stub_operator_no_trail(svc: LabIntakeService) -> None:
-    """Operator ends cleanly WITHOUT recording — no trail, no error."""
+def _stub_eye_escalates(svc: LabIntakeService) -> None:
+    """The eye could not read this file — BUSINESS unreadable, so the matcher
+    escalates to the conversational operator (ask for a clearer photo)."""
+    svc._prefetcher.claim = AsyncMock(  # type: ignore[method-assign]
+        return_value=DocumentFacts.unreadable()
+    )
 
-    async def _run(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
-        yield StreamEvent(kind="end", text="ok")
 
-    svc._operator.send = MagicMock(side_effect=_run)  # type: ignore[method-assign]
+def _stub_eye_infra_error(svc: LabIntakeService, text: str = "gemini down") -> None:
+    """The eye itself failed (INFRA) — the file was never looked at, so it
+    parks and the poller retries. Distinct from business-unreadable above."""
+    svc._prefetcher.claim = AsyncMock(  # type: ignore[method-assign]
+        return_value=DocumentFacts.unreadable(
+            cause=InfraErrorCause.GEMINI_API, raw=text
+        )
+    )
 
 
-def _stub_operator_error(svc: LabIntakeService, text: str) -> None:
-    """Operator emits a real engine error (`error_text` non-empty)."""
+def _facts_filling(slot_ids: list[str], program: LabProgram) -> DocumentFacts:
+    """A reading the CODE matcher turns into fills for exactly `slot_ids`.
 
-    async def _run(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
-        yield StreamEvent(kind="error", text=text)
+    lab-one §4.13: intake no longer runs a Claude turn, so the harness stubs
+    what the EYE saw, not what the operator said. `X` is the fixture girl's
+    passport name — a one-token name that matches itself exactly."""
+    by_id = {item.id: item for item in panel_items(program)}
+    return DocumentFacts(
+        doc_type=DocType.ANALYSIS_FORM.value,
+        structured={
+            "patient_name": "X",
+            "analyses": [{"name": by_id[s].display} for s in slot_ids],
+        },
+        parse_ok=True,
+    )
 
-    svc._operator.send = MagicMock(side_effect=_run)  # type: ignore[method-assign]
+
+def _stub_eye(
+    svc: LabIntakeService,
+    repo: LabRepository,
+    send_id: int,
+    *,
+    every_slot: bool = False,
+) -> None:
+    """Every intake read returns a form filling the first slot — or all of them.
+
+    Computed at CLAIM time, not at stub time: the snapshot the fills are built
+    from must be the one the matcher is about to see."""
+
+    async def _claim(*_a: object, **_k: object) -> DocumentFacts:
+        snap = await repo.read_snapshot(send_id)
+        slots = [s.panel_item for s in snap.slots]
+        return _facts_filling(slots if every_slot else slots[:1], snap.program)
+
+    svc._prefetcher.claim = AsyncMock(side_effect=_claim)  # type: ignore[method-assign]
 
 
 def _stub_operator_records_trail(
@@ -64,28 +101,9 @@ def _stub_operator_records_trail(
     *,
     file_id: str = "f1",
 ) -> None:
-    """Operator records a real trail (fills the FIRST panel slot) then ends —
-    the true snapshot write-path, so `_last_trail` finds the entry."""
-
-    async def _run(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
-        snap = await repo.read_snapshot(send_id)
-        item = snap.slots[0].panel_item
-        await svc.record(
-            send_id=send_id,
-            inp=SlottingInput(
-                file_id=file_id,
-                name_match=True,
-                is_form=True,
-                in_panel=True,
-                form_date=None,
-                decisions=[SlotDecision(panel_item=item, analysis_name="OAK")],
-                seen_description="ok",
-            ),
-            operator_id=1,
-        )
-        yield StreamEvent(kind="end", text="done")
-
-    svc._operator.send = MagicMock(side_effect=_run)  # type: ignore[method-assign]
+    """The eye reads a form filling the FIRST panel slot; the matcher records
+    it — the true snapshot write-path, so `_last_trail` finds the entry."""
+    _stub_eye(svc, repo, send_id)
 
 
 def _stub_operator_records_full_panel(
@@ -95,30 +113,9 @@ def _stub_operator_records_full_panel(
     *,
     file_id: str = "f1",
 ) -> None:
-    """Operator records a trail that fills EVERY panel slot (→ is_complete),
-    then ends — used to exercise the final_check branch (Task 13)."""
-
-    async def _run(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
-        snap = await repo.read_snapshot(send_id)
-        await svc.record(
-            send_id=send_id,
-            inp=SlottingInput(
-                file_id=file_id,
-                name_match=True,
-                is_form=True,
-                in_panel=True,
-                form_date=None,
-                decisions=[
-                    SlotDecision(panel_item=slot.panel_item, analysis_name="OAK")
-                    for slot in snap.slots
-                ],
-                seen_description="ok",
-            ),
-            operator_id=1,
-        )
-        yield StreamEvent(kind="end", text="done")
-
-    svc._operator.send = MagicMock(side_effect=_run)  # type: ignore[method-assign]
+    """The eye reads a form filling EVERY panel slot (→ is_complete), so the
+    completion branch runs."""
+    _stub_eye(svc, repo, send_id, every_slot=True)
 
 
 @pytest_asyncio.fixture(loop_scope="session")
@@ -166,7 +163,6 @@ async def make_intake_service(
         operator_pool = LabOperatorPool("lab-op", asyncio.Semaphore(2))
         svc = LabIntakeService(
             repo=repo,
-            operator=AsyncMock(spec=ClaudeProcessManager),
             bot=bot,
             redis=FakeRedis(server=FakeServer(), decode_responses=True),
             container=AsyncMock(),
@@ -178,7 +174,14 @@ async def make_intake_service(
             # lab-one §4.11: the capture-time speculative read. A MagicMock (not
             # Async) — `start` is a plain method that fires a task.
             prefetcher=MagicMock(spec=VisionPrefetchService),
+            # lab-one §4.13/§4.14: the eye's live fallback + the topic operator
+            # that composes the all-normal summary. Both mocked at the boundary.
+            reader=AsyncMock(spec=DocumentReaderService),
+            dialog=AsyncMock(spec=LabDialogProcessManager),
         )
+        # Default reading: a form of HERS filling the first slot, so a test that
+        # is not about the eye gets the happy path. Override with `_stub_eye*`.
+        _stub_eye(svc, repo, send_id)
         return svc, repo, send_id
 
     yield _make

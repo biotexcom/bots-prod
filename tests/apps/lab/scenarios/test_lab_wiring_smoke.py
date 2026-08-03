@@ -21,6 +21,7 @@ from apps.potential.providers.thread_notify import ThreadNotifyProvider
 from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from libs.core.config import LabBindingConfig, Settings
 from libs.files.capture import FileCaptureService
+from libs.llm.engine.document_reader import DocumentReaderService
 from libs.providers import get_libs_providers
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
@@ -46,6 +47,12 @@ class _Infra(Provider):
     @provide(scope=Scope.APP)
     def settings(self) -> Settings:
         return self._settings
+
+    @provide(scope=Scope.APP)
+    def document_reader(self) -> DocumentReaderService:
+        # lab-one §4.13: the intake's live-read fallback. The real one builds a
+        # Gemini client that fail-fasts on empty creds, so the boundary is mocked.
+        return AsyncMock(spec=DocumentReaderService)
 
     @provide(scope=Scope.APP)
     def vision_prefetch(self) -> VisionPrefetchService:

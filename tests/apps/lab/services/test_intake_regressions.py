@@ -93,8 +93,8 @@ async def test_fc4_cascade_runs_vision_exactly_once(
         thread_id=9,
         operator_id=1,
     )
-    operator_runs_before = svc._operator.send.call_count
+    reads_before = svc._prefetcher.claim.await_count
     await _poll_due(repo, registry, svc, now=now_tashkent())
-    assert svc._operator.send.call_count == operator_runs_before  # NO re-run
+    assert svc._prefetcher.claim.await_count == reads_before  # NO re-read
     rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1))
     assert qid not in {r.id for r in rows}  # repainted + done

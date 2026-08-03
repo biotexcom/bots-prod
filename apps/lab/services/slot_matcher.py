@@ -25,6 +25,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Final
 
 from apps.lab.features.board.panels import panel_items
+from apps.lab.models.snapshot import Parameter
 from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.uzbek_latin import latinize_uzbek
 from libs.vision.prompt import DocType
@@ -192,6 +193,43 @@ def _slots_for(analysis_name: str, panel: dict[str, tuple[str, ...]]) -> list[st
     ]
 
 
+_VALID_FLAGS: Final[frozenset[str]] = frozenset({"normal", "above", "below"})
+_VALID_CONFIDENCE: Final[frozenset[str]] = frozenset({"high", "medium", "low"})
+
+
+def parameter_from_row(raw: dict[str, Any]) -> Parameter:
+    """One printed table row → one stored `Parameter`.
+
+    Moved here verbatim from the retired `apps/lab/mcp_tools.py` (lab-one
+    §4.13): the eye now supplies the rows the operator used to type, and the
+    same re-validation applies — the incoming `flag` and `extraction_confidence`
+    are ADVISORY, so an unknown value falls back rather than persisting.
+    `needs_review` stays CODE-derived and is never taken from the input."""
+    flag = str(raw.get("flag", "normal")) or "normal"
+    if flag not in _VALID_FLAGS:
+        flag = "normal"
+    confidence_raw = raw.get("extraction_confidence")
+    confidence = str(confidence_raw) if confidence_raw in _VALID_CONFIDENCE else None
+    ref_version_raw = raw.get("ref_version")
+    return Parameter(
+        name=str(raw.get("name", "")),
+        value=str(raw.get("value", "")),
+        unit=str(raw.get("unit", "")),
+        reference=str(raw.get("reference", "")),
+        flag=flag,
+        ref_version=str(ref_version_raw) if ref_version_raw else None,
+        extraction_confidence=confidence,
+        needs_review=confidence == "low",
+    )
+
+
+def _rows_of(entry: dict[str, Any]) -> list[Parameter]:
+    rows = entry.get("rows")
+    if not isinstance(rows, list):
+        return []
+    return [parameter_from_row(r) for r in rows if isinstance(r, dict)]
+
+
 def _seen_description(facts: DocumentFacts, patient_name: str) -> str:
     """A FACT summary built by CODE (§4.12 rule 5) — never brain voice. The
     Latin guard still applies at `record()`, as today."""
@@ -323,6 +361,7 @@ def match_perception(
                 SlotDecision(
                     panel_item=hits[0],
                     analysis_name=name,
+                    parameters=_rows_of(entry),
                     conclusion=_str(_facts_field(facts, "conclusion_text")) or None,
                     recommendation=(
                         _str(_facts_field(facts, "recommendation_text")) or None

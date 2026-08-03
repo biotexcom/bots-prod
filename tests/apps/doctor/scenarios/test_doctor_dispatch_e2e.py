@@ -39,6 +39,7 @@ from libs.core.config import Settings
 from libs.doctor_link import CandidateDoctorSink, CaseHistoryReader
 from libs.files.capture import FileCaptureService
 from libs.lab_link import LabDispatcher
+from libs.llm.engine.document_reader import DocumentReaderService
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
@@ -72,6 +73,12 @@ def _bot() -> AsyncMock:
 
 
 class _E2EInfra(Provider):
+    @provide(scope=Scope.APP)
+    def document_reader(self) -> DocumentReaderService:
+        # lab-one §4.13: the intake's live-read fallback. The real one builds a
+        # Gemini client that fail-fasts on empty creds, so the boundary is mocked.
+        return AsyncMock(spec=DocumentReaderService)
+
     @provide(scope=Scope.APP)
     def vision_prefetch(self) -> VisionPrefetchService:
         # lab-one §4.11: LabIntakeProvider takes the prefetch registry; the real
