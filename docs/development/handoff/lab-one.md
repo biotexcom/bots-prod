@@ -2,121 +2,233 @@
 
 **Backlog row:** `docs/development/backlog.md` → medtrack → "lab-one".
 **Design:** `docs/development/plans/2026-08-03-lab-one-design.md` (READ FIRST — the full spec).
+**Plan:** `docs/development/plans/2026-08-03-lab-one-plan.md` (READ SECOND — 29 tasks, execute in order).
 **Part-C seed (evidence record):** `docs/development/plans/2026-08-01-identity-findings-seed.md`.
-**Plan:** — not written yet.
 
 ## Checklist
 - [x] Design · commit `48a8f8ee7`
-- [ ] Plan · commit ``
+- [x] Plan · commit `aaa9760c3`
 - [ ] Execute · commit ``
 - [ ] Post-work · commit ``
 
 ## WHAT this phase is
-ONE merged phase (owner 2026-08-03) rebuilding the lab surface in three parts: PART A — the
-girl-topic's life (unified 5h/48h deletion timer, no instant kills, no resurrection, brain
-conduct + mechanical relay-duty check, General-thread manners, first-accepted
+ONE merged phase (owner 2026-08-03) rebuilding the lab surface in three parts: PART A —
+the girl-topic's life (unified 5h/48h deletion timer, no instant kills, no resurrection,
+brain conduct + mechanical relay-duty check, General-thread manners, first-accepted
 reschedule/cancel wall); PART B — fast quiet intake (Gemini prefetch per file at capture,
 CODE slotting via a new pure matcher, exceptions-only conversational Claude, code-closed
-collection, ✅-receipt UX, big-video transport fix); PART C — identity hardening (candidate
-coverage guard, digits-only phone wall, doc_type enum schema).
+collection, receipt-reaction UX, big-video transport fix); PART C — identity hardening
+(candidate coverage guard, digits-only phone wall, doc_type enum schema).
 
 ## LOCKED decisions
-- Timer = sweep-computed predicate per 15-min tick, NOT armed Redis timers (`arm_delete_timer`
-  stays unused) — the 5h clock resets/holds dynamically (design D1).
+Design-stage locks (unchanged — never re-litigate):
+- Timer = sweep-computed predicate per 15-min tick, NOT armed Redis timers
+  (`arm_delete_timer` stays unused) — the 5h clock resets/holds dynamically (D1).
 - Unanswered-exchange predicate reads `observer_proposals` + `delivered_refs` (libs,
   thread-keyed), never the potential-side fold (D2).
-- Relay-duty check lives at the RUNNER seam with claim-guard's one-retry-then-loud
-  contract — the tool-less dialog surface gives Stop hooks no context channel (D3).
+- Relay-duty check keeps claim-guard's one-retry-then-loud contract (D3) — the SEAM moved,
+  see the Plan locks below.
 - Slotting matcher is conservative dictionary+threshold code; ambiguity ESCALATES to the
   one conversational operator; acceptance gate = zero false-accepts on the №24 labeled
   corpus (D4).
-- All-normal collected summary: system line → operator turn → `[[FACTS:]]` → code calls
-  `mark_collected`; F2-59 belt untouched (D5 — owner saw the fork twice, no veto; 🟡
-  post-hoc veto right stands).
-- Lab read route is Gemini-ONLY; Claude eye leaves the lab arm only (D6, owner's word).
+- All-normal collected summary is authored by the conversational operator, committed by
+  code; F2-59 belt untouched (D5 — owner saw the fork twice, no veto; 🟡 post-hoc veto
+  right stands).
+- Lab read route is Gemini-ONLY; the Claude eye leaves the lab arm only (D6, owner's word).
 - Phones stored as DIGITS ONLY everywhere, forever (owner 2026-08-03 «да, оставляем
   цифры»); the phase edits his `others/acceptance/` seed too; «+» is added only at a
-  future external API's own boundary if one ever demands E.164. DB CHECK wall on
-  `contact_phones` + `contact_phones_trash` with in-migration data cleanup.
-- ✅ reaction = receipt at ARRIVAL, never a verdict (D8). Turn budget 6 (D9). Certain
+  future external API's own boundary if one ever demands E.164.
+- The arrival reaction is a RECEIPT, never a verdict (D8). Turn budget 6 (D9). Certain
   rejections keep code status lines; only unreadable/unknown-whose/disputed/non-analysis
   reach the brain (D10).
-- Owner's 2026-08-01 seed rulings are all preserved verbatim in the design — never
-  re-litigate 5h/48h numbers, the 48-over-24 choice, «только лабораторию», big-bang rules.
+- Owner's 2026-08-01 seed rulings are preserved verbatim in the design — never
+  re-litigate the 5h/48h numbers, the 48-over-24 choice, «только лабораторию», big-bang.
+
+NEW Plan-stage locks — four design DETAILS were proven wrong against live code; every
+DECISION survives, only the mechanism moved. Full evidence in plan §4 (Clarify log):
+- **C1 — the receipt glyph is NOT ✅.** Telegram's `ReactionTypeEmoji` allow-list is
+  closed and contains no U+2705 (proof: aiogram 3.29.1's auto-generated docstring, which
+  mirrors the Bot API — 73 members, ✅ absent). Ship
+  `RECEIPT_REACTION: Final = "👌"` as a named constant behind an allow-list drift-lock;
+  a one-line swap if the owner names another member. **🟡 open for his word.**
+- **C2 — the collected summary does NOT ride `run_topic_turn`.** Probe (run at Plan):
+  `[[FACTS:]]` never survive a SILENT turn, and the FACTS+SILENT shape POSTS a fallback
+  question into the girl's topic (`brain_dialog.py:651-657/669/687-692`). Task 17 runs a
+  DIRECT one-shot on `LabDialogProcessManager` (same session key = same operator, memory
+  hot) and parses the markers in lab code. Zero surgery on the shared engine.
+- **C3 — the relay-duty check is NOT at the runner seam.** `run_topic_turn` returns a
+  `TurnOutcome`, not the parsed reply (`brain_dialog.py:747-755`), and the only
+  parsed-reply channel (`on_reply_posted`) fires AFTER the post. The check moves to the
+  lab's existing ClaimGuard Stop hook with a ContextVar carrying the per-turn open-question
+  fact — behind a probe (Task 10 step 0) with a named fallback if the ContextVar does not
+  reach the hook.
+- **C4 — the digits wall needs writer-normalization FIRST.** Migration
+  `014_contact_phones_unique.sql`'s own header records MIXED-format storage, and the Mini
+  App composes `dial + digits` (`webapp/src/i18n.js:147`), so a bare CHECK would turn the
+  next manager card-save into a hard INSERT failure. Migration 026 ships four ordered
+  statements: normalize inside `replace_contact_phones` + `move_to_trash` → data fix →
+  `NOT VALID` CHECK → `VALIDATE`.
 
 ## SCOPE of next step
-Plan the whole phase (one plan, owner's one-phase order; sequence A→B→C internally with
-checkpoints). Verify BEFORE tasking: (1) the two named engine assumptions — FACTS parsed
-on SILENT turns (`parse_reply_markers` path) and PostToolUse hook receiving tool RESULT
-payloads (design §4.14/§4.21 + G5 — each gets a unit-probe task FIRST); (2) the Gemini
-client's native 429 retry config (`_EXTERNAL_RETRY_REGISTRY` row); (3) prod compose
-local-Bot-API preconditions (spec §9c); (4) `test_perception_contract.py` compatibility
-with the schema upgrade. Migration number: 021 is TAKEN by an undeployed one — pick free.
-Context7 full-API sweep at Plan per the standing owner rule (aiogram reactions API,
-google-genai schema types).
+Execute the plan's 29 tasks IN ORDER, one commit per green task, with the three
+checkpoints. Sequence: T1–T2 (probes, FIRST) → PART A (T3–T8, T10–T12) → CHECKPOINT A →
+PART B (T13–T22, with **T9 executed right after T16** — it depends on `_fork_exception`)
+→ CHECKPOINT B → PART C (T23–T24) → CHECKPOINT C → brains (T25–T26) → knowledge
+(T27–T29). Every task in the plan names its exact files, interfaces, failing test, run
+command, expected output, DoD and rollback — follow it, do not re-derive.
+
+Two tasks OPEN WITH A PROBE and must not be built before it answers:
+- **T2** — does the CLI actually send `tool_response` on PostToolUse? (the SDK TYPE has it;
+  the runtime is unproven). Task 23's implementation branch depends on the answer.
+- **T10 step 0** — does a ContextVar set by the runner reach the Stop hook? Branch A/B.
 
 ## READ-FIRST
-1. `docs/development/plans/2026-08-03-lab-one-design.md` — the full spec; §3 table maps
-   1:1 onto §4 sections; §5 G1–G10 carry the risk fates the plan must respect.
-2. `docs/system/apps/lab/intake.md` + `general-board.md` — the CURRENT behaviour truth
-   the design diffs against (both get rewritten at Execute).
-3. `apps/lab/services/lab_intake_service.py` + `slotting.py` — the pipeline being
-   re-shaped; `apply_slotting` and its tests are the UNTOUCHED authority.
-4. `apps/lab/features/dialog/runner.py` — the seam the relay-duty check and the summary
-   turn both land on.
-5. `docs/development/conveyor-5-brain-case-bank.md` C33–C40 — the principles the brain
-   rewrite and the new bank cases (§4.9) build on.
+1. `docs/development/plans/2026-08-03-lab-one-plan.md` — the whole plan. Its §4 Clarify log
+   is the most important section: it records four places where the design and the code
+   disagreed and how each was re-seated. Do not "restore" the design's wording there.
+2. `docs/development/plans/2026-08-03-lab-one-design.md` — the WHY behind every task; §5
+   G1–G10 carry the risk fates the tasks respect.
+3. `docs/system/apps/lab/intake.md` + `general-board.md` — the CURRENT behaviour truth
+   (both are rewritten by T27).
+4. `apps/lab/services/lab_intake_service.py` (BOTH pages — it is 1657 lines and the Read
+   tool truncates it) + `slotting.py` — `apply_slotting` and its tests are the UNTOUCHED
+   authority.
+5. `docs/development/conveyor-5-brain-case-bank.md` C33–C40 — the principles T25/T26 build
+   on; re-check the tail with
+   `grep -n "^## C[0-9]" docs/development/conveyor-5-brain-case-bank.md | tail -3` before
+   assigning C41+.
 
 ## GOTCHAS
-- `last_activity_at` is touched ONLY by `open_topic` today — the timer is wrong until the
-  four new touch sites land (design §4.1 enumerates them; drift-lock them).
-- The F-Z4a rebuild branch must die ONLY for CLOSED rounds — open rounds keep lazy
-  rebuild (F2-32); a blanket delete breaks the 12h-idle path.
+Carried from Design, still true:
+- `last_activity_at` is touched ONLY by `open_topic` today — the timer is wrong until T3's
+  four new touch sites land (drift-locked by T3's own test).
+- The F-Z4a rebuild branch must die ONLY for CLOSED rounds — open rounds keep lazy rebuild
+  (F2-32); a blanket delete breaks the 12h-idle path.
 - Board-card divergence by close reason is UNTOUCHED (reschedule deletes the card, close
-  tombstones) — only the TOPIC gains the tail; don't "unify" it.
-- `record_analysis`/`mark_collected` MCP registration drops but `record()` /
-  `mark_collected()` service methods stay as code write-paths — the drift-locks around
-  `_ACCEPT_VERDICTS` / F2-59 belt / УЗИ gate must keep passing untouched.
-- `could_not_process` has 29 repo-wide sites but only the LAB intake one dies — the
-  symbol stays for other surfaces (path-grep at Plan per dev-plan §3).
-- aiogram `download_file(timeout=30)` is a SEPARATE default from the session's 60s —
-  verified from installed 3.29.1; the fix targets the download calls, not the session.
-- In local Bot API mode there is NO HTTP fallback: a volume/path mismatch raises
-  `FileNotFoundError` — the dev-parity work must keep `TG_BOT_API_DIR` ==
-  `LAB__BOT_API_WORK_DIR` (the shipped dev-setup rule).
-- Vertex has NO quota number to verify (DSQ, verified 2026-08-03) — the plan builds OUR
-  belts (semaphore default 10 + SDK retry + global-endpoint knob), not a quota check.
-- The General-guard hint language is mechanically per-writer already (`_t` under
-  LangMiddleware) yet the owner OBSERVED a wrong language live — plan the uz/ru writer
-  unit test AND a live acceptance check; do not assume the code reading closes it.
-- The design names exact refusal-sense strings for ProducerMsg (machine-facing English);
+  tombstones) — only the TOPIC gains the tail; do not "unify" it.
+- `record_analysis`/`mark_collected` MCP REGISTRATION drops, but `record()` /
+  `mark_collected()` service methods STAY as code write-paths — the drift-locks around
+  `_ACCEPT_VERDICTS` / the F2-59 belt / the УЗИ gate must keep passing untouched.
+- aiogram `download(timeout=30)` is a SEPARATE default from the session's 60s — the fix
+  targets the download calls, not the session. In LOCAL mode there is NO HTTP fallback: a
+  volume/path mismatch raises `FileNotFoundError`, so `TG_BOT_API_DIR` ==
+  `LAB__BOT_API_WORK_DIR` must hold.
+- Vertex has NO quota number to verify (DSQ) — the plan builds OUR belts.
+- The General-guard hint is mechanically per-writer already (`_t` under `LangMiddleware`)
+  yet the owner OBSERVED a wrong language live — T11 ships the uz/ru writer unit test AND
+  owes a LIVE acceptance check; do not assume the code reading closes it.
+- The design names exact refusal-SENSE strings for `ProducerMsg` (machine-facing English);
   user-facing wording is ALWAYS brain-composed — never turn a sense line into a template.
-- Backlog warns migration number 021 is occupied by an undeployed migration.
+
+NEW, learned at Plan (each cost real time to find — do not re-derive):
+- **The migration number is 026, not 021.** The old «021 is taken» note was two migrations
+  stale; `db/migrations/call_bot/` runs 001–025 (24 files; 018 never existed). Do not reuse
+  the 018 gap — the runner applies in filename order on a fresh DB. Journaled as repair 324
+  with the lesson: a numeric gotcha should name the CHECK, not the number.
+- **`tests/libs/test_migrate_fresh_db.py:77` asserts `applied == 55`** (24 call_bot + 6
+  potential + 11 lab + 11 conduit + 3 doctor) → becomes 56 with migration 026. It will go
+  red the moment the migration lands; that is expected, bump it in the same task.
+- **`apps/lab/services/lab_intake_service.py` is the ONLY entry in the file-length
+  allowlist.** T16's deletions may HEAL it below 1000 lines, which makes
+  `test_allowlist_entries_still_violate` go RED (shrink-only hygiene). T16 ends with the
+  check + `tooling/dry/check.sh --shrink`.
+- **`FileCategory` (8 members, the glance label) and the vision `doc_type` (10 canonical
+  tokens) are DIFFERENT vocabularies.** The matcher routes on `doc_type`, typed as a new
+  `DocType` StrEnum. Conflating them silently mis-routes selfies and documents.
+- **`test_doc_type_vocabulary.py` walks only IMAGE + VIDEO today** — a new
+  `LAB_PERCEPTION_PROMPT` would be UNGUARDED unless T13 adds it to the walked tuple.
+- **`perception_prompt_for` must keep its single positional arg** — `surface` is a keyword
+  WITH a default, or `test_perception_contract.py:47-50` breaks.
+- **Gemini's 429 retry and the global endpoint already ship.** `libs/llm/gemini/client.py`
+  pins `HttpRetryOptions(attempts=3, http_status_codes=[408,429,500,502,503,504])` and
+  `Settings.gemini_location` defaults to `"global"`. Design §4.20(b)/(c) need NO new code —
+  do not add a stamina wrap on top of the SDK retry (`error-handling.md` §4 forbids it).
+- **Two semaphores, deliberately.** The new lab prefetch cap (10) bounds in-flight lab
+  reads; `GEMINI_VISION_SEMAPHORE` (2) is SHARED with the classifier and manager/doctor
+  surfaces — widening it is out of scope.
+- **`BoardTemplates.could_not_process` may die entirely** — the design's 29-site grep
+  counted DIFFERENT symbols (`FlowPrompts.brain_could_not_process` et al). The lab's own
+  template has exactly 3 consumers, all lab.
+- **The producer manager that needs `hooks=` is built in
+  `apps/potential/providers/normalizer.py::NormalizerProvider`** (the producer dialog
+  injects `NormalizerProcessManager` at `producer_dialog.py:392,843`), NOT in
+  `providers/producer.py`. `TreatmentNormalizerProvider` is a different surface — leave it.
+- **`apps/lab/features/dialog/handlers.py` sits at 9 `container.get` calls (a pinned
+  ratchet) and its confirm handler is at the 5-dep cap** — T3's repo rides the existing
+  `LabConfirmDeps` bundle, never a 6th `FromDishka` and never a new `container.get`.
+- **`libs/lab_link` is stdlib-only and drift-locked** — `lab_channel_closed` takes
+  primitives only.
+- **The `require-selfverify` hook needs a literal `## Self-verify` heading** — a numbered
+  `## 8. Self-verify` does not match and blocks the commit. Cost one round-trip this stage.
+- **Stage and commit in SEPARATE Bash calls** — a combined `git add … && git commit` is
+  blocked by the same hook so it can inspect the staged docs.
 
 ## NOT DONE / residual (mandatory)
-- Plan not written; no code, no migration, no brain text authored — Design only.
-- The two engine assumptions (FACTS-on-SILENT; PostToolUse result payload) are UNVERIFIED
-  — deliberately deferred to Plan's first unit-probe tasks (design G5).
-- Panel alias dictionary NOT built — Execute task against the №24 corpus (4352 msgs).
-- Prod pre-audit SELECT for the phone CHECK migration not run (Execute, before any deploy).
-- Live verification of the General-hint language not run (needs a live group session).
-- New bank case numbers (C41+) not assigned — Execute, against the bank's then-current tail.
-- Selfheal observations journaled this session: 0 — honest zero; nothing tripped (the
-  worktree/claim frictions of this morning belong to the prior session's records).
+- No code was written this stage — Plan only. Zero production files changed.
+- **T2's probe (PostToolUse `tool_response` at runtime) was NOT run** — only the SDK TYPE
+  was verified (`claude_agent_sdk/types.py:317-325` carries the field). Running it costs
+  one real Claude turn on the shared rate limit, which belongs to Execute, not Plan. Task
+  23's implementation branch is therefore UNCHOSEN; the fallback is named in the plan.
+- **T10 step 0's probe (ContextVar → Stop hook) was NOT run** — same reason. Branch A/B is
+  UNCHOSEN; both branches are fully specified.
+- **The panel alias dictionary is NOT built** — it is Execute work against the №24 corpus
+  (4352 messages). The plan states the acceptance gate (zero false accepts) but the actual
+  thresholds `MAX_TOKEN_EDITS=1` / `MIN_MATCHED_TOKENS=2` are STARTING values, unproven
+  against the corpus; if zero-false-accept is unreachable with them, TIGHTEN (more
+  escalations) and record the final numbers.
+- **The prod pre-audit SELECT for the phone CHECK was NOT run on prod** — only on the dev
+  DB (`bots_dev`: 4 rows, all digits-only, 0 non-digit). Prod is where migration 014's
+  «mixed format» comment came from, so the real count is unknown. Execute runs
+  `SELECT count(*) FROM call_bot.contact_phones WHERE phone !~ '^[0-9]+$'` (and the trash
+  twin) on prod BEFORE any deploy.
+- **The live General-hint language check was NOT run** — it needs a real group session.
+- **New bank case numbers (C41+) are NOT assigned** — Execute assigns them against the
+  bank's then-current tail (C40 as of 2026-08-03).
+- **The receipt-emoji choice (👌) is my pick, not the owner's** — 🟡 in the session report.
+- **No test was executed this stage** beyond the two read-only probes
+  (`split_silent_line`/`parse_reply_markers` and the dev-DB phone audit). The full suite
+  was NOT run — nothing changed that could affect it.
+- Selfheal observations journaled this session: **2** — repair **323** (stale
+  `libs/llm/gemini/client.py` docstring claiming no Dishka provider imports it, while
+  `libs/providers/vision.py:70` does) and repair **324** (the stale «021 is taken»
+  migration-number gotcha). Both are `doc-miss` proposals; neither was repaired on the spot
+  (both are outside this phase's file set and neither blocked the work).
 
 ## Self-review (mandatory)
-- MISS caught in-session: §4.22 briefly claimed «owner authorized» before his word existed
-  — corrected before presenting; habit: never write approval into a doc ahead of the chat.
-- MISS caught in-session: agents' external citations initially trusted unopened; the two
-  design-critical facts were then re-verified from installed packages (aiogram 3.29.1
-  source, google-genai 2.10.0 fields) — habit: installed-source beats URL for SDK facts.
-- SIMPLER: the dry card shards were read in two serial Bash calls; one batched read would
-  have saved a round-trip — minor time leak, noted for the next Design.
+- **MISS caught in-session (the big one):** I wrote the naive `CHECK (phone ~ '^[0-9]+$')`
+  into the plan BEFORE reading migration 014, and 014's own header immediately overturned
+  the premise it rested on. Habit to carry: when a plan adds a CONSTRAINT to a column,
+  read every prior migration that touched that column FIRST — the constraint's safety is a
+  property of the write path, not of the column.
+- **MISS caught in-session:** I nearly listed `telegram-features` as a skip ("it's one
+  reaction call"). Reading it is the only reason the ✅ defect was found. Habit: a skill is
+  skipped on PROOF the topic is absent, never on the change looking small.
+- **TWICE:** I verified the aiogram download timeout that the Design stage had already
+  verified and recorded in its ledger. That re-check was cheap and it is the LAW
+  (verify-don't-recall), so I would repeat it — but I should have read the design ledger's
+  external-checks line first and re-verified only the design-critical half, not the whole
+  list.
+- **SIMPLER:** the three big findings (C1/C2/C3) all came from ten minutes of reading
+  INSTALLED sources and running one 10-line probe. Running the design's two named
+  "unverified assumptions" as probes at the START of Plan — before writing a single task —
+  would have saved rewriting two task bodies. Next Plan: probe the design's own flagged
+  assumptions first, then write.
+- **TIME LEAK:** two commit round-trips lost to hook shapes I could have read first — the
+  numbered `## 8. Self-verify` heading and the combined stage+commit. Both are now GOTCHAS
+  above so the next stage pays neither.
+- **NOT graded by me:** the plan's own quality. The §6 gate ran and its findings (four
+  wrong test paths, one missing file line) were fixed, but a gate I run on my own work
+  certifies nothing — Execute is the real judge, and a task that turns out under-specified
+  is a defect to journal, not to argue with.
 
 ## NEXT
-Plan — invoke `dev-plan` → `docs/development/plans/2026-08-03-lab-one-plan.md`.
+Execute — invoke `dev-execute` → work through
+`docs/development/plans/2026-08-03-lab-one-plan.md` T1…T29, one commit per green task.
+Session model per `agent-models.md`: **Opus 5 + xhigh** (Plan/Execute — code against ready
+decisions; ultracode adds nothing there since subagents are forbidden for the stage's work).
 
 ## OUT of scope
-Doctor-side topics/guard/flags (`engine-turn-policy` row) · selfheal 262 · C39/C40
-brain-text cures (bank vehicle) · identity-layer person table · manager/doctor vision
-routes' Claude fallback · ANY deploy (big-bang + DEPLOY-ORDER F2-23 stand).
+Doctor-side topics/guard/flags (`engine-turn-policy` row) · selfheal repairs 262/323/324 ·
+C39/C40 brain-TEXT cures (bank vehicle) · identity-layer person table · manager/doctor
+vision routes' Claude fallback · widening `GEMINI_VISION_SEMAPHORE` · dropping the
+deployed digit-expression indexes (025) · ANY deploy (big-bang + DEPLOY-ORDER F2-23 stand).
