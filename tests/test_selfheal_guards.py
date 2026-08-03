@@ -329,3 +329,73 @@ def test_doors_table_matches_the_state_keys() -> None:
         "the doors table names no row for these state keys — the rule and the "
         "engine would disagree about a door:\n" + "\n".join(missing)
     )
+
+
+def _process_rule() -> str:
+    return (_REPO_ROOT / ".claude/rules/process.md").read_text(encoding="utf-8")
+
+
+def test_session_start_reads_the_missing_selfheal_line_as_absent_hooks() -> None:
+    """A topology fact no battery can see (repair 258, retro of 113 + 138).
+
+    A session launched from `/root` instead of `/root/clinic-bot` registers NO
+    repo hooks: write-gate, rules-gate, ledger gates and the `selfheal:` line
+    are all silently absent, and a whole Execute stage ran ungated because
+    nothing LOOKED broken. process.md's session-START sequence must therefore
+    name the missing line as the SYMPTOM, the wrong cwd as the CAUSE, and the
+    relaunch from the repo root as the ACTION — before any gated work.
+    """
+    text = _process_rule()
+    start = text.index("## At session START")
+    step0 = text[start : text.index("\n1. ", start)]
+
+    for token, why in (
+        ("selfheal: doors=", "the printed line the session must look for"),
+        ("/root/clinic-bot", "the directory to relaunch from"),
+        ("/root`", "the wrong launch directory that causes it"),
+        ("$CLAUDE_PROJECT_DIR", "why the hooks never registered"),
+    ):
+        assert token in step0, (
+            f"session-START step 0 no longer names {why} ({token!r}) — the "
+            "wrong-cwd session cannot recognise its own ungated state"
+        )
+    assert "hooks" in step0 and "NOT registered" in step0
+    # The check must come FIRST: it is the precondition for every gated step.
+    assert step0.index("selfheal: doors=") < text.index("Open the phase hand-off")
+
+
+def test_process_context_hooks_require_a_live_fire_probe() -> None:
+    """The second topology fact of repair 258.
+
+    The checkout-claim gate passed 27 green battery scenarios and still failed
+    live twice: `$PPID` was an ephemeral wrapper and a cmdline substring
+    false-matched the hook's own `.claude/hooks` path. A scenario battery fakes
+    exactly the process context such a hook reads, so for that hook class the
+    battery is necessary and never sufficient — one live-fire probe on the real
+    topology is required in the same change, and harden-skill's battery section
+    is explicitly bound by it.
+    """
+    text = _process_rule()
+    assert "LIVE-FIRE probe" in text, (
+        "process.md lost the live-fire requirement — a process-context hook is "
+        "again 'proven' by battery scenarios alone"
+    )
+    section = text[text.index("**LIVE-FIRE probe") :]
+    section = section[: section.index("\n- ")] if "\n- " in section else section
+
+    for token, why in (
+        ("$PPID", "the process-context read that battery scenarios fake"),
+        ("cmdline", "the second read of the same class"),
+        ("harden-skill", "the battery section this requirement binds"),
+        ("hooks.md", "where that battery is defined"),
+        ("checkout-claim", "the live evidence"),
+        ("27", "how many green scenarios still missed it"),
+    ):
+        assert token in section, (
+            f"the live-fire rule no longer names {why} ({token!r}) — without it "
+            "the requirement reads as optional advice"
+        )
+    assert "NOT DONE" in section, (
+        "the live-fire rule stopped stating the verdict for a repair that skips "
+        "the probe — an unenforced promise"
+    )
