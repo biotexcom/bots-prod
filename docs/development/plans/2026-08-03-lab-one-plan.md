@@ -1499,13 +1499,29 @@ Design §4.15, **as revised by the owner 2026-08-03 (Clarify C15 — supersedes 
 the slot card is the whole confirmation. A reply appears ONLY when something is
 wrong. Every positive reply template is DELETED.
 
-**Files:** `apps/lab/services/lab_intake_service.py` (`_finalize_recorded` and
-`repaint_from_trail` post nothing for an accepted verdict),
-`apps/lab/features/board/intake_render.py` (`file_reply`'s accepted arm dies),
-`apps/lab/features/board/templates.py` (`_STATUS_LINES` loses its two positive
-entries), `tests/apps/lab/services/test_lab_intake_service.py`,
-`tests/apps/lab/features/board/test_intake_render.py`,
-`tests/apps/lab/features/board/test_templates.py`.
+**Files:**
+- `apps/lab/services/lab_intake_service.py` — the NEW seam `_post_trail_outcome`;
+  its three callers rewired (`:863` `_finalize_recorded`, `:967`
+  `repaint_from_trail`, `:1042` `_reuse_known_file`); the two existing
+  `lab_intake_outcome_posted` log calls (`:871`, `:973`) MOVE INTO the seam — do
+  not leave them at the call sites, or an accepted file would log «posted» while
+  nothing was posted.
+- `apps/lab/features/board/templates.py` — `SILENT_VERDICTS` added,
+  `_STATUS_LINES` loses its two positive entries.
+- **`apps/lab/features/board/intake_render.py` — NOT CHANGED.** `file_reply`
+  keeps its signature and its body: the seam checks the verdict BEFORE calling
+  it, so it is never asked for a line that no longer exists. (An earlier draft of
+  this task said «`file_reply`'s accepted arm dies» — there is no such arm; the
+  function simply looks the verdict up.)
+- `tests/apps/lab/services/test_lab_intake_service.py` — the seam's own tests.
+- `tests/apps/lab/features/board/test_intake_render.py` — **four tests use
+  `FileVerdict.ACCEPTED` as an arbitrary sample verdict**
+  (`test_file_reply_two_lines_uz`, `test_file_reply_without_name_is_unchanged`,
+  `test_file_reply_escapes_html_specials_in_seen_description`,
+  `test_file_reply_escapes_duplicate_of_name`'s sibling). They will fail with
+  `KeyError` once the entry is deleted — repoint each to a POSTABLE verdict
+  (`REJECTED_OLD`), do NOT touch `file_reply` itself.
+- `tests/apps/lab/features/board/test_templates.py` — the totality lock narrows.
 
 **Interfaces — the rule gets exactly ONE home (owner 2026-08-03: «чтобы с одного
 места»). Do NOT copy the condition into the call sites.**
@@ -1557,6 +1573,14 @@ async def _post_trail_outcome(
   `repaint_from_trail` returns `posted_message_id=None`;
   `_reuse_known_file` skips `set_queue_reply` likewise. The card sync, the
   queue bookkeeping and the completeness check are unchanged on every path.
+- **`RepaintOutcome.posted_message_id` gains a SECOND meaning — deliberately, and
+  it needs no new branch.** Today `None` means «the outcome was already posted
+  earlier, nothing to persist»; from now on it ALSO means «this verdict is
+  silent». Both lead the poller to the same correct action — skip
+  `set_queue_reply` — so the field stays a plain `int | None` and the poller is
+  untouched. Stated here so the executor does not invent a third state to tell
+  the two apart; the WHY is recoverable from the `lab_intake_outcome_silent`
+  event, which is exactly what that event is for.
 - **The two positive templates are DELETED** from `_STATUS_LINES`:
   `ACCEPTED` («🟢 Принято» / «🟢 Qabul qilindi») and the legacy-read
   `ACCEPTED_STALE`. After the seam above nothing can reach them.
@@ -1588,6 +1612,10 @@ async def _post_trail_outcome(
    call site.
 6. Test: `BoardTemplates.status_line(FileVerdict.ACCEPTED)` raises `KeyError` —
    the two entries are absent from `_STATUS_LINES`.
+6b. Repoint the four `test_intake_render.py` tests that use `ACCEPTED` as a
+   sample verdict to `REJECTED_OLD` (see Files). They are testing escaping and
+   line composition, not the verdict — the sample is incidental, so the repoint
+   is a one-word change per test and `file_reply` stays untouched.
 7. **Narrow the totality drift-lock:**
    `tests/apps/lab/features/board/test_templates.py:112`
    (`@pytest.mark.parametrize("verdict", list(FileVerdict))` →

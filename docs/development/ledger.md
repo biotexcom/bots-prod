@@ -163,6 +163,26 @@ gate-checked at its own commit `b76b6d324`); this stage's live ledger is the
   «did I patch them all»; the dry ladder says precisely that and I failed to apply it
   to my own edit until the owner pointed at it.
 
+- [x] Step 11 (Gate re-run after the amendments — owner-prompted): DONE, and it caught
+  three real defects. Honest sequence: after the two owner rounds I re-ran only the
+  MACHINE half of the §6 gate (unchecked boxes · the eight required gates · every
+  `T<N>`/`C<n>` reference · PATH-PIN · markdown spacing) and reported that as «целостность
+  перепроверена». The owner asked «перепроверил?» — and the answer was no, not fully: the
+  JUDGMENT items (CONSISTENCY / COMPLETENESS / BLAST-GREP …) had never been re-read against
+  the TWICE-rewritten T18. Re-read it properly and found: (1) the Files list still carried
+  the old two-site framing AND claimed «`file_reply`'s accepted arm dies» — there is no such
+  arm, and after the seam `file_reply` is not changed at all, so an executor would have gone
+  editing a function that must stay untouched; (2) the two shipped
+  `lab_intake_outcome_posted` log calls (`:871`, `:973`) had to be stated as MOVING into the
+  seam, else every silent file would log «posted» while nothing was posted; (3) BLAST-GREP
+  found four tests in `test_intake_render.py` that use `FileVerdict.ACCEPTED` as an
+  incidental SAMPLE verdict and would `KeyError` on the deleted entry — they need a repoint,
+  not a change to `file_reply`. All three fixed in the plan. look-back: the lesson is not
+  «I skipped a step» but «I reported a partial re-run in full-sounding words». A machine
+  re-run is not the gate; the gate is fifteen items and thirteen of them are reading. When a
+  task is rewritten, the honest move is to re-read THAT task against every judgment item and
+  say plainly which half was mechanical.
+
 ## Archived — DESIGN stage (closed 2026-08-03, commit `b76b6d324`)
 
 Gate-checked at its own commit; kept here as phase history, not re-checked.
