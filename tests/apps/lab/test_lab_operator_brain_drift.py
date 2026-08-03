@@ -1,17 +1,34 @@
-"""#12B: the lab-operator brain must record a non-form as seen BEFORE the
-intent fork (rule applied c96be667) — a regression to ask-first re-opens the
-C-1 park/re-run/paid-double-read cascade."""
+"""Drift-locks on the lab-operator brain — the tokens it shares with the code.
+
+lab-one §4.13 moved slotting into code, so the brain lost its write tools. The
+pins below were re-seated in that change: what used to be a PROSE promise the
+brain had to keep is now a property of the construction, and what remains
+pinned here is only what a rename on either side would silently disarm.
+"""
 
 from pathlib import Path
 
 
-def test_record_as_seen_precedes_the_intent_fork() -> None:
+def test_the_brain_is_told_it_cannot_file_a_result() -> None:
+    """#12B, re-seated by lab-one §4.13.
+
+    The old pin required the brain to record a non-form as seen BEFORE asking
+    about intent — an ordering rule that existed to stop a park/re-run/paid
+    double-read cascade. Code closes the file now (`_fork_exception` marks the
+    queue row done before the brain is ever asked), so the cascade is
+    impossible by construction and the prose rule has nothing left to protect.
+
+    What DOES still matter: the brain must not believe it can file a result. A
+    brain that thinks it has a write tool asks the room to wait for a slot that
+    will never fill by its hand.
+    """
     brain = Path("ai/surfaces/lab-operator/CLAUDE.md").read_text()
-    record_pos = brain.find("record it as seen")
-    fork_pos = brain.find("act on intent")
-    assert record_pos != -1, "the record-first rule vanished"
-    assert fork_pos != -1, "the intent fork vanished"
-    assert record_pos < fork_pos
+    assert "nothing you write can put a value in a slot" in brain
+    # The retired tool names must not appear AT ALL — not even as a note that
+    # they are gone. A model has no memory of the old brain, so naming them
+    # only invites an attempt to call them.
+    for dead in ("record-analysis", "record_analysis", "mark_collected"):
+        assert dead not in brain, f"the retired `{dead}` is named in the brain"
 
 
 def test_guess_first_and_tool_tokens_survive() -> None:
@@ -19,7 +36,9 @@ def test_guess_first_and_tool_tokens_survive() -> None:
     # drop it OR the lab's tool tokens (edit safety net).
     brain = Path("ai/surfaces/lab-operator/CLAUDE.md").read_text()
     assert "Guess the outcome first" in brain
-    for tool in ("record-analysis", "read-file"):
+    # lab-one §4.13: `read-file` is the ONE tool left (plus the relay), and its
+    # token is still a contract with the registry.
+    for tool in ("read-file", "deliver-to-topic"):
         assert tool in brain, f"the lab brain dropped the `{tool}` tool token"
 
 
@@ -42,7 +61,9 @@ def test_fix6_interface_tokens_are_pinned() -> None:
     # contracts with shipped code — byte-identical or the model misses them.
     brain = Path("ai/surfaces/lab-operator/CLAUDE.md").read_text()
     for token in (
-        "mark_collected",
+        # `mark_collected` left this list with the tool (lab-one §4.13); its
+        # composed-summary ARGS stayed, because the brain still supplies them
+        # — code calls the write path, the words are still the brain's.
         "composed_ru",
         "composed_uz",
         "uzi_video",
@@ -62,3 +83,18 @@ def test_the_self_report_line_is_taught() -> None:
         assert token in shared, f"the shared rule never names `{token}`"
     brain = Path("ai/surfaces/lab-operator/CLAUDE.md").read_text()
     assert "«Self-report»" in brain, "the lab brain stopped citing the rule"
+
+
+def test_the_four_escalation_reasons_are_byte_identical_to_the_enum() -> None:
+    """lab-one §4.13: code writes the reason into the file's marker line and the
+    brain answers a different way for each. A rename on either side leaves the
+    brain answering the wrong case with no error anywhere — so the enum is the
+    single source and this pin is what ties the prose to it."""
+    from apps.lab.services.slot_matcher import EscalationReason
+
+    brain = Path("ai/surfaces/lab-operator/CLAUDE.md").read_text()
+    for reason in EscalationReason:
+        assert reason.value in brain, (
+            f"the brain never names the `{reason.value}` case, so it cannot "
+            "answer it by principle"
+        )

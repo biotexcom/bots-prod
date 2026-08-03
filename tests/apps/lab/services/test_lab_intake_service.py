@@ -15,6 +15,7 @@ from aiogram.exceptions import TelegramNetworkError
 from apps.lab.features.board.templates import SILENT_VERDICTS
 from apps.lab.models.enums import FileVerdict, LabEventType, LabProgram
 from apps.lab.models.snapshot import FileTrail, build_initial_snapshot
+from apps.lab.services.slot_matcher import EscalationReason
 from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.timezone import now_tashkent
 from libs.files.capture import CaptureResult
@@ -1509,9 +1510,11 @@ async def test_non_analysis_file_forks_to_the_observer(
     # the marker line was submitted to the girl's topic
     key, line = svc._conductor.submit.await_args.args
     assert key == TopicKey(chat_id=-100, thread_id=9)
-    # lab-one §4.13: the marker keeps its shape and gains the machine reason
-    # the matcher declined on, so the brain sees both halves.
+    # lab-one §4.13: the marker keeps its shape and gains the machine REASON,
+    # its evidence detail, and what the eye saw — the three parts the design
+    # names, so the brain can answer without a second paid read.
     assert line.text.startswith(file_marker_line(1, FileCategory.OTHER))
+    assert EscalationReason.NON_ANALYSIS.value in line.text
     assert "doc_type=receipt" in line.text
     assert line.file_id == "NEW" and line.file_kind == "photo"
     # the pending-file stash gained one entry with the fork shape
@@ -1523,7 +1526,10 @@ async def test_non_analysis_file_forks_to_the_observer(
             # lab-one §4.13: the label the OPERATOR reads comes from the
             # escalation, not the classifier — a non-analysis reads as `other`.
             "category": FileCategory.OTHER.value,
-            "marker": f"{file_marker_line(1, FileCategory.OTHER)} [doc_type=receipt]",
+            "marker": (
+                f"{file_marker_line(1, FileCategory.OTHER)} "
+                f"[{EscalationReason.NON_ANALYSIS.value}: doc_type=receipt] receipt"
+            ),
         }
     ]
     assert any(e["event"] == "lab_glance_forked" for e in logs)
@@ -1983,3 +1989,59 @@ async def test_a_byte_identical_resend_still_posts_its_duplicate_line(
 
     assert mid is not None
     assert "🔁" in svc._bot.send_message.await_args.kwargs["text"]
+
+
+async def test_the_fork_marker_carries_the_reason_AND_what_the_eye_saw(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    """lab-one §4.13 promised the marker three parts, and it shipped with one.
+
+    The design says the escalated file rides `[file f<id>] <category>` + a
+    machine reason + the perception one-liner. Only the evidence detail was
+    there. Both gaps cost real money at runtime: without the REASON the brain
+    infers which of the four cases it is from a debug string, and without the
+    ONE-LINER it knows nothing about the document — so to say anything specific
+    it must call `read_file` and pay for a second read of a file the eye has
+    already read. That is the exact expense this phase exists to remove.
+    """
+    from libs.flows.topic_turns import TopicKey, TopicTurnConductor
+
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    svc._conductor = AsyncMock(spec=TopicTurnConductor)
+    svc._files.by_telegram_file_id.side_effect = [None, _captured_record("F")]
+    svc._capture.capture_and_classify.return_value = CaptureResult(
+        FileRef(gs_uri="gs://b/k", mime="image/jpeg", file_id="x"),
+        1,
+        FileCategory.ANALYSIS_FORM,
+    )
+    # A real analysis form printed with ANOTHER girl's name — the matcher
+    # escalates `unknown_whose`, and the brain has to ask the room whose it is.
+    svc._prefetcher.claim = AsyncMock(
+        return_value=DocumentFacts(
+            doc_type=DocType.ANALYSIS_FORM.value,
+            structured={
+                "patient_name": "Boshqa Odam",
+                "analyses": [{"name": "ВИЧ (HIV)"}],
+            },
+            parse_ok=True,
+        )
+    )
+
+    await svc.intake_file(
+        send_id=sid,
+        file_id="F",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=9,
+        operator_id=5,
+        source_message_id=1,
+    )
+
+    _key, line = svc._conductor.submit.await_args.args
+    assert isinstance(_key, TopicKey)
+    # 1. the REASON, byte-identical to the enum the code decided with
+    assert EscalationReason.UNKNOWN_WHOSE.value in line.text
+    # 2. what the EYE saw — so a sentence about this file can be specific
+    #    without paying for a second read
+    assert "Boshqa Odam" in line.text
+    assert "ВИЧ (HIV)" in line.text

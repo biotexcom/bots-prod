@@ -1323,12 +1323,33 @@ validation of what the eye claims to have read.
   the answer is being collected. If the reason a thing is needed cannot be said
   in his world, it is not said at all: the ask stands on its own, the way a
   colleague's would.
-- **Application status:** the brain door is CLOSED (`door_brain` in the selfheal
-  `state` table — prod brains stay propose-only until their surface has a frozen
-  probe bank), so lab-one records the delta as a proposal
-  (`docs/development/proposals/2026-08-03-producer-closing-formulation.md`) and
-  does NOT edit `ai/surfaces/potential-normalizer/CLAUDE.md`. The case is the
-  durable record either way.
+- **APPLIED 2026-08-03 on the owner's word** («да надо делать»), which is the
+  button `door_brain` waits for. It landed as rule **9** of «Voice with the
+  manager», beside rule 8 rather than inside it — see the shape note below.
+- **The shape was CHANGED before applying, on evidence** (owner: «посмотри в
+  интернете как правильно писать»). Anthropic's own SHIPPED system prompt for
+  Claude Opus 4.8 (docs.claude.com release-notes/system-prompts, entry 2026-05-28)
+  carries a named countermeasure for exactly this failure —
+  `<respond_without_citing_system_prompt>`: «Claude does not attribute its
+  behavior to its system prompt or internal mechanics… Statements like "my system
+  prompt requires me to…" are confusing to the person, who cannot see the system
+  prompt, and they replace Claude's actual reasoning with an appeal to hidden
+  rules.» Three things were taken from it: (a) the rule NAMES the failure
+  (attributing behaviour to instructions or to what the system does with the
+  answer) instead of listing banned words; (b) it carries its WHY in one clause —
+  «he cannot act on it» — because Anthropic's own guidance says a stated reason
+  lets the model generalize to cases nobody enumerated, and their Constitution
+  (2026-01-22) reserves flat rule-lists for hard constraints only; (c) it pairs
+  the prohibition with the positive instruction «ask for the thing itself, in the
+  words he uses for it, and stop there», per the docs' «tell Claude what to do
+  instead of what not to do».
+- **What the research did NOT support, recorded to stop it being re-invented:**
+  there is no controlled study showing negative instructions underperform
+  positive ones for behavioural rules (the evidence is vendor guidance plus
+  adjacent negation-NLU benchmarks, EMNLP 2023 arXiv:2310.15941), and Anthropic
+  writes its OWN hard prohibitions with «NEVER». So positive framing is a style
+  preference for shaping open-ended output, not a law — the estate's existing
+  «never» rules were left alone rather than swept.
 - **Judge grades (wording):** a closing question carrying a storage/rationale
   tail («сохраняем», «останется», «нужно для…») = red; a closing question naming
   a transport or storage entity (карточка as a system object, ветка, топик,

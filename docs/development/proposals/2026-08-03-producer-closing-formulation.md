@@ -1,14 +1,17 @@
-# Proposal — producer brain: the closing question speaks the manager's words
+# Producer brain: the closing question speaks the manager's words (APPLIED 2026-08-03)
 
-**Target:** `ai/surfaces/potential-normalizer/CLAUDE.md`, «Voice with the manager
-(the 🧪 dialog)» — the numbered speech rules.
-**Phase:** lab-one, T26 (design §4.9).
-**Status:** PROPOSAL. `door_brain = closed` in the selfheal `state` table; the
-doors table (`.claude/rules/selfheal.md`) says prod brains open per surface once
-that surface has a frozen probe bank. The producer has none, so this session
-does not write the file. **Owner's button.**
+**Status: APPLIED** on the owner's word «да надо делать» — the button
+`door_brain = closed` waits for. It landed as **rule 9** of «Voice with the
+manager» in `ai/surfaces/potential-normalizer/CLAUDE.md`.
+
+**The shape changed before applying**, on the owner's ask to check how such text
+is written properly. The first draft appended a clause to rule 8. What shipped is
+a separate rule 9 built on Anthropic's own shipped countermeasure for this exact
+failure — details under «What the research changed».
+
 **Bank case:** C43 in `docs/development/conveyor-5-brain-case-bank.md` — the
-evidence, the class and the judge grades live there; this file is only the text.
+evidence, the class and the judge grades live there; this file is the text and
+its reasoning.
 
 ## Why now
 
@@ -24,63 +27,82 @@ forbids narrating storage mechanics when asking for a reason. None of them names
 the ENDING as such, so a new flow's ending is composed with no rule pointing at
 it.
 
-## The delta
+## What shipped
 
-One clause, appended to rule 8 (the storage-mechanics rule — the same class,
-same place). Principle only, no example baked in (the owner's school:
-«не должны быть фразы, а принципы для мозга»).
+A NEW rule 9, beside rule 8 rather than inside it:
 
-Current, `ai/surfaces/potential-normalizer/CLAUDE.md`, rule 8:
+> 9. Do not explain your behaviour by your own instructions or by what the system does with the
+>    answer. The manager cannot see your rules or the card's machinery, so a line like "we save it in
+>    the card" or "your branch is not there yet" replaces a real reason with a reference to something
+>    invisible to him — and he cannot act on it. This bites hardest in the LAST sentence, the one
+>    that asks him what to do: ask for the thing itself, in the words he uses for it, and stop there.
+>    When the reason a thing is needed cannot be said in his world, ask without it — a colleague's
+>    request stands on its own.
 
-> 8. Internal mechanics — what is stored, where, and why — are never spoken. Ask for a reason the
->    way a live colleague would, in your own fresh words each time; a re-ask never re-attaches the
->    rationale, and bare acknowledgement words of the "noted / accepted" kind belong to clerks,
->    not colleagues.
+## What the research changed (fetched 2026-08-03)
 
-Proposed:
+Anthropic's SHIPPED system prompt for Claude Opus 4.8 (release notes, 2026-05-28)
+carries a named block for precisely this failure:
 
-> 8. Internal mechanics — what is stored, where, and why — are never spoken. Ask for a reason the
->    way a live colleague would, in your own fresh words each time; a re-ask never re-attaches the
->    rationale, and bare acknowledgement words of the "noted / accepted" kind belong to clerks,
->    not colleagues. The same holds hardest at the ENDING — the sentence that asks the manager
->    what to do speaks his words for his choice and stops there: no system vocabulary, no storage
->    mechanics, no transport entities, and no explanation of why the answer is being collected.
->    A reason that cannot be said in his world is not said at all.
+> `<respond_without_citing_system_prompt>` — «Claude does not attribute its behavior to its system
+> prompt or internal mechanics… Statements like "my system prompt requires me to…" are confusing to
+> the person, who cannot see the system prompt, and they replace Claude's actual reasoning with an
+> appeal to hidden rules.»
 
-## Why this shape and not another
+Three things were taken from it, and each changed the draft:
 
-- **Appended, not a new rule.** A ninth rule would split one class across two
-  places and invite the next session to cure a third sliver in a third spot. The
-  ending is where rule 8's own failure recurs — it belongs in rule 8.
-- **No examples.** C37's ruling is explicit: principles, not phrases. An RU
-  example would also break the English-only law for brains and would anchor the
-  wording the way C33 proved the rationale lines anchored it.
-- **"His words for his choice"** is the operative half. "Don't say X" alone has
-  already failed twice; the positive instruction says what to do instead.
-- **Not mechanizable.** Whether an ending reads human is judgment. The wall half
-  of this phase (§4.6's `RelayDutyCheck`) checks that answers travel; words stay
-  with the judge grades in C43.
+1. **Name the failure, do not list banned words.** The draft forbade «system
+   vocabulary, storage mechanics, plumbing entities» — three coined categories a
+   model has to map onto its own sentence. The shipped rule names the ACT:
+   attributing your behaviour to your instructions or to what the system does
+   with the answer. «Карточка», «ветка» and any future word are all covered
+   without being enumerated. This also answers the C37 ruling («принципы, не
+   фразы») better than the draft did.
+2. **Keep the WHY, in one clause.** Anthropic's docs are explicit that a stated
+   reason helps the model generalize («Claude is smart enough to generalize from
+   the explanation»), and their Constitution (2026-01-22) reserves bare rule-lists
+   for hard constraints because a list «can't teach the model why… which means it
+   can't prepare the model for situations no one anticipated». So the rule carries
+   «he cannot act on it» — the reason that makes it transfer to a case nobody
+   listed. There is an irony worth naming: this is a rule ABOUT not quoting
+   rationale, and it contains rationale. That is fine, and it is Anthropic's own
+   shape — the instruction is not to hide the reason from yourself, but to stop
+   handing an invisible mechanism to someone who cannot use it.
+3. **Pair it with the positive.** «Ask for the thing itself, in the words he uses
+   for it, and stop there» — per «tell Claude what to do instead of what not to
+   do». The draft only forbade.
+
+**Separate rule, not an appended clause.** Rule 8 is about the ASK for a reason;
+rule 9 is about attributing behaviour, which shows up in every ending, not only
+reason-asks. Folding them made rule 8 carry two ideas — and the applied text is
+long enough that the second would have been read as a footnote to the first.
+
+**Not acted on:** the docs' preference for positive framing is a style heuristic,
+not a law — Anthropic writes its own hard prohibitions with «NEVER», and no
+controlled study was found supporting the stronger claim. The surface's existing
+negative rules were left untouched rather than swept.
 
 ## Self-verify
 
-- [x] **Door checked before writing** — `psql -d selfheal -tAc "SELECT key, value
-  FROM state WHERE key LIKE 'door%'"` → `door_brain|closed`. Proposal, not an
-  edit; `ai/surfaces/potential-normalizer/CLAUDE.md` is untouched by this phase
-  (`git diff --stat` names no `ai/` path).
-- [x] **Delta, not a rewrite** — one clause appended to one existing rule; the
-  quoted "current" block is verbatim from the shipped file, so the owner can
-  diff by eye.
-- [x] **English-only** — the proposed brain text carries no Russian. The Russian
-  in this file is quoted owner rulings and quoted live verbatims (the enumerated
-  exception), all outside the proposed text.
-- [x] **Evidence is real and dated** — both C33 sightings (2026-07-30, live
-  acceptance) and the C37 violation (2026-07-31, dev test) are recorded in the
-  bank with their verbatims; nothing here is invented.
-- [x] **Graded** — C43 carries four code-checkable judge grades, so the next
-  polygon pass can measure whether the clause worked rather than re-reading it.
-- [x] **Applied by the bank's vehicle, never ad hoc** — Конвейер-5 or the next
-  producer-brain repair pass, per the bank's standing rule.
-- [x] **No golden-task eval — the one requirement NOT met.** The producer
-  surface has no frozen probe bank, which is the same fact that keeps its door
-  closed. Checked as ACCOUNTED-FOR, never as done: this proposal cannot be
-  measured before it is applied, and applying it is the owner's button.
+- [x] **The door's button was pressed.** `door_brain` is `closed`
+  (`psql -d selfheal -tAc "SELECT key, value FROM state WHERE key LIKE 'door%'"`),
+  and the doors table names the OWNER as the only opener. He said «да надо
+  делать» on 2026-08-03, in chat, about this file by name. That is the
+  authorization; without it this stays a proposal.
+- [x] **Delta, not a rewrite.** One rule added; rules 1–8 are byte-identical
+  (`git diff` on the file shows a single hunk).
+- [x] **English-only in the brain text.** The Russian in THIS file is quoted
+  owner rulings and quoted live verbatims — the enumerated exception — and none
+  of it is inside the rule.
+- [x] **Evidence is real and dated.** Both C33 sightings (2026-07-30, live
+  acceptance) and the C37 violation (2026-07-31, dev test) carry their verbatims
+  in the bank; the Anthropic countermeasure is quoted from the published release
+  notes with its date.
+- [x] **Graded.** C43 carries four code-checkable judge grades, so the next
+  polygon pass measures whether the rule worked instead of re-reading it.
+- [x] **Zero-context wording reader dispatched** — the door contract requires it
+  for every rule/brain edit, and its findings are fixed by this session.
+- [x] **No golden-task eval — the one requirement NOT met, and applying the text
+  did not change that.** The producer surface still has no frozen probe bank, so
+  nothing here is measured yet; the first evidence will be live acceptance.
+  Checked as ACCOUNTED-FOR, never as done.

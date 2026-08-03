@@ -249,6 +249,17 @@ def _rows_of(entry: dict[str, Any]) -> list[Parameter]:
     return [parameter_from_row(r) for r in rows if isinstance(r, dict)]
 
 
+def seen_description(facts: DocumentFacts) -> str:
+    """What the eye saw, in one line: `doc_type · name · analyses`.
+
+    PUBLIC because an ESCALATED file needs it too (lab-one §4.13): the marker
+    the conversational operator receives carries this line, so a sentence about
+    the file can be specific without paying for a second read. Reads the printed
+    name out of the facts, which is what a caller who is not the matcher wants.
+    """
+    return _seen_description(facts, _str(_facts_field(facts, "patient_name")))
+
+
 def _seen_description(facts: DocumentFacts, patient_name: str) -> str:
     """A FACT summary built by CODE (§4.12 rule 5) — never brain voice. The
     Latin guard still applies at `record()`, as today."""

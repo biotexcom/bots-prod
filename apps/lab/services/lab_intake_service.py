@@ -57,6 +57,7 @@ from apps.lab.services.slot_matcher import (
     Escalation,
     EscalationReason,
     match_perception,
+    seen_description,
 )
 from apps.lab.services.slotting import SlottingInput, apply_slotting, is_complete
 from libs.core.timezone import business_today, now_tashkent
@@ -1214,7 +1215,13 @@ class LabIntakeService:
                 detail=verdict.detail,
             )
             if not await self._fork_exception(
-                ctx, escalation=verdict, record_id=record_id
+                ctx,
+                escalation=verdict,
+                record_id=record_id,
+                # The SAME one-liner the trail stores for a matched file, built
+                # from the reading the eye already made — so an exception costs
+                # no extra read.
+                seen=seen_description(facts),
             ):
                 # No conductor wired: the file has nowhere to be answered. It
                 # must PARK and page — never be marked handled, which would
@@ -1260,14 +1267,29 @@ class LabIntakeService:
         )
 
     async def _fork_exception(
-        self, ctx: _FileCtx, *, escalation: Escalation, record_id: int | None
+        self,
+        ctx: _FileCtx,
+        *,
+        escalation: Escalation,
+        record_id: int | None,
+        seen: str,
     ) -> bool:
         """lab-one §4.13: the ONE conversational operator answers this file.
 
         Generalizes the shipped glance fork (row 27) — the SAME
-        `file_marker_line` carries the file, now with the machine reason the
-        matcher declined on. The operator answers by principle and the wording
-        is always its own."""
+        `file_marker_line` carries the file. The design gives the marker THREE
+        parts and all three earn their place:
+
+        `[file f<id>] <category> [<reason>: <detail>] <what the eye saw>`
+
+        The REASON is the classification the code decided with, byte-identical
+        to `EscalationReason`, so the brain answers the right one of the four
+        cases instead of inferring it from a debug string. The DETAIL is the
+        evidence behind that call. The last part is the perception one-liner —
+        without it the brain knows nothing about the document, and saying
+        anything specific would cost a second paid read of a file the eye has
+        already read. The operator answers by principle; the wording is always
+        its own."""
         if self._conductor is None:
             logger.warning(
                 "lab_glance_no_conductor",
@@ -1276,7 +1298,10 @@ class LabIntakeService:
             )
             return False
         category = _ESCALATION_CATEGORY.get(escalation.reason, FileCategory.OTHER)
-        marker = f"{file_marker_line(record_id, category)} [{escalation.detail}]"
+        marker = (
+            f"{file_marker_line(record_id, category)} "
+            f"[{escalation.reason.value}: {escalation.detail}] {seen}".rstrip()
+        )
         await self._conductor.submit(
             TopicKey(chat_id=ctx.group_id, thread_id=ctx.thread_id),
             TopicLine(

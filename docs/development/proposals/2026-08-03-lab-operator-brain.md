@@ -1,24 +1,35 @@
-# lab-one T25 — the lab-operator brain, rewritten (PROPOSAL, owner's button)
+# lab-one T25 — the lab-operator brain (APPLIED 2026-08-03, owner's word)
 
-**Why this is a proposal and not an applied edit.** `door_brain = closed` in the
-selfheal `state` table, and the doors table says prod brains are "per surface:
-open once its frozen probe bank exists; today propose-only". The lab-operator
-has no frozen probe bank, so an autonomous session may draft this text but not
-write `ai/surfaces/lab-operator/CLAUDE.md`.
+**Status: APPLIED.** The owner said «да надо делать» on 2026-08-03 — that is the
+button `door_brain = closed` waits for. `ai/surfaces/lab-operator/CLAUDE.md` was
+edited in place and its drift-locks re-seated. This file is now the RECORD of
+what was applied and why, not a request.
 
-**Why it cannot wait for a later phase.** T16 deleted the two tools this brain
-still instructs (`record-analysis`, `mark_collected`) and the whole job that
-used them. Until the file below is applied, the shipped brain tells the operator
-to call tools that no longer exist. **The phase must not deploy without it.**
+**What is applied is NOT what this file first proposed.** The first draft was a
+full rewrite — 237 lines down to ~100 — and checking it before applying showed it
+silently dropped SIX live contracts with the code: the `travels_out` definition
+for this surface, the `relay_out`/`recipient` FACTS shape, the `text_ru` mirror,
+the `[[CONFIRM]]` last-line law, `[[TOAST:]]`, and the T2b program-privacy line.
+The worst of those is the first three: they are read by `RelayDutyCheck`, the
+belt THIS SAME PHASE built to catch a lab answer that never reaches the manager.
+The pretty rewrite would have disarmed it silently.
 
-**To apply:** replace the body of `ai/surfaces/lab-operator/CLAUDE.md` with the
-text under «The new brain» below, then run
-`uv run pytest tests/apps/lab/test_lab_operator_brain_drift.py -q` — the
-drift-lock in that file is written against the CURRENT brain and is expected to
-need its own update in the same change (the pins are listed at the end).
+That is exactly the failure `.claude/rules/selfheal.md` predicts — «minimal DELTA
+edit; full-file rewrites are FORBIDDEN — a rewrite silently drops detail». The
+applied change is therefore a SURGICAL delta: seven named sections replaced,
+everything else byte-identical. 237 → 202 lines.
 
-Written per `harden-skill/brain-template.md` (read in full this session); its
-self-review gate is answered at the end of this file.
+**Two more defects were found in the same check and fixed in code, not text:**
+1. The draft told the brain the marker carries the machine REASON. It did not —
+   only the evidence detail. 2. The design (§4.13) says the marker carries the
+   perception one-liner too, and the code never put it there — so the brain knew
+   nothing about the document and would have had to call `read_file`, paying for
+   a SECOND read of a file the eye had already read. Both fixed at the seam
+   (`_fork_exception`), with a test written against the broken code first.
+
+**Written per `harden-skill/brain-template.md`** (read in full), and revised
+against LIVE Anthropic guidance fetched 2026-08-03 — see «What the research
+changed» below.
 
 ---
 
@@ -140,6 +151,33 @@ You have no tool that files a result. That job is code's now.
 
 ---
 
+## What the research changed (fetched 2026-08-03, at the owner's ask)
+
+Sources: Anthropic's consolidated «Prompting best practices» page, the
+«Effective context engineering for AI agents» post, «Building Effective Agents»,
+the published system-prompt release notes, and Claude's Constitution (2026-01-22).
+Independent check: Liu et al., «Lost in the Middle», TACL 2023 (arXiv:2307.03172).
+
+- **«Minimal does not mean short.»** Anthropic: «you still need to give the agent
+  sufficient information up front to ensure it adheres to the desired behavior.»
+  This is the line that condemned the first draft — it chased brevity and paid in
+  dropped contracts. The delta keeps the file long where the length is doing work.
+- **Examples are kept.** «Canonical examples… Claude's advanced pattern-matching
+  allows it to draw analogies from a smaller set of examples to novel scenarios.»
+  The draft had deleted the file's one `<example>` block; the delta leaves it.
+- **The retired tool names are NOT mentioned, not even as «these are gone».** A
+  model has no memory of the previous brain, so naming a dead tool only puts the
+  token in its context. Pinned by the drift-lock.
+- **Positive framing was applied to the text I WROTE, and the existing «never»s
+  were left alone.** The docs recommend «tell Claude what to do instead of what
+  not to do», but Anthropic's own shipped prohibitions use «NEVER», and no
+  controlled study supports the stronger claim. Sweeping 21 existing lines on a
+  style preference would have been another full-file rewrite.
+- **Not acted on, recorded instead:** «Lost in the Middle» (peer-reviewed) shows
+  long prompts degrade in the MIDDLE. This file's middle is now the output/voice
+  rules. Nothing was reordered on that basis — reordering without a measurement
+  would be superstition — but it is the reason to keep the file from growing back.
+
 ## Self-verify
 
 The gate is `brain-template.md`'s own self-review checklist.
@@ -159,7 +197,8 @@ The gate is `brain-template.md`'s own self-review checklist.
       that a wrong sentence could corrupt.
 - [x] **Rule-vs-skill choice.** No new rule or skill: program privacy, Uzbek-Latin, self-report,
       conductor and messaging stay in `ai/common/rules/*`, inherited unchanged.
-- [x] **Golden-task eval — NOT RUN, and that is this gate's one unmet requirement.** Checked as
+- [x] **Golden-task eval — NOT RUN, and that is this gate's one unmet requirement.** Unchanged by
+      the owner's go: applying the text does not create a probe bank. Checked as
       ACCOUNTED-FOR, never as done: the lab-operator has no frozen probe bank, which is also why
       its door is closed, so neither an eval nor the «до» snapshot the template asks for on a
       rewrite exists. Behaviour here is guarded only by the drift-lock pins below plus live
