@@ -88,6 +88,19 @@ Full evidence in plan §4 (Clarify log):
 - `bash tooling/dry/check.sh` → `== dry gate: GREEN ==`.
 - `tests/mock_server/` → 217 passed; the parity drift-locks are green.
 
+**Four commits land AFTER the Execute close commit (`2e8ca1c8d`) — read them, they are
+not stragglers.** `d3cd45292` + `bcff339ee` applied both brain texts on the owner's
+word and cleared the deploy blocker. `acc0a59f6` + `1f032107f` are ESTATE repairs the
+brain work uncovered, not lab-one scope: the harden brain-template's interface-token
+gate checked only one direction (it was ticked in good faith on a rewrite that had
+dropped six live contracts), and the routing rule «read `superpowers:writing-skills`
+before editing skill prose» had no enforcement at all. Both are journaled (repairs
+420 · 421 · 423 · 425) and both carry their own guards —
+`tests/libs/llm/test_brain_marker_drift.py` and the rebuilt cases in
+`tests/test_hook_wiring_drift.py`. The second one was REJECTED by an independent
+verifier on its first attempt and redone; the journal row records that, not a clean
+success.
+
 Post-work owns: the reviewer fan-out (bug-hunting review of the whole diff is
 NOT an Execute step, owner 2026-07-08), `/pr-review-toolkit:review-pr`, and the
 merge decision. The diff is large by design — this phase changes behaviour in
