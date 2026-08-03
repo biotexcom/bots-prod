@@ -274,3 +274,29 @@ async def test_honest_reply_with_zero_calls_passes() -> None:
         _CTX,
     )
     assert out == {}
+
+
+def test_relay_duty_without_self_check_fails_at_wiring_time() -> None:
+    """The relay belt reads the [[SELF:]] line; without SelfReportCheck
+    enforcing that line, a malformed report reads as «no violation» and the
+    belt is silently dark (post-work silent-failure review). The mistake must
+    cost a boot failure, not a missed relay."""
+    from contextvars import ContextVar
+
+    import pytest
+
+    from libs.llm.hooks.claim_guard import RelayDutyCheck
+
+    var: ContextVar[Any] = ContextVar("test_open_q", default=None)
+    with pytest.raises(ValueError, match="self_check"):
+        ClaimGuard(
+            (),
+            surface="test",
+            relay_duty=RelayDutyCheck(
+                open_question_var=var,
+                silent_retry_reason="x {ids}",
+                anchor_retry_reason="y {ids}",
+                kind_retry_reason="z {ids}",
+                alert_event="test_relay_unbacked",
+            ),
+        )

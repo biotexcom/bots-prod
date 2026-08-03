@@ -507,8 +507,13 @@ def _candidate_ids(response: object) -> frozenset[int]:
     try:
         rows = json.loads(text)
     except (TypeError, ValueError):
+        # A payload-shaped reply that does not parse is envelope DRIFT, not a
+        # quiet «nothing found» — say so, or the C39 coverage belt goes dark
+        # with no signal anywhere (post-work silent-failure review).
+        logger.warning("claim_guard_candidates_unparsed", head=text[:80])
         return frozenset()
     if not isinstance(rows, list):
+        logger.warning("claim_guard_candidates_unparsed", head=text[:80])
         return frozenset()
     out: set[int] = set()
     for row in rows:
@@ -573,6 +578,13 @@ class ClaimGuard:
         self._self_check = self_check
         # lab-one §4.6: None = this surface has no relay duty (only the lab's
         # room can hold an unanswered manager question).
+        if relay_duty is not None and self_check is None:
+            # The relay belt READS the [[SELF:]] line and treats a malformed
+            # one as «no violation» — without SelfReportCheck enforcing that
+            # line, the belt is silently dark (post-work silent-failure
+            # review). Fail at wiring time, not at the first missed relay.
+            msg = "relay_duty requires self_check — the belt reads [[SELF:]]"
+            raise ValueError(msg)
         self._relay_duty = relay_duty
         # lab-one §4.21: None = this surface runs no identity search.
         self._coverage = candidate_coverage
@@ -616,6 +628,13 @@ class ClaimGuard:
         COVERED, so Stop can compare the two."""
         assert self._coverage is not None
         if name == self._coverage.search_tool:
+            if session not in self._found and len(self._found) >= (
+                _MAX_TRACKED_SESSIONS
+            ):
+                # The _called eviction, mirrored — a session that dies between
+                # PostToolUse and Stop must not leak its entry forever
+                # (post-work code review).
+                self._found.pop(next(iter(self._found)))
             found = self._found.setdefault(session, set())
             found |= _candidate_ids(input_data.get("tool_response"))
             return
@@ -624,6 +643,10 @@ class ClaimGuard:
         args = input_data.get("tool_input")
         if not isinstance(args, dict):
             return
+        if session not in self._covered and len(self._covered) >= (
+            _MAX_TRACKED_SESSIONS
+        ):
+            self._covered.pop(next(iter(self._covered)))
         covered = self._covered.setdefault(session, set())
         for key in self._coverage.covering_arg_names:
             if key in args:
@@ -656,7 +679,7 @@ class ClaimGuard:
                 surface=self._surface,
                 session_id=session,
             )
-            self._called.pop(session, None)
+            self._forget_session(session)
             return {}
         calls = self._called.get(session, set())
         match = (
