@@ -214,3 +214,12 @@ every outcome / edge case covered · unproven assumptions. Fix inline.
 - Then create OR update the phase hand-off (invoke `dev-hand-off` — a seeded phase already has the
   file), set `NEXT: Plan`, add/update the backlog
   row, commit (pre-authorized — never ask), `/clear`.
+- **Session-end mechanical check (BLOCKING) — run this BEFORE reporting the stage done, after the
+  commit above:**
+  1. Run `git status --porcelain docs/development/plans/`.
+  2. REFUSE to finish if the design doc's path appears in that output at all (any status code,
+     `??` included) — an uncommitted or untracked design doc means the commit step above did not
+     actually land it; go back and commit it.
+  3. REFUSE to finish if `docs/development/handoff/<phase>.md` does not exist on disk for this
+     phase — the hand-off step above did not actually create it; go back and invoke `dev-hand-off`.
+  Only report the stage complete once both checks pass clean.
