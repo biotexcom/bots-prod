@@ -36,14 +36,29 @@ CI test job would run pg-test as an explicit `docker run --tmpfs …` step (GitH
 Worker count: `-n auto` (= physical cores, 16 on LAB) is the committed default and the
 fastest — full suite ~15 s vs the 32.5 s single-worker-group baseline. Light oversubscribe
 (`-n 24`) measured ~3 s SLOWER (DB-bound tests contend on the pool), so keep `-n auto`.
-## Local Bot API server (dev — optional)
-Only to test >20 MB files (УЗИ video) with on-disk paths like prod: a `telegram-bot-api --local`
-container runs beside host uvicorn. The webhook is UNCHANGED (`DOMAIN` → Caddy → uvicorn :8080).
+## Local Bot API server — run it to exercise `apps/lab` file intake (dev)
+<!-- harden: lab-one T21 §4.18 · guard `tests/apps/lab/services/test_lab_intake_video.py::test_a_big_file_on_a_cloud_session_is_refused_at_once` -->
+Applies to ONE thing: running `apps/lab`'s file intake on your own box. Not to editing lab code,
+not to any other project, and not to the shared dev server as such.
+
+Without this container the bot process uses Telegram's cloud API, where a downloaded file's bytes
+stream through the bot and hit a size cap (the number lives at `core.telegram.org/bots/api#getfile`
+— read it there). A УЗИ clip exceeds it, so the bot answers «⚠️ Файл слишком большой для этого
+режима» and closes the file. That is the CORRECT production answer for that transport (the guard
+above pins it) — it just is not the path you meant to exercise. Everything else in the lab works
+without the container. With it, downloads have no size limit and `getFile` returns an absolute
+on-disk path, so the bytes never pass through the bot.
+
+Which transport a process has is printed once at boot: `lab_transport_mode mode=local|cloud`.
+
+A `telegram-bot-api --local` container runs beside host uvicorn. The webhook is UNCHANGED
+(`DOMAIN` → Caddy → uvicorn :8080).
 - `.env.test`: `TELEGRAM_API_ID`/`TELEGRAM_API_HASH` (my.telegram.org),
   `LAB__BOT_API_BASE_URL=http://localhost:8081`, and set BOTH `TG_BOT_API_DIR` and
   `LAB__BOT_API_WORK_DIR` to the SAME absolute host path, `HOST_UID`/`HOST_GID` = your
-  `id -u`/`id -g`. **The two dir vars MUST match** — else every intake parks (host must open &
-  unlink the exact path `getFile` returns).
+  `id -u`/`id -g`. **Set both dir vars to the SAME path.** A mismatch stalls every intake permanently — the
+  host has to open and unlink the exact path `getFile` returns, and a different path never
+  resolves itself.
 - One-time logOut (DEV token, NEVER prod): `curl ".../bot<DEV_TOKEN>/logOut"` — one-way for ~10 min.
 - Up: `docker compose --env-file .env.test -f deployment/dev/compose.dev.yaml up -d`, then run uvicorn
   as usual. Teardown: same with `down`.
