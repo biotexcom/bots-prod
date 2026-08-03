@@ -243,6 +243,13 @@ NEW, learned at Plan (each cost real time to find — do not re-derive):
   certifies nothing — Execute is the real judge, and a task that turns out under-specified
   is a defect to journal, not to argue with.
 
+## Branch state
+The Plan stage's commits (`aaa9760c3` · `1ee1eab49` · `4d75524c3` · `ab9dbcb57`, plus the
+Design pair) were fast-forwarded from `worktree-primary-transition` into `master` at the
+end of this session — Execute starts from `master` in the main checkout and needs no
+merge step. The worktree itself is still on disk; remove it once Execute has a home
+(`git worktree remove <path>` + `git worktree prune`).
+
 ## NEXT
 Execute — invoke `dev-execute` → work through
 `docs/development/plans/2026-08-03-lab-one-plan.md` T1…T29, one commit per green task.

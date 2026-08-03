@@ -803,7 +803,8 @@ Design §4.3. Extends the sweep's `on_deleted` for CLOSED rounds only.
 `libs/lab_link/__init__.py` (`CandidateLabSink.lab_channel_closed`),
 `apps/potential/adapters/lab_sink.py` (the adapter half),
 `tests/apps/lab/services/test_topic_sweep_source.py` (or a new
-`tests/apps/lab/test_topic_tail_sweep.py`), `tests/apps/potential/adapters/test_lab_sink.py`.
+`tests/apps/lab/test_topic_tail_sweep.py` — NEW, created by this task),
+`tests/apps/potential/adapters/test_lab_sink.py`.
 
 **Interfaces:**
 ```python
