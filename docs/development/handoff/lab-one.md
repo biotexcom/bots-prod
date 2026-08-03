@@ -8,7 +8,7 @@
 ## Checklist
 - [x] Design · commit `48a8f8ee7`
 - [x] Plan · commit `aaa9760c3`
-- [~] Execute · IN PROGRESS — T1–T8, T10–T15 done (17 commits, `23e068108`…`8d0ab9e3d`); T16 onward NOT started
+- [x] Execute · commit `2e8ca1c8d` (39 commits, `23e068108`…`2e8ca1c8d` — all 29 tasks)
 - [ ] Post-work · commit ``
 
 ## WHAT this phase is
@@ -77,80 +77,42 @@ Full evidence in plan §4 (Clarify log):
   statements: normalize inside `replace_contact_phones` + `move_to_trash` → data fix →
   `NOT VALID` CHECK → `VALIDATE`.
 
-## SCOPE of next step — RESUME Execute at T16
-**16 of 29 tasks are DONE, green and committed.** The suite is at
-**8879 passed, 7 skipped, 1 xfailed** (baseline was 8768) and ruff+mypy are
-clean over `apps`, `libs`, `scheduled_jobs.py`, `main.py`. `git log` is the
-ledger: every task boundary is a green commit, so resume by reading it, not by
-re-deriving.
+## SCOPE of next step — Post-work
 
-DONE: T1 T2 (probes) · T3 T4 T5 T6 T7 T8 T10 T11 T12 (PART A) · CHECKPOINT A ·
-T13 T14 T15 (PART B so far).
-NEXT: **T16**, then T9 (immediately after T16 — it depends on `_fork_exception`),
-T17, T18–T22, CHECKPOINT B, T23 T24, CHECKPOINT C, T25 T26, T27 T28 T29.
+**Execute is COMPLETE: all 29 tasks shipped, green and committed** (39 commits,
+`23e068108`…`2e8ca1c8d`). Evidence, run at the close:
+- `uv run pytest tests/` → **8919 passed, 7 skipped, 1 xfailed, 0 failed** (35 s).
+  Baseline before the phase was 8768.
+- `uv run ruff check apps/ libs/` → All checks passed. `uv run mypy apps/ libs/ db/`
+  → Success, 662 files. ZERO findings in production code.
+- `bash tooling/dry/check.sh` → `== dry gate: GREEN ==`.
+- `tests/mock_server/` → 217 passed; the parity drift-locks are green.
 
-### T16 was STARTED and deliberately REVERTED — read this before redoing it
-The production half was written, typed clean and then rolled back, because it
-turns 23 tests red and its repointing only closes together with T17
-(`final_check` → `complete_collection`). Committing half of it would have left a
-red suite. Nothing of it is in the tree; these findings are, so the next session
-does not pay for them twice:
+Post-work owns: the reviewer fan-out (bug-hunting review of the whole diff is
+NOT an Execute step, owner 2026-07-08), `/pr-review-toolkit:review-pr`, and the
+merge decision. The diff is large by design — this phase changes behaviour in
+three parts; a big diff here is expected, not a signal.
 
-1. **Step 5's replacement shape.** `intake_file`'s operator run becomes
-   `_match_and_record(ctx, mime=…, record_id=…)`. It must report THREE outcomes
-   — forked to the operator / recorded cleanly / failed — so a bare
-   `str | None` is not enough; a tiny frozen `_MatchOutcome(forked: bool,
-   error: str | None)` is what typed cleanly.
-2. **`_perceive` is its own seam:** `prefetcher.claim(file_id)` first, live
-   `reader.read(...)` on a miss, `DocumentFacts.unreadable()` when no reader is
-   wired (which escalates — the safe direction). `LabIntakeService` therefore
-   gains a `reader: DocumentReaderService | None` dep beside `prefetcher`.
-3. **DELETE the category glance fork in `_try_shortcut`, do not keep it beside
-   the matcher.** It routes on the classifier's `FileCategory` while the matcher
-   routes on the eye's `doc_type` — two vocabularies answering one question is
-   exactly the mis-route Clarify C5 warns about. `_try_shortcut` keeps ONLY the
-   known-file reuse (row 26).
-4. **`_fork_exception` needs a `FileCategory` for the marker line**, which the
-   escalation does not carry: map it (`UNKNOWN_WHOSE`/`DISPUTED_MATCH` →
-   `ANALYSIS_FORM`, the rest → `OTHER`) and append the machine reason in
-   brackets after `file_marker_line(...)`.
-5. **The test repointing is a FIXTURE change first, not 23 test changes.**
-   `tests/apps/lab/services/conftest.py`'s `_stub_operator_records_trail` /
-   `_stub_operator_records_full_panel` stub the OPERATOR TURN; they must stub
-   the EYE instead (`svc._prefetcher.claim` returning `DocumentFacts` whose
-   `analyses[].name` are the panel items' `display` values, `patient_name="X"`
-   — the fixture girl's one-token passport name, which matches itself). That
-   one change took the failures from 23 to 16; the remaining 16 are tests about
-   `final_check` / the operator arm / the glance fork specifically, and they
-   belong with T17.
-
-Then continue the plan's 29 tasks IN ORDER, one commit per green task, with the
-remaining checkpoints. Sequence: T1–T2 (probes, FIRST) → PART A (T3–T8, T10–T12) → CHECKPOINT A →
-PART B (T13–T22, with **T9 executed right after T16** — it depends on `_fork_exception`)
-→ CHECKPOINT B → PART C (T23–T24) → CHECKPOINT C → brains (T25–T26) → knowledge
-(T27–T29). Every task in the plan names its exact files, interfaces, failing test, run
-command, expected output, DoD and rollback — follow it, do not re-derive.
-
-Two tasks OPEN WITH A PROBE and must not be built before it answers:
-- **T2** — does the CLI actually send `tool_response` on PostToolUse? (the SDK TYPE has it;
-  the runtime is unproven). Task 23's implementation branch depends on the answer.
-- **T10 step 0** — does a ContextVar set by the runner reach the Stop hook? Branch A/B.
+**The phase is NOT deployed and must not be.** `master`→`main` stays closed
+(big-bang + DEPLOY-ORDER F2-23). Post-work merges the worktree branch into
+`master` locally, nothing more.
 
 ## READ-FIRST
-1. `docs/development/plans/2026-08-03-lab-one-plan.md` — the whole plan. Its §4 Clarify log
-   is the most important section: it records four places where the design and the code
-   disagreed and how each was re-seated. Do not "restore" the design's wording there.
-2. `docs/development/plans/2026-08-03-lab-one-design.md` — the WHY behind every task; §5
-   G1–G10 carry the risk fates the tasks respect.
-3. `docs/system/apps/lab/intake.md` + `general-board.md` — the CURRENT behaviour truth
-   (both are rewritten by T27).
-4. `apps/lab/services/lab_intake_service.py` (BOTH pages — it is 1657 lines and the Read
-   tool truncates it) + `slotting.py` — `apply_slotting` and its tests are the UNTOUCHED
-   authority.
-5. `docs/development/conveyor-5-brain-case-bank.md` C33–C40 — the principles T25/T26 build
-   on; re-check the tail with
-   `grep -n "^## C[0-9]" docs/development/conveyor-5-brain-case-bank.md | tail -3` before
-   assigning C41+.
+1. `git log --oneline 7b7d06073..HEAD` — 39 commits, one per green task, each message
+   stating WHAT and WHY. This is the phase's real ledger; read it before the plan.
+2. `docs/development/plans/2026-08-03-lab-one-plan.md` — the plan AS AMENDED. Its §4
+   Clarify log and the two Execute amendments (T5's two-cutoff defect, T15's dropped
+   seatbelts) are the most valuable sections; do not "restore" any wording they replaced.
+3. `docs/system/apps/lab/intake.md` + `general-board.md` + `logging-events.md` — the
+   CURRENT behaviour truth, rewritten at T27 against the shipped code.
+4. `apps/lab/services/slot_matcher.py` (447 lines, read whole) — the module that replaced
+   the intake operator. Its docstring states the one constraint everything else follows:
+   a false ACCEPT is the only unacceptable error.
+5. `apps/lab/services/lab_intake_service.py` (BOTH pages — it is ~1830 lines and the Read
+   tool truncates it) + `slotting.py`, whose `apply_slotting` is the UNTOUCHED authority.
+6. `docs/development/proposals/` — the TWO brain texts this phase wrote but could not
+   apply (`2026-08-03-lab-operator-brain.md`, `2026-08-03-producer-closing-formulation.md`).
+   Post-work must surface both to the owner; see the 🔴 residual below.
 
 ## GOTCHAS
 Carried from Design, still true:
@@ -257,147 +219,187 @@ NEW, learned at Plan (each cost real time to find — do not re-derive):
   `## 8. Self-verify` does not match and blocks the commit. Cost one round-trip this stage.
 - **Stage and commit in SEPARATE Bash calls** — a combined `git add … && git commit` is
   blocked by the same hook so it can inspect the staged docs.
+- **The plan gate treats ANYTHING under `docs/development/plans/` as a cycle plan** and
+  demands the full 8-gate Self-verify checklist (OBSERVABILITY, ERROR-SURFACING,
+  GROUND-TRUTH, CROSS-REFS, RED-FIXTURES, PATH-PIN, BLAST-GREP, REUSE-CATALOG). A brain
+  PROPOSAL is neither a plan nor a design, so it now lives in
+  `docs/development/proposals/` — a new directory this phase created for exactly that.
+  Do not move those files back.
+- **A test that enters BELOW a seam cannot see the seam disappear.** This cost the phase
+  two real regressions (T15b). The shipped blood-group and AFC tests all call `record()`
+  directly, so when the matcher stopped supplying `blood_group` / `afc_counts_present`
+  they stayed green while the only road to those gates was cut. When a phase REPLACES a
+  write path, enumerate what the OLD path carried and check each field still has a road —
+  the tests will not tell you.
+- **`_STATUS_LINES` is a bare dict lookup**, so a verdict with no row raises `KeyError` at
+  render time. `FileVerdict.QUEUED` therefore stays in the table as legacy-read even
+  though §4.16 removed its only writer: a dev trail row stamped `queued` before the change
+  would crash a poller repaint. Delete it only together with those rows.
+- **`touch_activity` stamps `now()` and takes no `at=`** — a test that needs the room's
+  clock at a specific instant writes `last_activity_at` directly (see
+  `tests/apps/lab/e2e/test_topic_tail_lifecycle.py::_spoke_at`). Likewise the 48 h ceiling
+  needs the CLOSING EVENT backdated (`_closed_long_ago`), not the activity.
+- **The delivery guard fires on a NULL thread, not on «the round is closed».** A closed
+  round whose room still stands keeps taking messages — that is the entire point of §4.1.
+  `LabChannelClosedError` appears only after the sweep has taken the room. Three of my own
+  E2E assertions got this backwards before the tests corrected me.
 
 ## NOT DONE / residual (mandatory)
-- **T16–T29 are not started** (see the resume block above). T16 was begun and
-  reverted on purpose; its findings are recorded there.
-- **The T15 acceptance gate could not be run as the plan specified — the corpus
-  is not what the plan assumed.** The №24 corpus (`others/harvest/data/`, 4332
-  labeled rows) labels MESSAGES by discourse category (`other`, `own_question`,
-  `verdict`, …) plus a media inventory of raw files. It has NO per-file ground
-  truth: no doc_type, no panel slot, no «this form belongs to that girl». So
-  «run the matcher over the labeled corpus and compare slot decisions» has
-  nothing to compare against. Building that ground truth means reading thousands
-  of medical images and hand-labelling them — a phase of its own.
-  What SHIPPED instead measures the actual risk axis against 60 REAL corpus
-  names: **0 false accepts in 3532 wrong pairings**, own form accepted 60/60,
-  escalation mix 3484 `unknown_whose` + 48 `disputed_match`, and an
-  **indistinguishable band of 8 pairs (0.23%)** pinned under 1%. The band is a
-  stated residual — names within one edit per token are ONE person by design,
-  and in this corpus every such pair IS one girl typed twice («Ендирбаева
-  Фарида»/«Ендербаева Фарида», 34 seconds apart in the same manager's
-  messages). **Owner decision TAKEN 2026-08-03 — CLOSED, do not reopen:** the
-  thresholds stay as they are (`MAX_TOKEN_EDITS=1` / `MIN_MATCHED_TOKENS=2`).
-  Dropping to 0 was weighed and REJECTED — every lab typo would become an extra
-  brain question, and typos are routine there. The owner chose cheap insurance
-  instead: cross-check the patient's DATE OF BIRTH when the form prints one,
-  filed as the backlog row **`lab-dob-cross-check`** — its own phase, NOT
-  lab-one's scope. Do not fold it into a remaining task.
-- **The alias dictionary is SEEDED, not corpus-mined.** `_ALIASES` in
-  `apps/lab/features/board/panels.py` carries the RU/UZ/EN spellings and the
-  abbreviations Uzbek labs print, per slot. It was written from the panel
-  definitions and domain knowledge, NOT measured against real forms (see the
-  corpus finding above). A missing alias costs an escalation, which is visible
-  and cheap; the drift-lock only proves every slot HAS aliases and that none is
-  short enough to match as a substring by accident (it caught `"RW"`).
-- **T21's prod pre-audit SELECT, T24's migration, the live General-hint language
-  check and the new bank case numbers are all still owed** — they belong to
-  tasks not yet started.
-- **Owner decision TAKEN 2026-08-03 — the architecture stays as designed (D4):
-  CLOSED, do not reopen.** The owner asked whether letting Claude read Gemini's
-  extraction and decide the routing itself would be more reliable than code
-  deciding. Researched online and answered NO: the messy half (crooked photo,
-  varied forms, handwriting) is absorbed by Gemini, where the model is
-  irreplaceable, while a decision over already-extracted text is where a model
-  adds nothing but run-to-run variance (non-determinism even at temperature=0,
-  plus prompt sensitivity). Anthropic's own «Building Effective Agents»
-  recommends encoding decomposable decisions in code, and «deterministic first,
-  escalate to the model on ambiguity» is the reported industry pattern — which
-  is exactly what shipped. The honest counter-argument (a hand-written
-  dictionary is brittle to spellings its author did not foresee) is answered by
-  the failure DIRECTION: a missing alias escalates VISIBLY, it never fills a
-  wrong slot. What it does argue for is mining the alias dictionary from real
-  forms — the ⚪ residual above.
-- Two probes were RUN this session and both came back GREEN, so no fallback
-  branch is owed: T2 (PostToolUse carries `tool_response`; for an MCP tool it is
-  the CONTENT BLOCK LIST, not the returned dict) and T10 step 0 (a ContextVar
-  set by the runner IS visible in the Stop hook).
-- **T2's probe (PostToolUse `tool_response` at runtime) was NOT run** — only the SDK TYPE
-  was verified (`claude_agent_sdk/types.py:317-325` carries the field). Running it costs
-  one real Claude turn on the shared rate limit, which belongs to Execute, not Plan. Task
-  23's implementation branch is therefore UNCHOSEN; the fallback is named in the plan.
-- **T10 step 0's probe (ContextVar → Stop hook) was NOT run** — same reason. Branch A/B is
-  UNCHOSEN; both branches are fully specified.
-- **The panel alias dictionary is NOT built** — it is Execute work against the №24 corpus
-  (4352 messages). The plan states the acceptance gate (zero false accepts) but the actual
-  thresholds `MAX_TOKEN_EDITS=1` / `MIN_MATCHED_TOKENS=2` are STARTING values, unproven
-  against the corpus; if zero-false-accept is unreachable with them, TIGHTEN (more
-  escalations) and record the final numbers.
-- **The prod pre-audit SELECT for the phone CHECK was NOT run on prod** — only on the dev
-  DB (`bots_dev`: 4 rows, all digits-only, 0 non-digit). Prod is where migration 014's
-  «mixed format» comment came from, so the real count is unknown. Execute runs
-  `SELECT count(*) FROM call_bot.contact_phones WHERE phone !~ '^[0-9]+$'` (and the trash
-  twin) on prod BEFORE any deploy.
-- **The live General-hint language check was NOT run** — it needs a real group session.
-- **New bank case numbers (C41+) are NOT assigned** — Execute assigns them against the
-  bank's then-current tail (C40 as of 2026-08-03).
-- **No test was executed this stage** beyond the two read-only probes
-  (`split_silent_line`/`parse_reply_markers` and the dev-DB phone audit). The full suite
-  was NOT run — nothing changed that could affect it.
-- Selfheal rows filed this session: **3**. One is LAUNCHABLE WORK, not an observation:
-  repair **332** (`open`, class `claim-guard-target-overmatch`, artifact
-  `.claude/hooks/checkout-claim-guard.sh`) — the guard extracts its target with an
-  unanchored sed over the WHOLE command text, so a `git -C <main checkout>` appearing
-  inside a heredoc PAYLOAD is read as the write target and a write into the session's OWN
-  worktree is blocked. Second false-fire of this guard the same day (repair 312 is the
-  first). Filed with its prescription (anchor the `-C` read to the command-initial git
-  invocation `lib-git-classify.sh` already tokenises) and a two-scenario probe: the payload
-  case must pass, a real `git -C <main> merge` must still block. The hooks door is OPEN
-  battery-gated, so this is launchable. The other two are proposals: repair **323** (stale
-  `libs/llm/gemini/client.py` docstring claiming no Dishka provider imports it, while
-  `libs/providers/vision.py:70` does) and repair **324** (the stale «021 is taken»
-  migration-number gotcha). Both are `doc-miss` proposals; neither was repaired on the spot
-  (both are outside this phase's file set and neither blocked the work).
+
+**🔴 The two brain texts are PROPOSALS, and the phase must not deploy without the
+first one.** `door_brain` is `closed` in the selfheal `state` table (verified
+`psql -d selfheal -tAc "SELECT key,value FROM state WHERE key LIKE 'door%'"`), and the
+doors table keeps prod brains propose-only until a surface has a frozen probe bank.
+Neither surface has one.
+- `docs/development/proposals/2026-08-03-lab-operator-brain.md` — the lab-operator
+  rewrite (T25). **This one is BLOCKING:** T16 deleted `record_analysis` and
+  `mark_collected`, and the SHIPPED brain still instructs the operator to call them.
+  Until the owner applies this text, the brain tells the operator to use tools that do
+  not exist.
+- `docs/development/proposals/2026-08-03-producer-closing-formulation.md` — one clause
+  appended to `ai/surfaces/potential-normalizer/CLAUDE.md` rule 8 (T26). Not blocking.
+
+**Never run: no live acceptance, no deploy.** Everything below was verified by tests and
+readings, never by a person using the bot:
+- The General-hint LANGUAGE check the owner asked for (§4.7). The unit test covers a
+  `ru` and a `uz` writer through the guard; the owner OBSERVED a wrong language live, so
+  the code reading does NOT close it. Needs a real group session.
+- The 5 h / 48 h tail, end to end in a real lab group.
+- A real big УЗИ video over the local Bot API server (§4.18's size pre-flight and the
+  180 s timeout are unit-tested against stubs only).
+- Gemini's actual lab-perception output. `LAB_PERCEPTION_PROMPT` and its
+  `response_schema` are tested against CONSTRUCTED `DocumentFacts`, never against a real
+  read of a real Uzbek lab form. This is the single largest unverified assumption in the
+  phase: every matcher rule consumes those fields.
+
+**The alias dictionary is SEEDED, not corpus-mined.** `_ALIASES` in `panels.py` carries
+the RU/UZ/EN spellings and abbreviations Uzbek labs print, written from the panel
+definitions and domain knowledge — NOT measured against real forms. A missing alias
+costs an escalation (visible, cheap); the drift-lock only proves every slot HAS aliases
+and that none is short enough to match as a substring by accident (it caught `"RW"`).
+
+**The T15 acceptance gate could not be run as the plan specified — the corpus is not
+what the plan assumed.** The №24 corpus (`others/harvest/data/`, 4332 labeled rows)
+labels MESSAGES by discourse category plus a media inventory; it has NO per-file ground
+truth (no doc_type, no panel slot, no «this form belongs to that girl»), so «run the
+matcher over the labeled corpus and compare slot decisions» has nothing to compare
+against. Building that ground truth means hand-labelling thousands of medical images — a
+phase of its own. What SHIPPED instead measures the real risk axis against 60 REAL
+corpus names: **0 false accepts in 3532 wrong pairings**, own form accepted 60/60,
+escalation mix 3484 `unknown_whose` + 48 `disputed_match`, indistinguishable band **8
+pairs (0.23 %)**, pinned under 1 %. In this corpus every such pair IS one girl typed
+twice («Ендирбаева Фарида» / «Ендербаева Фарида», 34 seconds apart, same manager).
+**Owner decision TAKEN 2026-08-03 — CLOSED, do not reopen:** thresholds stay
+(`MAX_TOKEN_EDITS=1` / `MIN_MATCHED_TOKENS=2`); dropping to 0 was weighed and REJECTED
+(every lab typo would become an extra brain question). The cheap insurance the owner
+chose instead — cross-check the DATE OF BIRTH when the form prints one — is the backlog
+row **`lab-dob-cross-check`**, its own phase, NOT lab-one's scope.
+
+**Owner decision TAKEN 2026-08-03 — the architecture stays as designed (D4): CLOSED, do
+not reopen.** The owner asked whether letting Claude read Gemini's extraction and decide
+the routing itself would be more reliable than code deciding. Researched online and
+answered NO: the messy half (crooked photo, varied forms, handwriting) is absorbed by
+Gemini, where the model is irreplaceable, while a decision over already-extracted text is
+where a model adds only run-to-run variance. The honest counter-argument — a hand-written
+dictionary is brittle to spellings its author did not foresee — is answered by the
+failure DIRECTION: a missing alias escalates VISIBLY, it never fills a wrong slot. What
+it does argue for is mining the aliases from real forms (the residual above).
+
+**Two defects I introduced and fixed inside the phase, recorded because the CLASS
+matters more than the instances:**
+1. The first matcher silently dropped `blood_group` and `afc_counts_present`, killing
+   the ф3 donor-AFC seatbelt and the blood-group verification hook — both live BEFORE
+   this phase. Nothing went red (see the gotcha about tests entering below the seam).
+   Fixed at T15b with tests at BOTH levels; the plan carries the amendment.
+2. Wiring the printed group through then exposed a THIRD loss: the enum wall
+   `_valid_blood_type` had gone with `mcp_tools.py`, so an unvalidated string could
+   reach `contacts.blood_type`. Restored at `record()`, the seam every caller passes.
+   Both repairs were run against the broken code first and shown to fail.
+
+**Repo-wide lint baseline, untouched by this phase.** ~28 mypy and 12 ruff findings
+remain across the tree, ALL in test files this phase never opened — verified by crossing
+each finding's path against `git diff --name-only 7b7d06073..HEAD`. Production code
+(`apps/ libs/ db/`) is at ZERO for both. Not this phase's to fix; stated so nobody reads
+the repo-wide number as a regression.
+
+**Selfheal journaling: 2 rows this session.** Repair **364** (`fixed`, class
+`rule-understates-requirement`) — `dev-setup.md`'s local-Bot-API section was written as
+an optional dev convenience while the lab surface actually REQUIRES it; retitled and
+rewritten through the door contract (rules-gate + a fresh zero-context wording reader),
+own commit `343e4913c`. Repair **365** (`proposal`, class `rule-gap`) — filed, not
+repaired. Rows 366–385 in today's window belong to the Saturday machine and other
+sessions, not to this one.
+
+**Carried forward from Plan, still open:** repair **332** (`open`, class
+`claim-guard-target-overmatch`, `.claude/hooks/checkout-claim-guard.sh`) — the guard
+reads its target with an unanchored sed over the WHOLE command text, so a `git -C <main
+checkout>` inside a heredoc PAYLOAD is mistaken for the write target. Filed with its
+prescription and a two-scenario probe; the hooks door is OPEN battery-gated, so it is
+launchable. Also repairs **323** and **324** (both `doc-miss` proposals).
 
 ## Self-review (mandatory)
-- **MISS caught in-session (the big one):** I wrote the naive `CHECK (phone ~ '^[0-9]+$')`
-  into the plan BEFORE reading migration 014, and 014's own header immediately overturned
-  the premise it rested on. Habit to carry: when a plan adds a CONSTRAINT to a column,
-  read every prior migration that touched that column FIRST — the constraint's safety is a
-  property of the write path, not of the column.
-- **MISS caught in-session:** I nearly listed `telegram-features` as a skip ("it's one
-  reaction call"). Reading it is the only reason the ✅ defect was found. Habit: a skill is
-  skipped on PROOF the topic is absent, never on the change looking small.
-- **TWICE:** I verified the aiogram download timeout that the Design stage had already
-  verified and recorded in its ledger. That re-check was cheap and it is the LAW
-  (verify-don't-recall), so I would repeat it — but I should have read the design ledger's
-  external-checks line first and re-verified only the design-critical half, not the whole
-  list.
-- **SIMPLER:** the three big findings (C1/C2/C3) all came from ten minutes of reading
-  INSTALLED sources and running one 10-line probe. Running the design's two named
-  "unverified assumptions" as probes at the START of Plan — before writing a single task —
-  would have saved rewriting two task bodies. Next Plan: probe the design's own flagged
-  assumptions first, then write.
-- **TIME LEAK:** two commit round-trips lost to hook shapes I could have read first — the
-  numbered `## 8. Self-verify` heading and the combined stage+commit. Both are now GOTCHAS
-  above so the next stage pays neither.
-- **NOT graded by me:** the plan's own quality. The §6 gate ran and its findings (four
-  wrong test paths, one missing file line) were fixed, but a gate I run on my own work
-  certifies nothing — Execute is the real judge, and a task that turns out under-specified
-  is a defect to journal, not to argue with.
 
-## Branch state — merged into `master`
-The Design pair and every Plan commit are on `master` (fast-forwarded from
-`worktree-primary-transition` at the close of the Plan session). **Execute starts on
-`master` in the main checkout** — no merge step, nothing to fetch.
+Fresh-eyes pass over this stage's own 39 commits, run right before this hand-off.
 
-Worth knowing, because it cost this session two attempts: the first merge was BLOCKED by
-`checkout-claim-guard.sh` (enforce mode) — another session's claim on the main checkout was
-1 h 55 min old and still counted live. The claim's own TTL is **2 h of write-idleness**
-(`CHECKOUT_CLAIM_TTL_S=7200`, refreshed on every write), so it released itself and the
-second attempt went through the guard normally. If a future stage meets the same block:
-read the claim's mtime (`stat -c %y <checkout>/.git/session-claim`) — under 2 h means wait,
-over means it is already free. Never route around the guard.
+- **MISS — the big one, and it is a class not an incident.** I replaced the lab's write
+  path (T15/T16) without enumerating what the OLD path carried. Two fields fell on the
+  floor (`blood_group`, `afc_counts_present`) and took two live seatbelts with them, and
+  the whole existing test suite stayed green because every one of those tests enters
+  BELOW the seam I had just removed. It surfaced at T27 only because the spec template
+  makes me re-grep every symbol I cite and `_valid_blood_type` did not exist. **Habit to
+  carry: when a phase deletes a write path, list its arguments FIRST and prove each one
+  still has a road — a green suite is not evidence here, by construction.**
+- **MISS — verification scope after a DI change.** T14 added a provider dep; I ran the
+  touched subtree and left 11 doctor tests red. A DI SIGNATURE change is park-wide. The
+  rule is now a GOTCHA above, and I ran the full suite at every checkpoint afterwards.
+- **TWICE — the T15 corpus gate.** My first run reported 8 «false accepts»; they were the
+  same girl typed twice, 34 seconds apart. I had to build the measurement twice because
+  the first one defined its band without using the matcher's own normalization. The
+  second version fixed the GATE's premise rather than the threshold, which was the right
+  correction — but reading the corpus's own duplicates BEFORE designing the band would
+  have skipped a whole cycle.
+- **TWICE — three E2E assertions.** At T28 I wrote three assertions that contradicted
+  correct code (candidacy vs deletability, delivery into a closed-but-standing room, the
+  ceiling ignoring activity). Each failing test cost a diagnosis round. They were cheap
+  because the code was right, but they show I was testing my MEMORY of the rules rather
+  than re-reading the predicate I had written a day earlier.
+- **SIMPLER — the silence rule.** T18's single seam (`_post_trail_outcome`) is the
+  cleanest thing in the phase, and it exists because the owner insisted on «с одного
+  места» rather than a rule repeated at three call sites. The same shape would have
+  helped elsewhere: `_ESCALATION_CATEGORY`, the two clocks, the alias table are each one
+  home for one decision. Where I did NOT do it — the glance category still travels
+  alongside the matcher's `doc_type` even though only one of them routes — I had to
+  delete a dead set (`_ANALYSIS_ARM`) at T27 to prove it.
+- **TIME LEAK — hook shapes, again.** Three commit round-trips: the literal
+  `## Self-verify` heading, the combined stage+commit, and the plan gate firing on a
+  brain proposal that merely happened to live under `plans/`. The first two were already
+  GOTCHAS from Plan and I still paid them; the third is now a GOTCHA and a new directory
+  (`docs/development/proposals/`). **Habit: before the first commit of a stage, re-read
+  the GOTCHAS I inherited — they are written for exactly this.**
+- **NOT graded by me:** whether the matcher's rules are RIGHT for real Uzbek lab forms.
+  I proved they are conservative and that the corpus's name distribution does not break
+  them; nobody has yet fed them a real Gemini read of a real form. That is acceptance
+  work, and Post-work's reviewer fan-out is the next judge — not me.
 
-The worktree is still on disk; remove it once Execute has a home
-(`git worktree remove <path>` + `git worktree prune`).
+## Branch state — the work is on `worktree-primary-transition`, NOT yet on `master`
+
+39 commits (`23e068108`…`2e8ca1c8d`) live on the worktree branch
+`worktree-primary-transition`, in the worktree at
+`.claude/worktrees/primary-transition`. Design and Plan are already on `master`.
+
+**Post-work merges it:** `git merge worktree-primary-transition` from the main checkout
+(fast-forward preferred), then remove the worktree (`git worktree remove <path>` +
+`git worktree prune`). Never push it. **No deploy** — `master`→`main` stays closed.
+
+Worth knowing, from the Plan session: the merge can be BLOCKED by
+`checkout-claim-guard.sh` when another session's claim on the main checkout is still
+live. The claim's TTL is **2 h of write-idleness** (`CHECKOUT_CLAIM_TTL_S=7200`,
+refreshed on every write), so read its mtime (`stat -c %y <checkout>/.git/session-claim`)
+— under 2 h means wait, over means it is already free. Never route around the guard.
 
 ## NEXT
-Execute (RESUME) — invoke `dev-execute` → work through
-`docs/development/plans/2026-08-03-lab-one-plan.md` from **T16**, one commit per
-green task. T1–T15 are done; do NOT redo them (`git log` is the proof).
-Session model per `agent-models.md`: **Opus 5 + xhigh** (Plan/Execute — code against ready
-decisions; ultracode adds nothing there since subagents are forbidden for the stage's work).
+Post-work — invoke `dev-post-work`. Session model per `agent-models.md`: **Fable +
+ultracode** (writer ≠ reviewer; the review fan-out is where agents may work).
 
 ## OUT of scope
 Doctor-side topics/guard/flags (`engine-turn-policy` row) · selfheal repairs 262/323/324 ·

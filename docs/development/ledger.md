@@ -1,10 +1,132 @@
-# Ledger — lab-one · PLAN (2026-08-03)
+# Ledger — lab-one · EXECUTE (2026-08-03)
 
 Session model Opus 5 — matches `agent-models.md` («Plan / Execute (code against ready
 decisions) → Opus 5 + xhigh»); compared at session start, no mismatch to report.
-Per-phase file: the DESIGN stage's step ledger is archived at the bottom (it was
-gate-checked at its own commit `b76b6d324`); this stage's live ledger is the
-`## Step ledger` section below.
+Per-phase file: the PLAN and DESIGN step ledgers are archived below (each was
+gate-checked at its own commit); this stage's live ledger is the `## Step ledger`
+section that follows.
+
+## Step ledger
+
+- [x] Step 1 (`superpowers:executing-plans` — load, review, one todo per task): DONE —
+  the skill was invoked and the plan's 29 tasks became 8 grouped todos (probes ·
+  Part A · checkpoint A · Part B · checkpoint B · Part C+checkpoint · brains ·
+  knowledge+gate). Its worktree/subagent/merge sub-steps were skipped per the house
+  rule. `git log` was checked at every resume point, and after the compaction it was
+  the resume point — no task was redone.
+  look-back: I re-checked that the plan, not my memory of it, drove every task; the
+  one thing I nearly did twice was T25's commit (the hook had blocked it), and `git
+  log --oneline -1` is what told me it had not landed. What I missed: I did not
+  re-read the plan's task list end-to-end after the compaction, so I trusted the
+  todo list's grouping — it happened to be right, but the plan is the authority and
+  I should have re-derived it.
+
+- [x] Step 2 (TDD per task, DRY in-flow, glossary-checked names): DONE — every task
+  ran RED→GREEN→REFACTOR. Named RED proofs worth citing: T16's escalated-file drop
+  (I wrote the bug, its own test caught it), T15b's two seatbelt losses and the
+  blood-group wall (each run against the broken code first and shown to fail), T18's
+  one-boundary lock. New public symbols and their concepts: `match_perception` /
+  `Escalation` / `EscalationReason` (name checked against the `dry` glossary),
+  `SILENT_VERDICTS`, `ClosedGlyph`, `RelayDutyCheck`, `CandidateCoverageCheck`,
+  `LAB_PERCEPTION_PROMPT`, `_was_read`, `_as_flag` / `_as_confidence` — each with a
+  one-line EN docstring in its own commit. No third duplicate was written, so no
+  in-flow extraction was owed.
+  look-back: the discipline held except at T14, where I verified only the touched
+  subtree after a DI SIGNATURE change and left 11 doctor tests red — the lesson (a
+  DI signature change is a park-wide change) is recorded and I ran the full suite at
+  every checkpoint afterwards. What I did twice: the T15 corpus gate, because my
+  first «8 false accepts» were the same girl typed twice — the second run fixed the
+  GATE's premise rather than the threshold, which was the right correction.
+
+- [x] Step 3 (verification-before-completion; systematic-debugging on surprises):
+  DONE — every task's proving command was run FRESH, FULL and UNPIPED, and «done»
+  was claimed only on the exit code. Checkpoints A/B/C each ran `uv run pytest
+  tests/` whole. Surprises were root-caused, never patched: the T10 `KeyError:
+  '"kind"'` (a retry reason carrying literal JSON braces through `str.format`), the
+  T12 drift-lock reding on my own explanatory COMMENT, the T24 fallout of 23 tests
+  asserting «+»-prefixed phones.
+  look-back: I did call the completion gate on every task. What I missed for a long
+  time: three of the four E2E assertions I wrote at T28 contradicted CORRECT code,
+  and I only noticed because they went red — a reminder that a failing new test is
+  as likely to be a wrong assertion as a real bug, and the fix belongs in whichever
+  one is actually wrong (all three were mine).
+
+- [x] Step 4 (checkpoint commits, pre-authorized): DONE — 39 commits on
+  `worktree-primary-transition`, one per green task plus three checkpoint commits,
+  no batching. `git log` was the durable ledger and it did its job: after the
+  context compaction it, plus the plan, is what let the session resume mid-T25
+  without redoing anything.
+  look-back: nothing was committed red. Two commits were plan AMENDMENTS rather than
+  code (T5's two-cutoff defect, T15's dropped seatbelts) — both landed BEFORE the
+  code they describe, which is the §5 order.
+
+- [x] Step 5 (divergence → amend the plan first): DONE, twice, and both were real.
+  T5: the planned single-cutoff query could never fire the 48 h ceiling and
+  `status <> 'no_show'` orphaned no-show topics — caught by reading, before any code
+  (`da8ac7cd3`). T15: the matcher I had already shipped silently dropped
+  `blood_group` and `afc_counts_present`, killing two seatbelts that were live
+  before this phase — the plan was amended (`9dc0d0d3f`), then the code
+  (`bde4ddc6e`, `b48347f76`). No files outside the plan's list were touched without
+  the plan naming them first.
+  look-back: the T15 defect is the one I am least happy about — I introduced it at
+  T15 and did not find it until T27's spec sync, because the shipped seatbelt tests
+  all enter BELOW the matcher and stayed green. The lesson is now written into the
+  plan and the spec: a test that enters below the seam cannot see the seam
+  disappear. What I should have done at T15: enumerate what the OLD write path
+  carried and check each field still had a road.
+
+- [x] Step 6 (pre-hand-off self-audit + doc finalization + retired-behaviour sweep):
+  DONE — see the detail block below this ledger.
+  look-back: the doc-template pass is where the T15b defect surfaced, which is the
+  strongest argument I have for the rule that the templates are READ, not
+  remembered: the symbol re-grep is what asked «where is `_valid_blood_type`?» and
+  the answer was «deleted, and nothing replaced it».
+
+- [x] Step 7 (finish — ledger, hand-off, backlog, commit): DONE — this ledger, then
+  the hand-off flipped to `NEXT: Post-work` and the backlog row updated, committed
+  together (pre-authorized).
+  look-back: the phase is complete against all 29 tasks with nothing deferred. What
+  I am handing forward as UNVERIFIED: the whole phase is dev-only and NOT deployed,
+  the lab-operator brain rewrite and the producer ending rule are PROPOSALS behind
+  the owner's closed brain door, and no live acceptance has been run.
+
+### Step 6 detail — the audits, the templates and the sweep
+
+- **`tighten-types`** (invoked over `slot_matcher.py`, `lab_intake_service.py`,
+  `topic_sweep_source.py`, `claim_guard.py`, `prompt.py`, `board/templates.py`): one
+  real finding, fixed — `Parameter.flag` / `.extraction_confidence` are `Literal` on
+  the model but were coerced through `str` + a set-membership guard, which narrows
+  nothing. Now `_as_flag` / `_as_confidence` coerce through a `match` on literal
+  patterns, so the checker verifies the fallback. The remaining `Any`s sit at the
+  untyped-JSON boundary and are the honest type there.
+- **`try-except`** (same files + `board/handlers.py`): no defects. Every narrow catch
+  is on a validate-by-parsing call whose exception IS its API (`date.fromisoformat`,
+  `DocType(...)`, `json.loads`, `int()` over model-supplied payloads), each in a
+  minimal block; the three `except Exception` blocks are the deliberate «a recorded
+  file is NEVER parked» / «intake never raises into its supervisor» boundaries, each
+  logging its traceback to the error topic.
+- **Doc templates, each Read IN FULL and its self-review gate run:**
+  `spec-template.md` → `docs/system/apps/lab/intake.md` + `general-board.md` (T27);
+  `user-template.md` → `ai/surfaces/qa-assistant/lab/skills/lab-intake/SKILL.md`
+  (T27, every RU/UZ pair re-grepped against `templates.py`);
+  `brain-template.md` → the lab-operator brain (T25, written as a PROPOSAL because
+  `door_brain` is closed) — cross-referenced here, not re-run.
+- **Retired-behaviour sweep.** Marker phrases swept: `record_analysis` ·
+  `mark_collected` (as a TOOL) · `_run_operator` · `_build_prompt` · `final_check` ·
+  `not_arrived_yet` · `could_not_process` · `download_retrying` · `queued_line` ·
+  `write_in_girl_topic` · `_fork_non_analysis` · `_ANALYSIS_ARM` · `_RECORD_SCHEMA` ·
+  `_valid_blood_type` · `lab_intake_no_trail` · `no_trail_fallback` ·
+  `lab_glance_evaluated`. Hits found and rewritten: 9 in code docstrings/comments
+  (`lab_intake_service.py`, `snapshot.py`, `lab_repo.py` ×2, `normalizer_surface.py`,
+  `providers/intake.py`), 14 in `docs/system/**`. Five of those were INHERITED from
+  earlier phases (`_write_fate_and_delete`, `lab_intake_task_failed`,
+  `group_delete_skipped`, `lab_dialog_cancelled`, `lab_surface_allowed`,
+  `lab_topic_sweep`) — repointed rather than walked past. One DEAD symbol found and
+  deleted: `_ANALYSIS_ARM`, whose last reader went with the glance fork.
+- **NOT a mechanical move**, so `/prove-pure-move` does not apply (this phase changes
+  behaviour by design).
+
+## Archived — PLAN stage (closed 2026-08-03, commit `aaa9760c3` + its amendments)` section below.
 
 ## Step ledger
 
