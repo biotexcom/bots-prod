@@ -184,6 +184,18 @@ class ProducerMsg:
         "refused: she has not been dispatched yet — her lab topic is born with "
         "the dispatch, so send her to the lab first"
     )
+    # lab-one §4.8: past the first accepted analysis the round completes
+    # normally — the manager can no longer pull it back.
+    RESCHEDULE_AFTER_PRIMARIES = (
+        "refused: her first analysis of this cycle is already accepted — the "
+        "round completes normally; a reschedule is not available now. Tell the "
+        "manager in her words."
+    )
+    CLOSE_AFTER_PRIMARIES = (
+        "refused: her first analysis of this cycle is already accepted — the "
+        "round completes normally; closing it is not available now. Tell the "
+        "manager in her words."
+    )
     # lab-one §4.4. MACHINE-facing English carrying a Russian SENSE hint — the
     # brain composes the manager-facing wording; never turn it into a template.
     LAB_CHANNEL_CLOSED = (

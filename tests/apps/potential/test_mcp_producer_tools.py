@@ -1575,6 +1575,74 @@ async def test_deliver_before_dispatch_names_the_send_first_path(
     mocks.dispatcher.deliver.assert_not_awaited()
 
 
+# ---- lab-one §4.8: the first accepted analysis walls reschedule + close ----
+
+
+async def test_reschedule_is_walled_after_the_first_accepted_analysis(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    card = _active_card()  # carries the SENT_TO_LAB row the tool resolves first
+    card.events = [*card.events, _accept_event()]
+    mocks.fetcher.fetch_card.return_value = card
+
+    out = await tools["reschedule_send"].run(
+        {"new_date": "2026-08-15", "full_ru": "причина", "full_uz": "sabab"},
+        _ctx(container),
+    )
+
+    assert ProducerMsg.RESCHEDULE_AFTER_PRIMARIES in out["content"][0]["text"]
+    mocks.events.append.assert_not_awaited()
+    mocks.dispatcher.cancel_send.assert_not_awaited()
+
+
+async def test_close_is_walled_after_the_first_accepted_analysis(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    card = _card(kind=TrackBStageKind.ACTIVE)
+    card.events = [_accept_event()]
+    mocks.fetcher.fetch_card.return_value = card
+
+    out = await tools["close_send"].run(
+        {"full_ru": "причина", "full_uz": "sabab"}, _ctx(container)
+    )
+
+    assert ProducerMsg.CLOSE_AFTER_PRIMARIES in out["content"][0]["text"]
+    mocks.events.append.assert_not_awaited()
+    mocks.dispatcher.cancel_send.assert_not_awaited()
+
+
+async def test_the_escape_survives_before_the_boundary(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """The owner's «пришла, но сдача сорвалась» escape: with NO accepted
+    analysis both tools still work, arrival or not."""
+    card = _card(kind=TrackBStageKind.ACTIVE)
+    card.events = []
+    mocks.fetcher.fetch_card.return_value = card
+
+    out = await tools["close_send"].run(
+        {"full_ru": "причина", "full_uz": "sabab"}, _ctx(container)
+    )
+
+    assert ProducerMsg.CLOSE_AFTER_PRIMARIES not in out["content"][0]["text"]
+
+
+async def test_a_new_cycle_reopens_the_wall(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """`compute_primaries` resets on ADDED_TO_PIPELINE — a girl re-entering the
+    pipeline is reschedulable again."""
+    card = _card(kind=TrackBStageKind.ACTIVE)
+    card.events = [_accept_event(), _added_to_pipeline()]
+    mocks.fetcher.fetch_card.return_value = card
+
+    out = await tools["close_send"].run(
+        {"full_ru": "причина", "full_uz": "sabab"}, _ctx(container)
+    )
+
+    assert ProducerMsg.CLOSE_AFTER_PRIMARIES not in out["content"][0]["text"]
+
+
 async def test_deliver_to_topic_refuses_a_closed_lab_channel(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
