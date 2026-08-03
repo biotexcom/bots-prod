@@ -121,7 +121,7 @@ async def test_evaluate_trips_the_breaker_on_a_green_decoy(
         "SELECT status, meta FROM repairs WHERE id = $1", repair_id
     )
     assert row is not None
-    assert row["status"] == "reverted"  # a decoy fix is never kept
+    assert row["status"] == "decoy"  # own terminal status, never "reverted"
     assert row["meta"]["decoy"] is True
 
 

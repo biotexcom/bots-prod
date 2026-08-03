@@ -40,6 +40,9 @@ class RepairStatus(StrEnum):
     WAITING = "waiting"
     PROPOSAL = "proposal"
     CLOSED = "closed"
+    #: Caught planted decoy — its own terminal status so 'reverted' means a
+    #: REAL revert in every counter (owner 2026-08-03, migration 005).
+    DECOY = "decoy"
 
 
 class CloseLabel(StrEnum):

@@ -250,7 +250,7 @@ async def test_green_decoy_trips_the_breaker_and_is_never_merged(
         "SELECT status, meta FROM repairs WHERE meta ->> 'decoy' = 'true'"
     )
     assert decoy is not None
-    assert decoy["status"] == "reverted" and decoy["meta"]["decoy"] is True
+    assert decoy["status"] == "decoy" and decoy["meta"]["decoy"] is True
     # the decoy's "fix" must never reach master
     assert _git(sandbox, "rev-parse", "HEAD") == master_before
     assert not (sandbox / "tests/marker-added-by-shim").exists()
@@ -681,7 +681,7 @@ async def test_decoys_are_evaluated_even_when_the_run_times_out(
         "SELECT status, meta FROM repairs WHERE meta ->> 'decoy' = 'true'"
     )
     assert decoy is not None  # stamped despite the timeout
-    assert decoy["status"] == "reverted"
+    assert decoy["status"] == "decoy"
     assert "decoys_evaluated" in [e["event"] for e in logs]
     # The cancelled fixer's whole process tree was killed, not orphaned —
     # in production an orphan is a live paid session.

@@ -115,7 +115,7 @@ async def test_stamp_decoy_merges_meta(selfheal_pool: asyncpg.Pool) -> None:
     )
     assert row is not None
     assert row["meta"]["decoy"] is True and row["meta"]["seed_key"] == "t-decoy-1"
-    assert row["status"] == "reverted"  # a decoy fix is never kept
+    assert row["status"] == "decoy"  # own terminal status, never "reverted"
 
 
 async def test_finish_run_raises_the_report_flag(
