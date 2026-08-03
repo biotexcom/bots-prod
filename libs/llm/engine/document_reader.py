@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 import structlog
 
-from libs.models.enums import LlmProvider
+from libs.models.enums import LlmProvider, Surface
 from libs.vision.errors import InfraErrorCause, VisionErrorSource
 from libs.vision.reader import FileRef
 from libs.vision.route import route_vision_read
@@ -36,7 +36,6 @@ if TYPE_CHECKING:
     from redis.asyncio import Redis
 
     from libs.files.repo import FilesRepository
-    from libs.models.enums import Surface
     from libs.vision.escalation import VisionEscalator
     from libs.vision.reader import VisionReader
 
@@ -151,9 +150,7 @@ def _no_fallback_for(surface: Surface) -> bool:
     the operator asks for a clearer photo, which is a better answer than a
     second paid eye on the same blur. Every OTHER surface keeps its fallback,
     and `claude_reader.py` is untouched."""
-    from libs.models.enums import Surface as _Surface
-
-    return surface is _Surface.LAB_OPERATOR
+    return surface is Surface.LAB_OPERATOR
 
 
 class DocumentReaderService:

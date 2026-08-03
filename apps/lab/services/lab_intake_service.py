@@ -514,13 +514,11 @@ class LabIntakeService:
                 result.update(ok=True, reason="already_collected")
                 captured.append(snapshot)
                 return snapshot, []
-            if (
-                not snapshot_deviations(snapshot)
-                and not finding_entries(snapshot)
-                and not (composed_ru and composed_uz)
-            ):
+            if _all_normal(snapshot) and not (composed_ru and composed_uz):
                 # F2-59 belt: an all-normal panel needs the live summary BEFORE
-                # anything is flipped or written.
+                # anything is flipped or written. Same predicate `_all_normal`
+                # gates on in `complete_collection` — sharing it is what makes
+                # the two agree BY CONSTRUCTION, not by two hand-kept copies.
                 result.update(ok=False, reason="composed_summary_required")
                 captured.append(snapshot)
                 return snapshot, []
@@ -1176,8 +1174,10 @@ class LabIntakeService:
         # Routed through the SAME seam on purpose, even though this verdict is
         # already converted to DUPLICATE before rendering: otherwise «one place»
         # would really be «two places and an exception» (lab-one §4.15).
+        # `mutate` appended `entry` last, so it IS `new_snap.trail[-1]` — no
+        # lookup needed to find the row this call just wrote.
         mid = await self._post_trail_outcome(
-            _last_trail(new_snap, ctx.file_id) or new_snap.trail[-1],
+            new_snap.trail[-1],
             group_id=ctx.group_id,
             thread_id=ctx.thread_id,
             source_message_id=ctx.source_message_id,

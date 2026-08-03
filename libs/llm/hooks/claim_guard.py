@@ -632,6 +632,12 @@ class ClaimGuard:
                 except (TypeError, ValueError):
                     continue
 
+    def _forget_session(self, session: str) -> None:
+        """Drop every per-session tracking dict once its turn is resolved."""
+        self._called.pop(session, None)
+        self._found.pop(session, None)
+        self._covered.pop(session, None)
+
     async def on_stop(
         self,
         input_data: Mapping[str, Any],
@@ -665,9 +671,7 @@ class ClaimGuard:
             )
         )
         if match is None:
-            self._called.pop(session, None)
-            self._found.pop(session, None)
-            self._covered.pop(session, None)
+            self._forget_session(session)
             return {}
         if input_data.get("stop_hook_active"):
             # Already retried once and the claim is still unbacked — let the
@@ -681,9 +685,7 @@ class ClaimGuard:
                 tools_called=sorted(calls),
                 final_text=text,
             )
-            self._called.pop(session, None)
-            self._found.pop(session, None)
-            self._covered.pop(session, None)
+            self._forget_session(session)
             return {}
         logger.info(
             "claim_guard_retry",
