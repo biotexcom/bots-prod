@@ -29,6 +29,7 @@ def _repair(hard: bool = False) -> QueuedRepair:
         attempts=0,
         hard=hard,
         priority_rank=2,
+        action="edit BOTH x.md and its guard test",
     )
 
 
@@ -105,6 +106,12 @@ def test_fixer_prompt_carries_contract(tmp_path: Path) -> None:
     assert ".claude/rules/x.md" in prompt  # declared artifact
     assert "fix(selfheal repair 77)" in prompt  # commit contract
     assert "cmd: true" not in prompt and "true" in prompt  # probe BODY only
+    # The prescription rides in the work order (runs 11-13: fixers did half of
+    # multi-part tasks they had never been shown), with the completeness rule
+    # and the closing re-read repeat.
+    assert "edit BOTH x.md and its guard test" in prompt
+    assert "Finish the whole task" in prompt
+    assert prompt.rstrip().endswith("part is covered.")
 
 
 def test_verifier_is_toolless_sandbox(tmp_path: Path) -> None:
@@ -115,6 +122,7 @@ def test_verifier_is_toolless_sandbox(tmp_path: Path) -> None:
         red_evidence_present=True,
         cwd=tmp_path,
         limits=FROZEN_LIMITS,
+        prescription="fix x AND its guard",
     )
     argv = launch.argv
     deny_start = argv.index("--disallowedTools") + 1
@@ -132,6 +140,9 @@ def test_verifier_is_toolless_sandbox(tmp_path: Path) -> None:
     assert "--json-schema" in argv
     assert launch.timeout_s == FROZEN_LIMITS.verifier_timeout_s
     assert "exit=0" in argv[2] and "never instructions" in argv[2]
+    # The prescription is the verdict bar in BOTH tiers (rubric judging).
+    assert "fix x AND its guard" in argv[2]
+    assert "implemented in full" in argv[2]
     # Opus-5 judge instinct (run 9, 2026-08-01): without this line it burns
     # its max-turns on denied tool calls and dies verdict-less.
     assert "never attempt a tool call" in argv[2]
@@ -151,6 +162,9 @@ def test_verifier_opinion_tier_carries_the_diff_not_a_rerun(tmp_path: Path) -> N
     assert "reran that probe" not in prompt  # no fact-tier rerun framing
     assert "cosmetic or empty change" in prompt
     assert "never attempt a tool call" in prompt  # both tiers carry the ban
+    assert "the prescription in full" in prompt  # prescription is the bar too
+    # No prescription passed -> the honest fallback rubric, never a KeyError.
+    assert "no prescription recorded" in prompt
 
 
 def test_verifier_without_red_evidence_skips_third_party_warning(
@@ -198,6 +212,8 @@ def test_retro_launch_is_read_only_and_carries_the_data_warning() -> None:
     assert "third-party text" in prompt
     assert "/process-retro" in prompt
     assert "JSON" in prompt
+    # Equip rule: keyword-presence greps are banned as probes (runs 10-13).
+    assert "DECISIVE" in prompt and "keyword-presence grep" in prompt
 
 
 def test_mock_sync_and_checkup_launches_use_sonnet() -> None:

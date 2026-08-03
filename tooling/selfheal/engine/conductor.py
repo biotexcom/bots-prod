@@ -862,6 +862,7 @@ async def _ask_verifier(
                 red_evidence_present=bool(repair.red_evidence),
                 cwd=sandbox,
                 limits=context.config.limits,
+                prescription=repair.action,
             ),
             claude_bin=context.config.claude_bin,
         )

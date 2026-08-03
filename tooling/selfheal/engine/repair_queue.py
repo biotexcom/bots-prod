@@ -19,7 +19,7 @@ _PRIORITY_RANK = {"urgent": 0, "quick": 1}
 
 _FETCH_OPEN = """\
 SELECT r.id, r.artifact_id, a.path AS artifact_path, r.repair_class,
-       r.probe, r.red_evidence, r.attempts, r.meta,
+       r.probe, r.red_evidence, r.action, r.attempts, r.meta,
        a.kind, a.world, a.has_battery
 FROM repairs r LEFT JOIN artifacts a ON a.id = r.artifact_id
 WHERE r.status = 'open'
@@ -42,6 +42,10 @@ class QueuedRepair:
     attempts: int
     hard: bool
     priority_rank: int
+    #: The PRESCRIPTION — what to do about it. Rides into the fixer's work
+    #: order AND the verifier's verdict bar (runs 11-13: fixers kept doing
+    #: half of multi-part tasks they had never even been shown).
+    action: str | None = None
     #: The artifact's class and world decide WHICH door gates this row, and
     #: a hook with no battery has no judge, so it is not launchable at all.
     kind: str | None = None
@@ -101,6 +105,7 @@ async def fetch_open_repairs(
                 repair_class=row["repair_class"],
                 probe=row["probe"],
                 red_evidence=row["red_evidence"],
+                action=row["action"],
                 attempts=row["attempts"],
                 # Tolerant read: producers have written both the string
                 # "true" and a JSON boolean; either must count as hard.
