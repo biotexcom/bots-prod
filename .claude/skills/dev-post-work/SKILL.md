@@ -22,7 +22,14 @@ a defect; do NOT deliberate WHETHER to run a step — only act:**
 Each step is **BLOCKING**: do not advance until it is green / every finding is resolved.
 
 ## 0. Verify-gate (`superpowers:verification-before-completion`) — BLOCKING
-- Run the FULL suite `pytest tests/` → require 0 failures (drift-locks included). Red = STOP, fix first.
+- ONE green `pytest tests/` is NOT proof: the suite runs 16-worker parallel (`-n auto --dist
+  worksteal`, testing.md §1) and is order-dependent — a module can pass in isolation every
+  time and still flake ~1-in-8 in the full parallel run (repair 75: a process-global MCP tool
+  registry poisoned by `clear_registry()` under worksteal reordering; a single "6186 passed"
+  run hid it). Require BOTH: (a) two consecutive full runs, `pytest tests/ && pytest tests/`
+  → 0 failures on EACH; (b) if any module has flaked at any point this phase (Execute or
+  Post-work), an extra targeted re-run of that module alone, e.g. `pytest tests/apps/<path>`
+  ×3 → 0 failures every time, before it counts as green. Red on any run = STOP, fix first.
 - Anti-reward-hacking: read the test diff of the PHASE's commit range (preamble; e.g.
   `git show <sha> -- tests/` per Execute commit). New tests for new
   behaviour are expected; a WEAKENED or DELETED assertion that exists only to make code pass is a
