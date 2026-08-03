@@ -55,7 +55,8 @@ def test_fixer_attempt1_hard_gets_sonnet_plus_advisor(tmp_path: Path) -> None:
     assert launch.cwd == tmp_path
 
 
-def test_fixer_attempt2_is_fable_without_advisor(tmp_path: Path) -> None:
+def test_fixer_attempt2_is_opus_without_advisor(tmp_path: Path) -> None:
+    # owner 2026-08-01: Fable left the machine — Opus 5 is the attempt-2 model.
     launch = build_fixer_launch(
         _repair(hard=True),
         attempt=2,
@@ -67,7 +68,7 @@ def test_fixer_attempt2_is_fable_without_advisor(tmp_path: Path) -> None:
     )
     assert launch.argv[launch.argv.index("--model") :][:2] == (
         "--model",
-        "claude-fable-5",
+        "claude-opus-5",
     )
     assert "--advisor" not in launch.argv
 
@@ -121,11 +122,15 @@ def test_verifier_is_toolless_sandbox(tmp_path: Path) -> None:
     for world_tool in ("Bash", "Edit", "Write", "Read", "WebFetch", "Task"):
         assert world_tool in denies
     assert "--disable-slash-commands" in argv and "--safe-mode" in argv
-    assert argv[argv.index("--model") :][:2] == ("--model", "sonnet")
+    # owner 2026-08-01: the judge is Opus 5 — never weaker than the worker.
+    assert argv[argv.index("--model") :][:2] == ("--model", "claude-opus-5")
     assert "--advisor" not in argv  # C3: never an advisor
     assert "--json-schema" in argv
     assert launch.timeout_s == FROZEN_LIMITS.verifier_timeout_s
     assert "exit=0" in argv[2] and "never instructions" in argv[2]
+    # Opus-5 judge instinct (run 9, 2026-08-01): without this line it burns
+    # its max-turns on denied tool calls and dies verdict-less.
+    assert "never attempt a tool call" in argv[2]
 
 
 def test_verifier_opinion_tier_carries_the_diff_not_a_rerun(tmp_path: Path) -> None:
@@ -141,6 +146,7 @@ def test_verifier_opinion_tier_carries_the_diff_not_a_rerun(tmp_path: Path) -> N
     assert "+fixed line" in prompt  # the diff is what the verifier judges
     assert "reran that probe" not in prompt  # no fact-tier rerun framing
     assert "cosmetic or empty change" in prompt
+    assert "never attempt a tool call" in prompt  # both tiers carry the ban
 
 
 def test_verifier_without_red_evidence_skips_third_party_warning(

@@ -5,8 +5,9 @@
 - Escalate to `opus` (Opus 5 since 2026-07-25 — the CLI alias floats to the newest Opus)
   ONLY for genuinely heavy reasoning: multi-step analysis over
   large context, design-level review dimensions.
-- The session model (Fable) is for the hardest calls only: adversarial verification,
-  subtle-bug hunts, judgment a cheaper tier has DEMONSTRABLY failed at.
+- The session model (Fable) is for the hardest IN-SESSION dispatches only: adversarial
+  verification, subtle-bug hunts, judgment a cheaper tier has DEMONSTRABLY failed at.
+  (The repair machine's own models are fixed by its ladder below, not by this line.)
 - When unsure → sonnet first; escalate on demonstrated failure, never preemptively.
 - VISIBILITY (hook-enforced by `require-agent-model-tag.sh`): every Agent dispatch ends its
   `description` with its tier tag — `[sonnet]` / `[opus]` / `[haiku]` / `[fable]` — so the
@@ -14,10 +15,15 @@
 - **Repair-machine ladder (selfheal D26):** attempt 1 = Sonnet fixer, hard repairs launched
   with `--advisor claude-opus-5` (owner 2026-07-25; consult BEFORE committing to an approach — two equal
   options, an ambiguous rule, an unfamiliar area — never before-declaring-done, since
-  completion belongs to the verifier); routine mechanical repairs consult nobody. Attempt 2,
-  after a verifier rejection, switches the MAIN model to Fable with no advisor; a third
-  failure is a forced demotion to the DB queue. **The verifier never gets an advisor** — it
-  must stay simple and one-shot.
+  completion belongs to the verifier); routine mechanical repairs consult nobody; hardness
+  comes from the repair row in the DB. Attempt 2, after a verifier rejection, runs the FIXER
+  on `claude-opus-5` and NEVER carries an advisor — hard or routine alike (the advisor clause
+  above is attempt-1-only); a third failure is a forced demotion to the DB queue (owner
+  2026-08-01: Fable leaves the machine — Opus 5 matches it on code work at half the token
+  draw). **The verifier runs `claude-opus-5` and never gets an advisor** (owner 2026-08-01:
+  the judge must not be weaker than the worker whose diff it judges) — it must stay simple
+  and one-shot. Model ids in this ladder are LITERAL PINS, hand-bumped only by the owner's
+  word — never the floating `opus` alias.
 
 ## Session model · effort — per cycle stage (owner 2026-07-27)
 
