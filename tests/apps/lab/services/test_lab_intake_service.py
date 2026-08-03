@@ -2045,3 +2045,12 @@ async def test_the_fork_marker_carries_the_reason_AND_what_the_eye_saw(
     #    without paying for a second read
     assert "Boshqa Odam" in line.text
     assert "ВИЧ (HIV)" in line.text
+
+
+def test_every_escalation_reason_has_its_own_category_row() -> None:
+    """`_ESCALATION_CATEGORY` falls back to OTHER via `.get` — a 5th
+    `EscalationReason` member would silently mis-categorize every one of its
+    files (post-work type-design review). Exhaustiveness is pinned here."""
+    from apps.lab.services.lab_intake_service import _ESCALATION_CATEGORY
+
+    assert set(_ESCALATION_CATEGORY) == set(EscalationReason)

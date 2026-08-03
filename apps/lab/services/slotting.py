@@ -1,10 +1,12 @@
 """The pure CODE authority for intake (design §1 AI/code split, reuse §5).
 
-NO I/O — every decision here is deterministic given the operator's structured
-input + the current snapshot + today's date. This is the determinism guarantee:
-freshness, duplicate/replace, the per-file verdict, and completeness never depend
-on a model. The operator (Sonnet 5) decides name-match / is-form / which slot; CODE
-decides everything age- and dedup-related. Property/mutation tested.
+NO I/O — every decision here is deterministic given the structured input + the
+current snapshot + today's date. This is the determinism guarantee: freshness,
+duplicate/replace, the per-file verdict, and completeness never depend on a
+model. Since lab-one §4.12 the `SlottingInput` is built by `slot_matcher.py`
+(pure code over the eye's reading — name-match / is-form / which slot); this
+module still decides everything age- and dedup-related. Property/mutation
+tested.
 """
 
 from __future__ import annotations
@@ -52,7 +54,9 @@ class SlotDecision:
 
 @dataclass(frozen=True, slots=True)
 class SlottingInput:
-    """The operator's judgment about one file, fed to the code authority."""
+    """One file's routing facts, fed to the code authority. Built by
+    `slot_matcher.match_perception` since lab-one §4.12 (the conversational
+    operator answers only escalations and never constructs one of these)."""
 
     file_id: str
     name_match: bool

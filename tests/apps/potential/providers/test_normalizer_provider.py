@@ -94,3 +94,17 @@ def test_surface_provider_inventory_is_complete() -> None:
     ]
     found = {p for p in candidates if "model=cfg.model" in p.read_text()}
     assert {Path(p) for p in _SURFACE_PROVIDERS} == found
+
+
+def test_the_treatment_manager_carries_no_identity_hooks() -> None:
+    """Plan lock (lab-one §4.21 Clarify): «TreatmentNormalizerProvider is a
+    different surface — leave it». The guard was once pasted into BOTH
+    constructors with a comment claiming the opposite (post-work review find);
+    this source lock keeps `hooks=` in the producer manager only."""
+    source = Path("apps/potential/providers/normalizer.py").read_text(
+        encoding="utf-8"
+    )
+    treatment_half = source.split("class TreatmentNormalizerProvider")[1]
+    assert "hooks=" not in treatment_half
+    producer_half = source.split("class TreatmentNormalizerProvider")[0]
+    assert producer_half.count("hooks=") == 1

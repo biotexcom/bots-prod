@@ -2700,3 +2700,18 @@ async def test_a_reschedule_without_a_mark_invents_none(
     assert "ordered_duty" not in payload
     assert "verdict_event_id" not in payload
     assert "plan_step" not in payload
+
+
+def test_producer_msg_prefixes_cannot_typo() -> None:
+    """The ProducerMsg docstring convention — `error:` = malformed call,
+    `refused:` = business gate, anything else = success — is machine-read by
+    the brain. A typo'd prefix (`refuse:`/`err:`) silently changes a message's
+    category, so every constant that starts down one of the two prefixes must
+    spell it exactly (post-work type-design review)."""
+    for name, value in vars(ProducerMsg).items():
+        if name.startswith("_") or not isinstance(value, str):
+            continue
+        if value.startswith(("err", "Err")):
+            assert value.startswith("error: "), name
+        if value.startswith(("refus", "Refus")):
+            assert value.startswith("refused: "), name

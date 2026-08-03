@@ -229,3 +229,30 @@ async def test_the_lab_pack_never_exceeds_its_in_flight_cap() -> None:
 
     assert peak <= LAB_PREFETCH_CONCURRENCY
     assert reader.read.await_count == 30
+
+
+async def test_the_lab_read_carries_the_enum_schema_and_the_manager_read_none() -> None:
+    # lab-one §4.23 post-work: the schema was once BUILT and never PASSED —
+    # this pins that the lab arm hands it to the reader and the manager arm
+    # keeps its shipped schema-less behaviour.
+    from libs.vision.prompt import DocType
+
+    lab_reader = _service()
+    lab = VisionPrefetchService(lab_reader)
+    lab.start(
+        file_id="f1",
+        mime="image/jpeg",
+        telegram_id=7,
+        contact_id=1,
+        surface=Surface.LAB_OPERATOR,
+    )
+    await lab.claim("f1")
+    schema = lab_reader.read.await_args.kwargs["response_schema"]
+    assert schema is not None
+    assert schema.properties["doc_type"].enum == [m.value for m in DocType]
+
+    manager_reader = _service()
+    manager = VisionPrefetchService(manager_reader)
+    manager.start(file_id="f2", mime="image/jpeg", telegram_id=7, contact_id=1)
+    await manager.claim("f2")
+    assert manager_reader.read.await_args.kwargs["response_schema"] is None

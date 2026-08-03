@@ -159,13 +159,10 @@ class TreatmentNormalizerProvider(Provider):
             # SURFACE data — the config decides, the provider only forwards.
             max_turns=cfg.max_turns,
             resume_fallback=cfg.resume_fallback,
-            # lab-one §4.21 (case C39): every candidate `search_identity`
-            # returns must be COVERED before the turn ends — linked, or
-            # answered about. The live failure was candidate #4 vanishing with
-            # no event and no word; this makes that impossible to repeat
-            # silently. TreatmentNormalizerProvider below is a DIFFERENT
-            # surface with no identity tools — deliberately not given hooks.
-            hooks=producer_identity_guard().hooks(),
+            # NO hooks — this surface has no identity tools; the lab-one §4.21
+            # coverage guard belongs to the producer manager above only (plan
+            # lock: «TreatmentNormalizerProvider is a different surface —
+            # leave it»).
         )
         yield mgr
         await mgr.stop_all()

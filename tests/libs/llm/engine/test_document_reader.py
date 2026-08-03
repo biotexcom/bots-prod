@@ -572,3 +572,23 @@ async def test_kill_switch_without_escalator_still_speaks() -> None:
     assert logs, "the kill branch must never return silently"
     unescalated = [e for e in logs if e["event"] == "vision_infra_error_unescalated"]
     assert unescalated and unescalated[0]["cause"] is InfraErrorCause.KILLED
+
+
+async def test_read_forwards_the_response_schema_to_both_readers() -> None:
+    # lab-one §4.23 post-work: the seam must PASS the schema through — it was
+    # once accepted nowhere, so the enum constraint lived only in a unit test.
+    files = AsyncMock()
+    files.by_telegram_file_id.return_value = _record()
+    primary = _reader(DocumentFacts(doc_type="unreadable"))
+    fallback = _reader(DocumentFacts(doc_type="passport", parse_ok=True))
+    svc = DocumentReaderService(gemini=primary, claude=fallback, files_repo=files)
+    marker = object()
+    await svc.read(
+        telegram_id=1,
+        prompt="x",
+        file_id="F",
+        surface=Surface.MANAGER_ANALYSES,
+        response_schema=marker,  # type: ignore[arg-type]
+    )
+    assert primary.read.call_args.kwargs["response_schema"] is marker
+    assert fallback.read.call_args.kwargs["response_schema"] is marker

@@ -24,7 +24,7 @@ from datetime import date
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Final, Literal
 
-from apps.lab.features.board.panels import panel_items
+from apps.lab.features.board.panels import UZI_VIDEO_SLOT_ID, panel_items
 from apps.lab.models.snapshot import Parameter
 from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.uzbek_latin import latinize_uzbek
@@ -59,7 +59,6 @@ _ANALYSIS_DOC_TYPES: Final[frozenset[DocType]] = frozenset(
     (DocType.ANALYSIS_FORM, DocType.CONCLUSION)
 )
 
-_UZI_VIDEO_SLOT: Final[str] = "uzi_video"
 
 
 class EscalationReason(StrEnum):
@@ -298,15 +297,19 @@ def _video_verdict(facts: DocumentFacts, snapshot: LabSnapshot) -> MatchVerdict:
     in `apply_slotting` then rejects a non-ultrasound video (a certain
     rejection, D10), so nothing here needs a brain."""
     is_ultrasound = _doc_type(facts) is DocType.ULTRASOUND_VIDEO
+    in_panel = any(s.panel_item == UZI_VIDEO_SLOT_ID for s in snapshot.slots)
     return SlottingInput(
         file_id="",
         name_match=True,
         is_form=True,
-        in_panel=any(s.panel_item == _UZI_VIDEO_SLOT for s in snapshot.slots),
+        in_panel=in_panel,
         form_date=None,
+        # Gated on in_panel too, so the two fields cannot disagree (the general
+        # arm's `in_panel=bool(decisions)` discipline; today every program
+        # carries the F2-56 mandatory video slot, so the gate never bites).
         decisions=(
-            [SlotDecision(panel_item=_UZI_VIDEO_SLOT, analysis_name="UZI video")]
-            if is_ultrasound
+            [SlotDecision(panel_item=UZI_VIDEO_SLOT_ID, analysis_name="UZI video")]
+            if is_ultrasound and in_panel
             else []
         ),
         seen_description=_seen_description(facts, ""),

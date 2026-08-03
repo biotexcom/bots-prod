@@ -32,6 +32,7 @@ from libs.vision.route import route_vision_read
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from google.genai import types
     from redis.asyncio import Redis
 
     from libs.files.repo import FilesRepository
@@ -187,7 +188,13 @@ class DocumentReaderService:
         self._escalator = escalator
 
     async def read(
-        self, *, telegram_id: int, prompt: str, file_id: str | None, surface: Surface
+        self,
+        *,
+        telegram_id: int,
+        prompt: str,
+        file_id: str | None,
+        surface: Surface,
+        response_schema: types.Schema | None = None,
     ) -> DocumentFacts:
         # design §10: NEVER log raw bytes. The started log fires AFTER file
         # resolution so it carries the chosen route; every pre-resolution failure
@@ -252,6 +259,7 @@ class DocumentReaderService:
             telegram_id=telegram_id,
             contact_id=record.contact_id,
             surface=surface,
+            response_schema=response_schema,
         )
         facts = primary_facts
         if facts.doc_type == UNREADABLE and not _no_fallback_for(surface):
@@ -267,6 +275,7 @@ class DocumentReaderService:
                 telegram_id=telegram_id,
                 contact_id=record.contact_id,
                 surface=surface,
+                response_schema=response_schema,
             )
             if facts.doc_type != UNREADABLE and primary_facts.infra_error is not None:
                 # Taxonomy case 1: the PRIMARY infra-failed but the fallback

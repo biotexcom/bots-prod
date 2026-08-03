@@ -69,6 +69,7 @@ class _StubEye:
         self.mode = mode
         self.girl_name = girl_name
         self.reads = 0
+        self.last_schema: object | None = None
 
     async def read(
         self,
@@ -77,8 +78,10 @@ class _StubEye:
         prompt: str,
         file_id: str,
         surface: object,
+        response_schema: object | None = None,
     ) -> DocumentFacts:
         self.reads += 1
+        self.last_schema = response_schema
         if self.mode == "error":
             return DocumentFacts.unreadable(
                 cause=InfraErrorCause.GEMINI_API, raw="credit_limit reached"
@@ -192,7 +195,7 @@ async def _harness(
 async def test_happy_path_slots_and_stays_silent(
     db_pool: asyncpg.Pool, cleanup_lab: None
 ) -> None:
-    svc, repo, bot, _op, send_id = await _harness(db_pool, "accept")
+    svc, repo, bot, eye, send_id = await _harness(db_pool, "accept")
     await svc.intake_file(
         send_id=send_id,
         file_id="f1",
@@ -208,6 +211,9 @@ async def test_happy_path_slots_and_stays_silent(
     # lab-one §4.15 (owner): an accepted file produces NO reply — the slot
     # card is the whole confirmation.
     assert not any("🟢 Qabul" in t or "🟢 Принято" in t for t in posts)
+    # lab-one §4.23 post-work: the live lab read carries the enum schema —
+    # it was once built and never passed (review find), so pin the arrival.
+    assert eye.last_schema is not None
 
 
 async def test_intake_tolerates_missing_header_before_background_post(
@@ -431,7 +437,13 @@ async def test_two_files_parallel_independent_outcome_replies(
             self.reads = 0
 
         async def read(
-            self, *, telegram_id: int, prompt: str, file_id: str, surface: object
+            self,
+            *,
+            telegram_id: int,
+            prompt: str,
+            file_id: str,
+            surface: object,
+            response_schema: object | None = None,
         ) -> DocumentFacts:
             self.reads += 1
             if file_id == "A":

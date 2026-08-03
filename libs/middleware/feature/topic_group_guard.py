@@ -14,6 +14,12 @@ from typing import Any
 
 import structlog
 from aiogram import BaseMiddleware
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNetworkError,
+    TelegramServerError,
+)
 from aiogram.types import CallbackQuery, Message, TelegramObject
 
 from libs.telegram.schedule_delete import schedule_delete
@@ -167,6 +173,24 @@ class TopicGroupGuard(BaseMiddleware):
         (`middleware.md` §11). The guard still returns before any handler, so a
         General file never reaches paid intake during those 3 seconds.
         """
-        reply = await msg.answer(hint)
         assert msg.bot is not None
-        schedule_delete(msg.bot, msg.chat.id, [msg.message_id, reply.message_id])
+        to_delete = [msg.message_id]
+        try:
+            reply = await msg.answer(hint)
+            to_delete.append(reply.message_id)
+        except (
+            TelegramBadRequest,
+            TelegramForbiddenError,
+            TelegramNetworkError,
+            TelegramServerError,
+        ):
+            # The hint is a courtesy; the DELETION is the guard's contract. A
+            # failed answer (rights revoked, migration, transient network) must
+            # not leave the junk standing forever (post-work, error-handling.md
+            # §5 transient-complete set).
+            logger.exception(
+                "general_hint_post_failed",
+                chat_id=msg.chat.id,
+                user_id=msg.from_user.id if msg.from_user else 0,
+            )
+        schedule_delete(msg.bot, msg.chat.id, to_delete)

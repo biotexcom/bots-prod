@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
+import asyncpg
 import structlog
 from aiogram import Bot
 from apscheduler.triggers.cron import CronTrigger
@@ -102,7 +103,9 @@ async def _run_owner_chat_sweep_once(app: FastAPI) -> None:
 
 
 async def _run_lab_topic_sweep_once(app: FastAPI) -> None:
-    """One pass of the 24 h-idle lab personal-topic sweep (LAB1). Deletes every
+    """One pass of the lab personal-topic sweep (LAB1 → lab-one §4.1: an OPEN
+    round dies after 12 h of quiet; a CLOSED round after 5 h of quiet with the
+    exchange finished, or unconditionally at the 48 h ceiling). Deletes every
     overdue + deletable topic via the libs TopicService and NULLs its DB thread
     through the `on_deleted` write-port so the next sweep cannot re-find it.
     Per-topic delete failures are isolated inside TopicService.sweep."""
@@ -205,9 +208,16 @@ async def _close_lab_channel(
         return
     try:
         await sink.lab_channel_closed(contact_id=send.contact_id, send_id=send_id)
-    except Exception:
-        # Best-effort + LOUD, the `_report_milestone` contract: a sink failure
-        # must never abort the sweep, and must never be silent either.
+    except (
+        asyncpg.PostgresError,
+        asyncpg.InterfaceError,
+        ConnectionError,
+        TimeoutError,
+    ):
+        # Best-effort + LOUD, the `_report_accepted` contract: an INFRA failure
+        # must never abort the sweep, and must never be silent either. A BUG
+        # propagates (post-work: the old broad `except Exception` claimed this
+        # contract while absorbing bugs the siblings deliberately surface).
         logger.exception(
             "lab_channel_closed_failed",
             send_id=send_id,

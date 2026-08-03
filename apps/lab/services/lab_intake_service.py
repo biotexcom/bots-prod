@@ -81,7 +81,7 @@ from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_erro
 from libs.topics.topic_service import GENERAL_THREAD_ID
 from libs.vision.frames import VideoExtractError
 from libs.vision.prefetch import VisionPrefetchService
-from libs.vision.prompt import perception_prompt_for
+from libs.vision.prompt import perception_prompt_for, perception_schema_for
 
 if TYPE_CHECKING:
 
@@ -121,10 +121,6 @@ _RECREATE_DEGRADE = (
 # ACCEPTED_STALE: legacy-read only (fix-1 D4) — kept so pre-existing LAB dev
 # trails still count as accepted; NO writer emits it (drift-locked).
 _ACCEPT_VERDICTS = (FileVerdict.ACCEPTED, FileVerdict.ACCEPTED_STALE)
-# Row 27 glance fork: these labels take the paid ANALYSIS arm (the operator reads
-# the form / video). UNCLASSIFIED is the fail-safe default (dev without Vertex, a
-# classifier error, a hash miss) — a missing label costs one vision read, never a
-# lost file. Every OTHER label (selfie/receipt/passport/…) takes the dialog arm.
 def _all_normal(snapshot: LabSnapshot) -> bool:
     """The F2-59 condition, read from ONE place: no deviations and no findings.
 
@@ -1093,18 +1089,34 @@ class LabIntakeService:
         fc_error: str | None = None
         posted_message_id: int | None = None
         with bound_contextvars(lab_send_id=send_id):
-            if reply_id is None:
-                posted_message_id = await self._post_trail_outcome(
-                    trail,
-                    group_id=group_id,
-                    thread_id=thread_id,
-                    source_message_id=None,
-                )
-            await self._sync_card(send_id, group_id, snapshot)
-            if is_complete(snapshot) and not snapshot.collected:
-                fc_error = await self.complete_collection(
-                    send_id, group_id=group_id, operator_id=operator_id
-                )
+            try:
+                if reply_id is None:
+                    posted_message_id = await self._post_trail_outcome(
+                        trail,
+                        group_id=group_id,
+                        thread_id=thread_id,
+                        source_message_id=None,
+                    )
+                await self._sync_card(send_id, group_id, snapshot)
+            except Exception:
+                # A recorded file is NEVER parked (#11), the _finalize_recorded
+                # contract mirrored onto the poller path (post-work): a
+                # POST/render blip is loud, not queued — without this, five
+                # transient Telegram hiccups dead-letter a file whose analysis
+                # is already correctly slotted, and the completeness check
+                # below never runs.
+                logger.exception("lab_intake_render_failed")
+            try:
+                if is_complete(snapshot) and not snapshot.collected:
+                    fc_error = await self.complete_collection(
+                        send_id, group_id=group_id, operator_id=operator_id
+                    )
+            except Exception as exc:
+                # F3, as in _finalize_recorded: a RAISED completion and a
+                # RETURNED error are treated alike — both ride
+                # RepaintOutcome.completion_error into the poller's re-due.
+                logger.exception("lab_intake_completion_raised")
+                fc_error = f"complete_collection raised: {exc}"
         return RepaintOutcome(
             repainted=True,
             completion_error=fc_error,
@@ -1264,6 +1276,10 @@ class LabIntakeService:
             prompt=perception_prompt_for(mime, surface=Surface.LAB_OPERATOR),
             file_id=file_id,
             surface=Surface.LAB_OPERATOR,
+            # lab-one §4.23: doc_type is enum-constrained on the lab read.
+            response_schema=perception_schema_for(
+                mime, surface=Surface.LAB_OPERATOR
+            ),
         )
 
     async def _fork_exception(
@@ -1517,6 +1533,12 @@ class LabIntakeService:
         cloud session. Raises TelegramNetworkError on a transient blip (retried by
         the caller) / VideoExtractError when the local server yields no video path."""
         file = await self._bot.get_file(file_id)
+        if self._transport is LabTransportMode.CLOUD and file.file_size is None:
+            # §4.18's pre-flight cannot judge a size Telegram did not send —
+            # proceed (refusing a possibly-small file would be a false
+            # rejection), but say so: if the download then hangs into the park
+            # loop, this line is the only trace that the guard was bypassed.
+            logger.warning("lab_size_preflight_bypassed", file_id=file_id)
         if (
             self._transport is LabTransportMode.CLOUD
             and file.file_size is not None
@@ -1597,9 +1619,10 @@ class LabIntakeService:
             text=text,
             # F2-50: the status line now carries <b> — every caller's free
             # field (file_reply's seen_description/duplicate_of_name) is
-            # escaped at its own boundary; the 4 fixed literal callers
-            # (the dead-letter line — the only one left after lab-one §4.16)
-            # carries no HTML-special characters (verified).
+            # escaped at its own boundary; the TWO literal-template callers
+            # left after lab-one §4.16 (the poller's dead-letter line and
+            # §4.18's file-too-large line) carry no HTML-special characters
+            # (verified).
             parse_mode="HTML",
             reply_parameters=reply_parameters,
         )

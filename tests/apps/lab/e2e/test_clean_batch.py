@@ -68,7 +68,13 @@ class _Eye:
         self.reads = 0
 
     async def read(
-        self, *, telegram_id: int, prompt: str, file_id: str, surface: object
+        self,
+        *,
+        telegram_id: int,
+        prompt: str,
+        file_id: str,
+        surface: object,
+        response_schema: object | None = None,
     ) -> DocumentFacts:
         name = self._printed[self.reads % len(self._printed)]
         self.reads += 1

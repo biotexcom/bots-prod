@@ -297,8 +297,9 @@ class SendService:
         close) — idempotent + loud. A reschedule DELETES the old board card
         (a replacement card follows right after — history lives in the topic
         + DB, never the board); a reasoned close keeps the tombstone edit.
-        Either way the keyboard dies and a live topic is deleted (the
-        mark_no_show pattern verbatim)."""
+        Either way the keyboard dies; the room OUTLIVES the close (lab-one
+        §4.1, the mark_no_show pattern) — the closed title gains its glyph and
+        the 5h/48h sweep removes the topic later."""
         logger.info("lab_send_cancelled_started", send_id=send_id, reason=reason)
         send = await self._repo.get(send_id)
         assert send is not None
