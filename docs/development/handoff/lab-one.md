@@ -246,18 +246,33 @@ NEW, learned at Plan (each cost real time to find — do not re-derive):
 
 ## NOT DONE / residual (mandatory)
 
-**🔴 The two brain texts are PROPOSALS, and the phase must not deploy without the
-first one.** `door_brain` is `closed` in the selfheal `state` table (verified
-`psql -d selfheal -tAc "SELECT key,value FROM state WHERE key LIKE 'door%'"`), and the
-doors table keeps prod brains propose-only until a surface has a frozen probe bank.
-Neither surface has one.
-- `docs/development/proposals/2026-08-03-lab-operator-brain.md` — the lab-operator
-  rewrite (T25). **This one is BLOCKING:** T16 deleted `record_analysis` and
-  `mark_collected`, and the SHIPPED brain still instructs the operator to call them.
-  Until the owner applies this text, the brain tells the operator to use tools that do
-  not exist.
-- `docs/development/proposals/2026-08-03-producer-closing-formulation.md` — one clause
-  appended to `ai/surfaces/potential-normalizer/CLAUDE.md` rule 8 (T26). Not blocking.
+**✅ The deploy blocker is CLEARED — both brain texts are APPLIED** (owner's word
+«да надо делать», 2026-08-03; commit `d3cd45292`). `ai/surfaces/lab-operator/CLAUDE.md`
+no longer instructs the two tools T16 deleted, and
+`ai/surfaces/potential-normalizer/CLAUDE.md` carries the closing-question rule.
+`door_brain` stays `closed` — the owner opened it once, by word, for these two files.
+
+**Read this before touching either brain again.** Applying them found THREE defects
+that a later session would otherwise re-create:
+1. The T25 draft was a full REWRITE and silently dropped six live code contracts
+   (`travels_out`, `relay_out`/`recipient`, `text_ru`, `[[CONFIRM]]`, `[[TOAST:]]`,
+   the T2b privacy line). Three of those are read by `RelayDutyCheck` — this phase's
+   own belt. `selfheal.md` forbids full-file rewrites for exactly this reason; the
+   applied change is a seven-section delta. Journal: repair **420**.
+2. `_fork_exception` sent only the evidence detail, not the design's three-part
+   marker — so the brain would have paid for a SECOND read of every exception file.
+   Fixed. Journal: repair **421**.
+3. The zero-context reader found my new producer rule overlapped rule 8 with no
+   tie-breaker. Rules 8 and 9 are now one idea each.
+
+**Six ambiguities the reader found are PRE-EXISTING and still open** (journaled, not
+swept): «operator» names both the AI and the human lab worker in the same file · the
+confirm's language rule says Uzbek unconditionally in one sentence and «the sender's
+language» in the next · «coded status lines» is used and never defined · the
+`<example>`'s marker ORDER (TOAST before FACTS) is not stated to be a rule · the
+general-topic section's routing line says «her owning manager» in a section whose
+premise is that there is no specific girl · a re-ask rule that reads two ways. None
+blocks anything; each is a wording repair for a session that opens these files next.
 
 **Never run: no live acceptance, no deploy.** Everything below was verified by tests and
 readings, never by a person using the bot:
