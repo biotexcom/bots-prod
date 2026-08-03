@@ -28,7 +28,7 @@
 15. **`db/migrations/{call_bot,potential}/`** — SQL files applied in filename order by `db/migrate.py`. Composite PK `(namespace, filename)` in `call_bot.applied_migrations`.
 16. **Adding a migration** — drop `NNN_description.sql` in the matching namespace dir. Runner applies at startup in a transaction; advisory lock prevents races.
 17. **Local setup** — `createdb bots_dev`, `createdb bots_test` once, then run the bot — `run_migrations` applies `001_init.sql` automatically.
-18. **Never edit an applied migration** — only add new `NNN_*.sql`. Editing a file already recorded in `applied_migrations` does NOT re-run; production drift will silently diverge from local. If a previous migration is wrong, ship a NEW migration that fixes it.
+18. **Guidance (no mechanical guard) — never edit an applied migration.** Binding rule with no mechanical guard behind it: the applied-set lives only in a live DB, so no repo-only test can read it to catch a violation. Only add new `NNN_*.sql`. Editing a file already recorded in `applied_migrations` does NOT re-run; production drift will silently diverge from local. If a previous migration is wrong, ship a NEW migration that fixes it.
 19. **Backwards-read compatibility** — schema migrations MUST let the still-deployed code read the new schema without crashing. Renaming or dropping a column requires TWO deploys: first deploy reads BOTH old and new, then a later migration drops the old. Never both in one deploy.
 20. **JSONB payload evolution** (`candidate_events.payload`) — adding a key is always safe (old readers ignore unknown keys). Removing or renaming a key requires a graceful-fallback period in the reader (read both old and new key names) followed by a separate cleanup phase.
 ## Project-specific tables
