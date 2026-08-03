@@ -14,11 +14,6 @@ from typing import Any
 
 import structlog
 from aiogram import BaseMiddleware
-from aiogram.exceptions import (
-    TelegramBadRequest,
-    TelegramForbiddenError,
-    TelegramNotFound,
-)
 from aiogram.types import CallbackQuery, Message, TelegramObject
 
 from libs.telegram.schedule_delete import schedule_delete
@@ -141,7 +136,7 @@ class TopicGroupGuard(BaseMiddleware):
             self._board_topic_id == 1 and msg.message_thread_id is None
         ):
             hint = (
-                TopicGroupTemplates.write_in_girl_topic()
+                TopicGroupTemplates.no_writing_here()
                 if allowed
                 else TopicGroupTemplates.no_access()
             )
@@ -163,15 +158,15 @@ class TopicGroupGuard(BaseMiddleware):
         return await handler(msg, data)
 
     async def _delete_with_hint(self, msg: Message, hint: str) -> None:
-        # delete the offending message + a self-deleting hint (3 s, like the
-        # content filter). schedule_delete is fire-and-forget + error-suppressed.
-        try:
-            await msg.delete()
-        except (TelegramBadRequest, TelegramForbiddenError, TelegramNotFound) as exc:
-            # already gone / too old / lost rights — same defensive stance as
-            # delete_topic + schedule_delete (handlers.md §18); never spam the
-            # error topic on a routine junk delete.
-            logger.info("group_delete_skipped", chat_id=msg.chat.id, error=exc.message)
+        """lab-one §4.7: the hint posts FIRST, then BOTH ids die together.
+
+        The old order deleted the human's message instantly and answered into
+        the gap, so the writer saw a hint with nothing to attach it to. Now the
+        message lives its 3 seconds beside the answer and they go together —
+        the DM content-filter pattern, the unified transient rule
+        (`middleware.md` §11). The guard still returns before any handler, so a
+        General file never reaches paid intake during those 3 seconds.
+        """
         reply = await msg.answer(hint)
         assert msg.bot is not None
-        schedule_delete(msg.bot, msg.chat.id, [reply.message_id])
+        schedule_delete(msg.bot, msg.chat.id, [msg.message_id, reply.message_id])
