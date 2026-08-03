@@ -12,6 +12,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from apps.lab.features.board.panels import AFC_SLOT_ID
 from apps.lab.models.enums import LabProgram
 from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.services.slot_matcher import (
@@ -360,3 +361,74 @@ def test_an_advisory_flag_the_code_does_not_know_falls_back() -> None:
     )
     assert isinstance(verdict, SlottingInput)
     assert verdict.decisions[0].parameters[0].flag == "normal"
+
+
+# -- the two ф3 seatbelts the matcher must keep alive (T15b) ---------------
+#
+# Both were live BEFORE lab-one and both are invisible from below: the shipped
+# tests for them call `record()` / `apply_slotting` directly, so they stayed
+# green while the matcher — the only remaining road to those gates — stopped
+# supplying the field they key on. These two tests enter at the seam instead.
+
+
+def test_a_donor_pelvic_form_without_a_follicle_count_keeps_the_afc_seatbelt() -> None:
+    """ф3 §4.5: the eye reports `afc_counts_present`, and the matcher MUST carry
+    it into the decision — `SlotDecision.afc_present` defaults True, so a matcher
+    that drops the field silently disarms `MISSING_FOLLICLE_COUNT` and closes the
+    slot as if the count were there."""
+    verdict = match_perception(
+        _facts(
+            analyses=[{"name": "УЗИ малого таза с подсчётом антральных фолликулов"}],
+            afc_counts_present="no",
+        ),
+        _snapshot(LabProgram.DONOR),
+        "document",
+    )
+
+    assert isinstance(verdict, SlottingInput)
+    (decision,) = verdict.decisions
+    assert decision.panel_item == AFC_SLOT_ID
+    assert decision.afc_present is False
+
+
+def test_a_present_follicle_count_leaves_the_slot_fillable() -> None:
+    verdict = match_perception(
+        _facts(
+            analyses=[{"name": "УЗИ малого таза с подсчётом антральных фолликулов"}],
+            afc_counts_present="yes",
+        ),
+        _snapshot(LabProgram.DONOR),
+        "document",
+    )
+
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.decisions[0].afc_present is True
+
+
+def test_a_blood_group_form_carries_its_printed_group_out_of_the_matcher() -> None:
+    """ф3 blood hook: `record()` fires `blood_type_verified` only when it is GIVEN
+    a group. The eye reads it off the form; the matcher is the only thing that can
+    hand it on, so a matcher that drops it stops the lab verifying
+    `contacts.blood_type` at all — with nothing going red."""
+    verdict = match_perception(
+        _facts(
+            analyses=[{"name": "Группа крови и резус-фактор"}],
+            blood_group="O(I) Rh+",
+        ),
+        _snapshot(),
+        "document",
+    )
+
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.blood_group == "O(I) Rh+"
+
+
+def test_no_printed_group_means_no_claim() -> None:
+    verdict = match_perception(
+        _facts(analyses=[{"name": "Группа крови и резус-фактор"}]),
+        _snapshot(),
+        "document",
+    )
+
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.blood_group is None

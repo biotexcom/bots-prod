@@ -26,7 +26,9 @@ from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.timezone import business_today
 from libs.files.repo import FilesRepository
 from libs.llm.engine.claude_pool import LabOperatorPool
+from libs.llm.engine.document_reader import DocumentFacts
 from libs.telegram.group_sender import GroupSender
+from libs.vision.prompt import DocType
 from tests.apps.lab.services.conftest import _instant
 from tests.conftest import create_test_contact_pg
 
@@ -523,4 +525,48 @@ async def test_a_sink_failure_never_breaks_the_intake(
     assert any(
         e["event"] == "lab_accepted_sink_failed" and e["log_level"] == "error"
         for e in logs
+    )
+
+
+async def test_the_blood_hook_survives_the_WHOLE_road_from_a_dropped_file(
+    db_pool: asyncpg.Pool,
+    cleanup_lab: None,
+    cleanup_pg: None,
+) -> None:
+    """lab-one T15b — the regression this file could not see.
+
+    The three tests above enter at `record()`, BELOW the matcher. When §4.13
+    replaced the `record_analysis` tool with the code matcher, the matcher did
+    not carry the printed group, so nothing passed `blood_type` any more: the
+    hook went dead and every test here stayed green. This one enters where a
+    real file enters — `intake_file` — so the road itself is under test.
+    """
+    contact = await create_test_contact_pg(db_pool, name="Road Blood Girl")
+    sink = AsyncMock()
+    svc, send_id = await _make_record_service(db_pool, contact_id=contact.id, sink=sink)
+    svc._prefetcher = AsyncMock()
+    svc._prefetcher.start = MagicMock()  # fire-and-forget, sync — not a coroutine
+    svc._prefetcher.claim = AsyncMock(
+        return_value=DocumentFacts(
+            doc_type=DocType.ANALYSIS_FORM.value,
+            structured={
+                "patient_name": "X",
+                "analyses": [{"name": "Qon guruhi va rezus omili"}],
+                "blood_group": "III+",
+            },
+            parse_ok=True,
+        )
+    )
+
+    await svc.intake_file(
+        send_id=send_id,
+        file_id="bf",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+    )
+
+    sink.blood_type_verified.assert_awaited_once_with(
+        contact_id=contact.id, value="III+", file_id="bf"
     )

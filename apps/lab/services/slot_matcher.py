@@ -247,6 +247,17 @@ def _seen_description(facts: DocumentFacts, patient_name: str) -> str:
     return " · ".join(parts)
 
 
+def _afc_present(facts: DocumentFacts) -> bool:
+    """The ф3 §4.5 donor seatbelt's input, read off the eye's `afc_counts_present`.
+
+    ABSENT means present: the field is only ever filled for a pelvic form, and
+    `apply_slotting` fires `MISSING_FOLLICLE_COUNT` on a POSITIVE «no» — so a
+    silent field must not reject every other form in the panel. Only a literal
+    «no» disarms the fill, which is the same asymmetry `SlotDecision.afc_present`
+    was born with (default True)."""
+    return _str(_facts_field(facts, "afc_counts_present")).casefold() != "no"
+
+
 def _analyses(facts: DocumentFacts) -> list[Any]:
     raw = _facts_field(facts, "analyses")
     return raw if isinstance(raw, list) else []
@@ -368,6 +379,7 @@ def match_perception(
                     ),
                     has_finding=_str(_facts_field(facts, "names_pathology")).casefold()
                     == "yes",
+                    afc_present=_afc_present(facts),
                 )
             )
     return SlottingInput(
@@ -380,4 +392,5 @@ def match_perception(
         form_date=_parse_form_date(_str(_facts_field(facts, "form_date"))),
         decisions=decisions,
         seen_description=_seen_description(facts, printed_name),
+        blood_group=_str(_facts_field(facts, "blood_group")) or None,
     )

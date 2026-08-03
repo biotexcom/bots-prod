@@ -1,13 +1,14 @@
 """LabIntakeService — the intake orchestrator (design §1, reuse §2/§5).
 
-`record` / `mark_collected` are the CODE write-paths the MCP tools call (Task 11):
-they run the pure slotting authority and persist the snapshot + events. The
-fire-and-forget orchestration (`intake_file` / `complete_collection` — download, matcher
-run, reply edit, header sync, queue-on-error) is added in Task 13.
+`record` / `mark_collected` are the CODE write-paths: they run the pure slotting
+authority and persist the snapshot + events. Since lab-one §4.13 they have NO
+model caller — the retired `apps/lab/mcp_tools.py` used to reach them, and today
+`_match_and_record` and `complete_collection` call them in-process, so every belt
+they wear now guards a code path rather than a tool argument.
 
-The service is resolved by the MCP tool from `ctx.container` = the APP parent
-(NEVER the closed REQUEST sub-container — the MCP1 lesson), so it is provided at
-APP scope (Task 14).
+The service stays APP-scoped (Task 14): `read_file` still resolves shared deps
+from `ctx.container` = the APP parent (NEVER the closed REQUEST sub-container —
+the MCP1 lesson).
 """
 
 from __future__ import annotations
@@ -166,16 +167,10 @@ _ESCALATION_CATEGORY: dict[EscalationReason, FileCategory] = {
     EscalationReason.NON_ANALYSIS: FileCategory.OTHER,
 }
 
-_ANALYSIS_ARM = frozenset(
-    {
-        FileCategory.ANALYSIS_FORM,
-        FileCategory.ULTRASOUND_VIDEO,
-        FileCategory.UNCLASSIFIED,
-        # F2-51: a УЗИ protocol classified «conclusion» by the glance is a
-        # FORM for a slot — same as blood/urine — never the observer's job.
-        FileCategory.CONCLUSION,
-    }
-)
+# `_ANALYSIS_ARM` lived here until lab-one §4.13. It listed the glance categories
+# that took the operator arm — a routing question the matcher now answers from the
+# eye's `doc_type` instead, so the set had no reader left. Deleted, not kept "just
+# in case": a second routing vocabulary is exactly the mis-route Clarify C5 warns of.
 _ERR_THROTTLE_TTL = 3600  # one error-topic line per category per hour (design §4)
 # fix-2 §4.11б J1: an attempt-0 row is born 'processing' and due this many seconds
 # out — the poller reclaims it ONLY if the in-flight run crashed (never reruns a
@@ -488,7 +483,7 @@ class LabIntakeService:
     ) -> dict[str, Any]:
         """The final AI «collected» approval: verify completeness, write the
         `collected` event + flip the snapshot flag (idempotent). The check + flip run
-        under the row lock so a concurrent record_analysis cannot race the gate.
+        under the row lock so a concurrent fill cannot race the gate.
 
         fix-1 F2-59: when EVERY result is normal (no deviations, no ultrasound
         findings) the manager's card would otherwise carry nothing human, so
@@ -750,8 +745,10 @@ class LabIntakeService:
                     return False
                 # 3/4a. CAPTURE + GLANCE (fix-2 §4.11а B2 + row 27): idempotent
                 # probe — reuse an existing files row's label, else total-capture +
-                # AWAITED classify. See `_capture_or_classify`.
-                category, record = await self._capture_or_classify(
+                # AWAITED classify. See `_capture_or_classify`. The glance label is
+                # stored on the `files` row for analytics; §4.13 took it OUT of
+                # routing, so intake itself never reads it again.
+                _glance_category, record = await self._capture_or_classify(
                     send_id=send_id,
                     file_id=file_id,
                     capture_path=capture_path,
@@ -769,10 +766,9 @@ class LabIntakeService:
                     queue_id=queue_id,
                     queue_row_id=queue_row_id,
                 )
-                # 4b/4c. Row 27 GLANCE FORK + row 26 KNOWN-FILE REUSE: both skip
-                # the paid operator entirely when they fire. See `_try_shortcut`
-                # for the exact fallthrough (no conductor wired still tries reuse).
-                shortcut = await self._try_shortcut(ctx, category, record)
+                # 4c. Row 26 KNOWN-FILE REUSE — the one remaining shortcut that
+                # skips paid vision entirely. §4.13 retired its sibling glance fork.
+                shortcut = await self._try_shortcut(ctx, record)
                 if shortcut is not None:
                     return shortcut
                 # 5. MATCH (lab-one §4.13): the reading the eye already made at
@@ -936,11 +932,11 @@ class LabIntakeService:
         return captured.category, record
 
     async def _try_shortcut(
-        self, ctx: _FileCtx, category: FileCategory, record: FileRecord | None
+        self, ctx: _FileCtx, record: FileRecord | None
     ) -> bool | None:
         """intake_file steps 4b/4c — the two shortcuts that skip the paid
         operator entirely, tried in order. Returns intake_file's final bool the
-        instant one fires, else None to fall through to the operator run.
+        instant one fires, else None to fall through to the matcher.
 
         KNOWN-FILE REUSE (row 26): the girl re-sent byte-identical bytes she
         already sent (same content_hash from the captured row) → copy the stored
@@ -953,7 +949,6 @@ class LabIntakeService:
         the eye's `doc_type`, and two vocabularies deciding one question is
         exactly the mis-route Clarify C5 warns about. The matcher's NON_ANALYSIS
         escalation owns it now."""
-        del category
         content_hash = record.content_hash if record is not None else None
         if content_hash is not None:
             reuse = await self._find_reusable_trail(
@@ -1229,6 +1224,10 @@ class LabIntakeService:
             inp=dataclasses.replace(verdict, file_id=ctx.file_id),
             operator_id=ctx.operator_id,
             file_kind=ctx.file_kind,
+            # T15b: the ф3 blood hook's road. `record()` enum-validates the
+            # printed group and only fires the sink when the blood slot closed
+            # on THIS call, so passing it unconditionally is safe.
+            blood_type=verdict.blood_group,
         )
         return _MatchOutcome()
 

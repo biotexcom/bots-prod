@@ -76,6 +76,11 @@ class SlottingInput:
     # byte-deterministic and independent of operator judgment, so no later
     # gate may shadow it.
     duplicate_of: ForeignDuplicate | None = None
+    # lab-one T15b: the group PRINTED on the form, as the eye read it — carried
+    # here so the ф3 blood hook has a road again now that the `record_analysis`
+    # tool (its old carrier) is retired. `apply_slotting` ignores it entirely;
+    # `record()` enum-validates it before the sink ever sees it.
+    blood_group: str | None = None
 
 
 def is_complete(snapshot: LabSnapshot) -> bool:
