@@ -54,7 +54,12 @@ def _extract_file(message: Message) -> tuple[str, FileKind, str] | None:
         return message.photo[-1].file_id, "photo", "image/jpeg"
     if message.document is not None:
         mime = message.document.mime_type or "application/octet-stream"
-        return message.document.file_id, "document", mime
+        # lab-one §4.17: a VIDEO sent as a DOCUMENT is still a video. Without
+        # this the transport branch would ride `bot.download` as a document and
+        # a big УЗИ clip would hang on the cloud path. The MIME is returned
+        # unchanged — only the KIND is normalised.
+        kind: FileKind = "video" if mime.startswith("video/") else "document"
+        return message.document.file_id, kind, mime
     if message.video is not None:  # LAB2b: local Bot API + Gemini-native read
         mime = message.video.mime_type or "video/mp4"
         return message.video.file_id, "video", mime
