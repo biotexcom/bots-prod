@@ -1506,61 +1506,108 @@ entries), `tests/apps/lab/services/test_lab_intake_service.py`,
 `tests/apps/lab/features/board/test_intake_render.py`,
 `tests/apps/lab/features/board/test_templates.py`.
 
-**Interfaces:**
+**Interfaces — the rule gets exactly ONE home (owner 2026-08-03: «чтобы с одного
+места»). Do NOT copy the condition into the call sites.**
 ```python
-# apps/lab/features/board/templates.py
+# apps/lab/features/board/templates.py — beside _STATUS_LINES, the file that
+# already owns every per-verdict text decision.
 # owner 2026-08-03: a file that lands correctly says NOTHING — the slot card is
-# the confirmation. These two verdicts therefore have no line and are never
-# rendered; `status_line` is total over the POSTABLE verdicts only.
-_SILENT_VERDICTS: Final[frozenset[FileVerdict]] = frozenset(
+# the confirmation. These verdicts have no line and are never rendered;
+# `status_line` is total over the POSTABLE verdicts only.
+SILENT_VERDICTS: Final[frozenset[FileVerdict]] = frozenset(
     {FileVerdict.ACCEPTED, FileVerdict.ACCEPTED_STALE}
 )
+
+# apps/lab/services/lab_intake_service.py — the ONE seam that decides whether a
+# file's outcome is spoken at all, and posts it when it is. Every path that used
+# to build `file_reply(...)` and post it calls THIS instead.
+async def _post_trail_outcome(
+    self,
+    trail: FileTrail,
+    *,
+    group_id: int,
+    thread_id: int,
+    source_message_id: int | None,
+) -> int | None:
+    """Post a file's single outcome reply, or stay silent. Returns the posted
+    message id, or None when the verdict is silent (nothing was said).
+
+    The silence rule lives HERE and nowhere else: three call paths used to
+    build the reply themselves, so a rule written at the call sites would be
+    the same defect in three copies (owner 2026-08-03)."""
 ```
 
 **Behaviour:**
 - **No reaction anywhere.** `GroupSender` gains nothing; no
   `set_message_reaction`; no mock-server work; no emoji constant. (The receipt
   idea and why it died are recorded in Clarify C15 — do not reintroduce it.)
-- **Nothing is posted for an accepted file.** BOTH render sites skip:
-  `_finalize_recorded` (`lab_intake_service.py:863`) and `repaint_from_trail`
-  (`:967`). The third `file_reply` site, `_reuse_known_file` (`:1042`), already
-  converts an accepted original to `DUPLICATE` before rendering, so it is
-  unaffected — a byte-identical re-send still gets its 🔁 line.
+- **ONE seam decides and posts.** `_post_trail_outcome` checks
+  `trail.verdict in SILENT_VERDICTS` FIRST (so `file_reply` is never called for
+  a verdict that has no line), logs `lab_intake_outcome_silent` and returns
+  `None`; otherwise it builds `file_reply(...)`, posts it, logs
+  `lab_intake_outcome_posted` and returns the id. **All THREE existing paths are
+  rewired to it** — `_finalize_recorded` (`lab_intake_service.py:863`),
+  `repaint_from_trail` (`:967`) and `_reuse_known_file` (`:1042`). The third is
+  included ON PURPOSE even though its verdict is already converted to
+  `DUPLICATE` before rendering: routing it through the same seam is what makes
+  «one place» true rather than «two places and an exception».
+- **Each caller only honours a `None`** — no caller re-tests the verdict:
+  `_finalize_recorded` skips `set_queue_reply` when the id is `None`;
+  `repaint_from_trail` returns `posted_message_id=None`;
+  `_reuse_known_file` skips `set_queue_reply` likewise. The card sync, the
+  queue bookkeeping and the completeness check are unchanged on every path.
 - **The two positive templates are DELETED** from `_STATUS_LINES`:
   `ACCEPTED` («🟢 Принято» / «🟢 Qabul qilindi») and the legacy-read
-  `ACCEPTED_STALE`. Neither can render anywhere after the two skips above, so
-  they are dead text.
+  `ACCEPTED_STALE`. After the seam above nothing can reach them.
 - Certain REJECTIONS keep their one status reply (D10); exceptions answer
-  through the brain (§4.13); the dead-letter line stays (T19).
+  through the brain (§4.13); the dead-letter line stays (T19) — it does not ride
+  this seam (it is a poller notice, not a trail outcome, and `post_notice`
+  remains its own entry point).
 - NO batch summary message — the slot card IS the batch surface.
 
 **TDD steps:**
-1. Test: an ACCEPTED file posts NO reply at all — assert the `GroupSender` was
-   never asked to send in `_finalize_recorded`; the card IS repainted.
-2. Test: `repaint_from_trail` on an ACCEPTED trail entry posts nothing either
-   (this is the poller path — without it a crash-recovery repaint would resurrect
-   the deleted line).
-3. Test: a REJECTED_OLD file still posts «⛔ Старше 2 недель»; a byte-identical
-   re-send still posts 🔁.
-4. Test: `BoardTemplates.status_line(FileVerdict.ACCEPTED)` raises `KeyError` /
+1. Unit-test the SEAM directly (this is where the rule lives, so this is where
+   it is pinned): `_post_trail_outcome` returns `None` and sends nothing for
+   `ACCEPTED` and for `ACCEPTED_STALE`; returns an id and sends once for
+   `REJECTED_OLD`, `DUPLICATE`, `NOT_IN_PANEL`, `REJECTED_DUPLICATE_FOREIGN`
+   (parametrized over the whole postable set).
+2. Test: an ACCEPTED file posts NO reply on the LIVE path (`_finalize_recorded`)
+   while the card IS repainted, the queue row IS marked done and the
+   completeness check still runs.
+3. Test: `repaint_from_trail` on an ACCEPTED trail entry posts nothing either —
+   the poller path; without it a crash-recovery repaint would resurrect the
+   deleted line.
+4. Test: a byte-identical re-send still posts 🔁 (proves the third path was
+   rewired to the seam without changing its behaviour).
+5. **Source drift-lock — the rule may not be copied back out.** A grep test
+   asserting that `SILENT_VERDICTS` appears in exactly ONE production file
+   (`apps/lab/features/board/templates.py`, its definition) and that
+   `lab_intake_service.py` never names `FileVerdict.ACCEPTED` in a posting
+   branch — the next author must extend the seam, not re-test the verdict at a
+   call site.
+6. Test: `BoardTemplates.status_line(FileVerdict.ACCEPTED)` raises `KeyError` —
    the two entries are absent from `_STATUS_LINES`.
-5. **Narrow the totality drift-lock:**
+7. **Narrow the totality drift-lock:**
    `tests/apps/lab/features/board/test_templates.py:112`
    (`@pytest.mark.parametrize("verdict", list(FileVerdict))` →
    `test_every_status_line_is_bold_in_both_languages`) walks EVERY member today
    and will go red. Change the parametrize source to
-   `[v for v in FileVerdict if v not in _SILENT_VERDICTS]` and add one test
+   `[v for v in FileVerdict if v not in SILENT_VERDICTS]` and add one test
    asserting the silent set is exactly those two — the contract becomes «every
    verdict that can be POSTED has a bold line», which is stronger than a hole.
-6. Run → **expect FAIL** on steps 1/2/4 (today an accepted file posts «🟢 Принято»).
-7. Implement.
-8. Run `uv run pytest tests/apps/lab/ -q`, then `uv run pytest tests/ -q`.
-9. Commit: `feat(lab-one): T18 a correct file says nothing; positive reply templates deleted (§4.15, owner 2026-08-03)`.
+8. Run → **expect FAIL** on steps 1/2/3/6 (today an accepted file posts «🟢 Принято»
+   and the seam does not exist: `AttributeError: … has no attribute
+   '_post_trail_outcome'`).
+9. Implement — the seam FIRST, then rewire the three callers, then delete the
+   templates.
+10. Run `uv run pytest tests/apps/lab/ -q`, then `uv run pytest tests/ -q`.
+11. Commit: `feat(lab-one): T18 one seam decides whether a file speaks; positive templates deleted (§4.15, owner 2026-08-03)`.
 
-**DoD:** an accepted file produces ZERO messages on both the live path and the
-poller repaint path; the two positive templates are grep-empty
-(`grep -rn "Принято\|Qabul qilindi" apps/lab` returns nothing); the narrowed
-totality lock is green and names the silent set explicitly.
+**DoD:** the silence rule exists in exactly ONE place and the drift-lock proves
+it; all three former posting paths go through `_post_trail_outcome`; an accepted
+file produces ZERO messages on both the live and the poller-repaint path; the two
+positive templates are grep-empty (`grep -rn "Принято\|Qabul qilindi" apps/lab`
+returns nothing); the narrowed totality lock is green and names the silent set.
 
 **Risk/rollback:** the lab worker now sees nothing at all for several seconds
 after dropping a file (the design's own accepted residual — the card is the
@@ -1979,6 +2026,8 @@ a placeholder, proven fix-3 `3bce22c0`):**
    new event —
    `lab_topic_tail_deleted` · `lab_channel_closed` · `lab_relay_duty_retry` ·
    `lab_relay_duty_unbacked` (ERROR) · `lab_slot_matched` · `lab_slot_escalated` ·
+   `lab_intake_outcome_silent` (T18 — the seam said nothing; the trail still
+   records which file and why) ·
    `lab_collect_summary_requested` / `lab_collect_summary_completed` ·
    `lab_transport_mode` ·
    `identity_candidate_dropped` (ERROR) · `vision_prefetch_*` (shipped — the lab

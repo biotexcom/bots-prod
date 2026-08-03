@@ -148,6 +148,20 @@ gate-checked at its own commit `b76b6d324`); this stage's live ledger is the
   I had only skipped the live one; grepping `file_reply(` found all three call sites and
   showed the third (`_reuse_known_file`) already converts to DUPLICATE, so it needed no
   change. Also re-checked that the doc no longer promises mock-server work it will not do.
+- [x] Step 10 (Owner correction applied): DONE — the owner caught that my first fix put
+  the SAME condition at two call sites, which is the duplication it was meant to remove:
+  «это в плане исправлено чтобы с одного места». T18 rewritten again around ONE seam,
+  `_post_trail_outcome`, which owns both the silence rule and the posting; all THREE
+  former `file_reply` call sites are rewired to it — including `_reuse_known_file`,
+  which needs no behaviour change, because routing it through the seam anyway is what
+  makes «one place» true instead of «two places and an exception». Each caller now only
+  honours a `None` return. Added a SOURCE drift-lock so the rule cannot be copied back
+  out to a call site, plus the `lab_intake_outcome_silent` event so a silent outcome
+  stays reconstructable. look-back: my instinct was to patch the second site the moment
+  I found it — that is exactly how one rule ends up living in N places. The right
+  question when a fix reaches a second call site is «where does this rule live», not
+  «did I patch them all»; the dry ladder says precisely that and I failed to apply it
+  to my own edit until the owner pointed at it.
 
 ## Archived — DESIGN stage (closed 2026-08-03, commit `b76b6d324`)
 

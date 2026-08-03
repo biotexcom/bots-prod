@@ -172,11 +172,15 @@ NEW, learned at Plan (each cost real time to find — do not re-derive):
   the source to the POSTABLE verdicts and adds a test pinning `_SILENT_VERDICTS` to
   exactly `{ACCEPTED, ACCEPTED_STALE}` — the contract becomes «every verdict that can be
   POSTED has a bold line», which is stronger than dropping the lock.
-- **An accepted file must stay silent on BOTH render paths.** `file_reply` has three call
-  sites (`lab_intake_service.py:863` live, `:967` the poller repaint, `:1042` the
-  byte-identical re-send). The first two must skip for accepted verdicts; the third
-  already converts an accepted original to `DUPLICATE`, so its 🔁 line survives untouched.
-  Forgetting `:967` would resurrect the deleted text on any crash-recovery repaint.
+- **The silence rule gets ONE home — do not copy it into the call sites** (owner
+  2026-08-03: «чтобы с одного места»). `file_reply` has three call sites today
+  (`lab_intake_service.py:863` live, `:967` the poller repaint, `:1042` the byte-identical
+  re-send). T18 introduces ONE seam, `_post_trail_outcome`, which decides silence and
+  posts; all three are rewired to it and each only honours a `None` return. The third is
+  routed through it too even though its verdict is already converted to `DUPLICATE` —
+  otherwise «one place» would really be «two places and an exception». A source drift-lock
+  asserts `SILENT_VERDICTS` is named in exactly one production file. Forgetting `:967`
+  specifically would resurrect the deleted text on any crash-recovery repaint.
 - **The `require-selfverify` hook needs a literal `## Self-verify` heading** — a numbered
   `## 8. Self-verify` does not match and blocks the commit. Cost one round-trip this stage.
 - **Stage and commit in SEPARATE Bash calls** — a combined `git add … && git commit` is
