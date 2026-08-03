@@ -34,6 +34,11 @@ Skip that skill's worktree / subagent / merge sub-steps — house rules.
 - New public symbol → its name encodes the concept, checked against the `dry` skill's naming
   glossary (record `name checked against glossary` in the ledger evidence) + a one-line EN
   docstring in the SAME commit (the W4 ratchet reds the suite/gate otherwise).
+- Repo-wide ratchet after symbol/provider/complexity-adding tasks — after any task that
+  ADDS/renames a public symbol or provider, or bumps a function over a complexity threshold, run
+  the repo-wide gates IN ADDITION to the task's own subset: `pytest tests/tooling/dry
+  tests/test_rule_guards_drift.py -q` (seconds, not the full suite) — catches the regression at
+  the task that caused it, not 10 tasks later at Post-work's first full run.
 Write strict-typed / narrow-except / logged code AS YOU GO — per the plan's per-task shift-left
 spec; read the relevant domain skill for the file you touch (the plan's skill list says which:
 postgres / async / fastapi / structured-logging …). Unfamiliar library / API → `context7`
