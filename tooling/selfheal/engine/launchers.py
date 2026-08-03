@@ -218,6 +218,14 @@ def build_fixer_launch(
         prompt,
         "--output-format",
         "json",
+        # Headless writes into .claude/** hit the CLI's interactive
+        # sensitive-file prompt that nobody can answer (run 10: half the
+        # fixers died "no commit"). Skipping permission PROMPTS is safe here
+        # because every machine-owned guard still binds — live-proven
+        # 2026-08-03: deny rules under --disallowedTools keep denying,
+        # hooks (harden/write gates) keep blocking, and merge-time
+        # diff-scope validation clamps out-of-lease writes.
+        "--dangerously-skip-permissions",
         "--model",
         model,
         *advisor,

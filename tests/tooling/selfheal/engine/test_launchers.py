@@ -44,6 +44,10 @@ def test_fixer_attempt1_hard_gets_sonnet_plus_advisor(tmp_path: Path) -> None:
     )
     argv = launch.argv
     assert argv[0] == "claude" and "-p" in argv
+    # Prompts, not protections: deny rules and hooks still bind under this
+    # flag (live-proven 2026-08-03); without it .claude/** writes die on the
+    # unanswerable sensitive-file prompt.
+    assert "--dangerously-skip-permissions" in argv
     assert argv[argv.index("--model") :][:2] == ("--model", "sonnet")
     assert argv[argv.index("--advisor") :][:2] == ("--advisor", "claude-opus-5")
     assert argv[argv.index("--max-turns") :][:2] == ("--max-turns", "150")

@@ -23,7 +23,7 @@ class EngineLimits:
     repairs_per_run: int = 12
     attempts_per_repair: int = 2
     run_wall_clock_s: int = 3 * 60 * 60
-    run_budget_usd: float = 20.0  # owner 2026-08-01: doubled from 10 (weekly usage 4%)
+    run_budget_usd: float = 40.0  # owner 2026-08-03: doubled again (10->20->40)
     max_turns_per_session: int = 150
     # --- engineering defaults (ф3; K per D29-C3 is not owner-pinned) ---
     decoys_per_run: int = 1
