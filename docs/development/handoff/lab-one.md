@@ -210,7 +210,16 @@ NEW, learned at Plan (each cost real time to find — do not re-derive):
 - **No test was executed this stage** beyond the two read-only probes
   (`split_silent_line`/`parse_reply_markers` and the dev-DB phone audit). The full suite
   was NOT run — nothing changed that could affect it.
-- Selfheal observations journaled this session: **2** — repair **323** (stale
+- Selfheal rows filed this session: **3**. One is LAUNCHABLE WORK, not an observation:
+  repair **332** (`open`, class `claim-guard-target-overmatch`, artifact
+  `.claude/hooks/checkout-claim-guard.sh`) — the guard extracts its target with an
+  unanchored sed over the WHOLE command text, so a `git -C <main checkout>` appearing
+  inside a heredoc PAYLOAD is read as the write target and a write into the session's OWN
+  worktree is blocked. Second false-fire of this guard the same day (repair 312 is the
+  first). Filed with its prescription (anchor the `-C` read to the command-initial git
+  invocation `lib-git-classify.sh` already tokenises) and a two-scenario probe: the payload
+  case must pass, a real `git -C <main> merge` must still block. The hooks door is OPEN
+  battery-gated, so this is launchable. The other two are proposals: repair **323** (stale
   `libs/llm/gemini/client.py` docstring claiming no Dishka provider imports it, while
   `libs/providers/vision.py:70` does) and repair **324** (the stale «021 is taken»
   migration-number gotcha). Both are `doc-miss` proposals; neither was repaired on the spot
