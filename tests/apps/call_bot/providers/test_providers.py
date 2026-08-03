@@ -1,10 +1,13 @@
 """Tests for provider auto-discovery and REQUEST scope providers."""
 
+from datetime import timedelta
 from unittest.mock import AsyncMock
 
+from aiogram.fsm.storage.redis import RedisStorage
 from dishka import Provider, Scope, make_async_container, provide
 
 from apps.call_bot.providers import get_all_providers
+from apps.call_bot.providers.storage import StorageProvider
 from apps.call_bot.repositories.contact_phone_repo import ContactPhoneRepository
 from apps.call_bot.repositories.contact_repo import ContactRepository
 from apps.call_bot.repositories.manager_repo import ManagerRepository
@@ -20,6 +23,7 @@ from apps.call_bot.services.disposition_service import DispositionService
 from apps.call_bot.services.protocols import BatchFetcher, DispositionApplier
 from apps.potential.providers import get_all_providers as get_selection_providers
 from apps.qa.providers import get_all_providers as get_qa_providers
+from libs.core.config import Settings
 from libs.doctor_link import DoctorDispatcher
 from libs.providers import get_libs_providers
 from libs.repositories.protocols import (
@@ -231,4 +235,21 @@ class TestProviderResolution:
         async with container() as request:
             applier = await request.get(DispositionApplier)
             assert isinstance(applier, DispositionService)
+        await container.close()
+
+
+class TestStorageProviderTtl:
+    """Asserts against the built `RedisStorage` object, not a hardcoded
+    literal — `middleware.md` §16 promises these two TTLs for real."""
+
+    async def test_state_and_data_ttl_are_seven_days(self, settings: Settings) -> None:
+        class _SettingsProvider(Provider):
+            @provide(scope=Scope.APP)
+            def settings(self) -> Settings:
+                return settings
+
+        container = make_async_container(StorageProvider(), _SettingsProvider())
+        storage = await container.get(RedisStorage)
+        assert storage.state_ttl == timedelta(days=7)
+        assert storage.data_ttl == timedelta(days=7)
         await container.close()

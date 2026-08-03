@@ -17,7 +17,7 @@
 13. **ThrottleMiddleware** — `libs/middleware/dispatcher/throttle.py`, on `dp.callback_query.middleware()`. In-memory `TTLCache(1s, maxsize=10_000)` keyed by `(user_id, callback_data)`. Set on entry, removed in `finally`. ~50ns per check.
 14. **CallbackAnswerMiddleware** — `aiogram.utils.callback_answer.CallbackAnswerMiddleware(pre=True)`, registered on `dp.callback_query.middleware()` BEFORE `ThrottleMiddleware`. Auto-answers all callback queries instantly. Handlers needing dynamic text use `@flags.callback_answer(pre=False)` + `callback_answer: CallbackAnswer` parameter.
 15. **`events_isolation`** — `Dispatcher(..., events_isolation=storage.create_isolation())`. Prevents parallel handlers for the same FSM key: second click waits for first handler (up to 60s). Critical for LLM flows and multi-step transactions. Tests using `MemoryStorage` fall back to `SimpleEventIsolation()` via `getattr(storage, "create_isolation", None)`.
-16. **RedisStorage 7-day TTL** — `state_ttl=timedelta(days=7)`, `data_ttl=timedelta(days=7)`. Safety net for abandoned FSM flows — handlers still MUST call `state.clear()` on terminal paths; this TTL only catches forgotten edges.
+16. **RedisStorage 7-day TTL** — `state_ttl=timedelta(days=7)`, `data_ttl=timedelta(days=7)` on the production `StorageProvider` (`apps/call_bot/providers/storage.py`), asserted against the built object by `tests/apps/call_bot/providers/test_providers.py::TestStorageProviderTtl`. Safety net for abandoned FSM flows — handlers still MUST call `state.clear()` on terminal paths; this TTL only catches forgotten edges.
 ## Feature router security checklist (MANDATORY)
 Every top-level feature router registered via `auto_discover()` MUST install the correct stack or it's a security/UX regression.
 
