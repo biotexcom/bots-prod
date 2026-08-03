@@ -31,7 +31,6 @@ def test_caption_fragments_uz() -> None:
     # Keldi · ⏳ natijani kutyapmiz») with the layout that used them; the
     # per-file reply fragment stays.
     _lang_var.set("uz")
-    assert BoardTemplates.not_arrived_yet() == "🔴 Qiz hali kelmadi"
 
 
 def test_collected_short_uz_branch() -> None:
@@ -120,3 +119,9 @@ def test_ladder_machinery_is_gone() -> None:
     assert not hasattr(BoardTemplates, "ladder_stage")
     assert not hasattr(tmpl, "_LADDER_POOLS")
     assert not hasattr(tmpl, "LadderStage")
+
+
+def test_the_pre_arrival_refusal_is_gone() -> None:
+    """lab-one §4.5: a file before arrival no longer gets a 🔴 refusal that lost
+    it — it takes the capture path and the operator asks about her arrival."""
+    assert not hasattr(BoardTemplates, "not_arrived_yet")

@@ -301,9 +301,15 @@ async def test_topic_click_flood_toasts_retry_seconds(
     holder.board.refresh_board_keyboard.assert_not_awaited()  # open failed → no repaint
 
 
-async def test_premature_file_replies_not_arrived(
-    dp: Dispatcher, holder: MockHolder
+async def test_a_file_before_arrival_is_captured_not_refused(
+    dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
 ) -> None:
+    """lab-one §4.5: the pre-arrival 🔴 refusal is gone. The file takes the
+    SAME capture path; slotting needs ARRIVED, so the matcher escalates it and
+    the operator asks the lab about her arrival — a sentence, not a lost file."""
+    holder.repo.by_thread.return_value = make_lab_send(
+        send_id=5, lab_id=7, status=LabSendStatus.ANNOUNCED.value
+    )
     async with MockTelegramBot(
         dp,
         user_id=OPERATOR,
@@ -312,9 +318,8 @@ async def test_premature_file_replies_not_arrived(
         message_thread_id=99,  # a personal topic, not the board topic
     ) as bot:
         await bot.send_photo("some-file")
-        last = bot.get_last_bot_message()
-        assert last is not None and last.text is not None and "🔴" in last.text
-    holder.intake.intake_file.assert_not_called()
+        assert bot.get_last_bot_message() is None  # no refusal, no reply
+    holder.intake.journal_drop.assert_awaited()
 
 
 async def test_file_in_arrived_topic_routes_to_intake(

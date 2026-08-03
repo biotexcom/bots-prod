@@ -51,11 +51,6 @@ class BoardTemplates:
 
     # ---- caption fragments ----------------------------------------------
     @staticmethod
-    def not_arrived_yet() -> str:
-        # 🔴 reply when a file is dropped in a personal topic before arrival.
-        return _t(ru="🔴 Девушка ещё не пришла", uz="🔴 Qiz hali kelmadi")
-
-    @staticmethod
     def board_topic_title() -> str:
         # item 13: the General topic is renamed to this (plain — Telegram titles
         # have no HTML). Hard-UZ on screen.
