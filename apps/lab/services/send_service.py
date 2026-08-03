@@ -274,18 +274,12 @@ class SendService:
         assert before is not None
         cfg = self._registry[before.lab_id]
         await self._repo.mark_no_show(send_id, created_by=operator_id)
-        # Immediate topic delete (design §3.3) when a live topic exists.
-        if before.topic_thread_id is not None:
-            ok = await self._topics.delete_topic(
-                group_id=cfg.group_id, thread_id=before.topic_thread_id
-            )
-            if ok:
-                await self._topics.forget_thread(
-                    group_id=cfg.group_id, key=f"send:{send_id}"
-                )
-                await self._repo.mark_topic_swept(send_id)
         send = await self._repo.get(send_id)
         assert send is not None
+        # lab-one §4.1: her room OUTLIVES the close — the last words can still
+        # be said there. The title just gains the 🔴 tail; the 5h/48h sweep
+        # (LabOverdueTopicSource) is what eventually removes the topic.
+        await self._rename_topic(send, cfg)
         await self._edit_board_card(cfg.group_id, send)
         if self._sink is not None and send.contact_id is not None:
             await self._report_milestone(
@@ -313,15 +307,13 @@ class SendService:
             return
         cfg = self._registry[send.lab_id]
         await self._repo.mark_cancelled(send_id, reason=reason, created_by=0)
-        if send.topic_thread_id is not None:
-            ok = await self._topics.delete_topic(
-                group_id=cfg.group_id, thread_id=send.topic_thread_id
-            )
-            if ok:
-                await self._topics.forget_thread(
-                    group_id=cfg.group_id, key=f"send:{send_id}"
-                )
-                await self._repo.mark_topic_swept(send_id)
+        # lab-one §4.1: her room OUTLIVES the close (the mark_no_show pattern,
+        # verbatim) — the title gains 📅 for a reschedule or ❌ for a reasoned
+        # close, and the 5h/48h sweep removes the topic later. The BOARD CARD's
+        # per-reason behaviour below is UNCHANGED.
+        closed = await self._repo.get(send_id)
+        if closed is not None:
+            await self._rename_topic(closed, cfg, cancel_reason=reason)
         if send.board_message_id is not None:
             if reason == "rescheduled":
                 # F2-35: a reschedule posts a REPLACEMENT card right after —
@@ -391,7 +383,12 @@ class SendService:
         )
 
     async def _rename_topic(
-        self, send: LabSend, cfg: LabConfig, *, icon: str | None = None
+        self,
+        send: LabSend,
+        cfg: LabConfig,
+        *,
+        icon: str | None = None,
+        cancel_reason: str | None = None,
     ) -> None:
         """board ↔ topic sync: the personal topic title carries her name, her
         manager and her state, so every one of those changing repaints it.
@@ -406,11 +403,17 @@ class SendService:
         force_uz()
         snapshot = await self._repo.read_snapshot(send.id)
         manager = await self._repo.manager_pseudonym(send.id)
+        if cancel_reason is None and send.status is LabSendStatus.CANCELLED:
+            # A LATER repaint of an already-closed round (a transfer, a name
+            # fix) must not silently downgrade 📅 to ❌ — the reason is already
+            # persisted by `mark_cancelled`, so read it rather than thread it.
+            cancel_reason = await self._repo.cancel_reason(send.id)
         title = topic_title(
             send,
             passport_name=snapshot.passport_name,
             manager=manager,
             collected=snapshot.collected,
+            cancel_reason=cancel_reason,
         )
         try:
             await self._sender.edit_forum_topic(

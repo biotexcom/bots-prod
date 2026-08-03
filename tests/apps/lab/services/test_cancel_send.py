@@ -121,27 +121,54 @@ async def test_cancel_send_idempotent(
     assert any(e["event"] == "lab_send_cancel_noop" for e in logs)
 
 
-async def test_cancel_deletes_live_topic(
+async def test_cancel_keeps_the_live_topic_and_tails_it(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
+    """lab-one §4.1: a close no longer kills the room on the spot — the title
+    gains the closing glyph and the 5h/48h sweep removes it later."""
+    repo = AsyncMock(spec=LabRepository)
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
+    repo.manager_pseudonym.return_value = None
+    repo.came_at.return_value = None
+    # get() is called twice: the pre-flight read, then the post-transition
+    # read the rename paints from — so the second sees the flipped status.
+    repo.get.side_effect = [
+        make_lab_send(send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=42),
+        make_lab_send(send_id=5, lab_id=LAB_ID, status="cancelled", topic_thread_id=42),
+    ]
+    repo.closed_at.return_value = None
+    bot = AsyncMock(spec=Bot)
+    topics = AsyncMock(spec=TopicService)
+    svc = _service(repo, bot, topics)
+
+    await svc.cancel_send(5, reason="rescheduled")
+
+    topics.delete_topic.assert_not_awaited()
+    topics.forget_thread.assert_not_awaited()
+    repo.mark_topic_swept.assert_not_awaited()
+    assert bot.edit_forum_topic.await_args.kwargs["name"].startswith("📅")
+
+
+async def test_cancel_reason_survives_a_later_repaint(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    """A repaint AFTER the close (a transfer, a corrected name) reads the
+    persisted reason, so 📅 never silently downgrades to ❌."""
     repo = AsyncMock(spec=LabRepository)
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.manager_pseudonym.return_value = None
     repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
-        send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=42
+        send_id=5, lab_id=LAB_ID, status="cancelled", topic_thread_id=42
     )
     repo.closed_at.return_value = None
+    repo.cancel_reason.return_value = "rescheduled"
     bot = AsyncMock(spec=Bot)
-    topics = AsyncMock(spec=TopicService)
-    topics.delete_topic.return_value = True
-    svc = _service(repo, bot, topics)
+    svc = _service(repo, bot, AsyncMock(spec=TopicService))
 
-    await svc.cancel_send(5, reason="rescheduled")
+    await svc.repaint_identity(5)
 
-    topics.delete_topic.assert_awaited_once_with(group_id=GROUP_ID, thread_id=42)
-    topics.forget_thread.assert_awaited_once_with(group_id=GROUP_ID, key="send:5")
-    repo.mark_topic_swept.assert_awaited_once_with(5)
+    assert bot.edit_forum_topic.await_args.kwargs["name"].startswith("📅")
 
 
 async def test_reschedule_deletes_the_old_board_card(

@@ -6,6 +6,7 @@ finished, or unconditionally at the 48h hygiene ceiling.
 """
 
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 from hypothesis import given
@@ -60,6 +61,10 @@ def _source(
     repo.overdue_topics.return_value = rows
     repo.closing_event_at.return_value = (
         None if closed_hours is None else NOW - timedelta(hours=closed_hours)
+    )
+    # The pre-delete belt re-reads the send; by default it agrees with the row.
+    repo.get.return_value = SimpleNamespace(
+        last_activity_at=rows[0].last_activity_at if rows else NOW
     )
     delivered = AsyncMock(spec=DeliveredRefsRepo)
     delivered.latest_manager_msg_at.return_value = (
@@ -148,6 +153,37 @@ async def test_the_two_clock_constants_are_the_designs_numbers() -> None:
     assert (CLOSED_QUIET_HOURS, CLOSED_CEILING_HOURS) == (5, 48)
 
 
+# -- the pre-delete race belt ---------------------------------------------
+
+
+async def test_a_room_that_woke_up_between_query_and_verdict_is_withdrawn() -> None:
+    """G2: the per-row reads take time, and a file may land during them. The
+    quiet arms decide on the re-read clock, not on the query's snapshot."""
+    source = _source([_row(idle_hours=13)])
+    source._repo.get.return_value = SimpleNamespace(
+        last_activity_at=NOW - timedelta(minutes=2)
+    )
+    assert await _verdict(source) is False
+
+
+async def test_the_ceiling_ignores_the_belt() -> None:
+    """Activity never resets the hygiene ceiling (C12), so the belt must not be
+    able to rescue a round closed 49h ago."""
+    source = _source([_row(idle_hours=1)], closed_hours=49)
+    source._repo.get.return_value = SimpleNamespace(
+        last_activity_at=NOW - timedelta(minutes=1)
+    )
+    assert await _verdict(source) is True
+
+
+async def test_a_still_quiet_room_survives_the_belt() -> None:
+    source = _source([_row(idle_hours=13)])
+    source._repo.get.return_value = SimpleNamespace(
+        last_activity_at=NOW - timedelta(hours=13)
+    )
+    assert await _verdict(source) is True
+
+
 # -- registry + query shape -----------------------------------------------
 
 
@@ -168,6 +204,7 @@ async def test_lab_missing_from_registry_skipped() -> None:
         ),
     ]
     repo.closing_event_at.return_value = None
+    repo.get.return_value = SimpleNamespace(last_activity_at=NOW - timedelta(hours=13))
     source = LabOverdueTopicSource(
         repo,
         _registry(),

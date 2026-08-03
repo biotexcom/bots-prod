@@ -235,6 +235,19 @@ class LabRepository:
         )
         return created_at
 
+    async def cancel_reason(self, send_id: int) -> str | None:
+        """The NEWEST `cancelled` event's reason (lab-one §4.2): the closed
+        topic's title keeps 📅 for a reschedule and ❌ for a reasoned close, and
+        every later repaint must reach the same verdict — so the glyph reads
+        the persisted reason, never a threaded argument."""
+        reason: str | None = await self._pool.fetchval(
+            "SELECT payload->>'reason' FROM call_bot.lab_events "
+            "WHERE send_id=$1 AND event_type='cancelled' "
+            "ORDER BY id DESC LIMIT 1",
+            send_id,
+        )
+        return reason
+
     async def came_at(self, send_id: int) -> datetime | None:
         """The CAME event's timestamp (fix-3 §4.10): from her arrival the card
         header shows the day she CAME, not the day she was expected. Derived

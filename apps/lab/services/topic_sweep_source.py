@@ -90,6 +90,25 @@ class LabOverdueTopicSource:
             )
         return items
 
+    async def _fresh_activity(self, send_id: int, fallback: datetime) -> datetime:
+        """The pre-delete race belt: re-read the clock as LATE as possible.
+
+        Between the candidate query and the verdict the per-row reads take
+        time, and a file may land in the room during it — so the quiet arms
+        below decide on this value, not on the one the candidate query
+        returned. The 48h ceiling deliberately does NOT consult it: activity
+        never resets the hygiene ceiling (Clarify C12).
+
+        Residual, stated on purpose (G2): this narrows the window to one sweep
+        iteration, it does not close it — a file landing in the same sub-second
+        still loses its channel. Its BYTES survive (the intake journals first)
+        and the poller dead-letters loudly, so nothing is lost silently.
+        Closing it fully would need a lab-specific branch inside the shared
+        `TopicService.sweep`, which is not worth the coupling.
+        """
+        send = await self._repo.get(send_id)
+        return fallback if send is None else send.last_activity_at
+
     async def _is_deletable(
         self,
         now: datetime,
@@ -101,14 +120,17 @@ class LabOverdueTopicSource:
     ) -> bool:
         closed_at = await self._repo.closing_event_at(send_id)
         if closed_at is None:
-            return now - last_activity_at >= timedelta(hours=_IDLE_HOURS)
+            fresh = await self._fresh_activity(send_id, last_activity_at)
+            return now - fresh >= timedelta(hours=_IDLE_HOURS)
         if now - closed_at >= timedelta(hours=CLOSED_CEILING_HOURS):
-            # The hygiene ceiling ignores everything else, on purpose.
+            # The hygiene ceiling ignores everything else, on purpose (C12) —
+            # including the freshest activity, so it is decided BEFORE the belt.
             return True
-        quiet_since = max(closed_at, last_activity_at)
-        if now - quiet_since < timedelta(hours=CLOSED_QUIET_HOURS):
+        if not await self._exchange_closed(group_id=group_id, thread_id=thread_id):
             return False
-        return await self._exchange_closed(group_id=group_id, thread_id=thread_id)
+        # The belt runs after the slow reads above, so it sees the latest state.
+        fresh = await self._fresh_activity(send_id, last_activity_at)
+        return now - max(closed_at, fresh) >= timedelta(hours=CLOSED_QUIET_HOURS)
 
     async def _exchange_closed(self, *, group_id: int, thread_id: int) -> bool:
         """True when nobody is waiting on an answer in this thread: no relay is
