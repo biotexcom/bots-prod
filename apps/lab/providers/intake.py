@@ -21,6 +21,7 @@ from redis.asyncio import Redis
 
 import libs.llm.mcp.tools.read_file  # noqa: F401 — triggers read_file (unregistered in MED0)
 from apps.lab.config import LabConfig
+from apps.lab.features.board.templates import LabTransportMode
 from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.lab_intake_service import LabIntakeService
@@ -110,4 +111,12 @@ class LabIntakeProvider(Provider):
             # lab-one §4.14: the TOPIC operator composes the all-normal summary
             # on the SAME session key as her dialog — same brain, memory hot.
             dialog=dialog,
+            # lab-one §4.18: which transport this process actually has. An
+            # empty base url means Telegram's own API, where the bytes stream
+            # through us and stop at ~20 MB.
+            transport=(
+                LabTransportMode.CLOUD
+                if not settings.lab.bot_api_base_url
+                else LabTransportMode.LOCAL
+            ),
         )

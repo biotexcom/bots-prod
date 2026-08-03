@@ -5,10 +5,24 @@ This file is the SINGLE source the spec table is built from — keep UZ correct.
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Final
 
 from apps.lab.models.enums import FileVerdict
 from libs.core.i18n import _t
+
+
+class LabTransportMode(StrEnum):
+    """How this process fetches lab files (lab-one §4.18).
+
+    LOCAL — a Bot API server on the shared volume: `get_file` returns an on-disk
+    path and the bytes never stream through us, so size is not a limit.
+    CLOUD — Telegram's own API: files stream through this process and stop at
+    ~20 MB, which is smaller than a УЗИ clip.
+    """
+
+    LOCAL = "local"
+    CLOUD = "cloud"
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +78,17 @@ class BoardTemplates:
         return _STATUS_LINES[verdict]()
 
     # ---- intake: per-file one-shot notices (f8c row 24 — no ladder) ------
+    @staticmethod
+    def file_too_large_for_cloud() -> str:
+        """The file cannot be fetched at all on this transport — send a smaller one."""
+        # lab-one §4.18: a CERTAIN rejection in code voice — this process cannot
+        # fetch the file at all, and saying so at once beats a 28 s hang and a
+        # park loop the lab cannot read.
+        return _t(
+            ru="⚠️ Файл слишком большой для этого режима — пришлите файл поменьше",
+            uz="⚠️ Fayl bu rejim uchun juda katta — kichikroq fayl yuboring",
+        )
+
     @staticmethod
     def dead_letter_line() -> str:
         # A dead-lettered file (download or processing exhausted its retries) —

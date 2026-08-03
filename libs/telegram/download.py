@@ -30,6 +30,13 @@ if TYPE_CHECKING:
 
 DOWNLOAD_RETRY_ATTEMPTS: Final[int] = 3
 DOWNLOAD_RETRY_TIMEOUT_S: Final[float] = 10.0
+# lab-one §4.18: aiogram's own `download`/`download_file` default is 30 s, and it
+# applies ONLY to the cloud branch (the local Bot API path reads from disk with
+# no timeout at all — verified in aiogram 3.29.1, client/bot.py:413-500). A big
+# УЗИ clip does not finish in 30 s, so the LAB's cloud-branch reads pass this
+# instead. It is a SEPARATE constant from the session's 60 s
+# (client/session/base.py:45) — do not "unify" them.
+DOWNLOAD_TIMEOUT_LONG_S: Final[int] = 180
 
 
 async def download_file_bytes(bot: Bot, file_id: str) -> bytes:

@@ -171,11 +171,10 @@ def test_the_silence_rule_lives_in_exactly_one_production_file() -> None:
     )
     # Read in exactly ONE place — the seam (the import line aside). A second
     # read would be a call site deciding for itself whether to speak.
-    uses = [
-        ln
-        for ln in service.splitlines()
-        if "SILENT_VERDICTS" in ln and not ln.startswith("from ")
-    ]
+    # Strip the import block first: a multi-line `from … import (…)` mentions
+    # the name without deciding anything with it.
+    body = service.split("\nlogger = ", 1)[-1]
+    uses = [ln for ln in body.splitlines() if "SILENT_VERDICTS" in ln]
     assert len(uses) == 1, uses
     # `_ACCEPT_VERDICTS` legitimately survives beside it: it answers a DIFFERENT
     # question (was this file accepted, for the sink and the counters), never

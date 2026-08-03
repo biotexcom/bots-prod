@@ -18,7 +18,7 @@ import tempfile
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal
 from uuid import uuid4
 
 import asyncpg
@@ -41,7 +41,11 @@ from apps.lab.features.board.card_ops import edit_card_caption, post_card_photo
 from apps.lab.features.board.intake_render import file_reply
 from apps.lab.features.board.panels import BLOOD_SLOT_ID
 from apps.lab.features.board.render import force_uz, jump_url_for
-from apps.lab.features.board.templates import SILENT_VERDICTS
+from apps.lab.features.board.templates import (
+    SILENT_VERDICTS,
+    BoardTemplates,
+    LabTransportMode,
+)
 from apps.lab.models.enums import FileVerdict, LabEventType
 from apps.lab.models.snapshot import FileTrail, finding_entries
 from apps.lab.models.snapshot import deviations as snapshot_deviations
@@ -66,7 +70,11 @@ from libs.llm.engine.document_reader import (
     DocumentReaderService,
 )
 from libs.models.enums import FileCategory, FileSource, Surface
-from libs.telegram.download import DOWNLOAD_RETRY_ATTEMPTS, DOWNLOAD_RETRY_TIMEOUT_S
+from libs.telegram.download import (
+    DOWNLOAD_RETRY_ATTEMPTS,
+    DOWNLOAD_RETRY_TIMEOUT_S,
+    DOWNLOAD_TIMEOUT_LONG_S,
+)
 from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
 from libs.topics.topic_service import GENERAL_THREAD_ID
 from libs.vision.frames import VideoExtractError
@@ -122,6 +130,19 @@ def _all_normal(snapshot: LabSnapshot) -> bool:
     summary — this predicate is what decides whether to go and get one, so the
     two must agree by construction (same two folds, same order)."""
     return not snapshot_deviations(snapshot) and not finding_entries(snapshot)
+
+
+# lab-one §4.18: Telegram's cloud API stops at 20 MB; the refusal fires a hair
+# under it so a file that WOULD fail is refused before the attempt.
+CLOUD_FILE_SIZE_LIMIT_BYTES: Final[int] = 19 * 1024 * 1024
+
+
+class FileTooLargeForCloudError(Exception):
+    """This process cannot fetch the file at all on a cloud session (§4.18).
+
+    A `UserError` in spirit — the lab's own fix is «send a smaller file» — so it
+    is caught at the intake boundary and answered with one honest line, never
+    parked and retried (a retry of the same bytes fails identically)."""
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -216,6 +237,7 @@ class LabIntakeService:
         "_sender",
         "_sink",
         "_storage",
+        "_transport",
     )
 
     def __init__(  # noqa: PLR0913
@@ -237,6 +259,7 @@ class LabIntakeService:
         prefetcher: VisionPrefetchService | None = None,
         reader: DocumentReaderService | None = None,
         dialog: LabDialogProcessManager | None = None,
+        transport: LabTransportMode = LabTransportMode.LOCAL,
     ) -> None:
         self._repo = repo
         # ф2 capture: the dialog recorder (the intake operator it used to
@@ -271,6 +294,11 @@ class LabIntakeService:
         # talks to, so the collected summary is composed with its memory hot
         # (D5). None → `complete_collection` reports an error and re-dues.
         self._dialog = dialog
+        # lab-one §4.18: how this process fetches files. LOCAL by default —
+        # prod and the standard lab dev setup both run the Bot API server, and
+        # a wrong LOCAL guess only means the shipped behaviour, while a wrong
+        # CLOUD guess would refuse files it could actually fetch.
+        self._transport = transport
 
     async def record(
         self,
@@ -693,6 +721,24 @@ class LabIntakeService:
                     capture_path, local_file = await self._download_with_retries(
                         file_id, file_kind, scratch
                     )
+                except FileTooLargeForCloudError:
+                    # lab-one §4.18: a CERTAIN rejection — one honest line and
+                    # the row is DONE. Retrying identical bytes on the same
+                    # transport fails identically, so it must not park.
+                    logger.warning(
+                        "lab_file_too_large_for_cloud",
+                        file_id=file_id,
+                        send_id=send_id,
+                    )
+                    await self._post_outcome_reply(
+                        group_id,
+                        thread_id,
+                        BoardTemplates.file_too_large_for_cloud(),
+                        source_message_id=source_message_id,
+                    )
+                    if queue_id is not None:
+                        await self._repo.mark_done(queue_id)
+                    return True
                 except (TelegramNetworkError, VideoExtractError) as exc:
                     await self._on_download_failure(
                         group_id,
@@ -1437,6 +1483,16 @@ class LabIntakeService:
         cloud session. Raises TelegramNetworkError on a transient blip (retried by
         the caller) / VideoExtractError when the local server yields no video path."""
         file = await self._bot.get_file(file_id)
+        if (
+            self._transport is LabTransportMode.CLOUD
+            and file.file_size is not None
+            and file.file_size > CLOUD_FILE_SIZE_LIMIT_BYTES
+        ):
+            # lab-one §4.18: on a CLOUD session the bytes stream through this
+            # process and stop at ~20 MB. Refusing NOW is an honest, certain
+            # rejection; attempting it is a 28 s hang followed by a park loop
+            # nobody in the topic can read.
+            raise FileTooLargeForCloudError(file_id)
         if file_kind == "video":
             # Local Bot API server: get_file returns an absolute on-disk path on the
             # shared volume; the bytes never stream through us. Gemini reads gs://
@@ -1449,7 +1505,12 @@ class LabIntakeService:
         if file.file_path and Path(file.file_path).is_absolute():
             # Local Bot API server wrote the file to the shared volume already.
             server_copy = Path(file.file_path)
-        await self._bot.download(file, destination=str(scratch))
+        # lab-one §4.18: the cloud branch gets the LONG timeout — aiogram's 30 s
+        # default is what a big clip runs out of. On the LOCAL server this call
+        # reads from disk and the timeout never applies.
+        await self._bot.download(
+            file, destination=str(scratch), timeout=DOWNLOAD_TIMEOUT_LONG_S
+        )
         return scratch, server_copy
 
     async def _on_download_failure(

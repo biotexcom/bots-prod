@@ -11,9 +11,11 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from apps.lab.features.board.templates import BoardTemplates, LabTransportMode
 from apps.lab.models.enums import FileVerdict, LabProgram
 from libs.core.timezone import now_tashkent
 from libs.llm.engine.document_reader import DocumentFacts
+from libs.telegram.download import DOWNLOAD_TIMEOUT_LONG_S
 from libs.vision.prompt import DocType
 from tests.apps.lab.services.conftest import _stub_operator_records_trail
 
@@ -136,3 +138,107 @@ async def test_relative_path_server_copy_not_captured(
     assert not any("rel.jpg" in p for p in unlinked)
     # ...but the scratch download WAS cleaned.
     assert any("lab_intake_" in p for p in unlinked)
+
+
+# ---- lab-one §4.18: big-video delivery -----------------------------------
+
+
+async def test_a_big_file_on_a_cloud_session_is_refused_at_once(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    """§4.18: on a CLOUD session the bytes stream through this process and stop
+    at ~20 MB. Refusing NOW is honest; attempting it is a 28 s hang and a park
+    loop the lab cannot read. The row is DONE — a retry of the same bytes on
+    the same transport fails identically."""
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    svc._transport = LabTransportMode.CLOUD
+    svc._bot.get_file = AsyncMock(
+        return_value=SimpleNamespace(file_path="videos/big.mp4", file_size=25 * 1024**2)
+    )
+
+    ok = await svc.intake_file(
+        send_id=sid,
+        file_id="v-big",
+        file_kind="video",
+        group_id=-100,
+        thread_id=7,
+        operator_id=5,
+        mime="video/mp4",
+    )
+
+    assert ok is True  # handled, not parked
+    svc._bot.download.assert_not_awaited()
+    posted = svc._bot.send_message.await_args.kwargs["text"]
+    assert posted == BoardTemplates.file_too_large_for_cloud()
+    assert not await repo.claim_due(now=now_tashkent() + timedelta(days=1))
+
+
+async def test_the_same_big_file_proceeds_on_a_local_session(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    svc._transport = LabTransportMode.LOCAL
+    svc._bot.get_file = AsyncMock(
+        return_value=SimpleNamespace(
+            file_path="/srv/tg/videos/big.mp4", file_size=25 * 1024**2
+        )
+    )
+
+    await svc.intake_file(
+        send_id=sid,
+        file_id="v-big",
+        file_kind="video",
+        group_id=-100,
+        thread_id=7,
+        operator_id=5,
+        mime="video/mp4",
+    )
+
+    # No refusal line — the local server already has the bytes on disk.
+    posts = [c.kwargs.get("text", "") for c in svc._bot.send_message.await_args_list]
+    assert BoardTemplates.file_too_large_for_cloud() not in posts
+
+
+async def test_a_file_with_no_declared_size_is_attempted(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    """`file_size is None` → attempt as before. Refusing on an unknown size
+    would reject files that are perfectly fetchable."""
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    svc._transport = LabTransportMode.CLOUD
+    svc._bot.get_file = AsyncMock(
+        return_value=SimpleNamespace(file_path="photos/rel.jpg", file_size=None)
+    )
+
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=7,
+        operator_id=5,
+    )
+
+    svc._bot.download.assert_awaited()
+
+
+async def test_the_cloud_download_carries_the_long_timeout(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    """aiogram's default is 30 s and applies ONLY to the cloud branch — a big
+    clip does not finish in 30 s."""
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    svc._bot.get_file = AsyncMock(
+        return_value=SimpleNamespace(file_path="photos/rel.jpg", file_size=1024)
+    )
+
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=7,
+        operator_id=5,
+    )
+
+    assert svc._bot.download.await_args.kwargs["timeout"] == DOWNLOAD_TIMEOUT_LONG_S
