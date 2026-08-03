@@ -20,6 +20,8 @@ from tooling.selfheal.model import FoundBy, Kind, RepairStatus, World
 from tooling.selfheal.store import ArtifactSeed, RepairSeed, SelfhealStore
 
 _ARTIFACT = "art/x.md"
+# Red before the fix, green after CLAUDE_SHIM_COMMIT=1 (the shim touches it).
+_MARKER_PROBE = "cmd: test -f tests/marker-added-by-shim"
 _TEST_LIMITS = EngineLimits(
     repairs_per_run=2,
     decoys_per_run=1,
@@ -195,7 +197,7 @@ async def test_green_fact_repair_is_verified_and_merged(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     repair_id = await _seed_repair(
-        selfheal_pool, probe="cmd: test -f tests/marker-added-by-shim"
+        selfheal_pool, probe=_MARKER_PROBE
     )
     await _open_doors(selfheal_pool)
     monkeypatch.setenv("CLAUDE_SHIM_COMMIT", "1")  # the fixer makes a real commit
@@ -263,7 +265,7 @@ async def test_budget_stop_leaves_an_honest_remainder(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    await _seed_repair(selfheal_pool, probe="cmd: true", seed_key="r-1")
+    await _seed_repair(selfheal_pool, probe=_MARKER_PROBE, seed_key="r-1")
     second = await SelfhealStore(selfheal_pool).insert_repair_seed(
         RepairSeed(
             seed_key="r-2",
@@ -272,7 +274,7 @@ async def test_budget_stop_leaves_an_honest_remainder(
             red_evidence="another",
             status=RepairStatus.OPEN,
             artifact_path=_ARTIFACT,
-            probe="cmd: true",
+            probe=_MARKER_PROBE,
             action="fix the thing",
         )
     )
@@ -561,7 +563,7 @@ async def test_two_red_verdicts_demote_the_repair(
 ) -> None:
     # D21: a real (non-decoy) repair whose verifier says red twice is forced
     # back to the queue as `waiting` — and the demotion is counted.
-    repair_id = await _seed_repair(selfheal_pool, probe="cmd: true")
+    repair_id = await _seed_repair(selfheal_pool, probe=_MARKER_PROBE)
     await _open_doors(selfheal_pool)
     monkeypatch.setenv("CLAUDE_SHIM_COMMIT", "1")
     monkeypatch.setenv("CLAUDE_SHIM_VERDICT", "red")
@@ -593,7 +595,7 @@ async def test_failed_fixer_never_counts_as_done(
 ) -> None:
     # A fixer that errors out must short-circuit the round — the repair is
     # retried, then demoted; it is NEVER recorded as fixed.
-    repair_id = await _seed_repair(selfheal_pool, probe="cmd: true")
+    repair_id = await _seed_repair(selfheal_pool, probe=_MARKER_PROBE)
     await _open_doors(selfheal_pool)
     monkeypatch.setenv("CLAUDE_SHIM_MODE", "error")
 
@@ -619,7 +621,7 @@ async def test_fixer_with_no_commit_never_counts_as_done(
 ) -> None:
     # An "ok" fixer that committed nothing produced no fix — same demotion
     # path, with its own distinct log event.
-    repair_id = await _seed_repair(selfheal_pool, probe="cmd: true")
+    repair_id = await _seed_repair(selfheal_pool, probe=_MARKER_PROBE)
     await _open_doors(selfheal_pool)
     monkeypatch.delenv("CLAUDE_SHIM_COMMIT", raising=False)
 
@@ -634,6 +636,38 @@ async def test_fixer_with_no_commit_never_counts_as_done(
     )
     assert row is not None and row["status"] == "waiting"
     assert "repair_fixer_made_no_commit" in [e["event"] for e in logs]
+
+
+async def test_a_probe_green_before_any_fix_parks_without_burning_attempts(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Fail-to-pass pre-start: a fact probe already green on the unfixed tree
+    # cannot measure any fix — the fixer must never launch, no attempt burns,
+    # and the row parks flagged for re-equip (run 15: 5 of 20 queue probes).
+    repair_id = await _seed_repair(selfheal_pool, probe="cmd: true")
+    await _open_doors(selfheal_pool)
+    sentinel = tmp_path / "shim-invocations"
+    monkeypatch.setenv("CLAUDE_SHIM_SENTINEL", str(sentinel))
+
+    with structlog.testing.capture_logs() as logs:
+        summary = await run_conductor(
+            _config(sandbox, claude_shim, tmp_path), pool=selfheal_pool
+        )
+
+    assert summary.done == 0 and summary.demoted == 0
+    assert summary.skipped == 1
+    _assert_no_paid_session(sentinel)  # the fixer was never launched
+    assert "repair_probe_vacuous" in [e["event"] for e in logs]
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, attempts, meta FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None
+    assert row["status"] == "waiting" and row["attempts"] == 0
+    assert row["meta"]["probe_vacuous"] is True
 
 
 async def test_decoys_are_evaluated_even_when_the_run_times_out(
@@ -881,7 +915,7 @@ async def _seed_hook_repair(pool: asyncpg.Pool, sandbox: Path, battery: str) -> 
             red_evidence="the hook stopped guarding",
             status=RepairStatus.OPEN,
             artifact_path=hook_path,
-            probe="cmd: true",
+            probe=_MARKER_PROBE,
             action="repair the hook",
         )
     )
@@ -1048,7 +1082,7 @@ async def test_trial_run_lands_on_the_trial_branch_not_master(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """D27.2: while the counter is up, master never moves."""
-    await _seed_repair(selfheal_pool, probe="cmd: true")
+    await _seed_repair(selfheal_pool, probe=_MARKER_PROBE)
     await _open_doors(selfheal_pool)
     await _set_trial(selfheal_pool, 2)
     monkeypatch.setenv("CLAUDE_SHIM_COMMIT", "1")
@@ -1102,7 +1136,7 @@ async def test_zero_trial_runs_left_lands_on_master(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """After the owner's ok the machine resumes straight-to-master landing."""
-    await _seed_repair(selfheal_pool, probe="cmd: true")
+    await _seed_repair(selfheal_pool, probe=_MARKER_PROBE)
     await _open_doors(selfheal_pool)
     await _set_trial(selfheal_pool, 0)
     monkeypatch.setenv("CLAUDE_SHIM_COMMIT", "1")

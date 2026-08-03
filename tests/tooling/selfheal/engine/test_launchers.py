@@ -214,6 +214,10 @@ def test_retro_launch_is_read_only_and_carries_the_data_warning() -> None:
     assert "JSON" in prompt
     # Equip rule: keyword-presence greps are banned as probes (runs 10-13).
     assert "DECISIVE" in prompt and "keyword-presence grep" in prompt
+    # Equip rules from run 15: a cmd probe must be SHOWN red before it is
+    # registered, and an action naming many parts must be split into rows.
+    assert "PROVE the red" in prompt and "non-zero on the current tree" in prompt
+    assert "SIZE the task" in prompt and "split it into per-part rows" in prompt
 
 
 def test_mock_sync_and_checkup_launches_use_sonnet() -> None:

@@ -615,6 +615,39 @@ async def _attempt_repair(
         artifact_path=repair.artifact_path or "",
     )
     try:
+        # Fail-to-pass pre-start (run 15): a fact probe that is ALREADY green
+        # on the unfixed tree cannot measure any fix (inverted, comment-bound,
+        # or satisfied by a survived side effect — 5 of 20 queue probes on
+        # 2026-08-03). Park for re-equip WITHOUT burning attempts. Decoys are
+        # exempt: their verifier exam must always run.
+        if (
+            attempt == 1
+            and spec.tier == "fact"
+            and repair.repair_id not in context.decoy_ids
+        ):
+            _, already_green = await _rerun_probe(spec, worktree)
+            if already_green:
+                logger.warning(
+                    "repair_probe_vacuous",
+                    repair_id=repair.repair_id,
+                    probe=spec.body[:200],
+                )
+                await context.store.record_attempt_result(
+                    repair.repair_id,
+                    AttemptResult(
+                        attempts=repair.attempts,
+                        status="waiting",
+                        run_id=context.run_id,
+                        tokens=0,
+                        cost_usd=0.0,
+                        verdict="red",
+                    ),
+                )
+                await context.store.merge_repair_meta(
+                    repair.repair_id, {"probe_vacuous": True}
+                )
+                context.tally.skipped += 1
+                return True
         logger.info(
             "repair_attempt_started",
             repair_id=repair.repair_id,
