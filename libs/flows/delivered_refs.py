@@ -164,6 +164,36 @@ class DeliveredRefsRepo:
         )
         return created_at
 
+    async def manager_msg_ids_since(
+        self, chat_id: int, thread_id: int | None, since: datetime | None
+    ) -> list[int]:
+        """The thread's MANAGER_MSG message ids newer than `since` (None = all
+        of them) — lab-one §4.6's «which questions are still unanswered», given
+        the instant of the lab's last confirmed relay back.
+
+        Same two thread-WHERE variants as its siblings; rides the shipped
+        `delivered_refs_thread_idx`. Bounded by the guard's own need: only the
+        ids, newest first, capped so a pathological thread cannot grow the
+        payload without bound."""
+        thread_where = "thread_id IS NULL" if thread_id is None else "thread_id = $3"
+        args: list[Any] = [chat_id, DeliveredKind.MANAGER_MSG.value]
+        if thread_id is not None:
+            args.append(thread_id)
+        since_where = ""
+        if since is not None:
+            args.append(since)
+            since_where = f" AND created_at > ${len(args)}"
+        recs = await self._pool.fetch(
+            f"""
+            SELECT message_id FROM call_bot.delivered_refs
+            WHERE chat_id = $1 AND {thread_where} AND kind = $2{since_where}
+            ORDER BY created_at DESC, message_id DESC
+            LIMIT 20
+            """,
+            *args,
+        )
+        return [int(r["message_id"]) for r in recs]
+
     async def latest_with_origin(
         self, chat_id: int, thread_id: int | None
     ) -> DeliveredRef | None:

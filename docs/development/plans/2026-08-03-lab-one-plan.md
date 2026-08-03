@@ -1017,6 +1017,10 @@ value arrived. Run `uv run python others/probe_hook_contextvar.py`.
 - **RED** → implement branch B below. Record which branch ran, in the code
   comment and the hand-off.
 
+**Step 0 RESULT (run at Execute 2026-08-03): GREEN → branch A.** The Stop hook
+read back the exact value the caller set (`stop hook saw: OPEN-QUESTION-7788`).
+Branch B is NOT built.
+
 **Branch A (preferred).**
 ```python
 # libs/llm/hooks/claim_guard.py

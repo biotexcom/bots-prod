@@ -25,7 +25,7 @@ from pydantic import ValidationError
 from apps.lab.config import LabConfig
 from apps.lab.features.board.render import force_uz
 from apps.lab.models.snapshot import LabSnapshot
-from apps.lab.providers.dialog import LabDialogProcessManager
+from apps.lab.providers.dialog import LAB_OPEN_QUESTION, LabDialogProcessManager
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.expected_line import expected_line_for_snapshot
 from libs.core.timezone import now_tashkent
@@ -64,6 +64,7 @@ from libs.flows.topic_turns import (
 )
 from libs.llm.capture.model import DialogMeta
 from libs.llm.engine.claude_process_manager import MODEL_OPUS
+from libs.llm.hooks.claim_guard import OpenQuestion
 from libs.llm.mcp.registry import ToolContext
 from libs.models.enums import Surface
 from libs.telegram.group_sender import GroupSender
@@ -229,6 +230,22 @@ async def _with_observer_head(
     if not lines:
         return place
     return place + "\n" + "\n".join(lines)
+
+
+async def _open_question_for(
+    delivered: DeliveredRefsRepo,
+    proposals: ProposalStateReader,
+    key: TopicKey,
+) -> OpenQuestion | None:
+    """The manager messages standing UNANSWERED in this room (lab-one §4.6).
+
+    A question is open while it is newer than the lab's last confirmed relay
+    back — the same two facts the deletion predicate reads (§4.1), so the two
+    can never disagree about whether an exchange is finished. None when nothing
+    is waiting, which is the common case and costs the guard nothing."""
+    since = await proposals.latest_confirmed_relay_at(key.chat_id, key.thread_id)
+    ids = await delivered.manager_msg_ids_since(key.chat_id, key.thread_id, since)
+    return OpenQuestion(frozenset(ids)) if ids else None
 
 
 async def _resolve_lab_replies(
@@ -450,6 +467,15 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 else (lambda: queue.has_newer_than(key, len(lines)))
             )
             state_reader = await request.get(ProposalStateReader)
+            # lab-one §4.6: stamp the room's unanswered manager question so the
+            # Stop hook can compare the reply's own [[SELF:]] report against it
+            # INSIDE the turn (Clarify C3 — the runner never sees the parsed
+            # reply, the hook does).
+            LAB_OPEN_QUESTION.set(
+                await _open_question_for(
+                    await request.get(DeliveredRefsRepo), state_reader, key
+                )
+            )
             return await run_turn_with_confirm_lift(
                 state_reader,
                 sender,

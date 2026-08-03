@@ -9,6 +9,8 @@ paths incl. `dialog-output.md`. Auto-discovered — zero edits elsewhere.
 
 from __future__ import annotations
 
+from contextvars import ContextVar
+
 from dishka import Provider, Scope, provide
 from redis.asyncio import Redis
 
@@ -18,13 +20,27 @@ from libs.llm.engine.claude_pool import LabOperatorPool
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.llm.engine.normalizer_surface import build_lab_operator_config
 from libs.llm.engine.redis_session_store import RedisSessionStore
-from libs.llm.hooks.claim_guard import ClaimGuard, SelfReportCheck
+from libs.llm.hooks.claim_guard import (
+    ClaimGuard,
+    OpenQuestion,
+    RelayDutyCheck,
+    SelfReportCheck,
+)
 from libs.models.enums import Surface
 
 
 class LabDialogProcessManager(ClaudeProcessManager):
     """Distinct Dishka key for the composer (DI §15 — one subclass per
     surface manager; the intake operator manager stays untouched)."""
+
+
+# lab-one §4.6: the runner stamps the room's unanswered manager question here
+# immediately before the turn, and the Stop hook below reads it back. Proven at
+# Execute (T10 step 0 probe): a ContextVar set by the caller IS visible inside
+# the hook callback, so the check runs INSIDE the turn and can still redo it.
+LAB_OPEN_QUESTION: ContextVar[OpenQuestion | None] = ContextVar(
+    "LAB_OPEN_QUESTION", default=None
+)
 
 
 def lab_self_report_guard() -> ClaimGuard:
@@ -38,6 +54,32 @@ def lab_self_report_guard() -> ClaimGuard:
     return ClaimGuard(
         (),
         surface="lab",
+        relay_duty=RelayDutyCheck(
+            open_question_var=LAB_OPEN_QUESTION,
+            silent_retry_reason=(
+                "The manager's question {ids} is still open, and you reported"
+                " that this reply rests on it — but the answer never leaves this"
+                " room, so she never gets it. Raise the confirm with the"
+                " outgoing answer instead. If you misread and this reply is not"
+                " her answer, correct your [[SELF:]] report."
+            ),
+            anchor_retry_reason=(
+                "You are answering the manager's open question {ids}, but this"
+                " reply carries no [[REPLY: …]] line naming it — she cannot tell"
+                " which question you answered. Anchor it to the message you are"
+                " answering."
+            ),
+            # The literal JSON braces are DOUBLED — this string goes through
+            # `str.format(ids=…)`, where a bare `{"kind"` is a field reference
+            # and raises KeyError at block time (caught at Execute).
+            kind_retry_reason=(
+                "You are answering the manager's open question {ids}, so the"
+                " answer travels to HER: the confirm's [[FACTS:]] must be a"
+                ' relay_out addressed to the manager ({{"kind": "relay_out",'
+                ' "recipient": "manager", …}}).'
+            ),
+            alert_event="lab_relay_duty_unbacked",
+        ),
         self_check=SelfReportCheck(
             relay_by_confirm=True,
             missing_retry_reason=(
@@ -124,5 +166,9 @@ class LabDialogProvider(Provider):
             hooks=lab_self_report_guard().hooks(),
             # The one-retry loop replays the reply INSIDE the turn; the manager
             # default of 3 can cut a cured answer short (doctor precedent).
-            max_turns=5,
+            # D9: compose ≤2 + 2 belt redos + margin 2. The one-retry loop
+            # replays the reply INSIDE the turn, and the lab now carries TWO
+            # blocking belts (self-report + relay duty), so the manager default
+            # of 3 — and even the previous 5 — can cut a cured answer short.
+            max_turns=6,
         )

@@ -322,3 +322,55 @@ async def test_latest_manager_msg_at_is_none_for_a_silent_thread(
 ) -> None:
     repo = DeliveredRefsRepo(test_pool)
     assert await repo.latest_manager_msg_at(next(_chat_ids), 7) is None
+
+
+@_db_test
+async def test_manager_msg_ids_since_returns_only_the_unanswered_ones(
+    test_pool: asyncpg.Pool,
+) -> None:
+    """lab-one §4.6: «which manager questions are still open» — the ids newer
+    than the lab's last confirmed relay back."""
+    repo = DeliveredRefsRepo(test_pool)
+    chat = next(_chat_ids)
+    await repo.record(
+        chat_id=chat,
+        message_id=10,
+        thread_id=7,
+        kind=DeliveredKind.MANAGER_MSG,
+        ref={"sender_id": 1},
+    )
+    cut = await repo.latest_manager_msg_at(chat, 7)
+    assert cut is not None
+    await repo.record(
+        chat_id=chat,
+        message_id=11,
+        thread_id=7,
+        kind=DeliveredKind.MANAGER_MSG,
+        ref={"sender_id": 1},
+    )
+    assert await repo.manager_msg_ids_since(chat, 7, cut) == [11]
+    # None = nothing has been answered yet, so every question is still open.
+    assert sorted(await repo.manager_msg_ids_since(chat, 7, None)) == [10, 11]
+
+
+@_db_test
+async def test_manager_msg_ids_since_ignores_other_kinds_and_threads(
+    test_pool: asyncpg.Pool,
+) -> None:
+    repo = DeliveredRefsRepo(test_pool)
+    chat = next(_chat_ids)
+    await repo.record(
+        chat_id=chat,
+        message_id=20,
+        thread_id=7,
+        kind=DeliveredKind.FILE,
+        ref={"file_id": "f"},
+    )
+    await repo.record(
+        chat_id=chat,
+        message_id=21,
+        thread_id=8,
+        kind=DeliveredKind.MANAGER_MSG,
+        ref={"sender_id": 1},
+    )
+    assert await repo.manager_msg_ids_since(chat, 7, None) == []
