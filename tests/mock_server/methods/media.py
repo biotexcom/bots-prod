@@ -191,6 +191,7 @@ def handle_send_media_group(
     """
     chat_id = _safe_int(data.get("chat_id"))
     message_thread_id = _safe_int(data.get("message_thread_id"))
+    reply_to = _reply_to_message_id(data)
 
     if chat_id is None:
         return make_error_response("Bad Request: chat_id is required")
@@ -224,6 +225,7 @@ def handle_send_media_group(
             text=caption,
             photo=photo_sizes,
             message_thread_id=message_thread_id,
+            reply_to_message=reply_to,
         )
 
         message = _build_media_message(
@@ -251,6 +253,7 @@ def handle_send_video(
     caption = data.get("caption")
     reply_markup = data.get("reply_markup")
     message_thread_id = _safe_int(data.get("message_thread_id"))
+    reply_to = _reply_to_message_id(data)
 
     if chat_id is None:
         return make_error_response("Bad Request: chat_id is required")
@@ -266,6 +269,7 @@ def handle_send_video(
         reply_markup=reply_markup,
         video=video_data,
         message_thread_id=message_thread_id,
+        reply_to_message=reply_to,
     )
 
     message = _build_media_message(
@@ -323,6 +327,7 @@ def handle_send_document(
     caption = data.get("caption")
     reply_markup = data.get("reply_markup")
     message_thread_id = _safe_int(data.get("message_thread_id"))
+    reply_to = _reply_to_message_id(data)
 
     if chat_id is None:
         return make_error_response("Bad Request: chat_id is required")
@@ -341,6 +346,7 @@ def handle_send_document(
         reply_markup=reply_markup,
         document=document_data,
         message_thread_id=message_thread_id,
+        reply_to_message=reply_to,
     )
 
     message = _build_media_message(
