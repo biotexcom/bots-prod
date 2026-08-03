@@ -80,6 +80,38 @@ async def test_fetch_card_taskgroup_parallelism(
     fake_events.get_for_contact.assert_awaited_once_with(1)
 
 
+async def test_fetch_card_taskgroup_wraps_contact_not_found(
+    fake_contacts: AsyncMock,
+    fake_phones: AsyncMock,
+    fake_events: AsyncMock,
+) -> None:
+    """Guard for handlers-potential.md §30: fetch_card's real `asyncio.TaskGroup`
+    wraps a `ContactNotFoundError` raised by `get_by_id` in an `ExceptionGroup` —
+    the exact shape `handle_pot_list_open`'s `except* ContactNotFoundError` must
+    unwrap. Companion: test_list_handler.py's
+    test_pot_list_open_contact_not_found_shows_popup covers the unwrap side.
+    """
+    from apps.call_bot.errors import ContactNotFoundError
+
+    fake_contacts.get_by_id.side_effect = ContactNotFoundError(contact_id=42)
+    fake_phones.get_by_contact_id.return_value = []
+    fake_events.get_for_contact.return_value = []
+
+    svc = TraineeCardService(
+        contacts=fake_contacts, phones=fake_phones, events=fake_events
+    )
+    with pytest.raises(ExceptionGroup) as exc_info:
+        await svc.fetch_card(contact_id=42, telegram_id=1)
+
+    caught: ContactNotFoundError | None = None
+    try:
+        raise exc_info.value
+    except* ContactNotFoundError as eg:
+        caught = eg.exceptions[0]  # type: ignore[assignment]
+    assert isinstance(caught, ContactNotFoundError)
+    assert caught.contact_id == 42
+
+
 async def test_fetch_card_pins_the_age_at_the_send_to_lab_entry(
     fake_contacts: AsyncMock,
     fake_phones: AsyncMock,

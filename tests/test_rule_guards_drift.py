@@ -11,6 +11,8 @@ from __future__ import annotations
 import ast
 import json
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 from tests.boundary_helpers import _REPO_ROOT, iter_repo_files
@@ -361,4 +363,36 @@ def test_feature_router_packages_carry_an_access_layer() -> None:
         "feature package registers a router but carries NO access layer "
         "(middleware.md security checklist — a real regression):\n"
         + "\n".join(offenders)
+    )
+
+
+# --- testing.md §28: tests/ mypy debt is a SHRINK-ONLY ratchet (selfheal repair
+# 16). /lint only checks files changed since the last commit, so the tree-wide
+# tests/ mypy debt is invisible per task; this guard makes it visible and blocks
+# growth without demanding the pre-existing debt hit zero in one phase.
+_TESTS_MYPY_CEILING = 27  # counted 2026-08-03, `mypy tests/` — lower-only
+_MYPY_ERROR_LINE = re.compile(r"^tests/.*: error:", re.MULTILINE)
+_MYPY_SUMMARY_LINE = re.compile(
+    r"^(Found \d+ errors? in \d+ files?|Success: no issues found)", re.MULTILINE
+)
+
+
+def test_tests_dir_mypy_errors_do_not_grow() -> None:
+    proc = subprocess.run(
+        [sys.executable, "-m", "mypy", "tests/"],
+        capture_output=True,
+        text=True,
+        cwd=_REPO_ROOT,
+        check=False,
+        timeout=180,
+    )
+    assert _MYPY_SUMMARY_LINE.search(proc.stdout), (
+        "mypy did not finish normally (no summary line) — cannot judge the "
+        f"ratchet.\nstdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
+    )
+    count = len(_MYPY_ERROR_LINE.findall(proc.stdout))
+    assert count <= _TESTS_MYPY_CEILING, (
+        f"tests/ mypy errors grew to {count} (ceiling {_TESTS_MYPY_CEILING}, "
+        "shrink-only — testing.md §28): fix the new error(s) instead of raising "
+        "the ceiling.\n" + proc.stdout
     )

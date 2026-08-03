@@ -59,6 +59,11 @@ The completion GATE (distinct from the TDD loop's iterative runs):
 Commit each green task as a small, single-purpose commit. `git log` is the durable progress
 ledger — it (plus the plan) is what you trust after a context compaction; re-running done tasks
 is the costliest failure.
+Commit ONLY via an explicit pathspec of the task's own files (`git commit <path> <path> ...`) —
+NEVER `git add -u`, `git commit -a`, or a bare `git commit` after any foreign staging; name the
+dry gate's auto-staged artifacts in that same pathspec. After committing, read `git show --stat`
+and `git reset --soft HEAD^` if any file outside the declared set rode along (repair 152 — three
+commits carried unrelated dirty files past a no-pathspec commit).
 
 ## 5. Divergence / scope
 - Plan step wrong, or reality differs → STOP. Amend the PLAN first (say so, commit it), then the
