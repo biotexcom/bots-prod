@@ -28,24 +28,18 @@ memory (it lags releases and hallucinates). The skills are the source of truth f
 classes, retry semantics, config limits, a CLI / config-file format, a version, pricing — is a
 HYPOTHESIS to prove against a CURRENT source (`context7` → web → the installed package → official
 docs), NEVER an answer from memory. Prove the WHOLE surface the code touches (constructor + call +
-errors + retry + limits), not just the happy path. Spend the tokens — verification is cheap next to
-a red Execute or a prod incident. A fact may be left for an Execute "verify hook" ONLY when it is
-genuinely unverifiable at Plan (e.g. a signature in a not-yet-installed package) — and then it is
-EXPLICITLY flagged, never a silent default. The §6 GROUND-TRUTH gate enforces this.
+errors + retry + limits), not just the happy path — verification is cheap next to a red Execute or
+a prod incident. A fact may wait for an Execute "verify hook" ONLY when genuinely unverifiable at
+Plan (e.g. a signature in a not-yet-installed package), then EXPLICITLY flagged, never a silent
+default. The §6 GROUND-TRUTH gate enforces this.
 - ALWAYS READ IN FULL (apply to ~every code change here, and the project's own rules mandate
   them): `python-idioms` (how every line is written), `error-handling-patterns` (every path has
   error / except concerns + the handler matrix), `structured-logging` (logging.md mandates 100%
   behavioural capture on EVERY new code path — drift-locked), `python-testing-strategies` (TDD —
   every task writes tests).
 - MANDATORY by File Map (MUST read in full when the change touches that topic; skip only with
-  proof the topic is absent): `python-layered-architecture`
-  (new modules / layer placement), `python-design-patterns` (new abstraction / class / service),
-  `async-python-patterns` (TaskGroup / background / blocking / cancellation), `telegram-features`
-  (bot handlers / keyboards / FSM / webhooks), `postgres-patterns` (SQL / migrations),
-  `redis-patterns` (Redis state), `fastapi-patterns` (api/ routes), `test-quality` (complex
-  business logic — its own "when NOT" excludes thin CRUD / handlers / repos), `python-performance`
-  (perf-sensitive / hot paths), `docker-patterns` + `docker-networking-images` (deployment /
-  compose) — and ANY other relevant skill.
+  proof the topic is absent): the topic -> skill table lives in `file-map.md` NEXT TO THIS
+  SKILL — read it now, then every matching skill — and ANY other relevant skill.
 - `context7` — trigger: whenever a task NAMES a library / external API → verify its CURRENT API (§3).
 - `tighten-types` and `try-except` are EXECUTE-time audit skills (they edit + verify code) —
   run on the code you write (see `dev-execute`), NOT plan-reading skills.
@@ -78,13 +72,13 @@ EXPLICITLY flagged, never a silent default. The §6 GROUND-TRUTH gate enforces t
 - **Catalog check (MANDATORY):** read ALL the `dry` skill's card shards
   (`.claude/skills/dry/cards-*.md`) + `docs/system/dry-registry.md` IN FULL. The
   `docs/system/dry-symbols/` shards are GREP-ON-DEMAND, never a full read (generated indexes,
-  thousands of lines — owner 2026-07-30): grep the shards of the packages the plan CHANGES
-  for the plan's concepts/new symbol names; read only the hits. The plan carries a ledger line
-  "catalog checked: cards read <the cards-*.md filenames>; symbol shards grepped: <queries>;
-  nearest X, Y; why not reused" (or "reused: X"). A plan without it fails the REUSE-CATALOG gate. RE-RUN the reuse probe
+  thousands of lines — owner 2026-07-30): grep the shards of the packages the plan CHANGES for
+  the plan's concepts/new symbol names; read only the hits. The plan carries a ledger line
+  "catalog checked: cards read <filenames>; symbol shards grepped: <queries>; nearest X, Y; why
+  not reused" (or "reused: X") — without it the REUSE-CATALOG gate fails. RE-RUN the reuse probe
   (`uv run python -m tooling.dry.probe.reuse_probe "<concepts>"`) if Plan introduces ANY
-  component/concept the design's probe report did not cover — the REUSE-CATALOG ledger line
-  cites the design's probe report (or the re-run).
+  component/concept the design's probe report did not cover; the ledger line cites that report
+  (or the re-run).
 - **Relocation path-grep (MANDATORY when the phase moves / renames ANY file):** for EVERY file
   the phase moves, `grep -rn` its OLD path across the WHOLE repo — `tests/` AND source AND docs
   AND config (`.gitignore` / `.dockerignore` / Dockerfile). EVERY hit (incl. drift-locks reading
@@ -92,11 +86,10 @@ EXPLICITLY flagged, never a silent default. The §6 GROUND-TRUTH gate enforces t
   stale ref is hidden) is a repoint the plan MUST list as a task/step. Undercounted test repoints
   are the top cause of a red Execute — enumerate them at Plan, do not let the executor discover
   them one red run at a time.
-- **Cross-project DRY scan:** check whether another project already has this logic. If 2+
-  projects now need it (Rule of Three — the 3rd copy sharing the SAME reason to change), plan
-  the EXTRACTION to `libs/` as a task. NO premature abstraction (no speculative `libs/` move).
-- **Design for extraction:** write a NEW service behind a CLEAN interface so moving it to
-  `libs/` later is trivial — but keep it in-project until a 2nd consumer actually exists.
+- **Cross-project DRY + design for extraction:** check whether another project already has this
+  logic; at 2+ consumers (Rule of Three — the 3rd copy sharing the SAME reason to change) plan
+  the EXTRACTION to `libs/` as a task — NO speculative `libs/` move. Otherwise write the NEW
+  service behind a CLEAN interface in-project, so a later move is trivial.
 
 ## 4. Re-review the design — completeness
 Against the design: "what did we miss — is EVERY outcome / branch / error path covered?" Close
@@ -146,12 +139,7 @@ Shift-left — bake quality into each task so Post-work only CONFIRMS (does not 
   (backoff+jitter, transient-only) per outbound I/O, bilingual fallback + logger.exception
   (no silent failure).
 - TESTS: per task name the test(s) at the right layer (unit / integration / E2E), happy AND
-  failure path, edge cases parametrized. A task that specifies a session-continuity or
-  concurrency predicate (a session-store key, a queue-empty check, a lock/lease condition)
-  additionally names ONE deterministic wiring test against the REAL substrate, stubbing ONLY
-  the outermost transport — a substrate-mocked unit test cannot see it (retro 2026-07-18 §12:
-  `session_store=None` plus a semantically wrong `_queue_non_empty` predicate passed all 17
-  mocked-substrate unit tests).
+  failure path, edge cases parametrized; continuity/concurrency predicates: CONTINUITY-WIRING (§6).
 - LOGGING: name the structured events (flow_run_id + *_started / *_completed).
 - SECURITY: input validation, no SQL interpolation, secrets only in env.
 - MIGRATIONS: backward-compatible (expand→migrate→contract; two deploys for rename/drop) +
@@ -166,11 +154,9 @@ Re-read the finished plan with fresh eyes (main context — no subagent); create
 - DEPENDENCY: topological order valid; every `[P]` truly independent; two-deploy migrations split.
 - TESTABILITY: each task states exact test + run cmd + expected output; tests pin the requirement.
 - CONTINUITY-WIRING: every continuity/concurrency predicate the plan specifies (session-store
-  key, queue-empty check, lock/lease condition) has ONE task carrying a deterministic wiring
-  test against the REAL substrate, stubbing ONLY the outermost transport — no substrate-mocked
-  unit test substitutes for it (retro 2026-07-18 §12: f5 shipped a doctor dialog with no working
-  multi-turn memory — `session_store=None`, key = group chat id — and f5a's `_queue_non_empty`
-  predicate was semantically wrong, yet all 17 mocked-substrate unit tests passed).
+  key, queue-empty, lock/lease) has ONE task with a deterministic wiring test against the REAL
+  substrate, stubbing ONLY the outermost transport — mocked-substrate unit tests never
+  substitute (retro 2026-07-18 §12: two wrong predicates passed all 17 mocked unit tests).
 - FRESH-EXECUTOR: a zero-context engineer could follow it without a question.
 - SAFETY: each risky task has a rollback; irreversible actions flagged for a human checkpoint.
 - RELOCATIONS: every moved/renamed path was grepped repo-wide (§3) and EVERY hit has a repoint
