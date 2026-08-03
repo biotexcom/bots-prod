@@ -123,22 +123,19 @@ Retired in fix-2/f8c: `lab_final_check_error` (H1 now routes through `lab_intake
 | `lab_card_copy_lost` | ERROR | `send_id`, `copy` (`topic`/`board`), `message_id` — fix-4 F2-62: a twin card could not be edited. Paged (never the old silent WARNING) and re-posted by `lab_intake_service.py::_recreate_card`, unless the TOPIC itself is gone (then `open_topic` rebuilds it lazily) |
 | `lab_card_copy_recreated` | INFO | `send_id`, `copy`, `message_id` — the fresh copy landed and its id is rebound |
 
-## Lab General thread — files + relays (f8c rows 29/30)
+## Lab General thread — RETIRED events (f8c rows 29/30, dead since fix-3 T18 `ec386dc7c`)
 
-Files in the General thread (`board/handlers.py` → `lab_intake_service.py::intake_general_file`) and the General relay commit (`dialog/handlers.py`).
-
-| Event | Level | Keys |
-|---|---|---|
-| `lab_general_file_received` | INFO | `file_id`, `file_kind` — (row 30) an operator's file in the General thread; captured + glanced girl-lessly (never journaled), not the girl-topic intake |
-| `lab_general_file_captured` | INFO | `surface`, `contact_id`, `files_row_id`, `category` — the shared bare-capture seam captured + classified the General file |
-| `lab_general_file_capture_failed` | ERROR | `surface`, `chat_id`, `thread_id`, `contact_id` — the General file capture raised; the marker degrades to `[file] unclassified`, the thread stays observed |
-| `lab_general_file_*` (5 events) | — | RETIRED in fix-3 §4.19 (item t): General is board-only, the file path is deleted (grep empty) |
-| `lab_general_relay_delivered` | INFO | `pid`, `recipient`, `sent`, `edited` — (row 29) a General relay ✅ delivered to the resolved manager DM / doctor topic / doctor-group General |
-| `lab_general_relay_failed` | ERROR | `pid`, `recipient` — the General relay delivery raised after the keyboard was stripped; the error topic pages, recovery is a manual owner op (no retry UX) |
-| `lab_general_relay_already_committed` | INFO | `pid` — a second press queued behind an in-flight relay body found the dialog already closed |
-| `lab_general_relay_not_a_relay` | INFO | `pid` — a General ✅ resolved a non-RELAY_OUT payload; silent no-commit |
-| `observer_relay_no_recipient` | INFO | `pid`, `recipient`, `manager_id` — the General relay recipient could not be resolved; a polite refusal toast, the keyboard survives |
-| `lab_glance_evaluated` | INFO | `category`, `outcome` (`confirmed`) — one per stashed glance file at the ✅ press (fix-2: the ◀ `cancelled` path retired with the cancel handler) |
+General is board-only («General is the board and nothing else»): every human message
+there — files included — is deleted by `TopicGroupGuard` with the self-deleting hint,
+logged as `general_message_deleted` (§fix-3 new events below). Every event this
+section used to list is RETIRED, grep-empty since fix-3 T18: the girl-less file glance
+(`lab_general_file_received` / `lab_general_file_captured` /
+`lab_general_file_capture_failed`, row 30), the General relay commit
+(`lab_general_relay_delivered` / `lab_general_relay_failed` /
+`lab_general_relay_already_committed` / `lab_general_relay_not_a_relay` /
+`observer_relay_no_recipient`, row 29), and `lab_glance_evaluated`. Recorded so nobody
+hunts for them; a ✅ press landing on General today logs only
+`lab_confirm_general_ignored` (§Receive milestones + dialog).
 
 ## Service-message cleanup (F2-61 — `libs/telegram/service_messages.py` + `libs/middleware/feature/topic_group_guard.py`)
 

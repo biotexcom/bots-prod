@@ -732,7 +732,9 @@ returns `{"ok": False, "reason": "composed_summary_required"}` with NO
 On success both texts ride the `COLLECTED` lab_event payload AND
 `CandidateLabSink.analyses_collected(..., composed_ru=…, composed_uz=…)` into
 the girl's `analyses_collected` payload (additive keys —
-`apps/potential/adapters/lab_sink.py`). The tool relay
-(`apps/lab/mcp_tools.py::_run_collected`) turns the refusal into a directive
-naming exactly what is missing. A panel WITH deviations or ultrasound findings still
+`apps/potential/adapters/lab_sink.py`). A refusal is surfaced by
+`lab_intake_service.py::complete_collection` — it logs `lab_collect_refused`
+and returns the reason as an error text, so the caller re-dues the row (the
+old `apps/lab/mcp_tools.py::_run_collected` relay died with the tool, lab-one
+§4.13). A panel WITH deviations or ultrasound findings still
 collects without a summary — the accordion shows the data itself.

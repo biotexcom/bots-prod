@@ -16,8 +16,10 @@ from apps.lab.features.board.panels import AFC_SLOT_ID
 from apps.lab.models.enums import LabProgram
 from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.services.slot_matcher import (
+    MAX_TOKEN_EDITS,
     Escalation,
     EscalationReason,
+    _edit_distance_within,
     match_perception,
 )
 from apps.lab.services.slotting import SlottingInput
@@ -320,6 +322,26 @@ def test_the_matcher_never_invents_a_slot(
     )
     if isinstance(verdict, SlottingInput):
         assert {d.panel_item for d in verdict.decisions} <= known
+
+
+@given(left=st.text(max_size=8), right=st.text(max_size=8))
+def test_edit_distance_gate_agrees_with_true_levenshtein(
+    left: str, right: str
+) -> None:
+    """`_edit_distance_within(l, r, 1)` must equal `levenshtein(l, r) <= 1`.
+
+    The name gate's whole tolerance rides this predicate: too loose lets a
+    DIFFERENT name through (the one unacceptable error), too tight escalates
+    every transliteration slip. Pinned against a full Wagner-Fischer table so
+    the bounded shortcut can never drift from real edit distance."""
+    prev = list(range(len(right) + 1))
+    for i, a in enumerate(left, 1):
+        cur = [i]
+        for j, b in enumerate(right, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a != b)))
+        prev = cur
+    within = _edit_distance_within(left, right, MAX_TOKEN_EDITS)
+    assert within == (prev[-1] <= MAX_TOKEN_EDITS)
 
 
 def test_the_printed_rows_reach_the_slot() -> None:

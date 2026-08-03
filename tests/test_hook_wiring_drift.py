@@ -1,7 +1,9 @@
-"""Drift-lock: the hook park stays wired (harden-skill hooks.md §Placement & speed laws).
+"""Drift-lock: the hook park stays wired (harden-skill hooks.md §Placement & speed
+laws).
 
 Two invariants, both proven by today's manual sweep and locked here:
-- every registration in `.claude/settings.json` resolves to an EXISTING, EXECUTABLE file;
+- every registration in `.claude/settings.json` resolves to an EXISTING, EXECUTABLE
+  file;
 - every file in `.claude/hooks/` is WIRED — registered in settings, or called by another
   hook / a skill (the thin-wrapper pattern: dev-ledger-gate.sh delegates to
   commit-ledger-gate.sh). An unwired hook is dead code — the orphan law, hooks edition.
@@ -22,7 +24,8 @@ _HOOK_REF = re.compile(r"\.claude/hooks/([\w.-]+\.sh)")
 
 
 def _registered_hook_names() -> set[str]:
-    settings = json.loads((_REPO_ROOT / ".claude/settings.json").read_text(encoding="utf-8"))
+    settings_path = _REPO_ROOT / ".claude/settings.json"
+    settings = json.loads(settings_path.read_text(encoding="utf-8"))
     names: set[str] = set()
     for matchers in settings.get("hooks", {}).values():
         for matcher in matchers:
@@ -64,8 +67,8 @@ def test_every_hook_file_is_wired() -> None:
         if not called_by_other:
             orphans.append(hook.name)
     assert orphans == [], (
-        "hook file with no wiring (not in settings, not called by any hook/skill) — wire it "
-        "or retire it with a citation sweep:\n" + "\n".join(orphans)
+        "hook file with no wiring (not in settings, not called by any hook/skill) — "
+        "wire it or retire it with a citation sweep:\n" + "\n".join(orphans)
     )
 
 
@@ -153,4 +156,5 @@ def test_the_gate_still_ignores_what_it_never_governed(tmp_path: Path) -> None:
     owner-granted dry catalogue and the prod brains stay untouched."""
     for path in ("apps/main.py", ".claude/skills/dry/cards-lab.md",
                  "ai/surfaces/lab-operator/CLAUDE.md"):
-        assert _run_gate(tmp_path / path.replace('/', '_'), _NO_FORM, path).returncode == 0, f"{path} became gated"
+        run = _run_gate(tmp_path / path.replace('/', '_'), _NO_FORM, path)
+        assert run.returncode == 0, f"{path} became gated"
