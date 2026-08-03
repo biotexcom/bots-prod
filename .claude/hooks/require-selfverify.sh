@@ -9,6 +9,19 @@
 # plus REUSE-CATALOG, owner-authorized 2026-07-08 (dry design §4.8 — Plan catalog-check gate).
 # exit 2 is the only mechanism immune to the git-commit allow-list bypass.
 REQUIRED_GATES="OBSERVABILITY ERROR-SURFACING GROUND-TRUTH CROSS-REFS RED-FIXTURES PATH-PIN BLAST-GREP REUSE-CATALOG"
+# Birth-date clause (repair 368): a gate is demanded only of plans first committed AFTER
+# that gate existed — a plan born earlier is judged by the bar of its own day. The epochs
+# are LITERAL unix seconds on purpose: date-string conversion flags are GNU-only and this
+# hook must run on any POSIX box, so nothing here parses a human date at runtime.
+EPOCH_2026_07_04=1783123200   # CROSS-REFS + RED-FIXTURES (owner 2026-07-04) and PATH-PIN + BLAST-GREP (retro P2, same day)
+EPOCH_2026_07_08=1783468800   # REUSE-CATALOG (dry design §4.8)
+gate_epoch() {   # gate_epoch <GATE> -> unix seconds the gate became required; 0 = always
+  case "$1" in
+    CROSS-REFS|RED-FIXTURES|PATH-PIN|BLAST-GREP) printf '%s' "${EPOCH_2026_07_04:-0}" ;;
+    REUSE-CATALOG)                               printf '%s' "${EPOCH_2026_07_08:-0}" ;;
+    *)                                           printf '0' ;;
+  esac
+}
 INPUT=$(cat)
 CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty')
 # Shared classifier (repair 366/split-245a): quote/heredoc stripping + command-initial
@@ -29,11 +42,52 @@ ROOT=$(git -C "${CD:-$(printf '%s' "$INPUT" | jq -r '.cwd // "."')}" rev-parse -
 # reads --cached → the gate sees nothing. If any plan OR design doc is dirty/untracked while
 # the command both stages and commits, force separate calls so the staged docs are inspectable.
 if printf '%s' "$CMD" | grep -qE '(^|[;&|])[[:space:]]*git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+(add|commit[[:space:]]+-[A-Za-z]*a)'; then
-  DIRTY_PLANS=$( { git -C "$ROOT" diff --name-only; git -C "$ROOT" ls-files --others --exclude-standard; } 2>/dev/null \
-        | grep -E '^docs/development/plans/.+\.md$' | grep -vE '\-(design|archive)\.md$' || true)
+  # TOUCH SCOPE (repair 368, six recorded false-fires): only a doc this very command would
+  # STAGE can hide from the --cached read below. A plan that is merely dirty (or untracked)
+  # while the commit never touches it was blocked for nothing — parse the `git add`
+  # pathspecs and keep only the docs this command actually stages.
+  ADD_SEG=$(printf '%s' "$CMD" | grep -oE '(^|[;&|])[[:space:]]*git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+add([[:space:]][^;&|]*)?' | head -1)
+  HAS_ADD=0; STAGES_ALL=0; PATHSPECS=""
+  if [ -n "$ADD_SEG" ]; then
+    HAS_ADD=1
+    for w in $(printf '%s' "$ADD_SEG" | sed -E 's/.*[[:space:]]add([[:space:]]|$)/ /'); do
+      case "$w" in
+        -A|--all|-u|--update|.|:/|'*') STAGES_ALL=1 ;;
+        -*) ;;                                       # any other flag carries no pathspec
+        *)  PATHSPECS="$PATHSPECS $(printf '%s' "$w" | sed -e "s/^['\"]//" -e "s/['\"]\$//")" ;;
+      esac
+    done
+    [ -z "${PATHSPECS// /}" ] && STAGES_ALL=1        # bare `git add` → treat as stage-all
+  fi
+  commit_touches() {   # commit_touches <path> <tracked|untracked> -> 0 when this command stages it
+    if [ "$HAS_ADD" = 0 ]; then                      # `git commit -a` stages tracked-modified only
+      [ "$2" = tracked ]; return $?
+    fi
+    [ "$STAGES_ALL" = 1 ] && return 0
+    local p
+    for p in $PATHSPECS; do
+      p=${p%/}
+      [ "$1" = "$p" ] && return 0
+      case "$1" in "$p"/*) return 0 ;; esac
+    done
+    return 1
+  }
+  touched_only() {     # touched_only <tracked|untracked> — filters stdin paths
+    local f
+    while IFS= read -r f; do
+      [ -z "$f" ] && continue
+      commit_touches "$f" "$1" && printf '%s\n' "$f"
+    done
+  }
+  # GENRE (repair 368): ONLY *-plan.md carries a Self-verify duty — a case bank, an
+  # accumulator or any other doc parked in plans/ is not a plan and was never gated.
+  DIRTY_PLANS=$( { git -C "$ROOT" diff --name-only 2>/dev/null \
+        | grep -E '^docs/development/plans/.+-plan\.md$' | touched_only tracked
+    git -C "$ROOT" ls-files --others --exclude-standard 2>/dev/null \
+        | grep -E '^docs/development/plans/.+-plan\.md$' | touched_only untracked; } || true)
   # untracked (would-be-added) design docs also hide from the reuse-verdict gate below
   DIRTY_DESIGNS=$(git -C "$ROOT" ls-files --others --exclude-standard 2>/dev/null \
-        | grep -E '^docs/development/plans/.+-design\.md$' || true)
+        | grep -E '^docs/development/plans/.+-design\.md$' | touched_only untracked || true)
   if [ -n "$DIRTY_PLANS$DIRTY_DESIGNS" ]; then
     {
       echo "BLOCKED — combined stage+commit hides plan/design docs from this gate."
@@ -89,16 +143,25 @@ done <<EOF
 $NEW_DESIGNS
 EOF
 
-# plan docs staged for THIS commit, excluding *-design.md (designs have no plan gate)
-# and *-archive.md (frozen reference docs — no Self-verify block to maintain)
+# plan docs staged for THIS commit. GENRE (repair 368): the gate binds *-plan.md ONLY —
+# a design (*-design.md), an archive, a case bank or any other doc that merely lives in
+# plans/ has no Self-verify duty and blocking it was a false-fire.
 PLANS=$(git -C "$ROOT" diff --cached --name-only 2>/dev/null \
-        | grep -E '^docs/development/plans/.+\.md$' | grep -vE '\-(design|archive)\.md$' || true)
+        | grep -E '^docs/development/plans/.+-plan\.md$' || true)
 [ -z "$PLANS" ] && exit 0      # not a Plan-stage commit → allow
 
 PROBLEMS=""
 while IFS= read -r f; do
   [ -z "$f" ] && continue
+  # TOUCH SCOPE (repair 368): re-validate a plan ONLY when this commit changes the plan's
+  # OWN BODY. A staged entry with no hunk (a mode-only / metadata-only change) brings no
+  # new content to verify, so re-opening the whole gate on it is a false-fire.
+  git -C "$ROOT" diff --cached -U0 -- "$f" 2>/dev/null | grep -q '^@@' || continue
   BLOB=$(git -C "$ROOT" show ":$f" 2>/dev/null) || continue          # the STAGED version
+  # birth date of THIS file — the bar it is judged by (empty/garbage → judged as new: the
+  # fallback is always the STRICTER side, never a silent skip)
+  BIRTH=$(git -C "$ROOT" log --diff-filter=A --format=%ct -- "$f" 2>/dev/null | tail -1)
+  case "$BIRTH" in ''|*[!0-9]*) BIRTH=$(date +%s) ;; esac
   if ! printf '%s' "$BLOB" | grep -qE '^## *[0-9.]* *Self-verify'; then
     PROBLEMS="${PROBLEMS}
   - ${f}: missing '## Self-verify' block"
@@ -113,6 +176,9 @@ while IFS= read -r f; do
   # the always-required gates (REQUIRED_GATES — eight as of 2026-07-08) must be PRESENT
   # (not just complete) — a plan that omits them would otherwise pass the unchecked-box scan.
   for kw in $REQUIRED_GATES; do
+    GATE_TS=$(gate_epoch "$kw")
+    case "$GATE_TS" in ''|*[!0-9]*) GATE_TS=0 ;; esac   # unknown epoch → gate always required
+    [ "$BIRTH" -lt "$GATE_TS" ] && continue             # the plan predates this gate
     printf '%s' "$SECTION" | grep -q "$kw" || PROBLEMS="${PROBLEMS}
   - ${f}: Self-verify missing required gate '${kw}'"
   done
