@@ -67,6 +67,7 @@ from libs.providers.topic_turns import TopicTurnsProvider
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.storage.blob import BlobStore
 from libs.templates.observer import ObserverTemplates
+from libs.vision.prefetch import VisionPrefetchService
 from tests.mock_server.helpers import topic_storage_key
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session"), pytest.mark.timeout(30)]
@@ -104,6 +105,13 @@ class _E2EInfra(Provider):
         self._pool = pool
         self._settings = settings
         self._bot = bot
+
+    @provide(scope=Scope.APP)
+    def vision_prefetch(self) -> VisionPrefetchService:
+        # lab-one §4.11: LabIntakeProvider takes the prefetch registry; the real
+        # one hangs off the whole vision stack, so the boundary is mocked here
+        # exactly like every other external in this container.
+        return AsyncMock(spec=VisionPrefetchService)
 
     @provide(scope=Scope.APP)
     def settings(self) -> Settings:
