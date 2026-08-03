@@ -81,10 +81,13 @@ async def run_claude(launch: Launch, *, claude_bin: str = "claude") -> ClaudeOut
         logger.warning("claude_proc_cancelled")
         raise
     if proc.returncode != 0:
+        # stdout carries the CLI's error envelope (API errors land there with
+        # an empty stderr) — dropping it made run-10's fast deaths undiagnosable.
         logger.warning(
             "claude_proc_nonzero_exit",
             returncode=proc.returncode,
             stderr=stderr.decode(errors="replace")[:500],
+            stdout=stdout.decode(errors="replace")[:500],
         )
         return _failed(f"exit {proc.returncode}")
     return _parse_outcome(stdout.decode(errors="replace"))
