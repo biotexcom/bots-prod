@@ -252,21 +252,21 @@ NEW, learned at Plan (each cost real time to find — do not re-derive):
   certifies nothing — Execute is the real judge, and a task that turns out under-specified
   is a defect to journal, not to argue with.
 
-## Branch state — NOT merged (read before starting Execute)
-Everything (the Design pair + the Plan commits `aaa9760c3` · `1ee1eab49` · `4d75524c3` ·
-`ab9dbcb57` · `ff9de55e5`) lives ONLY on `worktree-primary-transition`. `master` sits at
-`7ab395e0a` and is a strict ancestor, so the fast-forward is clean and conflict-free.
+## Branch state — merged into `master`
+The Design pair and every Plan commit are on `master` (fast-forwarded from
+`worktree-primary-transition` at the close of the Plan session). **Execute starts on
+`master` in the main checkout** — no merge step, nothing to fetch.
 
-The merge was ATTEMPTED at the end of the Plan session and BLOCKED: `checkout-claim-guard.sh`
-runs in enforce mode and the main checkout carries a live claim from another session
-(`a0ef4581-…`, PID 329926, claimed 09:55, still running). That checkout is ON `master`
-with a clean tree, so moving the ref under a live session is exactly what the guard exists
-to prevent — the block is correct in mechanism even if that session is working elsewhere.
+Worth knowing, because it cost this session two attempts: the first merge was BLOCKED by
+`checkout-claim-guard.sh` (enforce mode) — another session's claim on the main checkout was
+1 h 55 min old and still counted live. The claim's own TTL is **2 h of write-idleness**
+(`CHECKOUT_CLAIM_TTL_S=7200`, refreshed on every write), so it released itself and the
+second attempt went through the guard normally. If a future stage meets the same block:
+read the claim's mtime (`stat -c %y <checkout>/.git/session-claim`) — under 2 h means wait,
+over means it is already free. Never route around the guard.
 
-**Execute must NOT start on `master` assuming the plan is there.** Either work in this
-worktree (its branch already has everything), or first fast-forward `master` onto
-`worktree-primary-transition` from a session that owns the main checkout, then remove this
-worktree (`git worktree remove <path>` + `git worktree prune`).
+The worktree is still on disk; remove it once Execute has a home
+(`git worktree remove <path>` + `git worktree prune`).
 
 ## NEXT
 Execute — invoke `dev-execute` → work through
