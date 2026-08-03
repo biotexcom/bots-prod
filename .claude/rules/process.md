@@ -8,6 +8,14 @@ Every feature moves through four stages, each in a FRESH `/clear`'d session:
 **Design → Plan → Execute → Post-work.**
 
 ## At session START (MANDATORY, in order)
+0. **Are the hooks even registered?** Every session here opens with `selfheal: doors=… open=…
+   unreported-fixed=…` (the `SessionStart` hook; it has no silent branch). Line ABSENT = the
+   repo's hooks are NOT registered — `claude` was launched from the wrong directory (`/root`,
+   not `/root/clinic-bot` or a worktree under it), so `$CLAUDE_PROJECT_DIR` never resolved here
+   and the write-gate, rules-gate, ledger gates and this line are ALL silently off; nothing
+   looks broken — gated edits just succeed unchecked. STOP: no gated work — exit, relaunch from
+   `/root/clinic-bot` (or its worktree), restart this sequence. Cost of walking past it once: a
+   whole Execute stage ran with every gate absent (repair 258).
 1. Open the phase hand-off `docs/development/handoff/<phase>.md` (unsure which? list that dir).
    No hand-off yet → it's a NEW, un-seeded phase: read `docs/development/backlog.md`, then
    invoke `dev-design`. The hand-off is created WHEN Design completes (not before).
@@ -59,6 +67,17 @@ Before `git merge master → main`, run code-quality audits via the slash comman
 ## Hard boundaries (MANDATORY)
 - `.claude/settings.json` is READ-ONLY — owner's button, always. `.claude/hooks/*` are OPEN
   behind their battery (battery-gated; the doors table in `.claude/rules/selfheal.md`).
+- **LIVE-FIRE probe — hooks that read their own process context.** A hook inspecting the
+  process it runs INSIDE — `$PPID`, `/proc/*/cmdline`, the ancestor tree, its own path/`$0` —
+  is NOT proven repaired by a green scenario battery: the battery feeds fake stdin to a shell
+  the real event never spawns, so the one thing the hook reads is the one thing the battery
+  fakes. Such a repair needs, in the SAME change, ≥1 LIVE-FIRE probe — trigger the real event
+  in a real session on the real topology, read the real outcome. Green battery + no live-fire
+  probe = NOT DONE. This binds `harden-skill`'s hook reference (`hooks.md` § RED definitions —
+  the scenario battery): for this hook class that battery stays NECESSARY, never SUFFICIENT.
+  Evidence: the `checkout-claim` gate passed 27 green battery scenarios and failed live TWICE —
+  `$PPID` was an ephemeral wrapper, and a cmdline substring false-matched the hook's own
+  `.claude/hooks` path (repair 258).
 - `.claude/rules/*` and root `CLAUDE.md` are OPEN to the cycle (selfheal ф2/ф5 opened them;
   the `state` table in the selfheal DB holds the live door values; the doors table in
   `.claude/rules/selfheal.md` mirrors them and is drift-locked to its keys).
