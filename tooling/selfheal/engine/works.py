@@ -64,6 +64,17 @@ SELECT id, repair_class, red_evidence FROM repairs
 WHERE status = 'proposal' ORDER BY id
 """
 
+#: Parked rows: two attempts spent, then silence. Without this section the
+#: retro never saw them — a demoted row's only automatic exit was the 90-day
+#: expiry (run 17 gap, journal 365). The verifier's last refusal rides along:
+#: it names exactly which prescription parts were missing.
+_DIGEST_PARKED = """\
+SELECT id, repair_class, attempts, action, probe,
+       meta ->> 'verdict_reason' AS verdict_reason
+FROM repairs
+WHERE status = 'waiting' ORDER BY id
+"""
+
 _DIGEST_MEDIANS = """\
 SELECT meta ->> 'stage' AS stage, name,
        percentile_cont(0.5) WITHIN GROUP (ORDER BY value) AS median
@@ -77,7 +88,9 @@ _DIGEST_MAX_CHARS = 500
 
 
 def build_retro_digest(
-    rows: Sequence[asyncpg.Record], medians: Sequence[asyncpg.Record]
+    rows: Sequence[asyncpg.Record],
+    medians: Sequence[asyncpg.Record],
+    parked: Sequence[asyncpg.Record] = (),
 ) -> str:
     """Render the retro's inputs, truncating HONESTLY (never silently)."""
     lines: list[str] = ["OBSERVATIONS (id | class | evidence):"]
@@ -87,6 +100,22 @@ def build_retro_digest(
     if len(rows) > _DIGEST_MAX_ROWS:
         lines.append(f"... and {len(rows) - _DIGEST_MAX_ROWS} more rows")
     if not rows:
+        lines.append("(none)")
+
+    lines.append("")
+    lines.append(
+        "PARKED (id | attempts | action | probe | verifier's last refusal):"
+    )
+    for row in parked[:_DIGEST_MAX_ROWS]:
+        action = (row["action"] or "")[:_DIGEST_MAX_CHARS]
+        probe = (row["probe"] or "")[:_DIGEST_MAX_CHARS]
+        refusal = (row["verdict_reason"] or "(none recorded)")[:_DIGEST_MAX_CHARS]
+        lines.append(
+            f"{row['id']} | {row['attempts']} | {action} | {probe} | {refusal}"
+        )
+    if len(parked) > _DIGEST_MAX_ROWS:
+        lines.append(f"... and {len(parked) - _DIGEST_MAX_ROWS} more rows")
+    if not parked:
         lines.append("(none)")
 
     lines.append("")
@@ -315,7 +344,9 @@ async def run_works(
     the DB rights and moves their sanitized output mechanically (C2 split).
     """
     digest = build_retro_digest(
-        await pool.fetch(_DIGEST_ROWS), await pool.fetch(_DIGEST_MEDIANS)
+        await pool.fetch(_DIGEST_ROWS),
+        await pool.fetch(_DIGEST_MEDIANS),
+        await pool.fetch(_DIGEST_PARKED),
     )
     legs = (
         (

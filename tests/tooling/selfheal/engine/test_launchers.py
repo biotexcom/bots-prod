@@ -221,6 +221,10 @@ def test_retro_launch_is_read_only_and_carries_the_data_warning() -> None:
     # Run 16: bot-code findings leave the machine via their own verb.
     assert "Exactly four verbs exist" in prompt
     assert '"bot_task"' in prompt and "repairs the ESTATE only" in prompt
+    # Run 17: a cmd probe must attest EVERY part, and PARKED rows are the
+    # retro's to advance — cluster/equip/bot_task/reject, never silence.
+    assert "COVER every part" in prompt
+    assert "PARKED rows" in prompt and "revives it with fresh" in prompt
 
 
 def test_mock_sync_and_checkup_launches_use_sonnet() -> None:
