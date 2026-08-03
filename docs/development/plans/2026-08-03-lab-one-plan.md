@@ -1823,6 +1823,16 @@ reader, other surfaces).
 
 Design §4.21. Implementation branch chosen by Task 2's probe.
 
+**T2 probe RESULT (run at Execute 2026-08-03): GREEN → branch A.** The CLI DOES
+deliver `tool_response` on PostToolUse. Payload keys, verbatim: `cwd`,
+`duration_ms`, `hook_event_name`, `permission_mode`, `session_id`, `tool_input`,
+`tool_name`, `tool_response`, `tool_use_id`, `transcript_path`. **Shape gotcha:**
+for an in-process MCP tool the value is the tool's CONTENT BLOCK LIST, e.g.
+`[{"type": "text", "text": "candidates: …"}]` — not the dict the tool function
+returned. So the check must walk the blocks and read `text`, never
+`tool_response["content"]` or a bare `str()`. The `ToolSignals` fallback is NOT
+used.
+
 **Files:** `libs/llm/hooks/claim_guard.py` (`CandidateCoverageCheck`),
 `apps/potential/providers/normalizer.py` — `NormalizerProvider.normalizer_process_manager`
 builds the `NormalizerProcessManager` the producer dialog drives
