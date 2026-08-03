@@ -111,10 +111,11 @@ def build_lab_operator_config(
     operator_pool: ClaudePool,
     common_paths: tuple[str, ...] = (),
 ) -> SurfaceConfig:
-    """The lab-operator surface (design §1.2). Sonnet 5 text-reasoning (fix-2b
-    §4.1) over the reader's facts; UZ output; no SDK built-ins (its hands are the
-    MCP read_file + record_analysis); memory-less — STATE/HISTORY rebuilt from the
-    DB each call. `common_paths` (the shared `ai/common/rules/*` fragments —
+    """The lab-operator surface (design §1.2). Opus 5 text reasoning (owner
+    2026-07-27) over the reader's facts; UZ output; no SDK built-ins — since
+    lab-one §4.13 its ONE hand is `read_file` (the slotting tools it used to
+    hold are retired: code slots, the brain answers exceptions and relays);
+    memory-less — STATE/HISTORY rebuilt from the DB each call. `common_paths` (the shared `ai/common/rules/*` fragments —
     messaging, conductor, dialog-output) are appended to the brain in order."""
     return SurfaceConfig(
         surface=Surface.LAB_OPERATOR,

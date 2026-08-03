@@ -42,28 +42,28 @@
 
 ## Intake (LAB2 — `lab/services/lab_intake_service.py`)
 
-Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_completed` bracket every intake; `outcome` ∈ `accepted` / `accepted_stale` (legacy — no writer since fix-1 D4) / `rejected_*` / `duplicate` / `not_a_form` / `queued` / `no_trail_fallback` (fix-1: a clean operator turn recorded nothing — the `could_not_process` reply is shown and the journal row is `mark_done`d, NO paid re-run).
+Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_completed` bracket every intake; `outcome` ∈ `accepted` / `accepted_stale` (legacy — no writer since fix-1 D4) / `rejected_*` / `duplicate` / `not_a_form` / `queued`. **lab-one §4.13 retired `no_trail_fallback`** — a clean run with no trail is now unreachable (the matcher either records or forks), so reaching it parks and pages instead of showing a fallback reply.
 
 | Event | Level | Keys |
 |---|---|---|
 | `lab_intake_started` | INFO | `file_kind`, `attempt`, `flow_run_id`, `lab_send_id` |
 | `lab_intake_journaled` | INFO | `queue_id` — (fix-2 §4.11б) the queue row is INSERTed FIRST OF ALL (attempt 0), BEFORE the download, born `status='processing'` with `next_attempt_at = now + PROCESSING_DEADLINE_S`=900 s; a crash anywhere later → the poller reclaims it after the deadline (`JOURNAL_GRACE_S` retired) |
 | `lab_intake_capture_skipped` | INFO | `has_gs_uri` — (fix-2 §4.11а B2) a `files` row already existed for this telegram file_id, so capture was skipped (idempotent probe, not the attempt counter) |
-| `lab_intake_download_failed` | WARNING | `error` — (fix-2 §4.11а) the download exhausted its stamina mini-retry; the ladder shows «retrying» and the journal row is re-dued (never lost, never silent) |
-| `lab_intake_completed` | INFO | `outcome` (adds `final_check_failed` — fix-2 H1) , `flow_run_id`, `lab_send_id` |
+| `lab_intake_download_failed` | WARNING | `error` — the download exhausted its stamina mini-retry and the journal row is re-dued. lab-one §4.16: SILENT toward the lab — the «retrying» notice is deleted, since a retry that will probably succeed is not an outcome; the poller's dead-letter line is the terminal notice |
+| `lab_intake_completed` | INFO | `outcome`, `flow_run_id`, `lab_send_id` (lab-one dropped `final_check_failed` with the `final_check` turn) |
 | `vision_montage_started` | INFO | (conduit-1a) `tid` — ffmpeg montage begins in the Claude fallback reader (`libs/vision/claude_reader.py`; moved out of intake — Gemini now reads video gs:// natively) |
 | `vision_montage_completed` | INFO | (conduit-1a) `montage_bytes` (NEVER raw frames/bytes), `tid` |
 | `lab_analysis_recorded` | INFO | `send_id`, `verdict`, `filled`, `total` |
-| `uzbek_latin_guard_fired` | INFO | (ф1а §4.23-H item 8) `send_id`, `file_id`, `original`, `latinized` — the operator's Uzbek line carried a Cyrillic character (measured ≈1/3 of runs; prompt wording cannot stop it); `record()` transliterated it deterministically before the trail write, so zero Cyrillic is stored or rendered from `seen_description`. Fires ONLY on a real leak — its rate IS the brain's leak rate (pinned by `test_record_keeps_quiet_when_the_line_is_already_latin`) |
+| `uzbek_latin_guard_fired` | INFO | (ф1а §4.23-H item 8) `send_id`, `file_id`, `original`, `latinized` — the Uzbek line carried a Cyrillic character; `record()` transliterated it deterministically before the trail write, so zero Cyrillic is stored or rendered from `seen_description`. Fires ONLY on a real leak (pinned by `test_record_keeps_quiet_when_the_line_is_already_latin`). Its meaning CHANGED at lab-one §4.13: the line is now composed by CODE from the eye's reading, so the rate is no longer a brain leak-rate — it measures how often lab forms are PRINTED in Cyrillic |
 | `uzbek_latin_guard_dropped_char` | WARNING | (ф1а Post-work) `send_id`, `file_id`, `dropped`, `original`, `latinized` — the line carried a Cyrillic codepoint outside the Uzbek+Russian map, so the guard DELETED it (its one lossy path) rather than transliterating. Loud on purpose: a dropped character mangles a word, and at INFO it would be indistinguishable from a clean transliteration |
 | `lab_duplicate_foreign_detected` | INFO | (fix-2b §4.3) `send_id`, `contact_id`, `duplicate_of_contact_id`, `file_id` — the anti-fraud guard found this file's bytes already SLOTTED for ANOTHER girl → verdict `rejected_duplicate_foreign` |
 | `lab_duplicate_guard_skipped` | WARNING | (fix-2b §4.3) `reason` (`no_contact` — pre-1c send · `no_files_row` — capture bug signal), `file_id` — a missing prerequisite skips the guard LOUDLY; intake is never blocked, no error-topic page (business signal, owner F4) |
 | `lab_collected` | INFO | `send_id` — the AI «collected» approval landed (writes the `collected` lab_event) |
-| `lab_collected_confirmed` | INFO | `send_id` — the final-check operator run confirmed completeness, the green card rendered |
+| `lab_collected_confirmed` | INFO | `send_id` — completeness confirmed and the green card rendered. lab-one §4.14: CODE confirms it (`complete_collection`); the `final_check` operator run is retired |
 | `lab_intake_unexpected` | ERROR | `attempt` — an unexpected infra error/bug mid-intake; the file is parked + the traceback reaches the error topic (the operator-ended-without-recording case is now a `lab_intake_completed` `outcome=queued`) |
 | `lab_intake_render_failed` | ERROR | (fix-1 #11) the reply/card render RAISED after the file was already recorded — a recorded file is NEVER re-queued, so this is logged loud (→ error topic) instead of parked |
 | `lab_intake_no_trail` | WARNING | `file_id` — (fix-1 #12E) a clean operator turn recorded nothing and returned no error; the `could_not_process` fallback reply is shown, the row is `mark_done`d, no re-run |
-| `lab_intake_error` | ERROR | `category`, `error` — a Claude failure (now ALSO the `final_check` completeness turn — fix-2 H1), throttled ~1/h per category before the error topic |
+| `lab_intake_error` | ERROR | `category`, `error` — an engine or vision-infra failure, throttled ~1/h per category before the error topic |
 | `lab_intake_error_throttled` | WARNING | `category` — a Claude failure suppressed by the 1/h throttle |
 | `lab_sink_write_failed` | ERROR | `send_id` — (fix-2 H2) the collected sink write failed on an INFRA error; `collected_reported` stays False so the next `mark_collected` replays it (a BUG propagates, is NOT logged here) |
 | `lab_blood_type_verified` | INFO | (ф3 §4.5) `send_id`, `contact_id` — a `record()` closing the `blood_group_rh` slot with a valid `blood_type` fired the sink's `blood_type_verified` hook (overwrites `contacts.blood_type` + audit event) |
@@ -72,10 +72,27 @@ Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_c
 | `lab_accepted_sink_failed` | ERROR | (primary-and-transition §4.1) `send_id` — the boundary milestone could not be written on an INFRA error; swallowed, and the next accepted file of the same round retries it (grill G1); a BUG propagates |
 | `lab_intake_outcome_posted` | INFO | `file_id`, `verdict`, `message_id` — (f8c row 24) the SINGLE outcome reply was POSTED as a native reply to the file message (the ⏳→👀→verdict edit ladder is gone; failures now stay silent in-topic + page the error topic) |
 | `lab_known_file_reused` | INFO | `file_id`, `reused_from_file_id`, `verdict` — (f8c row 26) the girl re-sent byte-identical bytes she already sent; the stored outcome (🔁 duplicate, or the copied rejection line) was posted with zero vision |
-| `lab_glance_forked` | INFO | `send_id`, `file_id`, `category`, `files_row_id` — (f8c row 27) a non-analysis file (selfie/receipt/passport) was routed to the observer as a marker line instead of the paid operator |
-| `lab_glance_no_conductor` | WARNING | `file_id`, `category` — the glance fork is unwired (no conductor); the file falls back to the analysis arm rather than being lost |
+| `lab_glance_forked` | INFO | `send_id`, `file_id`, `category`, `reason`, `files_row_id` — the file was routed to the girl-topic conductor as a marker line for the ONE conversational operator. lab-one §4.13 generalized it: the trigger is now the matcher's escalation (`reason`), not the glance category |
+| `lab_glance_no_conductor` | WARNING | `file_id`, `reason` — the exception fork is unwired (no conductor), so the file has nowhere to be answered; it PARKS and pages rather than being marked handled (lab-one §4.13 — marking it done would drop it silently) |
 
-Retired in fix-2/f8c: `lab_final_check_error` (H1 now routes through `lab_intake_error`), `lab_header_post_failed` / `lab_header_anim_failed` (the text N/M header + walking-dots animator are gone — the pinned unified card replaces them, §4.11B).
+### lab-one — the code-slotting events
+
+| Event | Level | Keys |
+|---|---|---|
+| `lab_slot_matched` | INFO | (§4.13) `file_id`, `slots` (the panel ids the reading fills), `in_panel` — CODE routed the file with ZERO Claude turns. Its RATE against `lab_slot_escalated` is the phase's headline metric |
+| `lab_slot_escalated` | INFO | (§4.13) `file_id`, `reason` (`unreadable` / `unknown_whose` / `disputed_match` / `non_analysis`), `detail` (the MACHINE reason, never a human sentence) — the matcher declined and the ONE conversational operator answers this file |
+| `lab_perceive_raised` | ERROR | (§4.13) `file_id` — the read itself raised (not a returned infra error); the file parks and the poller retries |
+| `lab_intake_outcome_silent` | INFO | (§4.15) `file_id`, `verdict` — the verdict is in `SILENT_VERDICTS`, so NO reply was posted. The slot card is the confirmation; this event is what still answers «what happened to this file» |
+| `lab_file_too_large_for_cloud` | WARNING | (§4.18) `file_id`, `send_id` — larger than `CLOUD_FILE_SIZE_LIMIT_BYTES` on the cloud transport. A CERTAIN rejection: one honest line, `mark_done`, never parked (identical bytes would fail identically) |
+| `lab_collect_summary_started` / `lab_collect_summary_completed` | INFO | (§4.14) `send_id` — the panel closed all-normal, so code asked the brain for the two summary texts and got them back. Paired, per `logging.md` §13 |
+| `lab_collect_summary_raised` | ERROR | (§4.14) `send_id` — the summary turn raised; the round does NOT close (F2-59 requires the texts), and the error reaches the topic |
+| `lab_intake_completion_raised` | ERROR | (§4.14) `send_id` — the completion check itself raised AFTER the file was recorded; logged loud rather than parked (a recorded file is never re-queued, #11) |
+| `lab_relay_duty_unbacked` | ERROR | (§4.6) the relay-duty belt's SECOND violation on one batch — the answer still does not leave the room after one redo, so the turn passes LOUDLY to the error topic rather than blocking the room. The first violation is a silent in-batch redo (`claim_guard_retry`, `libs/llm/hooks/claim_guard.py`) |
+| `lab_transport_mode` | INFO | (§4.18) emitted at board boot — which Telegram transport this process is on (local Bot API vs cloud), so a size rejection in the log can be read against the transport that caused it |
+
+**Two names the lab-one PLAN listed that were never emitted** (recorded so nobody hunts for them): `lab_topic_tail_deleted` — the closed-round deletion runs through the SHARED sweep, which logs `topic_sweep_run` with a `deleted` count (`libs/topics/topic_service.py`); and `lab_relay_duty_retry` — the first relay violation reuses the shared belt event `claim_guard_retry` rather than minting a lab-specific one.
+
+Retired in fix-2/f8c: `lab_final_check_error` (H1 now routes through `lab_intake_error`), `lab_header_post_failed` / `lab_header_anim_failed` (the text N/M header + walking-dots animator are gone — the pinned unified card replaces them, §4.11B). Retired in lab-one: `lab_intake_no_trail` and the `no_trail_fallback` outcome (unreachable by construction, §4.13), `lab_glance_evaluated` (the glance no longer routes).
 
 `lab_events` DB types written here (append-only, `lab_events.event_type`): `analysis_slotted` (one per filled slot), `analysis_rejected` (a non-accepted verdict; fix-2b §4.3 adds `payload.duplicate_of_contact_id` when the verdict is `rejected_duplicate_foreign`), `file_queued` (Claude down → parked), `collected` (the final approval), `collected_reported` (fix-2 H2 — the sink milestone landed; drives the replay-until-True guard).
 
@@ -86,8 +103,8 @@ Retired in fix-2/f8c: `lab_final_check_error` (H1 now routes through `lab_intake
 | `lab_intake_poller_started` | INFO | — |
 | `lab_intake_poller_completed` | INFO | — |
 | `lab_intake_rescued` | INFO | `queue_id`, `overdue_s` — (fix-2 §4.11б) a `status='processing'` row past its 900 s deadline is a CRASHED in-flight attempt the poller reclaims (a live one stays invisible) |
-| `lab_intake_retry` | INFO | `queue_id`, `outcome` (`done` / `bumped` / `repainted` / `final_check_failed`), `attempts` — (fix-1 #12C) `repainted` = the row's file already had a trail, so the poller repainted from it WITHOUT re-running the operator; `final_check_failed` (fix-2 H1) = repainted but the completeness re-check still errored → bumped |
-| `lab_intake_retry_dead` | ERROR | `queue_id`, `file_id`, `attempts` — the retry cap is exhausted; reaches the error topic AND edits the ladder reply to the resend line (fix-2 §4.11а — never silent toward the lab) |
+| `lab_intake_retry` | INFO | `queue_id`, `outcome` (`done` / `bumped` / `repainted`), `attempts` — (fix-1 #12C) `repainted` = the row's file already had a trail, so the poller repainted from it WITHOUT re-reading the file (no second vision spend) |
+| `lab_intake_retry_dead` | ERROR | `queue_id`, `file_id`, `attempts` — the retry cap is exhausted; reaches the error topic AND posts the resend notice (`post_notice`). This is the ONE terminal line the lab sees for a failed file (lab-one §4.16) |
 | `lab_intake_retry_orphan` | WARNING | `queue_id` — the send / lab binding vanished; the row is marked dead |
 | `lab_intake_retry_failed` | ERROR | `queue_id` — one row's retry raised; isolated, the batch continues |
 
@@ -96,7 +113,7 @@ Retired in fix-2/f8c: `lab_final_check_error` (H1 now routes through `lab_intake
 | Event | Level | Keys |
 |---|---|---|
 | `lab_intake_file_received` | INFO | `send_id`, `file_kind`, `thread_id` — a post-arrival file routed into intake |
-| `lab_intake_task_failed` | ERROR | `error` — a fire-and-forget intake task died |
+| `lab_intake_batch_task_failed` | ERROR | `error` — a fire-and-forget intake BATCH task died (`intake_batch._BATCH_TASKS`' done-callback). Renamed from `lab_intake_task_failed`, which no longer exists |
 
 ## Board handlers (`lab/features/board/handlers.py`)
 
@@ -174,7 +191,7 @@ Files in the General thread (`board/handlers.py` → `lab_intake_service.py::int
 |---|---|---|
 | `group_access_denied` | INFO | `chat_id`, `user_id`, `surface` — a non-operator pressed a board button |
 | `group_text_deleted` | INFO | `chat_id`, `user_id`, `allowed` — text in the board topic (bot-cards-only) or non-operator text deleted |
-| `group_delete_skipped` | INFO | `chat_id`, `error` — the junk message was already gone / too old |
+| *(retired)* `group_delete_skipped` | — | no writer (grep empty): the guard now hands both ids to the shared `schedule_delete`, which suppresses an already-gone message itself rather than logging a skip |
 
 ## Receive milestones + dialog (Conveyor-1d)
 
@@ -190,7 +207,7 @@ Files in the General thread (`board/handlers.py` → `lab_intake_service.py::int
 | `lab_topic_open_on_came_failed` | ERROR | `send_id`, `error` — (F2-32 trigger #1) the lazy topic-open on «Keldi» hit a transient (Telegram/Redis) AFTER ARRIVED committed; degraded — the board repaint + sink milestone still run, the card keeps its blue Mavzu so the next trigger re-attempts |
 | `lab_deliver_started` / `_completed` | INFO | `lab_id`, `send_id` — manager message posted into the girl/general topic |
 | `lab_deliver_thread_gone` | WARNING | `lab_id`, `send_id`, `thread_id` — the girl's topic was swept/hand-deleted; the deliver path aligns DB truth, drops the Redis cache, rebuilds the topic 1:1 and redelivers ONCE (fix-3 §4.6). A 2nd thread-gone propagates to the crash choke point |
-| `lab_dialog_started` / `lab_dialog_turn` / `lab_dialog_confirmed` / `lab_dialog_completed` / `lab_dialog_cancelled` | INFO | `lab_id`, `send_id`, `flow_run_id` |
+| `lab_dialog_started` / `lab_dialog_turn` / `lab_dialog_confirmed` / `lab_dialog_completed` | INFO | `lab_id`, `send_id`, `flow_run_id` — (`lab_dialog_cancelled` has no writer; a ◀ writes the `cancelled` FATE row, it does not log its own event) |
 | `lab_dialog_sink_failed` | ERROR | `lab_id`, `send_id` — the ✅ commit's sink write broke; pages the error topic and CLOSES the dialog (fix-2 F2-53 §8: the pressed keyboard was already stripped, the screen STAYS; recovery is a manual owner op) |
 | `observer_proposal_raised` / `_superseded` / `_confirmed` / `_expired` + `observer_confirm_keyboard_stripped` / `observer_outdated_press` / `observer_superseded_keyboard_strip_failed` / `observer_fate_write_failed` | INFO/ERROR/WARNING | f7/f8a — the lab surface shares the observer vocabulary; full rows in `system/apps/doctor/logging-events.md` (§Observer proposals). f8a retired `observer_sent_stamp_edit_failed` (sent-stamps gone); fix-2 (F2-53 §5/§8) retired `observer_proposal_cancelled` + `observer_confirmation_deleted` — a passed ✅ STRIPS the pressed keyboard (`_run_lab_confirm`/`_run_general_relay`), group messages are never deleted |
 | `lab_press_refused_not_operator` | INFO | `apps/lab/features/dialog/handlers.py::_confirm_gate` step 1 (f8a §4.1 R5) — a non-operator pressed ✅ (the only surviving lab button — fix-2 F2-53 §5 retired ✏️/◀); the button is the lab operator's only | `lab_id`, `manager_id` |

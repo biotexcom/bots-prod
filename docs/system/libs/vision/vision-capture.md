@@ -217,7 +217,9 @@ is untouched.
 ## Lab intake wiring (the one production caller)
 `apps/lab/services/lab_intake_service.py::intake_file` gains a `mime` param and a
 `FileCaptureService`; it captures the raw file (video included — Gemini reads gs://
-natively, no montage at intake) BEFORE `_run_operator`, which sets `ctx.file_id`.
+natively, no montage at intake) BEFORE the read. lab-one §4.13: the read is no longer an
+operator turn — `_perceive` claims the prefetched `DocumentFacts` (or reads live) and
+`match_perception` routes it in code; `_run_operator` is retired.
 `apps/lab/features/board/handlers.py::_extract_file` returns `(file_id, file_kind, mime)`;
 `apps/lab/services/intake_queue_poller.py` re-derives mime from `file_kind` on a retry
 (`_MIME_BY_KIND`). See `../apps/lab/intake.md`.

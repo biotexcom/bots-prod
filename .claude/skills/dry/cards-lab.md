@@ -5,6 +5,7 @@
 - `apps.lab.services.board_service` — pinned passport-card topic anchor
 - `apps.lab.features.board.card_dates` — the date a card's header shows
 - `apps.lab.models.snapshot::merge_snapshot_for_program` — the ONE panel re-cutter
+- `apps.lab.services.slot_matcher` — the ONE perception→slot authority (code slotting)
 
 ### apps.lab.features.board.card_ops
 `apps/lab/features/board/card_ops.py`
@@ -84,3 +85,27 @@
   trail itself — never fold that into the merge.
 - **Example** (from `send_service.create_send`):
   `snapshot = merge_snapshot_for_program(previous, program).model_copy(update={"trail": [], "collected": False, ...})`
+
+### apps.lab.services.slot_matcher
+`apps/lab/services/slot_matcher.py`
+**Card scope:** paths `apps/lab/services/slot_matcher.py` · verified `bde4ddc6e`
+- **Use when:** a file's READING must become a slot decision — `match_perception(
+  facts, snapshot, file_kind)` is THE perception→slot authority (lab-one §4.12),
+  returning either a `SlottingInput` for the unchanged `apply_slotting` rulebook
+  or an `Escalation` a human sentence answers. It is what replaced the paid
+  intake operator: a clean file now costs ZERO Claude turns.
+- **Extension points:** `EscalationReason` (the four exception classes the ONE
+  conversational operator answers) · `MAX_TOKEN_EDITS` / `MIN_MATCHED_TOKENS`
+  (the name band — tighten, never loosen: the corpus gate measured 0 false
+  accepts over 3532 real-name pairings at these values) · `PanelItem.aliases`
+  (`panels.py`) is where a new printed spelling belongs, NOT a new rule here ·
+  `parameter_from_row` is the shared row→`Parameter` coercion, moved here
+  verbatim when `mcp_tools.py` was retired.
+- **NOT for / do not merge with:** `apps/lab/services/slotting.py`. The two are
+  deliberately separate authorities: this module decides WHICH slots a reading
+  claims, `apply_slotting` decides whether the claim is allowed (freshness,
+  dedup, the ultrasound gate, the foreign-duplicate guard). Folding them would put a
+  perception concern inside the rulebook that must stay pure and mutation-tested.
+  Also NOT a place for I/O — it takes no clock, no repo, no logger.
+- **Example** (from `LabIntakeService._match_and_record`):
+  `verdict = match_perception(facts, snapshot, ctx.file_kind)`
