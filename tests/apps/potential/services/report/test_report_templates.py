@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from apps.potential.features.potential_pipeline.render.action_icon import ActionIcon
+from apps.potential.services.report.templates.caption import ReportCaptionTemplates
 from apps.potential.services.report.templates.detail import DetailTemplates
 from apps.potential.services.report.templates.headers import HeaderTemplates
 from apps.potential.services.report.templates.summary import SummaryTemplates
@@ -35,6 +36,16 @@ def test_headers_uz_branch() -> None:
         cols = HeaderTemplates.column_headers()
         assert cols[0] == "Qiz"
         assert HeaderTemplates.COLUMN_COUNT == 14
+    finally:
+        _lang_var.reset(token)
+
+
+def test_caption_uz_branch() -> None:
+    token = _lang_var.set("uz")
+    try:
+        caption = ReportCaptionTemplates.report_ready_caption("iyun oyi")
+        assert "iyun oyi" in caption
+        assert "hisobot tayyor" in caption
     finally:
         _lang_var.reset(token)
 
