@@ -151,6 +151,12 @@ class _Staging:
     async def append(self, tool: str, args: dict[str, Any]) -> None:
         self.items.append({"tool": tool, "args": args})
 
+    def staged_args(self, tool: str) -> dict[str, Any] | None:
+        for item in reversed(self.items):
+            if item["tool"] == tool:
+                return dict(item["args"])
+        return None
+
 
 def _ctx(
     container: AsyncContainer,

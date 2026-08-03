@@ -145,6 +145,31 @@ async def test_a_retake_for_a_doctor_who_never_saw_her_is_primary(
     assert await _round_kind_of(test_pool, contact_id) == "primary"
 
 
+async def test_a_non_retake_round_stays_primary_even_for_a_seen_doctor(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    # C6's other half: "secondary" needs BOTH the retake flag AND a prior look.
+    # A fresh (non-retake) round reaching a doctor who holds an OLD round of
+    # hers — a new cycle after re-entry — must not chain into that old round.
+    contact_id = await _seed_contact(test_pool)
+    await _sent_to_lab(test_pool, contact_id, {"send_id": 10, "is_retake": False})
+    await test_pool.execute(
+        "INSERT INTO call_bot.candidate_events "
+        "(contact_id, event_type, payload, created_by) "
+        "VALUES ($1,'sent_to_doctor',$2,0)",
+        contact_id,
+        {"send_id": 4, "duty": "surrogate_verdict"},
+    )
+    svc = DoctorDispatchService(test_pool, _dispatcher())
+
+    await svc.dispatch_one(contact_id=contact_id, send_id=10)
+
+    rows = await _sent_rows(test_pool, contact_id)
+    fresh = [r for r in rows if r["payload"]["send_id"] == 10]
+    assert len(fresh) == 1
+    assert fresh[0]["payload"]["round_kind"] == "primary"
+
+
 async def test_dispatch_one_is_idempotent(
     test_pool: asyncpg.Pool, cleanup_pg: None
 ) -> None:

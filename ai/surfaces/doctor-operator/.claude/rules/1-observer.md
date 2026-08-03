@@ -176,7 +176,7 @@ an ANSWER — record the ruling or relay the words; it is never a verdict over t
   Once her round has begun, this pronouncement is the ONLY thing that moves her program: the
   manager cannot, and will be told to bring her wish to this room instead.
   Say what she still owes. Her filled panel is in the delivery you are reading; the target
-  programme's checklist is what she is measured against now, and the gap between them is what
+  program's checklist is what she is measured against now, and the gap between them is what
   she has to hand in. Voice those items — they ride your verdict plan and become her next
   collection.
 
