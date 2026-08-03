@@ -606,11 +606,12 @@ class SelfhealStore:
     async def stamp_decoy(self, repair_id: int) -> None:
         """Mark a repair as a decoy AFTER the run (never during it — C2/C3).
 
-        Reverts the row in the same statement: a decoy "fix" repairs nothing
-        real and is never kept, so the mark and the revert are one fact.
+        Closes the row as status='decoy' in the same statement: a decoy "fix"
+        repairs nothing real and is never kept, and the dedicated status keeps
+        every revert counter honest (migration 005 — never 'reverted').
         """
         await self._pool.execute(
             "UPDATE repairs SET meta = meta || '{\"decoy\": true}'::jsonb, "
-            "status = 'reverted', updated_at = now() WHERE id = $1",
+            "status = 'decoy', updated_at = now() WHERE id = $1",
             repair_id,
         )

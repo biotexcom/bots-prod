@@ -22,7 +22,7 @@ async def test_fresh_migrate_creates_six_tables(
     selfheal_pool: asyncpg.Pool,
 ) -> None:
     applied = await run_selfheal_migrations(selfheal_pool)
-    assert applied == 4
+    assert applied == 5
     for table in _TABLES:
         exists = await selfheal_pool.fetchval(
             "SELECT EXISTS(SELECT 1 FROM information_schema.tables "
@@ -33,7 +33,7 @@ async def test_fresh_migrate_creates_six_tables(
 
 
 async def test_migrate_is_idempotent(selfheal_pool: asyncpg.Pool) -> None:
-    assert await run_selfheal_migrations(selfheal_pool) == 4
+    assert await run_selfheal_migrations(selfheal_pool) == 5
     assert await run_selfheal_migrations(selfheal_pool) == 0
 
 
