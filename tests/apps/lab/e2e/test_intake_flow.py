@@ -139,7 +139,7 @@ class _IntakeProvider(Provider):
             FileCategory.ANALYSIS_FORM,
         )
         return LabIntakeService(
-            repo=LabRepository(self._pool),  # type: ignore[arg-type]
+            repo=LabRepository(self._pool),
             bot=self._bot,
             redis=self._redis,  # type: ignore[arg-type]
             container=container,
@@ -451,7 +451,7 @@ async def test_two_files_parallel_independent_outcome_replies(
     bot.get_file = AsyncMock(return_value=SimpleNamespace(file_path="photos/rel.jpg"))
     container = make_async_container(
         _IntakeProvider(
-            pool=db_pool,  # type: ignore[arg-type]
+            pool=db_pool,
             eye=_GatedEye(),  # type: ignore[arg-type]
             bot=bot,
             redis=FakeRedis(server=FakeServer(), decode_responses=True),

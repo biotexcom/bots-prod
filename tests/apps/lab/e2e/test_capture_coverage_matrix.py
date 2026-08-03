@@ -23,7 +23,8 @@ def _message(**fields: object) -> Message:
     """A Message with only the attributes `_extract_file` reads."""
     base: dict[str, object] = {"photo": None, "document": None, "video": None}
     base.update(fields)
-    return type("_Msg", (), base)()  # type: ignore[return-value]
+    msg: Message = type("_Msg", (), base)()
+    return msg
 
 
 def _file(file_id: str, mime: str | None = None) -> object:
