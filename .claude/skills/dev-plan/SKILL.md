@@ -146,7 +146,12 @@ Shift-left — bake quality into each task so Post-work only CONFIRMS (does not 
   (backoff+jitter, transient-only) per outbound I/O, bilingual fallback + logger.exception
   (no silent failure).
 - TESTS: per task name the test(s) at the right layer (unit / integration / E2E), happy AND
-  failure path, edge cases parametrized.
+  failure path, edge cases parametrized. A task that specifies a session-continuity or
+  concurrency predicate (a session-store key, a queue-empty check, a lock/lease condition)
+  additionally names ONE deterministic wiring test against the REAL substrate, stubbing ONLY
+  the outermost transport — a substrate-mocked unit test cannot see it (retro 2026-07-18 §12:
+  `session_store=None` plus a semantically wrong `_queue_non_empty` predicate passed all 17
+  mocked-substrate unit tests).
 - LOGGING: name the structured events (flow_run_id + *_started / *_completed).
 - SECURITY: input validation, no SQL interpolation, secrets only in env.
 - MIGRATIONS: backward-compatible (expand→migrate→contract; two deploys for rename/drop) +
@@ -160,6 +165,12 @@ Re-read the finished plan with fresh eyes (main context — no subagent); create
 - GRANULARITY: each task independently testable + reviewer-rejectable; no mega-step; no placeholder.
 - DEPENDENCY: topological order valid; every `[P]` truly independent; two-deploy migrations split.
 - TESTABILITY: each task states exact test + run cmd + expected output; tests pin the requirement.
+- CONTINUITY-WIRING: every continuity/concurrency predicate the plan specifies (session-store
+  key, queue-empty check, lock/lease condition) has ONE task carrying a deterministic wiring
+  test against the REAL substrate, stubbing ONLY the outermost transport — no substrate-mocked
+  unit test substitutes for it (retro 2026-07-18 §12: f5 shipped a doctor dialog with no working
+  multi-turn memory — `session_store=None`, key = group chat id — and f5a's `_queue_non_empty`
+  predicate was semantically wrong, yet all 17 mocked-substrate unit tests passed).
 - FRESH-EXECUTOR: a zero-context engineer could follow it without a question.
 - SAFETY: each risky task has a rollback; irreversible actions flagged for a human checkpoint.
 - RELOCATIONS: every moved/renamed path was grepped repo-wide (§3) and EVERY hit has a repoint
