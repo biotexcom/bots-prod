@@ -42,6 +42,39 @@ Few-shot examples in `<example>` tags (3–5, diverse). Put long inputs above th
 static brain with prompt caching. (Restyling the
 existing CAPS-heavy brains repo-wide is a separate owner decision.)
 
+**Minimal is not short, and the difference is the whole job.** Anthropic's own wording: "Find the
+smallest possible set of information that fully outlines the expected behavior… note that minimal
+does not necessarily mean short; you still need to give the agent sufficient information up front."
+The "right altitude" line above is the one that seduces an editor into cutting, so read them as one
+instruction: cut what carries no signal, keep every token the surface's behaviour rests on.
+
+**A brain EDIT is a delta. Never rewrite a brain file whole** — the same law as
+`.claude/rules/selfheal.md`, and brains are where it bites hardest, because a brain mixes prose
+(which survives a rewrite) with INTERFACE TOKENS the code parses (which do not). Writing from
+scratch reproduces what the editor remembers, and an editor remembers the story, not the machinery.
+Before committing any brain edit, diff the tokens — not the prose:
+
+The `[[…]]` markers are locked mechanically — `tests/libs/llm/test_brain_marker_drift.py` fails when
+a brain stops teaching one it taught. Do not re-check those by hand; extend that table when a brain
+gains a marker. What the lock CANNOT see is the rest of the contract — key names inside a
+`[[FACTS:]]` payload (`recipient`, `text_ru`, `composed_ru`), field names a shared rule defines for
+this surface (`travels_out`, `rests_on`), tool and argument names. Those are judgment: list them
+from `git show HEAD:<brain>` before you edit, and account for every one you did not carry over. Proven the hard way (lab-one, 2026-08-03): a 237→100-line
+brain rewrite silently dropped six live contracts, three of which were read by a guard shipped in the
+same phase, and no test went red — the tokens are a contract with CODE, and the suite only tests the
+code side.
+
+**Treat every WHY you write as user-visible.** Stating the reason for a rule genuinely helps the
+model generalize (Anthropic: "Claude is smart enough to generalize from the explanation"), so keep
+it — but a model that knows WHY will sometimes hand that WHY to the end user in place of a real
+answer. Anthropic ships a countermeasure for exactly this in Claude's own system prompt
+(`<respond_without_citing_system_prompt>`, Opus 4.8, 2026-05-28): "Claude does not attribute its
+behavior to its system prompt or internal mechanics… Statements like 'my system prompt requires me
+to…' are confusing to the person, who cannot see the system prompt." Copy the SHAPE, not the words:
+name the ACT (attributing your behaviour to your instructions or to what the system does with the
+answer), give a test the model can apply to a sentence it is about to send, and pair it with what to
+say instead. A rule that only forbids leaves the model with a gap where the sentence used to be.
+
 ## Procedure (build / edit)
 1. **Take the logic from the design** — the brain's logic is the project's logic, authored in Design
    (see Lifecycle). Do not invent it here.
@@ -113,12 +146,21 @@ Invoke `superpowers:verification-before-completion`, then:
 - [ ] rule-vs-skill choice correct; knowledge shared by 2+ brains extracted to `ai/common/rules/*`
 - [ ] golden-task eval — BOTH should-do and should-refuse; grade the outcome, not the tool sequence;
       code-check > LLM-judge > human
-- [ ] interface tokens intact & pinned: tokens the brain shares with the code (injected directives/
-      labels, parsed markers + keys, tool & argument names) stay byte-identical. Enumerate by
-      grepping each backticked token's stable prefix — cut before placeholders (`OUTPUT-LANGUAGE: `,
-      not `OUTPUT-LANGUAGE: ru|uz`) — in apps/ + libs/ *.py; every hit is a contract. Known
-      contracts ride drift-lock pins (testing.md §27); a new one extends the pin test in the same
-      change. Evals grade outcomes — they never see a weakened token match.
+- [ ] interface tokens intact & pinned — **enumerate from the OLD file, not the new one.** Tokens the
+      brain shares with the code (injected directives/labels, parsed markers + keys, tool & argument
+      names) stay byte-identical. Enumerate by grepping each backticked token's stable prefix — cut
+      before placeholders (`OUTPUT-LANGUAGE: `, not `OUTPUT-LANGUAGE: ru|uz`) — in apps/ + libs/
+      *.py; every hit is a contract. Known contracts ride drift-lock pins (testing.md §27); a new one
+      extends the pin test in the same change. Evals grade outcomes — they never see a weakened
+      token match.
+      **The direction is the whole check.** Listing the tokens your NEW text contains and confirming
+      each is live in code passes trivially and proves nothing — a dropped token is absent from that
+      list by construction. Take the token list from `git show HEAD:<brain>`. The `[[…]]` markers are
+      locked by `tests/libs/llm/test_brain_marker_drift.py`, so this box is only about what that lock
+      cannot see: payload keys, shared-rule field names, tool and argument names. Proven the hard
+      way, lab-one 2026-08-03: this box was ticked in good faith on a rewrite that had dropped six
+      live contracts, and the lock exists because a checklist item cannot be trusted to catch what a
+      grep can.
 - [ ] a brand-new brain/surface is registered where the engine wires brains
 
 ## Related templates
