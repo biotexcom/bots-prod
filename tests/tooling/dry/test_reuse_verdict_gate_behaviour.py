@@ -248,6 +248,76 @@ def test_date_handling_is_portable() -> None:
             assert ":-0}" in line, line
 
 
+# ── repair 274: verdict PARAGRAPH scope · every BLOCKED message names its matcher ──
+
+
+def test_line_wrapped_verdict_with_key_on_continuation_line_allows(tmp_path: Path) -> None:
+    """R4 reads the whole verdict PARAGRAPH, not just the verdict LINE. A compliant
+    verdict an editor wrapped — key on the continuation line — was blocked twice on
+    correct plans; that is the recorded false-fire this repair closes."""
+    repo = _make_repo(tmp_path)
+    _stage(
+        repo,
+        _NEW_DESIGN,
+        "# Foo\n"
+        "Reuse verdict: extend the sender that already fans one message out to a topic,\n"
+        "namely `libs.telegram.group_sender` (ladder rung 2 — same fan-out shape)\n"
+        "\n## New components/concepts\n\n- probe report pasted\n",
+    )
+    assert _run_hook(repo) == 0
+
+
+def test_catalog_key_in_a_separate_paragraph_still_blocks(tmp_path: Path) -> None:
+    """…and the scope really does END at the blank line: a key parked in the NEXT
+    paragraph is not the verdict naming a key, so the floor still holds."""
+    repo = _make_repo(tmp_path)
+    _stage(
+        repo,
+        _NEW_DESIGN,
+        "# Foo\n"
+        "Reuse verdict: extend the thing discussed below\n"
+        "\n`libs.telegram.group_sender`\n"
+        "\n## New components/concepts\n\n- r\n",
+    )
+    assert _run_hook(repo) == 2
+
+
+def test_numbered_self_verify_heading_is_accepted(tmp_path: Path) -> None:
+    """The heading matcher is numbering-tolerant (repair 183) — pinned here because the
+    BLOCKED message now TELLS the author so; the claim must stay true."""
+    repo = _make_repo(tmp_path)
+    body = (_SELF_VERIFY_MINUS_REUSE + _REUSE_CATALOG_LINE).replace(
+        "## Self-verify (gate — Plan)", "## 8. Self-verify (gate — Plan)"
+    )
+    _stage(repo, _PLAN, body)
+    assert _run_hook(repo) == 0
+
+
+def test_every_blocked_verdict_discloses_its_matcher_and_scope() -> None:
+    """Each gate verdict ('BLOCKED —', em dash) must quote the matcher it used and the
+    scope that matcher ran over, so a false-fire is debuggable from the message alone.
+    The fail-closed tool-failure messages ('BLOCKED - ', hyphen) are exempt: no matcher
+    ever ran in those."""
+    lines = _HOOK.read_text().splitlines()
+    verdicts = [i for i, ln in enumerate(lines) if "BLOCKED —" in ln]
+    assert len(verdicts) >= 5, f"expected every gate verdict, found {len(verdicts)}"
+    for i in verdicts:
+        window = "\n".join(lines[i : i + 22])
+        assert "MATCHER" in window, f"line {i + 1} verdict quotes no matcher:\n{window}"
+        assert "SCOPE" in window, f"line {i + 1} verdict states no scope:\n{window}"
+
+
+def test_self_verify_heading_message_explains_the_line_anchor() -> None:
+    """The heading check is the one that cost two edit cycles: its message must say the
+    heading STARTS the line, show forms that do NOT match, and settle the numbered form."""
+    text = _HOOK.read_text()
+    assert "^## *[0-9.]* *Self-verify" in text          # the matcher, quoted verbatim
+    assert "START the line" in text
+    for non_matching in ("### Self-verify", "**## Self-verify**", "## Task 8 — Self-verify"):
+        assert non_matching in text, non_matching
+    assert "## 8. Self-verify" in text and "accepted" in text
+
+
 # ── the hook itself must stay syntactically valid ──────────────────────────────
 
 

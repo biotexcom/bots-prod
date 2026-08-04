@@ -91,6 +91,11 @@ if printf '%s' "$CMD" | grep -qE '(^|[;&|])[[:space:]]*git([[:space:]]+-C[[:spac
   if [ -n "$DIRTY_PLANS$DIRTY_DESIGNS" ]; then
     {
       echo "BLOCKED — combined stage+commit hides plan/design docs from this gate."
+      echo "MATCHER: your command matched grep -E 'git (add|commit -[A-Za-z]*a)' — it BOTH stages"
+      echo "and commits, and this gate reads --cached BEFORE the staging runs."
+      echo "SCOPE: only dirty/untracked 'docs/development/plans/*-plan.md' (and untracked"
+      echo "'*-design.md') that THIS command's pathspecs would actually stage — a dirty plan the"
+      echo "command never touches is not listed here and never blocks."
       echo "Stage (git add) and commit in SEPARATE Bash calls so the staged docs can be inspected. Dirty docs:"
       echo "$DIRTY_PLANS"
       echo "$DIRTY_DESIGNS"
@@ -112,18 +117,36 @@ while IFS= read -r f; do
   # (1) R4 verdict floor — the line must exist, be line-anchored (the 2026-07-04
   #     string-literal rake: indented/quoted verdict-like text no longer satisfies),
   #     and name >=1 backticked catalog key OR the honest build-new hatch.
+  #     PARAGRAPH SCOPE (repair 274): the catalog KEY is searched across the whole
+  #     verdict PARAGRAPH — the verdict line plus every following line up to the next
+  #     blank line — not just the verdict line itself. A fully compliant verdict whose
+  #     `key` an editor wrapped onto the continuation line was blocked twice on correct
+  #     plans. The EXISTENCE check below stays LINE-anchored, so the indented/quoted rake
+  #     is still caught.
   VERDICT_LINE=$(printf '%s\n' "$BLOB" | grep -m1 -E '^\*{0,2}Reuse verdict:' || true)
   if [ -z "$VERDICT_LINE" ]; then
     {
       echo "BLOCKED — new design doc '$f' has no 'Reuse verdict:' line."
+      echo "MATCHER: grep -E '^\*{0,2}Reuse verdict:'   SCOPE: every line of the STAGED blob."
+      echo "The verdict must START its own line (at most two leading '*' for bold); an indented,"
+      echo "quoted or mid-sentence 'Reuse verdict:' does NOT match."
       echo "dev-design §3 reuse gate: invoke the dry skill + docs/system/dry-registry.md, then state"
       echo "'Reuse verdict: extend <X> / compose <X+Y> / build new (ladder rung — why)' in the design."
     } >&2
     exit 2
   fi
-  if ! printf '%s' "$VERDICT_LINE" | grep -qE '`[^`]+`|build new \(no catalog neighbour'; then
+  # the verdict PARAGRAPH: from the verdict line to the next blank line (or EOF).
+  VERDICT_PARA=$(printf '%s\n' "$BLOB" | awk '
+      !seen && /^\*?\*?Reuse verdict:/ { seen=1 }
+      seen && /^[[:space:]]*$/         { exit }
+      seen                             { print }')
+  if ! printf '%s\n' "$VERDICT_PARA" | grep -qE '`[^`]+`|build new \(no catalog neighbour'; then
     {
       echo "BLOCKED — '$f' Reuse verdict names no catalog key."
+      echo 'MATCHER: grep -E "`[^`]+`|build new \(no catalog neighbour"'
+      echo "SCOPE: the whole Reuse-verdict PARAGRAPH — the 'Reuse verdict:' line plus every"
+      echo "following line up to the next BLANK line, so a line-WRAPPED verdict is fine. A key"
+      echo "that sits past a blank line is a different paragraph and is NOT in scope."
       echo "R4 floor: cite >=1 concrete key in backticks (an index symbol / a registry module / a card)"
       echo "OR the honest hatch: 'build new (no catalog neighbour — <why>)'."
     } >&2
@@ -134,6 +157,11 @@ while IFS= read -r f; do
   if ! printf '%s' "$SECTION" | grep -qE '[^[:space:]]'; then
     {
       echo "BLOCKED — '$f' is missing a non-empty '## New components/concepts' section."
+      echo "MATCHER: awk '/^## New components\/concepts/' — the heading must START the line at"
+      echo "EXACTLY two '#': '### New components/concepts', an indented or bolded form, and any"
+      echo "reworded title do NOT match."
+      echo "SCOPE: the lines from that heading down to the next '^## ' heading; that span must"
+      echo "contain at least one non-whitespace character."
       echo "R2: list the design's new components/concepts and paste the reuse-probe report under it"
       echo "(tooling/dry/probe/reuse_probe.py). 'Nothing found' output is a valid report."
     } >&2
@@ -190,6 +218,23 @@ EOF
 {
   echo "BLOCKED — Plan commit without a complete Self-verify gate:"
   echo "$PROBLEMS"
+  echo
+  echo "THE MATCHERS THIS GATE USED, AND WHAT EACH ONE LOOKED AT — check your text against"
+  echo "these before rewriting anything; the block may be about SHAPE, not content:"
+  echo "  * heading — grep -E '^## *[0-9.]* *Self-verify'"
+  echo "    SCOPE: every line of the STAGED blob (git show :<file>), not your working copy."
+  echo "    The heading must START the line at EXACTLY two '#'. So these do NOT match:"
+  echo "      '### Self-verify' (three '#') · '  ## Self-verify' (indented) ·"
+  echo "      '**## Self-verify**' (bolded) · '## Task 8 — Self-verify' (words before it)."
+  echo "    A NUMBERED heading DOES match — '## 8. Self-verify' and '## 8 Self-verify' are both"
+  echo "    accepted (the matcher allows digits and dots after '##'; repair 183)."
+  echo "  * unchecked boxes — grep -E '^[[:space:]]*- \[ \]'"
+  echo "    SCOPE: only the Self-verify SECTION — from the heading above to the next '^## '."
+  echo "    An unchecked box elsewhere in the plan is not what blocked you."
+  echo "  * required gates — a plain substring grep for each of: $REQUIRED_GATES"
+  echo "    SCOPE: the same Self-verify section. The keyword must appear VERBATIM and in"
+  echo "    UPPERCASE, inside the section — naming it in prose above the heading does not count."
+  echo "    A gate is demanded only of plans first committed after that gate existed."
   echo
   echo "This is an AUTOMATED QUALITY GATE, not a user denial. Continue autonomously:"
   echo "1. Run dev-plan §6 — one todo per checklist item."
