@@ -75,6 +75,21 @@ while the marker is absent OR incomplete — presence alone was silent for every
 inside the pipeline, which is how the rule was broken live on 2026-08-03. Delete the marker
 AFTER the closing commit, never earlier.
 
+**Owner approval covers WHAT, never HOW — a prohibition, not a note.** A live owner «yes, change
+it» approves the CHANGE. It NEVER approves skipping this pipeline: after an approval the marker,
+the guard test and the own commit STILL gate the edit. An approval is not a door and never opens
+one — the door contract stands unchanged by it.
+- Do NOT hand-write the marker because the owner just said yes. The gate's «Owner-authorized
+  restructure: create the marker manually» line is for a restructure the owner ORDERED, never for
+  a content edit he approved; a content edit runs §0 in full (docs fetch · `form:` decided by
+  reading `superpowers:writing-skills` · marker written before the first Edit). A marker written
+  to get past the gate on an approval is a forged marker.
+- Red flag — you just heard «yes, do it» and are reaching for Edit/Write: that IS the skip. The
+  approval is still valid after the pipeline runs.
+Live 2026-07-25: an approved dev-execute skill edit went straight to Edit, was blocked, and the
+marker was hand-written through that line for a plain content edit; the owner caught it, the
+pipeline was then re-run properly. The gate worked — the wording was missing (repair 171).
+
 ## World×kind routing — the router
 
 Every estate unit lives in exactly one cell: **world** (dev | prod) says how a repair is PROVEN

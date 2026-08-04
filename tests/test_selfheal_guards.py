@@ -211,6 +211,41 @@ def test_breaker_scope_is_stated() -> None:
     assert "`.claude/settings.json` is READ-ONLY" in process
 
 
+def test_owner_approval_is_not_a_harden_pipeline_bypass() -> None:
+    """Approval of WHAT to change must never read as approval to skip the HOW.
+
+    2026-07-25: a session held a live owner «yes» for a dev-execute skill edit,
+    went straight to Edit without the harden pipeline, was blocked by
+    require-harden-marker.sh, then hand-wrote the marker through the gate's
+    «Owner-authorized restructure» line — for a plain content edit. The gate
+    worked; what was missing was the wording that forbids the rationalization.
+    This guard keeps that prohibition, and its named contract, from rotting out
+    of the skill the tempted session is reading (repair 171).
+    """
+    # Line breaks are cosmetic: match on collapsed whitespace so a reflow of the
+    # paragraph never reds this guard (a false-firing gate is itself a defect).
+    skill = " ".join(
+        (_REPO_ROOT / ".claude/skills/harden-skill/SKILL.md")
+        .read_text(encoding="utf-8")
+        .split()
+    )
+    assert "Owner approval covers WHAT, never HOW" in skill, (
+        "harden-skill lost the approval-is-not-a-bypass prohibition — a live "
+        "owner «yes» again reads as permission to skip the pipeline"
+    )
+    # The prohibition is worthless if it does not name what still gates the edit.
+    contract = "the marker, the guard test and the own commit STILL gate the edit"
+    assert contract in skill, (
+        "the prohibition no longer names the contract an approval does NOT "
+        "waive (marker + guard test + own commit)"
+    )
+    # The specific loophole the tempted session reached for must stay closed.
+    assert "is a forged marker" in skill, (
+        "harden-skill no longer closes the «Owner-authorized restructure» "
+        "loophole for content edits"
+    )
+
+
 def _battery_coverage_universe() -> set[str]:
     """Wired(settings.json) UNION delegated(referenced by another hook).
 
