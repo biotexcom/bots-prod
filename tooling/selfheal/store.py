@@ -8,6 +8,7 @@ the seed-idempotency duplicate, which is a normal rerun outcome, not a fault.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Literal
@@ -166,12 +167,34 @@ ON CONFLICT (path) WHERE invalid_at IS NULL DO UPDATE SET
     category = EXCLUDED.category,
     subject = EXCLUDED.subject,
     rot_speed = EXCLUDED.rot_speed,
-    verified_version = EXCLUDED.verified_version,
-    verified_at = EXCLUDED.verified_at,
+    -- COALESCE, never a bare EXCLUDED: the seeder enumerates the estate from
+    -- the FILESYSTEM and knows no passport but the one it hardcodes, so a
+    -- bare overwrite reset every stamped passport to NULL on the next estate
+    -- refresh — and the conductor refreshes at every run start. The passport
+    -- column could therefore hold nothing the seeder did not carry itself
+    -- (f6 2026-08-04). A seed that CARRIES a passport still wins; clearing
+    -- one is a deliberate act, never a side effect of the weekly refresh.
+    verified_version = COALESCE(
+        EXCLUDED.verified_version, artifacts.verified_version),
+    verified_at = COALESCE(EXCLUDED.verified_at, artifacts.verified_at),
     has_guard = EXCLUDED.has_guard,
     has_battery = EXCLUDED.has_battery,
     importance = EXCLUDED.importance,
     meta = EXCLUDED.meta
+RETURNING id
+"""
+
+#: The audit lane's only write: stamp a passport on a LIVE artifact row.
+#: `invalid_at IS NULL` keeps a superseded row unstampable (the registry
+#: closes a window, it never DELETEs), and RETURNING lets the caller tell a
+#: real stamp from a path no artifact owns — a silent no-op would read as a
+#: successful passport in the audit's own report.
+_STAMP_PASSPORT = """\
+UPDATE artifacts SET
+    verified_version = $2,
+    verified_at = $3,
+    truth_sources = $4
+WHERE path = $1 AND invalid_at IS NULL
 RETURNING id
 """
 
@@ -242,6 +265,42 @@ class SelfhealStore:
             _clean_meta(seed.meta),
         )
         return artifact_id
+
+    async def stamp_passport(
+        self,
+        path: str,
+        *,
+        verified_version: str,
+        verified_at: datetime,
+        truth_sources: Sequence[str],
+    ) -> bool:
+        """Stamp one artifact's passport; False when no live row owns `path`.
+
+        The ONLY way a passport is written outside the seeder. Audits are
+        unprivileged readers of foreign text (live vendor docs), so their
+        verdict arrives as data and lands here, at the sanitize choke point —
+        `truth_sources` most of all, since those strings are URLs the audit
+        copied out of a third-party page (D29-C2).
+
+        A passport asserts "this artifact was true on this date", so it is
+        stamped ONLY for an audit that came back clean; a skill with known
+        stale claims stays passport-less and keeps counting in
+        `passport_missing`, and its corrections ride their own repair rows
+        (owner 2026-08-04). Stamping it anyway would restart the rot clock on
+        an artifact we already know is wrong, and the checker would then say
+        nothing about it for a whole TTL.
+        """
+        stamped: int | None = await self._pool.fetchval(
+            _STAMP_PASSPORT,
+            sanitize_for_db(path),
+            sanitize_for_db(verified_version),
+            verified_at,
+            # A list, never a pre-dumped string: both pools register a jsonb
+            # codec (db/pool.py, tests conftest), so a string would land as a
+            # JSON string instead of the array the column is read as.
+            [sanitize_for_db(source) for source in truth_sources],
+        )
+        return stamped is not None
 
     async def insert_repair_seed(self, seed: RepairSeed) -> int | None:
         """Insert a queued repair; None when its seed_key already exists."""

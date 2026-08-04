@@ -92,6 +92,52 @@ async def test_upsert_preserves_usage_counters(
     assert await selfheal_pool.fetchval("SELECT invocations FROM artifacts") == 5
 
 
+async def test_upsert_preserves_a_stamped_passport(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    """The estate refresh must not wipe a passport the audit lane stamped.
+
+    The seeder enumerates the estate from the FILESYSTEM and carries no
+    passport for anything it does not hardcode, and the conductor re-seeds at
+    every run start — so a bare `EXCLUDED` overwrite reset every stamped
+    passport to NULL once a week, and the column could hold nothing but the
+    seeder's own hardcoded value (f6 2026-08-04).
+    """
+    stamped_at = datetime(2026, 8, 4, tzinfo=UTC)
+    await store.upsert_artifact(_artifact("/root/.claude/skills/x"))
+    await store.stamp_passport(
+        "/root/.claude/skills/x",
+        verified_version="aiogram 3.27",
+        verified_at=stamped_at,
+        truth_sources=["https://docs.aiogram.dev/"],
+    )
+
+    # The estate refresh: the same seed the filesystem walk produces, with no
+    # passport on it at all.
+    await store.upsert_artifact(_artifact("/root/.claude/skills/x"))
+
+    row = await selfheal_pool.fetchrow(
+        "SELECT verified_version, verified_at, truth_sources FROM artifacts "
+        "WHERE path = '/root/.claude/skills/x' AND invalid_at IS NULL"
+    )
+    assert row["verified_version"] == "aiogram 3.27"
+    assert row["verified_at"] == stamped_at
+    assert row["truth_sources"] == ["https://docs.aiogram.dev/"]
+
+
+async def test_stamp_passport_reports_an_unknown_path(store: SelfhealStore) -> None:
+    """A path no live artifact owns is False, never a silent no-op."""
+    assert (
+        await store.stamp_passport(
+            "/root/.claude/skills/never-registered",
+            verified_version="v1",
+            verified_at=datetime(2026, 8, 4, tzinfo=UTC),
+            truth_sources=[],
+        )
+        is False
+    )
+
+
 async def test_insert_repair_seed_is_idempotent(
     store: SelfhealStore, selfheal_pool: asyncpg.Pool
 ) -> None:
