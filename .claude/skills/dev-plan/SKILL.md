@@ -152,14 +152,12 @@ Re-read the finished plan with fresh eyes (main context — no subagent); create
 - COMPLETENESS: coverage map has no orphans; every branch / error has a task + test; nothing open.
 - GRANULARITY: each task independently testable + reviewer-rejectable; no mega-step; no placeholder.
 - DEPENDENCY: topological order valid; every `[P]` truly independent; two-deploy migrations split.
-  A task that RESOLVES a DI container (constructs it, or triggers first resolution of a
-  provider) depends on EVERYTHING its providers' constructors read at `__init__` — brain
-  bundles, config files, prompt dirs, any disk path — not only on the code that imports them:
-  a constructor can fail loud on a missing file before a single line of business logic runs
-  (proven repair 89: `ClaudeProcessManager.__init__` reads its brain bundle eagerly,
-  `claude_process_manager.py:292`, so the surface-provider task crashed with
-  `FileNotFoundError` because the brain-files task hadn't run yet). Such a task may NEVER be
-  marked `[P]` against any task that creates or moves those constructor-read inputs.
+  A task that RESOLVES a DI container depends on EVERYTHING its providers' constructors read
+  at `__init__` — brain bundles, config files, prompt dirs, any disk path — not just imported
+  code: a constructor fails loud on a missing file before any business logic (repair 89:
+  `ClaudeProcessManager.__init__` reads its brain bundle eagerly, so the provider task died
+  with `FileNotFoundError` before the brain-files task ran). Such a task is NEVER `[P]`
+  against any task that creates or moves those constructor-read inputs.
 - TESTABILITY: each task states exact test + run cmd + expected output; tests pin the requirement.
 - CONTINUITY-WIRING: every continuity/concurrency predicate the plan specifies (session-store
   key, queue-empty, lock/lease) has ONE task with a deterministic wiring test against the REAL
