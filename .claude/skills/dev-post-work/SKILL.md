@@ -65,6 +65,8 @@ Then, from the gate's output:
 - Record the probe cross-check — new jscpd radar pairs vs this phase's probe report — via
   `uv run python -m tooling.dry.probe.kpi record hit|miss` (a miss is journaled:
   `uv run python -m tooling.selfheal.journal --trigger plan-blindspot --evidence "…"`).
+  Zero new jscpd radar pairs this phase → record NEITHER hit nor miss (there is no sample to
+  score); write «no new radar pairs» in the hand-off ledger instead.
 - Hatch growth (the ratchet's `hatches: N (was P, +d)` line with d > 0) → a line in the
   hand-off's «⚠️ Owner — proposals» block.
 
