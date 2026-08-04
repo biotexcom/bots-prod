@@ -135,9 +135,8 @@ Shift-left — bake quality into each task so Post-work only CONFIRMS (does not 
   Any code SNIPPET embedded in the plan that the executor will copy verbatim must already satisfy
   the line-length limit (≤88 cols) — a long line copied from the plan becomes lint debt the task's
   own suite run won't catch (only `/lint` does).
-- ERRORS: per task — which exceptions it raises (hierarchy slot), narrow catches, retry policy
-  (backoff+jitter, transient-only) per outbound I/O, bilingual fallback + logger.exception
-  (no silent failure).
+- ERRORS: per task — exceptions raised (hierarchy slot), narrow catches, retry policy
+  (backoff+jitter, transient-only) per outbound I/O, bilingual fallback + logger.exception.
 - TESTS: per task name the test(s) at the right layer (unit / integration / E2E), happy AND
   failure path, edge cases parametrized; continuity/concurrency predicates: CONTINUITY-WIRING (§6).
 - LOGGING: name the structured events (flow_run_id + *_started / *_completed).
@@ -153,11 +152,9 @@ Re-read the finished plan with fresh eyes (main context — no subagent); create
 - GRANULARITY: each task independently testable + reviewer-rejectable; no mega-step; no placeholder.
 - DEPENDENCY: topological order valid; every `[P]` truly independent; two-deploy migrations split.
   A task that RESOLVES a DI container depends on EVERYTHING its providers' constructors read
-  at `__init__` — brain bundles, config files, prompt dirs, any disk path — not just imported
-  code: a constructor fails loud on a missing file before any business logic (repair 89:
-  `ClaudeProcessManager.__init__` reads its brain bundle eagerly, so the provider task died
-  with `FileNotFoundError` before the brain-files task ran). Such a task is NEVER `[P]`
-  against any task that creates or moves those constructor-read inputs.
+  at `__init__` (brain bundles, config files, any disk path) — a constructor fails loud on a
+  missing file before any logic runs (repair 89: `ClaudeProcessManager.__init__` reads its
+  brain bundle eagerly). Such a task is NEVER `[P]` against tasks creating those inputs.
 - TESTABILITY: each task states exact test + run cmd + expected output; tests pin the requirement.
 - CONTINUITY-WIRING: every continuity/concurrency predicate the plan specifies (session-store
   key, queue-empty, lock/lease) has ONE task with a deterministic wiring test against the REAL
