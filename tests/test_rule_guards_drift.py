@@ -50,6 +50,40 @@ def test_no_naive_clock_outside_timezone_module() -> None:
     )
 
 
+# --- timezone.md «Keep this rule in sync»: the registry table must MATCH the code.
+# The selfheal Saturday run is the one estate clock that fires on neither Tashkent nor
+# UTC — its systemd unit names Europe/Kyiv — and the registry said nothing about it
+# until repair 294. Prose alone would rot the next time the timer is retuned, so the
+# zone is read from the UNIT and required to appear in the table's trigger row.
+_SATURDAY_TIMER = _REPO_ROOT / "tooling/selfheal/systemd/selfheal-saturday.timer"
+_ON_CALENDAR_ZONE = re.compile(r"^OnCalendar=.*\s(\S+/\S+)\s*$", re.MULTILINE)
+
+
+def test_selfheal_saturday_trigger_zone_is_in_the_timezone_registry() -> None:
+    unit = _SATURDAY_TIMER.read_text(encoding="utf-8")
+    found = _ON_CALENDAR_ZONE.search(unit)
+    assert found is not None, (
+        f"{_rel(_SATURDAY_TIMER)} has no OnCalendar line ending in a zone — if the "
+        "Saturday run's trigger changed shape, update the selfheal TRIGGER row in "
+        ".claude/rules/timezone.md in the SAME change"
+    )
+    zone = found.group(1)
+    registry = (_REPO_ROOT / ".claude/rules/timezone.md").read_text(encoding="utf-8")
+    trigger_rows = [
+        line
+        for line in registry.splitlines()
+        if line.startswith("|") and "selfheal-saturday.timer" in line
+    ]
+    assert len(trigger_rows) == 1, (
+        "timezone.md must carry exactly ONE registry row for the selfheal Saturday "
+        f"trigger (found {len(trigger_rows)})"
+    )
+    assert zone in trigger_rows[0], (
+        f"the Saturday timer fires on {zone!r}, but the timezone.md trigger row does "
+        f"not name it — the table must always match the code:\n{trigger_rows[0]}"
+    )
+
+
 # --- dependency-injection.md HIGH 5: never container.get() in business code.
 # Composition BOUNDARIES are legal by their own rules and excluded here:
 # providers/ (DI §6) · mcp_*tools (the MCP ctx pattern) · feature __init__ setup()
