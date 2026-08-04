@@ -65,11 +65,32 @@ def test_create_writes_harden_marker_for_governed_artifacts(
     sandbox_repo: Path,
 ) -> None:
     worktree = create_fixer_worktree(
-        sandbox_repo, run_id=7, worker_n=2, artifact_path=".claude/rules/x.md"
+        sandbox_repo,
+        run_id=7,
+        worker_n=2,
+        artifact_path=".claude/rules/x.md",
+        probe_tier="fact",
     )
     marker = worktree / "others" / "harden" / "marker.md"
     assert marker.exists()
-    assert "target: .claude/rules/x.md" in marker.read_text(encoding="utf-8")
+    text = marker.read_text(encoding="utf-8")
+    assert "target: .claude/rules/x.md" in text
+    # require-harden-marker.sh greps ^docs-fetch: AND ^form: — a marker
+    # missing either costs the fixer one BLOCKED round (run 20: 9 of 9 paid).
+    assert "\ndocs-fetch: " in text
+    assert "\nform: test — fact probe" in text
+
+
+def test_marker_form_line_says_prose_for_opinion_probes(sandbox_repo: Path) -> None:
+    worktree = create_fixer_worktree(
+        sandbox_repo,
+        run_id=7,
+        worker_n=4,
+        artifact_path=".claude/rules/x.md",
+        probe_tier="model_opinion",
+    )
+    marker = worktree / "others" / "harden" / "marker.md"
+    assert "\nform: prose — model_opinion probe" in marker.read_text(encoding="utf-8")
 
 
 def test_commits_ahead_then_cherry_pick_lands_on_master(sandbox_repo: Path) -> None:

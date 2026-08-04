@@ -646,6 +646,7 @@ async def _attempt_repair(
         worker_n=worker_n,
         artifact_path=repair.artifact_path or "",
         extra_roots=grants,
+        probe_tier=spec.tier,
     )
     try:
         # Fail-to-pass pre-start (run 15): a fact probe that is ALREADY green

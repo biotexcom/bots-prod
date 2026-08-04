@@ -62,6 +62,7 @@ def create_fixer_worktree(
     worker_n: int,
     artifact_path: str,
     extra_roots: tuple[str, ...] = (),
+    probe_tier: str | None = None,
 ) -> Path:
     """Add the worktree, seed `.env.test`, and admit governed edits.
 
@@ -69,13 +70,22 @@ def create_fixer_worktree(
     declared artifact or a grant — is governed, the marker must exist, or
     `require-harden-marker.sh` blocks the granted edit (the hook checks
     marker presence per worktree, never per path).
+
+    `probe_tier` feeds the marker's `form:` line — the machine's form
+    decision IS the probe tier, made at equip time (a `cmd:` probe is
+    test-shaped proof; a `text:` probe is prose judged by the verifier).
     """
     branch = branch_for_fixer(run_id, worker_n)
     relative = f"{_WORKTREE_ROOT}/selfheal-fixer-{run_id}-{worker_n}"
     worktree = repo_root / relative
     _add_worktree_from_master(repo_root, branch=branch, worktree=worktree)
     if any(root.startswith(_GOVERNED_PREFIX) for root in (artifact_path, *extra_roots)):
-        _write_harden_marker(worktree, artifact_path=artifact_path, run_id=run_id)
+        _write_harden_marker(
+            worktree,
+            artifact_path=artifact_path,
+            run_id=run_id,
+            probe_tier=probe_tier,
+        )
     logger.info(
         "fixer_worktree_created",
         run_id=run_id,
@@ -86,13 +96,24 @@ def create_fixer_worktree(
     return worktree
 
 
-def _write_harden_marker(worktree: Path, *, artifact_path: str, run_id: int) -> None:
+def _write_harden_marker(
+    worktree: Path, *, artifact_path: str, run_id: int, probe_tier: str | None
+) -> None:
+    # `form:` is REQUIRED by require-harden-marker.sh since 2026-08-03 — a
+    # marker without it costs every governed repair one BLOCKED round while
+    # the fixer hand-adds the line (run 20: all 9 repairs paid it).
+    form = (
+        "test — fact probe: the registered cmd reruns mechanically after the fix"
+        if probe_tier == "fact"
+        else "prose — model_opinion probe: the zero-context verifier judges the diff"
+    )
     marker = worktree / "others" / "harden" / "marker.md"
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.write_text(
         f"target: {artifact_path}\n"
         f"date: {datetime.now(UTC).date().isoformat()}\n"
-        f"docs-fetch: conductor-launch (selfheal f3 run {run_id})\n",
+        f"docs-fetch: conductor-launch (selfheal f3 run {run_id})\n"
+        f"form: {form}\n",
         encoding="utf-8",
     )
 
