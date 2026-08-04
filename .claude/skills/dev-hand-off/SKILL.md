@@ -105,6 +105,12 @@ Open the EXISTING file (do not recreate it):
   seed's Russian lived in the backlog row + design append `12a586a7`, and the next session paid a
   wholesale translation pass). Verbatim quotes — UI strings, owner wordings — stay in their
   original language inside «…»; never translate a string somebody will grep for.
+- SEED + deferred verbatim texts: a descriptive enumeration embedded in a verbatim text quoted
+  for a later phase — a count, a file list, a status table — is tagged «sync at apply time»: the
+  later phase re-derives it from the tree before pasting, never trusts the seed's copy verbatim.
+  Reason: a multi-phase design's prose rots silently between its phases while still reading as
+  settled (proven: dry-1's §4.8.5 check.sh sub-step enumeration predated Post-work `f441a2af`'s
+  jscpd self-test + SIZE ratchet addition — handled only via plan C2's applied-sync step).
 
 ## Final self-check — run RIGHT BEFORE the hand-off commit (the skip-ledger)
 Walk this list; every item is either satisfied or gets an explicit line under `## NOT DONE /

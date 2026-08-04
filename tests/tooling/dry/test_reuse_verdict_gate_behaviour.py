@@ -22,7 +22,10 @@ _HOOK = _ROOT / ".claude" / "hooks" / "require-selfverify.sh"
 _PLANS = "docs/development/plans"
 _NEW_DESIGN = f"{_PLANS}/2026-07-09-foo-design.md"
 _OLD_DESIGN = f"{_PLANS}/2026-07-01-old-design.md"
-_PLAN = f"{_PLANS}/2026-07-09-bar.md"
+_PLAN = f"{_PLANS}/2026-07-09-bar-plan.md"
+# a doc parked in plans/ that is NOT a plan (a case bank, an accumulator, an archive):
+# repair 368 narrowed the gate's GENRE to *-plan.md, so this one is never gated
+_NON_PLAN = f"{_PLANS}/2026-07-09-case-bank.md"
 
 _SELF_VERIFY_MINUS_REUSE = """\
 # Bar plan
@@ -167,6 +170,82 @@ def test_plan_with_reuse_catalog_allows(tmp_path: Path) -> None:
     repo = _make_repo(tmp_path)
     _stage(repo, _PLAN, _SELF_VERIFY_MINUS_REUSE + _REUSE_CATALOG_LINE)
     assert _run_hook(repo) == 0
+
+
+# ── repair 368: genre · touch scope · birth date ───────────────────────────────
+
+
+def test_non_plan_doc_in_plans_dir_is_not_gated(tmp_path: Path) -> None:
+    """GENRE: only *-plan.md carries a Self-verify duty. A case bank / accumulator
+    parked in plans/ has none — blocking it was a recorded false-fire."""
+    repo = _make_repo(tmp_path)
+    _stage(repo, _NON_PLAN, "# Case bank\n\nrows, no Self-verify block\n")
+    assert _run_hook(repo) == 0
+
+
+def test_dirty_plan_the_commit_does_not_touch_is_skipped(tmp_path: Path) -> None:
+    """TOUCH SCOPE: a merely-dirty/untracked plan no longer hard-blocks a commit
+    that stages an unrelated path (the recorded false-fire)."""
+    repo = _make_repo(tmp_path)
+    (repo / _PLAN).write_text("# Bar\nno self-verify\n")  # left untracked
+    (repo / "other.md").write_text("unrelated\n")
+    assert _run_hook(repo, command="git add other.md && git commit -m x") == 0
+
+
+def test_dirty_plan_the_commit_does_stage_still_blocks(tmp_path: Path) -> None:
+    """…and the guard still fires when the command WOULD stage that plan."""
+    repo = _make_repo(tmp_path)
+    (repo / _PLAN).write_text("# Bar\nno self-verify\n")  # left untracked
+    assert _run_hook(repo, command=f"git add {_PLAN} && git commit -m x") == 2
+
+
+def test_metadata_only_staged_plan_is_not_revalidated(tmp_path: Path) -> None:
+    """TOUCH SCOPE: a staged entry with no body hunk (here a mode-only change)
+    brings no new content to verify, so the gate is not re-opened on it."""
+    repo = _make_repo(tmp_path)
+    _stage(repo, _PLAN, _SELF_VERIFY_MINUS_REUSE)  # incomplete — would block if re-checked
+    _git(repo, "commit", "-q", "-m", "seed plan")
+    (repo / _PLAN).chmod(0o755)
+    _git(repo, "add", _PLAN)
+    assert _run_hook(repo) == 0
+
+
+def _seed_plan_born(repo: Path, body: str, when: str) -> None:
+    """Commit the plan with a fixed author/committer date = its birth date."""
+    _stage(repo, _PLAN, body)
+    subprocess.run(
+        ["git", "-C", str(repo), "commit", "-q", "-m", "seed", "--date", when],
+        check=True,
+        capture_output=True,
+        env={"GIT_COMMITTER_DATE": when, "PATH": "/usr/bin:/bin", "HOME": str(repo)},
+    )
+
+
+def test_plan_born_before_a_gate_is_not_asked_for_it(tmp_path: Path) -> None:
+    """BIRTH DATE: REUSE-CATALOG became required 2026-07-08; a plan first committed
+    on 2026-07-01 is judged by the bar of its own day."""
+    repo = _make_repo(tmp_path)
+    _seed_plan_born(repo, _SELF_VERIFY_MINUS_REUSE, "2026-07-01T00:00:00Z")
+    _stage(repo, _PLAN, _SELF_VERIFY_MINUS_REUSE + "- [x] extra edit line\n")
+    assert _run_hook(repo) == 0
+
+
+def test_plan_born_after_a_gate_is_still_asked_for_it(tmp_path: Path) -> None:
+    """…the control: born after the epoch, the same missing gate still blocks."""
+    repo = _make_repo(tmp_path)
+    _seed_plan_born(repo, _SELF_VERIFY_MINUS_REUSE, "2026-07-20T00:00:00Z")
+    _stage(repo, _PLAN, _SELF_VERIFY_MINUS_REUSE + "- [x] extra edit line\n")
+    assert _run_hook(repo) == 2
+
+
+def test_date_handling_is_portable() -> None:
+    """No GNU-only `date -d` construct, and every EPOCH_* read is guarded against
+    an empty value (an unknown epoch must fall to 0 = always required, not to a skip)."""
+    text = _HOOK.read_text()
+    assert "date -d" not in text and "date --date" not in text
+    for line in text.splitlines():
+        if "EPOCH_" in line and "printf" in line:
+            assert ":-0}" in line, line
 
 
 # ── the hook itself must stay syntactically valid ──────────────────────────────
