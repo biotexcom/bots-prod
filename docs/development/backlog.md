@@ -5,6 +5,11 @@ Row format: title · Status (`NEXT: <step> · hand-off: …`) · Design · Plan.
 
 ## Backlog
 
+### bugs — live-acceptance queue (owner 2026-08-04: fix in THIS order, №1 first)
+| # | Bug | Evidence | Fix shape |
+|---|---|---|---|
+| 1 | **Confrontation photo dies on a document file id.** The identity confrontation in the potential pipeline always posts the candidate's stored passport via raw `bot.send_photo`; a passport the manager once sent AS A FILE is stored under a Document file id, and Telegram refuses («can't use file of type Document as Photo») — the manager sees only «Не получилось обработать». Reachable in production by ordinary manager behaviour (the owner's own first instinct during acceptance was to send the passport as a file). The cure ALREADY EXISTS: `libs/telegram/file_send.py` (fix-3 T1, 2026-07-30, born from this exact crash on the lab board) promises «every surface that posts a stored file dispatches through send_file» — but `libs/flows/brain_reply_send.py::send_photo` (the `[[PHOTO:]]` marker sender) was never rewired, and vision-speed T10 rebuilt the confrontation a day later still on the raw call. | live acceptance 2026-08-04, `brain_dialog_turn_failed` flow_run_id `0350b6ee`/`35891da2`; selfheal repairs **443** (the crash) + **451** (the naked «every surface» promise — no drift-lock) | Reuse, not a new fallback: route `brain_reply_send`'s photo sends through `send_file` / `send_as_photo_or_document`; add the drift-lock (source grep: no raw `bot.send_photo`/`send_video` outside `libs/telegram/file_send.py`, shrink-only allowlist); tests both ways (photo id + document id). No Design needed — a fix session against the shipped component. |
+
 ### call_bot
 | Phase | Status | Design | Plan |
 |---|---|---|---|
