@@ -713,6 +713,37 @@ async def test_a_probe_green_before_any_fix_parks_without_burning_attempts(
     assert row["meta"]["probe_vacuous"] is True
 
 
+async def test_fixer_prompt_carries_the_conductor_checked_paths_note(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Run 19 fact sheet end to end: the conductor stats prescription-named
+    # paths on the PRE-FIX tree and the fixer's prompt states each verdict
+    # (repair 77 burned two attempts on a ghost filename nobody had checked).
+    await _seed_repair(
+        selfheal_pool,
+        probe=_MARKER_PROBE,
+        action="create tests/marker-added-by-shim as the guard for art/x.md",
+    )
+    await _open_doors(selfheal_pool)
+    sentinel = tmp_path / "shim-invocations"
+    monkeypatch.setenv("CLAUDE_SHIM_SENTINEL", str(sentinel))
+    monkeypatch.setenv("CLAUDE_SHIM_COMMIT", "1")
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path), pool=selfheal_pool
+    )
+
+    assert summary.done == 1
+    recorded = sentinel.read_text(encoding="utf-8")
+    assert "PATHS the prescription names" in recorded
+    # Pre-fix the marker does not exist yet — the sheet must say so.
+    assert "tests/marker-added-by-shim — DOES NOT EXIST" in recorded
+
+
 async def test_a_bot_code_prescription_is_closed_for_the_dev_cycle(
     selfheal_pool: asyncpg.Pool,
     claude_shim: Path,

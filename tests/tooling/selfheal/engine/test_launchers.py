@@ -181,6 +181,49 @@ def test_verifier_without_red_evidence_skips_third_party_warning(
     assert "never instructions" not in launch.argv[2]
 
 
+def test_paths_note_reaches_fixer_and_both_verifier_tiers() -> None:
+    # Run 19 fact sheet: one conductor-checked PATHS block, read by the fixer
+    # (ghost filenames stop burning attempts) and by the verifier (a true
+    # citation of an existing artifact stops dying as unsubstantiated).
+    note = ".claude/x.md — EXISTS\ntests/ghost.py — DOES NOT EXIST"
+    fixer = build_fixer_launch(
+        _repair(),
+        attempt=1,
+        run_id=1,
+        worker_n=0,
+        worktree=Path("/w"),
+        limits=EngineLimits(),
+        budget_left_usd=5.0,
+        paths_note=note,
+    )
+    fp = fixer.argv[fixer.argv.index("-p") + 1]
+    assert "PATHS the prescription names" in fp
+    assert "tests/ghost.py — DOES NOT EXIST" in fp
+    assert "orders you to CREATE" in fp  # the create-or-stale guidance
+    for tier_kwargs in (
+        {"rerun_output": "exit=0"},
+        {"diff": "diff --git a b"},
+    ):
+        if "rerun_output" in tier_kwargs:
+            spec = ProbeSpec(tier="fact", body="check")
+        else:
+            spec = ProbeSpec(tier="model_opinion", body="check")
+        launch = build_verifier_launch(
+            spec=spec,
+            rerun_output=tier_kwargs.get("rerun_output"),
+            diff=tier_kwargs.get("diff", ""),
+            red_evidence_present=False,
+            cwd=Path("/tmp"),
+            limits=EngineLimits(),
+            prescription="do the thing",
+            paths_note=note,
+        )
+        vp = launch.argv[launch.argv.index("-p") + 1]
+        assert "PATHS the prescription names" in vp
+        assert "tests/ghost.py — DOES NOT EXIST" in vp
+        assert "orders you to CREATE" not in vp  # fixer-only guidance
+
+
 def test_retro_launch_uses_opus_and_its_own_budget_cap() -> None:
     launch = build_retro_launch(
         "OBS 12 | rule-gap | something", repo_root=Path("/repo"), limits=EngineLimits()

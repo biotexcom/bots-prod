@@ -71,6 +71,7 @@ from tooling.selfheal.engine.repair_queue import (
     batch_by_nonoverlap,
     fetch_open_repairs,
     parse_probe,
+    paths_report,
     split_ready,
 )
 from tooling.selfheal.engine.trial import close_trial, open_trial_if_owed
@@ -674,6 +675,10 @@ async def _attempt_repair(
             hard=repair.hard,
         )
         budget_left = max(0.0, config.limits.run_budget_usd - context.tally.cost_usd)
+        # One fact sheet, stat-ed on the pre-fix tree, read by fixer AND
+        # verifier (run 19: a ghost filename burned two attempts, and a true
+        # citation of an existing guard was rejected as unsubstantiated).
+        paths_note = paths_report(repair.action, worktree)
         fixer = await run_claude(
             build_fixer_launch(
                 repair,
@@ -683,6 +688,7 @@ async def _attempt_repair(
                 worktree=worktree,
                 limits=config.limits,
                 budget_left_usd=budget_left,
+                paths_note=paths_note,
             ),
             claude_bin=config.claude_bin,
         )
@@ -705,7 +711,14 @@ async def _attempt_repair(
         if not await battery_admits(context, repair, attempt, worktree):
             return False
         return await _verify_and_land(
-            context, repair, spec, attempt, worktree, branch, shas, fixer.result_text
+            context,
+            repair,
+            attempt,
+            worktree,
+            branch,
+            shas,
+            fixer.result_text,
+            paths_note=paths_note,
         )
     finally:
         await asyncio.to_thread(
@@ -716,21 +729,24 @@ async def _attempt_repair(
 async def _verify_and_land(
     context: _RunContext,
     repair: QueuedRepair,
-    spec: ProbeSpec,
     attempt: int,
     worktree: Path,
     branch: str,
     shas: tuple[str, ...],
     action: str,
+    *,
+    paths_note: str | None = None,
 ) -> bool:
     config = context.config
+    spec = parse_probe(repair.probe)
+    assert spec is not None  # split_ready admitted only parseable probes
     rerun_output, fact_green = await _rerun_probe(spec, worktree)
     diff = ""
     if spec.tier == "model_opinion":
         diff = await _branch_diff(config.repo_root, branch)
 
     verdict, verdict_reason, verifier = await _ask_verifier(
-        context, spec, rerun_output, diff, repair
+        context, spec, rerun_output, diff, repair, paths_note=paths_note
     )
     context.tally.charge(cost_usd=verifier.cost_usd, tokens=verifier.tokens)
     green = verdict == "green" and (spec.tier != "fact" or fact_green)
@@ -902,6 +918,8 @@ async def _ask_verifier(
     rerun_output: str | None,
     diff: str,
     repair: QueuedRepair,
+    *,
+    paths_note: str | None = None,
 ) -> tuple[Verdict, str, ClaudeOutcome]:
     """Dispatch the sandboxed verifier from an isolated, empty cwd."""
     sandbox = Path(tempfile.mkdtemp(prefix="selfheal-verifier-"))
@@ -915,6 +933,7 @@ async def _ask_verifier(
                 cwd=sandbox,
                 limits=context.config.limits,
                 prescription=repair.action,
+                paths_note=paths_note,
             ),
             claude_bin=context.config.claude_bin,
         )

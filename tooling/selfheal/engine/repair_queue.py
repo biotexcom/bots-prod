@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal
 
 import asyncpg
@@ -24,6 +25,51 @@ _PRIORITY_RANK = {"urgent": 0, "quick": 1}
 #: The machine's remit is the estate; bot code belongs to the dev cycle.
 #: Extension required so a rule merely CITING a bot directory does not match.
 _BOT_CODE_RE = re.compile(r"\b(?:apps|libs|webapp)/[^\s`'\"]+\.\w+")
+
+#: Repo-relative paths a prescription NAMES. Lookbehind, never `\b`: a word
+#: boundary does not exist between a space and the leading dot of
+#: `.claude/...` (dry-run 2026-08-04 — the ghost METHOD.md of repairs 77/171
+#: was invisible to the `\b` form).
+_PRESCRIPTION_PATH_RE = re.compile(
+    r"(?<![\w/])(?:\.claude|tooling|tests|docs|apps|libs|webapp|ai|db|scripts)"
+    r"/[\w./*-]+"
+)
+
+
+def extract_prescription_paths(action: str | None) -> tuple[str, ...]:
+    """Unique repo-relative paths the prescription names, in order."""
+    if not action:
+        return ()
+    seen: list[str] = []
+    for match in _PRESCRIPTION_PATH_RE.findall(action):
+        token = match.rstrip(".,;:)»'\"")
+        if token and token not in seen:
+            seen.append(token)
+    return tuple(seen)
+
+
+def paths_report(action: str | None, root: Path) -> str | None:
+    """One line per named path: EXISTS or DOES NOT EXIST on the given tree.
+
+    Run 19 grew both defect classes this cures: a prescription naming a
+    nonexistent file burned two attempts (repair 77), and the tool-less
+    verifier rejected a TRUE citation of an existing guard because it cannot
+    stat the tree (repair 90). The conductor computes this fact sheet ONCE on
+    the pre-fix tree; the fixer and the verifier both read the same lines. A
+    missing path is REPORTED, never auto-parked — the prescription may
+    legitimately order that file to be CREATED.
+    """
+    tokens = extract_prescription_paths(action)
+    if not tokens:
+        return None
+    lines = []
+    for token in tokens:
+        if "*" in token:
+            exists = any(root.glob(token.rstrip("/")))
+        else:
+            exists = (root / token).exists()
+        lines.append(f"{token} — {'EXISTS' if exists else 'DOES NOT EXIST'}")
+    return "\n".join(lines)
 
 _FETCH_OPEN = """\
 SELECT r.id, r.artifact_id, a.path AS artifact_path, r.repair_class,

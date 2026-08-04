@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import asyncpg
 import pytest
 
@@ -10,9 +12,11 @@ from tooling.selfheal.engine.interlocks import DOOR_KEYS
 from tooling.selfheal.engine.repair_queue import (
     QueuedRepair,
     batch_by_nonoverlap,
+    extract_prescription_paths,
     fetch_open_repairs,
     overlaps,
     parse_probe,
+    paths_report,
     split_ready,
 )
 from tooling.selfheal.model import FoundBy, Kind, RepairStatus, World
@@ -41,6 +45,39 @@ def _qr(
         kind="rule",
         world="dev",
     )
+
+
+def test_extract_prescription_paths_catches_dot_prefixed_and_globs() -> None:
+    # Run 19: the `\\b` form missed `.claude/...` (no word boundary before a
+    # dot), so the ghost METHOD.md of repairs 77/171 was invisible.
+    action = (
+        "Add the gate to `.claude/skills/harden-skill/METHOD.md`, keep "
+        "tooling/dry/check.sh working, glob docs/system/** and re-run "
+        "tests/test_x.py. Mention .claude/skills/harden-skill/METHOD.md twice."
+    )
+    assert extract_prescription_paths(action) == (
+        ".claude/skills/harden-skill/METHOD.md",
+        "tooling/dry/check.sh",
+        "docs/system/**",
+        "tests/test_x.py",
+    )
+    assert extract_prescription_paths(None) == ()
+    assert extract_prescription_paths("no paths here") == ()
+
+
+def test_paths_report_states_existence_per_line(tmp_path: Path) -> None:
+    (tmp_path / "tooling").mkdir()
+    (tmp_path / "tooling/real.sh").write_text("x", encoding="utf-8")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/a.md").write_text("x", encoding="utf-8")
+    report = paths_report(
+        "fix tooling/real.sh and tooling/ghost.sh; sweep docs/*.md", tmp_path
+    )
+    assert report is not None
+    assert "tooling/real.sh — EXISTS" in report
+    assert "tooling/ghost.sh — DOES NOT EXIST" in report
+    assert "docs/*.md — EXISTS" in report  # glob with hits
+    assert paths_report("prose without paths", tmp_path) is None
 
 
 def test_parse_probe_tiers() -> None:
