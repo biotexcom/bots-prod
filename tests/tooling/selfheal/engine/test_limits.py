@@ -8,14 +8,15 @@ from tooling.selfheal.engine.limits import FROZEN_LIMITS
 def test_owner_frozen_numbers_match_design_d22() -> None:
     # FROZEN (owner-set 2026-07-20). Changing ANY value here requires an
     # evidenced retro + the owner's word — update design citation too.
-    # run_budget_usd 10 -> 20 (owner 2026-08-01), 20 -> 40 (owner 2026-08-03:
+    # run_budget_usd 10 -> 20 (owner 2026-08-01), 20 -> 40, 40 -> 70
+    # (owner 2026-08-04: run 18 proved 17 tasks fit in $43.87); before that:
     # runs 10/11 both budget-stopped at ~$21 with two-thirds of the batch unrun).
     assert FROZEN_LIMITS.concurrent_fixers == 4
     assert FROZEN_LIMITS.concurrent_fixers_ceiling == 6
     assert FROZEN_LIMITS.repairs_per_run == 12
     assert FROZEN_LIMITS.attempts_per_repair == 2
     assert FROZEN_LIMITS.run_wall_clock_s == 3 * 60 * 60
-    assert FROZEN_LIMITS.run_budget_usd == 40.0
+    assert FROZEN_LIMITS.run_budget_usd == 70.0
     assert FROZEN_LIMITS.max_turns_per_session == 150
 
 
@@ -29,7 +30,7 @@ def test_engineering_defaults_are_sane() -> None:
 def test_works_budget_caps_are_engineering_defaults() -> None:
     # ф4 engineering picks (NOT owner numbers): each work carries its own
     # `--max-budget-usd`. They meter the works legs only — the owner's
-    # $40 run_budget_usd still meters the REPAIR LOOP alone (split accounting).
+    # $70 run_budget_usd still meters the REPAIR LOOP alone (split accounting).
     assert FROZEN_LIMITS.retro_budget_usd == 8.0
     assert FROZEN_LIMITS.mock_sync_budget_usd == 3.0
     assert FROZEN_LIMITS.checkup_budget_usd == 2.0
@@ -38,5 +39,5 @@ def test_works_budget_caps_are_engineering_defaults() -> None:
 def test_works_caps_never_silently_consume_the_owner_repair_budget() -> None:
     # the split model made structural: works caps are independent of the cap
     # the repair loop meters, so raising one can never shrink the other.
-    assert FROZEN_LIMITS.run_budget_usd == 40.0
+    assert FROZEN_LIMITS.run_budget_usd == 70.0
     assert FROZEN_LIMITS.retro_budget_usd < FROZEN_LIMITS.run_budget_usd
