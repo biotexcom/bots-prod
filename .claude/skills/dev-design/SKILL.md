@@ -103,6 +103,12 @@ failure through the REAL wiring (see it red), then prove the cure on that same p
 green) — testing only the new mechanism proves nothing about the disease (proven fix-4 `9cf06ffa`:
 a "raise max_turns" fix built on an unreproduced bug was refuted by owner probes).
 
+**Evidence parked in `others/` is not evidence.** `others/` is gitignored and dies with the
+session — a decision whose evidence lives only there rots the moment the scratch sweeps. When a
+decision rests on research/spike/probe output kept under `others/`, copy the load-bearing quotes
+and numbers into the design doc ITSELF; the `others/` path is a courtesy pointer to the full
+transcript, never the record.
+
 ## 4. Define — compress to one problem statement (MADR shape)
 - Context: 2-3 sentences (or a question).
 - Decision drivers: the qualities / constraints / forces (these become the scoring criteria).
