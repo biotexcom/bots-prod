@@ -27,6 +27,10 @@ Plain English, 1–3 sentences per finding: WHAT happened/was decided → WHERE 
 affected file/skill/rule/hook in **bold**, stating created / changed / deleted → WHY the
 change → what the owner should do and by when. Only real names (selfheal, harden-skill, exact
 paths) — invented metaphors are a bad fit here; keep jargon to words the owner uses himself.
+A selfheal DB row id (e.g. "repair 62") may NEVER appear in a findings table without its
+one-sentence content inline — the owner reads only the chat and cannot open the DB, so a bare
+id is meaningless to him. Format: content sentence first, id in parentheses last, e.g. "Fixed
+the stale webhook retry check (repair 62)."
 
 ## Honest ceiling
 Chat-output behaviour has no mechanical guard — this is guidance enforced by owner feedback,
