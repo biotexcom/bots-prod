@@ -22,6 +22,7 @@ from tooling.selfheal.engine.launchers import (
     build_retro_launch,
     parse_json_result,
 )
+from tooling.selfheal.engine.repair_queue import fetch_artifact_registry
 from tooling.selfheal.journal_meta import PROMOTION_HITS
 from tooling.selfheal.model import CloseLabel, FoundBy, RepairStatus
 from tooling.selfheal.store import RepairSeed, SelfhealStore
@@ -103,9 +104,7 @@ def build_retro_digest(
         lines.append("(none)")
 
     lines.append("")
-    lines.append(
-        "PARKED (id | attempts | action | probe | verifier's last refusal):"
-    )
+    lines.append("PARKED (id | attempts | action | probe | verifier's last refusal):")
     for row in parked[:_DIGEST_MAX_ROWS]:
         action = (row["action"] or "")[:_DIGEST_MAX_CHARS]
         probe = (row["probe"] or "")[:_DIGEST_MAX_CHARS]
@@ -166,8 +165,13 @@ async def ingest_retro(
         except asyncpg.CheckViolationError:
             # The DB law refused what shape-validation cannot see (e.g. an
             # artifact path no passport row resolves) — degrade the ITEM,
-            # never kill the run.
-            logger.warning("retro_item_refused_by_db", verb=verb)
+            # never kill the run. The refused artifact path is logged, or the
+            # loss is invisible (runs 19-20: 7 refusals per run, path unknown).
+            logger.warning(
+                "retro_item_refused_by_db",
+                verb=verb,
+                artifact=str(payload.get("artifact", ""))[:200],
+            )
     return written
 
 
@@ -348,11 +352,15 @@ async def run_works(
         await pool.fetch(_DIGEST_MEDIANS),
         await pool.fetch(_DIGEST_PARKED),
     )
+    registry_paths = tuple(sorted(await fetch_artifact_registry(pool)))
     legs = (
         (
             "retro",
             build_retro_launch(
-                digest, repo_root=config.repo_root, limits=config.limits
+                digest,
+                repo_root=config.repo_root,
+                limits=config.limits,
+                registry_paths=registry_paths,
             ),
             ingest_retro,
         ),

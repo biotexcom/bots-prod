@@ -85,7 +85,14 @@ def test_every_door_key_the_mapper_can_emit_is_declared() -> None:
     emitted = {
         door_key_for(kind, world)
         for kind in (
-            "brain", "rule", "skill", "command", "hook", "package", "memory", "tool"
+            "brain",
+            "rule",
+            "skill",
+            "command",
+            "hook",
+            "package",
+            "memory",
+            "tool",
         )
         for world in ("dev", "prod")
     }

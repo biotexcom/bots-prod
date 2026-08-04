@@ -202,9 +202,7 @@ async def test_green_fact_repair_is_verified_and_merged(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    repair_id = await _seed_repair(
-        selfheal_pool, probe=_MARKER_PROBE
-    )
+    repair_id = await _seed_repair(selfheal_pool, probe=_MARKER_PROBE)
     await _open_doors(selfheal_pool)
     monkeypatch.setenv("CLAUDE_SHIM_COMMIT", "1")  # the fixer makes a real commit
 
@@ -742,6 +740,38 @@ async def test_fixer_prompt_carries_the_conductor_checked_paths_note(
     assert "PATHS the prescription names" in recorded
     # Pre-fix the marker does not exist yet — the sheet must say so.
     assert "tests/marker-added-by-shim — DOES NOT EXIST" in recorded
+
+
+async def test_fixer_lease_widens_to_a_registered_open_door_grant(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Run 20 repairs 19/232: a prescription ordering edits inside ANOTHER
+    # registered open-door artifact fenced the fixer out of its own work
+    # order. The conductor now grants that artifact into the lease line.
+    await _seed_repair(
+        selfheal_pool,
+        probe=_MARKER_PROBE,
+        action="drop the report-only branch in tooling/belt/check.sh too",
+    )
+    await SelfhealStore(selfheal_pool).upsert_artifact(
+        ArtifactSeed(path="tooling/belt", world=World.DEV, kind=Kind.TOOL)
+    )
+    await _open_doors(selfheal_pool)
+    sentinel = tmp_path / "shim-invocations"
+    monkeypatch.setenv("CLAUDE_SHIM_SENTINEL", str(sentinel))
+    monkeypatch.setenv("CLAUDE_SHIM_COMMIT", "1")
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path), pool=selfheal_pool
+    )
+
+    assert summary.done == 1
+    recorded = sentinel.read_text(encoding="utf-8")
+    assert f"Stay inside your lease: {_ARTIFACT}, tooling/belt, tests/**" in recorded
 
 
 async def test_a_bot_code_prescription_is_closed_for_the_dev_cycle(

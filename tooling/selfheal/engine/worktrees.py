@@ -56,14 +56,25 @@ def _add_worktree_from_master(repo_root: Path, *, branch: str, worktree: Path) -
 
 
 def create_fixer_worktree(
-    repo_root: Path, *, run_id: int, worker_n: int, artifact_path: str
+    repo_root: Path,
+    *,
+    run_id: int,
+    worker_n: int,
+    artifact_path: str,
+    extra_roots: tuple[str, ...] = (),
 ) -> Path:
-    """Add the worktree, seed `.env.test`, and admit governed edits."""
+    """Add the worktree, seed `.env.test`, and admit governed edits.
+
+    `extra_roots` are the prescription grants: when ANY leased root — the
+    declared artifact or a grant — is governed, the marker must exist, or
+    `require-harden-marker.sh` blocks the granted edit (the hook checks
+    marker presence per worktree, never per path).
+    """
     branch = branch_for_fixer(run_id, worker_n)
     relative = f"{_WORKTREE_ROOT}/selfheal-fixer-{run_id}-{worker_n}"
     worktree = repo_root / relative
     _add_worktree_from_master(repo_root, branch=branch, worktree=worktree)
-    if artifact_path.startswith(_GOVERNED_PREFIX):
+    if any(root.startswith(_GOVERNED_PREFIX) for root in (artifact_path, *extra_roots)):
         _write_harden_marker(worktree, artifact_path=artifact_path, run_id=run_id)
     logger.info(
         "fixer_worktree_created",
@@ -98,15 +109,25 @@ def _under(path: str, declared_path: str) -> bool:
     return path == declared or path.startswith(declared + "/")
 
 
-def _in_scope(path: str, declared_path: str) -> bool:
-    """True when `path` is the declared artifact, inside it, or a test."""
-    return _under(path, declared_path) or path.startswith("tests/")
+def _in_scope(path: str, declared_path: str, extra_roots: tuple[str, ...] = ()) -> bool:
+    """True when `path` is inside the declared artifact, a grant, or tests."""
+    if _under(path, declared_path) or path.startswith("tests/"):
+        return True
+    return any(_under(path, root) for root in extra_roots)
 
 
 def validate_diff_scope(
-    repo_root: Path, branch: str, declared_path: str
+    repo_root: Path,
+    branch: str,
+    declared_path: str,
+    extra_roots: tuple[str, ...] = (),
 ) -> tuple[str, ...]:
-    """Paths in `master..branch` outside {declared_path, tests/**}; () = OK.
+    """Paths in `master..branch` outside {declared_path, grants, tests/**}.
+
+    `extra_roots` are the prescription grants (`grant_roots`): registered
+    open-door artifacts the work order names beyond the declared one. They
+    widen the lease at EVERY enforcement point in lockstep — prompt, marker,
+    and this landing check — or a granted edit would be refused here.
 
     The write-gate documents its own hole — it gates the Edit/Write TOOLS, so
     a bash redirect slips past it — and a fixer editing hooks in its worktree
@@ -126,15 +147,21 @@ def validate_diff_scope(
         )
         return ("<diff unreadable>",)
     return tuple(
-        path for path in listed.stdout.split() if not _in_scope(path, declared_path)
+        path
+        for path in listed.stdout.split()
+        if not _in_scope(path, declared_path, extra_roots)
     )
 
 
 def cherry_pick_into_master(
-    repo_root: Path, shas: tuple[str, ...], declared_path: str
+    repo_root: Path,
+    shas: tuple[str, ...],
+    declared_path: str,
+    *,
+    extra_roots: tuple[str, ...] = (),
 ) -> str | None:
     """Land a GREEN repair on master — the normal, non-trial target."""
-    return cherry_pick_into(repo_root, shas, declared_path)
+    return cherry_pick_into(repo_root, shas, declared_path, extra_roots=extra_roots)
 
 
 def cherry_pick_into(
@@ -143,6 +170,7 @@ def cherry_pick_into(
     declared_path: str,
     *,
     source_root: Path | None = None,
+    extra_roots: tuple[str, ...] = (),
 ) -> str | None:
     """Land a GREEN repair on `target_root`; None when it must not be landed.
 
@@ -151,30 +179,32 @@ def cherry_pick_into(
     from the checkout that HAS it, while the pick happens in the target.
 
     Refuses outright when the target has uncommitted work under the declared
-    path — foreign work is never clobbered (M2) — or when the branch touched
-    anything outside its lease. A conflict aborts the pick and counts as a
-    failed attempt.
+    path or a granted root — foreign work is never clobbered (M2) — or when
+    the branch touched anything outside its lease. A conflict aborts the pick
+    and counts as a failed attempt.
     """
     if not shas:
         return None
     repo_root = target_root
     scope_root = source_root or target_root
-    outside = validate_diff_scope(scope_root, shas[-1], declared_path)
+    outside = validate_diff_scope(scope_root, shas[-1], declared_path, extra_roots)
     if outside:
         logger.warning(
             "diff_scope_rejected",
             declared_path=declared_path,
+            extra_roots=list(extra_roots),
             outside=list(outside),
-            reason="the branch touched paths outside {declared, tests/**}",
+            reason="the branch touched paths outside {declared, grants, tests/**}",
         )
         return None
-    if _has_dirty_path(repo_root, declared_path):
-        logger.warning(
-            "merge_refused_dirty_path",
-            declared_path=declared_path,
-            reason="uncommitted foreign work in the main checkout",
-        )
-        return None
+    for leased_root in (declared_path, *extra_roots):
+        if _has_dirty_path(repo_root, leased_root):
+            logger.warning(
+                "merge_refused_dirty_path",
+                declared_path=leased_root,
+                reason="uncommitted foreign work in the main checkout",
+            )
+            return None
     picked = _git(repo_root, "cherry-pick", *shas, check=False)
     if picked.returncode != 0:
         logger.warning(

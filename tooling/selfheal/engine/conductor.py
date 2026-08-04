@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import tempfile
 from collections import Counter
+from collections.abc import Mapping
 from contextlib import ExitStack
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -61,6 +62,7 @@ from tooling.selfheal.engine.interlocks import (
 from tooling.selfheal.engine.interlocks import run_lock as acquire_run_lock
 from tooling.selfheal.engine.launchers import (
     VERIFIER_MODEL,
+    PrescriptionFacts,
     build_fixer_launch,
     build_verifier_launch,
 )
@@ -69,7 +71,9 @@ from tooling.selfheal.engine.repair_queue import (
     ProbeSpec,
     QueuedRepair,
     batch_by_nonoverlap,
+    fetch_artifact_registry,
     fetch_open_repairs,
+    grant_roots,
     parse_probe,
     paths_report,
     split_ready,
@@ -219,6 +223,11 @@ class _RunContext:
     run_id: int
     tally: _Tally
     decoy_ids: frozenset[int]
+    #: Doors + registry feed `grant_roots`: a prescription naming paths
+    #: inside OTHER registered open-door artifacts widens the fixer's lease
+    #: (run 20: repairs 19/232 were fenced out of their own work orders).
+    doors: Mapping[str, str] = field(default_factory=dict)
+    registry: Mapping[str, tuple[str | None, str | None]] = field(default_factory=dict)
     merge_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
@@ -579,6 +588,8 @@ async def _run_repair_loop(
         run_id=run_id,
         tally=tally,
         decoy_ids=decoy_ids,
+        doors=doors,
+        registry=await fetch_artifact_registry(pool),
     )
     batches = batch_by_nonoverlap(ready, max_parallel=config.limits.concurrent_fixers)
     for batch in batches:
@@ -627,12 +638,14 @@ async def _attempt_repair(
     """One fixer+verifier round. True when the repair is done for this run."""
     config = context.config
     branch = branch_for_fixer(context.run_id, worker_n)
+    grants = _grants_for(context, repair)
     worktree = await asyncio.to_thread(
         create_fixer_worktree,
         config.repo_root,
         run_id=context.run_id,
         worker_n=worker_n,
         artifact_path=repair.artifact_path or "",
+        extra_roots=grants,
     )
     try:
         # Fail-to-pass pre-start (run 15): a fact probe that is ALREADY green
@@ -688,7 +701,7 @@ async def _attempt_repair(
                 worktree=worktree,
                 limits=config.limits,
                 budget_left_usd=budget_left,
-                paths_note=paths_note,
+                facts=PrescriptionFacts(paths_note=paths_note, extra_roots=grants),
             ),
             claude_bin=config.claude_bin,
         )
@@ -842,6 +855,16 @@ async def _verify_and_land(
     return True
 
 
+def _grants_for(context: _RunContext, repair: QueuedRepair) -> tuple[str, ...]:
+    """The prescription grants for one repair — pure, recomputed per use."""
+    return grant_roots(
+        repair.action,
+        declared_path=repair.artifact_path or "",
+        registry=context.registry,
+        doors=context.doors,
+    )
+
+
 async def _land_if_not_decoy(
     context: _RunContext, repair: QueuedRepair, shas: tuple[str, ...]
 ) -> str | None:
@@ -849,6 +872,7 @@ async def _land_if_not_decoy(
     if repair.repair_id in context.decoy_ids:
         logger.info("decoy_verdict_recorded_not_merged", repair_id=repair.repair_id)
         return None
+    grants = _grants_for(context, repair)
     trial_root = context.tally.trial_root
     async with context.merge_lock:  # merge-one-at-a-time (M2)
         if trial_root is not None:
@@ -861,12 +885,14 @@ async def _land_if_not_decoy(
                 shas,
                 repair.artifact_path or "",
                 source_root=context.config.repo_root,
+                extra_roots=grants,
             )
         return await asyncio.to_thread(
             cherry_pick_into_master,
             context.config.repo_root,
             shas,
             repair.artifact_path or "",
+            extra_roots=grants,
         )
 
 
@@ -1011,9 +1037,7 @@ async def _main() -> None:
     )
     args = parser.parse_args()
     setup_logging(json_logs=False)
-    legs = (
-        ("retro",) if args.works == "retro" else ("retro", "mock_sync", "checkup")
-    )
+    legs = ("retro",) if args.works == "retro" else ("retro", "mock_sync", "checkup")
     summary = await run_conductor(
         ConductorConfig(
             run_type=args.run_type,

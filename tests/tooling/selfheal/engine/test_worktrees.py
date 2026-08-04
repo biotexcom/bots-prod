@@ -172,6 +172,42 @@ def test_diff_scope_accepts_a_file_under_a_declared_directory(
     assert validate_diff_scope(sandbox_repo, "b2", "art") == ()
 
 
+def test_diff_scope_accepts_a_granted_extra_root(sandbox_repo: Path) -> None:
+    # Run 20 repairs 19/232: a prescription naming files inside OTHER
+    # registered open-door artifacts must land once the lease is widened.
+    _branch_with(
+        sandbox_repo,
+        "b-grant",
+        {"art/x.md": "edited\n", "tooling/dry/check.sh": "fixed\n"},
+    )
+
+    assert validate_diff_scope(sandbox_repo, "b-grant", "art/x.md") == (
+        "tooling/dry/check.sh",
+    )
+    assert (
+        validate_diff_scope(
+            sandbox_repo, "b-grant", "art/x.md", extra_roots=("tooling/dry",)
+        )
+        == ()
+    )
+
+
+def test_create_writes_marker_when_only_a_grant_is_governed(
+    sandbox_repo: Path,
+) -> None:
+    # The marker hook checks presence per WORKTREE, never per path — a
+    # governed GRANT with an ungoverned declared artifact still needs it.
+    worktree = create_fixer_worktree(
+        sandbox_repo,
+        run_id=7,
+        worker_n=3,
+        artifact_path="art/x.md",
+        extra_roots=(".claude/rules/logging.md",),
+    )
+
+    assert (worktree / "others" / "harden" / "marker.md").exists()
+
+
 def test_diff_scope_rejects_an_unrelated_file(sandbox_repo: Path) -> None:
     _branch_with(
         sandbox_repo, "b3", {"art/x.md": "edited\n", "libs/secret.py": "oops\n"}

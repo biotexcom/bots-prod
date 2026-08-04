@@ -13,7 +13,9 @@ from tooling.selfheal.engine.repair_queue import (
     QueuedRepair,
     batch_by_nonoverlap,
     extract_prescription_paths,
+    fetch_artifact_registry,
     fetch_open_repairs,
+    grant_roots,
     overlaps,
     parse_probe,
     paths_report,
@@ -78,6 +80,51 @@ def test_paths_report_states_existence_per_line(tmp_path: Path) -> None:
     assert "tooling/ghost.sh — DOES NOT EXIST" in report
     assert "docs/*.md — EXISTS" in report  # glob with hits
     assert paths_report("prose without paths", tmp_path) is None
+
+
+_GRANT_REGISTRY = {
+    "tooling/dry": ("tool", "dev"),
+    ".claude/rules/logging.md": ("rule", "dev"),
+    ".claude/skills/dry": ("skill", "dev"),
+}
+
+
+def test_grant_roots_extends_the_lease_to_registered_open_door_artifacts() -> None:
+    # Run 20 repair 19: `tooling/dry/check.sh` under a skill lease — the
+    # fixer was fenced out of its own work order and burned both attempts.
+    grants = grant_roots(
+        "drop the report-only branch in tooling/dry/check.sh; keep the "
+        "wording of .claude/rules/logging.md in sync; sweep tooling/dry/**",
+        declared_path=".claude/skills/dry",
+        registry=_GRANT_REGISTRY,
+        doors=_ALL_OPEN,
+    )
+    assert grants == ("tooling/dry", ".claude/rules/logging.md")
+
+
+def test_grant_roots_never_grants_unregistered_closed_or_already_leased() -> None:
+    # Run 20 repair 232: docs/system/** is not estate — never granted.
+    unregistered = grant_roots(
+        "translate docs/system/apps/lab/cards.md into English",
+        declared_path=".claude/skills/dry",
+        registry=_GRANT_REGISTRY,
+        doors=_ALL_OPEN,
+    )
+    closed_door = grant_roots(
+        "fix tooling/dry/check.sh",
+        declared_path="x.md",
+        registry=_GRANT_REGISTRY,
+        doors=_ALL_OPEN | {"door_tool": "closed"},
+    )
+    already_leased = grant_roots(
+        "fix .claude/skills/dry/SKILL.md in place",
+        declared_path=".claude/skills/dry",
+        registry=_GRANT_REGISTRY,
+        doors=_ALL_OPEN,
+    )
+    assert unregistered == ()
+    assert closed_door == ()
+    assert already_leased == ()
 
 
 def test_parse_probe_tiers() -> None:
@@ -184,6 +231,20 @@ async def test_fetch_open_repairs_orders_by_priority(
     assert urgent.artifact_path == "x.md"
     plain = next(r for r in out if r.repair_id == r_plain)
     assert plain.hard is False and plain.priority_rank == 2
+
+
+async def test_fetch_artifact_registry_maps_path_to_kind_and_world(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    await store.upsert_artifact(
+        ArtifactSeed(path="tooling/dry", world=World.DEV, kind=Kind.TOOL)
+    )
+
+    registry = await fetch_artifact_registry(selfheal_pool)
+
+    assert registry["tooling/dry"] == ("tool", "dev")
 
 
 def _queued(

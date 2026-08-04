@@ -6,6 +6,7 @@ from pathlib import Path
 
 from tooling.selfheal.engine.launchers import (
     FIXER_DENY_RULES,
+    PrescriptionFacts,
     build_checkup_launch,
     build_fixer_launch,
     build_mock_sync_launch,
@@ -76,6 +77,23 @@ def test_fixer_attempt2_is_opus_without_advisor(tmp_path: Path) -> None:
         "claude-opus-5",
     )
     assert "--advisor" not in launch.argv
+
+
+def test_fixer_lease_line_carries_the_prescription_grants(tmp_path: Path) -> None:
+    # Run 20 repairs 19/232: the fixer must be TOLD its keys reach the
+    # granted artifacts, or it self-censors to the declared one.
+    launch = build_fixer_launch(
+        _repair(),
+        attempt=1,
+        run_id=5,
+        worker_n=0,
+        worktree=tmp_path,
+        limits=FROZEN_LIMITS,
+        budget_left_usd=1.0,
+        facts=PrescriptionFacts(extra_roots=("tooling/dry",)),
+    )
+    prompt = launch.argv[2]
+    assert "Stay inside your lease: .claude/rules/x.md, tooling/dry, tests/**" in prompt
 
 
 def test_fixer_routine_attempt1_has_no_advisor(tmp_path: Path) -> None:
@@ -194,7 +212,7 @@ def test_paths_note_reaches_fixer_and_both_verifier_tiers() -> None:
         worktree=Path("/w"),
         limits=EngineLimits(),
         budget_left_usd=5.0,
-        paths_note=note,
+        facts=PrescriptionFacts(paths_note=note),
     )
     fp = fixer.argv[fixer.argv.index("-p") + 1]
     assert "PATHS the prescription names" in fp
@@ -237,6 +255,24 @@ def test_retro_launch_uses_opus_and_its_own_budget_cap() -> None:
     assert launch.cwd == Path("/repo")
     # the digest is what the session reasons over
     assert "OBS 12 | rule-gap | something" in argv[argv.index("-p") + 1]
+
+
+def test_retro_prompt_carries_the_registry_as_the_artifact_law() -> None:
+    # Runs 19-20: 7 clusters per run named unregistered artifact paths and
+    # were silently refused by the DB — the retro now picks from the list.
+    launch = build_retro_launch(
+        "digest",
+        repo_root=Path("/repo"),
+        limits=EngineLimits(),
+        registry_paths=(".claude/rules/logging.md", "tooling/dry"),
+    )
+    prompt = launch.argv[launch.argv.index("-p") + 1]
+    assert "character-for-character from the REGISTRY" in prompt
+    assert "REGISTRY (every valid `artifact` value, one per line):" in prompt
+    assert "\n.claude/rules/logging.md\ntooling/dry\n" in prompt
+    # Back-compat: no registry given -> no empty header block.
+    bare = build_retro_launch("digest", repo_root=Path("/repo"), limits=EngineLimits())
+    assert "REGISTRY (every valid" not in bare.argv[bare.argv.index("-p") + 1]
 
 
 def test_retro_launch_is_read_only_and_carries_the_data_warning() -> None:

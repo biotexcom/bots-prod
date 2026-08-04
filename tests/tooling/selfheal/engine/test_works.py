@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 
 import asyncpg
+import structlog
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -91,9 +92,7 @@ class _RecordingStore:
         self.next_id += 1
         return self.next_id
 
-    async def merge_repair_meta(
-        self, repair_id: int, meta: dict[str, object]
-    ) -> None:
+    async def merge_repair_meta(self, repair_id: int, meta: dict[str, object]) -> None:
         self.meta_merges.append((repair_id, meta))
 
 
@@ -244,22 +243,29 @@ async def test_a_db_refused_verb_degrades_instead_of_crashing(
     await run_selfheal_migrations(selfheal_pool)
     store = SelfhealStore(selfheal_pool)
 
-    written = await works_mod.ingest_retro(
-        store,
-        [
-            {
-                "cluster": {
-                    "ids": [1],
-                    "action": "a",
-                    "probe": "cmd: true",
-                    "artifact": "no/such/artifact.md",
+    with structlog.testing.capture_logs() as logs:
+        written = await works_mod.ingest_retro(
+            store,
+            [
+                {
+                    "cluster": {
+                        "ids": [1],
+                        "action": "a",
+                        "probe": "cmd: true",
+                        "artifact": "no/such/artifact.md",
+                    }
                 }
-            }
-        ],
-        run_id=1,
-    )
+            ],
+            run_id=1,
+        )
 
     assert written == 0
+    # Runs 19-20: 7 refusals per run with the path unlogged — blind on both
+    # sides. The warning must NAME the refused artifact.
+    refused = [e for e in logs if e["event"] == "retro_item_refused_by_db"]
+    assert [(e["verb"], e["artifact"]) for e in refused] == [
+        ("cluster", "no/such/artifact.md")
+    ]
 
 
 _FOREIGN_ITEMS = st.recursive(

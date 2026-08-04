@@ -71,6 +71,57 @@ def paths_report(action: str | None, root: Path) -> str | None:
         lines.append(f"{token} — {'EXISTS' if exists else 'DOES NOT EXIST'}")
     return "\n".join(lines)
 
+
+_FETCH_REGISTRY = "SELECT path, kind, world FROM artifacts"
+
+
+async def fetch_artifact_registry(
+    pool: asyncpg.Pool,
+) -> dict[str, tuple[str | None, str | None]]:
+    """The estate registry as {path: (kind, world)} — one read per run."""
+    rows = await pool.fetch(_FETCH_REGISTRY)
+    return {row["path"]: (row["kind"], row["world"]) for row in rows}
+
+
+def grant_roots(
+    action: str | None,
+    *,
+    declared_path: str,
+    registry: Mapping[str, tuple[str | None, str | None]],
+    doors: Mapping[str, str],
+) -> tuple[str, ...]:
+    """Registered open-door artifacts the prescription names beyond the lease.
+
+    Run 20: repairs 19 and 232 each ordered edits OUTSIDE the declared
+    artifact (`tooling/dry/check.sh` under a skill lease; `docs/system/**`
+    under a skill lease) — the fixer was fenced out by its own lease and
+    burned both attempts shipping only what it could reach. The lease now
+    extends to every prescription path that resolves INSIDE a REGISTERED
+    artifact whose door is OPEN. The grant unit is the whole artifact — the
+    door governs the artifact, never a single file. An unregistered path
+    (e.g. `docs/system/**`) is still never granted: not estate, not the
+    machine's to edit.
+    """
+    grants: list[str] = []
+    for token in extract_prescription_paths(action):
+        bare = token.split("*", 1)[0].rstrip("/")
+        candidates = [
+            art for art in registry if bare == art or bare.startswith(art + "/")
+        ]
+        if not candidates:
+            continue
+        art = max(candidates, key=len)  # the most specific registered unit
+        kind, world = registry[art]
+        key = door_key_for(kind, world)
+        if key is None or doors.get(key) != "open":
+            continue
+        if overlaps(art, declared_path):
+            continue  # already inside the lease
+        if art not in grants:
+            grants.append(art)
+    return tuple(grants)
+
+
 _FETCH_OPEN = """\
 SELECT r.id, r.artifact_id, a.path AS artifact_path, r.repair_class,
        r.probe, r.red_evidence, r.action, r.attempts, r.meta,
