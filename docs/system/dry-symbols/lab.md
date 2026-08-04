@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 013eb0fe3 · symbols 196 · documented 123 · undocumented 73 -->
+<!-- generated: 5ae81d104 · symbols 196 · documented 123 · undocumented 73 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:184`
@@ -114,7 +114,7 @@
 
 ## post
 `post_card_photo(sender, group_id, thread_id, photo, send, snapshot, place, expanded, jump_url, manager, photo_source, dates) -> Message` — Post the passport photo as a checklist card (caption + keyboard) — the ONE · `apps/lab/features/board/card_ops.py:52`
-`post_notice(group_id, thread_id, source_message_id, text) -> int` — Poller entrypoint: post a one-off notice (the dead-letter line) as a fresh · `apps/lab/services/lab_intake_service.py:1631`
+`post_notice(group_id, thread_id, source_message_id, text) -> int` — Poller entrypoint: post a one-off notice (the dead-letter line) as a fresh · `apps/lab/services/lab_intake_service.py:1628`
 `post_topic_anchor(send, cfg, thread_id, snapshot, manager, restored) -> None` — Post the pinned passport card into the (already-created) personal topic · `apps/lab/services/board_service.py:337`
 
 ## rebuild
@@ -168,7 +168,7 @@
 `classify_freshness(form_date, today) -> Freshness` — ≤14d FRESH · else TOO_OLD (rejected). Undated forms never reach here — · `apps/lab/services/slotting.py:28`
 `closed_at(send_id) -> datetime | None` — The terminal event's timestamp for a NO_SHOW/CANCELLED send (F2-34 · `apps/lab/repositories/lab_repo.py:210`
 `closing_event_at(send_id) -> datetime | None` — The NEWEST closing event's created_at — COLLECTED / CANCELLED / · `apps/lab/repositories/lab_repo.py:221`
-`complete_collection(send_id, group_id, operator_id) -> str | None` — Close the round when the panel is full (lab-one §4.14). · `apps/lab/services/lab_intake_service.py:1374`
+`complete_collection(send_id, group_id, operator_id) -> str | None` — Close the round when the panel is full (lab-one §4.14). · `apps/lab/services/lab_intake_service.py:1371`
 `dead_letter_line() -> str` · `apps/lab/features/board/templates.py:92`
 `deviations(snap) -> list[tuple[str, Parameter]]` — Derived view: every filled slot's parameter whose flag is not normal, · `apps/lab/models/snapshot.py:159`
 `enqueue(send_id, file_id, file_kind, thread_id, category, next_attempt_at, status, source_message_id) -> int` — Insert the file's queue-journal row (fix-2 §4.11б: created FIRST OF ALL, · `apps/lab/repositories/lab_repo.py:499`

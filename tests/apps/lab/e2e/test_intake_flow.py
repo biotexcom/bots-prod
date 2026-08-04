@@ -211,9 +211,9 @@ async def test_happy_path_slots_and_stays_silent(
     # lab-one §4.15 (owner): an accepted file produces NO reply — the slot
     # card is the whole confirmation.
     assert not any("🟢 Qabul" in t or "🟢 Принято" in t for t in posts)
-    # lab-one §4.23 post-work: the live lab read carries the enum schema —
-    # it was once built and never passed (review find), so pin the arrival.
-    assert eye.last_schema is not None
+    # 2026-08-04: the lab read must carry NO response_schema — the one-field
+    # schema truncated Gemini's answer to the doc_type and escalated every file.
+    assert eye.last_schema is None
 
 
 async def test_intake_tolerates_missing_header_before_background_post(

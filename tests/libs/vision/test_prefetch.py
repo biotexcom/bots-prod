@@ -230,13 +230,12 @@ async def test_the_lab_pack_never_exceeds_its_in_flight_cap() -> None:
     assert peak <= LAB_PREFETCH_CONCURRENCY
     assert reader.read.await_count == 30
 
-
-async def test_the_lab_read_carries_the_enum_schema_and_the_manager_read_none() -> None:
-    # lab-one §4.23 post-work: the schema was once BUILT and never PASSED —
-    # this pins that the lab arm hands it to the reader and the manager arm
-    # keeps its shipped schema-less behaviour.
-    from libs.vision.prompt import DocType
-
+async def test_no_lab_read_passes_a_response_schema() -> None:
+    """A Gemini response schema is EXHAUSTIVE: `perception_schema_for` declares
+    only `doc_type`, so passing it made every lab read come back with the type
+    alone — no patient name, no analyses — and the matcher escalated every file
+    as «unknown_whose» (live 2026-08-04). Until the schema declares EVERY field
+    the prompt asks for, no read may carry one."""
     lab_reader = _service()
     lab = VisionPrefetchService(lab_reader)
     lab.start(
@@ -247,12 +246,10 @@ async def test_the_lab_read_carries_the_enum_schema_and_the_manager_read_none() 
         surface=Surface.LAB_OPERATOR,
     )
     await lab.claim("f1")
-    schema = lab_reader.read.await_args.kwargs["response_schema"]
-    assert schema is not None
-    assert schema.properties["doc_type"].enum == [m.value for m in DocType]
+    assert lab_reader.read.await_args.kwargs.get("response_schema") is None
 
     manager_reader = _service()
     manager = VisionPrefetchService(manager_reader)
     manager.start(file_id="f2", mime="image/jpeg", telegram_id=7, contact_id=1)
     await manager.claim("f2")
-    assert manager_reader.read.await_args.kwargs["response_schema"] is None
+    assert manager_reader.read.await_args.kwargs.get("response_schema") is None

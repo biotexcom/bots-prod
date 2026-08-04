@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Final
 import structlog
 
 from libs.models.enums import Surface
-from libs.vision.prompt import perception_prompt_for, perception_schema_for
+from libs.vision.prompt import perception_prompt_for
 
 if TYPE_CHECKING:
     from libs.llm.engine.document_reader import DocumentFacts, DocumentReaderService
@@ -154,13 +154,12 @@ class VisionPrefetchService:
                 prompt=perception_prompt_for(mime, surface=surface),
                 file_id=file_id,
                 surface=surface,
-                # lab-one §4.23: the lab read is enum-constrained on doc_type;
-                # the manager arm keeps its shipped schema-less behaviour.
-                response_schema=(
-                    perception_schema_for(mime, surface=surface)
-                    if surface is Surface.LAB_OPERATOR
-                    else None
-                ),
+                # NO response_schema: `perception_schema_for` declares ONLY
+                # doc_type, and a Gemini response schema is EXHAUSTIVE — passing
+                # it made every lab read return the type alone, with no patient
+                # name and no analyses, so every file escalated as
+                # «unknown_whose» (live 2026-08-04). doc_type is validated in
+                # code at parse time instead. Backlog task «vision schema».
             )
         logger.info(
             "vision_prefetch_completed",

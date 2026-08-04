@@ -81,7 +81,7 @@ from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_erro
 from libs.topics.topic_service import GENERAL_THREAD_ID
 from libs.vision.frames import VideoExtractError
 from libs.vision.prefetch import VisionPrefetchService
-from libs.vision.prompt import perception_prompt_for, perception_schema_for
+from libs.vision.prompt import perception_prompt_for
 
 if TYPE_CHECKING:
 
@@ -1276,10 +1276,7 @@ class LabIntakeService:
             prompt=perception_prompt_for(mime, surface=Surface.LAB_OPERATOR),
             file_id=file_id,
             surface=Surface.LAB_OPERATOR,
-            # lab-one §4.23: doc_type is enum-constrained on the lab read.
-            response_schema=perception_schema_for(
-                mime, surface=Surface.LAB_OPERATOR
-            ),
+            # NO response_schema — see the note in libs/vision/prefetch.py::_read.
         )
 
     async def _fork_exception(
