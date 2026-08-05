@@ -13,7 +13,11 @@ import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 
+from hypothesis import given
+from hypothesis import strategies as st
+
 from tooling.selfheal.home_files import (
+    SkillBackup,
     backup_skill,
     changes_outside,
     home_estate_digest,
@@ -65,19 +69,21 @@ def test_backup_prunes_to_keep(tmp_path: Path) -> None:
     skill = home / "skills" / "target"
     backups = tmp_path / "backups"
 
+    last: SkillBackup | None = None
     for minute in range(4):
-        assert (
-            backup_skill(
-                skill,
-                backups_dir=backups,
-                now=_NOW.replace(minute=minute),
-                keep=2,
-            )
-            is not None
+        last = backup_skill(
+            skill,
+            backups_dir=backups,
+            now=_NOW.replace(minute=minute),
+            keep=2,
         )
+        assert last is not None
 
     snapshots = sorted((backups / "skills" / "target").iterdir())
     assert len(snapshots) == 2
+    # The prune drops the OLDEST — the just-taken snapshot must survive,
+    # because it is the current attempt's only rollback root.
+    assert last is not None and last.root == snapshots[-1]
 
 
 def test_backup_returns_none_when_the_tree_cannot_be_copied(tmp_path: Path) -> None:
@@ -145,6 +151,58 @@ def test_changes_outside_ignores_the_leased_root_and_reports_everything_else(
     escaped = changes_outside(before, home_estate_digest(home), allowed_root=skill)
 
     assert escaped == (str(home / "settings.json"),)
+
+
+def test_changes_outside_reports_a_sibling_sharing_the_lease_name_prefix(
+    tmp_path: Path,
+) -> None:
+    # `skills/target-fork` shares the lease's name PREFIX but is a different
+    # skill — the fence must be path-aware (`<root>/`), not a string prefix,
+    # or this write would silently pass as leased.
+    home = _home(tmp_path)
+    skill = home / "skills" / "target"
+    sibling = home / "skills" / "target-fork"
+    sibling.mkdir(parents=True)
+    before = home_estate_digest(home)
+
+    (sibling / "SKILL.md").write_text("escaped write\n", encoding="utf-8")
+
+    assert changes_outside(before, home_estate_digest(home), allowed_root=skill) == (
+        str(sibling / "SKILL.md"),
+    )
+
+
+# Colliding names on purpose: "lease" is the root below, "lease-x"/"leasex"
+# force the string-prefix trap the fence must not fall into.
+_SEGMENTS = st.sampled_from(["lease", "lease-x", "leasex", "other", "SKILL.md"])
+_HOME_PATHS = st.builds(
+    lambda parts: "/home/" + "/".join(parts),
+    st.lists(_SEGMENTS, min_size=1, max_size=3),
+)
+_DIGESTS = st.dictionaries(_HOME_PATHS, st.sampled_from(["h1", "h2"]), max_size=8)
+
+
+@given(before=_DIGESTS, after=_DIGESTS)
+def test_changes_outside_matches_the_pathlib_oracle(
+    before: dict[str, str], after: dict[str, str]
+) -> None:
+    """The witness == "changed AND not under the lease", per pathlib.
+
+    The oracle is `Path.is_relative_to` — a containment check independent of
+    the string-prefix fence the implementation uses, so a fence regression
+    (e.g. losing the trailing `/`) diverges here instead of shipping.
+    """
+    root = Path("/home/lease")
+
+    reported = changes_outside(before, after, allowed_root=root)
+
+    changed = {
+        path
+        for path in set(before) | set(after)
+        if before.get(path) != after.get(path)
+    }
+    expected = sorted(p for p in changed if not Path(p).is_relative_to(root))
+    assert list(reported) == expected
 
 
 def test_changes_outside_reports_a_deletion_outside_the_lease(tmp_path: Path) -> None:
