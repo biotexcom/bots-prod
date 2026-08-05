@@ -37,7 +37,7 @@ import shutil
 import subprocess
 import tempfile
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
@@ -436,6 +436,143 @@ async def _file_findings(
         outcome="findings_filed",
     )
     return "findings_filed"
+
+
+@dataclass(frozen=True, slots=True)
+class HomeSummary:
+    """What one home lane pass did — the conductor's honest remainder."""
+
+    planned: int = 0
+    done: int = 0
+    skipped: int = 0
+    demoted: int = 0
+
+
+async def _demote_home(
+    context: HomeContext, repair: QueuedRepair, attempts: int
+) -> None:
+    """Two failures = forced demotion back to the queue (D21), as in the repo
+    lane: a stuck row parks instead of burning every future Saturday."""
+    await context.store.record_attempt_result(
+        repair.repair_id,
+        AttemptResult(
+            attempts=attempts,
+            status="waiting",
+            run_id=context.run_id,
+            tokens=0,
+            cost_usd=0.0,
+            verdict="red",
+        ),
+    )
+    logger.info("home_repair_demoted", repair_id=repair.repair_id, attempts=attempts)
+
+
+def _home_skip_reason(repair: QueuedRepair, doors: Mapping[str, str]) -> str | None:
+    """Why this home row cannot run now; None when it can.
+
+    The per-kind door is checked HERE too, not only at the master breaker:
+    `door_skill` may be shut on its own, and a shut door must stop the lane
+    exactly as it stops the git one.
+    """
+    if parse_probe(repair.probe) is None:
+        return "unparseable_probe"
+    if doors.get("door_skill") != "open":
+        return "door_closed"
+    return None
+
+
+async def run_home_skill_repairs(context: HomeContext) -> HomeSummary:
+    """Work the out-of-repo skill queue: audits and content fixes.
+
+    Sequential by design — the cap is 4 and every attempt is a paid session,
+    while leases are per-artifact and one row per artifact is the normal
+    shape, so there is nothing for parallelism to win here.
+
+    Never raises into the conductor: it returns a summary and logs, and the
+    run's batch-boundary catch-all stays the last resort.
+    """
+    limits = context.config.limits
+    queued = await fetch_home_skill_repairs(
+        context.pool, limit=limits.home_skill_repairs_per_run
+    )
+    if not queued:
+        # No queue => the fact sheet is never built: it reads 42 live
+        # endpoints, and building it for nothing is pure waste.
+        return HomeSummary()
+    logger.info("home_lane_started", queued=len(queued))
+    doors = await load_door_map(context.store)
+    sheet = await asyncio.to_thread(build_fact_sheet)
+    fact_sheet = sheet.render()
+    summary = HomeSummary()
+    for worker_n, repair in enumerate(queued):
+        reason = _home_skip_reason(repair, doors)
+        if reason is not None:
+            logger.info(
+                "home_repair_skipped",
+                reason=reason,
+                repair_id=repair.repair_id,
+                artifact_path=repair.artifact_path,
+            )
+            summary = replace(summary, skipped=summary.skipped + 1)
+            continue
+        if context.tally.home_cost_usd >= limits.home_skill_budget_usd:
+            logger.warning(
+                "home_lane_budget_stop",
+                spent_usd=context.tally.home_cost_usd,
+                repair_id=repair.repair_id,
+            )
+            summary = replace(summary, skipped=summary.skipped + 1)
+            continue
+        summary = replace(summary, planned=summary.planned + 1)
+        done = await _work_one(
+            context, repair, worker_n=worker_n, fact_sheet=fact_sheet
+        )
+        if done:
+            summary = replace(summary, done=summary.done + 1)
+        else:
+            await _demote_home(context, repair, limits.attempts_per_repair)
+            summary = replace(summary, demoted=summary.demoted + 1)
+    logger.info(
+        "home_lane_completed",
+        planned=summary.planned,
+        done=summary.done,
+        skipped=summary.skipped,
+        demoted=summary.demoted,
+        cost_usd=round(context.tally.home_cost_usd, 4),
+    )
+    return summary
+
+
+async def _work_one(
+    context: HomeContext, repair: QueuedRepair, *, worker_n: int, fact_sheet: str
+) -> bool:
+    """Attempt one home row up to the frozen cap. True when it is settled.
+
+    ONE retry policy for both branches — the audit and the content fix differ
+    in what they do, never in how many chances they get.
+    """
+    limits = context.config.limits
+    is_audit = repair.repair_class in PASSPORT_CLASSES
+    for attempt in range(repair.attempts + 1, limits.attempts_per_repair + 1):
+        if context.tally.home_cost_usd >= limits.home_skill_budget_usd:
+            logger.warning(
+                "home_lane_budget_stop",
+                spent_usd=context.tally.home_cost_usd,
+                repair_id=repair.repair_id,
+            )
+            return False
+        outcome = (
+            await run_passport_audit(
+                context, repair, fact_sheet=fact_sheet, attempt=attempt
+            )
+            if is_audit
+            else await run_home_content_fix(
+                context, repair, attempt=attempt, worker_n=worker_n
+            )
+        )
+        if outcome in ("stamped", "findings_filed", "fixed"):
+            return True
+    return False
 
 
 async def rerun_probe(

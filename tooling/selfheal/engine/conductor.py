@@ -51,7 +51,11 @@ from tooling.selfheal.engine.decoys import (
     pick_decoys,
     plant_decoys,
 )
-from tooling.selfheal.engine.home_estate import rerun_probe
+from tooling.selfheal.engine.home_estate import (
+    HomeContext,
+    rerun_probe,
+    run_home_skill_repairs,
+)
 from tooling.selfheal.engine.hook_repair import battery_admits, settle_landed_hook
 from tooling.selfheal.engine.interlocks import (
     DEFAULT_LOCK_PATH,
@@ -141,6 +145,10 @@ class ConductorConfig:
     works_legs: tuple[str, ...] = ("retro", "mock_sync", "checkup")
     skip_estate_refresh: bool = False
     backups_dir: Path = _REPO_ROOT / "tooling/selfheal/backups"
+    #: The out-of-repo estate: what the seeder registers and what the home
+    #: lane's witness hashes. ONE value, so those two can never disagree
+    #: about which tree they are talking about.
+    home_dir: Path = Path.home() / ".claude"
     projects_dir: Path = Path.home() / ".claude" / "projects"
     plugins_dir: Path = Path.home() / ".claude" / "plugins"
 
@@ -445,7 +453,7 @@ async def _run_workload(
         await seed_estate(
             pool,
             repo_root=config.repo_root,
-            home=Path.home() / ".claude",
+            home=config.home_dir,
             close_doors=False,
         )
     doors = await store.get_state("doors") or "unset"
@@ -539,7 +547,42 @@ async def _run_workload(
     # The count survives a mid-loop timeout/crash on the shared tally, so the
     # close-out decoy evaluation (in _run_with_pool) knows what was planted.
     tally.decoys_planted = len(planted)
-    await _run_repair_loop(config, store, pool, run_id, tally, frozenset(planted))
+    decoy_ids = frozenset(planted)
+    await _run_repair_loop(config, store, pool, run_id, tally, decoy_ids)
+    # AFTER the repair loop, inside the same doors + claim gates: the home
+    # lane spends from its own cap, so a passport sweep can never eat the
+    # budget Saturday's repo repairs are metered by.
+    await _run_home_lane(config, store, pool, run_id, tally, decoy_ids)
+
+
+async def _run_home_lane(
+    config: ConductorConfig,
+    store: SelfhealStore,
+    pool: asyncpg.Pool,
+    run_id: int,
+    tally: _Tally,
+    decoy_ids: frozenset[int],
+) -> None:
+    """Drive the out-of-repo skill lane and fold its counts into the tally."""
+    summary = await run_home_skill_repairs(
+        HomeContext(
+            config=config,
+            store=store,
+            pool=pool,
+            run_id=run_id,
+            tally=tally,
+            decoy_ids=decoy_ids,
+            home=config.home_dir,
+        )
+    )
+    # One vocabulary for the honest remainder: home work counts in the same
+    # planned/done/skipped/demoted the owner already reads.
+    tally.planned += summary.planned
+    tally.done += summary.done
+    tally.skipped += summary.skipped
+    tally.demoted += summary.demoted
+    if summary.planned:
+        await store.merge_run_meta(run_id, {"home_skill_planned": summary.planned})
 
 
 async def _run_repair_loop(

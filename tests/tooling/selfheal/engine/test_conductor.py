@@ -12,6 +12,7 @@ import structlog
 
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.engine import conductor as conductor_mod
+from tooling.selfheal.engine import home_estate as home_estate_mod
 from tooling.selfheal.engine import works as works_mod
 from tooling.selfheal.engine.conductor import ConductorConfig, run_conductor
 from tooling.selfheal.engine.interlocks import run_lock
@@ -79,6 +80,7 @@ def _config(
         "skip_estate_refresh": True,
         # Never let a test touch the REAL estate or write real backups.
         "backups_dir": tmp_path / "backups",
+        "home_dir": tmp_path / "home",
         "projects_dir": tmp_path / "projects",
         "plugins_dir": tmp_path / "plugins",
     }
@@ -1466,6 +1468,180 @@ async def test_a_post_merge_battery_error_reverts_with_its_own_reason(
     assert _git(sandbox, "rev-parse", "HEAD^{tree}") == _git(
         sandbox, "rev-parse", f"{master_before}^{{tree}}"
     )
+
+
+async def _seed_home_skill_repair(
+    pool: asyncpg.Pool,
+    tmp_path: Path,
+    *,
+    repair_class: str = "skill_content_stale",
+    seed_key: str = "home-1",
+) -> tuple[int, Path]:
+    """A registered home skill (real dir, absolute path) with an open row."""
+    await run_selfheal_migrations(pool)
+    store = SelfhealStore(pool)
+    skill = tmp_path / "home" / "skills" / "target"
+    skill.mkdir(parents=True, exist_ok=True)
+    (skill / "SKILL.md").write_text("claims pytest 8.x\n", encoding="utf-8")
+    await store.upsert_artifact(
+        ArtifactSeed(path=str(skill), world=World.DEV, kind=Kind.SKILL)
+    )
+    repair_id = await store.insert_repair_seed(
+        RepairSeed(
+            seed_key=seed_key,
+            found_by=FoundBy.CHECKER,
+            repair_class=repair_class,
+            red_evidence="SKILL.md claims pytest 8.x",
+            status=RepairStatus.OPEN,
+            artifact_path=str(skill),
+            probe="text: the claim matches the live truth",
+            action="1. SKILL.md:1 — pytest 8.x -> 9.1.1 (https://pypi.org)",
+        )
+    )
+    assert repair_id is not None
+    return repair_id, skill
+
+
+async def test_a_full_run_drives_the_home_lane_after_the_repair_loop(
+    selfheal_pool: asyncpg.Pool,
+    sandbox: Path,
+    claude_shim: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repo_id = await _seed_repair(selfheal_pool, probe=_MARKER_PROBE)
+    home_id, skill = await _seed_home_skill_repair(selfheal_pool, tmp_path)
+    await _open_doors(selfheal_pool)
+    monkeypatch.setenv("CLAUDE_SHIM_COMMIT", "1")
+    monkeypatch.setenv("CLAUDE_SHIM_HOME_WRITE", str(skill / "SKILL.md"))
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, limits=_TEST_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    rows = {
+        row["id"]: row
+        for row in await selfheal_pool.fetch(
+            "SELECT id, status, commit_sha FROM repairs WHERE id = ANY($1)",
+            [repo_id, home_id],
+        )
+    }
+    # Both lanes ran, each landing its OWN way: the repo repair by a commit,
+    # the home repair by an edit with no commit to point at.
+    assert rows[repo_id]["status"] == "fixed"
+    assert rows[repo_id]["commit_sha"] is not None
+    assert rows[home_id]["status"] == "fixed"
+    assert rows[home_id]["commit_sha"] is None
+    run_row = await selfheal_pool.fetchrow(
+        "SELECT meta FROM runs WHERE id = $1", summary.run_id
+    )
+    assert run_row is not None
+    assert run_row["meta"]["home_skill_cost_usd"] > 0
+
+
+async def test_the_home_lane_is_skipped_when_the_doors_are_closed(
+    selfheal_pool: asyncpg.Pool,
+    sandbox: Path,
+    claude_shim: Path,
+    tmp_path: Path,
+) -> None:
+    home_id, _ = await _seed_home_skill_repair(selfheal_pool, tmp_path)
+
+    await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, limits=_TEST_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, attempts FROM repairs WHERE id = $1", home_id
+    )
+    assert row is not None
+    assert row["status"] == "open"
+    assert row["attempts"] == 0
+
+
+async def test_the_home_lane_never_builds_the_fact_sheet_with_an_empty_queue(
+    selfheal_pool: asyncpg.Pool,
+    sandbox: Path,
+    claude_shim: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # No home row queued => no network, no cost. The sheet reads 42 live
+    # endpoints, so building it for nothing is pure waste.
+    await _seed_repair(selfheal_pool, probe=_MARKER_PROBE)
+    await _open_doors(selfheal_pool)
+    called = False
+
+    def _spy(**kwargs: object) -> object:
+        nonlocal called
+        called = True
+        raise AssertionError("the fact sheet must not be built for an empty queue")
+
+    monkeypatch.setattr(home_estate_mod, "build_fact_sheet", _spy)
+
+    await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, limits=_TEST_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    assert called is False
+
+
+async def test_two_failed_attempts_demote_the_home_row_to_waiting(
+    selfheal_pool: asyncpg.Pool,
+    sandbox: Path,
+    claude_shim: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    home_id, _ = await _seed_home_skill_repair(selfheal_pool, tmp_path)
+    await _open_doors(selfheal_pool)
+    # The fixer changes nothing, twice — the same demote policy the repo lane
+    # has, so a stuck home row parks instead of burning every future run.
+    monkeypatch.delenv("CLAUDE_SHIM_HOME_WRITE", raising=False)
+
+    await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, limits=_TEST_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, attempts FROM repairs WHERE id = $1", home_id
+    )
+    assert row is not None
+    assert row["status"] == "waiting"
+    assert row["attempts"] == _TEST_LIMITS.attempts_per_repair
+
+
+async def test_a_passport_class_row_goes_to_the_audit_and_any_other_to_the_fix(
+    selfheal_pool: asyncpg.Pool,
+    sandbox: Path,
+    claude_shim: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    home_id, _ = await _seed_home_skill_repair(
+        selfheal_pool, tmp_path, repair_class="passport_missing"
+    )
+    await _open_doors(selfheal_pool)
+    # The AUDIT branch stamps a passport and never touches the tree; if this
+    # row had gone to the content fix it would have been a no-edit failure.
+    monkeypatch.delenv("CLAUDE_SHIM_HOME_WRITE", raising=False)
+
+    await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, limits=_TEST_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, verdict, meta FROM repairs WHERE id = $1", home_id
+    )
+    assert row is not None
+    assert row["status"] == "fixed"
+    assert row["verdict"] is None  # an audit has no verifier
+    assert row["meta"]["passport_stamped"] is True
 
 
 def test_home_cost_never_touches_the_repair_budget() -> None:
