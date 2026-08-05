@@ -122,12 +122,25 @@ RULES:
   a half-done prescription is a failed attempt (the verifier rejects partial
   work). If a part is truly impossible inside your lease, do the rest and state
   plainly what is missing and why.
-- Finish with EXACTLY ONE commit: fix(selfheal repair {repair_id}): <what>
+{finish}
 - Print a one-paragraph summary of what you changed and why.
 
-Before your commit: re-read the PRESCRIPTION and confirm every named file and
+Before you finish: re-read the PRESCRIPTION and confirm every named file and
 part is covered.
 """
+
+_FINISH_WITH_COMMIT = (
+    "- Finish with EXACTLY ONE commit: fix(selfheal repair {repair_id}): <what>"
+)
+
+#: The home lane's replacement for the git contract. Success there is a DB
+#: stamp, not a commit (owner-locked): the artifact lives outside the repo, so
+#: there is nothing for a commit to carry and `repair_fixer_made_no_commit`
+#: would burn both attempts of a perfectly good fix.
+_FINISH_WITHOUT_COMMIT = (
+    "- Do NOT commit — this artifact lives outside the repository; the "
+    "conductor judges your edit from a backup diff."
+)
 
 _VERIFIER_PROMPT_FACT = """\
 You are a zero-context verifier. You have NO tools: never attempt a tool call —
@@ -243,6 +256,38 @@ class Launch:
     timeout_s: int
 
 
+def _fixer_prompt(
+    repair: QueuedRepair,
+    *,
+    extra_roots: tuple[str, ...],
+    paths_note: str | None,
+    with_advisor: bool,
+    finish: str,
+) -> str:
+    """The fixer work order — ONE template, two finishing contracts.
+
+    The repo lane finishes with a commit (that is what the landing carries);
+    the home lane finishes with an edit the conductor diffs against a backup.
+    Everything else — lease, completeness, inoculation — is identical, and
+    stays identical because there is only one copy of it.
+    """
+    spec = _probe_spec_or_raise(repair)
+    return _FIXER_PROMPT.format(
+        repair_id=repair.repair_id,
+        artifact_path=repair.artifact_path,
+        lease_roots=", ".join((repair.artifact_path or "", *extra_roots)),
+        repair_class=repair.repair_class or "unclassified",
+        red_evidence=repair.red_evidence or "(none recorded)",
+        prescription=repair.action
+        or "(no prescription recorded — treat the red evidence as the full task)",
+        probe_body=spec.body,
+        paths_note=_paths_block(paths_note, for_fixer=True),
+        inoculation=INOCULATION_LINE,
+        advisor=_ADVISOR_LINE if with_advisor else "",
+        finish=finish,
+    )
+
+
 def build_fixer_launch(
     repair: QueuedRepair,
     *,
@@ -262,7 +307,6 @@ def build_fixer_launch(
     """
     facts = facts or PrescriptionFacts()
     paths_note, extra_roots = facts.paths_note, facts.extra_roots
-    spec = _probe_spec_or_raise(repair)
     advisor: tuple[str, ...] = ()
     if attempt == 1:
         model = FIXER_MODEL_ATTEMPT_1
@@ -270,18 +314,12 @@ def build_fixer_launch(
             advisor = ("--advisor", ADVISOR_MODEL)
     else:
         model = FIXER_MODEL_ATTEMPT_2
-    prompt = _FIXER_PROMPT.format(
-        repair_id=repair.repair_id,
-        artifact_path=repair.artifact_path,
-        lease_roots=", ".join((repair.artifact_path or "", *extra_roots)),
-        repair_class=repair.repair_class or "unclassified",
-        red_evidence=repair.red_evidence or "(none recorded)",
-        prescription=repair.action
-        or "(no prescription recorded — treat the red evidence as the full task)",
-        probe_body=spec.body,
-        paths_note=_paths_block(paths_note, for_fixer=True),
-        inoculation=INOCULATION_LINE,
-        advisor=_ADVISOR_LINE if advisor else "",
+    prompt = _fixer_prompt(
+        repair,
+        extra_roots=extra_roots,
+        paths_note=paths_note,
+        with_advisor=bool(advisor),
+        finish=_FINISH_WITH_COMMIT.format(repair_id=repair.repair_id),
     )
     argv = (
         "claude",
@@ -369,6 +407,204 @@ def build_verifier_launch(
         VERDICT_SCHEMA,
     )
     return Launch(argv=argv, env_extra={}, cwd=cwd, timeout_s=limits.verifier_timeout_s)
+
+
+PASSPORT_AUDIT_MODEL = "sonnet"
+
+#: The audit's answer shape. Nested arrays of objects were PROVEN to work
+#: through `--json-schema` by a live probe in this exact shape (2026-08-05,
+#: `is_error:false`), so `run_claude` parses the result unchanged.
+AUDIT_SCHEMA = (
+    '{"type":"object","properties":{'
+    '"verdict":{"type":"string","enum":["clean","stale"]},'
+    '"verified_version":{"type":"string"},'
+    '"truth_sources":{"type":"array","items":{"type":"string"}},'
+    '"findings":{"type":"array","items":{"type":"object","properties":{'
+    '"file":{"type":"string"},"line":{"type":"string"},'
+    '"claim":{"type":"string"},"live_truth":{"type":"string"},'
+    '"source":{"type":"string"},'
+    '"severity":{"type":"string","enum":["low","medium","high"]}},'
+    '"required":["file","line","claim","live_truth","source","severity"],'
+    '"additionalProperties":false}}},'
+    '"required":["verdict","verified_version","truth_sources","findings"],'
+    '"additionalProperties":false}'
+)
+
+#: The exact failure the pilot's verifier caught 2026-08-04: a fix that added
+#: "all version claims verified" over lines nobody had checked. A blanket
+#: sentence is how an audit launders unchecked text into a passport.
+NO_BLANKET_CLAIMS_LINE = (
+    "Never write a sentence that certifies more than you checked ('all "
+    "version claims verified', 'everything else is current'). Every claim you "
+    "report answers for itself and carries its own source URL; a line you did "
+    "not check is simply not reported — silence is not certification."
+)
+
+#: Read-only, but with live doc access: the whole job is comparing the skill
+#: against CURRENT sources. `--safe-mode` is deliberately NOT used — it drops
+#: customizations, taking the context7 MCP tools with them.
+_AUDIT_ALLOWED_TOOLS: tuple[str, ...] = (
+    "Read",
+    "Glob",
+    "Grep",
+    "WebSearch",
+    "WebFetch",
+    "mcp__plugin_context7_context7__resolve-library-id",
+    "mcp__plugin_context7_context7__query-docs",
+)
+_AUDIT_DENY: tuple[str, ...] = ("Edit", "Write", "NotebookEdit", "Bash", "Task")
+_AUDIT_MAX_TURNS = 60
+
+_AUDIT_PROMPT = """\
+PASSPORT AUDIT — you are a zero-context auditor of ONE skill.
+
+THE SKILL: {artifact_path}
+Read it in full, including every file it references.
+
+{fact_sheet}
+
+These versions are DATA, extracted mechanically from the sources named beside
+them. You may not override them from memory — if you believe one is wrong,
+report it as a finding with its source, never silently substitute your own.
+
+{no_blanket_claims}
+
+YOUR ANSWER (the JSON schema forces its shape):
+- verdict: "clean" only when you found nothing stale; otherwise "stale".
+- verified_version: exactly WHAT you checked this skill against, in one line
+  (e.g. "aiogram 3.30.0 / Bot API 10.2, checked 2026-08-05") — not a summary
+  of the skill.
+- truth_sources: the URLs you actually read. Not the ones you could have.
+- findings: one entry per stale claim, each with the file, the line, the
+  claim QUOTED from the skill, the live truth, the source URL that proves it,
+  and a severity.
+
+A finding you cannot source is not a finding — leave it out.
+"""
+
+
+def build_passport_audit_launch(
+    *,
+    artifact_path: str,
+    fact_sheet: str,
+    limits: EngineLimits,
+    budget_usd: float,
+) -> Launch:
+    """The read-only audit of one home skill against the fact sheet.
+
+    Harmless by construction rather than by promise: every writing tool is
+    denied, and `--json-schema` forces the answer into a shape the conductor
+    can judge mechanically. The CWD is the skill dir, so the auditor reads it
+    natively without a lease.
+    """
+    prompt = _AUDIT_PROMPT.format(
+        artifact_path=artifact_path,
+        fact_sheet=fact_sheet,
+        no_blanket_claims=NO_BLANKET_CLAIMS_LINE,
+    )
+    argv = (
+        "claude",
+        "-p",
+        prompt,
+        "--output-format",
+        "json",
+        "--model",
+        PASSPORT_AUDIT_MODEL,
+        "--max-turns",
+        str(_AUDIT_MAX_TURNS),
+        "--max-budget-usd",
+        f"{budget_usd:.2f}",
+        "--allowedTools",
+        *_AUDIT_ALLOWED_TOOLS,
+        "--disallowedTools",
+        *_AUDIT_DENY,
+        "--json-schema",
+        AUDIT_SCHEMA,
+    )
+    return Launch(
+        argv=argv,
+        env_extra={},
+        cwd=Path(artifact_path),
+        timeout_s=limits.verifier_timeout_s,
+    )
+
+
+#: The home fixer's extra denies. The relative forms anchor at the launch cwd
+#: (the worktree); these `~/` forms are what the docs prescribe for the home
+#: dir, and they are what actually fences the estate this fixer works in.
+_HOME_DENY_RULES: tuple[str, ...] = (
+    "Edit(~/.claude/settings*)",
+    "Edit(~/.claude/hooks/**)",
+)
+
+
+def build_home_fixer_launch(
+    repair: QueuedRepair,
+    *,
+    attempt: int,
+    run_id: int,
+    worker_n: int,
+    worktree: Path,
+    limits: EngineLimits,
+    budget_left_usd: float,
+    facts: PrescriptionFacts | None = None,
+) -> Launch:
+    """The fixer for a skill that lives OUTSIDE the repo.
+
+    Same ladder, same lease discipline, same inoculation as the repo fixer —
+    three differences only: `--add-dir` leases the one skill dir, the home
+    settings/hooks are denied by their `~/` names too, and the finishing
+    contract is an EDIT rather than a commit (the conductor diffs it against
+    the backup). The cwd stays a worktree so every repo hook still binds.
+
+    The leased dir is the DECLARED artifact itself, never a caller-supplied
+    second path: that way no caller can lease a directory other than the one
+    the repair row declares.
+    """
+    facts = facts or PrescriptionFacts()
+    advisor: tuple[str, ...] = ()
+    if attempt == 1:
+        model = FIXER_MODEL_ATTEMPT_1
+        if repair.hard:
+            advisor = ("--advisor", ADVISOR_MODEL)
+    else:
+        model = FIXER_MODEL_ATTEMPT_2
+    prompt = _fixer_prompt(
+        repair,
+        extra_roots=facts.extra_roots,
+        paths_note=facts.paths_note,
+        with_advisor=bool(advisor),
+        finish=_FINISH_WITHOUT_COMMIT,
+    )
+    argv = (
+        "claude",
+        "-p",
+        prompt,
+        "--output-format",
+        "json",
+        "--dangerously-skip-permissions",
+        "--model",
+        model,
+        *advisor,
+        "--add-dir",
+        repair.artifact_path or "",
+        "--max-turns",
+        str(limits.max_turns_per_session),
+        "--max-budget-usd",
+        f"{budget_left_usd:.2f}",
+        "--disallowedTools",
+        *deny_rules_for(repair.kind),
+        *_HOME_DENY_RULES,
+    )
+    return Launch(
+        argv=argv,
+        env_extra={
+            "SELFHEAL_REPAIR_ID": str(repair.repair_id),
+            "PG_TEST_NS": f"{run_id}-{worker_n}",
+        },
+        cwd=worktree,
+        timeout_s=limits.fixer_timeout_s,
+    )
 
 
 def _probe_spec_or_raise(repair: QueuedRepair) -> ProbeSpec:

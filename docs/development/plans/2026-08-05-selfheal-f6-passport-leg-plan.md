@@ -658,10 +658,15 @@ def build_passport_audit_launch(
 ) -> Launch: ...
 def build_home_fixer_launch(
     repair: QueuedRepair, *, attempt: int, run_id: int, worker_n: int, worktree: Path,
-    skill_dir: Path, limits: EngineLimits, budget_left_usd: float,
+    limits: EngineLimits, budget_left_usd: float,
     facts: PrescriptionFacts | None = None,
 ) -> Launch: ...
 ```
+*(AMENDED at Execute 2026-08-05: the separate `skill_dir` parameter is GONE — the leased dir is
+`Path(repair.artifact_path)`, the same value the caller would have passed. Two reasons: a
+9-argument signature trips `PLR0913` (ruff, max 8), and deriving it makes the `--add-dir` lease
+structurally equal to the DECLARED artifact, so no caller can ever lease a dir other than the one
+the row declares.)*
 - **Audit launch:** `cwd = Path(artifact_path)` (the skill dir — the auditor reads it natively);
   `--model sonnet`; `--allowedTools Read Glob Grep WebSearch WebFetch <the two context7 tools>`;
   `--disallowedTools Edit Write NotebookEdit Bash Task`; `--json-schema AUDIT_SCHEMA`;

@@ -5,11 +5,16 @@ from __future__ import annotations
 from pathlib import Path
 
 from tooling.selfheal.engine.launchers import (
+    AUDIT_SCHEMA,
     FIXER_DENY_RULES,
+    NO_BLANKET_CLAIMS_LINE,
+    PASSPORT_AUDIT_MODEL,
     PrescriptionFacts,
     build_checkup_launch,
     build_fixer_launch,
+    build_home_fixer_launch,
     build_mock_sync_launch,
+    build_passport_audit_launch,
     build_retro_launch,
     build_verifier_launch,
     deny_rules_for,
@@ -389,3 +394,120 @@ def test_a_dropped_non_dict_item_is_loud() -> None:
 
     assert result == [{"kind": "x"}]
     assert any(log["event"] == "work_result_partial_drop" for log in logs)
+
+
+_SHEET = (
+    "CURRENT VERSIONS — extracted mechanically 2026-08-05T03:14:00Z, NOT from memory.\n"
+    "aiogram = 3.30.0  (https://pypi.org/pypi/aiogram/json)"
+)
+_SKILL = "/root/.claude/skills/python-testing-strategies"
+
+
+def _home_repair() -> QueuedRepair:
+    return QueuedRepair(
+        repair_id=91,
+        artifact_id=3,
+        artifact_path=_SKILL,
+        repair_class="skill_content_stale",
+        probe="text: every listed claim now matches the live truth",
+        red_evidence="line 40 claims pytest 8.x",
+        attempts=0,
+        hard=False,
+        priority_rank=2,
+        action="1. SKILL.md:40 — pytest 8.x -> pytest 9.1.1 (https://pypi.org/...)",
+        kind="skill",
+        world="dev",
+    )
+
+
+def test_audit_launch_denies_every_writing_tool() -> None:
+    launch = build_passport_audit_launch(
+        artifact_path=_SKILL,
+        fact_sheet=_SHEET,
+        limits=FROZEN_LIMITS,
+        budget_usd=1.7,
+    )
+
+    argv = launch.argv
+    denied = argv[argv.index("--disallowedTools") + 1 :]
+    for tool in ("Edit", "Write", "NotebookEdit", "Bash", "Task"):
+        assert tool in denied
+    allowed = argv[argv.index("--allowedTools") + 1 : argv.index("--disallowedTools")]
+    assert "Read" in allowed and "WebFetch" in allowed
+    assert not {"Edit", "Write", "Bash", "NotebookEdit"} & set(allowed)
+    # --safe-mode would drop the context7 MCP tools the audit reads docs with.
+    assert "--safe-mode" not in argv
+    assert argv[argv.index("--model") :][:2] == ("--model", PASSPORT_AUDIT_MODEL)
+    assert argv[argv.index("--max-budget-usd") :][:2] == ("--max-budget-usd", "1.70")
+    assert argv[argv.index("--json-schema") :][:2] == ("--json-schema", AUDIT_SCHEMA)
+
+
+def test_audit_launch_carries_the_fact_sheet_and_the_no_memory_ban() -> None:
+    launch = build_passport_audit_launch(
+        artifact_path=_SKILL,
+        fact_sheet=_SHEET,
+        limits=FROZEN_LIMITS,
+        budget_usd=1.7,
+    )
+
+    prompt = launch.argv[launch.argv.index("-p") + 1]
+    assert _SHEET in prompt
+    assert "may not override them from memory" in prompt
+    assert NO_BLANKET_CLAIMS_LINE in prompt
+    assert "a finding you cannot source is not a finding" in prompt.lower()
+    assert _SKILL in prompt
+
+
+def test_audit_launch_cwd_is_the_skill_dir() -> None:
+    launch = build_passport_audit_launch(
+        artifact_path=_SKILL,
+        fact_sheet=_SHEET,
+        limits=FROZEN_LIMITS,
+        budget_usd=1.0,
+    )
+
+    assert launch.cwd == Path(_SKILL)
+
+
+def test_home_fixer_adds_the_skill_dir_and_denies_home_settings(
+    tmp_path: Path,
+) -> None:
+    launch = build_home_fixer_launch(
+        _home_repair(),
+        attempt=1,
+        run_id=5,
+        worker_n=1,
+        worktree=tmp_path,
+        limits=FROZEN_LIMITS,
+        budget_left_usd=3.0,
+    )
+
+    argv = launch.argv
+    assert argv[argv.index("--add-dir") :][:2] == ("--add-dir", _SKILL)
+    for rule in (
+        "Edit(.claude/settings*)",
+        "Edit(.claude/hooks/**)",
+        "Edit(~/.claude/settings*)",
+        "Edit(~/.claude/hooks/**)",
+    ):
+        assert rule in argv
+    # the worktree keeps every repo hook binding, and the lease env is intact
+    assert launch.cwd == tmp_path
+    assert launch.env_extra["SELFHEAL_REPAIR_ID"] == "91"
+
+
+def test_home_fixer_never_asks_for_a_commit(tmp_path: Path) -> None:
+    launch = build_home_fixer_launch(
+        _home_repair(),
+        attempt=1,
+        run_id=5,
+        worker_n=1,
+        worktree=tmp_path,
+        limits=FROZEN_LIMITS,
+        budget_left_usd=3.0,
+    )
+
+    prompt = launch.argv[launch.argv.index("-p") + 1]
+    assert "Finish with EXACTLY ONE commit" not in prompt
+    assert "Do NOT commit" in prompt
+    assert _SKILL in prompt

@@ -83,6 +83,33 @@ if [ "${1:-}" = "plugin" ]; then
   exit 0
 fi
 
+# A PASSPORT AUDIT is ALSO a --json-schema launch, so it must be recognised
+# BEFORE the verdict branch below — otherwise every audit answers green/red.
+# CLAUDE_SHIM_AUDIT_RESULT carries PLAIN json; the shim escapes it for the
+# `result` string field, so tests never write backslashes.
+for arg in "$@"; do
+  case "$arg" in
+    *"PASSPORT AUDIT"*)
+      audit="${CLAUDE_SHIM_AUDIT_RESULT:-}"
+      if [ -z "$audit" ]; then
+        audit='{"verdict":"clean","verified_version":"stub 1.0",'
+        audit="$audit"'"truth_sources":[],"findings":[]}'
+      fi
+      escaped=$(printf '%s' "$audit" | sed 's/\\/\\\\/g; s/"/\\"/g')
+      cat <<JSON
+{"type":"result","subtype":"success","is_error":false,"num_turns":1,
+ "result":"$escaped",
+ "session_id":"00000000-0000-0000-0000-000000000003",
+ "total_cost_usd":${CLAUDE_SHIM_COST:-0.05},
+ "modelUsage":{"claude-sonnet-5":{"inputTokens":10,"outputTokens":5,
+ "costUSD":0.05}},
+ "permission_denials":[],"terminal_reason":"completed"}
+JSON
+      exit 0
+      ;;
+  esac
+done
+
 for arg in "$@"; do
   if [ "$arg" = "--json-schema" ]; then
     verdict="${CLAUDE_SHIM_VERDICT:-green}"
@@ -145,7 +172,8 @@ def claude_shim(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Path to the stub `claude` executable (pass as `claude_bin`).
 
     The shim dispatches on its own argv: `--version` and `plugin` are the
-    package lane, `--json-schema` means a VERIFIER, anything else a FIXER.
+    package lane, a prompt containing `PASSPORT AUDIT` is an AUDIT, any other
+    `--json-schema` launch is a VERIFIER, anything else a FIXER.
     Tests pass its path through `claude_bin` rather than mutating PATH (a
     `VAR=val command` line resolves COMMAND via the overridden PATH — a
     carried gotcha).
@@ -153,7 +181,8 @@ def claude_shim(tmp_path_factory: pytest.TempPathFactory) -> Path:
     Env knobs: CLAUDE_SHIM_MODE (ok|error|hang|garbage|crash) ·
     CLAUDE_SHIM_COMMIT=1 (make one real commit in $PWD) ·
     CLAUDE_SHIM_VERDICT (green|red) · CLAUDE_SHIM_COST · CLAUDE_SHIM_RESULT ·
-    CLAUDE_SHIM_SENTINEL (append each invocation's argv to that file).
+    CLAUDE_SHIM_AUDIT_RESULT (PLAIN json for an audit answer — the shim
+    escapes it) · CLAUDE_SHIM_SENTINEL (append each invocation's argv there).
     """
     shim_dir = tmp_path_factory.mktemp("claude-shim")
     shim = shim_dir / "claude"
