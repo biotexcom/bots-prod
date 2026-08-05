@@ -99,10 +99,12 @@ analysis intake) · `libs.flows.topic_turns` (per-TOPIC line queue, not a per-SE
 extension point; `DobMismatch` is a frozen value type inside `slotting.py`, not a module.
 
 **Out of scope** (design §7, restated so the executor does not drift): a matching DOB never
-rescues a failed name gate · partial-date credit · the vision prompt/schema and its
-prompt-vs-schema guard (queue №8 owns both — this phase must NOT touch
-`LAB_PERCEPTION_PROMPT` or `perception_schema_for`) · the identity layer · the doctor
-conveyor · the two-rooms concept · retiring the producer-less `REJECTED_FOREIGN` path.
+rescues a failed name gate · partial-date credit · the identity layer · the doctor conveyor ·
+the two-rooms concept · retiring the producer-less `REJECTED_FOREIGN` path.
+**NO LONGER out of scope:** the vision prompt/schema and its prompt-vs-schema guard. The design
+left them to queue №8; the owner folded №8 into this phase on 2026-08-05, so
+`LAB_PERCEPTION_PROMPT` and `perception_schema_for` ARE this phase's to change — see T0a–T0c
+and the section above them.
 
 ---
 
@@ -154,25 +156,33 @@ conveyor · the two-rooms concept · retiring the producer-less `REJECTED_FOREIG
 
 ---
 
-## ⚠ Sequencing gate — read before starting Execute
+## Queue №8 is INSIDE this phase (owner 2026-08-05) — T0a · T0b · T0c
 
-**T1's guard test is RED until lab-acceptance-queue №8 ships the strict-core vision schema.**
-Proven live at Plan: `perception_schema_for("image/jpeg", surface=Surface.LAB_OPERATOR)`
-declares exactly `['doc_type']`. This is the design's deliberate mechanical gate (§4.1) — with
-the field asked for but not declared, Gemini returns nothing for it and the insurance silently
-does not exist (queue §8's exact warning).
+The design put the vision prompt/schema work out of scope, «queue item №8 owns those, and
+double-shipping would collide». That reason was a COORDINATION concern, not a technical one —
+and nobody else is doing №8. Meanwhile the phase it blocks cannot reach a green suite without
+it: proven live at Plan, `perception_schema_for("image/jpeg", surface=Surface.LAB_OPERATOR)`
+declares exactly `['doc_type']`, so the field this phase reads is a field the eye never
+returns. A plan that ships machinery which cannot switch on is not finished work.
 
-**Consequence, stated plainly:** an Execute session that runs before №8 lands CANNOT reach a
-green `uv run pytest tests/`. Two ways forward, and the choice is the OWNER's:
-- **(a) Do №8 first** (the design's assumption). Then this phase's Execute is green end-to-end.
-- **(b) Land this phase first** — then T1's guard is written with
-  `@pytest.mark.xfail(strict=True, reason="lab-queue №8: patient_date_of_birth not yet in the
-  vision schema")`, the repo's own known-blocked idiom (`testing.md` §22). `strict=True` turns
-  it RED the moment №8 declares the field, which forces the marker's removal. The insurance is
-  INERT until then — the phase ships the machinery, not the protection.
+**So №8 is folded in as the phase's FIRST three tasks.** They are numbered `T0a`/`T0b`/`T0c`
+and sit BEFORE T1 on purpose: nothing else is renumbered, so every `T<n>` pointer in this
+document stays valid. With them done, T1's guard goes green inside this phase and the DOB
+insurance is LIVE on delivery instead of inert.
 
-The plan is written for **(a)**. If the owner picks (b), the ONLY change is the one marker line
-in T1; nothing else in this plan moves.
+**One correction to queue §8's own field list, found at Plan and load-bearing.** §8 names the
+strict core as `doc_type` · `patient_name` · `patient_date_of_birth` · `form_date` ·
+`analyses[]`. That list is INCOMPLETE against what the code actually reads, and shipping it
+would repeat the 2026-08-04 break verbatim — a Gemini response schema is EXHAUSTIVE, so any
+field missing from it is a field the eye stops returning. The complete set `slot_matcher.py`
+consumes today, read off the code:
+`doc_type` · `patient_name` · `form_date` · `analyses[]` (each entry: `name` + `rows[]`, each
+row: `name` · `value` · `unit` · `reference` · `flag` · `ref_version` ·
+`extraction_confidence`) · `conclusion_text` · `recommendation_text` · `names_pathology` ·
+`blood_group` · `afc_counts_present` — **plus** `patient_date_of_birth`, which this phase adds.
+Drop any one of them and a shipped behaviour dies silently: `conclusion_text` /
+`recommendation_text` are the ultrasound storage (ф3 §4.2), `names_pathology` is the finding
+flag, `blood_group` feeds the ф3 blood hook, `afc_counts_present` is the donor AFC seatbelt.
 
 ---
 
@@ -234,16 +244,141 @@ Verified by grep at Plan. Each row has a task that handles it.
 Order is dependency order. `[P]` marks a task with no dependency on an unfinished sibling.
 
 ```
-T1 [P] ──────────────────────────────────────────────► (gate: RED until queue №8)
+T0a ─► T0b ─► T0c ─► T1 ──────────────────────► (queue №8, folded in; T1 green after it)
 T2 [P] ─┬─► T3 ─┬─► T5 ─┬─► T6 ─► T7 ─► T8 ─► T9 ─► T10
 T4 [P] ─┘       │       │                    └─► T11 ─► T12
                 └───────┘
-T13 [P]   T14 (after T1–T12)   T15 (last)
+T13 [P]   T14 (after T0–T12)   T15 (last)
 ```
+
+`T0a`→`T0b`→`T0c`→`T1` is a strict chain: the schema must declare the field before the prompt
+guard can judge it, both must be right before the wiring goes live, and the wiring must be live
+before T1's tri-sync means anything. `T2` and `T4` stay `[P]` — they touch neither vision nor
+the schema and can run alongside the T0 chain.
 
 Every task: **failing test first → run → see it FAIL → minimal implementation → run → see it
 PASS → commit.** Commit message shape: `feat(lab-dob): <what> (T<N>)` or `test(lab-dob): …`.
 Commits are pre-authorized (`process.md` Git workflow); never ask.
+
+---
+
+### T0a — the vision response schema: strict core + free pocket
+
+**Files:** `libs/vision/prompt.py` · `tests/libs/vision/test_perception_contract.py`.
+
+**Consumes:** nothing. **Produces:** a `perception_schema_for(..., Surface.LAB_OPERATOR)` that
+declares every field the lab code reads, plus a pocket for what it does not.
+
+**Steps**
+1. Write the tests FIRST, in `test_perception_contract.py`:
+   - `test_the_lab_schema_declares_every_field_slot_matcher_reads` — build the expected name
+     set from the module's own constants where they exist (`DOB_FIELD` after T1; the rest as a
+     literal frozenset in the test, WITH the one-line reason each is load-bearing) and assert
+     it is a subset of the schema's declared properties.
+   - `test_the_analysis_row_shape_is_declared` — `analyses` is an ARRAY of objects, each with
+     `name` and `rows`, and a row declares `name` · `value` · `unit` · `reference` · `flag` ·
+     `ref_version` · `extraction_confidence`.
+   - `test_the_schema_carries_a_free_pocket` — a declared free-form field (a text blob plus a
+     label/value list) exists, so a letterhead, a stamp or a future lab's extra section is
+     kept rather than dropped. This is what makes a NEW laboratory need no schema change
+     (queue §8: «хочу гибко, потому что будут другие лаборатории»).
+   - `test_doc_type_stays_enum_constrained` — the one field a consumer ROUTES on keeps its
+     enum, as today.
+   - `test_the_manager_surface_schema_is_unchanged` — `perception_schema_for` without
+     `surface=LAB_OPERATOR` returns what it returns today; this task must not touch the
+     manager contract.
+2. Run `uv run pytest tests/libs/vision -q`. **Expect FAIL** — proven at Plan, the lab schema
+   declares exactly `['doc_type']`.
+3. Implement in `perception_schema_for`: the `surface is Surface.LAB_OPERATOR` arm returns the
+   full strict core + the pocket; every other caller keeps today's one-field shape. The
+   `del mime, surface` line goes — the parameters now decide something. Comment the WHY at the
+   top: a Gemini response schema is EXHAUSTIVE, so this list is not documentation, it is the
+   set of fields the eye is still allowed to return; adding a consumer field WITHOUT adding it
+   here silently blinds that consumer (live 2026-08-04, `fe9a3c383` → `2f5398eae`).
+4. Run → PASS. Full suite. Commit.
+
+**DoD.** `sorted(perception_schema_for("image/jpeg", surface=Surface.LAB_OPERATOR).properties)`
+contains all twelve consumer fields plus the pocket; `doc_type` is still enum-constrained; the
+manager-surface schema is byte-identical to today's.
+
+**Risk / rollback.** This is the exact shape that broke the lab on 2026-08-04 when it declared
+ONE field. The tests above are the guard against repeating it; T0c's live read is the proof.
+Rollback = revert (nothing consumes the schema until T0c wires it).
+
+---
+
+### T0b — the prompt asks for the birthdate + the prompt-vs-schema guard
+
+**Files:** `libs/vision/prompt.py` · `tests/libs/vision/test_perception_contract.py`.
+
+**Consumes:** T0a. **Produces:** `patient_date_of_birth` in `LAB_PERCEPTION_PROMPT`, and the
+guard queue §8 calls «the real deliverable».
+
+**Steps**
+1. Test `test_every_field_the_lab_prompt_asks_for_is_declared_in_its_schema`: extract the
+   quoted JSON keys from `LAB_PERCEPTION_PROMPT` (they are spelled `"name":` inside the
+   prompt's own JSON template) and assert each is a declared schema property. Its failure
+   message must say WHY — a field asked for but not declared comes back empty, and the
+   consumer reads the silence as «not printed on this form».
+2. Run → **FAIL** (the prompt asks for `conclusion_text` etc.; after T0a the schema has them,
+   so the first red will most likely be the extraction itself — write the extraction until it
+   reproduces today's true prompt key set, THEN let it judge).
+3. Add to `LAB_PERCEPTION_PROMPT`'s «Always include» block:
+   `"patient_date_of_birth": "<the patient's birthdate as printed, or omit>"`, ISO like every
+   other date in that contract.
+4. Run → PASS. Full suite. Commit.
+
+**DoD.** The prompt names `patient_date_of_birth`; the guard is green; deleting any field from
+the schema turns it red (verify by hand once, then restore).
+
+**Risk / rollback.** The extraction is a text heuristic over a prompt string — it can drift if
+the prompt is reformatted. That is acceptable and is queue §8's own chosen shape; the test
+names its own fragility in a comment so a future editor fixes the extraction instead of
+deleting the test.
+
+---
+
+### T0c — wire the schema into the lab read path + the live acceptance
+
+**Files:** `libs/vision/prefetch.py` · `apps/lab/services/lab_intake_service.py` ·
+`tests/apps/lab/**`.
+
+**Consumes:** T0a, T0b. **Produces:** the lab read actually constrained by the schema.
+
+**Steps**
+1. Test that both lab read sites pass the schema: a source-level drift-lock asserting neither
+   `libs/vision/prefetch.py::_read` nor `LabIntakeService._perceive` calls `read(...)` for
+   `Surface.LAB_OPERATOR` without `response_schema=`. (Both carry a comment today saying the
+   opposite — «NO response_schema» — which the task deletes together with the behaviour.)
+2. Run → FAIL.
+3. Pass `response_schema=perception_schema_for(mime, surface=surface)` at
+   `libs/vision/prefetch.py` (the `_read` body, replacing the revert comment) and at
+   `apps/lab/services/lab_intake_service.py::_perceive` (replacing the same comment). The
+   parameter already exists end to end: `DocumentReaderService.read` →
+   `VisionReader.read` → `GeminiVisionReader` uses it, `ClaudeVisionReader` deletes it
+   (the fallback eye is unconstrained by design — say so in a comment so nobody «fixes» it).
+4. Run → PASS. Full suite.
+5. **LIVE ACCEPTANCE — the owner's, and it is NOT a test (queue §8: «one live read of one real
+   Uzbek lab form, never a stub»).** Drop one REAL printed lab form into a dev lab topic and
+   read the `document_read_completed` log line: `field_count` must be non-zero and the reading
+   must carry `patient_name` AND `patient_date_of_birth` when the form prints one. The corpus
+   sample `750285 (1).jpg` is a form that prints «Дата рождения: 12.11.1989» — the same file
+   the design used as evidence. **Until this read is done, T0c is NOT DONE** — the 2026-08-04
+   break passed a green test asserting «the schema was PASSED», a claim about our call and not
+   about the answer.
+6. Commit.
+
+**DoD.** Both lab read sites pass the schema; the suite is green; and one live read of a real
+printed form returned a non-empty reading INCLUDING the birthdate. Steps 1–4 are the
+executor's; step 5 needs the owner (or whoever can drop a file into a dev lab topic) and its
+result is written into the hand-off verbatim.
+
+**Risk / rollback.** HIGHEST-RISK task of the phase — this is the exact wiring that broke the
+lab live on 2026-08-04 (every file escalated as «unknown_whose», `field_count=0`). The
+difference now is T0a's complete field set and step 5's live proof. If the live read comes
+back thin, REVERT this task alone (`git revert`) and the phase falls back to today's
+schema-less read; T1's guard then goes red again and the phase waits, exactly as the design
+originally assumed.
 
 ---
 
@@ -278,8 +413,11 @@ Commits are pre-authorized (`process.md` Git workflow); never ask.
        assert DOB_FIELD in LAB_PERCEPTION_PROMPT
    ```
 2. Run `uv run pytest tests/apps/lab/services/test_dob_field_sync.py -q`.
-   **Expect FAIL — both tests.** PROVEN at Plan by a live probe: the schema declares exactly
-   `['doc_type']`, and `grep -c patient_date_of_birth libs/vision/prompt.py` is 0.
+   **Expect FAIL** — `ImportError: cannot import name 'DOB_FIELD'` (trivially red; the constant
+   does not exist yet). The two assertions themselves are already satisfiable, because T0a put
+   the field in the schema and T0b put it in the prompt — that is the whole point of folding
+   №8 in. If either assertion still fails once the constant lands, T0a/T0b are incomplete and
+   the fix belongs THERE, not here.
 3. Add to `slot_matcher.py`, beside `MAX_TOKEN_EDITS`:
    ```python
    # The ONE spelling of the printed-birthdate field, imported by the tri-sync
@@ -288,15 +426,12 @@ Commits are pre-authorized (`process.md` Git workflow); never ask.
    # not exist — which is why the guard, not a comment, holds the two together.
    DOB_FIELD: Final[str] = "patient_date_of_birth"
    ```
-4. Re-run. **`test_the_dob_field_is_asked_for_in_the_lab_prompt` and
-   `test_the_dob_field_is_declared_in_the_lab_response_schema` BOTH still FAIL** — by design:
-   this phase does not touch the prompt or the schema (queue №8 owns them). See the sequencing
-   gate above; under branch (b) both carry `@pytest.mark.xfail(strict=True, reason=…)`.
+4. Re-run. **Both tests GREEN** — the tri-sync is closed inside this phase.
 5. Commit.
 
-**DoD.** `DOB_FIELD` is importable and equals `"patient_date_of_birth"`. The guard file exists
-and its two tests reference `perception_schema_for` + `LAB_PERCEPTION_PROMPT` by import (not by
-grepping a path). Under branch (a) both go green the moment №8 lands, with no edit here.
+**DoD.** `DOB_FIELD` is importable and equals `"patient_date_of_birth"`; both guard assertions
+pass; they reference `perception_schema_for` + `LAB_PERCEPTION_PROMPT` by IMPORT, never by
+grepping a path, so a moved constant breaks the test loudly instead of silently passing.
 
 **Risk / rollback.** None — one constant + one new test file. Revert = delete both.
 
@@ -1216,8 +1351,9 @@ re-stamped; `cards-lab.md` is under the 250-line house cap.
 ### T15 — the gate
 
 **Steps**
-1. `uv run pytest tests/` → green (subject to the sequencing gate: T1's two guard assertions
-   are RED until queue №8, or `xfail(strict=True)` under branch (b)).
+1. `uv run pytest tests/` → green, with NO exception and no `xfail`: queue №8 is inside this
+   phase (T0a–T0c), so T1's tri-sync guard is green like everything else. A red T1 at this
+   point means T0a or T0b is incomplete.
 2. `uv run mypy apps libs main.py` → **Success, 0 errors** (the ONE canonical scope).
 3. `mypy tests/` error count ≤ **27** (`test_tests_dir_mypy_errors_do_not_grow`).
 4. `/lint` on every changed file → clean (ruff families F E W I UP B C4 SIM RET PTH TC).
@@ -1237,7 +1373,10 @@ re-stamped; `cards-lab.md` is under the 250-line house cap.
 
 | Design requirement | Task(s) |
 |---|---|
-| §4.1 `DOB_FIELD` + tri-sync guard | T1 |
+| queue §8 — strict-core + free-pocket response schema, every consumer field declared | T0a |
+| queue §8 — the prompt asks for the birthdate + the prompt-vs-schema guard | T0b |
+| queue §8 — the schema wired into the lab read path + ONE live read of a real form | T0c |
+| §4.1 `DOB_FIELD` + tri-sync guard (GREEN in-phase now that T0 landed) | T1 |
 | §4.2 `contact_dob` | T4 |
 | §4.2 `arrived_sibling_names` (ARRIVED only, same lab, self excluded) | T4 |
 | §4.3 matcher cascade — equal → hers, belt skipped | T5, T6 |
@@ -1284,6 +1423,25 @@ No orphan requirement; no orphan task.
   owner in the chat findings table. Do NOT fix it inside this phase.
 
 ---
+
+## Amendment 2026-08-05 — queue №8 folded in
+
+Made AFTER the self-verify block below first passed, on the owner's instruction. What changed:
+three tasks `T0a`/`T0b`/`T0c` added BEFORE T1 (deliberately lettered so nothing is renumbered
+and every existing `T<n>` pointer stays valid); the «sequencing gate» section replaced by the
+«queue №8 is INSIDE this phase» section; T1's expected FAIL narrowed to the trivially-red
+import and its DoD changed to green-in-phase; the task graph, the spec-coverage map and the
+out-of-scope list updated; T15's step 1 no longer carries an exception.
+
+Re-checked after the amendment: PATH-PIN — `tests/libs/vision/test_perception_contract.py`
+EXISTS (extended, not created), `libs/vision/prefetch.py` and
+`apps/lab/services/lab_intake_service.py` exist and both carry the «NO response_schema»
+comment T0c deletes; GROUND-TRUTH — the `response_schema` parameter really does run end to end
+(`libs/llm/engine/document_reader.py:194,259,275` → `libs/vision/reader.py:56` →
+`gemini_reader.py:106,132` uses it, `claude_reader.py:98,103` deletes it), and the complete
+consumer-field list in the section above was read off `slot_matcher.py`, not recalled;
+CROSS-REFS — no `T<n>` moved, and the two former references to the retired sequencing gate
+(T15 step 1, the T1 steps) are both rewritten.
 
 ## Self-verify (gate — Plan)
 

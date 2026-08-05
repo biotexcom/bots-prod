@@ -32,8 +32,10 @@ ARRIVED girl of the same lab.
   `disarm_sibling_belt=True` + the snapshot mark `mixup_cleared_names` (reset on
   carry-forward); «mixed up» → the tail is not counted, nothing written.
 - Gemini reads EVERY file regardless — only the QUESTION is deduplicated, never the read.
-- Execute is GATED on lab-queue №8 (the vision schema must declare `patient_date_of_birth`);
-  the `DOB_FIELD` tri-sync guard enforces it mechanically (RED until №8 lands).
+- **Queue №8 is part of THIS phase** (owner 2026-08-05, reversing the design's out-of-scope
+  line): the vision schema gets its strict core + free pocket, the prompt asks for the
+  birthdate, the schema is wired into the lab read, and one real form is read live. Tasks
+  T0a–T0c. There is no «Execute is gated on №8» any more.
 - **NEW at Plan (Clarify log C1) —** `DobMismatch` lives in `apps/lab/services/slotting.py`,
   NOT in `slot_matcher.py` as design §4.3 says: `slot_matcher.py:29` already imports
   `SlottingInput` from `slotting.py`, so the design's placement is a circular import. The
@@ -71,11 +73,25 @@ must decide nothing about but must SAY OUT LOUD at session start are in GOTCHAS 
 8. `ai/surfaces/lab-operator/CLAUDE.md` — the four marker cases the brain delta joins.
 
 ## GOTCHAS
-- **Execute cannot go green until queue №8 lands.** Proven at Plan: `perception_schema_for(...,
-  Surface.LAB_OPERATOR)` declares exactly `['doc_type']`, so T1's tri-sync guard fails by
-  design. Either do №8 first (the design's assumption) or write T1's two assertions with
-  `@pytest.mark.xfail(strict=True, …)` — the plan spells both out. This is the owner's call,
-  not the executor's; say the state of it in ONE line at session start.
+- **Queue №8 is INSIDE this phase now (owner 2026-08-05)** — tasks `T0a`/`T0b`/`T0c`, which run
+  BEFORE T1. The design had put the vision prompt/schema out of scope; the owner folded it in
+  because the phase cannot switch on without it. So `LAB_PERCEPTION_PROMPT` and
+  `perception_schema_for` ARE this phase's to change, and there is no longer any «wait for №8»
+  gate — T1 goes green in-phase.
+- **The field list in queue §8 is INCOMPLETE — do not ship it as written.** A Gemini response
+  schema is EXHAUSTIVE: any consumer field missing from it stops coming back. §8 names five
+  fields; `slot_matcher.py` actually reads twelve (`doc_type` · `patient_name` · `form_date` ·
+  `analyses[]` with its row shape · `conclusion_text` · `recommendation_text` ·
+  `names_pathology` · `blood_group` · `afc_counts_present`, plus the new
+  `patient_date_of_birth`). Dropping `conclusion_text`/`recommendation_text` kills ultrasound
+  storage, `names_pathology` the finding flag, `blood_group` the ф3 hook,
+  `afc_counts_present` the donor AFC seatbelt. The full list with its reasons is in the plan.
+- **T0c is the highest-risk task of the phase.** Wiring the schema into the lab read is exactly
+  what broke the lab live on 2026-08-04 (`field_count=0`, every file «unknown_whose»;
+  `fe9a3c383` → reverted `2f5398eae`). It is NOT DONE on a green suite: queue §8 demands ONE
+  live read of ONE real printed Uzbek form, because the 2026-08-04 break passed a green test
+  that asserted «the schema was PASSED» — a claim about our call, not about the answer. Write
+  that live result into this hand-off verbatim.
 - **The Execute session's MODEL.** T13 authors brain wording that lands in
   `ai/surfaces/lab-operator/CLAUDE.md` VERBATIM. Per `.claude/rules/agent-models.md` that row
   runs on **Fable + ultracode** and WINS over the Plan/Execute Opus row. The `wrong_dob` case
@@ -180,9 +196,6 @@ Execute — invoke `dev-execute` → implement
 `docs/development/plans/2026-08-05-lab-dob-cross-check-plan.md` T1…T15.
 
 ## OUT of scope
-- Queue №8's schema/prompt work and its prompt-vs-schema guard (only the `DOB_FIELD` tri-sync
-  half is this phase's). Execute must NOT touch `LAB_PERCEPTION_PROMPT` or
-  `perception_schema_for`.
 - The doctor conveyor; the two-rooms concept (queue §11) and its «second look».
 - The identity layer; partial-date credit; DOB rescuing a weak name match.
 - Retiring the currently-unreachable `REJECTED_FOREIGN` producer path.
