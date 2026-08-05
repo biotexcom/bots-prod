@@ -12,7 +12,7 @@ import pytest
 import structlog.testing
 from aiogram.exceptions import TelegramNetworkError
 
-from apps.lab.features.board.templates import SILENT_VERDICTS
+from apps.lab.features.board.templates import BRAIN_WORDED_VERDICTS, SILENT_VERDICTS
 from apps.lab.models.enums import FileVerdict, LabEventType, LabProgram
 from apps.lab.models.snapshot import FileTrail, build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
@@ -1971,11 +1971,19 @@ async def test_the_retired_operator_machinery_is_gone() -> None:
 
 @pytest.mark.parametrize(
     "verdict",
-    [v for v in FileVerdict if v not in SILENT_VERDICTS],
+    [
+        v
+        for v in FileVerdict
+        if v not in SILENT_VERDICTS and v not in BRAIN_WORDED_VERDICTS
+    ],
 )
 async def test_the_seam_speaks_for_every_postable_verdict(
     make_intake_service: Callable[..., Awaitable[Any]], verdict: FileVerdict
 ) -> None:
+    """A BRAIN-WORDED verdict is spoken by Claude, so it has no template line —
+    the KeyError is pinned by
+    `test_templates.py::test_a_brain_worded_verdict_has_no_template_line`, and
+    what the seam does with it instead is pinned by its own T9 tests."""
     svc, _repo, _sid = await make_intake_service(LabProgram.DONOR)
     trail = FileTrail(
         file_id="f1",

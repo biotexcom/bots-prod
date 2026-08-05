@@ -15,3 +15,9 @@ def test_verdict_values_stable() -> None:
 
 def test_not_an_ultrasound_verdict_present_and_stable() -> None:
     assert FileVerdict.NOT_AN_ULTRASOUND.value == "not_an_ultrasound"
+
+
+def test_wrong_dob_verdict_present_and_stable() -> None:
+    """lab-dob-cross-check: a PERSISTED analytics value — it is written into
+    `lab_events.payload` and can never be renamed afterwards."""
+    assert FileVerdict.REJECTED_WRONG_DOB.value == "rejected_wrong_dob"

@@ -2,7 +2,11 @@
 
 import pytest
 
-from apps.lab.features.board.templates import SILENT_VERDICTS, BoardTemplates
+from apps.lab.features.board.templates import (
+    BRAIN_WORDED_VERDICTS,
+    SILENT_VERDICTS,
+    BoardTemplates,
+)
 from apps.lab.models.enums import FileVerdict
 from libs.core.i18n import _lang_var
 
@@ -99,14 +103,22 @@ def test_send_photo_not_video_removed() -> None:
 
 
 @pytest.mark.parametrize(
-    "verdict", [v for v in FileVerdict if v not in SILENT_VERDICTS]
+    "verdict",
+    [
+        v
+        for v in FileVerdict
+        if v not in SILENT_VERDICTS and v not in BRAIN_WORDED_VERDICTS
+    ],
 )
 def test_every_POSTABLE_status_line_is_bold_in_both_languages(
     verdict: FileVerdict,
 ) -> None:
     """lab-one §4.15 narrows the contract from «every verdict has a bold line»
     to «every verdict that can be POSTED has one» — which is STRONGER than
-    leaving a hole, because the silent set is pinned below."""
+    leaving a hole, because the silent set is pinned below.
+
+    A BRAIN-WORDED verdict is spoken by Claude, so it has no template line —
+    the KeyError is pinned by `test_a_brain_worded_verdict_has_no_template_line`."""
     for lang in ("ru", "uz"):
         token = _lang_var.set(lang)
         try:
@@ -137,13 +149,32 @@ def test_the_silent_set_is_exactly_the_two_accepted_verdicts() -> None:
     """lab-one §4.15 (owner 2026-08-03): a file that lands correctly says
     NOTHING — the slot card is the confirmation. Widening this set would
     silence a real rejection; narrowing it would bring «🟢 Принято» back."""
-    assert frozenset(
-        {FileVerdict.ACCEPTED, FileVerdict.ACCEPTED_STALE}
-    ) == SILENT_VERDICTS
+    assert (
+        frozenset({FileVerdict.ACCEPTED, FileVerdict.ACCEPTED_STALE}) == SILENT_VERDICTS
+    )
 
 
 @pytest.mark.parametrize("verdict", sorted(SILENT_VERDICTS, key=str))
 def test_a_silent_verdict_has_no_line_at_all(verdict: FileVerdict) -> None:
+    with pytest.raises(KeyError):
+        BoardTemplates.status_line(verdict)
+
+
+def test_the_brain_worded_set_is_exactly_the_wrong_dob_verdict() -> None:
+    """queue §8 (owner 2026-08-05): the FACT is code's, the SENTENCE is
+    Claude's. Widening this set would mute a rejection the code CAN state;
+    narrowing it would put a fixed ⛔ string back where the owner removed it."""
+    assert frozenset({FileVerdict.REJECTED_WRONG_DOB}) == BRAIN_WORDED_VERDICTS
+
+
+def test_the_silent_and_brain_worded_sets_never_overlap() -> None:
+    """A verdict cannot be both silent and spoken-by-Claude — the overlap would
+    make the seam's branch order, not the rule, decide what the room hears."""
+    assert not (SILENT_VERDICTS & BRAIN_WORDED_VERDICTS)
+
+
+@pytest.mark.parametrize("verdict", sorted(BRAIN_WORDED_VERDICTS, key=str))
+def test_a_brain_worded_verdict_has_no_template_line(verdict: FileVerdict) -> None:
     with pytest.raises(KeyError):
         BoardTemplates.status_line(verdict)
 

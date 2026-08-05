@@ -75,6 +75,10 @@ class FileTrail(BaseModel):
     # old jsonb parses via the defaults (database.md §20).
     duplicate_of_contact_id: int | None = None
     duplicate_of_name: str | None = None
+    # lab-dob-cross-check: the birthdate PRINTED on the refused form. Stamped
+    # ONLY for REJECTED_WRONG_DOB (the `duplicate_of_*` «named iff verdict»
+    # invariant), so a poller repaint can restate the fact with no second read.
+    printed_dob: date | None = None
 
 
 class LabSnapshot(BaseModel):

@@ -6,7 +6,11 @@ import pytest
 
 from apps.lab.features.board.card_dates import CardDates
 from apps.lab.features.board.intake_render import card_caption, file_reply
-from apps.lab.features.board.templates import SILENT_VERDICTS, BoardTemplates
+from apps.lab.features.board.templates import (
+    BRAIN_WORDED_VERDICTS,
+    SILENT_VERDICTS,
+    BoardTemplates,
+)
 from apps.lab.models.enums import FileVerdict, LabProgram
 from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import build_initial_snapshot
@@ -16,6 +20,12 @@ from apps.potential.features.potential_pipeline.render.track_b_analyses_line imp
 from apps.potential.models.analyses_state import AnalysesState
 from apps.potential.models.enums import ReasonCode, TrackBStageKind
 from libs.core.i18n import _lang_var
+
+# The verdicts with NO `_STATUS_LINES` entry, for two different reasons: an
+# ACCEPTED file says nothing at all (lab-one §4.15), and a BRAIN-WORDED refusal
+# is said by Claude in his own words (queue §8). Both raise KeyError on
+# `status_line`, and both are pinned by their own test in test_templates.py.
+_NO_TEMPLATE_LINE = SILENT_VERDICTS | BRAIN_WORDED_VERDICTS
 
 
 def test_file_reply_two_lines_uz() -> None:
@@ -67,8 +77,10 @@ def test_file_reply_never_names_a_girl_under_a_non_duplicate_verdict() -> None:
     _lang_var.set("uz")
     # lab-one §4.15: the silent verdicts have no line at all — asking for
     # one raises, and `file_reply` is never called for them (the seam checks
-    # first).
-    for verdict in (v for v in FileVerdict if v not in SILENT_VERDICTS):
+    # first). A BRAIN-WORDED verdict is spoken by Claude, so it has no template
+    # line either — the KeyError is pinned by
+    # `test_a_brain_worded_verdict_has_no_template_line`.
+    for verdict in (v for v in FileVerdict if v not in _NO_TEMPLATE_LINE):
         out = file_reply(verdict, "", duplicate_of_name="Karimova Aziza")
         named = "Karimova Aziza" in out
         assert named is (verdict is FileVerdict.REJECTED_DUPLICATE_FOREIGN), (
@@ -78,13 +90,13 @@ def test_file_reply_never_names_a_girl_under_a_non_duplicate_verdict() -> None:
 
 def test_status_line_has_uz_for_every_POSTABLE_verdict() -> None:
     _lang_var.set("uz")
-    for v in (v for v in FileVerdict if v not in SILENT_VERDICTS):
+    for v in (v for v in FileVerdict if v not in _NO_TEMPLATE_LINE):
         assert BoardTemplates.status_line(v)  # non-empty, no KeyError
 
 
 def test_status_line_has_ru_for_every_POSTABLE_verdict() -> None:
     _lang_var.set("ru")
-    for v in (v for v in FileVerdict if v not in SILENT_VERDICTS):
+    for v in (v for v in FileVerdict if v not in _NO_TEMPLATE_LINE):
         assert BoardTemplates.status_line(v)
 
 
@@ -332,9 +344,7 @@ def test_fixed_outcome_reply_templates_are_html_safe() -> None:
     # lines) but never a raw &/</> outside them (it would 400 in production).
     for lang in ("ru", "uz"):
         _lang_var.set(lang)
-        for text in (
-            BoardTemplates.dead_letter_line(),
-        ):
+        for text in (BoardTemplates.dead_letter_line(),):
             assert text.count("<b>") == text.count("</b>"), (lang, text)
             residue = text.replace("<b>", "").replace("</b>", "")
             assert _html.escape(residue, quote=False) == residue, (lang, text)
