@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import json
 import shutil
 import subprocess
 import tempfile
@@ -52,6 +51,7 @@ from tooling.selfheal.engine.decoys import (
     pick_decoys,
     plant_decoys,
 )
+from tooling.selfheal.engine.home_estate import rerun_probe
 from tooling.selfheal.engine.hook_repair import battery_admits, settle_landed_hook
 from tooling.selfheal.engine.interlocks import (
     DEFAULT_LOCK_PATH,
@@ -65,6 +65,7 @@ from tooling.selfheal.engine.launchers import (
     PrescriptionFacts,
     build_fixer_launch,
     build_verifier_launch,
+    parse_verdict,
 )
 from tooling.selfheal.engine.limits import FROZEN_LIMITS, EngineLimits
 from tooling.selfheal.engine.repair_queue import (
@@ -902,24 +903,12 @@ async def _land_if_not_decoy(
 
 
 async def _rerun_probe(spec: ProbeSpec, worktree: Path) -> tuple[str | None, bool]:
-    """FACT tier: the CONDUCTOR reruns the probe — never the fixer (C3)."""
-    if spec.tier != "fact":
-        return None, False
-    try:
-        result = await asyncio.to_thread(
-            subprocess.run,
-            ["bash", "-c", spec.body],
-            cwd=worktree,
-            capture_output=True,
-            text=True,
-            timeout=_PROBE_RERUN_TIMEOUT_S,
-            check=False,
-        )
-    except subprocess.TimeoutExpired:
-        logger.warning("probe_rerun_timeout", probe=spec.body[:200])
-        return "exit=timeout", False
-    output = f"exit={result.returncode}\n{result.stdout}{result.stderr}"
-    return output, result.returncode == 0
+    """FACT tier: the CONDUCTOR reruns the probe — never the fixer (C3).
+
+    A two-line delegate: the body lives in `home_estate.rerun_probe` so both
+    lanes share ONE subprocess contract instead of two copies that drift.
+    """
+    return await rerun_probe(spec, worktree, timeout_s=_PROBE_RERUN_TIMEOUT_S)
 
 
 async def _branch_diff(repo_root: Path, branch: str) -> str:
@@ -988,26 +977,9 @@ async def _ask_verifier(
     return verdict, reason, outcome
 
 
-def _parse_verdict(result_text: str) -> tuple[Verdict, str]:
-    """Anything we cannot read as an explicit green is RED (fail-closed).
-
-    The reason rides along: the schema FORCES the verifier to write one, and
-    dropping it made a systematic wrong-red undiagnosable from the rows.
-    """
-    try:
-        payload = json.loads(result_text)
-    except json.JSONDecodeError:
-        logger.warning("verifier_verdict_unparseable")
-        return "red", "verifier answer was not JSON"
-    if not isinstance(payload, dict) or "verdict" not in payload:
-        # Valid JSON, wrong shape — a schema/CLI drift, NOT an honest red;
-        # without this line the two were indistinguishable.
-        logger.warning("verifier_verdict_wrong_shape", raw=result_text[:300])
-        return "red", "verifier answer had no verdict field"
-    reason = str(payload.get("reason") or "")
-    if payload.get("verdict") == "green":
-        return "green", reason
-    return "red", reason
+#: Moved to `launchers.parse_verdict`, beside the schema it reads, so both
+#: lanes share one copy. Kept as an alias: this module's readers know the name.
+_parse_verdict = parse_verdict
 
 
 async def _demote(context: _RunContext, repair: QueuedRepair, attempts: int) -> None:

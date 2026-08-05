@@ -128,6 +128,12 @@ done
 
 case "${CLAUDE_SHIM_MODE:-ok}" in
   ok)
+    # A HOME fixer writes OUTSIDE the repo and never commits — the twin of
+    # the commit knob below. Point it at a path inside the leased skill for
+    # an honest fix, or outside it to model a lease escape.
+    if [ -n "${CLAUDE_SHIM_HOME_WRITE:-}" ]; then
+      printf 'edited by the shim\n' >> "$CLAUDE_SHIM_HOME_WRITE"
+    fi
     if [ "${CLAUDE_SHIM_COMMIT:-0}" = "1" ]; then
       # A real fixer writes inside its LEASE: the declared artifact, or a
       # guard test under tests/**. Anything else is refused at the landing
@@ -180,6 +186,8 @@ def claude_shim(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
     Env knobs: CLAUDE_SHIM_MODE (ok|error|hang|garbage|crash) ·
     CLAUDE_SHIM_COMMIT=1 (make one real commit in $PWD) ·
+    CLAUDE_SHIM_HOME_WRITE=<path> (append to that file — the home lane's
+    twin of the commit knob; aim it outside the lease to model an escape) ·
     CLAUDE_SHIM_VERDICT (green|red) · CLAUDE_SHIM_COST · CLAUDE_SHIM_RESULT ·
     CLAUDE_SHIM_AUDIT_RESULT (PLAIN json for an audit answer — the shim
     escapes it) · CLAUDE_SHIM_SENTINEL (append each invocation's argv there).

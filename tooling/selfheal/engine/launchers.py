@@ -21,6 +21,7 @@ import structlog
 
 from tooling.selfheal.engine.limits import EngineLimits
 from tooling.selfheal.engine.repair_queue import ProbeSpec, QueuedRepair, parse_probe
+from tooling.selfheal.store import Verdict
 
 logger = structlog.get_logger(__name__)
 
@@ -626,6 +627,30 @@ def build_home_fixer_launch(
         cwd=worktree,
         timeout_s=limits.fixer_timeout_s,
     )
+
+
+def parse_verdict(result_text: str) -> tuple[Verdict, str]:
+    """Anything we cannot read as an explicit green is RED (fail-closed).
+
+    The reason rides along: the schema FORCES the verifier to write one, and
+    dropping it made a systematic wrong-red undiagnosable from the rows.
+    Lives beside `VERDICT_SCHEMA` — the shape and its reader are one fact,
+    and both lanes (repo, home) read it through this single copy.
+    """
+    try:
+        payload = json.loads(result_text)
+    except json.JSONDecodeError:
+        logger.warning("verifier_verdict_unparseable")
+        return "red", "verifier answer was not JSON"
+    if not isinstance(payload, dict) or "verdict" not in payload:
+        # Valid JSON, wrong shape — a schema/CLI drift, NOT an honest red;
+        # without this line the two were indistinguishable.
+        logger.warning("verifier_verdict_wrong_shape", raw=result_text[:300])
+        return "red", "verifier answer had no verdict field"
+    reason = str(payload.get("reason") or "")
+    if payload.get("verdict") == "green":
+        return "green", reason
+    return "red", reason
 
 
 def _probe_spec_or_raise(repair: QueuedRepair) -> ProbeSpec:

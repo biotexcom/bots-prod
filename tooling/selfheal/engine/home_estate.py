@@ -10,6 +10,13 @@ their conveyor instead —
 * the lease is witnessed by a hash manifest, not by `validate_diff_scope`,
 * success is a DB STAMP, not a commit (owner-locked 2026-08-05).
 
+HONEST LIMIT of the witness: it DETECTS an escape, it cannot UNDO one. Only
+the leased skill is ever snapshotted, so a fixer that wrote outside its lease
+leaves that write in place; the lane restores the skill, fails the attempt,
+logs ERROR and queues an URGENT row naming the escaped paths for a human.
+Backing up the whole home estate per attempt would be the only way to undo
+it, and that is not what this lane does.
+
 Two branches, dispatched by repair class: a PASSPORT AUDIT (read-only; it
 stamps the passport or files the stale claims it found) and a CONTENT FIX
 (writes, backed up, witnessed, judged by the same zero-context verifier the
@@ -26,7 +33,10 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-from collections.abc import Sequence
+import shutil
+import subprocess
+import tempfile
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -41,13 +51,31 @@ from tooling.selfheal.engine.claude_proc import run_claude
 from tooling.selfheal.engine.interlocks import load_door_map
 from tooling.selfheal.engine.launchers import (
     PASSPORT_AUDIT_MODEL,
+    VERIFIER_MODEL,
+    build_home_fixer_launch,
     build_passport_audit_launch,
+    build_verifier_launch,
+    parse_verdict,
 )
 from tooling.selfheal.engine.limits import FROZEN_LIMITS, EngineLimits
 from tooling.selfheal.engine.repair_queue import (
+    ProbeSpec,
     QueuedRepair,
     fetch_home_skill_repairs,
     parse_probe,
+)
+from tooling.selfheal.engine.worktrees import (
+    branch_for_fixer,
+    create_fixer_worktree,
+    remove_fixer_worktree,
+)
+from tooling.selfheal.home_files import (
+    SkillBackup,
+    backup_skill,
+    changes_outside,
+    home_estate_digest,
+    restore_skill,
+    unified_skill_diff,
 )
 from tooling.selfheal.model import CloseLabel, FoundBy, Provenance, RepairStatus
 from tooling.selfheal.store import AttemptResult, RepairSeed, SelfhealStore
@@ -68,6 +96,10 @@ AuditVerdict = Literal["clean", "stale"]
 HomeOutcome = Literal["stamped", "findings_filed", "fixed", "restored", "failed"]
 
 _STALE_CLASS = "skill_content_stale"
+#: A `model_opinion` green is provisional until N clean later uses — the same
+#: number the repo lane uses (`conductor._PROVISIONAL_USES`), restated here so
+#: the lane does not import the module that imports it.
+_PROVISIONAL_USES = 3
 
 
 @dataclass(frozen=True, slots=True)
@@ -404,6 +436,358 @@ async def _file_findings(
         outcome="findings_filed",
     )
     return "findings_filed"
+
+
+async def rerun_probe(
+    spec: ProbeSpec, cwd: Path, *, timeout_s: int = 600
+) -> tuple[str | None, bool]:
+    """FACT tier: the CONDUCTOR reruns the probe — never the fixer (C3).
+
+    ONE implementation, two callers (the repo lane delegates here): a second
+    copy of a subprocess contract is a second thing to keep in step.
+    """
+    if spec.tier != "fact":
+        return None, False
+    try:
+        result = await asyncio.to_thread(
+            subprocess.run,
+            ["bash", "-c", spec.body],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            timeout=timeout_s,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        logger.warning("probe_rerun_timeout", probe=spec.body[:200])
+        return "exit=timeout", False
+    output = f"exit={result.returncode}\n{result.stdout}{result.stderr}"
+    return output, result.returncode == 0
+
+
+def _changed_inside(
+    before: Mapping[str, str], after: Mapping[str, str], root: Path
+) -> tuple[str, ...]:
+    """Paths under `root` whose content changed — the fixer's actual edit."""
+    fence = str(root) + "/"
+    return tuple(
+        sorted(
+            path
+            for path in set(before) | set(after)
+            if path.startswith(fence) and before.get(path) != after.get(path)
+        )
+    )
+
+
+async def _open_lease_violation(
+    context: HomeContext, repair: QueuedRepair, escaped: tuple[str, ...]
+) -> None:
+    """Queue an URGENT row: a fixer wrote outside its lease and got away with
+    it until the witness caught it. That is a governance failure, not a bad
+    fix, so it is escalated against the ruler itself rather than the skill.
+
+    Best-effort BY DESIGN: the loud `home_witness_violation` log and the
+    restore have already happened, so a DB refusal here (an unresolvable
+    artifact path, say) must be reported — never allowed to turn a caught
+    escape into a crashed run.
+    """
+    try:
+        await _insert_lease_violation(context, repair, escaped)
+    except asyncpg.PostgresError as exc:
+        logger.error(
+            "home_lease_violation_not_queued",
+            repair_id=repair.repair_id,
+            error=str(exc),
+        )
+
+
+async def _insert_lease_violation(
+    context: HomeContext, repair: QueuedRepair, escaped: tuple[str, ...]
+) -> None:
+    await context.store.insert_repair_seed(
+        RepairSeed(
+            seed_key=f"home-lease-violation-{repair.repair_id}-{context.run_id}",
+            found_by=FoundBy.CHECKER,
+            repair_class="home_lease_violation",
+            red_evidence=(
+                f"the home fixer for repair {repair.repair_id} "
+                f"({repair.artifact_path}) changed files OUTSIDE its leased "
+                f"skill: {', '.join(escaped)}. The tree was restored from the "
+                "backup and the attempt failed."
+            ),
+            status=RepairStatus.OPEN,
+            artifact_path=".claude/rules/selfheal.md",
+            probe=(
+                "text: a home fixer cannot change anything outside its leased "
+                "skill dir, and the witness proves it"
+            ),
+            action=(
+                "Investigate how the home fixer reached the paths named in the "
+                "evidence despite --add-dir and the deny rules, then close the "
+                "hole. Change nothing else."
+            ),
+            meta={"priority": "urgent", "escaped": list(escaped)},
+        )
+    )
+
+
+async def run_home_content_fix(
+    context: HomeContext, repair: QueuedRepair, *, attempt: int, worker_n: int
+) -> HomeOutcome:
+    """Repair a skill that lives outside the repo: back up, fix, judge, keep.
+
+    Every failure path restores the snapshot, so the estate is byte-identical
+    to how the attempt found it unless a VERIFIER said green. The witness is
+    what makes that promise real: `--add-dir` fences the intent, but the CLI
+    docs are explicit that deny rules "don't apply to arbitrary subprocesses",
+    so the outcome is proven by a hash manifest instead of trusted.
+    """
+    config = context.config
+    skill = Path(repair.artifact_path or "")
+    spec = parse_probe(repair.probe)
+    if spec is None:  # pragma: no cover - split_ready filtered these already
+        return await _record_failed_attempt(
+            context, repair, attempt=attempt, reason="unparseable probe"
+        )
+    logger.info(
+        "home_fix_started",
+        repair_id=repair.repair_id,
+        artifact_path=str(skill),
+        attempt=attempt,
+    )
+    backup = await asyncio.to_thread(
+        backup_skill,
+        skill,
+        backups_dir=config.backups_dir,
+        now=datetime.now(UTC),
+    )
+    if backup is None:
+        # No rollback would exist, so nothing may be edited (the
+        # `packages.py::backup_plugin_data` law).
+        logger.error(
+            "home_fix_backup_failed", repair_id=repair.repair_id, path=str(skill)
+        )
+        return await _record_failed_attempt(
+            context, repair, attempt=attempt, reason="the skill could not be backed up"
+        )
+    before = await asyncio.to_thread(home_estate_digest, context.home)
+    branch = branch_for_fixer(context.run_id, worker_n)
+    worktree = await asyncio.to_thread(
+        create_fixer_worktree,
+        config.repo_root,
+        run_id=context.run_id,
+        worker_n=worker_n,
+        artifact_path=str(skill),
+        probe_tier=spec.tier,
+    )
+    try:
+        return await _fix_in_worktree(
+            context,
+            repair,
+            spec=spec,
+            attempt=attempt,
+            worker_n=worker_n,
+            worktree=worktree,
+            backup=backup,
+            before=before,
+        )
+    finally:
+        await asyncio.to_thread(
+            remove_fixer_worktree, config.repo_root, worktree, branch
+        )
+
+
+async def _restore_and_fail(
+    context: HomeContext,
+    repair: QueuedRepair,
+    backup: SkillBackup,
+    *,
+    attempt: int,
+    reason: str,
+    outcome: HomeOutcome,
+) -> HomeOutcome:
+    """Roll the skill back, then record the failed attempt."""
+    if not await asyncio.to_thread(restore_skill, backup):
+        # An unrestored tree is worse than a failed fix — it must be loud.
+        logger.error(
+            "home_fix_restore_failed",
+            repair_id=repair.repair_id,
+            snapshot=str(backup.root),
+        )
+    else:
+        logger.info("home_fix_restored", repair_id=repair.repair_id, reason=reason)
+    await _record_failed_attempt(context, repair, attempt=attempt, reason=reason)
+    logger.info("home_fix_completed", repair_id=repair.repair_id, outcome=outcome)
+    return outcome
+
+
+async def _fix_in_worktree(
+    context: HomeContext,
+    repair: QueuedRepair,
+    *,
+    spec: ProbeSpec,
+    attempt: int,
+    worker_n: int,
+    worktree: Path,
+    backup: SkillBackup,
+    before: Mapping[str, str],
+) -> HomeOutcome:
+    """The fixer round itself, with the worktree already leased."""
+    config = context.config
+    skill = Path(repair.artifact_path or "")
+    outcome = await run_claude(
+        build_home_fixer_launch(
+            repair,
+            attempt=attempt,
+            run_id=context.run_id,
+            worker_n=worker_n,
+            worktree=worktree,
+            limits=config.limits,
+            budget_left_usd=config.limits.home_skill_budget_usd,
+        ),
+        claude_bin=config.claude_bin,
+    )
+    context.tally.home_cost_usd += outcome.cost_usd
+    context.tally.home_tokens += outcome.tokens
+    if outcome.session_id is not None:
+        await context.store.merge_repair_meta(
+            repair.repair_id, {"fixer_session_id": outcome.session_id}
+        )
+    if not outcome.ok:
+        return await _restore_and_fail(
+            context,
+            repair,
+            backup,
+            attempt=attempt,
+            reason=f"the home fixer session failed: {outcome.error}",
+            outcome="failed",
+        )
+    after = await asyncio.to_thread(home_estate_digest, context.home)
+    escaped = changes_outside(before, after, allowed_root=skill)
+    if escaped:
+        logger.error(
+            "home_witness_violation",
+            repair_id=repair.repair_id,
+            artifact_path=str(skill),
+            paths=list(escaped),
+        )
+        await _open_lease_violation(context, repair, escaped)
+        return await _restore_and_fail(
+            context,
+            repair,
+            backup,
+            attempt=attempt,
+            reason=f"the fixer wrote outside its lease: {', '.join(escaped)}",
+            outcome="restored",
+        )
+    if not _changed_inside(before, after, skill):
+        # This lane's own `repair_fixer_made_no_commit`: it measures the EDIT,
+        # which is the only thing a home fix produces. Caught here, before a
+        # verifier is paid to red an empty diff.
+        return await _restore_and_fail(
+            context,
+            repair,
+            backup,
+            attempt=attempt,
+            reason="the fixer changed nothing in the skill",
+            outcome="failed",
+        )
+    return await _judge_home_fix(
+        context,
+        repair,
+        spec=spec,
+        attempt=attempt,
+        worktree=worktree,
+        backup=backup,
+        summary=outcome.result_text,
+    )
+
+
+async def _judge_home_fix(
+    context: HomeContext,
+    repair: QueuedRepair,
+    *,
+    spec: ProbeSpec,
+    attempt: int,
+    worktree: Path,
+    backup: SkillBackup,
+    summary: str,
+) -> HomeOutcome:
+    """The SAME zero-context verifier the repo lane uses, on a backup diff."""
+    config = context.config
+    rerun_output, fact_green = await rerun_probe(spec, worktree)
+    diff = await asyncio.to_thread(unified_skill_diff, backup)
+    sandbox = Path(tempfile.mkdtemp(prefix="selfheal-home-verifier-"))
+    try:
+        verifier = await run_claude(
+            build_verifier_launch(
+                spec=spec,
+                rerun_output=rerun_output,
+                diff=diff,
+                red_evidence_present=bool(repair.red_evidence),
+                cwd=sandbox,
+                limits=config.limits,
+                prescription=repair.action,
+            ),
+            claude_bin=config.claude_bin,
+        )
+    finally:
+        try:
+            shutil.rmtree(sandbox)
+        except OSError as exc:
+            logger.warning(
+                "verifier_sandbox_cleanup_failed", sandbox=str(sandbox), detail=str(exc)
+            )
+    context.tally.home_cost_usd += verifier.cost_usd
+    context.tally.home_tokens += verifier.tokens
+    verdict, reason = parse_verdict(verifier.result_text if verifier.ok else "")
+    if verifier.session_id is not None:
+        await context.store.merge_repair_meta(
+            repair.repair_id, {"verifier_session_id": verifier.session_id}
+        )
+    if not (verdict == "green" and (spec.tier != "fact" or fact_green)):
+        return await _restore_and_fail(
+            context,
+            repair,
+            backup,
+            attempt=attempt,
+            reason=reason or "the verifier refused the fix",
+            outcome="restored",
+        )
+    if repair.repair_id in context.decoy_ids:
+        # A decoy repairs nothing, so its "fix" is never kept — but the green
+        # verdict IS recorded: that is the breaker's evidence (D27.1).
+        await asyncio.to_thread(restore_skill, backup)
+        logger.info("decoy_verdict_recorded_not_kept", repair_id=repair.repair_id)
+    await context.store.record_attempt_result(
+        repair.repair_id,
+        AttemptResult(
+            attempts=attempt,
+            status="fixed",
+            run_id=context.run_id,
+            tokens=verifier.tokens,
+            cost_usd=verifier.cost_usd,
+            verdict="green",
+            verifier_model=VERIFIER_MODEL,
+            green_tier=spec.tier,
+            # There is no commit: the artifact lives outside the repository.
+            commit_sha=None,
+            result_summary=summary,
+            provisional_until_uses=(
+                _PROVISIONAL_USES if spec.tier == "model_opinion" else None
+            ),
+        ),
+    )
+    await context.store.merge_repair_meta(
+        repair.repair_id, {"backup": str(backup.root)}
+    )
+    logger.info(
+        "home_fix_completed",
+        repair_id=repair.repair_id,
+        outcome="fixed",
+        green_tier=spec.tier,
+    )
+    return "fixed"
 
 
 async def _print_queue(pool: asyncpg.Pool, limits: EngineLimits) -> None:
