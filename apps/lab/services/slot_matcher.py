@@ -44,6 +44,12 @@ MAX_TOKEN_EDITS: Final[int] = 1
 # surname), which is why one match escalates rather than accepts.
 MIN_MATCHED_TOKENS: Final[int] = 2
 
+# The ONE spelling of the printed-birthdate field, imported by the tri-sync
+# guard test. Queue №8 declares it in the eye's strict-core schema; a field
+# asked for but NOT declared comes back empty and the insurance silently does
+# not exist — which is why the guard, not a comment, holds the two together.
+DOB_FIELD: Final[str] = "patient_date_of_birth"
+
 # doc_types that are not an analysis at all — a human sentence answers them.
 _NON_ANALYSIS: Final[frozenset[DocType]] = frozenset(
     (
