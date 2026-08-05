@@ -363,6 +363,17 @@ deleting the test.
    parameter already exists end to end: `DocumentReaderService.read` →
    `VisionReader.read` → `GeminiVisionReader` uses it, `ClaudeVisionReader` deletes it
    (the fallback eye is unconstrained by design — say so in a comment so nobody «fixes» it).
+   **CORRECTED at Execute 2026-08-05 — the prefetch arm must be LAB-ONLY.**
+   `VisionPrefetchService._read` serves BOTH surfaces (`Surface.LAB_OPERATOR` and
+   `Surface.MANAGER_ANALYSES`), and `perception_schema_for` returns the doc_type-ONLY shape
+   for every non-lab surface. Passing it unconditionally would hand the MANAGER's passport
+   read a one-field exhaustive schema — the 2026-08-04 lab break moved one surface across,
+   killing every passport field the vision-speed pipeline reads. So the prefetch call passes
+   the schema only when `surface is Surface.LAB_OPERATOR` and `None` otherwise;
+   `_perceive` is lab-only by construction and passes it unconditionally. The drift-lock of
+   step 1 therefore keys on `perception_schema_for(` per site, not on a formatting-fragile
+   `response_schema=perception_schema_for(` literal, and a second assertion pins the manager
+   arm to `None`.
 4. Run → PASS. Full suite.
 5. **LIVE ACCEPTANCE — the owner's, and it is NOT a test (queue §8: «one live read of one real
    Uzbek lab form, never a stub»).** Drop one REAL printed lab form into a dev lab topic and
