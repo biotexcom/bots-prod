@@ -1,8 +1,10 @@
 """The current-versions fact sheet: extracted mechanically, never generated.
 
-Every payload below is a VERBATIM shrink of a live probe run 2026-08-05 (the
-plan's §4 D table). The suite never touches the network: `build_fact_sheet`
-always gets a fake fetcher here.
+Every payload below is a VERBATIM shrink of a live probe run 2026-08-05
+against PyPI / npm / GitHub releases / endoflife.date / the Telegram
+changelog (captured in the phase plan, commit `2ccad1830` — the plan file
+itself dies at phase close, git log is the archive). The suite never touches
+the network: `build_fact_sheet` always gets a fake fetcher here.
 """
 
 from __future__ import annotations
@@ -134,3 +136,38 @@ def test_every_subject_has_a_unique_name() -> None:
         "endoflife",
         "telegram_bot_api",
     }
+
+
+def test_every_source_kind_has_a_parser() -> None:
+    # `_url_for`'s match is mypy-exhaustive, but a dict literal is not: a 6th
+    # SourceKind with a URL and no parser would only fail at runtime. This
+    # guard makes the pairing an always-checked invariant, independent of the
+    # mypy scope (step-6 review, type-design finding 6).
+    from typing import get_args
+
+    from tooling.selfheal.versions import _PARSERS, SourceKind
+
+    assert set(_PARSERS) == set(get_args(SourceKind))
+
+
+def test_an_endoflife_payload_with_empty_releases_degrades() -> None:
+    payload: dict[str, object] = {"result": {"releases": []}}
+
+    sheet = build_fact_sheet(fetch=lambda url: payload, subjects=(_PYTHON,))
+
+    (reading,) = sheet.readings
+    assert reading.version is None
+    assert reading.note is not None
+
+
+def test_a_changelog_without_a_bot_api_heading_degrades() -> None:
+    telegram = next(s for s in SUBJECTS if s.kind == "telegram_bot_api")
+
+    sheet = build_fact_sheet(
+        fetch=lambda url: "a page that never names the API version",
+        subjects=(telegram,),
+    )
+
+    (reading,) = sheet.readings
+    assert reading.version is None
+    assert reading.note is not None

@@ -400,6 +400,17 @@ def test_attempt_result_guards_refuse_inconsistent_rows() -> None:
             cost_usd=0.0,
             verdict="green",
         )
+    # the reverse nonsense — "fixed" on the verifier's own red — is refused
+    # too (step-6 review, type-design finding 5)
+    with pytest.raises(ValueError, match="red verdict"):
+        AttemptResult(
+            attempts=1,
+            status="fixed",
+            run_id=1,
+            tokens=0,
+            cost_usd=0.0,
+            verdict="red",
+        )
 
 
 def test_an_unlaunchable_open_seed_is_refused_at_construction() -> None:

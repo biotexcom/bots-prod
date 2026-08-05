@@ -126,14 +126,18 @@ JSON
   fi
 done
 
+# A HOME fixer writes OUTSIDE the repo and never commits — the twin of the
+# commit knob below. Point it at a path inside the leased skill for an honest
+# fix, or outside it to model a lease escape. Hoisted ABOVE the mode switch:
+# a fixer whose session then DIES (mode=error/crash) has still edited the
+# tree, and that partial-edit-then-failure shape is exactly what the
+# restore-on-session-failure tests need to model.
+if [ -n "${CLAUDE_SHIM_HOME_WRITE:-}" ]; then
+  printf 'edited by the shim\n' >> "$CLAUDE_SHIM_HOME_WRITE"
+fi
+
 case "${CLAUDE_SHIM_MODE:-ok}" in
   ok)
-    # A HOME fixer writes OUTSIDE the repo and never commits — the twin of
-    # the commit knob below. Point it at a path inside the leased skill for
-    # an honest fix, or outside it to model a lease escape.
-    if [ -n "${CLAUDE_SHIM_HOME_WRITE:-}" ]; then
-      printf 'edited by the shim\n' >> "$CLAUDE_SHIM_HOME_WRITE"
-    fi
     if [ "${CLAUDE_SHIM_COMMIT:-0}" = "1" ]; then
       # A real fixer writes inside its LEASE: the declared artifact, or a
       # guard test under tests/**. Anything else is refused at the landing

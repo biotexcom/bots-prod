@@ -94,9 +94,12 @@ NULL arms re-bound in `004_f5a_null_holes.sql`):
 `clustered_from` · `decoy` · and from the home lane: `passport_stamped` · `audit_model` ·
 `audit_session_id` · `backup` (the snapshot a home fix can be rolled back from) · `escaped`
 (the paths a lease violation touched).
-Repair classes the machine itself queues: `rot_ttl_expired` · `rot_citation_missing` ·
+Repair classes the machine itself queues: `rot_ttl_expired` · `rot_symbol_drift` (a cited
+symbol no longer greps in its artifact — `checker.py::RotFinding.reason`) ·
 `passport_missing` (an unpassported home skill) · `skill_content_stale` (its corrections) ·
-`home_lease_violation` (urgent — a home fixer wrote outside its lease).
+`home_lease_violation` (urgent — a home fixer wrote outside its lease) ·
+`home_restore_failed` (urgent — a home rollback failed, the live skill may be corrupted;
+a HUMAN settles it, the loop never retries such a row).
 
 ### `package_updates` — the D23 update ledger
 `package` · `from_version`/`to_version` · `from_sha`/`to_sha` · `verified_by` (the smoke test)
@@ -257,10 +260,12 @@ raises and never silently disappears. No queue ⇒ the sheet is never built.
 2. `--add-dir` leases the ONE declared skill dir — derived from the repair row, so no caller
    can lease a different one;
 3. deny rules name the home settings and hooks by their `~/` paths as well as relatively;
-4. the WITNESS: a sha256 manifest of the whole home tree before and after
-   (`home_files.py::home_estate_digest` + `changes_outside`). The CLI's own docs say deny
-   rules "don't apply to arbitrary subprocesses that read or write files indirectly", so the
-   outcome is proven, not trusted.
+4. the WITNESS: a sha256 manifest of every governed path under the home dir — skills,
+   settings, hooks, the brain, memory notes (`home_files.py::_WITNESS_GLOBS`) — before and
+   after (`home_files.py::home_estate_digest` + `changes_outside`). The CLI's own docs say
+   deny rules "don't apply to arbitrary subprocesses that read or write files indirectly",
+   so the outcome is proven, not trusted. The witness watches everything the deny rules
+   name — a denied path it cannot see would make a bypassed deny undetectable.
 
 A violation restores the skill, fails the attempt, logs `home_witness_violation` at ERROR and
 queues an URGENT `home_lease_violation` row against `.claude/rules/selfheal.md` naming the
@@ -269,7 +274,11 @@ is snapshotted, so the escaped write stays for a human to undo.
 
 **Delivery and rollback are file backups** (`home_files.py::backup_skill` / `restore_skill`),
 kept newest-2 per skill under `tooling/selfheal/backups/skills/<name>/` (gitignored). A failed
-backup ABORTS before the fixer launches — an unbacked tree is never edited. Every failure path
+backup ABORTS before the fixer launches — an unbacked tree is never edited. A failed RESTORE
+outranks the original failure: the attempt records `unrestored`, an urgent
+`home_restore_failed` row escalates it, and the loop never retries the row (a retry would
+snapshot the corruption as the new baseline). An unexpected exception mid-fix hits a crash
+net that restores before the worktree is cleaned. Every failure path
 restores; only a green verdict keeps the edit. An edit that changed nothing is a failed
 attempt: this lane measures the EDIT, the way the repo lane measures the commit.
 

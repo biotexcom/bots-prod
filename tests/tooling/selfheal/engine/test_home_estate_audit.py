@@ -9,19 +9,23 @@ claims restarts its rot clock and silences the checker for a whole TTL).
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import asyncpg
 import pytest
 
+import tooling.selfheal.engine.home_estate as home_estate_mod
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.engine.conductor import ConductorConfig, _Tally
 from tooling.selfheal.engine.home_estate import (
     HomeContext,
     _ensure_audit_row,
     parse_audit_answer,
+    run_home_skill_repairs,
     run_passport_audit,
 )
+from tooling.selfheal.engine.limits import FROZEN_LIMITS, EngineLimits
 from tooling.selfheal.engine.repair_queue import QueuedRepair, fetch_home_skill_repairs
 from tooling.selfheal.model import FoundBy, Kind, RepairStatus, World
 from tooling.selfheal.store import ArtifactSeed, RepairSeed, SelfhealStore
@@ -367,3 +371,58 @@ def test_parse_audit_answer_keeps_a_fully_sourced_finding() -> None:
     assert answer.verdict == "stale"
     assert len(answer.findings) == 1
     assert answer.findings[0].source == "https://pypi.org/pypi/pytest/json"
+
+
+class _CannedSheet:
+    """`build_fact_sheet` stand-in — the lane needs only `.render()`."""
+
+    def render(self) -> str:
+        return _SHEET
+
+
+async def test_the_lane_takes_at_most_the_frozen_row_cap(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 5 open home rows, cap 4: the 5th is not even planned this run. The cap
+    # is enforced by the QUEUE READ's limit, and this pins it behaviorally —
+    # the bare-number drift-lock in test_limits.py cannot see a broken read.
+    for n in range(5):
+        await _seed_home_skill(selfheal_pool, _live_skill(tmp_path, f"cap-{n}"))
+    monkeypatch.setenv("CLAUDE_SHIM_AUDIT_RESULT", _answer())
+    monkeypatch.setattr(home_estate_mod, "build_fact_sheet", _CannedSheet)
+    context = await _context(selfheal_pool, claude_shim, tmp_path)
+
+    summary = await run_home_skill_repairs(context)
+
+    assert summary.planned == FROZEN_LIMITS.home_skill_repairs_per_run == 4
+    assert summary.done == 4
+    open_left = await selfheal_pool.fetchval(
+        "SELECT count(*) FROM repairs WHERE status = 'open'"
+    )
+    assert open_left == 1  # the 5th row waits for the next run
+
+
+async def test_the_budget_cap_stops_the_lane_mid_queue(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Two rows, a budget one shim session already exceeds ($0.05 > $0.01):
+    # the second row must be SKIPPED, not paid for.
+    for n in range(2):
+        await _seed_home_skill(selfheal_pool, _live_skill(tmp_path, f"budget-{n}"))
+    monkeypatch.setenv("CLAUDE_SHIM_AUDIT_RESULT", _answer())
+    monkeypatch.setattr(home_estate_mod, "build_fact_sheet", _CannedSheet)
+    context = await _context(selfheal_pool, claude_shim, tmp_path)
+    tight = replace(context.config, limits=EngineLimits(home_skill_budget_usd=0.01))
+    context = replace(context, config=tight)
+
+    summary = await run_home_skill_repairs(context)
+
+    assert summary.planned == 1
+    assert summary.done == 1
+    assert summary.skipped == 1  # the budget stop, before any spend on row 2

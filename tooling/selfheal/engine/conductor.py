@@ -93,6 +93,7 @@ from tooling.selfheal.engine.worktrees import (
     create_fixer_worktree,
     remove_fixer_worktree,
 )
+from tooling.selfheal.home_files import HOME_CLAUDE_DIR
 from tooling.selfheal.miner import mine_window
 from tooling.selfheal.model import CloseLabel
 from tooling.selfheal.packages import propose_updates, refresh_package_registry
@@ -148,9 +149,9 @@ class ConductorConfig:
     #: The out-of-repo estate: what the seeder registers and what the home
     #: lane's witness hashes. ONE value, so those two can never disagree
     #: about which tree they are talking about.
-    home_dir: Path = Path.home() / ".claude"
-    projects_dir: Path = Path.home() / ".claude" / "projects"
-    plugins_dir: Path = Path.home() / ".claude" / "plugins"
+    home_dir: Path = HOME_CLAUDE_DIR
+    projects_dir: Path = HOME_CLAUDE_DIR / "projects"
+    plugins_dir: Path = HOME_CLAUDE_DIR / "plugins"
 
 
 @dataclass(frozen=True, slots=True)
@@ -208,6 +209,16 @@ class _Tally:
     def charge(self, *, cost_usd: float, tokens: int) -> None:
         self.cost_usd += cost_usd
         self.tokens += tokens
+
+    def charge_home(self, *, cost_usd: float, tokens: int) -> None:
+        """The home lane's twin of `charge` — cost and tokens move TOGETHER.
+
+        The pairing is the invariant; two loose `+=` statements at a call
+        site can update one and forget the other (step-6 review, type-design
+        finding 3).
+        """
+        self.home_cost_usd += cost_usd
+        self.home_tokens += tokens
 
     @property
     def total_cost_usd(self) -> float:
@@ -1016,13 +1027,10 @@ async def _ask_verifier(
         await context.store.merge_repair_meta(
             repair.repair_id, {"verifier_session_id": outcome.session_id}
         )
-    verdict, reason = _parse_verdict(outcome.result_text if outcome.ok else "")
+    # Lives in launchers.py, which also owns VERDICT_SCHEMA — the shape and
+    # its reader are one fact, and both lanes (repo, home) share one copy.
+    verdict, reason = parse_verdict(outcome.result_text if outcome.ok else "")
     return verdict, reason, outcome
-
-
-#: Moved to `launchers.parse_verdict`, beside the schema it reads, so both
-#: lanes share one copy. Kept as an alias: this module's readers know the name.
-_parse_verdict = parse_verdict
 
 
 async def _demote(context: _RunContext, repair: QueuedRepair, attempts: int) -> None:

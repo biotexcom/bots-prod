@@ -142,6 +142,8 @@ class AttemptResult:
             raise ValueError("commit_sha only lands on a fixed repair")
         if self.verdict == "green" and self.status != "fixed":
             raise ValueError("a green verdict must record status='fixed'")
+        if self.verdict == "red" and self.status == "fixed":
+            raise ValueError("a red verdict cannot record status='fixed'")
 
 
 def _clean(value: str | None) -> str | None:

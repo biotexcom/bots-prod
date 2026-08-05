@@ -3,7 +3,7 @@
 The home estate lives OUTSIDE the repo, so rollback cannot be `git reset`:
 it is a snapshot taken before the first edit. And since `--add-dir` cannot
 prove where a subprocess actually wrote, the witness compares a hash manifest
-of the whole home tree before and after.
+of every governed path under the home dir before and after.
 """
 
 from __future__ import annotations
@@ -41,6 +41,9 @@ def _home(tmp_path: Path) -> Path:
     (other / "SKILL.md").write_text("untouched\n", encoding="utf-8")
     (home / "settings.json").write_text('{"hooks": {}}\n', encoding="utf-8")
     (home / "CLAUDE.md").write_text("the dev brain\n", encoding="utf-8")
+    hooks = home / "hooks"
+    hooks.mkdir()
+    (hooks / "guard.sh").write_text("#!/bin/sh\n", encoding="utf-8")
     memory = home / "projects" / "p" / "memory"
     memory.mkdir(parents=True)
     (memory / "m.md").write_text("owner note\n", encoding="utf-8")
@@ -125,13 +128,19 @@ def test_digest_sees_added_removed_and_modified_files(tmp_path: Path) -> None:
     assert added not in before and added in after
 
 
-def test_the_digest_covers_settings_the_brain_and_memory(tmp_path: Path) -> None:
+def test_the_digest_covers_settings_hooks_the_brain_and_memory(
+    tmp_path: Path,
+) -> None:
+    # The witness must watch everything the deny rules name — hooks included:
+    # a denied-but-unwatched path would make a bypassed deny undetectable
+    # (step-6 review, silent-failure finding 1).
     home = _home(tmp_path)
 
     digest = home_estate_digest(home)
 
     for governed in (
         home / "settings.json",
+        home / "hooks" / "guard.sh",
         home / "CLAUDE.md",
         home / "projects" / "p" / "memory" / "m.md",
     ):
@@ -197,9 +206,7 @@ def test_changes_outside_matches_the_pathlib_oracle(
     reported = changes_outside(before, after, allowed_root=root)
 
     changed = {
-        path
-        for path in set(before) | set(after)
-        if before.get(path) != after.get(path)
+        path for path in set(before) | set(after) if before.get(path) != after.get(path)
     }
     expected = sorted(p for p in changed if not Path(p).is_relative_to(root))
     assert list(reported) == expected

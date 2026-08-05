@@ -9,8 +9,9 @@ module is the substitute for all three —
   `packages.py::backup_plugin_data` law),
 * `home_estate_digest` + `changes_outside` are the WITNESS: `--add-dir` and
   the deny rules cannot see what a subprocess writes indirectly (the CLI docs
-  say so outright), so the whole home tree is hashed before and after and any
-  change outside the leased skill is a lease violation,
+  say so outright), so every governed path under the home dir
+  (`_WITNESS_GLOBS`) is hashed before and after and any change outside the
+  leased skill is a lease violation,
 * `unified_skill_diff` is what the verifier judges, standing in for the
   `git diff` a repo repair would hand it.
 
@@ -32,13 +33,22 @@ import structlog
 
 logger = structlog.get_logger(__name__)
 
+#: The out-of-repo estate's root. The ONE spelling — `ConductorConfig`'s
+#: defaults and `HomeContext.home` both read it, so a future move of the
+#: home dir cannot leave the two disagreeing (step-6 review, type-design
+#: finding 10).
+HOME_CLAUDE_DIR = Path.home() / ".claude"
+
 #: What the witness watches under the home dir. Every governed thing an
 #: escaping fixer could reach: its own and other skills, the settings the
-#: owner alone may touch, the dev brain, and the owner's memory notes.
+#: owner alone may touch, the HOOKS (the deny rules name them — the witness
+#: must watch everything they name, or a bypassed deny goes undetected),
+#: the dev brain, and the owner's memory notes.
 _WITNESS_GLOBS = (
     "skills/**/*",
     "settings.json",
     "settings.local.json",
+    "hooks/**/*",
     "CLAUDE.md",
     "*.md",
     "projects/*/memory/*.md",
@@ -191,11 +201,19 @@ def unified_skill_diff(backup: SkillBackup, *, max_bytes: int = 60_000) -> str:
         old = _read_lines(old_path) if old_path.is_file() else []
         new = _read_lines(new_path) if new_path.is_file() else []
         if old is None or new is None:
-            if (
-                not old_path.is_file()
-                or not new_path.is_file()
-                or (_sha256(old_path) != _sha256(new_path))
-            ):
+            try:
+                changed = (
+                    not old_path.is_file()
+                    or not new_path.is_file()
+                    or (_sha256(old_path) != _sha256(new_path))
+                )
+            except OSError:
+                # `_read_lines` failed on a READ error, not binary content —
+                # honor the module's "nothing here raises" contract and name
+                # the file instead of crashing the verifier's diff.
+                chunks.append(f"<binary, unreadable: {rel}>\n")
+                continue
+            if changed:
                 chunks.append(f"<binary changed: {rel}>\n")
             continue
         if old == new:

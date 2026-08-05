@@ -273,13 +273,15 @@ def _read_all(
     readings: list[SubjectReading] = []
     for subject in subjects:
         url = _url_for(subject)
-        # The parser lookup is OUTSIDE the try on purpose: it is the one
-        # KeyError the try block could raise by itself, and a missing kind is
-        # a bug to surface, never a subject to degrade.
+        # The parser lookup is OUTSIDE the try on purpose, and KeyError is
+        # NOT in the tuple below: every parser funnels shape failures through
+        # `_text_at`'s ValueError, so any KeyError is a BUG (a missing kind,
+        # a future parser indexing the payload directly) — to surface, never
+        # a subject to degrade.
         parse = _PARSERS[subject.kind]
         try:
             version = parse(fetch(url))
-        except (httpx.HTTPError, ValueError, KeyError) as exc:
+        except (httpx.HTTPError, ValueError) as exc:
             note = _why(exc)
             logger.warning(
                 "fact_sheet_subject_unknown",

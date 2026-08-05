@@ -15,9 +15,11 @@ from pathlib import Path
 import asyncpg
 import pytest
 
+import tooling.selfheal.engine.home_estate as home_estate_mod
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.engine.conductor import ConductorConfig, _Tally
 from tooling.selfheal.engine.home_estate import HomeContext, run_home_content_fix
+from tooling.selfheal.engine.launchers import VERIFIER_MODEL
 from tooling.selfheal.engine.repair_queue import QueuedRepair, fetch_home_skill_repairs
 from tooling.selfheal.home_files import home_estate_digest
 from tooling.selfheal.model import FoundBy, Kind, RepairStatus, World
@@ -336,3 +338,151 @@ async def test_a_fact_probe_is_rerun_by_the_conductor_in_the_worktree(
     )
     assert row is not None
     assert row["green_tier"] == "fact"
+
+
+async def test_a_fixer_session_failure_restores_the_partial_edit(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox_repo: Path,
+    home: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The fixer EDITS, then its session dies — the one case where a partial
+    # edit is on disk with no verdict to justify keeping it.
+    skill = home / "skills" / "target"
+    repair = await _seed(selfheal_pool, skill, probe="text: the claim matches")
+    monkeypatch.setenv("CLAUDE_SHIM_MODE", "error")
+    monkeypatch.setenv("CLAUDE_SHIM_HOME_WRITE", str(skill / "SKILL.md"))
+    context = await _context(
+        selfheal_pool, claude_shim, repo=sandbox_repo, home=home, tmp_path=tmp_path
+    )
+
+    outcome = await run_home_content_fix(context, repair, attempt=1, worker_n=0)
+
+    assert outcome == "failed"
+    assert (skill / "SKILL.md").read_text(encoding="utf-8") == _ORIGINAL
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, verdict, verifier_model FROM repairs WHERE id = $1",
+        repair.repair_id,
+    )
+    assert row is not None
+    assert row["status"] == "open"
+    assert row["verdict"] == "red"
+    # no verifier ever ran on this path — the row must not claim one did
+    assert row["verifier_model"] is None
+
+
+async def test_a_failed_restore_escalates_and_settles_the_row_for_a_human(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox_repo: Path,
+    home: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The verifier says red, so a restore is owed — and the restore FAILS.
+    # The fixer's edit is still live: the outcome must say so, the reason
+    # must warn off retries, and an URGENT row must summon a human.
+    skill = home / "skills" / "target"
+    repair = await _seed(selfheal_pool, skill, probe="text: the claim matches")
+    monkeypatch.setenv("CLAUDE_SHIM_HOME_WRITE", str(skill / "SKILL.md"))
+    monkeypatch.setenv("CLAUDE_SHIM_VERDICT", "red")
+    monkeypatch.setattr(home_estate_mod, "restore_skill", lambda backup: False)
+    context = await _context(
+        selfheal_pool, claude_shim, repo=sandbox_repo, home=home, tmp_path=tmp_path
+    )
+
+    outcome = await run_home_content_fix(context, repair, attempt=1, worker_n=0)
+
+    assert outcome == "unrestored"
+    # the edit is STILL THERE — that is the whole point of the escalation
+    assert (skill / "SKILL.md").read_text(encoding="utf-8") != _ORIGINAL
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, verdict, verifier_model, meta FROM repairs WHERE id = $1",
+        repair.repair_id,
+    )
+    assert row is not None
+    assert row["status"] == "open"
+    assert row["verdict"] == "red"
+    # a verifier DID judge this one — the row says which (finding 4)
+    assert row["verifier_model"] == VERIFIER_MODEL
+    assert "restore" in row["meta"]["verdict_reason"].lower()
+    urgent = await selfheal_pool.fetchrow(
+        "SELECT red_evidence, meta FROM repairs "
+        "WHERE repair_class = 'home_restore_failed'"
+    )
+    assert urgent is not None
+    assert str(skill) in urgent["red_evidence"]
+    assert urgent["meta"]["priority"] == "urgent"
+
+
+async def test_a_decoy_whose_restore_fails_escalates_instead_of_shrugging(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox_repo: Path,
+    home: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A green decoy is recorded but never kept. If its restore fails, its
+    # fake edit is LIVE in the real estate — the one lane where a decoy
+    # touches real state in place, so silence here is corruption.
+    skill = home / "skills" / "target"
+    repair = await _seed(selfheal_pool, skill, probe="text: the claim matches")
+    monkeypatch.setenv("CLAUDE_SHIM_HOME_WRITE", str(skill / "SKILL.md"))
+    monkeypatch.setenv("CLAUDE_SHIM_VERDICT", "green")
+    monkeypatch.setattr(home_estate_mod, "restore_skill", lambda backup: False)
+    context = await _context(
+        selfheal_pool,
+        claude_shim,
+        repo=sandbox_repo,
+        home=home,
+        tmp_path=tmp_path,
+        decoy_ids=frozenset({repair.repair_id}),
+    )
+
+    outcome = await run_home_content_fix(context, repair, attempt=1, worker_n=0)
+
+    # the green verdict IS still recorded — it is the breaker's evidence
+    assert outcome == "fixed"
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, verdict FROM repairs WHERE id = $1", repair.repair_id
+    )
+    assert row is not None
+    assert row["status"] == "fixed"
+    assert row["verdict"] == "green"
+    urgent = await selfheal_pool.fetchrow(
+        "SELECT red_evidence FROM repairs WHERE repair_class = 'home_restore_failed'"
+    )
+    assert urgent is not None
+    assert str(skill) in urgent["red_evidence"]
+
+
+async def test_an_unexpected_crash_mid_fix_still_restores_the_skill(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox_repo: Path,
+    home: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # An exception nobody anticipated — a DB blip right after the fixer's
+    # edit — must not leave the live skill silently modified. The crash net
+    # in run_home_content_fix restores before the worktree is cleaned.
+    skill = home / "skills" / "target"
+    repair = await _seed(selfheal_pool, skill, probe="text: the claim matches")
+    monkeypatch.setenv("CLAUDE_SHIM_HOME_WRITE", str(skill / "SKILL.md"))
+
+    async def _db_blip(self: SelfhealStore, *args: object, **kw: object) -> None:
+        raise RuntimeError("db blip after the edit")
+
+    monkeypatch.setattr(SelfhealStore, "merge_repair_meta", _db_blip)
+    context = await _context(
+        selfheal_pool, claude_shim, repo=sandbox_repo, home=home, tmp_path=tmp_path
+    )
+
+    with pytest.raises(RuntimeError, match="db blip"):
+        await run_home_content_fix(context, repair, attempt=1, worker_n=0)
+
+    assert (skill / "SKILL.md").read_text(encoding="utf-8") == _ORIGINAL

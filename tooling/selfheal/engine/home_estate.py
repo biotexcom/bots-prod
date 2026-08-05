@@ -70,6 +70,7 @@ from tooling.selfheal.engine.worktrees import (
     remove_fixer_worktree,
 )
 from tooling.selfheal.home_files import (
+    HOME_CLAUDE_DIR,
     SkillBackup,
     backup_skill,
     changes_outside,
@@ -90,10 +91,25 @@ logger = structlog.get_logger(__name__)
 #: fix. Both mean "this skill's passport is not trustworthy right now".
 PASSPORT_CLASSES: frozenset[str] = frozenset({"rot_ttl_expired", "passport_missing"})
 
+
+def is_passport_audit(repair: QueuedRepair) -> bool:
+    """The audit/content-fix discriminator — ONE predicate for every ask.
+
+    A forgotten inline `in PASSPORT_CLASSES` check is how a manual audit once
+    attached to a content-fix row (the 7e997c790 bug) — route every branch
+    decision through here so the next miss is a single-point fix.
+    """
+    return repair.repair_class in PASSPORT_CLASSES
+
+
 AuditVerdict = Literal["clean", "stale"]
 #: What one home attempt did. `restored` and `failed` differ in whether an
 #: edit had to be rolled back — both leave the row open for the next attempt.
-HomeOutcome = Literal["stamped", "findings_filed", "fixed", "restored", "failed"]
+#: `unrestored` is the rollback ITSELF failing: the row is left for a human
+#: (an urgent row names it) and the loop never retries it.
+HomeOutcome = Literal[
+    "stamped", "findings_filed", "fixed", "restored", "failed", "unrestored"
+]
 
 _STALE_CLASS = "skill_content_stale"
 #: A `model_opinion` green is provisional until N clean later uses — the same
@@ -117,7 +133,7 @@ class HomeContext:
     run_id: int
     tally: _Tally
     decoy_ids: frozenset[int] = frozenset()
-    home: Path = Path.home() / ".claude"
+    home: Path = HOME_CLAUDE_DIR
 
 
 @dataclass(frozen=True, slots=True)
@@ -244,10 +260,16 @@ def _prescription(items: Sequence[str], *, artifact_path: str) -> tuple[str, str
 def build_findings_prescription(
     findings: Sequence[AuditFinding], *, artifact_path: str
 ) -> tuple[str, str]:
-    """`(action, probe)` for a cluster of stale claims an AUDIT found."""
+    """`(action, probe)` for a cluster of stale claims an AUDIT found.
+
+    Severity rides each line: the schema forces the auditor to rank every
+    finding, and the fixer reading this prescription is the ranking's one
+    consumer (step-6 review, type-design finding 9).
+    """
     return _prescription(
         [
-            f"{f.file}:{f.line} — «{f.claim}» → «{f.live_truth}» ({f.source})"
+            f"[{f.severity}] {f.file}:{f.line} — «{f.claim}» → "
+            f"«{f.live_truth}» ({f.source})"
             for f in findings
         ],
         artifact_path=artifact_path,
@@ -270,9 +292,20 @@ def build_evidence_prescription(
 
 
 async def _record_failed_attempt(
-    context: HomeContext, repair: QueuedRepair, *, attempt: int, reason: str
+    context: HomeContext,
+    repair: QueuedRepair,
+    *,
+    attempt: int,
+    reason: str,
+    verifier_model: str | None = None,
 ) -> HomeOutcome:
-    """Leave the row OPEN with a red verdict; the runner owns the retry."""
+    """Leave the row OPEN with a red verdict; the runner owns the retry.
+
+    `verifier_model` is set ONLY when a verifier actually judged the fix —
+    most failure paths (backup failed, session died, lease escape) never got
+    that far, and the row must be able to tell the two apart (step-6 review,
+    type-design finding 4; the repo lane already preserves this).
+    """
     await context.store.record_attempt_result(
         repair.repair_id,
         AttemptResult(
@@ -282,6 +315,7 @@ async def _record_failed_attempt(
             tokens=0,
             cost_usd=0.0,
             verdict="red",
+            verifier_model=verifier_model,
         ),
     )
     await context.store.merge_repair_meta(repair.repair_id, {"verdict_reason": reason})
@@ -314,8 +348,7 @@ async def run_passport_audit(
         budget_usd=context.config.limits.home_skill_budget_usd,
     )
     outcome = await run_claude(launch, claude_bin=context.config.claude_bin)
-    context.tally.home_cost_usd += outcome.cost_usd
-    context.tally.home_tokens += outcome.tokens
+    context.tally.charge_home(cost_usd=outcome.cost_usd, tokens=outcome.tokens)
     if not outcome.ok:
         logger.warning(
             "passport_audit_completed",
@@ -576,7 +609,7 @@ async def _work_one(
     in what they do, never in how many chances they get.
     """
     limits = context.config.limits
-    is_audit = repair.repair_class in PASSPORT_CLASSES
+    is_audit = is_passport_audit(repair)
     for attempt in range(repair.attempts + 1, limits.attempts_per_repair + 1):
         if context.tally.home_cost_usd >= limits.home_skill_budget_usd:
             logger.warning(
@@ -595,6 +628,11 @@ async def _work_one(
             )
         )
         if outcome in ("stamped", "findings_filed", "fixed"):
+            return True
+        if outcome == "unrestored":
+            # The live tree may be corrupted and an URGENT row already names
+            # it. A retry would back up the corruption as the new known-good
+            # baseline — a human settles this one, never the loop.
             return True
     return False
 
@@ -622,6 +660,12 @@ async def rerun_probe(
     except subprocess.TimeoutExpired:
         logger.warning("probe_rerun_timeout", probe=spec.body[:200])
         return "exit=timeout", False
+    except (OSError, UnicodeDecodeError) as exc:
+        # A vanished cwd (the worktree died) or a probe emitting non-UTF8
+        # bytes must read as a failed rerun, not crash the whole attempt —
+        # both lanes call through here (step-6 review).
+        logger.warning("probe_rerun_unrunnable", probe=spec.body[:200], error=str(exc))
+        return f"exit=error ({type(exc).__name__}: {exc})", False
     output = f"exit={result.returncode}\n{result.stdout}{result.stderr}"
     return output, result.returncode == 0
 
@@ -673,8 +717,9 @@ async def _insert_lease_violation(
             red_evidence=(
                 f"the home fixer for repair {repair.repair_id} "
                 f"({repair.artifact_path}) changed files OUTSIDE its leased "
-                f"skill: {', '.join(escaped)}. The tree was restored from the "
-                "backup and the attempt failed."
+                f"skill: {', '.join(escaped)}. The attempt is failed and a "
+                "restore from backup follows; if that restore fails too, its "
+                "own urgent home_restore_failed row says so."
             ),
             status=RepairStatus.OPEN,
             artifact_path=".claude/rules/selfheal.md",
@@ -690,6 +735,55 @@ async def _insert_lease_violation(
             meta={"priority": "urgent", "escaped": list(escaped)},
         )
     )
+
+
+async def _open_restore_failure(
+    context: HomeContext, repair: QueuedRepair, backup: SkillBackup
+) -> None:
+    """Queue an URGENT row: a restore failed, the live skill may be corrupted.
+
+    The gravest event this lane has — worse than an escape, because nothing
+    on disk is known-good any more and the next backup would snapshot the
+    corruption as the new baseline. Best-effort like `_open_lease_violation`:
+    the ERROR log has already fired, a DB refusal must not crash the run.
+    """
+    try:
+        await context.store.insert_repair_seed(
+            RepairSeed(
+                seed_key=(f"home-restore-failed-{repair.repair_id}-{context.run_id}"),
+                found_by=FoundBy.CHECKER,
+                repair_class="home_restore_failed",
+                red_evidence=(
+                    f"restoring {repair.artifact_path} from the snapshot "
+                    f"{backup.root} FAILED after a failed fix attempt "
+                    f"(repair {repair.repair_id}). The live skill may be "
+                    "half-edited, and every later backup would launder that "
+                    "state into the new baseline."
+                ),
+                status=RepairStatus.OPEN,
+                artifact_path=".claude/rules/selfheal.md",
+                probe=(
+                    "text: the live skill tree matches a known-good state "
+                    "and its open repair rows reflect reality"
+                ),
+                action=(
+                    "A HUMAN must compare the live skill dir against the "
+                    "named snapshot, put the tree right by hand, then close "
+                    "this row. Do not launch fixers at the skill before that."
+                ),
+                meta={
+                    "priority": "urgent",
+                    "snapshot": str(backup.root),
+                    "skill": str(repair.artifact_path),
+                },
+            )
+        )
+    except asyncpg.PostgresError as exc:
+        logger.error(
+            "home_restore_failure_not_queued",
+            repair_id=repair.repair_id,
+            error=str(exc),
+        )
 
 
 async def run_home_content_fix(
@@ -741,8 +835,9 @@ async def run_home_content_fix(
         artifact_path=str(skill),
         probe_tier=spec.tier,
     )
+    crashed = True
     try:
-        return await _fix_in_worktree(
+        result = await _fix_in_worktree(
             context,
             repair,
             spec=spec,
@@ -752,7 +847,24 @@ async def run_home_content_fix(
             backup=backup,
             before=before,
         )
+        crashed = False
+        return result
     finally:
+        if crashed:
+            # The net for the path nobody wrote: an exception AFTER the fixer
+            # may have edited the live skill (a DB blip, the run's wall-clock
+            # cancellation). The anticipated branches restore on their own;
+            # without this, the docstring's "every failure path restores"
+            # would be a lie for exactly the unanticipated ones. A finally,
+            # not an `except Exception` — it must fire on CancelledError too.
+            if not await asyncio.to_thread(restore_skill, backup):
+                logger.error(
+                    "home_fix_crash_restore_failed",
+                    repair_id=repair.repair_id,
+                    snapshot=str(backup.root),
+                )
+            else:
+                logger.warning("home_fix_crashed_restored", repair_id=repair.repair_id)
         await asyncio.to_thread(
             remove_fixer_worktree, config.repo_root, worktree, branch
         )
@@ -766,8 +878,16 @@ async def _restore_and_fail(
     attempt: int,
     reason: str,
     outcome: HomeOutcome,
+    verifier_model: str | None = None,
 ) -> HomeOutcome:
-    """Roll the skill back, then record the failed attempt."""
+    """Roll the skill back, then record the failed attempt.
+
+    A FAILED restore outranks the original failure: the live skill may be
+    corrupted, so the recorded reason says so, an URGENT row escalates it to
+    a human, and the returned outcome is `unrestored` — never the clean
+    label the caller asked for (`restore_skill`'s own contract:
+    "the caller logs ERROR and opens an urgent finding").
+    """
     if not await asyncio.to_thread(restore_skill, backup):
         # An unrestored tree is worse than a failed fix — it must be loud.
         logger.error(
@@ -775,9 +895,18 @@ async def _restore_and_fail(
             repair_id=repair.repair_id,
             snapshot=str(backup.root),
         )
+        await _open_restore_failure(context, repair, backup)
+        reason = (
+            f"{reason} — AND the restore from {backup.root} FAILED: "
+            "the on-disk skill may be corrupted, do not retry before a human "
+            "checks it"
+        )
+        outcome = "unrestored"
     else:
         logger.info("home_fix_restored", repair_id=repair.repair_id, reason=reason)
-    await _record_failed_attempt(context, repair, attempt=attempt, reason=reason)
+    await _record_failed_attempt(
+        context, repair, attempt=attempt, reason=reason, verifier_model=verifier_model
+    )
     logger.info("home_fix_completed", repair_id=repair.repair_id, outcome=outcome)
     return outcome
 
@@ -808,8 +937,7 @@ async def _fix_in_worktree(
         ),
         claude_bin=config.claude_bin,
     )
-    context.tally.home_cost_usd += outcome.cost_usd
-    context.tally.home_tokens += outcome.tokens
+    context.tally.charge_home(cost_usd=outcome.cost_usd, tokens=outcome.tokens)
     if outcome.session_id is not None:
         await context.store.merge_repair_meta(
             repair.repair_id, {"fixer_session_id": outcome.session_id}
@@ -899,8 +1027,7 @@ async def _judge_home_fix(
             logger.warning(
                 "verifier_sandbox_cleanup_failed", sandbox=str(sandbox), detail=str(exc)
             )
-    context.tally.home_cost_usd += verifier.cost_usd
-    context.tally.home_tokens += verifier.tokens
+    context.tally.charge_home(cost_usd=verifier.cost_usd, tokens=verifier.tokens)
     verdict, reason = parse_verdict(verifier.result_text if verifier.ok else "")
     if verifier.session_id is not None:
         await context.store.merge_repair_meta(
@@ -914,12 +1041,24 @@ async def _judge_home_fix(
             attempt=attempt,
             reason=reason or "the verifier refused the fix",
             outcome="restored",
+            # A verifier genuinely judged this one — the row must say which.
+            verifier_model=VERIFIER_MODEL,
         )
     if repair.repair_id in context.decoy_ids:
         # A decoy repairs nothing, so its "fix" is never kept — but the green
         # verdict IS recorded: that is the breaker's evidence (D27.1).
-        await asyncio.to_thread(restore_skill, backup)
-        logger.info("decoy_verdict_recorded_not_kept", repair_id=repair.repair_id)
+        if not await asyncio.to_thread(restore_skill, backup):
+            # The decoy's fake edit is still LIVE in the real estate — the
+            # one lane where a decoy touches real state in place, so the
+            # restore check is load-bearing here (step-6 review).
+            logger.error(
+                "home_fix_restore_failed",
+                repair_id=repair.repair_id,
+                snapshot=str(backup.root),
+            )
+            await _open_restore_failure(context, repair, backup)
+        else:
+            logger.info("decoy_verdict_recorded_not_kept", repair_id=repair.repair_id)
     await context.store.record_attempt_result(
         repair.repair_id,
         AttemptResult(
@@ -976,7 +1115,7 @@ async def _print_queue(pool: asyncpg.Pool, limits: EngineLimits) -> None:
         return
     for repair in queued:
         spec = parse_probe(repair.probe)
-        branch = "audit" if repair.repair_class in PASSPORT_CLASSES else "content fix"
+        branch = "audit" if is_passport_audit(repair) else "content fix"
         print(
             f"  {repair.repair_id:>4} · {repair.repair_class} · {branch} · "
             f"{spec.tier if spec else 'UNPARSEABLE PROBE'} · {repair.artifact_path}"
@@ -1013,6 +1152,16 @@ def passport_audit_seed(path: str, *, seed_key: str) -> RepairSeed:
     )
 
 
+def _passport_row_for(
+    repairs: tuple[QueuedRepair, ...], path: str
+) -> QueuedRepair | None:
+    """The OPEN passport-class row for `path` in a fetched queue, if any."""
+    return next(
+        (r for r in repairs if r.artifact_path == path and is_passport_audit(r)),
+        None,
+    )
+
+
 async def _ensure_audit_row(
     pool: asyncpg.Pool, store: SelfhealStore, path: str, *, run_id: int
 ) -> QueuedRepair | None:
@@ -1029,28 +1178,14 @@ async def _ensure_audit_row(
     and file a duplicate of it — the audit queues its own row instead.
     """
     queued = await fetch_home_skill_repairs(pool, limit=200)
-    existing = next(
-        (
-            r
-            for r in queued
-            if r.artifact_path == path and r.repair_class in PASSPORT_CLASSES
-        ),
-        None,
-    )
+    existing = _passport_row_for(queued, path)
     if existing is not None:
         return existing
     await store.insert_repair_seed(
         passport_audit_seed(path, seed_key=f"manual-passport-{path}-{run_id}")
     )
     refreshed = await fetch_home_skill_repairs(pool, limit=200)
-    return next(
-        (
-            r
-            for r in refreshed
-            if r.artifact_path == path and r.repair_class in PASSPORT_CLASSES
-        ),
-        None,
-    )
+    return _passport_row_for(refreshed, path)
 
 
 async def _audit_one(pool: asyncpg.Pool, path: str) -> None:

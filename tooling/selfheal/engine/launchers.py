@@ -257,6 +257,20 @@ class Launch:
     timeout_s: int
 
 
+def _fixer_ladder(repair: QueuedRepair, attempt: int) -> tuple[str, tuple[str, ...]]:
+    """The D26 model + advisor ladder: `(model, advisor_flag)`.
+
+    Attempt 1 = sonnet, plus `--advisor` when the repair is hard; attempt 2 =
+    opus, never advised (the advisor clause is attempt-1-only). ONE copy for
+    both fixer lanes — the repo fixer and the home fixer must never drift
+    onto two different ladders.
+    """
+    if attempt == 1:
+        advisor = ("--advisor", ADVISOR_MODEL) if repair.hard else ()
+        return FIXER_MODEL_ATTEMPT_1, advisor
+    return FIXER_MODEL_ATTEMPT_2, ()
+
+
 def _fixer_prompt(
     repair: QueuedRepair,
     *,
@@ -308,13 +322,7 @@ def build_fixer_launch(
     """
     facts = facts or PrescriptionFacts()
     paths_note, extra_roots = facts.paths_note, facts.extra_roots
-    advisor: tuple[str, ...] = ()
-    if attempt == 1:
-        model = FIXER_MODEL_ATTEMPT_1
-        if repair.hard:
-            advisor = ("--advisor", ADVISOR_MODEL)
-    else:
-        model = FIXER_MODEL_ATTEMPT_2
+    model, advisor = _fixer_ladder(repair, attempt)
     prompt = _fixer_prompt(
         repair,
         extra_roots=extra_roots,
@@ -584,13 +592,7 @@ def build_home_fixer_launch(
     the repair row declares.
     """
     facts = facts or PrescriptionFacts()
-    advisor: tuple[str, ...] = ()
-    if attempt == 1:
-        model = FIXER_MODEL_ATTEMPT_1
-        if repair.hard:
-            advisor = ("--advisor", ADVISOR_MODEL)
-    else:
-        model = FIXER_MODEL_ATTEMPT_2
+    model, advisor = _fixer_ladder(repair, attempt)
     prompt = _fixer_prompt(
         repair,
         extra_roots=facts.extra_roots,
@@ -634,8 +636,8 @@ def parse_verdict(result_text: str) -> tuple[Verdict, str]:
 
     The reason rides along: the schema FORCES the verifier to write one, and
     dropping it made a systematic wrong-red undiagnosable from the rows.
-    Lives beside `VERDICT_SCHEMA` — the shape and its reader are one fact,
-    and both lanes (repo, home) read it through this single copy.
+    Shares this module with `VERDICT_SCHEMA` — the shape and its reader are
+    one fact, and both lanes (repo, home) read it through this single copy.
     """
     try:
         payload = json.loads(result_text)
