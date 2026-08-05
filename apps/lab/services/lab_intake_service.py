@@ -81,10 +81,9 @@ from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_erro
 from libs.topics.topic_service import GENERAL_THREAD_ID
 from libs.vision.frames import VideoExtractError
 from libs.vision.prefetch import VisionPrefetchService
-from libs.vision.prompt import perception_prompt_for
+from libs.vision.prompt import perception_prompt_for, perception_schema_for
 
 if TYPE_CHECKING:
-
     from aiogram import Bot
     from dishka import AsyncContainer
     from redis.asyncio import Redis
@@ -121,6 +120,8 @@ _RECREATE_DEGRADE = (
 # ACCEPTED_STALE: legacy-read only (fix-1 D4) — kept so pre-existing LAB dev
 # trails still count as accepted; NO writer emits it (drift-locked).
 _ACCEPT_VERDICTS = (FileVerdict.ACCEPTED, FileVerdict.ACCEPTED_STALE)
+
+
 def _all_normal(snapshot: LabSnapshot) -> bool:
     """The F2-59 condition, read from ONE place: no deviations and no findings.
 
@@ -1276,7 +1277,13 @@ class LabIntakeService:
             prompt=perception_prompt_for(mime, surface=Surface.LAB_OPERATOR),
             file_id=file_id,
             surface=Surface.LAB_OPERATOR,
-            # NO response_schema — see the note in libs/vision/prefetch.py::_read.
+            # Unconditional here: this seam is lab-only by construction. The
+            # per-surface reasoning is in libs/vision/prefetch.py::_read — the
+            # lab schema declares every field this service's matcher reads, so
+            # constraining the answer is a contract, not a truncation. The
+            # Claude fallback eye DELETES the schema (claude_reader.py) and
+            # stays unconstrained by design; do not "fix" that.
+            response_schema=perception_schema_for(mime, surface=Surface.LAB_OPERATOR),
         )
 
     async def _fork_exception(
@@ -1408,9 +1415,7 @@ class LabIntakeService:
         )
         if not result.get("ok"):
             reason = str(result.get("reason", "unknown"))
-            logger.error(
-                "lab_collect_refused", send_id=send_id, reason=reason
-            )
+            logger.error("lab_collect_refused", send_id=send_id, reason=reason)
             return f"mark_collected refused: {reason}"
         snapshot = await self._repo.read_snapshot(send_id)
         if snapshot.collected:
@@ -1886,5 +1891,3 @@ def _valid_blood_type(raw: str | None, *, send_id: int) -> str | None:
     if raw not in (None, ""):
         logger.warning("lab_blood_type_rejected", send_id=send_id, raw=str(raw))
     return None
-
-

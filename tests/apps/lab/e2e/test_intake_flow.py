@@ -19,6 +19,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
 from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
+from google.genai import types
 
 from apps.lab.config import LabConfig
 from apps.lab.models.enums import FileVerdict, LabEventType, LabProgram
@@ -69,7 +70,9 @@ class _StubEye:
         self.mode = mode
         self.girl_name = girl_name
         self.reads = 0
-        self.last_schema: object | None = None
+        # Typed, not `object`: the schema's CONTENT is what the queue §8 wiring
+        # test asserts, and an untyped capture would hide a wrong shape.
+        self.last_schema: types.Schema | None = None
 
     async def read(
         self,
@@ -78,7 +81,7 @@ class _StubEye:
         prompt: str,
         file_id: str,
         surface: object,
-        response_schema: object | None = None,
+        response_schema: types.Schema | None = None,
     ) -> DocumentFacts:
         self.reads += 1
         self.last_schema = response_schema
@@ -211,9 +214,16 @@ async def test_happy_path_slots_and_stays_silent(
     # lab-one §4.15 (owner): an accepted file produces NO reply — the slot
     # card is the whole confirmation.
     assert not any("🟢 Qabul" in t or "🟢 Принято" in t for t in posts)
-    # 2026-08-04: the lab read must carry NO response_schema — the one-field
-    # schema truncated Gemini's answer to the doc_type and escalated every file.
-    assert eye.last_schema is None
+    # queue §8 (2026-08-05): the lab read carries the response schema again —
+    # this time one that DECLARES every field the matcher reads. The 2026-08-04
+    # revert was against a schema declaring `doc_type` alone, which truncated
+    # Gemini's answer to the type and escalated every file; the assertion is
+    # therefore about what the schema CONTAINS, never merely that one was sent.
+    schema = eye.last_schema
+    assert schema is not None
+    assert {"patient_name", "patient_date_of_birth", "analyses"} <= set(
+        schema.properties or {}
+    )
 
 
 async def test_intake_tolerates_missing_header_before_background_post(
