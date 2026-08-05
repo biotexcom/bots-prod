@@ -124,7 +124,12 @@ LAB_PERCEPTION_PROMPT = (
     '{"doc_type": "<analysis_form|conclusion|ultrasound_video|passport|selfie|'
     'receipt|screenshot|document|other|unreadable>", '
     '"patient_name": "<the name printed on the form, exactly>", '
+    '"patient_date_of_birth": "<the patient\'s birthdate as printed, or omit>", '
     '"form_date": "<the form\'s own date>"}.\n'
+    "Anything printed on the file that no field above covers goes into the "
+    'pocket, never dropped: {"extra_text": "<the remaining printed text, '
+    'verbatim>", "extra_fields": [{"label": "<as printed>", '
+    '"value": "<as printed>"}]}.\n'
     "If it is an analysis form or a conclusion, also include: "
     '{"analyses": [{"name": "<the analysis name AS PRINTED>", '
     '"rows": [{"name": "", "value": "", "unit": "", "reference": "", '

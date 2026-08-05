@@ -4,6 +4,8 @@ the date module that reads them. A rename in one place must go red here."""
 
 from __future__ import annotations
 
+import re
+
 from libs.core.passport_dates import _BIRTH_KEYS, _EXPIRY_KEYS
 from libs.vision.prompt import (
     PASSPORT_FIELDS,
@@ -57,6 +59,7 @@ def test_the_lab_prompt_names_every_matcher_field() -> None:
     for field in (
         "doc_type",
         "patient_name",
+        "patient_date_of_birth",
         "form_date",
         "analyses",
         "conclusion_text",
@@ -171,6 +174,53 @@ def test_the_schema_carries_a_free_pocket() -> None:
     assert pocket.type == types.Type.ARRAY
     assert pocket.items is not None
     assert set(pocket.items.properties or {}) >= {"label", "value"}
+
+
+def _declared_names(schema: object) -> set[str]:
+    """Every property name the schema declares, at ANY depth.
+
+    Nested on purpose: the prompt asks for `rows` / `value` / `surname` INSIDE
+    their parent objects, and a Gemini schema declares them the same way."""
+    names: set[str] = set()
+    if properties := getattr(schema, "properties", None):
+        for name, child in properties.items():
+            names.add(name)
+            names |= _declared_names(child)
+    if (items := getattr(schema, "items", None)) is not None:
+        names |= _declared_names(items)
+    return names
+
+
+def test_every_field_the_lab_prompt_asks_for_is_declared_in_its_schema() -> None:
+    """queue §8 calls this «the real deliverable», and it is the ONE check that
+    could have caught the 2026-08-04 break: the test that shipped with it only
+    asserted the schema was PASSED — a claim about our call, never about the
+    answer.
+
+    A field asked for in the prompt but NOT declared in the schema comes back
+    EMPTY, and the consumer reads that silence as «not printed on this form».
+    Nothing errors; the behaviour simply stops existing.
+
+    FRAGILITY, stated so a future editor fixes the extraction instead of
+    deleting the test: the key set is scraped out of the prompt's own JSON
+    template by regex. Reformat the template and this scrape must be updated —
+    it is queue §8's own chosen shape, and a prompt with no machine-readable
+    key list cannot be compared to a schema at all."""
+    from libs.models.enums import Surface
+    from libs.vision.prompt import LAB_PERCEPTION_PROMPT, perception_schema_for
+
+    asked = set(re.findall(r'"([a-z_][a-z_0-9]*)"\s*:', LAB_PERCEPTION_PROMPT))
+    # The scrape must find the real template, not two or three stray keys.
+    assert len(asked) > 15, sorted(asked)
+    declared = _declared_names(
+        perception_schema_for("image/jpeg", surface=Surface.LAB_OPERATOR)
+    )
+    undeclared = asked - declared
+    assert not undeclared, (
+        f"the lab prompt asks for {sorted(undeclared)}, which the response "
+        "schema does not declare — the eye would return nothing for them and "
+        "every consumer would read the silence as «not printed on this form»"
+    )
 
 
 def test_the_manager_surface_schema_is_unchanged() -> None:

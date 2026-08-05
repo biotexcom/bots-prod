@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: e29b356ad · symbols 732 · documented 443 · undocumented 289 -->
+<!-- generated: 19b7353c8 · symbols 732 · documented 443 · undocumented 289 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -312,8 +312,8 @@
 `pending_of_kind(chat_id, thread_id, kind) -> ProposalRow | None` — The topic's pending proposal of one kind (the supersede subject). · `libs/flows/observer_protocols.py:58`
 
 ## perception
-`perception_prompt_for(mime, surface) -> str` — The perception prompt for a file's mime and the reading SURFACE. · `libs/vision/prompt.py:151`
-`perception_schema_for(mime, surface) -> types.Schema` — The response schema constraining the eye's JSON (lab-one §4.23). · `libs/vision/prompt.py:252`
+`perception_prompt_for(mime, surface) -> str` — The perception prompt for a file's mime and the reading SURFACE. · `libs/vision/prompt.py:156`
+`perception_schema_for(mime, surface) -> types.Schema` — The response schema constraining the eye's JSON (lab-one §4.23). · `libs/vision/prompt.py:257`
 
 ## post
 `post_file_albums(sender, chat_id, thread_id, files) -> list[int]` — Post the pairs directly under the current message: a single file → one · `libs/telegram/media_albums.py:63`
