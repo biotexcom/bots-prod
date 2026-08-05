@@ -326,6 +326,12 @@ guard queue §8 calls «the real deliverable».
 3. Add to `LAB_PERCEPTION_PROMPT`'s «Always include» block:
    `"patient_date_of_birth": "<the patient's birthdate as printed, or omit>"`, ISO like every
    other date in that contract.
+3a. **AMENDED at Execute 2026-08-05 —** also add the POCKET ask (`extra_text` /
+   `extra_fields`). T0a declares the pocket in the schema, but a schema field the prompt never
+   mentions is a field the eye is never told to fill: the pocket would be a NAKED PROMISE
+   (`selfheal.md` ruler §3) and queue §8's «a new laboratory needs no schema change» would be
+   inert. The guard of step 1 is one-directional (prompt ⊆ schema), so naming the pocket in the
+   prompt keeps it green. No other prompt text changes.
 4. Run → PASS. Full suite. Commit.
 
 **DoD.** The prompt names `patient_date_of_birth`; the guard is green; deleting any field from
