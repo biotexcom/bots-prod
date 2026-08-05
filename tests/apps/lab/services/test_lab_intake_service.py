@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
-from datetime import timedelta
+from datetime import date, timedelta
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
@@ -16,7 +16,8 @@ from apps.lab.features.board.templates import BRAIN_WORDED_VERDICTS, SILENT_VERD
 from apps.lab.models.enums import FileVerdict, LabEventType, LabProgram
 from apps.lab.models.snapshot import FileTrail, build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
-from apps.lab.services.slot_matcher import EscalationReason
+from apps.lab.services import lab_intake_service
+from apps.lab.services.slot_matcher import EscalationReason, match_perception
 from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.timezone import now_tashkent
 from libs.files.capture import CaptureResult
@@ -2114,3 +2115,229 @@ def test_every_escalation_reason_has_its_own_category_row() -> None:
     from apps.lab.services.lab_intake_service import _ESCALATION_CATEGORY
 
     assert set(_ESCALATION_CATEGORY) == set(EscalationReason)
+
+
+# ---- lab-dob-cross-check: the intake wiring -------------------------------
+
+
+_PASSPORT_DOB = date(1989, 11, 12)
+
+
+def _stub_eye_with_printed_dob(svc: Any, printed: str) -> None:
+    """A form of HERS (the fixture girl's one-token name «X») that ALSO prints a
+    birthdate — the only reading shape the DOB gate can act on."""
+    svc._prefetcher.claim = AsyncMock(
+        return_value=DocumentFacts(
+            doc_type=DocType.ANALYSIS_FORM.value,
+            structured={
+                "patient_name": "X",
+                "patient_date_of_birth": printed,
+                "analyses": [{"name": "ВИЧ (HIV)"}],
+            },
+            parse_ok=True,
+        )
+    )
+
+
+def _stub_dob_reads(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    passport: date | None,
+    siblings: list[str] | None = None,
+) -> tuple[AsyncMock, AsyncMock]:
+    """Patch the two reads on the CLASS — `LabRepository` carries `__slots__`,
+    so an instance attribute cannot be assigned. Returns both spies."""
+    dob = AsyncMock(return_value=passport)
+    names = AsyncMock(return_value=siblings or [])
+    monkeypatch.setattr(LabRepository, "contact_dob", dob, raising=False)
+    monkeypatch.setattr(LabRepository, "arrived_sibling_names", names, raising=False)
+    return dob, names
+
+
+async def _give_her_a_dob(svc: Any, send_id: int, dob: date) -> None:
+    """The REAL road: a contacts row with a birthdate, bound to her send. The
+    two reads then run their real SQL inside the real service."""
+    from tests.conftest import create_test_contact_pg
+
+    pool = svc._repo._pool
+    contact = await create_test_contact_pg(pool, name="X")
+    await pool.execute(
+        "UPDATE call_bot.contacts SET date_of_birth=$2 WHERE id=$1", contact.id, dob
+    )
+    await pool.execute(
+        "UPDATE call_bot.lab_sends SET contact_id=$2 WHERE id=$1", send_id, contact.id
+    )
+
+
+async def test_the_matcher_receives_her_fresh_passport_dob(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    _stub_dob_reads(monkeypatch, passport=_PASSPORT_DOB, siblings=["Karimova Aziza"])
+    seen: dict[str, Any] = {}
+    # Imported from its OWN module, not read back off the service: mypy runs
+    # with implicit re-export off, so `lab_intake_service.match_perception` is
+    # not an exported name even though the service imports it.
+    real = match_perception
+
+    def _spy(*args: Any, **kwargs: Any) -> Any:
+        seen.update(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(lab_intake_service, "match_perception", _spy)
+
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+    )
+
+    assert seen["passport_dob"] == _PASSPORT_DOB
+    assert seen["arrived_sibling_names"] == ("Karimova Aziza",)
+
+
+async def test_a_video_file_skips_both_reads(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A clip prints neither a name nor a date, so paying for two queries per
+    # video would buy nothing.
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    dob, names = _stub_dob_reads(monkeypatch, passport=_PASSPORT_DOB)
+    svc._prefetcher.claim = AsyncMock(
+        return_value=DocumentFacts(
+            doc_type=DocType.ULTRASOUND_VIDEO.value, structured={}, parse_ok=True
+        )
+    )
+
+    await svc.intake_file(
+        send_id=sid,
+        file_id="v1",
+        file_kind="video",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+    )
+
+    dob.assert_not_awaited()
+    names.assert_not_awaited()
+
+
+async def test_a_dob_mismatch_writes_the_trail_and_the_rejection_event(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    cleanup_pg: None,
+) -> None:
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _give_her_a_dob(svc, sid, _PASSPORT_DOB)
+    _stub_eye_with_printed_dob(svc, "1990-01-02")
+
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+    )
+
+    snap = await repo.read_snapshot(sid)
+    assert snap.trail[-1].verdict is FileVerdict.REJECTED_WRONG_DOB
+    assert snap.trail[-1].printed_dob == date(1990, 1, 2)
+    assert all(not s.filled for s in snap.slots)
+    payload = await _rejection_payload(svc, sid)
+    assert payload["verdict"] == "rejected_wrong_dob"
+    assert payload["printed_dob"] == "1990-01-02"
+    assert payload["passport_dob"] == "1989-11-12"
+
+
+async def _rejection_payload(svc: Any, send_id: int) -> dict[str, Any]:
+    row = await svc._repo._pool.fetchrow(
+        "SELECT payload FROM call_bot.lab_events "
+        "WHERE send_id=$1 AND event_type='analysis_rejected' ORDER BY id DESC LIMIT 1",
+        send_id,
+    )
+    assert row is not None
+    return dict(row["payload"])
+
+
+async def test_the_mismatch_is_logged_once_with_both_dates(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    cleanup_pg: None,
+) -> None:
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _give_her_a_dob(svc, sid, _PASSPORT_DOB)
+    _stub_eye_with_printed_dob(svc, "1990-01-02")
+
+    with structlog.testing.capture_logs() as logs:
+        await svc.intake_file(
+            send_id=sid,
+            file_id="f1",
+            file_kind="photo",
+            group_id=-100,
+            thread_id=5,
+            operator_id=9,
+        )
+
+    mismatches = [e for e in logs if e["event"] == "lab_dob_mismatch"]
+    assert len(mismatches) == 1
+    assert mismatches[0]["printed"] == "1990-01-02"
+    assert mismatches[0]["passport"] == "1989-11-12"
+    assert mismatches[0]["send_id"] == sid
+    assert mismatches[0]["file_id"] == "f1"
+
+
+async def test_a_matching_printed_dob_still_slots(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    cleanup_pg: None,
+) -> None:
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _give_her_a_dob(svc, sid, _PASSPORT_DOB)
+    _stub_eye_with_printed_dob(svc, "1989-11-12")
+
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+    )
+
+    snap = await repo.read_snapshot(sid)
+    assert snap.trail[-1].verdict is FileVerdict.ACCEPTED
+    assert snap.trail[-1].printed_dob is None
+
+
+async def test_disarm_sibling_belt_reaches_the_matcher(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    _stub_dob_reads(monkeypatch, passport=None)
+    seen: dict[str, Any] = {}
+    # Imported from its OWN module, not read back off the service: mypy runs
+    # with implicit re-export off, so `lab_intake_service.match_perception` is
+    # not an exported name even though the service imports it.
+    real = match_perception
+
+    def _spy(*args: Any, **kwargs: Any) -> Any:
+        seen.update(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(lab_intake_service, "match_perception", _spy)
+
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+        disarm_sibling_belt=True,
+    )
+
+    assert seen["disarm_sibling_belt"] is True

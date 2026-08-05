@@ -17,7 +17,7 @@ import dataclasses
 import json
 import tempfile
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final, Literal
 from uuid import uuid4
@@ -376,6 +376,12 @@ class LabIntakeService:
                 }
                 if inp.duplicate_of is not None:
                     payload["duplicate_of_contact_id"] = inp.duplicate_of.contact_id
+                if inp.dob_mismatch is not None:
+                    # The audit record of WHAT was compared — a visible false
+                    # rejection (~1% of genuinely-hers dated forms) is answered
+                    # from these two dates, not from a re-read.
+                    payload["printed_dob"] = inp.dob_mismatch.printed.isoformat()
+                    payload["passport_dob"] = inp.dob_mismatch.passport.isoformat()
                 events = [(LabEventType.ANALYSIS_REJECTED, payload, operator_id)]
             return new_snap, events
 
@@ -389,6 +395,14 @@ class LabIntakeService:
             filled=filled,
             total=len(new_snap.slots),
         )
+        if inp.dob_mismatch is not None:
+            logger.info(
+                "lab_dob_mismatch",
+                send_id=send_id,
+                file_id=inp.file_id,
+                printed=inp.dob_mismatch.printed.isoformat(),
+                passport=inp.dob_mismatch.passport.isoformat(),
+            )
         # ф3 §4.5 blood-group hook (post-commit, best-effort): a confidently-read
         # «группа крови» that closed the blood slot THIS call overwrites the card's
         # group. The enum wall used to live in the tool layer; lab-one T15b moved
@@ -678,6 +692,7 @@ class LabIntakeService:
         source_message_id: int | None = None,
         attempt: int = 0,
         queue_row_id: int | None = None,
+        disarm_sibling_belt: bool = False,
     ) -> bool:
         """Journal-first-of-all → download → capture → operator run → ONE posted
         outcome reply → card sync → completeness check. Returns True when the file
@@ -781,7 +796,10 @@ class LabIntakeService:
                 # capture, routed by CODE. ZERO Claude turns on a clean file —
                 # the ONE conversational operator answers EXCEPTIONS only.
                 matched = await self._match_and_record(
-                    ctx, mime=mime, record_id=record.id if record is not None else None
+                    ctx,
+                    mime=mime,
+                    record_id=record.id if record is not None else None,
+                    disarm_sibling_belt=disarm_sibling_belt,
                 )
                 if matched.forked:
                     return True
@@ -1198,7 +1216,12 @@ class LabIntakeService:
         return True
 
     async def _match_and_record(
-        self, ctx: _FileCtx, *, mime: str, record_id: int | None
+        self,
+        ctx: _FileCtx,
+        *,
+        mime: str,
+        record_id: int | None,
+        disarm_sibling_belt: bool = False,
     ) -> _MatchOutcome:
         """lab-one §4.13, the whole of step 5: read → match → record, or fork.
 
@@ -1219,7 +1242,23 @@ class LabIntakeService:
             # retrying identical bytes would never change it.
             return _MatchOutcome(error=f"vision infra: {facts.infra_error.value}")
         snapshot = await self._repo.read_snapshot(ctx.send_id)
-        verdict = match_perception(facts, snapshot, ctx.file_kind)
+        passport_dob: date | None = None
+        siblings: tuple[str, ...] = ()
+        if ctx.file_kind != "video":
+            # Two indexed point queries. NOT cached and NOT denormalized: the
+            # fresh read is the whole self-heal (design §2.1) — a passport DOB
+            # the manager corrects mid-send must fix the gate at once. A VIDEO
+            # skips both: a clip prints neither a name nor a date.
+            passport_dob = await self._repo.contact_dob(ctx.send_id)
+            siblings = tuple(await self._repo.arrived_sibling_names(ctx.send_id))
+        verdict = match_perception(
+            facts,
+            snapshot,
+            ctx.file_kind,
+            passport_dob=passport_dob,
+            arrived_sibling_names=siblings,
+            disarm_sibling_belt=disarm_sibling_belt,
+        )
         if isinstance(verdict, Escalation):
             logger.info(
                 "lab_slot_escalated",
