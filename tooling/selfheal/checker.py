@@ -22,6 +22,8 @@ from typing import Literal
 import asyncpg
 import structlog
 
+from tooling.selfheal.engine.home_estate import passport_audit_seed
+from tooling.selfheal.engine.repair_queue import is_home_skill
 from tooling.selfheal.model import FoundBy, RepairStatus
 from tooling.selfheal.store import RepairSeed, SelfhealStore
 
@@ -47,7 +49,7 @@ _CITATION = re.compile(
 )
 
 _LIVE_ARTIFACTS = """\
-SELECT id, path, rot_speed, rot_ttl_days, verified_at, valid_from
+SELECT id, path, kind, rot_speed, rot_ttl_days, verified_at, valid_from
 FROM artifacts
 WHERE invalid_at IS NULL AND kind NOT IN ('package', 'memory')
 ORDER BY id
@@ -72,6 +74,27 @@ class ArtifactRow:
     rot_ttl_days: int | None
     verified_at: datetime | None
     valid_from: datetime
+    #: Needed to tell a HOME skill (absolute path, vendor-doc truth) from a
+    #: repo one, whose truth is our own transcripts.
+    kind: str | None = None
+
+
+def _passport_seed(path: str, *, today: date) -> RepairSeed:
+    """The weekly audit row for one unpassported home skill.
+
+    The seed key carries the ISO WEEK so the row can RECUR after a terminal
+    close — a skill audited in week 30 and closed is asked again in week 31 —
+    while inside one week the key itself prevents a duplicate. Re-queueing is
+    throttled for free by the lease skip: a skill whose findings row is still
+    open is never re-audited.
+
+    The row's SHAPE comes from `home_estate.passport_audit_seed`, the same
+    one the manual CLI uses, so an owner-run audit lands in the same ledger.
+    """
+    year, week, _ = today.isocalendar()
+    return passport_audit_seed(
+        path, seed_key=f"checker-passport-{path}-{year}W{week:02d}"
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -221,12 +244,25 @@ async def run_checker(
             rot_ttl_days=record["rot_ttl_days"],
             verified_at=record["verified_at"],
             valid_from=record["valid_from"],
+            kind=record["kind"],
         )
         if row.verified_at is None:
             passport_missing += 1
         if row.artifact_id in leased:
             skipped_leased += 1
             continue
+
+        # An unpassported artifact is never TTL-checked, so a home skill
+        # without one is invisible to this checker FOREVER. Queue the audit
+        # that gives it a passport (or finds out why it cannot have one). The
+        # lease skip above is what stops it recurring while that work is open.
+        if (
+            row.verified_at is None
+            and is_home_skill(row.kind, row.path)
+            and await store.insert_repair_seed(_passport_seed(row.path, today=today))
+        ):
+            findings += 1
+            logger.info("passport_audit_queued", run_id=run_id, path=row.path)
 
         ttl = _ttl_days(row)
         if row.verified_at is not None and ttl:

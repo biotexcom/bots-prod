@@ -231,6 +231,158 @@ async def test_run_checker_counts_unpassported_artifacts(
     assert missing == 1
 
 
+async def _home_skill(
+    store: SelfhealStore, tmp_path: Path, name: str, *, passported: bool = False
+) -> str:
+    """A registered home skill at an ABSOLUTE path, as seed_estate seeds it."""
+    skill = tmp_path / "home" / "skills" / name
+    skill.mkdir(parents=True, exist_ok=True)
+    (skill / "SKILL.md").write_text("a skill\n", encoding="utf-8")
+    await store.upsert_artifact(
+        ArtifactSeed(
+            path=str(skill),
+            world=World.DEV,
+            kind=Kind.SKILL,
+            verified_version="checked once" if passported else None,
+            verified_at=datetime(2026, 7, 20, tzinfo=UTC) if passported else None,
+        )
+    )
+    return str(skill)
+
+
+async def test_an_unpassported_home_skill_is_queued_for_audit(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    # Without this the 13 unpassported home skills are invisible forever: no
+    # passport means no rot clock, and no rot clock means the checker never
+    # speaks about them again.
+    path = await _home_skill(store, tmp_path, "unpassported")
+    await _age_artifacts(selfheal_pool)
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+
+    await run_checker(
+        selfheal_pool, store, repo_root=tmp_path, run_id=run_id, today=TODAY
+    )
+
+    row = await selfheal_pool.fetchrow(
+        "SELECT r.status, r.repair_class, r.probe, r.action, r.meta "
+        "FROM repairs r JOIN artifacts a ON a.id = r.artifact_id WHERE a.path = $1",
+        path,
+    )
+    assert row is not None
+    assert row["status"] == "open"
+    assert row["repair_class"] == "passport_missing"
+    assert row["probe"].startswith("text: ")
+    assert path in row["action"]
+    assert row["meta"]["seed_key"].endswith("2026W30")  # the ISO week of TODAY
+
+
+async def test_a_passported_home_skill_is_not_queued(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    await _home_skill(store, tmp_path, "passported", passported=True)
+    await _age_artifacts(selfheal_pool)
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+
+    await run_checker(
+        selfheal_pool, store, repo_root=tmp_path, run_id=run_id, today=TODAY
+    )
+
+    assert (
+        await selfheal_pool.fetchval(
+            "SELECT count(*) FROM repairs WHERE repair_class = 'passport_missing'"
+        )
+        == 0
+    )
+
+
+async def test_a_repo_skill_is_never_queued_for_a_passport_audit(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    # The audit checks a skill against VENDOR docs; a repo skill's truth is
+    # our own transcripts, so it is not this lane's work.
+    _write(tmp_path, ".claude/skills/dry/SKILL.md", "our own catalog")
+    await store.upsert_artifact(
+        ArtifactSeed(path=".claude/skills/dry", world=World.DEV, kind=Kind.SKILL)
+    )
+    await _age_artifacts(selfheal_pool)
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+
+    await run_checker(
+        selfheal_pool, store, repo_root=tmp_path, run_id=run_id, today=TODAY
+    )
+
+    assert (
+        await selfheal_pool.fetchval(
+            "SELECT count(*) FROM repairs WHERE repair_class = 'passport_missing'"
+        )
+        == 0
+    )
+
+
+async def test_a_leased_home_skill_is_not_queued_again(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    path = await _home_skill(store, tmp_path, "busy")
+    await store.insert_repair_seed(
+        RepairSeed(
+            seed_key="already-working-on-it",
+            found_by=FoundBy.CHECKER,
+            repair_class="skill_content_stale",
+            red_evidence="someone is already fixing this skill",
+            status=RepairStatus.OPEN,
+            artifact_path=path,
+            probe="text: the claim matches",
+            action="fix the claim",
+        )
+    )
+    await _age_artifacts(selfheal_pool)
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+
+    await run_checker(
+        selfheal_pool, store, repo_root=tmp_path, run_id=run_id, today=TODAY
+    )
+
+    assert await selfheal_pool.fetchval("SELECT count(*) FROM repairs") == 1
+
+
+async def test_the_passport_seed_key_changes_with_the_iso_week(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    # The key carries the week so the row can RECUR after a terminal close;
+    # within one week the seed_key is what stops a duplicate.
+    path = await _home_skill(store, tmp_path, "weekly")
+    await _age_artifacts(selfheal_pool)
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+
+    await run_checker(
+        selfheal_pool, store, repo_root=tmp_path, run_id=run_id, today=TODAY
+    )
+    await selfheal_pool.execute(
+        "UPDATE repairs SET status = 'closed', close_label = 'became_task', "
+        "close_reason = 'audited' WHERE artifact_id IS NOT NULL"
+    )
+    await run_checker(
+        selfheal_pool,
+        store,
+        repo_root=tmp_path,
+        run_id=run_id,
+        today=TODAY + timedelta(days=7),
+    )
+
+    keys = [
+        r["meta"]["seed_key"]
+        for r in await selfheal_pool.fetch(
+            "SELECT meta FROM repairs WHERE repair_class = 'passport_missing' "
+            "ORDER BY id"
+        )
+    ]
+    assert len(keys) == 2
+    assert keys[0].endswith("2026W30")
+    assert keys[1].endswith("2026W31")
+    assert path in keys[0]
+
+
 async def test_run_checker_skips_leased_artifacts(
     store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
 ) -> None:
