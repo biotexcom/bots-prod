@@ -14,8 +14,10 @@ from tooling.selfheal.engine.repair_queue import (
     batch_by_nonoverlap,
     extract_prescription_paths,
     fetch_artifact_registry,
+    fetch_home_skill_repairs,
     fetch_open_repairs,
     grant_roots,
+    is_home_skill,
     overlaps,
     parse_probe,
     paths_report,
@@ -314,6 +316,74 @@ def test_an_unknown_door_reads_as_closed() -> None:
 
     assert ready == ()
     assert [s.reason for s in skipped] == ["door_closed"]
+
+
+@pytest.mark.parametrize(
+    ("kind", "path", "want"),
+    [
+        ("skill", "/root/.claude/skills/x", True),
+        ("skill", ".claude/skills/dry", False),
+        ("memory", "/root/.claude/projects/p/memory/m.md", False),
+        ("rule", ".claude/rules/x.md", False),
+        ("package", "package:claude-code-cli", False),
+        (None, None, False),
+    ],
+)
+def test_is_home_skill_totality(kind: str | None, path: str | None, want: bool) -> None:
+    assert is_home_skill(kind, path) is want
+
+
+async def test_the_git_lane_no_longer_fetches_home_skill_rows(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    # A home skill's registry path is ABSOLUTE (seed_estate seeds the live
+    # dir), so the git conveyor can neither lease nor land it. Before the
+    # split the same row came back from fetch_open_repairs and burned both
+    # attempts on `repair_fixer_made_no_commit`.
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    await store.upsert_artifact(
+        ArtifactSeed(
+            path="/root/.claude/skills/probe-skill", world=World.DEV, kind=Kind.SKILL
+        )
+    )
+    await store.upsert_artifact(
+        ArtifactSeed(path=".claude/rules/logging.md", world=World.DEV, kind=Kind.RULE)
+    )
+    home_id = await store.insert_repair_seed(
+        RepairSeed(
+            seed_key="home-1",
+            found_by=FoundBy.CHECKER,
+            repair_class="skill_content_stale",
+            red_evidence="e",
+            status=RepairStatus.OPEN,
+            artifact_path="/root/.claude/skills/probe-skill",
+            probe="text: the claim matches the live truth",
+            action="correct the stale claim",
+        )
+    )
+    repo_id = await store.insert_repair_seed(
+        RepairSeed(
+            seed_key="repo-1",
+            found_by=FoundBy.CHECKER,
+            repair_class="naked_promise",
+            red_evidence="e",
+            status=RepairStatus.OPEN,
+            artifact_path=".claude/rules/logging.md",
+            probe="cmd: true",
+            action="add the guard",
+        )
+    )
+    assert home_id is not None and repo_id is not None
+
+    git_lane = await fetch_open_repairs(selfheal_pool, limit=12)
+    home_lane = await fetch_home_skill_repairs(selfheal_pool, limit=4)
+
+    assert [r.repair_id for r in git_lane] == [repo_id]
+    assert [r.repair_id for r in home_lane] == [home_id]
+    assert home_lane[0].artifact_path == "/root/.claude/skills/probe-skill"
+    assert home_lane[0].kind == "skill"
+    assert home_lane[0].probe == "text: the claim matches the live truth"
 
 
 def test_shape_failures_keep_their_own_reasons() -> None:

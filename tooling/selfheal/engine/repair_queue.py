@@ -122,16 +122,40 @@ def grant_roots(
     return tuple(grants)
 
 
-_FETCH_OPEN = """\
+#: The estate that lives OUTSIDE the repository: `seed_estate.py` registers a
+#: global skill under the ABSOLUTE path of its live directory, so no
+#: repo-relative lease, diff-scope check or cherry-pick can carry it. Such a
+#: row belongs to the home lane (file backups + a DB stamp), never to the git
+#: one, which burned both attempts on `repair_fixer_made_no_commit`.
+#: ONE fragment spliced into BOTH reads, so the two can never drift apart; a
+#: module constant, never user input, so there is no interpolation surface.
+#: COALESCE keeps an artifact-less row (LEFT JOIN → NULL kind) in the git
+#: lane, where its `no_artifact` skip is still counted.
+_HOME_SKILL_SQL = "COALESCE(a.kind = 'skill' AND a.path LIKE '/%', FALSE)"
+
+_SELECT_QUEUE = """\
 SELECT r.id, r.artifact_id, a.path AS artifact_path, r.repair_class,
        r.probe, r.red_evidence, r.action, r.attempts, r.meta,
        a.kind, a.world, a.has_battery
 FROM repairs r LEFT JOIN artifacts a ON a.id = r.artifact_id
-WHERE r.status = 'open'
+WHERE r.status = 'open' AND {predicate}
 ORDER BY CASE r.meta ->> 'priority' WHEN 'urgent' THEN 0
          WHEN 'quick' THEN 1 ELSE 2 END, r.found_at
 LIMIT $1
 """
+
+_FETCH_OPEN = _SELECT_QUEUE.format(predicate=f"NOT {_HOME_SKILL_SQL}")
+_FETCH_HOME = _SELECT_QUEUE.format(predicate=_HOME_SKILL_SQL)
+
+
+def is_home_skill(kind: str | None, path: str | None) -> bool:
+    """True for a skill whose registry path is absolute — the home estate.
+
+    The in-memory twin of `_HOME_SKILL_SQL` (the checker and the lane ask it
+    here, the two queue reads ask it in SQL). Memory files are absolute too,
+    but `kind='memory'` keeps them out — and `door_memory` is closed anyway.
+    """
+    return kind == "skill" and path is not None and path.startswith("/")
 
 
 @dataclass(frozen=True, slots=True)
@@ -195,37 +219,45 @@ def parse_probe(probe: str | None) -> ProbeSpec | None:
     return None
 
 
+def _row_to_repair(row: asyncpg.Record) -> QueuedRepair:
+    """One queue row → `QueuedRepair`; shared by both lanes' reads."""
+    meta = row["meta"] or {}
+    priority = meta.get("priority")
+    return QueuedRepair(
+        repair_id=row["id"],
+        artifact_id=row["artifact_id"],
+        artifact_path=row["artifact_path"],
+        repair_class=row["repair_class"],
+        probe=row["probe"],
+        red_evidence=row["red_evidence"],
+        action=row["action"],
+        attempts=row["attempts"],
+        # Tolerant read: producers have written both the string
+        # "true" and a JSON boolean; either must count as hard.
+        hard=str(meta.get("hard")).lower() == "true",
+        priority_rank=(
+            _PRIORITY_RANK.get(priority, 2) if isinstance(priority, str) else 2
+        ),
+        kind=row["kind"],
+        world=row["world"],
+        has_battery=bool(row["has_battery"]),
+    )
+
+
 async def fetch_open_repairs(
     pool: asyncpg.Pool, *, limit: int
 ) -> tuple[QueuedRepair, ...]:
-    """Read the open queue in D22 order (urgent, then quick, then age)."""
+    """Read the open GIT-lane queue in D22 order (urgent, quick, then age)."""
     rows = await pool.fetch(_FETCH_OPEN, limit)
-    out: list[QueuedRepair] = []
-    for row in rows:
-        meta = row["meta"] or {}
-        priority = meta.get("priority")
-        out.append(
-            QueuedRepair(
-                repair_id=row["id"],
-                artifact_id=row["artifact_id"],
-                artifact_path=row["artifact_path"],
-                repair_class=row["repair_class"],
-                probe=row["probe"],
-                red_evidence=row["red_evidence"],
-                action=row["action"],
-                attempts=row["attempts"],
-                # Tolerant read: producers have written both the string
-                # "true" and a JSON boolean; either must count as hard.
-                hard=str(meta.get("hard")).lower() == "true",
-                priority_rank=(
-                    _PRIORITY_RANK.get(priority, 2) if isinstance(priority, str) else 2
-                ),
-                kind=row["kind"],
-                world=row["world"],
-                has_battery=bool(row["has_battery"]),
-            )
-        )
-    return tuple(out)
+    return tuple(_row_to_repair(row) for row in rows)
+
+
+async def fetch_home_skill_repairs(
+    pool: asyncpg.Pool, *, limit: int
+) -> tuple[QueuedRepair, ...]:
+    """Read the open HOME-lane queue — the same order, the other side."""
+    rows = await pool.fetch(_FETCH_HOME, limit)
+    return tuple(_row_to_repair(row) for row in rows)
 
 
 def split_ready(
