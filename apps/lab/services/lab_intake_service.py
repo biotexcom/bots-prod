@@ -1220,6 +1220,19 @@ class LabIntakeService:
         if not prior_ids:
             return None
         for entry in reversed(snapshot.trail):
+            if entry.verdict in BRAIN_WORDED_VERDICTS:
+                # The stored outcome can be STALE: her passport DOB may have been
+                # corrected since (the exact self-heal design §2.1 buys), and
+                # copying the old rejection would re-reject a now-valid form
+                # forever. One paid read is the price of correctness here.
+                #
+                # HERE, not in `_reuse_known_file`: the copy-the-verdict logic
+                # there must never SEE a wrong-dob row. Reading the same set in
+                # two places is not the defect the silence drift-lock forbids —
+                # `_post_trail_outcome` asks «should this file SPEAK», this asks
+                # «may this stored outcome be COPIED», exactly the distinction
+                # the shipped code already draws with `_ACCEPT_VERDICTS`.
+                continue
             if entry.file_id in prior_ids:
                 return entry
         return None

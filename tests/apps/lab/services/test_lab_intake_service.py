@@ -2698,3 +2698,52 @@ async def test_the_repaint_restates_a_wrong_dob_fact_from_the_trail(
     _key, line = svc._conductor.submit.await_args.args
     assert "printed=1990-01-02" in line.text
     svc._prefetcher.claim.assert_not_awaited()
+
+
+# ---- lab-dob-cross-check: the known-file reuse exclusion ------------------
+
+
+async def test_a_wrong_dob_trail_is_never_reused_for_a_byte_identical_resend(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    """The stored outcome can be STALE — her passport DOB may have been
+    corrected since (the exact self-heal §2.1 buys), and copying the old
+    rejection would re-reject a now-valid form forever. One paid read is the
+    price of correctness here."""
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _seed_trail(repo, sid, verdict=FileVerdict.REJECTED_WRONG_DOB, tg="OLD")
+    svc._files.by_telegram_file_id.side_effect = [None, _captured_record("NEW")]
+    svc._files.telegram_ids_by_hash.return_value = ["OLD"]
+
+    await svc.intake_file(
+        send_id=sid,
+        file_id="NEW",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=9,
+        operator_id=1,
+    )
+
+    # The MATCHER ran — the verdict was not copied.
+    svc._prefetcher.claim.assert_awaited_once()
+
+
+async def test_an_ordinary_rejection_is_still_reused(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # The exclusion is NARROW: only a brain-worded verdict can go stale this way.
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _seed_trail(repo, sid, verdict=FileVerdict.NOT_IN_PANEL, tg="OLD")
+    svc._files.by_telegram_file_id.side_effect = [None, _captured_record("NEW")]
+    svc._files.telegram_ids_by_hash.return_value = ["OLD"]
+
+    await svc.intake_file(
+        send_id=sid,
+        file_id="NEW",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=9,
+        operator_id=1,
+    )
+
+    svc._prefetcher.claim.assert_not_awaited()
