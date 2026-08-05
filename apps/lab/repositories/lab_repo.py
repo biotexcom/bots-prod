@@ -378,6 +378,49 @@ class LabRepository:
         )
         return pseudonym
 
+    async def contact_dob(self, send_id: int) -> date | None:
+        """Her passport birthdate, read FRESH at match time (design §2.1).
+
+        Deliberately NOT copied into the snapshot: a passport DOB corrected by the
+        manager mid-send must heal the gate immediately, and the only identity event
+        mirrored to the lab today is `contact_reassigned`. NULL contact_id (pre-1c
+        send) or an unset column → None, which the matcher reads as «no reference»
+        and falls back to today's name-only rule. Plain SQL into
+        `call_bot.contacts` — the module's own precedent (`manager_pseudonym`),
+        never a cross-project import."""
+        dob: date | None = await self._pool.fetchval(
+            """
+            SELECT c.date_of_birth
+            FROM call_bot.lab_sends s
+            JOIN call_bot.contacts c ON c.id = s.contact_id
+            WHERE s.id = $1
+            """,
+            send_id,
+        )
+        return dob
+
+    async def arrived_sibling_names(self, send_id: int) -> list[str]:
+        """Passport names of OTHER sends of the SAME lab that are `arrived`.
+
+        ARRIVED only — the owner's scope ruling (design §2.4): the mix-up question
+        must be answerable («she is here today, arrival pressed»). Covered by
+        `idx_lab_sends_lab`; a lab has a handful of live sends. `ORDER BY o.id`
+        makes the belt's «first hit» deterministic rather than the planner's
+        choice — a matcher test depends on it."""
+        rows = await self._pool.fetch(
+            """
+            SELECT o.snapshot->>'passport_name' AS passport_name
+            FROM call_bot.lab_sends s
+            JOIN call_bot.lab_sends o
+              ON o.lab_id = s.lab_id AND o.id <> s.id AND o.status = 'arrived'
+            WHERE s.id = $1
+              AND o.snapshot->>'passport_name' IS NOT NULL
+            ORDER BY o.id
+            """,
+            send_id,
+        )
+        return [r["passport_name"] for r in rows]
+
     async def foreign_slotted_contact(
         self, *, content_hash: str, exclude_contact_id: int
     ) -> ForeignDuplicate | None:
