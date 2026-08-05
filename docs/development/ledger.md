@@ -103,3 +103,26 @@ worktree-isolation hook refuses any git command aimed at the shared checkout.
   it surfaced a lab-board failure that is NOT mine: it passes alone and on rerun, this phase touches
   nothing under `apps/lab`, and I recorded it as observed-once-not-reproducible rather than calling it
   a flake I had diagnosed.
+
+## Post-close addendum (same stage) — the owner authorized the proof run
+
+The owner read the 🟡 findings and said «запускай проверку переписанной инструкции». Two things came
+out of it, both committed after the stage's own close:
+
+- **A defect caught BEFORE spending** (`7e997c790`): the target skill had two open `skill_content_stale`
+  rows, and `--audit` reused the first open home-lane row whatever its class — so the audit would have
+  recorded its outcome on a fixer's work order and, on findings, closed that legitimate order
+  `became_task`. `_ensure_audit_row` now reuses only a PASSPORT-class row. RED first, then 477 passed,
+  both arms pinned.
+- **The proof run PASSED all four criteria** (run 23 / repair 541, $0.86, 29 turns, 28 tool calls — up
+  from 21 last time, consistent with an enumerate-then-check instruction). 4 findings instead of 3, and
+  item 3 IS the previously missed `references/pytest-async.md:52-55` «REMOVED in 0.25+» — pinned better
+  than the pilot's own note (real removal = pytest-asyncio 1.0.0, 2025-05-26, sourced to the changelog,
+  plus the internal contradiction with SKILL.md). No passport stamped, no blanket claim, every finding
+  carrying a live source. Journal repair 540 closed with that evidence.
+
+look-back: I checked the row the CLI would attach to BEFORE running rather than after — the one habit
+that turned a would-be corrupted work order into a pre-spend fix. What I got wrong earlier and would
+do differently: the first version of `--audit` was written to "find any open row for this path", which
+reads fine until you notice that a skill normally has BOTH kinds of row at once.
+
