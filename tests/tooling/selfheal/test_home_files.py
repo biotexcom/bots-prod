@@ -9,6 +9,7 @@ of the whole home tree before and after.
 from __future__ import annotations
 
 import os
+import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -211,9 +212,7 @@ def test_restore_reports_failure_instead_of_raising(tmp_path: Path) -> None:
     assert backup is not None
     # The snapshot is gone: an unrestorable tree must be REPORTED (the caller
     # logs ERROR and files an urgent finding), never crash the run.
-    for path in sorted(backup.root.rglob("*"), reverse=True):
-        path.unlink() if path.is_file() else path.rmdir()
-    backup.root.rmdir()
+    shutil.rmtree(backup.root)
 
     assert restore_skill(backup) is False
 

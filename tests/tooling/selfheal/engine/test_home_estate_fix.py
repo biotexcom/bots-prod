@@ -66,9 +66,7 @@ async def _seed(pool: asyncpg.Pool, skill: Path, *, probe: str) -> QueuedRepair:
     # The ruler, registered as it is in production: a lease violation is
     # escalated against IT, and an open row needs its artifact to resolve.
     await store.upsert_artifact(
-        ArtifactSeed(
-            path=".claude/rules/selfheal.md", world=World.DEV, kind=Kind.RULE
-        )
+        ArtifactSeed(path=".claude/rules/selfheal.md", world=World.DEV, kind=Kind.RULE)
     )
     await store.insert_repair_seed(
         RepairSeed(
