@@ -61,12 +61,14 @@ ride the git conveyor:
 - Frozen owner limits are UNTOUCHED: `repairs_per_run=12`, `run_budget_usd=70.0`, `attempts_per_repair=2`,
   `concurrent_fixers=4`, `run_wall_clock_s=10800`, `max_turns_per_session=150`
   (`engine/limits.py:21-27`, pinned by `tests/tooling/selfheal/engine/test_limits.py`).
-- `home_skill_repairs_per_run=4` — **OWNER-CONFIRMED 2026-08-05** («оставить 4»), chosen against the
-  alternatives 8 (full sweep in ~3.5 weeks, double the nightly draw) and 2 (~14 weeks): 27 skills at 4
-  per Saturday = a full re-check round in ~7 weeks with a small nightly load.
-  `home_skill_budget_usd=8.0` stays an ENGINEERING default (still 🟡 — the owner spoke to the count,
-  not to this cap). Both meter the home lane ONLY; `run_budget_usd` keeps metering the repo repair loop
-  alone (the existing split-accounting model, `conductor.py:165-213`).
+- **Both home-lane caps are OWNER-CONFIRMED 2026-08-05** — no 🟡 left on them:
+  `home_skill_repairs_per_run=4` («оставить 4»), chosen against 8 (full sweep in ~3.5 weeks, double the
+  nightly draw) and 2 (~14 weeks): 27 skills at 4 per Saturday = a full re-check round in ~7 weeks with
+  a small nightly load. `home_skill_budget_usd=8.0` («согласен») — the crash barrier, not the working
+  limit: 4 audits at ~$1.5 ≈ $6, so the COUNT is what normally binds and this cap only catches a run
+  that goes wrong. Both meter the home lane ONLY; `run_budget_usd` keeps metering the repo repair loop
+  alone (the existing split-accounting model, `conductor.py:165-213`). Changing either now needs the
+  owner's word (the frozen-limits discipline, D22 §LIMITS), not an executor's judgement.
 - Passport audit cost, measured by the pilot: **$1.0–1.7 per skill**; a full 27-skill sweep ≈ $30. The
   cap above therefore admits ~4–6 audits per Saturday — the hand-off's "must not starve repo repairs".
 - Doors: this phase adds NO door. Home skills are `kind='skill', world='dev'` → `door_skill`, already open
@@ -452,14 +454,18 @@ the belt is the totality test plus the two-row test asserting both sides.
 `tests/tooling/selfheal/engine/test_conductor.py`
 
 **Interfaces:** `EngineLimits.home_skill_repairs_per_run: int = 4`,
-`EngineLimits.home_skill_budget_usd: float = 8.0` (engineering defaults, documented as such next to the
-works caps). `_Tally.home_cost_usd: float = 0.0`, `_Tally.home_tokens: int = 0`;
+`EngineLimits.home_skill_budget_usd: float = 8.0` — **owner-set 2026-08-05**, so they belong ABOVE the
+"engineering defaults" line in `limits.py`, in the owner-frozen block, with the date in the comment
+(the works caps stay engineering defaults; do not lump these in with them).
+`_Tally.home_cost_usd: float = 0.0`, `_Tally.home_tokens: int = 0`;
 `total_cost_usd` and `total_tokens` gain the home terms; `did_something` is unchanged (home work lands in
 `planned`/`skipped`/`demoted`).
 Run meta gains `"home_skill_cost_usd": tally.home_cost_usd`.
 
 **TDD steps**
-1. Failing test `test_home_skill_caps_are_engineering_defaults` + `test_home_cost_never_touches_the_repair_budget`:
+1. Failing test `test_owner_set_home_lane_caps` (pins BOTH numbers with the owner's date in the
+   comment, exactly as `test_owner_frozen_numbers_match_design_d22` pins the D22 block) +
+   `test_home_cost_never_touches_the_repair_budget`:
    a `_Tally` with `cost_usd=5.0, works_cost_usd=1.0, home_cost_usd=2.0` must report
    `total_cost_usd == 8.0` while a `_budget_exhausted`-style comparison against
    `run_budget_usd` still sees only 5.0.

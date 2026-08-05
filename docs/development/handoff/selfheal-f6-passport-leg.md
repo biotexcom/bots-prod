@@ -49,10 +49,13 @@ Owner 2026-08-05: this construction runs the FULL human cycle — Plan → Execu
 - **NEW at Plan — audits and content fixes are BOTH doors-gated**, because both consume `open`
   repair rows. The lane runs after the repo repair loop, inside the same doors + owner-claim
   gates. A read-only manual CLI exists for owner-driven single-skill audits.
-- **OWNER 2026-08-05 — `home_skill_repairs_per_run = 4`** («оставить 4»), picked over 8 and 2:
-  27 skills at 4 per Saturday = a full re-check round in ~7 weeks with a small nightly draw on the
-  shared limit. The per-night `home_skill_budget_usd = 8.0` was NOT part of that word — it stays an
-  engineering default and stays 🟡 in the report until he speaks to it.
+- **OWNER 2026-08-05 — BOTH home-lane caps are his numbers, not engineering defaults.**
+  `home_skill_repairs_per_run = 4` («оставить 4»), picked over 8 and 2: 27 skills at 4 per Saturday =
+  a full re-check round in ~7 weeks with a small nightly draw on the shared limit.
+  `home_skill_budget_usd = 8.0` («согласен») — the crash barrier, not the working limit: 4 audits at
+  ~$1.5 ≈ $6, so the COUNT is what normally binds. They go in the OWNER-FROZEN block of `limits.py`
+  with the date in the comment, pinned by their own drift-lock — NOT beside the works caps. Changing
+  either needs his word.
 - **OWNER 2026-08-05 — the ONE live audit at Task 7 is authorized** («давай»), single-use
   (`feedback_launch_word_is_single_use`): it covers that one run on
   `/root/.claude/skills/python-testing-strategies` and nothing else. A second live audit — including a

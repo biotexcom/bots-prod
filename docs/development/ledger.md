@@ -89,10 +89,12 @@ is claimed by live session `18d6ce63` — the session-start MANDATORY line order
   it still said the trial was pending with `doors=closed` / `trial_runs_left=2`, while live `state`
   reads `doors=open`, `trial_runs_left=0` (owner opened it 2026-08-01; run 20 spent the last trial run
   2026-08-04).
-  Post-close addendum, same stage: the owner answered both 🟡 findings in chat and the two words were
-  written back into the plan + hand-off (`9f6060219`) — `home_skill_repairs_per_run=4` becomes HIS
-  number, and Task 7's single live audit is authorized SINGLE-USE with the four things it must show
-  named explicitly. The `home_skill_budget_usd=8.0` cap stays mine and stays open.
+  Post-close addendum, same stage: the owner answered all three 🟡 findings in chat and every word was
+  written back into the plan + hand-off — `home_skill_repairs_per_run=4` and, after a second exchange,
+  `home_skill_budget_usd=8.0` are BOTH his numbers now (so they move into the owner-frozen block of
+  `limits.py` with their own drift-lock, not beside the engineering works caps), and Task 7's single
+  live audit is authorized SINGLE-USE with the four things it must show named explicitly. No 🟡 left
+  open at stage close.
   look-back: I verified the hash existed before writing it (commit first, read `git log -1`, then
   tick) — the integrity rule easiest to violate by writing the tick first. On the addendum I checked
   what he actually said versus what I had bundled into one finding: he spoke to the COUNT, not to the
