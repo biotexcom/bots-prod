@@ -8,6 +8,7 @@ unique chat_id from the module counter and never collides."""
 from __future__ import annotations
 
 import itertools
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock
@@ -36,6 +37,7 @@ from libs.flows.observer_proposals import (
     _classify_reply,
     brain_version_at_boot,
     build_observer_state_lines,
+    build_reply_fate_hook,
     parse_payload,
     write_confirmed_fate,
 )
@@ -936,3 +938,100 @@ def test_a_malformed_sibling_names_value_parses_as_empty(value: object) -> None:
 
     assert parsed is not None
     assert parsed.sibling_names == ()
+
+
+# ---- lab-dob-cross-check: the mixup_answer seam ---------------------------
+
+
+_MIXUP_LINE = '{"kind": "mixup_answer", "file": "f42", "mixed_up": false}'
+
+
+def _mixup_hook(
+    repo: object, seams: FateHookSeams
+) -> Callable[[ReplyPosted], Awaitable[None]]:
+    return build_reply_fate_hook(
+        proposals=repo,  # type: ignore[arg-type]
+        state=AsyncMock(),
+        surface="lab",
+        contact_id=None,
+        topic=(-100, None),
+        model="m",
+        trigger_span=None,
+        seams=seams,
+    )
+
+
+def _answer(facts_raw: str) -> ReplyPosted:
+    # NOT a confirm: the worker answers in their own words, no button, no
+    # confirm screen (owner 2026-08-05). `_classify_reply` short-circuits such a
+    # reply to CLARIFY/UNSURE, which is exactly the row a lab question deserves.
+    return ReplyPosted(
+        body="Yo'q, almashtirmadim",
+        is_confirm=False,
+        facts_raw=facts_raw,
+        msg_ids=(501,),
+    )
+
+
+@_db_test
+async def test_the_hook_dispatches_a_mixup_answer_to_its_seam(
+    test_pool: asyncpg.Pool,
+) -> None:
+    seen: list[dict[str, Any]] = []
+
+    async def _mixup(facts: dict[str, Any]) -> None:
+        seen.append(facts)
+
+    hook = _mixup_hook(_repo(test_pool), FateHookSeams(mixup_answer=_mixup))
+    await hook(_answer(_MIXUP_LINE))
+
+    assert seen == [{"kind": "mixup_answer", "file": "f42", "mixed_up": False}]
+
+
+@_db_test
+async def test_the_hook_ignores_a_facts_line_of_another_kind(
+    test_pool: asyncpg.Pool,
+) -> None:
+    seen: list[dict[str, Any]] = []
+
+    async def _mixup(facts: dict[str, Any]) -> None:
+        seen.append(facts)
+
+    hook = _mixup_hook(_repo(test_pool), FateHookSeams(mixup_answer=_mixup))
+    await hook(_answer('{"kind": "relay_out", "recipient": "doctor"}'))
+
+    assert seen == []
+
+
+@_db_test
+async def test_the_hook_still_writes_its_fate_row_when_a_mixup_answer_is_present(
+    test_pool: asyncpg.Pool,
+) -> None:
+    async def _mixup(_facts: dict[str, Any]) -> None:
+        return None
+
+    repo = _repo(test_pool)
+    chat = next(_chat_ids)
+    hook = build_reply_fate_hook(
+        proposals=repo,
+        state=AsyncMock(),
+        surface="lab",
+        contact_id=None,
+        topic=(chat, None),
+        model="m",
+        trigger_span=None,
+        seams=FateHookSeams(mixup_answer=_mixup),
+    )
+
+    await hook(_answer(_MIXUP_LINE))
+
+    assert await repo.pending_of_kind(chat, None, ObserverProposalKind.CLARIFY)
+
+
+@_db_test
+async def test_the_doctor_surface_is_unaffected(test_pool: asyncpg.Pool) -> None:
+    """`mixup_answer` defaults to None, so a surface that never wires it is
+    byte-identical to today even when a mixup line somehow arrives."""
+    hook = _mixup_hook(_repo(test_pool), FateHookSeams())
+
+    await hook(_answer(_MIXUP_LINE))  # no crash, row still written
