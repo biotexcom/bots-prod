@@ -7,6 +7,7 @@ The backlog carries a single row pointing here.
 **Order.** №1–№10 are fixes, taken in number order — except №7 and №10, which touch the same
 repaint seam and are done together. №11 is a CONCEPT: its own phase, Design first, and it must
 not start before the fixes are closed and the live traffic has been seen with escalations rare.
+№12 is the access model the concept runs on — it belongs to №11's phase, not to the fixes.
 
 **Where the wording came from.** The owner reviewed every message-level detail live in his DM
 (probe messages 4362–4506) and iterated the confrontation layout and the lab card until he
@@ -107,3 +108,37 @@ Live: several forms dropped in the girl's topic produced several escalation ques
 **Evidence.** the 2026-08-04/05 design conversation, plus six research sweeps: no platform lets a bot touch another user's message and Telegram has NO Discord-style webhook impersonation (verified — no such method); every shipped bilingual chat tool therefore posts a separate message; silent relay is the norm only where the AI renders for the READER and never composes for a person; Telegram's own client-side translate cannot be enabled for someone else and its Uzbek coverage is unverified
 
 **Fix shape.** Open for Design: which room a Russian-speaking manager belongs to; the 48-hour ceiling on deleting other people's messages (the bot deletes only its OWN copies, so this bites only the original side); what a reply whose target was deleted looks like (Telegram keeps the reply and drops the quote — identical in both rooms, so the mirror holds).
+
+## 12. THE ACCESS MODEL of the two rooms — one guard, a wider allowed set, language by room, and role only where it must be (owner 2026-08-05, decided line by line against the live code)
+
+Belongs to №11's phase; written down separately because every rule here is settled wording, not an open question.
+
+**(1) One guard, both surfaces.** `TopicGroupGuard` stays a single instance over the whole lab group — General AND every girl's topic. Nothing about its structure changes; two things about its inputs do. **(a) The allowed set widens:** today it is the operators of THAT lab plus the owner; it becomes lab operators + managers + doctors + nurses. **(b) General stops being cards-only** — people talk there as they talk in a topic, and `no_writing_here()` («🔴 Здесь писать запрещено» / «🔴 Bu yerda yozish taqiqlanadi») is DELETED from `libs/templates/topic_group.py` together with the branch that posts it: it existed only to enforce the rule that just died.
+
+**(2) Language follows the ROOM, not the surface.** The RU/UZ pairs already exist in `topic_group.py`; the lab never shows the Russian half because `force_uz()` is called on every lab render path (8 call sites: `features/board/__init__.py:97`, `features/board/handlers.py:166,202`, `services/send_service.py:213,368,404,538`, plus the assumption documented in `features/board/card_ops.py`). With two rooms that pin is wrong: the room's language decides. Russian room → the `ru=` half everywhere; Uzbek room → the `uz=` half. Same guard, same texts, different render.
+
+**(3) TWO answer shapes — never conflated.** A person who WROTE gets a MESSAGE reply, and `schedule_delete` removes both the offending message and the reply after 3 s (the existing `middleware.md` §11 transient-reply rule). A person who PRESSED a button gets a TOAST (`callback.answer`, self-dismissing, no modal — `middleware.md` §5). The same string may appear in both shapes; the event and the delivery differ.
+
+**(4) Who may do what — the whole matrix.**
+
+| Action | Allowed | Refused → what they get | Shape |
+|---|---|---|---|
+| Write in General | every allowed person | stranger → «🔴 У вас нет доступа» / «🔴 Sizda ruxsat yo'q» | message, both deleted after 3 s |
+| Write in a girl's topic | every allowed person | stranger → same string | message, both deleted after 3 s |
+| Press 🟢 «📂 Топик» (board card) | every allowed person | stranger → same string | toast |
+| Press 🟢 «🗂 Карточка» (topic card) | every allowed person | stranger → same string | toast |
+| Press «✅ Пришла» / «❌ Не пришла» | ONLY a lab operator of THAT lab | doctor / manager / nurse → «🔴 Эту кнопку нажимает только лаборант» / «🔴 Bu tugmani faqat laborant bosadi»; stranger → «🔴 У вас нет доступа» | toast |
+
+The arrival check is TWO-STEP by design: membership first (a stranger always hears the same sentence, whichever door he tried), then the operator test. Per-lab isolation comes for free — `LabPartnersRepo.is_operator(telegram_id, lab_id)` already keys on the pair, so an operator of lab A cannot mark arrival for a girl sent to lab B. The check exists and is CALLED today only in the dialog (`features/dialog/handlers.py:310`); the board's `on_arrive` / `on_no_show` never call it — that is the hole this closes.
+
+**(5) The button-press hole is real, and it is why the Topic/Card buttons get their own check.** The guard fires on MESSAGES; a callback press is a different update. Anyone who is in the group by any accident (added by an admin, an old invite, a stale roster row) can press a button without the guard ever seeing him. So every board/topic button verifies membership itself before acting.
+
+**(6) The flood-wait toast is DELETED, not carried over.** `TopicGroupTemplates.flood_wait()` and its catch in `features/board/handlers.py:170` go away. Two independent reasons: (i) after §11 (9a)(i) the topic is created WITH the card, so the button creates nothing and can never hit `createForumTopic`'s limit; (ii) it is already unreachable TODAY — the lab's `TopicService` is constructed over `GroupSender` (`apps/lab/providers/lab.py:56-59`), and `GroupSender._run` swallows `TelegramRetryAfter` in a `while True` loop, sleeping and retrying the same item (`libs/telegram/group_sender.py:506-523`), so the exception never reaches a caller. Nobody has ever seen that toast. The rate limit itself does not disappear — it moves entirely to the bot's side, where the paced queue absorbs it: a burst of arriving cards creates its topics a few seconds apart, invisibly, and the card is not delayed. The ONLY throttle that stays user-facing is none: `ThrottleMiddleware` swallows double-clicks silently, as it does everywhere.
+
+**(7) The two cards become twins, linked both ways.** The topic card gets the same arrival pair as the board card, under the same rules (§4). Each card carries ONE green jump button to its twin: the board card keeps «📂 Топик» → her topic; the topic card gains «🗂 Карточка» → her card on the board. Both are `style="success"` URL buttons — one meaning, one colour, one tap in either direction. The board card's message id is already persisted (the bot edits it on every repaint), so the topic-side link has its target; if the board card is ever re-posted, the topic-side link must be rewritten in the same operation or it points at nothing.
+
+**(8) The message store — ONE feed for every room (owner's path A).** A single table holds the conversation of ALL rooms: who, when, what, which room, which place, which language. **Place** is an enum — `general` or `girl_topic`; a topic row carries the girl, a General row leaves her empty, because talk in General belongs to the day, not to a person. **Room** is an enum too — `lab_ru`, `lab_uz` today, the doctor's and the managers' rooms tomorrow, added as a value rather than as a table. This is the owner's standing DB instruction from §11 (7) applied concretely: shared, linked, extended by appending. The mirror reads this one feed and does not care which room a line came from.
+
+**Evidence.** the 2026-08-05 design conversation, decided against the live code read in session: `libs/templates/topic_group.py` (the RU/UZ pairs), the 8 `force_uz()` call sites, `LabPartnersRepo.is_operator` at `apps/lab/repositories/lab_partners_repo.py:42`, the operator check called ONLY at `apps/lab/features/dialog/handlers.py:310`, the flood-wait catch at `apps/lab/features/board/handlers.py:170`, `GroupSender._run`'s retry loop at `libs/telegram/group_sender.py:506-523`, `TopicService` wired over `GroupSender` at `apps/lab/providers/lab.py:56-59`. Owner's rulings: «страж один», «тоже можно писать и тоже в базу пишется», «эти кнопки может нажать только менеджер лаборатории и только конкретной лаборатории», «вдруг чужой человек которого в базе нет будет иметь доступ», «путь А общая таблица просто отмечается как дженерал», «плашку слишком часто не надо».
+
+**Fix shape.** Lands inside №11's phase, in this order: widen the allowed-set lookup → drop `force_uz()` in favour of a per-room language → delete `no_writing_here` + `flood_wait` and their branches → add the membership check to every board/topic button and the operator check to the arrival pair → twin the topic card and add the two green URL buttons → the message feed with its two enums. Guards required: a UZ-branch test per new/changed string (`templates.md` §11), a test per refusal path asserting the exact string AND the shape (message vs toast), and a per-lab test proving an operator of lab A is refused on lab B's card.
