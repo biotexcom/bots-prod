@@ -47,7 +47,7 @@ import structlog
 
 from libs.core.logging_config import setup_logging
 from tooling.selfheal.db.pool import open_selfheal_pool
-from tooling.selfheal.engine.claude_proc import run_claude
+from tooling.selfheal.engine.claude_proc import ClaudeOutcome, run_claude
 from tooling.selfheal.engine.interlocks import load_door_map
 from tooling.selfheal.engine.launchers import (
     PASSPORT_AUDIT_MODEL,
@@ -355,13 +355,12 @@ async def _stamp(
     context: HomeContext,
     repair: QueuedRepair,
     answer: AuditAnswer,
-    outcome: object,
+    outcome: ClaudeOutcome,
     *,
     attempt: int,
 ) -> HomeOutcome:
     """A clean audit: write the passport, then close the row as fixed."""
     path = repair.artifact_path or ""
-    session_id = getattr(outcome, "session_id", None)
     stamped = await context.store.stamp_passport(
         path,
         verified_version=answer.verified_version,
@@ -382,8 +381,8 @@ async def _stamp(
             attempts=attempt,
             status="fixed",
             run_id=context.run_id,
-            tokens=getattr(outcome, "tokens", 0),
-            cost_usd=getattr(outcome, "cost_usd", 0.0),
+            tokens=outcome.tokens,
+            cost_usd=outcome.cost_usd,
             # No verdict, no verifier: an audit CHANGES nothing, so no
             # independent judge weighed it and the row must not claim one did.
             verdict=None,
@@ -397,7 +396,7 @@ async def _stamp(
         {
             "passport_stamped": True,
             "audit_model": PASSPORT_AUDIT_MODEL,
-            "audit_session_id": session_id,
+            "audit_session_id": outcome.session_id,
         },
     )
     logger.info(

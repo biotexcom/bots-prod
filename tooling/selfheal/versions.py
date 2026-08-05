@@ -273,8 +273,12 @@ def _read_all(
     readings: list[SubjectReading] = []
     for subject in subjects:
         url = _url_for(subject)
+        # The parser lookup is OUTSIDE the try on purpose: it is the one
+        # KeyError the try block could raise by itself, and a missing kind is
+        # a bug to surface, never a subject to degrade.
+        parse = _PARSERS[subject.kind]
         try:
-            version = _PARSERS[subject.kind](fetch(url))
+            version = parse(fetch(url))
         except (httpx.HTTPError, ValueError, KeyError) as exc:
             note = _why(exc)
             logger.warning(
