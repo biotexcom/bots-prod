@@ -61,9 +61,12 @@ ride the git conveyor:
 - Frozen owner limits are UNTOUCHED: `repairs_per_run=12`, `run_budget_usd=70.0`, `attempts_per_repair=2`,
   `concurrent_fixers=4`, `run_wall_clock_s=10800`, `max_turns_per_session=150`
   (`engine/limits.py:21-27`, pinned by `tests/tooling/selfheal/engine/test_limits.py`).
-- NEW engineering defaults (NOT owner numbers — reported 🟡): `home_skill_repairs_per_run=4`,
-  `home_skill_budget_usd=8.0`. They meter the home lane ONLY; `run_budget_usd` keeps metering the repo
-  repair loop alone (the existing split-accounting model, `conductor.py:165-213`).
+- `home_skill_repairs_per_run=4` — **OWNER-CONFIRMED 2026-08-05** («оставить 4»), chosen against the
+  alternatives 8 (full sweep in ~3.5 weeks, double the nightly draw) and 2 (~14 weeks): 27 skills at 4
+  per Saturday = a full re-check round in ~7 weeks with a small nightly load.
+  `home_skill_budget_usd=8.0` stays an ENGINEERING default (still 🟡 — the owner spoke to the count,
+  not to this cap). Both meter the home lane ONLY; `run_budget_usd` keeps metering the repo repair loop
+  alone (the existing split-accounting model, `conductor.py:165-213`).
 - Passport audit cost, measured by the pilot: **$1.0–1.7 per skill**; a full 27-skill sweep ≈ $30. The
   cap above therefore admits ~4–6 audits per Saturday — the hand-off's "must not starve repo repairs".
 - Doors: this phase adds NO door. Home skills are `kind='skill', world='dev'` → `door_skill`, already open
@@ -781,9 +784,18 @@ async def run_passport_audit(
    (`ModuleNotFoundError: tooling.selfheal.engine.home_estate`).
 3. Impl.
 4. Re-run → PASS.
-5. **Live evidence step (paid, ~$1–1.7):** run the manual CLI against ONE unpassported home skill
+5. **Live evidence step (paid, ~$1–1.7) — OWNER-AUTHORIZED 2026-08-05 («давай»), single-use:** run the
+   manual CLI against ONE unpassported home skill
    (`/root/.claude/skills/python-testing-strategies` — 1 known finding, so both branches are exercised
-   cheaply) and paste the outcome + the DB row diff into the commit message.
+   cheaply) and paste the outcome + the DB row diff into the commit message. The authorization covers
+   THIS one run only (`feedback_launch_word_is_single_use`): a second live audit, or a re-run after a
+   prompt rewrite, needs the owner's word again — say what changed and ask.
+   What this run must show, or the wording is rewritten IN THIS TASK before the commit:
+   (a) the auditor did NOT write any sentence certifying lines it did not check (no blanket claim);
+   (b) it did NOT override a version from the fact sheet out of its own memory — a disagreement comes
+   back as a sourced FINDING, never as a silent substitution;
+   (c) the one known stale claim was found, with its file, line, quote and source URL;
+   (d) NO passport was stamped, because the findings array is non-empty.
 6. Commit: `feat(selfheal): the passport audit — a stamp or findings, never a commit`
 
 **DoD:** a clean shim audit leaves `artifacts.verified_at` non-null and the repair `fixed` with
@@ -1095,7 +1107,7 @@ No orphan requirement; no orphan task.
 - [x] SAFETY: PASS — Task 8 restores from the snapshot on every failure path; Task 11 documents its own
   rollback SQL; Task 3's live run is read-only. The only irreversible-ish step is Task 11's `--apply`,
   gated behind an explicit `--dry-run` review. Exactly ONE step spends money (Task 7's live audit,
-  ~$1–1.7) and says so. The self-verify pass CAUGHT and removed a dangerous verification step: Task 13
+  ~$1–1.7, owner-authorized 2026-08-05 as a single run) and says so. The self-verify pass CAUGHT and removed a dangerous verification step: Task 13
   originally ran the real conductor manually, which — with `state.doors` open today — would have launched
   live fixers on the repo queue; it is now a read-only `--list`.
 - [x] RELOCATIONS: N/A — no file is moved or renamed; three files are created, five edited.

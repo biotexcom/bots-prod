@@ -49,6 +49,14 @@ Owner 2026-08-05: this construction runs the FULL human cycle — Plan → Execu
 - **NEW at Plan — audits and content fixes are BOTH doors-gated**, because both consume `open`
   repair rows. The lane runs after the repo repair loop, inside the same doors + owner-claim
   gates. A read-only manual CLI exists for owner-driven single-skill audits.
+- **OWNER 2026-08-05 — `home_skill_repairs_per_run = 4`** («оставить 4»), picked over 8 and 2:
+  27 skills at 4 per Saturday = a full re-check round in ~7 weeks with a small nightly draw on the
+  shared limit. The per-night `home_skill_budget_usd = 8.0` was NOT part of that word — it stays an
+  engineering default and stays 🟡 in the report until he speaks to it.
+- **OWNER 2026-08-05 — the ONE live audit at Task 7 is authorized** («давай»), single-use
+  (`feedback_launch_word_is_single_use`): it covers that one run on
+  `/root/.claude/skills/python-testing-strategies` and nothing else. A second live audit — including a
+  re-run after rewriting the prompt — needs his word again.
 
 ## SCOPE of next step (Execute)
 Work the plan's 13 tasks in order (1–5 are `[P]`). Files created: `tooling/selfheal/versions.py`,
@@ -118,8 +126,11 @@ No DB migration. No rule edit. No door added.
   is written (plan §4 B). Everything else in the ledger was proven at Plan.
 - **Not verified at Plan:** that a real Sonnet auditor obeys the no-blanket-claims and
   no-memory-override lines. Only the SCHEMA was proven live (one CLI run, `is_error:false`).
-  Task 7's live single-skill audit is the first real evidence; if the prompt under-performs there,
-  fix the wording in the same task (the prompt IS the safety lever, D20-14).
+  Task 7's live single-skill audit — owner-authorized 2026-08-05, single-use — is the first real
+  evidence, and the plan names the four things it must show (no blanket claim · no memory override ·
+  the known stale claim found with its source · no passport stamped). If the prompt under-performs
+  there, rewrite the wording IN THAT TASK before the commit; a SECOND live run to re-prove it needs
+  the owner's word again.
 - The retroactive fresh-eyes review of the accumulated `tooling/selfheal` engine work
   (writer ≠ reviewer) + a full spec sync was PROPOSED to the owner 2026-08-05 but not ordered —
   NOT part of this phase; this phase's Post-work covers only the leg.
