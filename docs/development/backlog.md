@@ -98,7 +98,8 @@ Row format: title · Status (`NEXT: <step> · hand-off: …`) · Design · Plan.
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| selfheal-ф6 — Passports for the 27 global skills (fastest-rotting first) — the machine's first autonomous work | AUTONOMOUS · after the trial | same design | — |
+| selfheal-ф6 — Passports for the 27 global skills. FIRST HALF DONE by hand (2026-08-04/05 pilot: all 27 audited, 14 passports stamped, stale-skill findings parked as DB proposals) | first half done · second half = the f6-leg row below | same design | — |
+| selfheal-f6-leg — the engine's PASSPORT LEG: a repair type whose success is a DB stamp (no git commit), backup-based delivery for out-of-repo `~/.claude/skills`, deterministic current-versions list (curl+jq, never an agent), no-blanket-claims prompt rule; wires the parked stale-skill findings so Saturday carries them. Owner 2026-08-05: FULL human cycle. | **seeded → NEXT: Plan** · hand-off `docs/development/handoff/selfheal-f6-passport-leg.md` | same design (f6 row + D-mechanics) | — |
 | selfheal-ф7 — Skills merge → python/telegram/webapp/infra/dev (250 cap, zero broken links) | AUTONOMOUS · order ф6–ф9 flexible | same design | — |
 | selfheal-ф8 — Specs → skills (docs/system → specs/) | AUTONOMOUS | same design | — |
 | selfheal-ф9 — User-behavior skills reform (EN prose + verbatim tables RU\|UZ + coverage guard) | AUTONOMOUS | same design | — |
