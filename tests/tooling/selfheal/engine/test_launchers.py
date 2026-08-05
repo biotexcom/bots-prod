@@ -458,6 +458,26 @@ def test_audit_launch_carries_the_fact_sheet_and_the_no_memory_ban() -> None:
     assert _SKILL in prompt
 
 
+def test_audit_launch_orders_an_enumeration_not_a_skim() -> None:
+    # The live audit of 2026-08-05 reported a finding in pytest-async.md and
+    # walked past a KNOWN stale lifecycle claim at line 54 of the same file:
+    # it sampled where it had to enumerate, and it hunted version NUMBERS
+    # while the miss said "REMOVED in 0.25+".
+    launch = build_passport_audit_launch(
+        artifact_path=_SKILL,
+        fact_sheet=_SHEET,
+        limits=FROZEN_LIMITS,
+        budget_usd=1.7,
+    )
+
+    prompt = launch.argv[launch.argv.index("-p") + 1]
+    assert "enumerate, then check" in prompt
+    assert "LIST every checkable claim" in prompt
+    for lifecycle in ("removed in", "deprecated since", "renamed in", "added in"):
+        assert lifecycle in prompt
+    assert "does NOT finish that file" in prompt
+
+
 def test_audit_launch_cwd_is_the_skill_dir() -> None:
     launch = build_passport_audit_launch(
         artifact_path=_SKILL,

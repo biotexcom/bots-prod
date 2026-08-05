@@ -455,12 +455,32 @@ _AUDIT_ALLOWED_TOOLS: tuple[str, ...] = (
 _AUDIT_DENY: tuple[str, ...] = ("Edit", "Write", "NotebookEdit", "Bash", "Task")
 _AUDIT_MAX_TURNS = 60
 
+#: The live audit of 2026-08-05 read `references/pytest-async.md` and
+#: reported a finding at its lines 22-23, yet walked past line 54's
+#: «❌ REMOVED in 0.25+ — do not use» about the `event_loop` fixture — a known
+#: stale claim in the SAME file. It sampled where it had to enumerate, and it
+#: was hunting version NUMBERS while the miss was a lifecycle claim. These two
+#: lines are the cure; both are unproven live (a re-run needs the owner's word).
+_AUDIT_METHOD = """\
+METHOD — enumerate, then check. Do NOT skim for likely-stale lines:
+1. Read every file of the skill and LIST every checkable claim you find, each
+   with its file and line. A checkable claim is anything a source could prove
+   wrong today: a version number, an API signature, a config key, a default —
+   and equally a LIFECYCLE claim ("removed in X", "deprecated since X",
+   "renamed in X", "added in X", "as of X"). A claim about what NO LONGER
+   exists is exactly as checkable as a version number.
+2. Then check the claims on that list, one by one, against a source.
+3. Finding something stale in a file does NOT finish that file — keep going to
+   the end of your list. One file can hold several independent claims.
+"""
+
 _AUDIT_PROMPT = """\
 PASSPORT AUDIT — you are a zero-context auditor of ONE skill.
 
 THE SKILL: {artifact_path}
 Read it in full, including every file it references.
 
+{audit_method}
 {fact_sheet}
 
 These versions are DATA, extracted mechanically from the sources named beside
@@ -499,6 +519,7 @@ def build_passport_audit_launch(
     """
     prompt = _AUDIT_PROMPT.format(
         artifact_path=artifact_path,
+        audit_method=_AUDIT_METHOD,
         fact_sheet=fact_sheet,
         no_blanket_claims=NO_BLANKET_CLAIMS_LINE,
     )
