@@ -21,6 +21,7 @@ from apps.lab.services.slot_matcher import EscalationReason, match_perception
 from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.timezone import now_tashkent
 from libs.files.capture import CaptureResult
+from libs.flows.observer_proposals import PendingGlanceFile
 from libs.llm.engine.claude_process_manager import StreamEvent
 from libs.llm.engine.document_reader import DocumentFacts
 from libs.models.enums import FileCategory, FileSource, Surface
@@ -1583,6 +1584,10 @@ async def test_non_analysis_file_forks_to_the_observer(
                 f"{file_marker_line(1, FileCategory.OTHER)} "
                 f"[{EscalationReason.NON_ANALYSIS.value}: doc_type=receipt] receipt"
             ),
+            # lab-dob-cross-check: EMPTY for every escalation but the mix-up
+            # belt's own — this is what tells the belt's entries from the other
+            # three reasons' when the answer round reads the stash back.
+            "sibling_names": [],
         }
     ]
     assert any(e["event"] == "lab_glance_forked" for e in logs)
@@ -2341,3 +2346,176 @@ async def test_disarm_sibling_belt_reaches_the_matcher(
     )
 
     assert seen["disarm_sibling_belt"] is True
+
+
+# ---- lab-dob-cross-check: ONE mix-up question per pack --------------------
+
+
+TWIN = "Endirbayeva Muslima"
+SIBLING = "Enderbayeva Muslima"
+
+
+async def _twin_send(svc: Any, repo: LabRepository, send_id: int) -> None:
+    """Her passport name becomes a near-twin of SIBLING, so the belt can arm."""
+    snap = await repo.read_snapshot(send_id)
+    await repo.set_snapshot(send_id, snap.model_copy(update={"passport_name": TWIN}))
+
+
+def _stub_eye_twin_form(svc: Any) -> None:
+    svc._prefetcher.claim = AsyncMock(
+        return_value=DocumentFacts(
+            doc_type=DocType.ANALYSIS_FORM.value,
+            structured={"patient_name": TWIN, "analyses": [{"name": "ВИЧ (HIV)"}]},
+            parse_ok=True,
+        )
+    )
+
+
+async def _stashed(svc: Any, group_id: int, thread_id: int) -> list[PendingGlanceFile]:
+    entries: list[PendingGlanceFile] = await svc._read_pending_files(
+        group_id, thread_id
+    )
+    return entries
+
+
+async def _drop(svc: Any, send_id: int, file_id: str) -> None:
+    await svc.intake_file(
+        send_id=send_id,
+        file_id=file_id,
+        file_kind="photo",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+    )
+
+
+async def test_the_first_sibling_ambiguous_file_asks_and_stashes_its_sibling_names(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _twin_send(svc, repo, sid)
+    _stub_dob_reads(monkeypatch, passport=None, siblings=[SIBLING])
+    _stub_eye_twin_form(svc)
+    svc._conductor = AsyncMock()
+
+    await _drop(svc, sid, "f1")
+
+    svc._conductor.submit.assert_awaited_once()
+    entries = await _stashed(svc, -100, 5)
+    assert len(entries) == 1
+    assert entries[0].sibling_names == (SIBLING,)
+
+
+async def test_a_second_sibling_ambiguous_file_of_the_same_send_joins_silently(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """owner 2026-08-05: ONE question per PACK, asked on the FIRST form. Gemini
+    still READS every file — only the QUESTION is deduplicated."""
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _twin_send(svc, repo, sid)
+    _stub_dob_reads(monkeypatch, passport=None, siblings=[SIBLING])
+    _stub_eye_twin_form(svc)
+    svc._conductor = AsyncMock()
+
+    await _drop(svc, sid, "f1")
+    with structlog.testing.capture_logs() as logs:
+        await _drop(svc, sid, "f2")
+
+    assert svc._conductor.submit.await_count == 1
+    entries = await _stashed(svc, -100, 5)
+    assert [e.file_id for e in entries] == ["f1", "f2"]
+    assert all(e.sibling_names == (SIBLING,) for e in entries)
+    assert any(e["event"] == "lab_sibling_question_deduplicated" for e in logs)
+    # The eye read BOTH files — the dedup is at the FORK, after the read.
+    assert svc._prefetcher.claim.await_count == 2
+
+
+async def test_the_deduplicated_file_still_marks_its_queue_row_done(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Without `mark_done` the second file's journal row stays `processing`, the
+    poller reclaims it at the crash deadline, finds no trail, re-runs the whole
+    intake — and asks a SECOND question about a pack the worker has already
+    been asked about."""
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _twin_send(svc, repo, sid)
+    _stub_dob_reads(monkeypatch, passport=None, siblings=[SIBLING])
+    _stub_eye_twin_form(svc)
+    svc._conductor = AsyncMock()
+
+    await _drop(svc, sid, "f1")
+    await _drop(svc, sid, "f2")
+
+    rows = await repo._pool.fetch(
+        "SELECT file_id, status FROM call_bot.lab_intake_queue WHERE send_id=$1",
+        sid,
+    )
+    assert {r["file_id"]: r["status"] for r in rows} == {"f1": "done", "f2": "done"}
+
+
+async def test_a_non_sibling_escalation_still_asks_while_a_question_hangs(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The dedup is scoped to the belt's OWN entries: an unreadable file is a
+    # different question and still deserves its own reply.
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _twin_send(svc, repo, sid)
+    _stub_dob_reads(monkeypatch, passport=None, siblings=[SIBLING])
+    _stub_eye_twin_form(svc)
+    svc._conductor = AsyncMock()
+
+    await _drop(svc, sid, "f1")
+    _stub_eye_escalates(svc)
+    await _drop(svc, sid, "f2")
+
+    assert svc._conductor.submit.await_count == 2
+
+
+async def test_the_dedup_is_scoped_to_this_send(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Two girls, two topics, therefore two FSM keys — a question hanging on one
+    # must never mute the other.
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _twin_send(svc, repo, sid)
+    other = await repo.create_send(
+        lab_id=1, program=LabProgram.DONOR, passport_file_id="p"
+    )
+    await repo.set_snapshot(other, build_initial_snapshot(LabProgram.DONOR, TWIN))
+    _stub_dob_reads(monkeypatch, passport=None, siblings=[SIBLING])
+    _stub_eye_twin_form(svc)
+    svc._conductor = AsyncMock()
+
+    await _drop(svc, sid, "f1")
+    await svc.intake_file(
+        send_id=other,
+        file_id="f2",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=6,
+        operator_id=9,
+    )
+
+    assert svc._conductor.submit.await_count == 2
+
+
+def test_the_belt_escalation_detail_is_the_one_the_service_keys_on() -> None:
+    """A CODE-to-CODE contract inside one module pair: `_match_and_record` tells
+    the belt's escalation from any OTHER `DISPUTED_MATCH` (which also fires for
+    a two-slot analysis name) by this substring. Both sides are asserted HERE,
+    in one place, so a reword breaks loudly instead of silently disabling the
+    once-per-pack question."""
+    from pathlib import Path
+
+    matcher = Path("apps/lab/services/slot_matcher.py").read_text(encoding="utf-8")
+    service = Path("apps/lab/services/lab_intake_service.py").read_text(
+        encoding="utf-8"
+    )
+
+    assert "also matches arrived " in matcher
+    assert '"also matches arrived sibling" in' in service

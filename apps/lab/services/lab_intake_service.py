@@ -84,6 +84,8 @@ from libs.vision.prefetch import VisionPrefetchService
 from libs.vision.prompt import perception_prompt_for, perception_schema_for
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from aiogram import Bot
     from dishka import AsyncContainer
     from redis.asyncio import Redis
@@ -1266,6 +1268,17 @@ class LabIntakeService:
                 reason=verdict.reason.value,
                 detail=verdict.detail,
             )
+            # The belt's OWN escalation, told apart from any other
+            # DISPUTED_MATCH (which also fires for a two-slot analysis name) by
+            # the detail substring. A CODE-to-CODE contract inside one module
+            # pair, asserted on BOTH sides by
+            # `test_the_belt_escalation_detail_is_the_one_the_service_keys_on`
+            # so a reword breaks loudly instead of silently disabling the
+            # once-per-pack question.
+            belt = (
+                verdict.reason is EscalationReason.DISPUTED_MATCH
+                and "also matches arrived sibling" in verdict.detail
+            )
             if not await self._fork_exception(
                 ctx,
                 escalation=verdict,
@@ -1274,6 +1287,7 @@ class LabIntakeService:
                 # from the reading the eye already made — so an exception costs
                 # no extra read.
                 seen=seen_description(facts),
+                sibling_names=siblings if belt else (),
             ):
                 # No conductor wired: the file has nowhere to be answered. It
                 # must PARK and page — never be marked handled, which would
@@ -1332,6 +1346,7 @@ class LabIntakeService:
         escalation: Escalation,
         record_id: int | None,
         seen: str,
+        sibling_names: Sequence[str] = (),
     ) -> bool:
         """lab-one §4.13: the ONE conversational operator answers this file.
 
@@ -1361,18 +1376,28 @@ class LabIntakeService:
             f"{file_marker_line(record_id, category)} "
             f"[{escalation.reason.value}: {escalation.detail}] {seen}".rstrip()
         )
-        await self._conductor.submit(
-            TopicKey(chat_id=ctx.group_id, thread_id=ctx.thread_id),
-            TopicLine(
-                message_id=ctx.source_message_id or 0,
-                from_id=ctx.operator_id,
-                text=marker,
-                surface=Surface.LAB_OPERATOR.value,
-                ts=now_tashkent().isoformat(),
-                file_id=ctx.file_id,
-                file_kind=ctx.file_kind,
-            ),
+        # §4.6a: ONE mix-up question per PACK, asked on the FIRST form (owner
+        # 2026-08-05). A later sibling-ambiguous file of the same send joins the
+        # stash SILENTLY — the worker is answering one identity question about
+        # the whole pack, not one per form. Scoped to the belt's OWN entries, so
+        # an unreadable file still gets its own reply while the question hangs.
+        deduplicated = bool(sibling_names) and any(
+            entry.sibling_names
+            for entry in await self._read_pending_files(ctx.group_id, ctx.thread_id)
         )
+        if not deduplicated:
+            await self._conductor.submit(
+                TopicKey(chat_id=ctx.group_id, thread_id=ctx.thread_id),
+                TopicLine(
+                    message_id=ctx.source_message_id or 0,
+                    from_id=ctx.operator_id,
+                    text=marker,
+                    surface=Surface.LAB_OPERATOR.value,
+                    ts=now_tashkent().isoformat(),
+                    file_id=ctx.file_id,
+                    file_kind=ctx.file_kind,
+                ),
+            )
         await self._stash_pending_file(
             group_id=ctx.group_id,
             thread_id=ctx.thread_id,
@@ -1381,10 +1406,29 @@ class LabIntakeService:
                 file_kind=ctx.file_kind,
                 category=category.value,
                 marker=marker,
+                sibling_names=tuple(sibling_names),
             ),
         )
+        # BOTH branches mark the row done. Without it on the deduplicated one
+        # the file's journal row stays `processing`, the poller reclaims it at
+        # the crash deadline, finds no trail, re-runs the whole intake — and
+        # asks a SECOND question about a pack already asked about.
         if ctx.queue_id is not None:
             await self._repo.mark_done(ctx.queue_id)
+        if deduplicated:
+            logger.info(
+                "lab_sibling_question_deduplicated",
+                send_id=ctx.send_id,
+                file_id=ctx.file_id,
+            )
+            return True
+        if sibling_names:
+            logger.info(
+                "lab_sibling_belt_armed",
+                send_id=ctx.send_id,
+                file_id=ctx.file_id,
+                sibling=sibling_names[0],
+            )
         logger.info(
             "lab_glance_forked",
             send_id=ctx.send_id,
@@ -1395,13 +1439,11 @@ class LabIntakeService:
         )
         return True
 
-    async def _stash_pending_file(
-        self, *, group_id: int, thread_id: int | None, entry: PendingGlanceFile
-    ) -> None:
-        """Append one entry to the topic FSM's `pending_files` list (Redis-backed,
-        restart-safe). Built exactly as the lab runner builds its FSMContext so the
-        fate hook and the ✅/◀ commit read the same key."""
-        state = FSMContext(
+    def _topic_state(self, group_id: int, thread_id: int | None) -> FSMContext:
+        """The topic's FSM context — the ONE place the key is built, so the
+        writer (`_stash_pending_file`), the reader (`_read_pending_files`) and
+        the lab runner's fate hook can never drift onto different keys."""
+        return FSMContext(
             storage=self._storage,
             key=StorageKey(
                 bot_id=self._bot.id,
@@ -1410,9 +1452,26 @@ class LabIntakeService:
                 thread_id=thread_id,
             ),
         )
+
+    async def _stash_pending_file(
+        self, *, group_id: int, thread_id: int | None, entry: PendingGlanceFile
+    ) -> None:
+        """Append one entry to the topic FSM's `pending_files` list (Redis-backed,
+        restart-safe). Built exactly as the lab runner builds its FSMContext so the
+        fate hook and the ✅/◀ commit read the same key."""
+        state = self._topic_state(group_id, thread_id)
         data = await state.get_data()
         pending = [*data.get("pending_files", []), entry.dump()]
         await state.update_data(pending_files=pending)
+
+    async def _read_pending_files(
+        self, group_id: int, thread_id: int | None
+    ) -> list[PendingGlanceFile]:
+        """The topic's stash, parsed. A malformed entry is dropped, never
+        raised — the stash must not be able to block an intake."""
+        data = await self._topic_state(group_id, thread_id).get_data()
+        parsed = (PendingGlanceFile.parse(raw) for raw in data.get("pending_files", []))
+        return [entry for entry in parsed if entry is not None]
 
     async def complete_collection(
         self, send_id: int, *, group_id: int, operator_id: int

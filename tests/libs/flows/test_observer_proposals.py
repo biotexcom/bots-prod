@@ -882,3 +882,57 @@ async def test_latest_confirmed_relay_at_ignores_a_confirmed_row_never_sent(
     pid = await _raise(repo, chat)
     await repo.set_fate(pid, ProposalFate.CONFIRMED, actor_id=9, actor_role="lab")
     assert await repo.latest_confirmed_relay_at(chat, 7) is None
+
+
+# ---- lab-dob-cross-check: the sibling-belt discriminator -------------------
+
+
+def test_pending_glance_file_round_trips_its_sibling_names() -> None:
+    """NON-EMPTY `sibling_names` is what marks the mix-up belt's OWN stash entry
+    — all four escalation reasons stash, and DISPUTED_MATCH also fires for a
+    two-slot analysis name, so no marker-string parsing could tell them apart."""
+    entry = PendingGlanceFile(
+        file_id="G1",
+        file_kind="document",
+        category="analysis_form",
+        marker="[file f42] analysis_form",
+        sibling_names=("Enderbayeva Muslima",),
+    )
+
+    assert PendingGlanceFile.parse(entry.dump()) == entry
+
+
+def test_a_legacy_four_key_stash_entry_parses_with_no_sibling_names() -> None:
+    legacy = {
+        "file_id": "G1",
+        "file_kind": "document",
+        "category": "receipt",
+        "marker": "[f]",
+    }
+
+    parsed = PendingGlanceFile.parse(legacy)
+
+    assert parsed is not None
+    assert parsed.sibling_names == ()
+
+
+@pytest.mark.parametrize(
+    "value", ["Enderbayeva", 7, None, ["Enderbayeva", 7], [None], {"a": "b"}]
+)
+def test_a_malformed_sibling_names_value_parses_as_empty(value: object) -> None:
+    """Defensive on the FIFTH key only: the four str keys stay strict (a
+    malformed entry there still reads as None and never blocks a raise), but a
+    junk `sibling_names` must degrade to «not a belt entry», never crash the
+    stash read."""
+    raw = {
+        "file_id": "G1",
+        "file_kind": "document",
+        "category": "receipt",
+        "marker": "[f]",
+        "sibling_names": value,
+    }
+
+    parsed = PendingGlanceFile.parse(raw)
+
+    assert parsed is not None
+    assert parsed.sibling_names == ()
