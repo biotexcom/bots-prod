@@ -33,6 +33,8 @@ from libs.core.uzbek_latin import latinize_uzbek
 from libs.vision.prompt import DocType
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from apps.lab.models.snapshot import LabSnapshot
     from libs.llm.engine.document_reader import DocumentFacts
     from libs.models.enums import FileKind
@@ -367,6 +369,91 @@ def _name_escalation(printed_name: str, passport: tuple[str, ...]) -> Escalation
     return None
 
 
+def _ambiguous_sibling(
+    printed_name: str,
+    snapshot: LabSnapshot,
+    arrived_sibling_names: Sequence[str],
+    *,
+    disarm: bool,
+) -> str | None:
+    """The first ARRIVED sibling of the same lab whose name the printed name
+    would ALSO pass for (lab-dob-cross-check §4.6a).
+
+    Re-runs `_name_escalation` — the very gate the file just passed — rather
+    than a parallel comparison, so the belt and the gate are incapable of
+    disagreeing about what «matches» means. The cleared mark rides the snapshot
+    the matcher already holds, so a later file of the same pack costs no extra
+    query. Order is the caller's (`ORDER BY o.id`), so the reported sibling is
+    deterministic."""
+    if disarm:
+        return None
+    cleared = {_normalize(name) for name in snapshot.mixup_cleared_names}
+    passport = _tokens(printed_name)
+    return next(
+        (
+            name
+            for name in arrived_sibling_names
+            if _normalize(name) not in cleared
+            and _name_escalation(name, passport) is None
+        ),
+        None,
+    )
+
+
+def _second_signature(
+    facts: DocumentFacts,
+    snapshot: LabSnapshot,
+    *,
+    printed_name: str,
+    passport_dob: date | None,
+    arrived_sibling_names: Sequence[str],
+    disarm_sibling_belt: bool,
+) -> MatchVerdict | None:
+    """lab-dob-cross-check §4.3/§4.6a — the SECOND signature, or None to carry on.
+
+    Read only once the name gate has PASSED: «the name did match, and the
+    birthdate did not» is the whole meaning of the refusal it can return.
+
+    Two mutually exclusive belts, in this order:
+      * both dates present and DIFFERENT → a `SlottingInput` carrying the
+        mismatch, which the rulebook refuses;
+      * either date missing → the ARRIVED-sibling ambiguity check.
+    Equal dates return None twice over: the file is hers, and the belt is
+    skipped because the date already separated the twins — asking on top of a
+    decision the code just made would be noise."""
+    printed_dob = _parse_form_date(_str(_facts_field(facts, DOB_FIELD)))
+    if printed_dob is not None and passport_dob is not None:
+        if printed_dob == passport_dob:
+            return None
+        # EXACT equality (design §2.3). Linkage tools grade DOB tolerantly
+        # because their job is to FIND the same person; ours is the inverse —
+        # to refuse a DIFFERENT person whose name is already near-identical,
+        # and a tolerant compare would re-open exactly the gap this belt closes.
+        return SlottingInput(
+            file_id="",
+            name_match=True,
+            is_form=True,
+            # No slot is claimed: the rulebook refuses before any claim could
+            # matter, so claiming one would be a fact nobody may act on.
+            in_panel=False,
+            form_date=_parse_form_date(_str(_facts_field(facts, "form_date"))),
+            decisions=[],
+            seen_description=_seen_description(facts, printed_name),
+            dob_mismatch=DobMismatch(printed=printed_dob, passport=passport_dob),
+        )
+
+    sibling = _ambiguous_sibling(
+        printed_name, snapshot, arrived_sibling_names, disarm=disarm_sibling_belt
+    )
+    if sibling is None:
+        return None
+    return Escalation(
+        EscalationReason.DISPUTED_MATCH,
+        f"printed_name={printed_name!r} also matches arrived "
+        f"sibling {sibling!r} (same lab, arrival pressed)",
+    )
+
+
 def _was_read(doc_type: DocType | None, facts: DocumentFacts) -> bool:
     """Did the eye actually SEE this file?
 
@@ -385,6 +472,8 @@ def match_perception(
     file_kind: FileKind,
     *,
     passport_dob: date | None = None,
+    arrived_sibling_names: Sequence[str] = (),
+    disarm_sibling_belt: bool = False,
 ) -> MatchVerdict:
     """The whole matcher: one reading + her panel → slots, or an escalation.
 
@@ -416,31 +505,17 @@ def match_perception(
     ) is not None:
         return whose
 
-    # lab-dob-cross-check §4.3 — the SECOND signature, read only once the name
-    # gate has passed. That ordering is the verdict's meaning: «the name DID
-    # match, and the birthdate did not».
-    printed_dob = _parse_form_date(_str(_facts_field(facts, DOB_FIELD)))
     if (
-        printed_dob is not None
-        and passport_dob is not None
-        and printed_dob != passport_dob
-    ):
-        # EXACT equality (design §2.3). Linkage tools grade DOB tolerantly
-        # because their job is to FIND the same person; ours is the inverse —
-        # to refuse a DIFFERENT person whose name is already near-identical,
-        # and a tolerant compare would re-open exactly the gap this belt closes.
-        return SlottingInput(
-            file_id="",
-            name_match=True,
-            is_form=True,
-            # No slot is claimed: the rulebook refuses before any claim could
-            # matter, so claiming one would be a fact nobody may act on.
-            in_panel=False,
-            form_date=_parse_form_date(_str(_facts_field(facts, "form_date"))),
-            decisions=[],
-            seen_description=_seen_description(facts, printed_name),
-            dob_mismatch=DobMismatch(printed=printed_dob, passport=passport_dob),
+        second := _second_signature(
+            facts,
+            snapshot,
+            printed_name=printed_name,
+            passport_dob=passport_dob,
+            arrived_sibling_names=arrived_sibling_names,
+            disarm_sibling_belt=disarm_sibling_belt,
         )
+    ) is not None:
+        return second
 
     panel = _panel_of(snapshot)
     decisions: list[SlotDecision] = []

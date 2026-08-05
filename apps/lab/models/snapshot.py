@@ -104,6 +104,11 @@ class LabSnapshot(BaseModel):
     # its current view, never silently re-collapse it. Additive; old jsonb
     # parses via the default (database.md §20).
     board_expanded: bool = False
+    # lab-dob-cross-check §4.6a: the ARRIVED sibling names a «no mix-up» answer
+    # already covered, so a later file of the same pack passes the belt without
+    # asking again. ROUND-scoped bookkeeping — it is reset in
+    # `carried_forward_snapshot` below, beside trail/collected.
+    mixup_cleared_names: tuple[str, ...] = ()
 
 
 def build_initial_snapshot(
@@ -156,6 +161,7 @@ def carried_forward_snapshot(
             "collected_reported": False,
             "header_message_id": None,
             "board_expanded": False,
+            "mixup_cleared_names": (),
         }
     )
 

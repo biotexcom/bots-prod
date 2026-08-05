@@ -596,3 +596,165 @@ def test_a_failed_name_gate_is_never_rescued_by_a_matching_birthdate() -> None:
 
     assert isinstance(verdict, Escalation)
     assert verdict.reason is EscalationReason.UNKNOWN_WHOSE
+
+
+# -- lab-dob-cross-check: the ARRIVED-sibling belt -------------------------
+
+# The belt's cases need a passport name and a sibling name that sit INSIDE the
+# one-edit band of each other — the exact shape the phase exists for.
+TWIN = "Endirbayeva Muslima"
+SIBLING = "Enderbayeva Muslima"
+
+
+def _twin_snapshot(**update: object):  # type: ignore[no-untyped-def]
+    snapshot = _snapshot(name=TWIN)
+    return snapshot.model_copy(update=update) if update else snapshot
+
+
+def _twin_facts(patient_date_of_birth: str = "") -> DocumentFacts:
+    # An empty string is what «the form printed no birthdate» looks like to the
+    # matcher, so the default IS the belt's own case.
+    return _facts(
+        patient_name=TWIN,
+        analyses=_hiv(),
+        patient_date_of_birth=patient_date_of_birth,
+    )
+
+
+def test_an_undated_form_whose_name_also_fits_an_arrived_sibling_escalates() -> None:
+    verdict = match_perception(
+        _twin_facts(),
+        _twin_snapshot(),
+        "document",
+        arrived_sibling_names=[SIBLING],
+    )
+
+    assert isinstance(verdict, Escalation)
+    assert verdict.reason is EscalationReason.DISPUTED_MATCH
+    assert SIBLING in verdict.detail
+
+
+def test_the_belt_is_quiet_when_no_sibling_name_fits() -> None:
+    verdict = match_perception(
+        _twin_facts(),
+        _twin_snapshot(),
+        "document",
+        arrived_sibling_names=["Karimova Aziza"],
+    )
+
+    assert isinstance(verdict, SlottingInput)
+
+
+def test_the_belt_is_skipped_when_the_birthdate_already_separated_them() -> None:
+    # The date already did the separating; escalating here would be a false
+    # alarm about what is only a name typo.
+    verdict = match_perception(
+        _twin_facts(patient_date_of_birth="1989-11-12"),
+        _twin_snapshot(),
+        "document",
+        passport_dob=_PASSPORT_DOB,
+        arrived_sibling_names=[SIBLING],
+    )
+
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.dob_mismatch is None
+    assert verdict.decisions
+
+
+def test_the_belt_is_skipped_when_the_birthdate_differed() -> None:
+    # The code DECIDED — it does not also ask.
+    verdict = match_perception(
+        _twin_facts(patient_date_of_birth="1990-01-02"),
+        _twin_snapshot(),
+        "document",
+        passport_dob=_PASSPORT_DOB,
+        arrived_sibling_names=[SIBLING],
+    )
+
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.dob_mismatch is not None
+
+
+def test_the_belt_uses_the_same_name_gate_as_the_file_itself() -> None:
+    """Re-running `_name_escalation` — rather than a parallel comparison — is
+    what makes the belt and the gate incapable of disagreeing about what
+    «matches» means."""
+    one_edit = match_perception(
+        _twin_facts(), _twin_snapshot(), "document", arrived_sibling_names=[SIBLING]
+    )
+    assert isinstance(one_edit, Escalation)
+
+    far_away = match_perception(
+        _twin_facts(),
+        _twin_snapshot(),
+        "document",
+        arrived_sibling_names=["Karimova Dilnoza"],
+    )
+    assert isinstance(far_away, SlottingInput)
+
+
+def test_a_cleared_sibling_does_not_re_arm_the_belt() -> None:
+    verdict = match_perception(
+        _twin_facts(),
+        _twin_snapshot(mixup_cleared_names=(SIBLING,)),
+        "document",
+        arrived_sibling_names=[SIBLING],
+    )
+
+    assert isinstance(verdict, SlottingInput)
+
+
+def test_a_new_sibling_not_covered_by_the_answer_re_arms_the_belt_once() -> None:
+    verdict = match_perception(
+        _twin_facts(),
+        _twin_snapshot(mixup_cleared_names=(SIBLING,)),
+        "document",
+        arrived_sibling_names=[SIBLING, "Endorbayeva Muslima"],
+    )
+
+    assert isinstance(verdict, Escalation)
+    assert "Endorbayeva Muslima" in verdict.detail
+
+
+def test_disarm_sibling_belt_skips_the_belt_but_not_the_dob_gate() -> None:
+    # The human's word replaces the MISSING second signature — never a present
+    # one. A disarmed run that meets a differing printed date still refuses.
+    verdict = match_perception(
+        _twin_facts(patient_date_of_birth="1990-01-02"),
+        _twin_snapshot(),
+        "document",
+        passport_dob=_PASSPORT_DOB,
+        arrived_sibling_names=[SIBLING],
+        disarm_sibling_belt=True,
+    )
+
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.dob_mismatch is not None
+
+
+def test_a_disarmed_undated_form_slots_normally() -> None:
+    verdict = match_perception(
+        _twin_facts(),
+        _twin_snapshot(),
+        "document",
+        arrived_sibling_names=[SIBLING],
+        disarm_sibling_belt=True,
+    )
+
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.decisions
+
+
+def test_the_first_matching_sibling_wins_deterministically() -> None:
+    # `arrived_sibling_names` arrives ORDER BY o.id; the belt reports the FIRST
+    # hit, so the reported sibling must follow that order — not a set's
+    # iteration order and not the planner's choice.
+    verdict = match_perception(
+        _twin_facts(),
+        _twin_snapshot(),
+        "document",
+        arrived_sibling_names=[SIBLING, "Endkrbayeva Muslima"],
+    )
+
+    assert isinstance(verdict, Escalation)
+    assert SIBLING in verdict.detail

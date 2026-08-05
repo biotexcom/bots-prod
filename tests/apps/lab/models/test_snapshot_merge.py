@@ -12,6 +12,7 @@ from apps.lab.models.enums import LabProgram
 from apps.lab.models.snapshot import (
     Slot,
     build_initial_snapshot,
+    carried_forward_snapshot,
     merge_snapshot_for_program,
 )
 
@@ -75,3 +76,18 @@ def test_a_switch_to_the_same_program_changes_nothing() -> None:
     before = build_initial_snapshot(LabProgram.DONOR, None)
 
     assert merge_snapshot_for_program(before, LabProgram.DONOR) == before
+
+
+def test_carried_forward_snapshot_resets_the_mixup_mark() -> None:
+    """`mixup_cleared_names` is ROUND-scoped bookkeeping: it records which
+    ARRIVED siblings a worker's answer covered on THIS visit. Carrying it into a
+    new round would silently disarm the belt against a twin the new round's
+    worker was never asked about — so it joins the reset list beside
+    trail/collected, exactly as that list's own standing comment instructs."""
+    previous = build_initial_snapshot(LabProgram.DONOR, "SARTBAEVA MOHIRA").model_copy(
+        update={"mixup_cleared_names": ("Enderbayeva Muslima",)}
+    )
+
+    after = carried_forward_snapshot(previous, LabProgram.DONOR, "SARTBAEVA MOHIRA")
+
+    assert after.mixup_cleared_names == ()
