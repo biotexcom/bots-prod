@@ -13,7 +13,9 @@ and is visible to everyone. So every rule here is conservative by construction �
 exact-or-substring for slots, a strict per-token distance for names, and an
 escalation wherever the evidence is ambiguous rather than absent.
 
-Pure: no I/O, no logging, no clock. The service layer supplies the facts.
+Pure: no I/O, no logging, no clock. The service layer supplies the facts — and
+that includes the girl's reference BIRTHDATE, which arrives as a parameter
+rather than as a repository lookup, so this module still reads no repo.
 """
 
 from __future__ import annotations
@@ -26,7 +28,7 @@ from typing import TYPE_CHECKING, Any, Final, Literal
 
 from apps.lab.features.board.panels import UZI_VIDEO_SLOT_ID, panel_items
 from apps.lab.models.snapshot import Parameter
-from apps.lab.services.slotting import SlotDecision, SlottingInput
+from apps.lab.services.slotting import DobMismatch, SlotDecision, SlottingInput
 from libs.core.uzbek_latin import latinize_uzbek
 from libs.vision.prompt import DocType
 
@@ -64,7 +66,6 @@ _NON_ANALYSIS: Final[frozenset[DocType]] = frozenset(
 _ANALYSIS_DOC_TYPES: Final[frozenset[DocType]] = frozenset(
     (DocType.ANALYSIS_FORM, DocType.CONCLUSION)
 )
-
 
 
 class EscalationReason(StrEnum):
@@ -379,7 +380,11 @@ def _was_read(doc_type: DocType | None, facts: DocumentFacts) -> bool:
 
 
 def match_perception(
-    facts: DocumentFacts, snapshot: LabSnapshot, file_kind: FileKind
+    facts: DocumentFacts,
+    snapshot: LabSnapshot,
+    file_kind: FileKind,
+    *,
+    passport_dob: date | None = None,
 ) -> MatchVerdict:
     """The whole matcher: one reading + her panel → slots, or an escalation.
 
@@ -387,6 +392,10 @@ def match_perception(
     file yields no reliable name and no reliable analysis list, so no later
     rule may fire on its empty fields — the same reason `apply_slotting` checks
     its own unreadable flag first.
+
+    `passport_dob` is keyword-only WITH a default so every shipped 3-positional
+    call site stays valid, and it is a PARAMETER rather than a lookup because
+    this module reads no repo — the service supplies the facts.
     """
     doc_type = _doc_type(facts)
     # A VIDEO that was read at all goes down the video arm: it is either her
@@ -406,6 +415,32 @@ def match_perception(
         whose := _name_escalation(printed_name, _tokens(snapshot.passport_name or ""))
     ) is not None:
         return whose
+
+    # lab-dob-cross-check §4.3 — the SECOND signature, read only once the name
+    # gate has passed. That ordering is the verdict's meaning: «the name DID
+    # match, and the birthdate did not».
+    printed_dob = _parse_form_date(_str(_facts_field(facts, DOB_FIELD)))
+    if (
+        printed_dob is not None
+        and passport_dob is not None
+        and printed_dob != passport_dob
+    ):
+        # EXACT equality (design §2.3). Linkage tools grade DOB tolerantly
+        # because their job is to FIND the same person; ours is the inverse —
+        # to refuse a DIFFERENT person whose name is already near-identical,
+        # and a tolerant compare would re-open exactly the gap this belt closes.
+        return SlottingInput(
+            file_id="",
+            name_match=True,
+            is_form=True,
+            # No slot is claimed: the rulebook refuses before any claim could
+            # matter, so claiming one would be a fact nobody may act on.
+            in_panel=False,
+            form_date=_parse_form_date(_str(_facts_field(facts, "form_date"))),
+            decisions=[],
+            seen_description=_seen_description(facts, printed_name),
+            dob_mismatch=DobMismatch(printed=printed_dob, passport=passport_dob),
+        )
 
     panel = _panel_of(snapshot)
     decisions: list[SlotDecision] = []

@@ -8,6 +8,8 @@ asymmetry.
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -22,7 +24,7 @@ from apps.lab.services.slot_matcher import (
     _edit_distance_within,
     match_perception,
 )
-from apps.lab.services.slotting import SlottingInput
+from apps.lab.services.slotting import DobMismatch, SlottingInput
 from libs.llm.engine.document_reader import DocumentFacts
 from libs.vision.prompt import DocType
 
@@ -325,9 +327,7 @@ def test_the_matcher_never_invents_a_slot(
 
 
 @given(left=st.text(max_size=8), right=st.text(max_size=8))
-def test_edit_distance_gate_agrees_with_true_levenshtein(
-    left: str, right: str
-) -> None:
+def test_edit_distance_gate_agrees_with_true_levenshtein(left: str, right: str) -> None:
     """`_edit_distance_within(l, r, 1)` must equal `levenshtein(l, r) <= 1`.
 
     The name gate's whole tolerance rides this predicate: too loose lets a
@@ -454,3 +454,145 @@ def test_no_printed_group_means_no_claim() -> None:
 
     assert isinstance(verdict, SlottingInput)
     assert verdict.blood_group is None
+
+
+# -- lab-dob-cross-check: the DOB cascade ---------------------------------
+
+_PASSPORT_DOB = date(1989, 11, 12)
+
+
+def _hiv() -> list[dict[str, object]]:
+    return [{"name": "ВИЧ"}]
+
+
+def test_a_matching_printed_birthdate_passes_and_sets_no_mismatch() -> None:
+    verdict = match_perception(
+        _facts(analyses=_hiv(), patient_date_of_birth="1989-11-12"),
+        _snapshot(),
+        "document",
+        passport_dob=_PASSPORT_DOB,
+    )
+
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.dob_mismatch is None
+    assert verdict.decisions  # the ordinary filled input
+
+
+def test_a_differing_birthdate_sets_the_mismatch_and_empties_the_decisions() -> None:
+    verdict = match_perception(
+        _facts(analyses=_hiv(), patient_date_of_birth="1990-01-02"),
+        _snapshot(),
+        "document",
+        passport_dob=_PASSPORT_DOB,
+    )
+
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.dob_mismatch == DobMismatch(
+        printed=date(1990, 1, 2), passport=_PASSPORT_DOB
+    )
+    # The rulebook refuses before any slot claim matters, so claiming one here
+    # would only be a fact nobody may act on.
+    assert verdict.decisions == []
+    assert verdict.in_panel is False
+
+
+@pytest.mark.parametrize(
+    "printed",
+    [
+        "",
+        "   ",
+        "not-a-date",
+        "12.11.1989",  # not ISO — the eye's contract says it must be
+        "1989",  # year-only is «no date», never a partial credit
+    ],
+)
+def test_no_printed_birthdate_behaves_exactly_as_today(printed: str) -> None:
+    verdict = match_perception(
+        _facts(analyses=_hiv(), patient_date_of_birth=printed),
+        _snapshot(),
+        "document",
+        passport_dob=_PASSPORT_DOB,
+    )
+
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.dob_mismatch is None
+    assert verdict.decisions
+
+
+def test_an_absent_birthdate_key_behaves_exactly_as_today() -> None:
+    verdict = match_perception(
+        _facts(analyses=_hiv()), _snapshot(), "document", passport_dob=_PASSPORT_DOB
+    )
+
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.dob_mismatch is None
+
+
+def test_an_iso_datetime_is_read_as_its_date() -> None:
+    # The eye returns ISO by contract; the shipped `_parse_form_date` takes the
+    # first 10 characters, so a timestamp is a DATE and not garbage.
+    verdict = match_perception(
+        _facts(analyses=_hiv(), patient_date_of_birth="1989-11-12T00:00:00"),
+        _snapshot(),
+        "document",
+        passport_dob=_PASSPORT_DOB,
+    )
+
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.dob_mismatch is None
+
+
+def test_no_passport_birthdate_falls_back_to_the_name_rule() -> None:
+    verdict = match_perception(
+        _facts(analyses=_hiv(), patient_date_of_birth="1990-01-02"),
+        _snapshot(),
+        "document",
+        passport_dob=None,
+    )
+
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.dob_mismatch is None
+
+
+def test_the_old_three_argument_call_is_still_valid() -> None:
+    # ~30 shipped call sites pass three positional arguments; the new parameters
+    # are keyword-only WITH defaults precisely so none of them has to change.
+    verdict = match_perception(_facts(analyses=_hiv()), _snapshot(), "document")
+
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.dob_mismatch is None
+
+
+def test_the_video_arm_ignores_the_birthdate() -> None:
+    # A clip prints nothing; the video arm decides on doc_type alone.
+    verdict = match_perception(
+        _facts(
+            doc_type=DocType.ULTRASOUND_VIDEO.value,
+            patient_date_of_birth="1990-01-02",
+        ),
+        _snapshot(),
+        "video",
+        passport_dob=_PASSPORT_DOB,
+    )
+
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.dob_mismatch is None
+    assert verdict.is_ultrasound is True
+
+
+def test_a_failed_name_gate_is_never_rescued_by_a_matching_birthdate() -> None:
+    # design §7: a matching DOB never RESCUES a failed name gate. The belt is a
+    # SECOND signature, never a substitute for the first.
+    verdict = match_perception(
+        _facts(
+            patient_name="Karimova Aziza",
+            analyses=_hiv(),
+            patient_date_of_birth="1989-11-12",
+        ),
+        _snapshot(),
+        "document",
+        passport_dob=_PASSPORT_DOB,
+    )
+
+    assert isinstance(verdict, Escalation)
+    assert verdict.reason is EscalationReason.UNKNOWN_WHOSE
