@@ -760,9 +760,9 @@ def test_a_dob_mismatch_is_rejected_with_its_own_verdict() -> None:
 
 
 def test_the_dob_gate_fires_before_not_in_panel() -> None:
-    # The verdict must say WHY the file was refused. «Нет в списке» on another
-    # girl's form would send the lab hunting for a panel item that was never
-    # missing.
+    # The verdict must say WHY the file was refused. A NOT_IN_PANEL line on
+    # another girl's form would send the lab hunting for a panel item that was
+    # never missing.
     _snapshot, verdict = apply_slotting(
         _snap(),
         _input(in_panel=False, decisions=[], dob_mismatch=_mismatch()),
@@ -774,8 +774,8 @@ def test_the_dob_gate_fires_before_not_in_panel() -> None:
 
 
 def test_the_dob_gate_fires_before_the_freshness_gate() -> None:
-    # Same reason: whether ANOTHER girl's form is fresh is irrelevant, and
-    # «Старше 2 недель» would invite the lab to reprint it.
+    # Same reason: whether ANOTHER girl's form is fresh is irrelevant, and a
+    # REJECTED_OLD line would invite the lab to reprint it.
     _snapshot, verdict = apply_slotting(
         _snap(),
         _input(

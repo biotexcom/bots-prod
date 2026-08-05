@@ -1624,6 +1624,12 @@ class LabIntakeService:
         )
         if not mixed_up:
             await self._remember_cleared_siblings(send_id, belt)
+        # The stash stores `file_kind` as a plain str (JSON), but the value was
+        # WRITTEN by `_fork_exception` from `ctx.file_kind` — ours, never a
+        # model's — so the cast restores what the round trip erased. A junk
+        # value could only come from a hand-edited FSM entry, and even then it
+        # degrades: `MIME_BY_KIND.get` falls back and the download reads it as
+        # a non-video.
         files = tuple((e.file_id, cast("FileKind", e.file_kind)) for e in belt)
         logger.info(
             "lab_mixup_answer_received",

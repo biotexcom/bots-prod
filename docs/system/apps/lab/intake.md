@@ -692,7 +692,7 @@ the app reads the on-disk `file_path` directly; the server runs as `user 1001:10
   park/retry: an error falls to the `except Exception` catch-all → enqueued
   (`file_kind="video"`, `file_queued` event, `⏳ queued` line), the poller re-runs the
   video branch (re-`get_file` re-downloads; conduit-1a re-derives `mime` from
-  `file_kind` via `_MIME_BY_KIND`), `dead` at the cap. The intake catch-all still
+  `file_kind` via `MIME_BY_KIND`), `dead` at the cap. The intake catch-all still
   guarantees «never lose the file, never freeze the reply». (conduit-1a: a GCS-upload
   failure inside capture does NOT park — the `files` row survives with `gs_uri=NULL`
   and the Claude fallback reads the local path.)
