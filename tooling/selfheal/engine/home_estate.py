@@ -228,20 +228,45 @@ _PRESCRIPTION_PROBE = (
 )
 
 
+def _prescription(items: Sequence[str], *, artifact_path: str) -> tuple[str, str]:
+    """`(action, probe)` from already-rendered item lines — the ONE template.
+
+    Both producers of a stale-claim work order go through here, so a fixer
+    meets identical wording whoever queued the row.
+    """
+    numbered = "\n".join(f"{n}. {item}" for n, item in enumerate(items, start=1))
+    return (
+        _PRESCRIPTION_HEAD.format(artifact_path=artifact_path) + numbered,
+        _PRESCRIPTION_PROBE.format(artifact_path=artifact_path),
+    )
+
+
 def build_findings_prescription(
     findings: Sequence[AuditFinding], *, artifact_path: str
 ) -> tuple[str, str]:
-    """`(action, probe)` for a cluster of stale claims — ONE work order.
-
-    Shared by the audit's own findings and by the f6 backfill script, so a
-    fixer meets the same wording whoever queued the row.
-    """
-    items = "\n".join(
-        f"{n}. {f.file}:{f.line} — «{f.claim}» → «{f.live_truth}» ({f.source})"
-        for n, f in enumerate(findings, start=1)
+    """`(action, probe)` for a cluster of stale claims an AUDIT found."""
+    return _prescription(
+        [
+            f"{f.file}:{f.line} — «{f.claim}» → «{f.live_truth}» ({f.source})"
+            for f in findings
+        ],
+        artifact_path=artifact_path,
     )
-    action = _PRESCRIPTION_HEAD.format(artifact_path=artifact_path) + items
-    return action, _PRESCRIPTION_PROBE.format(artifact_path=artifact_path)
+
+
+def build_evidence_prescription(
+    evidences: Sequence[str], *, artifact_path: str
+) -> tuple[str, str]:
+    """`(action, probe)` for PARKED findings, whose evidence is free text.
+
+    The pilot's rows were written by hand and already read
+    "file:line: the skill says «…». Live source says «…»", so they are
+    enumerated VERBATIM rather than parsed into fields — a lossy regex over
+    someone else's prose would drop exactly the detail a fixer needs.
+    """
+    return _prescription(
+        [evidence.strip() for evidence in evidences], artifact_path=artifact_path
+    )
 
 
 async def _record_failed_attempt(
