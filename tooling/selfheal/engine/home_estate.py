@@ -1016,22 +1016,41 @@ def passport_audit_seed(path: str, *, seed_key: str) -> RepairSeed:
 async def _ensure_audit_row(
     pool: asyncpg.Pool, store: SelfhealStore, path: str, *, run_id: int
 ) -> QueuedRepair | None:
-    """An open home-lane row for `path`, queueing one if none is open yet.
+    """An open PASSPORT row for `path`, queueing one if none is open yet.
 
     The owner asks for a skill by name, not by repair id, and until the
     checker has swept there is usually no row at all. `insert_repair_seed`
     resolves the path to a registered artifact, so an unregistered path
     queues nothing and the caller says so.
+
+    Only a PASSPORT-class row is reused. A skill may well have an open
+    content-fix row (its corrections) at the same time, and recording an
+    audit's outcome there would close a legitimate work order `became_task`
+    and file a duplicate of it — the audit queues its own row instead.
     """
     queued = await fetch_home_skill_repairs(pool, limit=200)
-    existing = next((r for r in queued if r.artifact_path == path), None)
+    existing = next(
+        (
+            r
+            for r in queued
+            if r.artifact_path == path and r.repair_class in PASSPORT_CLASSES
+        ),
+        None,
+    )
     if existing is not None:
         return existing
     await store.insert_repair_seed(
         passport_audit_seed(path, seed_key=f"manual-passport-{path}-{run_id}")
     )
     refreshed = await fetch_home_skill_repairs(pool, limit=200)
-    return next((r for r in refreshed if r.artifact_path == path), None)
+    return next(
+        (
+            r
+            for r in refreshed
+            if r.artifact_path == path and r.repair_class in PASSPORT_CLASSES
+        ),
+        None,
+    )
 
 
 async def _audit_one(pool: asyncpg.Pool, path: str) -> None:

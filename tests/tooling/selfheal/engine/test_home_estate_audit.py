@@ -18,6 +18,7 @@ from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.engine.conductor import ConductorConfig, _Tally
 from tooling.selfheal.engine.home_estate import (
     HomeContext,
+    _ensure_audit_row,
     parse_audit_answer,
     run_passport_audit,
 )
@@ -308,6 +309,48 @@ async def test_a_stamp_on_an_unknown_path_fails_the_attempt(
     assert row is not None
     assert row["status"] == "open"
     assert row["verdict"] == "red"
+
+
+async def test_the_manual_audit_never_attaches_to_a_content_fix_row(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    # A skill can hold an OPEN content-fix row (its corrections) while an
+    # audit is asked for. The audit must NOT record its outcome on that row:
+    # findings would close a legitimate work order `became_task` and file a
+    # duplicate of it. It queues its own passport row instead.
+    path = _live_skill(tmp_path, "busy-skill")
+    fix_id = await _seed_home_skill(
+        selfheal_pool, path, repair_class="skill_content_stale"
+    )
+    store = SelfhealStore(selfheal_pool)
+    run_id = await store.insert_run(run_type="manual", triggered_by="owner")
+
+    repair = await _ensure_audit_row(selfheal_pool, store, path, run_id=run_id)
+
+    assert repair is not None
+    assert repair.repair_id != fix_id
+    assert repair.repair_class == "passport_missing"
+    fix_row = await selfheal_pool.fetchrow(
+        "SELECT status FROM repairs WHERE id = $1", fix_id
+    )
+    assert fix_row is not None
+    assert fix_row["status"] == "open"  # untouched
+
+
+async def test_the_manual_audit_reuses_an_open_passport_row(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    path = _live_skill(tmp_path, "already-queued")
+    audit_id = await _seed_home_skill(
+        selfheal_pool, path, repair_class="passport_missing"
+    )
+    store = SelfhealStore(selfheal_pool)
+    run_id = await store.insert_run(run_type="manual", triggered_by="owner")
+
+    repair = await _ensure_audit_row(selfheal_pool, store, path, run_id=run_id)
+
+    assert repair is not None
+    assert repair.repair_id == audit_id
 
 
 def test_parse_audit_answer_is_fail_closed() -> None:
