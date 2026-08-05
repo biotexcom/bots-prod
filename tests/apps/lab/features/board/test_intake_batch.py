@@ -245,3 +245,67 @@ def test_lock_dict_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
     for sid in range(20):
         intake_batch._lock(sid)  # all idle (never acquired)
     assert len(intake_batch._SEND_LOCKS) <= 4
+
+
+# ---- lab-dob-cross-check: the disarmed re-submit --------------------------
+
+
+def _resubmit(intake: LabIntakeService, files: list[tuple[str, str]]) -> None:
+    intake_batch.resubmit_disarmed(
+        intake,
+        send_id=5,
+        group_id=GROUP_ID,
+        thread_id=THREAD_ID,
+        operator_id=1,
+        files=files,  # type: ignore[arg-type]
+    )
+
+
+async def test_resubmit_disarmed_runs_each_file_with_the_belt_off() -> None:
+    """A SECOND entry into this same collector — a human's word, not a new
+    arrival — so it inherits the per-send lock, the supervised task set and the
+    E2E drain for free."""
+    intake = AsyncMock(spec=LabIntakeService)
+
+    _resubmit(intake, [("f1", "photo"), ("f2", "document")])
+    await intake_batch.drain_pending_batch_intake()
+
+    runs = intake.intake_file.await_args_list
+    assert [c.kwargs["file_id"] for c in runs] == ["f1", "f2"]
+    assert all(c.kwargs["disarm_sibling_belt"] is True for c in runs)
+    # MIME_BY_KIND, imported not copied — `document` is a PDF, never
+    # octet-stream (which would force every retried PDF off the native reader).
+    assert [c.kwargs["mime"] for c in runs] == ["image/jpeg", "application/pdf"]
+    # A re-run is not an arrival: there is no message to anchor to.
+    assert all(c.kwargs["source_message_id"] is None for c in runs)
+
+
+async def test_resubmit_disarmed_serializes_against_a_pack_on_the_same_send(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    intake = AsyncMock(spec=LabIntakeService)
+    sender = AsyncMock(spec=GroupSender)
+    intake.claim_buffered.return_value = True
+    intake.journal_drop.return_value = 1
+    order: list[str] = []
+    running = asyncio.Event()
+    release = asyncio.Event()
+
+    async def _slow(**kwargs: object) -> bool:
+        order.append(str(kwargs["file_id"]))
+        if kwargs["file_id"] == "pack":
+            running.set()
+            await release.wait()
+        return True
+
+    intake.intake_file.side_effect = _slow
+
+    await _submit(intake, sender, file_id="pack")
+    await running.wait()
+    _resubmit(intake, [("rerun", "photo")])
+    await asyncio.sleep(0)
+    assert order == ["pack"]  # the re-run is BEHIND the lock, not racing it
+    release.set()
+    await intake_batch.drain_pending_batch_intake()
+
+    assert order == ["pack", "rerun"]

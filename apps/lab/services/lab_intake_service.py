@@ -19,7 +19,7 @@ import tempfile
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal, cast
 from uuid import uuid4
 
 import asyncpg
@@ -206,6 +206,60 @@ class RepaintOutcome:
     posted_message_id: int | None = None
 
 
+def _record_events(
+    snapshot: LabSnapshot,
+    inp: SlottingInput,
+    *,
+    verdict: FileVerdict,
+    dialog_id: int | None,
+    operator_id: int,
+    sibling_belt_disarmed: bool,
+) -> list[LabEventRow]:
+    """The `lab_events` rows one `record()` call writes: one ANALYSIS_SLOTTED per
+    slot this file filled, or one ANALYSIS_REJECTED.
+
+    Lifted out of `record`'s `mutate` so that function stays under the C901
+    complexity ratchet; the branching is unchanged."""
+    payload: dict[str, Any] = {
+        "dialog_id": dialog_id,  # ф2 two-way link
+        "file_id": inp.file_id,
+        "verdict": verdict.value,
+    }
+    if verdict in _ACCEPT_VERDICTS:
+        if sibling_belt_disarmed:
+            # §4.6a: the audit mark that a human's WORD, not a birthdate,
+            # separated the twins.
+            payload["sibling_belt_disarmed"] = True
+        return [
+            (
+                LabEventType.ANALYSIS_SLOTTED,
+                {**payload, "panel_item": slot.panel_item},
+                operator_id,
+            )
+            for slot in snapshot.slots
+            if slot.filled and slot.file_id == inp.file_id
+        ]
+    if inp.duplicate_of is not None:
+        payload["duplicate_of_contact_id"] = inp.duplicate_of.contact_id
+    if inp.dob_mismatch is not None:
+        # The audit record of WHAT was compared — a visible false rejection
+        # (~1% of genuinely-hers dated forms) is answered from these two dates,
+        # not from a second read.
+        payload["printed_dob"] = inp.dob_mismatch.printed.isoformat()
+        payload["passport_dob"] = inp.dob_mismatch.passport.isoformat()
+    return [(LabEventType.ANALYSIS_REJECTED, payload, operator_id)]
+
+
+@dataclass(frozen=True, slots=True)
+class MixupOutcome:
+    """What the worker's answer settled (lab-dob-cross-check §4.6a). `files` is
+    empty on «mixed up» — nothing is counted — and on a refused (unmatched)
+    line."""
+
+    mixed_up: bool
+    files: tuple[tuple[str, FileKind], ...] = ()
+
+
 @dataclass(frozen=True, slots=True)
 class _FileCtx:
     """The per-file coordinates threaded through the intake orchestration —
@@ -314,6 +368,10 @@ class LabIntakeService:
         # ф3 §4.5: a tool-layer-validated «группа крови» value (None when the
         # operator was unsure) — fires the blood hook when it closes the blood slot.
         blood_type: str | None = None,
+        # lab-dob-cross-check §4.6a: this run followed a human's «no mix-up»
+        # answer. Recorded on an ACCEPTED file's event as the audit mark that a
+        # WORD, not a birthdate, separated the twins.
+        sibling_belt_disarmed: bool = False,
     ) -> dict[str, Any]:
         """The tool's write path (CODE authority): atomically read the snapshot
         under the row lock → apply_slotting → persist (analysis_slotted per filled
@@ -356,37 +414,14 @@ class LabIntakeService:
                 file_kind=file_kind,
             )
             captured["verdict"] = verdict
-            if verdict in _ACCEPT_VERDICTS:
-                events: list[LabEventRow] = [
-                    (
-                        LabEventType.ANALYSIS_SLOTTED,
-                        {
-                            "dialog_id": dialog_id,  # ф2 two-way link
-                            "file_id": inp.file_id,
-                            "panel_item": slot.panel_item,
-                            "verdict": verdict.value,
-                        },
-                        operator_id,
-                    )
-                    for slot in new_snap.slots
-                    if slot.filled and slot.file_id == inp.file_id
-                ]
-            else:
-                payload: dict[str, Any] = {
-                    "dialog_id": dialog_id,  # ф2 two-way link
-                    "file_id": inp.file_id,
-                    "verdict": verdict.value,
-                }
-                if inp.duplicate_of is not None:
-                    payload["duplicate_of_contact_id"] = inp.duplicate_of.contact_id
-                if inp.dob_mismatch is not None:
-                    # The audit record of WHAT was compared — a visible false
-                    # rejection (~1% of genuinely-hers dated forms) is answered
-                    # from these two dates, not from a re-read.
-                    payload["printed_dob"] = inp.dob_mismatch.printed.isoformat()
-                    payload["passport_dob"] = inp.dob_mismatch.passport.isoformat()
-                events = [(LabEventType.ANALYSIS_REJECTED, payload, operator_id)]
-            return new_snap, events
+            return new_snap, _record_events(
+                new_snap,
+                inp,
+                verdict=verdict,
+                dialog_id=dialog_id,
+                operator_id=operator_id,
+                sibling_belt_disarmed=sibling_belt_disarmed,
+            )
 
         new_snap = await self._repo.apply_to_snapshot(send_id, mutate)
         verdict = captured["verdict"]
@@ -1385,6 +1420,7 @@ class LabIntakeService:
             # printed group and only fires the sink when the blood slot closed
             # on THIS call, so passing it unconditionally is safe.
             blood_type=verdict.blood_group,
+            sibling_belt_disarmed=disarm_sibling_belt,
         )
         return _MatchOutcome()
 
@@ -1546,6 +1582,71 @@ class LabIntakeService:
         data = await self._topic_state(group_id, thread_id).get_data()
         parsed = (PendingGlanceFile.parse(raw) for raw in data.get("pending_files", []))
         return [entry for entry in parsed if entry is not None]
+
+    async def resolve_mixup_answer(
+        self, *, send_id: int, group_id: int, thread_id: int, facts: dict[str, Any]
+    ) -> MixupOutcome:
+        """The worker answered the ONE mix-up question (§4.6a).
+
+        «No mix-up» → every stashed BELT file is handed back for a re-run with
+        the belt disarmed, and the siblings the answer covered are remembered on
+        her send so later files of the pack pass without asking again.
+        «Mixed up» → the whole stashed tail is dropped, nothing is written; the
+        worker files those forms where they belong.
+
+        BOTH branches clear the belt's entries. Leaving them would keep the
+        once-per-pack check permanently true — so a genuinely NEW sibling could
+        never be asked about — and a later RELAY_OUT confirm would carry them as
+        «the glance files it answers»."""
+        entries = await self._read_pending_files(group_id, thread_id)
+        belt = [e for e in entries if e.sibling_names]
+        token = facts.get("file")
+        mixed_up = facts.get("mixed_up")
+        # `isinstance(v, bool)` on purpose: an int 1 is NOT an answer. The token
+        # only VALIDATES that the answer belongs to a hanging question (§5.11's
+        # hallucination bound) — the question is per-PACK, so it never selects
+        # WHICH files re-run.
+        if (
+            not belt
+            or not isinstance(mixed_up, bool)
+            or not any(f"[file {token}]" in e.marker for e in belt)
+        ):
+            logger.warning(
+                "lab_mixup_answer_unmatched",
+                send_id=send_id,
+                file=token,
+                belt_entries=len(belt),
+            )
+            return MixupOutcome(mixed_up=False)
+        keep = [e for e in entries if not e.sibling_names]
+        await self._topic_state(group_id, thread_id).update_data(
+            pending_files=[e.dump() for e in keep]
+        )
+        if not mixed_up:
+            await self._remember_cleared_siblings(send_id, belt)
+        files = tuple((e.file_id, cast("FileKind", e.file_kind)) for e in belt)
+        logger.info(
+            "lab_mixup_answer_received",
+            send_id=send_id,
+            mixed_up=mixed_up,
+            files=[f for f, _ in files],
+        )
+        return MixupOutcome(mixed_up=mixed_up, files=() if mixed_up else files)
+
+    async def _remember_cleared_siblings(
+        self, send_id: int, belt: list[PendingGlanceFile]
+    ) -> None:
+        """Union the answered siblings onto the snapshot's ROUND-scoped mark,
+        deduped and order-stable, so later files of the pack pass the belt
+        without a second question."""
+        answered = [name for entry in belt for name in entry.sibling_names]
+
+        def mutate(snap: LabSnapshot) -> tuple[LabSnapshot, list[LabEventRow]]:
+            merged = list(snap.mixup_cleared_names)
+            merged += [n for n in answered if n not in merged]
+            return snap.model_copy(update={"mixup_cleared_names": tuple(merged)}), []
+
+        await self._repo.apply_to_snapshot(send_id, mutate)
 
     async def complete_collection(
         self, send_id: int, *, group_id: int, operator_id: int

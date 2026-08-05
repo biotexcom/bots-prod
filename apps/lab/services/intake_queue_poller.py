@@ -55,7 +55,10 @@ _SYSTEM_OPERATOR = 0
 # lab documents are overwhelmingly PDFs, and Gemini `Part.from_uri` cannot read a
 # PDF sent as octet-stream — octet-stream would force every retried PDF off the
 # native reader onto the costlier Claude fallback.
-_MIME_BY_KIND: dict[FileKind, str] = {
+# PUBLIC since lab-dob-cross-check: the disarmed re-submit
+# (`intake_batch.resubmit_disarmed`) is a SECOND consumer and imports it rather
+# than copying the reasoning above.
+MIME_BY_KIND: dict[FileKind, str] = {
     "video": "video/mp4",
     "photo": "image/jpeg",
     "document": "application/pdf",
@@ -238,7 +241,7 @@ async def _finish_retry(
         send_id=row.send_id,
         file_id=row.file_id,
         file_kind=row.file_kind,
-        mime=_MIME_BY_KIND.get(row.file_kind, "application/octet-stream"),
+        mime=MIME_BY_KIND.get(row.file_kind, "application/octet-stream"),
         group_id=cfg.group_id,
         thread_id=row.thread_id,
         operator_id=_SYSTEM_OPERATOR,

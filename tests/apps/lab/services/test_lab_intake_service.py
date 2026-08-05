@@ -2700,6 +2700,235 @@ async def test_the_repaint_restates_a_wrong_dob_fact_from_the_trail(
     svc._prefetcher.claim.assert_not_awaited()
 
 
+# ---- lab-dob-cross-check: the answer round --------------------------------
+
+
+def _mixup_facts(*, file: str = "f42", mixed_up: object = False) -> dict[str, Any]:
+    return {"kind": "mixup_answer", "file": file, "mixed_up": mixed_up}
+
+
+async def _stash(
+    svc: Any, *, file_id: str, record_id: int, siblings: tuple[str, ...]
+) -> None:
+    await svc._stash_pending_file(
+        group_id=-100,
+        thread_id=5,
+        entry=PendingGlanceFile(
+            file_id=file_id,
+            file_kind="photo",
+            category=FileCategory.ANALYSIS_FORM.value,
+            marker=f"[file f{record_id}] analysis_form [disputed_match: …]",
+            sibling_names=siblings,
+        ),
+    )
+
+
+async def _resolve(svc: Any, sid: int, facts: dict[str, Any]) -> Any:
+    return await svc.resolve_mixup_answer(
+        send_id=sid, group_id=-100, thread_id=5, facts=facts
+    )
+
+
+async def test_a_no_mixup_answer_returns_every_stashed_belt_file_and_clears_them(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _stash(svc, file_id="f1", record_id=42, siblings=(SIBLING,))
+    await _stash(svc, file_id="f2", record_id=43, siblings=(SIBLING,))
+
+    outcome = await _resolve(svc, sid, _mixup_facts())
+
+    assert outcome.mixed_up is False
+    assert outcome.files == (("f1", "photo"), ("f2", "photo"))
+    assert await _stashed(svc, -100, 5) == []
+
+
+async def test_a_no_mixup_answer_writes_the_cleared_sibling_names_to_the_snapshot(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # So later files of the pack pass the belt without asking again.
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _stash(svc, file_id="f1", record_id=42, siblings=(SIBLING,))
+
+    await _resolve(svc, sid, _mixup_facts())
+
+    assert (await repo.read_snapshot(sid)).mixup_cleared_names == (SIBLING,)
+
+
+async def test_a_mixed_up_answer_clears_the_stash_and_returns_nothing(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # «Mixed up» → the whole tail is NOT counted; nothing is written.
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _stash(svc, file_id="f1", record_id=42, siblings=(SIBLING,))
+
+    outcome = await _resolve(svc, sid, _mixup_facts(mixed_up=True))
+
+    assert outcome.mixed_up is True
+    assert outcome.files == ()
+    assert await _stashed(svc, -100, 5) == []
+    assert (await repo.read_snapshot(sid)).mixup_cleared_names == ()
+
+
+async def test_both_branches_clear_the_belt_stash_entries(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    """Leaving them would keep the once-per-pack check permanently true, so a
+    genuinely NEW sibling could never be asked about — and a later RELAY_OUT
+    confirm would carry them as «the glance files it answers»."""
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _stash(svc, file_id="f1", record_id=42, siblings=(SIBLING,))
+    await _resolve(svc, sid, _mixup_facts(mixed_up=True))
+    await _stash(svc, file_id="f2", record_id=43, siblings=(SIBLING,))
+    await _resolve(svc, sid, _mixup_facts(file="f43"))
+
+    assert await _stashed(svc, -100, 5) == []
+
+
+async def test_only_the_belt_entries_are_taken(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _stash(svc, file_id="f1", record_id=42, siblings=(SIBLING,))
+    await _stash(svc, file_id="unreadable", record_id=99, siblings=())
+
+    outcome = await _resolve(svc, sid, _mixup_facts())
+
+    assert outcome.files == (("f1", "photo"),)
+    survivors = await _stashed(svc, -100, 5)
+    assert [e.file_id for e in survivors] == ["unreadable"]
+
+
+async def test_a_facts_line_naming_no_stashed_file_is_refused_and_logged(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    """§5.11's hallucination bound: the token is used ONLY to validate that the
+    answer belongs to a hanging question, never to select which files re-run."""
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _stash(svc, file_id="f1", record_id=42, siblings=(SIBLING,))
+
+    with structlog.testing.capture_logs() as logs:
+        outcome = await _resolve(svc, sid, _mixup_facts(file="f999"))
+
+    assert outcome.mixed_up is False
+    assert outcome.files == ()
+    assert any(e["event"] == "lab_mixup_answer_unmatched" for e in logs)
+    assert await _stashed(svc, -100, 5) != []  # nothing cleared
+
+
+async def test_an_answer_with_no_belt_entry_at_all_is_refused(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+
+    with structlog.testing.capture_logs() as logs:
+        outcome = await _resolve(svc, sid, _mixup_facts())
+
+    assert outcome.files == ()
+    assert any(e["event"] == "lab_mixup_answer_unmatched" for e in logs)
+
+
+@pytest.mark.parametrize("value", ["yes", 1, 0, None, "false"])
+async def test_a_malformed_mixed_up_value_is_refused(
+    make_intake_service: Callable[..., Awaitable[Any]], value: object
+) -> None:
+    # Only a real bool counts — `isinstance(v, bool)`, so an int 1 is refused
+    # too. A brain that answers in prose must not accidentally count a file.
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _stash(svc, file_id="f1", record_id=42, siblings=(SIBLING,))
+
+    with structlog.testing.capture_logs() as logs:
+        outcome = await _resolve(svc, sid, _mixup_facts(mixed_up=value))
+
+    assert outcome.files == ()
+    assert any(e["event"] == "lab_mixup_answer_unmatched" for e in logs)
+    assert await _stashed(svc, -100, 5) != []
+
+
+async def test_the_cleared_names_union_with_what_is_already_there(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    snap = await repo.read_snapshot(sid)
+    await repo.set_snapshot(
+        sid, snap.model_copy(update={"mixup_cleared_names": ("Karimova Aziza",)})
+    )
+    await _stash(svc, file_id="f1", record_id=42, siblings=(SIBLING,))
+
+    await _resolve(svc, sid, _mixup_facts())
+
+    assert (await repo.read_snapshot(sid)).mixup_cleared_names == (
+        "Karimova Aziza",
+        SIBLING,
+    )
+
+
+async def test_a_disarmed_accepted_file_records_the_audit_mark(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # The audit mark that a HUMAN'S WORD, not a birthdate, separated the twins.
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+        disarm_sibling_belt=True,
+    )
+
+    row = await repo._pool.fetchrow(
+        "SELECT payload FROM call_bot.lab_events "
+        "WHERE send_id=$1 AND event_type='analysis_slotted' ORDER BY id DESC LIMIT 1",
+        sid,
+    )
+    assert row is not None
+    assert dict(row["payload"])["sibling_belt_disarmed"] is True
+
+
+async def test_an_ordinary_run_carries_no_disarmed_mark(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+
+    await _drop(svc, sid, "f1")
+
+    row = await repo._pool.fetchrow(
+        "SELECT payload FROM call_bot.lab_events "
+        "WHERE send_id=$1 AND event_type='analysis_slotted' ORDER BY id DESC LIMIT 1",
+        sid,
+    )
+    assert row is not None
+    assert "sibling_belt_disarmed" not in dict(row["payload"])
+
+
+async def test_a_disarmed_run_still_honours_the_dob_gate(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    cleanup_pg: None,
+) -> None:
+    # Belt-only disarm: the human's word replaces the MISSING second signature,
+    # never a present one.
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _give_her_a_dob(svc, sid, _PASSPORT_DOB)
+    _stub_eye_with_printed_dob(svc, "1990-01-02")
+    svc._conductor = AsyncMock()
+
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+        disarm_sibling_belt=True,
+    )
+
+    snap = await repo.read_snapshot(sid)
+    assert snap.trail[-1].verdict is FileVerdict.REJECTED_WRONG_DOB
+
+
 # ---- lab-dob-cross-check: the known-file reuse exclusion ------------------
 
 
