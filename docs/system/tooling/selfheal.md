@@ -29,12 +29,19 @@ The machine has no UI; its surfaces are a CLI, a systemd timer, and DB rows.
 | The only DB writer | `tooling/selfheal/store.py::SelfhealStore` |
 | Frozen limits | `tooling/selfheal/engine/limits.py::EngineLimits` |
 | Weekly trigger | `tooling/selfheal/systemd/selfheal-saturday.timer` |
+| Home-skill lane | `tooling/selfheal/engine/home_estate.py::run_home_skill_repairs` |
+| Home lane CLI (`--list` / `--audit`) | `tooling/selfheal/engine/home_estate.py::_main` |
+| Current-versions fact sheet | `tooling/selfheal/versions.py::build_fact_sheet` |
+| Backups + the lease witness | `tooling/selfheal/home_files.py` |
+| f6 parked-findings backfill | `tooling/selfheal/seed_passport_findings.py::cluster_parked_findings` |
 
 ## The database — six tables
 Database `selfheal` (separate from the bot's). Schema: `tooling/selfheal/db/migrations/` —
 `001_init.sql`, then `002_f5a_expand.sql` (lifecycle columns + the `closed` status),
-`003_f5a_contract.sql` (the three CHECK laws below) and `004_f5a_null_holes.sql` (re-binds
-the open/closed laws with explicit NOT NULL arms — a bare CHECK passes on NULL).
+`003_f5a_contract.sql` (the three CHECK laws below), `004_f5a_null_holes.sql` (re-binds
+the open/closed laws with explicit NOT NULL arms — a bare CHECK passes on NULL),
+`005_decoy_status.sql` (the `decoy` terminal status) and `006_tool_kind.sql` (the `tool`
+artifact kind).
 Time is **UTC end-to-end** (D25); only the systemd trigger is 03:00 Europe/Kyiv.
 
 ### `artifacts` — the estate passport, one row per artifact
@@ -42,7 +49,7 @@ Time is **UTC end-to-end** (D25); only the systemd trigger is 03:00 Europe/Kyiv.
 |---|---|
 | `path` | Identity. A repo path, or the synthetic key `package:<plugin-id>` / `package:claude-code-cli` for packages, or an absolute path for memories. Unique among live rows (`idx_artifacts_live_path`). |
 | `world` | `dev` (this repo's estate) or `prod` (bot-facing brains). |
-| `kind` | `brain` · `rule` · `skill` · `command` · `hook` · `package` · `memory`. |
+| `kind` | `brain` · `rule` · `skill` · `command` · `hook` · `package` · `memory` · `tool` (machine-auxiliary scripts under `tooling/**`, except `tooling/selfheal/**` itself). |
 | `category`, `subject` | Free-text grouping and the human name. |
 | `verified_version`, `verified_at` | The passport: what was checked and when. `verified_at IS NULL` = unpassported (counted, never TTL-checked). |
 | `truth_sources` | The sources a re-verification must read. |
@@ -67,7 +74,7 @@ what to do about it, written when the row is QUEUED and never overwritten) · `r
 (the fixer's after-the-fact summary; it used to overwrite `action` and destroy the
 prescription) · `commit_sha`/`edits` · `attempts` · `verifier_model`/`verdict`/`green_tier`
 (`fact`/`model_opinion`) · `provisional_until_uses` · `status` (`open` · `fixed` · `reverted` ·
-`waiting` · `proposal` · `closed`) · `close_label` (`became_task`/`rejected`/`obsolete`) +
+`waiting` · `proposal` · `closed` · `decoy`) · `close_label` (`became_task`/`rejected`/`obsolete`) +
 `close_reason` (free text, MANDATORY) · `outcome` (`holding`/`recurred`) ·
 `tokens`/`cost_usd`/`run_id` · `meta`. **`meta.seed_key` is uniquely indexed**
 (`idx_repairs_seed_key`) — that is what makes every seeding, migration and detection
@@ -78,13 +85,18 @@ NULL arms re-bound in `004_f5a_null_holes.sql`):
 
 | Constraint | Law |
 |---|---|
-| `chk_repairs_status` | the six statuses above. `owner_reviewed` is GONE: it was terminal, no queue read it and no code left it, so a consumed finding was indistinguishable from an accepted-but-never-built one (65 rows died there). |
+| `chk_repairs_status` | the seven statuses above. `owner_reviewed` is GONE: it was terminal, no queue read it and no code left it, so a consumed finding was indistinguishable from an accepted-but-never-built one (65 rows died there). |
 | `chk_open_launchable` | `open` ⇒ non-empty `action` AND an `artifact_id` AND a probe starting `cmd: ` or `text: `. The DB cannot hold a row a run would fetch and put back. |
 | `chk_closed_reasoned` | `closed` ⇒ a known `close_label` AND a non-empty `close_reason`. A label alone repeats the graveyard in miniature — these rows have no browsing UI, so the row IS the record. |
 
 `meta` keys the machine writes: `hits` + `hit_days` + `evidence_log` (the friction counter) ·
 `reported_at` (the chat report stamped it) · `battery_verdict` · `revert_reason` ·
-`clustered_from` · `decoy`.
+`clustered_from` · `decoy` · and from the home lane: `passport_stamped` · `audit_model` ·
+`audit_session_id` · `backup` (the snapshot a home fix can be rolled back from) · `escaped`
+(the paths a lease violation touched).
+Repair classes the machine itself queues: `rot_ttl_expired` · `rot_citation_missing` ·
+`passport_missing` (an unpassported home skill) · `skill_content_stale` (its corrections) ·
+`home_lease_violation` (urgent — a home fixer wrote outside its lease).
 
 ### `package_updates` — the D23 update ledger
 `package` · `from_version`/`to_version` · `from_sha`/`to_sha` · `verified_by` (the smoke test)
@@ -155,18 +167,21 @@ by `tests/tooling/selfheal/engine/test_limits.py`:
 | `repairs_per_run` | 12 |
 | `attempts_per_repair` | 2 |
 | `run_wall_clock_s` | 3 h |
-| `run_budget_usd` | $10 |
+| `run_budget_usd` | $70 (owner 2026-08-04: run 18 proved 17 tasks fit in $43.87) |
 | `max_turns_per_session` | 150 |
+| `home_skill_repairs_per_run` | 4 (owner 2026-08-05 — 27 home skills = a full round in ~7 weeks) |
+| `home_skill_budget_usd` | $8 (owner 2026-08-05 — the crash barrier, not the working limit) |
 
 Engineering defaults below that line are NOT owner-pinned: decoys per run, the fixer/verifier
 timeouts, and the per-work caps (retro $8 · mock-sync $3 · checkup $2).
 
 ## Split accounting
-`run_budget_usd` ($10) meters the **repair loop only**. The Saturday works spend is recorded
-ON TOP and shown separately: `_Tally.cost_usd` is the repair loop, `_Tally.works_cost_usd` the
-works, and the run row carries the sum in `cost_usd` with the works share in
-`meta.works_cost_usd` (`conductor.py::_Tally`). A costly retro therefore never halves
-Saturday's repair capacity.
+`run_budget_usd` ($70) meters the **repair loop only**. The Saturday works spend and the
+home-skill lane's spend are recorded ON TOP and shown separately: `_Tally.cost_usd` is the
+repair loop, `_Tally.works_cost_usd` the works, `_Tally.home_cost_usd` the home lane, and the
+run row carries the sum in `cost_usd` with the shares in `meta.works_cost_usd` and
+`meta.home_skill_cost_usd` (`conductor.py::_Tally`). A costly retro — or a passport sweep —
+therefore never halves Saturday's repair capacity.
 
 ## The Saturday run, in order
 `conductor.py::_run_workload`, then `_run_with_pool`'s close-out:
@@ -194,9 +209,83 @@ Saturday's repair capacity.
 7. **Doors + owner-claim gates** — stop here unless the doors are open and the owner is not
    working in the checkout.
 8. **Decoys, then the repair loop** — under every limit above.
+8b. **The home-skill lane** — the out-of-repo estate, after the repair loop and inside the
+   same gates, metered by its own cap (`home_estate.py::run_home_skill_repairs`). Skipped
+   without a single network call when its queue is empty.
 9. **Close-out (after the run row is closed)** — archive the transcripts of unfinished
    repairs, dump the DB, prune to the newest 8 dumps. Each guarded on its own: a backup
    failure can never rewrite an honest run row.
+
+## The home lane — the estate that lives outside the repo
+The 27 global skills under `~/.claude/skills` are registered artifacts, but `seed_estate.py`
+registers each under the ABSOLUTE path of its live directory. Nothing about the git conveyor
+works for such a row: there is no branch to land, no diff to scope, nothing to `git reset`.
+Before this lane they were fetched by the git queue anyway, handed a worktree they could not
+use, and burned both attempts on `repair_fixer_made_no_commit`.
+
+**Which rows.** `repair_queue.py::is_home_skill(kind, path) := kind == "skill" and
+path.startswith("/")` — ONE predicate, spliced into both queue reads as `_HOME_SKILL_SQL`
+(`AND NOT …` for the git lane, `AND …` for the home one), so the two can never drift and a
+home row can never enter `_attempt_repair`. Memory files are absolute too but are
+`kind='memory'`, whose door is closed. Repo skills (`.claude/skills/*`) stay in the git lane:
+their truth is our own transcripts, not vendor docs.
+
+**Two branches**, by repair class (`home_estate.py::PASSPORT_CLASSES`):
+
+| Branch | Classes | What it does |
+|---|---|---|
+| Passport audit | `passport_missing`, `rot_ttl_expired` | Read-only. Re-verifies the skill against the fact sheet, then either stamps its passport or files what is stale. |
+| Content fix | anything else (`skill_content_stale`) | Writes, backed up and witnessed, judged by the same zero-context verifier the repo lane uses. |
+
+**The audit's gate is MECHANICAL and belongs to the conductor.** A passport is stamped only
+when the findings array is EMPTY — a `clean` verdict that lists a stale claim is treated as
+stale (owner 2026-08-04: stamping a known-bad skill restarts its rot clock and silences the
+checker for a whole TTL). A clean audit records `status='fixed'` with `verdict IS NULL` and
+`verifier_model IS NULL`, deliberately: an audit CHANGES nothing, so no independent judge
+weighed it. A stale one stamps nothing, opens ONE clustered `skill_content_stale` row and
+closes itself `became_task` naming that row.
+
+**The fact sheet** (`versions.py::build_fact_sheet`) is the audit's answer to "what is true
+today", and it is EXTRACTED, never generated: 42 subjects read mechanically from PyPI, npm,
+GitHub releases, endoflife.date and the Telegram changelog, built ONCE per run and handed to
+every auditor verbatim with an explicit ban on overriding it from memory. A dead or
+rate-limited source degrades to an explicit `unknown — could not read (…)` row; it never
+raises and never silently disappears. No queue ⇒ the sheet is never built.
+
+**Four fences on a home fixer**, because a skill lives outside every repo guard:
+1. the launch cwd is an isolated worktree, so every repo hook still binds;
+2. `--add-dir` leases the ONE declared skill dir — derived from the repair row, so no caller
+   can lease a different one;
+3. deny rules name the home settings and hooks by their `~/` paths as well as relatively;
+4. the WITNESS: a sha256 manifest of the whole home tree before and after
+   (`home_files.py::home_estate_digest` + `changes_outside`). The CLI's own docs say deny
+   rules "don't apply to arbitrary subprocesses that read or write files indirectly", so the
+   outcome is proven, not trusted.
+
+A violation restores the skill, fails the attempt, logs `home_witness_violation` at ERROR and
+queues an URGENT `home_lease_violation` row against `.claude/rules/selfheal.md` naming the
+escaped paths. **The witness DETECTS an escape; it cannot UNDO one** — only the leased skill
+is snapshotted, so the escaped write stays for a human to undo.
+
+**Delivery and rollback are file backups** (`home_files.py::backup_skill` / `restore_skill`),
+kept newest-2 per skill under `tooling/selfheal/backups/skills/<name>/` (gitignored). A failed
+backup ABORTS before the fixer launches — an unbacked tree is never edited. Every failure path
+restores; only a green verdict keeps the edit. An edit that changed nothing is a failed
+attempt: this lane measures the EDIT, the way the repo lane measures the commit.
+
+**Success is a DB stamp, not a commit** (owner-locked): a home repair records `status='fixed'`
+with `commit_sha IS NULL`, which `AttemptResult.__post_init__` permits (its consistency guards
+are one-directional).
+
+**Caps.** `home_skill_repairs_per_run=4` and `home_skill_budget_usd=$8`, both owner numbers
+(2026-08-05), metering the home lane ALONE — see «Split accounting».
+
+**Manual CLI** — `python -m tooling.selfheal.engine.home_estate`:
+- `--list` — read-only: the rows the lane would take, the caps, the live door values. Spends
+  nothing, changes nothing. (Use THIS to inspect wiring, never `conductor --run-type manual`,
+  which with the doors open is a production run.)
+- `--audit <skill dir>` — one owner-driven audit against the live DB; it queues the row it
+  records against if none is open yet, so the outcome always lands in the same ledger.
 
 ## Journaling an observation
 Any session that trips over a broken instruction records it — the markdown accumulator died
@@ -348,13 +437,17 @@ uv run python -m tooling.selfheal.engine.conductor --run-type manual --skip-work
 - Engine: `tooling/selfheal/engine/` — `conductor.py` · `launchers.py` · `limits.py` ·
   `claude_proc.py` · `repair_queue.py` · `decoys.py` · `interlocks.py` · `worktrees.py` ·
   `works.py` (the Saturday LLM legs + the retro verbs) · `batteries.py` (the manifest, the
-  runner, the judge, the sweep) · `hook_repair.py` (the two hook belts) · `trial.py`
+  runner, the judge, the sweep) · `hook_repair.py` (the two hook belts) · `trial.py` ·
+  `home_estate.py` (the out-of-repo lane: audit + content fix + its CLI)
 - Modules: `tooling/selfheal/` — `store.py` · `model.py` · `sanitize.py` · `checker.py` ·
   `packages.py` · `miner.py` · `retro.py` · `archive.py` · `journal.py` ·
   `journal_meta.py` (the pure friction counter) · `migrate_observations.py` ·
-  `seed_estate.py` · `seed_repairs.py` · `backfill_metrics.py`
+  `seed_estate.py` · `seed_repairs.py` · `backfill_metrics.py` ·
+  `versions.py` (the current-versions fact sheet) · `home_files.py` (backups + the witness) ·
+  `seed_passport_findings.py` (the f6 parked-findings backfill)
 - Schema: `tooling/selfheal/db/migrations/` — `001_init.sql` · `002_f5a_expand.sql` ·
-  `003_f5a_contract.sql` · `004_f5a_null_holes.sql`
+  `003_f5a_contract.sql` · `004_f5a_null_holes.sql` · `005_decoy_status.sql` ·
+  `006_tool_kind.sql`
 - Batteries: `tooling/selfheal/batteries/` — `manifest.json` + seven `battery-*.sh`
 - Trigger: `tooling/selfheal/systemd/selfheal-saturday.{timer,service}`
 - Guards: `tests/test_selfheal_guards.py` · `tests/tooling/selfheal/`
