@@ -43,6 +43,7 @@ from apps.lab.features.board.intake_render import file_reply
 from apps.lab.features.board.panels import BLOOD_SLOT_ID
 from apps.lab.features.board.render import force_uz, jump_url_for
 from apps.lab.features.board.templates import (
+    BRAIN_WORDED_VERDICTS,
     SILENT_VERDICTS,
     BoardTemplates,
     LabTransportMode,
@@ -985,21 +986,21 @@ class LabIntakeService:
         return None
 
     async def _post_trail_outcome(
-        self,
-        trail: FileTrail,
-        *,
-        group_id: int,
-        thread_id: int,
-        source_message_id: int | None,
+        self, trail: FileTrail, *, ctx: _FileCtx
     ) -> int | None:
         """Post a file's single outcome reply, or stay silent. Returns the
-        posted message id, or None when the verdict is silent (nothing said).
+        posted message id, or None when nothing was template-posted.
 
         The silence rule lives HERE and nowhere else (lab-one §4.15, owner
         2026-08-03: «чтобы с одного места»): three call paths used to build the
         reply themselves, so a rule written at the call sites would be the same
         defect in three copies. Each caller only honours a `None` return — none
-        of them re-tests the verdict."""
+        of them re-tests the verdict.
+
+        And so does the BRAIN-WORDED rule, for the same reason and pinned by the
+        same source drift-lock: a verdict whose FACT is code's but whose SENTENCE
+        is Claude's (queue §8) forks the fact to the conductor and posts no
+        template line."""
         if trail.verdict in SILENT_VERDICTS:
             # The slot card is the whole confirmation. The trail still records
             # WHICH file and why, which is exactly what this event is for.
@@ -1009,11 +1010,14 @@ class LabIntakeService:
                 verdict=trail.verdict.value,
             )
             return None
+        if trail.verdict in BRAIN_WORDED_VERDICTS:
+            await self._fork_wrong_dob(ctx, trail)
+            return None
         mid = await self._post_outcome_reply(
-            group_id,
-            thread_id,
+            ctx.group_id,
+            ctx.thread_id,
             file_reply(trail.verdict, trail.seen_description, trail.duplicate_of_name),
-            source_message_id=source_message_id,
+            source_message_id=ctx.source_message_id,
         )
         logger.info(
             "lab_intake_outcome_posted",
@@ -1022,6 +1026,58 @@ class LabIntakeService:
             message_id=mid,
         )
         return mid
+
+    async def _fork_wrong_dob(self, ctx: _FileCtx, trail: FileTrail) -> None:
+        """Tell the room, in Claude's words, that the file was refused because
+        the birthdate printed on it is not hers (design §4.5).
+
+        A STATEMENT, not a question: nothing is pending, so — unlike
+        `_fork_exception` — nothing is stashed and no answer is awaited."""
+        if self._conductor is None:
+            # Deliberately NOT `_fork_exception`'s park-and-page. That protects
+            # an UNDECIDED file, which would otherwise be LOST. This one is
+            # already RECORDED — only the sentence is missing, and parking it
+            # would re-run a decided file forever.
+            logger.warning(
+                "lab_wrong_dob_no_conductor",
+                send_id=ctx.send_id,
+                file_id=ctx.file_id,
+            )
+            return
+        record = await self._files.by_telegram_file_id(ctx.file_id)
+        # Read FRESH at fork time, so a passport corrected since the match is
+        # the date the room is told about (the self-heal §2.1 buys).
+        passport = await self._repo.contact_dob(ctx.send_id)
+        printed = trail.printed_dob.isoformat() if trail.printed_dob else "?"
+        # `wrong_dob` is a plain literal in the marker grammar, deliberately NOT
+        # an `EscalationReason` member: nothing is pending here, the code
+        # DECIDED. A `None` record degrades to «[file] …», the shipped behaviour.
+        head = file_marker_line(
+            record.id if record is not None else None, FileCategory.ANALYSIS_FORM
+        )
+        marker = (
+            f"{head} [wrong_dob: printed={printed} "
+            f"passport={passport.isoformat() if passport else '?'}] "
+            f"{trail.seen_description}".rstrip()
+        )
+        await self._conductor.submit(
+            TopicKey(chat_id=ctx.group_id, thread_id=ctx.thread_id),
+            TopicLine(
+                message_id=ctx.source_message_id or 0,
+                from_id=ctx.operator_id,
+                text=marker,
+                surface=Surface.LAB_OPERATOR.value,
+                ts=now_tashkent().isoformat(),
+                file_id=ctx.file_id,
+                file_kind=ctx.file_kind,
+            ),
+        )
+        logger.info(
+            "lab_wrong_dob_forked",
+            send_id=ctx.send_id,
+            file_id=ctx.file_id,
+            printed=printed,
+        )
 
     async def _finalize_recorded(
         self, ctx: _FileCtx, trail: FileTrail, snapshot: LabSnapshot
@@ -1032,12 +1088,7 @@ class LabIntakeService:
         check. Returns True when the file needs no retry."""
         outcome_row = ctx.queue_id if ctx.queue_id is not None else ctx.queue_row_id
         try:
-            mid = await self._post_trail_outcome(
-                trail,
-                group_id=ctx.group_id,
-                thread_id=ctx.thread_id,
-                source_message_id=ctx.source_message_id,
-            )
+            mid = await self._post_trail_outcome(trail, ctx=ctx)
             if outcome_row is not None and mid is not None:
                 await self._repo.set_queue_reply(outcome_row, mid)
             await self._sync_card(ctx.send_id, ctx.group_id, snapshot)
@@ -1088,6 +1139,7 @@ class LabIntakeService:
         *,
         send_id: int,
         file_id: str,
+        file_kind: FileKind,
         group_id: int,
         thread_id: int,
         reply_id: int | None,
@@ -1112,9 +1164,23 @@ class LabIntakeService:
                 if reply_id is None:
                     posted_message_id = await self._post_trail_outcome(
                         trail,
-                        group_id=group_id,
-                        thread_id=thread_id,
-                        source_message_id=None,
+                        ctx=_FileCtx(
+                            send_id=send_id,
+                            file_id=file_id,
+                            file_kind=file_kind,
+                            group_id=group_id,
+                            thread_id=thread_id,
+                            operator_id=operator_id,
+                            # TODAY's behaviour, preserved on purpose: this path
+                            # never had the file's message id, so a repainted
+                            # outcome is unanchored. Anchoring it properly is a
+                            # PRE-EXISTING gap (queue §9's rule vs the persisted
+                            # `QueueRow.source_message_id`), journaled to the
+                            # selfheal DB rather than fixed inside this phase.
+                            source_message_id=None,
+                            queue_id=None,
+                            queue_row_id=None,
+                        ),
                     )
                 await self._sync_card(send_id, group_id, snapshot)
             except Exception:
@@ -1197,12 +1263,7 @@ class LabIntakeService:
         # would really be «two places and an exception» (lab-one §4.15).
         # `mutate` appended `entry` last, so it IS `new_snap.trail[-1]` — no
         # lookup needed to find the row this call just wrote.
-        mid = await self._post_trail_outcome(
-            new_snap.trail[-1],
-            group_id=ctx.group_id,
-            thread_id=ctx.thread_id,
-            source_message_id=ctx.source_message_id,
-        )
+        mid = await self._post_trail_outcome(new_snap.trail[-1], ctx=ctx)
         outcome_row = ctx.queue_id if ctx.queue_id is not None else ctx.queue_row_id
         if outcome_row is not None and mid is not None:
             await self._repo.set_queue_reply(outcome_row, mid)

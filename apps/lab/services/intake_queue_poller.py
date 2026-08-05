@@ -135,6 +135,7 @@ async def _poll_one_row(
     outcome = await intake.repaint_from_trail(
         send_id=row.send_id,
         file_id=row.file_id,
+        file_kind=row.file_kind,
         group_id=cfg.group_id,
         thread_id=row.thread_id,
         reply_id=row.reply_message_id,

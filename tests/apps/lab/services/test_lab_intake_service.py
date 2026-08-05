@@ -1,6 +1,7 @@
 """LabIntakeService orchestration — record write-path + intake_file flow."""
 
 import asyncio
+import re
 from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import date, timedelta
 from types import SimpleNamespace
@@ -537,6 +538,7 @@ async def test_repaint_from_trail_repaints_without_operator(
     outcome = await svc.repaint_from_trail(
         send_id=send_id,
         file_id="f1",
+        file_kind="photo",
         group_id=-100,
         thread_id=9,
         reply_id=None,
@@ -556,6 +558,7 @@ async def test_repaint_returns_false_without_trail(
     outcome = await svc.repaint_from_trail(
         send_id=send_id,
         file_id="ghost",
+        file_kind="photo",
         group_id=-100,
         thread_id=9,
         reply_id=5,
@@ -1080,6 +1083,7 @@ async def test_repaint_renders_the_other_girls_name_to_telegram(
     outcome = await svc.repaint_from_trail(
         send_id=send_b,
         file_id="TG_NEW",
+        file_kind="photo",
         group_id=-100,
         thread_id=9,
         reply_id=None,
@@ -1669,6 +1673,7 @@ async def test_repaint_skips_repost_when_outcome_already_persisted(
     outcome = await svc.repaint_from_trail(
         send_id=send_id,
         file_id="f1",
+        file_kind="photo",
         group_id=-100,
         thread_id=9,
         reply_id=555,
@@ -1975,6 +1980,26 @@ async def test_the_retired_operator_machinery_is_gone() -> None:
 # ---- lab-one §4.15: the ONE seam that decides whether a file speaks -------
 
 
+def _seam_ctx() -> Any:
+    """The seam takes `_FileCtx` since lab-dob-cross-check: the wrong-dob branch
+    needs the send, the operator and the file kind, and `_FileCtx` exists for
+    exactly this (its own docstring: bundled so the helpers stay below the
+    argument cap)."""
+    from apps.lab.services.lab_intake_service import _FileCtx
+
+    return _FileCtx(
+        send_id=1,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=7,
+        operator_id=9,
+        source_message_id=None,
+        queue_id=None,
+        queue_row_id=None,
+    )
+
+
 @pytest.mark.parametrize(
     "verdict",
     [
@@ -2000,9 +2025,7 @@ async def test_the_seam_speaks_for_every_postable_verdict(
         processed_at=now_tashkent(),
     )
 
-    mid = await svc._post_trail_outcome(
-        trail, group_id=-100, thread_id=7, source_message_id=None
-    )
+    mid = await svc._post_trail_outcome(trail, ctx=_seam_ctx())
 
     assert mid is not None
     svc._bot.send_message.assert_awaited_once()
@@ -2023,9 +2046,7 @@ async def test_the_seam_stays_silent_for_the_silent_set(
     )
 
     with structlog.testing.capture_logs() as logs:
-        mid = await svc._post_trail_outcome(
-            trail, group_id=-100, thread_id=7, source_message_id=None
-        )
+        mid = await svc._post_trail_outcome(trail, ctx=_seam_ctx())
 
     assert mid is None
     svc._bot.send_message.assert_not_awaited()
@@ -2049,9 +2070,7 @@ async def test_a_byte_identical_resend_still_posts_its_duplicate_line(
         processed_at=now_tashkent(),
     )
 
-    mid = await svc._post_trail_outcome(
-        trail, group_id=-100, thread_id=7, source_message_id=None
-    )
+    mid = await svc._post_trail_outcome(trail, ctx=_seam_ctx())
 
     assert mid is not None
     assert "🔁" in svc._bot.send_message.await_args.kwargs["text"]
@@ -2378,8 +2397,8 @@ async def _stashed(svc: Any, group_id: int, thread_id: int) -> list[PendingGlanc
     return entries
 
 
-async def _drop(svc: Any, send_id: int, file_id: str) -> None:
-    await svc.intake_file(
+async def _drop(svc: Any, send_id: int, file_id: str) -> bool:
+    resolved: bool = await svc.intake_file(
         send_id=send_id,
         file_id=file_id,
         file_kind="photo",
@@ -2387,6 +2406,7 @@ async def _drop(svc: Any, send_id: int, file_id: str) -> None:
         thread_id=5,
         operator_id=9,
     )
+    return resolved
 
 
 async def test_the_first_sibling_ambiguous_file_asks_and_stashes_its_sibling_names(
@@ -2519,3 +2539,162 @@ def test_the_belt_escalation_detail_is_the_one_the_service_keys_on() -> None:
 
     assert "also matches arrived " in matcher
     assert '"also matches arrived sibling" in' in service
+
+
+# ---- lab-dob-cross-check: the brain-worded reply seam ---------------------
+
+
+_WRONG_DOB_MARKER = re.compile(
+    r"^\[file f\d+\] analysis_form "
+    r"\[wrong_dob: printed=\d{4}-\d{2}-\d{2} passport=\d{4}-\d{2}-\d{2}\]"
+)
+
+
+async def _wrong_dob_file(svc: Any, sid: int, *, printed: str = "1990-01-02") -> None:
+    await _give_her_a_dob(svc, sid, _PASSPORT_DOB)
+    _stub_eye_with_printed_dob(svc, printed)
+    # A files row EXISTS, so the marker can carry `f<record_id>` — which is how
+    # the brain knows which file the statement is about. `content_hash=None`
+    # keeps the row-26 reuse shortcut out of the way.
+    svc._files.by_telegram_file_id.return_value = SimpleNamespace(
+        id=42,
+        content_hash=None,
+        gs_uri="gs://b/k",
+        category=FileCategory.ANALYSIS_FORM,
+    )
+
+
+async def test_a_wrong_dob_trail_forks_a_statement_and_posts_no_template_reply(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    cleanup_pg: None,
+) -> None:
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _wrong_dob_file(svc, sid)
+    svc._conductor = AsyncMock()
+
+    await _drop(svc, sid, "f1")
+
+    svc._conductor.submit.assert_awaited_once()
+    _key, line = svc._conductor.submit.await_args.args
+    assert _WRONG_DOB_MARKER.match(line.text), line.text
+    assert "printed=1990-01-02" in line.text
+    assert "passport=1989-11-12" in line.text
+    # The FACT is code's, the SENTENCE is Claude's — no template line at all.
+    svc._bot.send_message.assert_not_awaited()
+
+
+async def test_the_wrong_dob_marker_is_anchored_on_the_file_message(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    cleanup_pg: None,
+) -> None:
+    # queue §9's anchor rule: the answer about a file is a REPLY to that file,
+    # and the CODE sets it.
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _wrong_dob_file(svc, sid)
+    svc._conductor = AsyncMock()
+
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+        source_message_id=777,
+    )
+
+    _key, line = svc._conductor.submit.await_args.args
+    assert line.message_id == 777
+
+
+async def test_the_wrong_dob_fork_reads_the_passport_date_fresh_at_fork_time(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    cleanup_pg: None,
+) -> None:
+    """The self-heal §2.1 buys: a passport DOB corrected between the match and
+    the fork is the one the room is told about."""
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _wrong_dob_file(svc, sid)
+    svc._conductor = AsyncMock()
+    # What a mid-flight passport correction looks like from the service: the
+    # match-time read returns the old date, the fork-time read the corrected one.
+    dob = AsyncMock(side_effect=[_PASSPORT_DOB, date(1991, 3, 4)])
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(LabRepository, "contact_dob", dob, raising=False)
+        await _drop(svc, sid, "f1")
+
+    assert dob.await_count == 2
+    _key, line = svc._conductor.submit.await_args.args
+    assert "passport=1991-03-04" in line.text
+
+
+async def test_no_conductor_wired_logs_a_warning_and_leaves_the_file_recorded(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    cleanup_pg: None,
+) -> None:
+    """Deliberately NOT `_fork_exception`'s park-and-page: that protects an
+    UNDECIDED file. This one is already recorded — only the sentence is
+    missing, and parking it would re-run a decided file forever."""
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _wrong_dob_file(svc, sid)
+    svc._conductor = None
+
+    with structlog.testing.capture_logs() as logs:
+        resolved = await _drop(svc, sid, "f1")
+
+    assert resolved is not False
+    assert any(e["event"] == "lab_wrong_dob_no_conductor" for e in logs)
+    snap = await repo.read_snapshot(sid)
+    assert snap.trail[-1].verdict is FileVerdict.REJECTED_WRONG_DOB
+    rows = await repo._pool.fetch(
+        "SELECT status FROM call_bot.lab_intake_queue WHERE send_id=$1", sid
+    )
+    assert [r["status"] for r in rows] == ["done"]
+
+
+async def test_the_wrong_dob_path_persists_no_reply_id(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    cleanup_pg: None,
+) -> None:
+    # The fork returns no message id, so there is nothing to persist against the
+    # queue row (and a repaint may legitimately restate the fact once).
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _wrong_dob_file(svc, sid)
+    svc._conductor = AsyncMock()
+
+    await _drop(svc, sid, "f1")
+
+    rows = await repo._pool.fetch(
+        "SELECT reply_message_id FROM call_bot.lab_intake_queue WHERE send_id=$1", sid
+    )
+    assert [r["reply_message_id"] for r in rows] == [None]
+
+
+async def test_the_repaint_restates_a_wrong_dob_fact_from_the_trail(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    cleanup_pg: None,
+) -> None:
+    # `trail.printed_dob` is what makes this possible with no second paid read.
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _wrong_dob_file(svc, sid)
+    svc._conductor = AsyncMock()
+    await _drop(svc, sid, "f1")
+    svc._conductor.reset_mock()
+    svc._prefetcher.claim.reset_mock()
+
+    outcome = await svc.repaint_from_trail(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=5,
+        reply_id=None,
+        operator_id=9,
+    )
+
+    assert outcome.repainted is True
+    assert outcome.posted_message_id is None
+    svc._conductor.submit.assert_awaited_once()
+    _key, line = svc._conductor.submit.await_args.args
+    assert "printed=1990-01-02" in line.text
+    svc._prefetcher.claim.assert_not_awaited()
