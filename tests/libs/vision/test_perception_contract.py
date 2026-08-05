@@ -89,6 +89,101 @@ def test_the_lab_schema_constrains_doc_type_to_the_enum() -> None:
     assert schema.properties["doc_type"].enum == [m.value for m in DocType]
 
 
+# Every field `apps/lab/services/slot_matcher.py` reads off a reading, with the
+# one-line reason each is load-bearing. A Gemini response schema is EXHAUSTIVE,
+# so a consumer field missing from the schema is a field the eye STOPS
+# returning — the consumer then reads the silence as «not printed on this
+# form» and its behaviour dies quietly (live 2026-08-04, `fe9a3c383` →
+# reverted `2f5398eae`).
+_LAB_CONSUMER_FIELDS: frozenset[str] = frozenset(
+    {
+        "doc_type",  # the routing field — analysis / passport / unreadable
+        "patient_name",  # the name gate
+        "patient_date_of_birth",  # the DOB gate (lab-dob-cross-check)
+        "form_date",  # the freshness gate
+        "analyses",  # the slot decisions
+        "conclusion_text",  # ultrasound storage (ф3 §4.2)
+        "recommendation_text",  # ultrasound storage (ф3 §4.2)
+        "names_pathology",  # the finding flag
+        "blood_group",  # the ф3 blood hook
+        "afc_counts_present",  # the donor AFC seatbelt
+    }
+)
+
+
+def test_the_lab_schema_declares_every_field_slot_matcher_reads() -> None:
+    from libs.models.enums import Surface
+    from libs.vision.prompt import perception_schema_for
+
+    schema = perception_schema_for("image/jpeg", surface=Surface.LAB_OPERATOR)
+    declared = set((schema.properties or {}).keys())
+    missing = _LAB_CONSUMER_FIELDS - declared
+    assert not missing, (
+        f"the lab response schema does not declare {sorted(missing)} — a Gemini "
+        "response schema is EXHAUSTIVE, so the eye would return nothing for them"
+    )
+
+
+def test_the_analysis_row_shape_is_declared() -> None:
+    from google.genai import types
+
+    from libs.models.enums import Surface
+    from libs.vision.prompt import perception_schema_for
+
+    schema = perception_schema_for("image/jpeg", surface=Surface.LAB_OPERATOR)
+    analyses = (schema.properties or {})["analyses"]
+    assert analyses.type == types.Type.ARRAY
+    entry = analyses.items
+    assert entry is not None
+    assert entry.type == types.Type.OBJECT
+    assert set(entry.properties or {}) >= {"name", "rows"}
+    rows = (entry.properties or {})["rows"]
+    assert rows.type == types.Type.ARRAY
+    row = rows.items
+    assert row is not None
+    # `parameter_from_row` reads all seven — the last two are ADVISORY and fall
+    # back when absent, but an undeclared field can never even arrive.
+    assert set(row.properties or {}) >= {
+        "name",
+        "value",
+        "unit",
+        "reference",
+        "flag",
+        "ref_version",
+        "extraction_confidence",
+    }
+
+
+def test_the_schema_carries_a_free_pocket() -> None:
+    """queue §8 (owner 2026-08-05, «flexible, because there will be other
+    laboratories»). A field the code does not consume is still not LOST — the
+    pocket absorbs letterheads, stamps and a future lab's own sections, so a
+    NEW laboratory needs no schema change to be read."""
+    from google.genai import types
+
+    from libs.models.enums import Surface
+    from libs.vision.prompt import perception_schema_for
+
+    props = perception_schema_for("image/jpeg", surface=Surface.LAB_OPERATOR).properties
+    assert props is not None
+    assert props["extra_text"].type == types.Type.STRING
+    pocket = props["extra_fields"]
+    assert pocket.type == types.Type.ARRAY
+    assert pocket.items is not None
+    assert set(pocket.items.properties or {}) >= {"label", "value"}
+
+
+def test_the_manager_surface_schema_is_unchanged() -> None:
+    """This task must not touch the manager contract — its schema stays the
+    one-field shape every non-lab caller has today."""
+    from libs.vision.prompt import DocType, perception_schema_for
+
+    schema = perception_schema_for("image/jpeg")
+    assert list((schema.properties or {}).keys()) == ["doc_type"]
+    assert (schema.properties or {})["doc_type"].enum == [m.value for m in DocType]
+    assert schema.required == ["doc_type"]
+
+
 def test_the_selector_keeps_its_one_positional_arg() -> None:
     """Clarify C10: the manager call sites pass ONE positional argument."""
     from libs.vision.prompt import PERCEPTION_PROMPT_IMAGE, perception_prompt_for

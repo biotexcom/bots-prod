@@ -162,15 +162,104 @@ def perception_prompt_for(mime: str, *, surface: Surface | None = None) -> str:
     return PERCEPTION_PROMPT_IMAGE
 
 
+def _text() -> types.Schema:
+    return types.Schema(type=types.Type.STRING)
+
+
+def _lab_schema() -> types.Schema:
+    """The LAB surface's response schema — a STRICT CORE plus a FREE POCKET
+    (queue §8, owner 2026-08-05).
+
+    **A Gemini response schema is EXHAUSTIVE.** This list is therefore not
+    documentation — it is the set of fields the eye is still ALLOWED to return.
+    Adding a consumer field WITHOUT adding it here silently blinds that
+    consumer: the field comes back empty and the consumer reads the silence as
+    «not printed on this form». That is exactly how the lab broke live on
+    2026-08-04, when the schema declared `doc_type` alone and every file
+    escalated as «unknown_whose» (`fe9a3c383` → reverted `2f5398eae`).
+
+    The CORE is every field `apps/lab/services/slot_matcher.py` consumes — they
+    are identical across laboratories, because they are medicine, not
+    stationery. The POCKET (`extra_text` + `extra_fields`) absorbs everything
+    we did not foresee — letterheads, stamps, a section a future lab prints and
+    today's does not — so a NEW laboratory needs no schema change to be read.
+    Only a field the code wants to ACT on is ever promoted into the core.
+
+    `doc_type` alone is REQUIRED: a passport prints no analyses, and an
+    analysis form prints no passport number. Requiring more would force the eye
+    to invent what a file does not carry."""
+    row = types.Schema(
+        type=types.Type.OBJECT,
+        properties={
+            "name": _text(),
+            "value": _text(),
+            "unit": _text(),
+            "reference": _text(),
+            "flag": _text(),
+            # ADVISORY, re-validated by `parameter_from_row` — declared so the
+            # eye MAY send them; never required, never trusted as sent.
+            "ref_version": _text(),
+            "extraction_confidence": _text(),
+        },
+    )
+    return types.Schema(
+        type=types.Type.OBJECT,
+        properties={
+            "doc_type": types.Schema(
+                type=types.Type.STRING, enum=[m.value for m in DocType]
+            ),
+            "patient_name": _text(),
+            # lab-dob-cross-check: the cheap second signature that separates two
+            # girls whose names sit inside the matcher's one-edit band.
+            "patient_date_of_birth": _text(),
+            "form_date": _text(),
+            "analyses": types.Schema(
+                type=types.Type.ARRAY,
+                items=types.Schema(
+                    type=types.Type.OBJECT,
+                    properties={
+                        "name": _text(),
+                        "rows": types.Schema(type=types.Type.ARRAY, items=row),
+                    },
+                ),
+            ),
+            "conclusion_text": _text(),
+            "recommendation_text": _text(),
+            "names_pathology": _text(),
+            "blood_group": _text(),
+            "afc_counts_present": _text(),
+            # The passport branch of the same prompt (`fields`) and the
+            # not-a-document branch (`visible_text`).
+            "fields": types.Schema(
+                type=types.Type.OBJECT,
+                properties={name: _text() for name in PASSPORT_FIELDS},
+            ),
+            "visible_text": _text(),
+            # THE FREE POCKET.
+            "extra_text": _text(),
+            "extra_fields": types.Schema(
+                type=types.Type.ARRAY,
+                items=types.Schema(
+                    type=types.Type.OBJECT,
+                    properties={"label": _text(), "value": _text()},
+                ),
+            ),
+        },
+        required=["doc_type"],
+    )
+
+
 def perception_schema_for(mime: str, *, surface: Surface | None = None) -> types.Schema:
     """The response schema constraining the eye's JSON (lab-one §4.23).
 
-    Only `doc_type` is ENUM-constrained — that is the field a consumer routes
-    on, and the one whose drift silently mis-routes a file. Everything else
-    stays free-form because it is transcription: constraining it would make the
-    eye drop what it actually read."""
-    del mime, surface  # one shape today; the parameters keep the call sites
-    #                    honest for the day a surface needs its own.
+    The LAB surface gets the strict-core-plus-pocket schema above. Every OTHER
+    surface keeps the one-field shape: only `doc_type` is ENUM-constrained —
+    that is the field a consumer routes on, and the one whose drift silently
+    mis-routes a file — and everything else stays free-form because it is
+    transcription, which constraining would make the eye drop."""
+    del mime  # the lab reads its own contract for BOTH pictures and video.
+    if surface is Surface.LAB_OPERATOR:
+        return _lab_schema()
     return types.Schema(
         type=types.Type.OBJECT,
         properties={
