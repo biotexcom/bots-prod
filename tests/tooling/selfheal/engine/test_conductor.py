@@ -1466,3 +1466,18 @@ async def test_a_post_merge_battery_error_reverts_with_its_own_reason(
     assert _git(sandbox, "rev-parse", "HEAD^{tree}") == _git(
         sandbox, "rev-parse", f"{master_before}^{{tree}}"
     )
+
+
+def test_home_cost_never_touches_the_repair_budget() -> None:
+    """The home lane is metered by its OWN cap, like the works legs.
+
+    Charging its spend into `tally.cost_usd` would let a passport sweep eat
+    the owner's $70 and starve Saturday's repo repairs — the exact failure
+    the split-accounting model exists to prevent.
+    """
+    tally = conductor_mod._Tally(cost_usd=5.0, works_cost_usd=1.0, home_cost_usd=2.0)
+
+    assert tally.total_cost_usd == 8.0
+    # what `_budget_exhausted` reads — repairs only, unmoved by home spend
+    assert tally.cost_usd == 5.0
+    assert tally.cost_usd < EngineLimits().run_budget_usd

@@ -168,15 +168,18 @@ class _Tally:
 
     `cost_usd`/`tokens` count the REPAIR LOOP only — that is what the frozen
     `run_budget_usd` cap meters. The WORKS spend (retro, mock-sync, checkup)
-    is tracked separately and added on top at `finish_run`: full visibility
-    without silently halving Saturday's repair capacity (a live retro alone
-    costs ~$4.68 of the $10 cap).
+    and the HOME-skill lane's spend are tracked separately and added on top at
+    `finish_run`: full visibility without silently halving Saturday's repair
+    capacity (a live retro alone costs ~$4.68 of the $10 cap).
     """
 
     cost_usd: float = 0.0
     tokens: int = 0
     works_cost_usd: float = 0.0
     works_tokens: int = 0
+    #: The out-of-repo skill lane, metered by `home_skill_budget_usd` alone.
+    home_cost_usd: float = 0.0
+    home_tokens: int = 0
     done: int = 0
     planned: int = 0
     skipped: int = 0
@@ -199,13 +202,13 @@ class _Tally:
 
     @property
     def total_cost_usd(self) -> float:
-        """The whole run's spend: repair loop + works (see class docstring)."""
-        return self.cost_usd + self.works_cost_usd
+        """The run's whole spend: repair loop + works + the home lane."""
+        return self.cost_usd + self.works_cost_usd + self.home_cost_usd
 
     @property
     def total_tokens(self) -> int:
-        """The whole run's tokens: repair loop + works."""
-        return self.tokens + self.works_tokens
+        """The run's whole token draw: repair loop + works + the home lane."""
+        return self.tokens + self.works_tokens + self.home_tokens
 
     @property
     def did_something(self) -> bool:
@@ -375,6 +378,7 @@ async def _finish_run_row(
                 "works_cost_usd": tally.works_cost_usd,
                 # kept for continuity with the ф3 run rows
                 "retro_cost_usd": tally.works_cost_usd,
+                "home_skill_cost_usd": tally.home_cost_usd,
                 # attempted-and-failed-out is part of the honest
                 # remainder: planned = done + skipped + demoted + open.
                 "demoted": tally.demoted,

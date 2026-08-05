@@ -20,6 +20,17 @@ def test_owner_frozen_numbers_match_design_d22() -> None:
     assert FROZEN_LIMITS.max_turns_per_session == 150
 
 
+def test_owner_set_home_lane_caps() -> None:
+    # FROZEN (owner-set 2026-08-05, selfheal-f6-passport-leg). NOT engineering
+    # defaults: the owner picked 4 over 8 and 2 ("keep 4") — 27 home skills at
+    # 4 per Saturday is a full re-check round in ~7 weeks with a small nightly
+    # draw on the shared rate limit — and approved $8 ("agreed") as the crash
+    # barrier, not the working limit (4 audits at ~$1.5 ≈ $6, so the COUNT is
+    # what normally binds). Changing either needs his word.
+    assert FROZEN_LIMITS.home_skill_repairs_per_run == 4
+    assert FROZEN_LIMITS.home_skill_budget_usd == 8.0
+
+
 def test_engineering_defaults_are_sane() -> None:
     assert 0 < FROZEN_LIMITS.decoys_per_run <= 3
     assert FROZEN_LIMITS.fixer_timeout_s < FROZEN_LIMITS.run_wall_clock_s
