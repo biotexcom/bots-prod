@@ -81,6 +81,54 @@ def test_create_writes_harden_marker_for_governed_artifacts(
     assert "\nform: test — fact probe" in text
 
 
+def test_a_home_skill_lease_still_writes_the_harden_marker(
+    sandbox_repo: Path,
+) -> None:
+    # A global skill is registered under its ABSOLUTE path, which does not
+    # start with ".claude/" — but the hook's own regex (`(^|/)\.claude/…`)
+    # matches it, so without the marker every home fix was BLOCKED on its
+    # first edit and burned the attempt.
+    worktree = create_fixer_worktree(
+        sandbox_repo,
+        run_id=7,
+        worker_n=5,
+        artifact_path="/root/.claude/skills/python-testing-strategies",
+        probe_tier="model_opinion",
+    )
+
+    marker = worktree / "others" / "harden" / "marker.md"
+    assert marker.exists()
+    text = marker.read_text(encoding="utf-8")
+    assert "target: /root/.claude/skills/python-testing-strategies" in text
+    assert "\ndocs-fetch: " in text
+    assert "\nform: prose — model_opinion probe" in text
+
+
+def test_a_root_claude_md_lease_writes_the_harden_marker(sandbox_repo: Path) -> None:
+    # The dev brain is registered as the bare path `CLAUDE.md`, which the
+    # hook's `(^|/)CLAUDE\.md$` arm matches — same latent block, same cure.
+    worktree = create_fixer_worktree(
+        sandbox_repo,
+        run_id=7,
+        worker_n=6,
+        artifact_path="CLAUDE.md",
+        probe_tier="fact",
+    )
+
+    marker = worktree / "others" / "harden" / "marker.md"
+    assert marker.exists()
+    assert "target: CLAUDE.md" in marker.read_text(encoding="utf-8")
+
+
+def test_a_non_governed_lease_writes_no_marker(sandbox_repo: Path) -> None:
+    # The widening is BOUNDED: a path the hook does not gate gets no marker.
+    worktree = create_fixer_worktree(
+        sandbox_repo, run_id=7, worker_n=7, artifact_path="docs/x.md"
+    )
+
+    assert not (worktree / "others" / "harden" / "marker.md").exists()
+
+
 def test_marker_form_line_says_prose_for_opinion_probes(sandbox_repo: Path) -> None:
     worktree = create_fixer_worktree(
         sandbox_repo,

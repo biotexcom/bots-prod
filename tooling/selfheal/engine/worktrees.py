@@ -14,6 +14,7 @@ Calls are synchronous `subprocess.run`; the conductor drives them through
 
 from __future__ import annotations
 
+import re
 import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
@@ -24,7 +25,20 @@ logger = structlog.get_logger(__name__)
 
 _WORKTREE_ROOT = ".claude/worktrees"
 _SHA_TIMEOUT_S = 60
-_GOVERNED_PREFIX = ".claude/"
+#: The first two arms of `require-harden-marker.sh`'s own `path_matches`
+#: expression, verbatim: that hook decides which edits NEED a marker, this
+#: decides which leases GET one, so the two must not drift. Its third arm
+#: (`.claude/settings*.json`) is deliberately absent — settings is no
+#: artifact kind and has no door, so no repair can ever declare it, and
+#: copying that arm would only promise a lease that cannot exist.
+#: The old `.startswith(".claude/")` test was narrower than the hook on both
+#: arms kept here: a global skill is registered ABSOLUTELY
+#: (`/root/.claude/skills/x`) and the dev brain as the bare `CLAUDE.md`; the
+#: hook matches both, the prefix test matched neither, so such a fixer was
+#: blocked on its first edit over a marker it never got the chance to write.
+_GOVERNED_RE = re.compile(
+    r"(^|/)\.claude/(skills|commands|rules|hooks)/|(^|/)CLAUDE\.md$"
+)
 
 
 def branch_for_fixer(run_id: int, worker_n: int) -> str:
@@ -79,7 +93,7 @@ def create_fixer_worktree(
     relative = f"{_WORKTREE_ROOT}/selfheal-fixer-{run_id}-{worker_n}"
     worktree = repo_root / relative
     _add_worktree_from_master(repo_root, branch=branch, worktree=worktree)
-    if any(root.startswith(_GOVERNED_PREFIX) for root in (artifact_path, *extra_roots)):
+    if any(_GOVERNED_RE.search(root) for root in (artifact_path, *extra_roots)):
         _write_harden_marker(
             worktree,
             artifact_path=artifact_path,
