@@ -1,9 +1,9 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: f8f6d56ad · symbols 198 · documented 123 · undocumented 75 -->
+<!-- generated: ec0563040 · symbols 199 · documented 124 · undocumented 75 -->
 
 ## apply
-`apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:184`
+`apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:204`
 `apply_to_snapshot(send_id, mutate) -> LabSnapshot` — Atomic read-modify-write in ONE txn: take the row's `FOR UPDATE` lock, · `apps/lab/repositories/lab_repo.py:463`
 
 ## build
@@ -77,7 +77,7 @@
 `fire_topic_anchor(ensure_anchor, send_id) -> None` — Supervised fire-and-forget — the 📂 press never waits on the anchor card · `apps/lab/services/lab_send_watchman.py:113`
 
 ## is
-`is_complete(snapshot) -> bool` — Every panel slot filled — the trigger for the AI «collected» check. · `apps/lab/services/slotting.py:90`
+`is_complete(snapshot) -> bool` — Every panel slot filled — the trigger for the AI «collected» check. · `apps/lab/services/slotting.py:106`
 `is_operator(telegram_id, lab_id) -> bool` · `apps/lab/repositories/lab_partners_repo.py:42`
 
 ## jump
@@ -209,6 +209,7 @@
 `BoardTemplates` · `apps/lab/features/board/templates.py:28`
 `CardDates` — The header's date inputs — absent (`None`) means «not applicable or not · `apps/lab/features/board/card_dates.py:30`
 `ClosedGlyph` — How a round ENDED, in one mark (lab-one §4.2). · `apps/lab/features/board/render.py:59`
+`DobMismatch` — The form printed a full birthdate and it is NOT hers (lab-dob-cross-check · `apps/lab/services/slotting.py:55`
 `Escalation` — The matcher declined to decide. `detail` is the MACHINE reason the · `apps/lab/services/slot_matcher.py:79`
 `EscalationReason` — Why this file needs the ONE conversational operator (§4.13). · `apps/lab/services/slot_matcher.py:70`
 `FileTrail` · `apps/lab/models/snapshot.py:65`
@@ -232,7 +233,7 @@
 `RepaintOutcome` — The result of a poller repaint (H1): whether the card was repainted from · `apps/lab/services/lab_intake_service.py:193`
 `Slot` · `apps/lab/models/snapshot.py:39`
 `SlotDecision` — One operator-decided slot fill (which panel item, the analysis, its rows). · `apps/lab/services/slotting.py:38`
-`SlottingInput` — One file's routing facts, fed to the code authority. Built by · `apps/lab/services/slotting.py:55`
+`SlottingInput` — One file's routing facts, fed to the code authority. Built by · `apps/lab/services/slotting.py:66`
 
 ## errors
 `FileTooLargeForCloudError` — This process cannot fetch the file at all on a cloud session (§4.18). · `apps/lab/services/lab_intake_service.py:139`

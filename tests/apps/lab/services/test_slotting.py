@@ -7,6 +7,7 @@ from hypothesis import strategies as st
 from apps.lab.models.enums import FileVerdict, Freshness, LabProgram
 from apps.lab.models.snapshot import LabSnapshot, build_initial_snapshot
 from apps.lab.services.slotting import (
+    DobMismatch,
     SlotDecision,
     SlottingInput,
     apply_slotting,
@@ -727,3 +728,127 @@ def test_only_the_duplicate_verdict_stamps_the_other_girl_on_the_trail() -> None
     assert verdict is FileVerdict.UNREADABLE
     assert snap.trail[-1].duplicate_of_contact_id is None
     assert snap.trail[-1].duplicate_of_name is None
+
+
+# ---- lab-dob-cross-check: the DOB gate ------------------------------------
+
+
+_PRINTED = date(1990, 1, 2)
+_PASSPORT = date(1989, 11, 12)
+
+
+def _mismatch() -> DobMismatch:
+    return DobMismatch(printed=_PRINTED, passport=_PASSPORT)
+
+
+def _one_decision() -> list[SlotDecision]:
+    item = next(s.panel_item for s in _snap().slots)
+    return [SlotDecision(panel_item=item, analysis_name="AMH")]
+
+
+def test_a_dob_mismatch_is_rejected_with_its_own_verdict() -> None:
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(decisions=_one_decision(), dob_mismatch=_mismatch()),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.REJECTED_WRONG_DOB
+    assert all(not s.filled for s in snap.slots)
+    assert snap.trail[-1].printed_dob == _PRINTED
+
+
+def test_the_dob_gate_fires_before_not_in_panel() -> None:
+    # The verdict must say WHY the file was refused. «Нет в списке» on another
+    # girl's form would send the lab hunting for a panel item that was never
+    # missing.
+    _snapshot, verdict = apply_slotting(
+        _snap(),
+        _input(in_panel=False, decisions=[], dob_mismatch=_mismatch()),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.REJECTED_WRONG_DOB
+
+
+def test_the_dob_gate_fires_before_the_freshness_gate() -> None:
+    # Same reason: whether ANOTHER girl's form is fresh is irrelevant, and
+    # «Старше 2 недель» would invite the lab to reprint it.
+    _snapshot, verdict = apply_slotting(
+        _snap(),
+        _input(
+            form_date=T - timedelta(days=60),
+            decisions=_one_decision(),
+            dob_mismatch=_mismatch(),
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.REJECTED_WRONG_DOB
+
+
+def test_the_dob_gate_does_not_fire_when_the_name_did_not_match() -> None:
+    # The name gate stays FIRST — the whole meaning of REJECTED_WRONG_DOB is
+    # «the name DID match», so a foreign name must never wear this verdict.
+    _snapshot, verdict = apply_slotting(
+        _snap(),
+        _input(name_match=False, dob_mismatch=_mismatch()),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.REJECTED_FOREIGN
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"unreadable": True},
+        {"is_form": False},
+        {"name_match": False},
+        {"in_panel": False, "decisions": []},
+        {"form_date": T - timedelta(days=60)},
+        {},  # the ACCEPTED path
+    ],
+)
+def test_printed_dob_is_stamped_iff_the_verdict_is_wrong_dob(
+    kwargs: dict[str, object],
+) -> None:
+    """The `duplicate_of_*` invariant, applied to the new field: a trail row
+    carries `printed_dob` ONLY under the verdict that means it. Otherwise a
+    later gate hoisted above this one would persist e.g.
+    `FileTrail(verdict=UNREADABLE, printed_dob=…)`, and a repaint would state a
+    birthdate as the reason for a refusal that had nothing to do with one."""
+    base: dict[str, object] = {"decisions": _one_decision()}
+    base.update(kwargs)
+    snap, verdict = apply_slotting(
+        _snap(), _input(**base), today=T, operator_id=1, now=NOW
+    )
+    assert verdict is not FileVerdict.REJECTED_WRONG_DOB
+    assert snap.trail[-1].printed_dob is None
+
+
+@settings(max_examples=60)
+@given(printed=st.dates(), passport=st.dates())
+def test_any_dob_mismatch_rejects_and_appends_exactly_one_trail_entry(
+    printed: date, passport: date
+) -> None:
+    """Composes with `test_apply_slotting_always_appends_exactly_one_trail_entry`:
+    the new gate is an EARLY RETURN, and an early return is exactly where a
+    «the file is never lost» invariant breaks."""
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(
+            decisions=_one_decision(),
+            dob_mismatch=DobMismatch(printed=printed, passport=passport),
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.REJECTED_WRONG_DOB
+    assert len(snap.trail) == 1
+    assert snap.trail[-1].printed_dob == printed
