@@ -338,7 +338,7 @@ the answer shape.
 | `telegram_bot_api` | `https://core.telegram.org/bots/api-changelog` | first `Bot API (\d+\.\d+)` match | `Bot API 10.2` (then 10.1, 10.0, 9.6 — newest first) |
 - [x] endoflife: BOTH the v1 API and the legacy `/api/<p>.json` answer today; the plan pins **v1**
   (`/api/v1/products/<p>`) because the legacy form is the deprecated one.
-- [x] GitHub rate limit: 60 requests/hour unauthenticated per IP. The sheet makes **16** GitHub calls and
+- [x] GitHub rate limit: 60 requests/hour unauthenticated per IP. The sheet makes **15** GitHub calls and
   is built **ONCE per run**, shared verbatim by every auditor of that run — within budget. A `403`/`429`
   degrades that subject to `unknown (rate-limited)`; it never raises.
 - [x] Docker Hub deliberately NOT used as a source: `hub.docker.com/v2/repositories/<r>/tags?ordering=last_updated`
@@ -519,11 +519,15 @@ Tests always pass a fake — **the suite never touches the network.**
 - `pypi`: aiogram · asyncpg · redis (as `redis-py`) · fastapi · pydantic · dishka · structlog · pytest ·
   pytest-asyncio · httpx · stamina · hypothesis · mutmut · ruff · mypy · uv
 - `endoflife`: python · postgresql · redis (as `redis-server`) · nginx · mongodb · alpine-linux · nodejs ·
-  elasticsearch
+  elasticsearch · apache-kafka
+  *(AMENDED at Execute 2026-08-05: kafka moved here from `github_releases`. `apache/kafka` publishes
+  TAGS but no GitHub **releases** — `/releases/latest` answers a permanent `404`, proven by the live
+  sheet run, so that row could only ever render `unknown`. `endoflife.date/api/v1/products/apache-kafka`
+  answers. The count of GitHub calls drops 16 → 15; the subject total stays 42.)*
 - `github_releases`: prometheus/prometheus · prometheus/alertmanager · prometheus/node_exporter ·
   google/cadvisor · grafana/grafana · grafana/loki · traefik/traefik · go-gitea/gitea ·
   ClickHouse/ClickHouse · minio/minio · fluent/fluent-bit · nats-io/nats-server ·
-  rabbitmq/rabbitmq-server · caddyserver/caddy · axllent/mailpit · apache/kafka
+  rabbitmq/rabbitmq-server · caddyserver/caddy · axllent/mailpit
 - `npm`: @biomejs/biome
 - `telegram_bot_api`: (singleton, locator `""`)
 
