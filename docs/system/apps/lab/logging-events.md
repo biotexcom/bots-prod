@@ -85,6 +85,23 @@ Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_c
 | `lab_intake_outcome_silent` | INFO | (§4.15) `file_id`, `verdict` — the verdict is in `SILENT_VERDICTS`, so NO reply was posted. The slot card is the confirmation; this event is what still answers «what happened to this file» |
 | `lab_file_too_large_for_cloud` | WARNING | (§4.18) `file_id`, `send_id` — larger than `CLOUD_FILE_SIZE_LIMIT_BYTES` on the cloud transport. A CERTAIN rejection: one honest line, `mark_done`, never parked (identical bytes would fail identically) |
 | `lab_collect_summary_started` / `lab_collect_summary_completed` | INFO | (§4.14) `send_id` — the panel closed all-normal, so code asked the brain for the two summary texts and got them back. Paired, per `logging.md` §13 |
+
+### lab-dob-cross-check — the birthdate gate and the mix-up belt
+
+Point events, every one of them: none is a `*_started` / `*_completed` name, so the
+park-wide pairing guard (`test_flow_log_events_are_paired_started_completed`) does not
+apply.
+
+| Event | Level | Keys |
+|---|---|---|
+| `lab_dob_mismatch` | INFO | `send_id`, `file_id`, `printed`, `passport` (both ISO) — the birthdate PRINTED on the form is not hers, so the file was refused with `rejected_wrong_dob`. Both dates are here because a visible false rejection (~1% of genuinely-hers dated forms carry a discrepancy) is answered from them, without a second read |
+| `lab_sibling_belt_armed` | INFO | `send_id`, `file_id`, `sibling` — the form printed no usable birthdate AND its printed name also passes the name gate for another ARRIVED girl of the same lab, so the ONE mix-up question was asked about this pack |
+| `lab_sibling_question_deduplicated` | INFO | `send_id`, `file_id` — a LATER sibling-ambiguous file of the same send joined the stash silently; one question per pack (owner 2026-08-05). The file was still READ and its queue row still marked done |
+| `lab_wrong_dob_forked` | INFO | `send_id`, `file_id`, `printed` — the refusal was handed to the conductor as a `[wrong_dob: …]` marker line for the brain to word. A STATEMENT, not a question: nothing is stashed and no answer is awaited |
+| `lab_wrong_dob_no_conductor` | WARNING | `send_id`, `file_id` — no conductor is wired, so the sentence is lost. The file stays RECORDED and its queue row done — deliberately unlike `lab_glance_no_conductor`, which protects an UNDECIDED file by parking it |
+| `lab_mixup_answer_received` | INFO | `send_id`, `mixed_up`, `files` — the worker's own-words answer was parsed off a `[[FACTS: {"kind": "mixup_answer", …}]]` line. `mixed_up=false` re-runs those files belt-disarmed; `true` counts nothing |
+| `lab_mixup_answer_unmatched` | WARNING | `send_id`, `file`, `belt_entries` — the answer names no stashed belt file, or its `mixed_up` is not a real bool. Refused, nothing cleared and nothing counted — the hallucination bound (§5.11) |
+| `lab_mixup_answer_failed` | ERROR | `send_id` — the answer seam itself raised. Pages the error topic; the reply the room can already read is never un-posted |
 | `lab_collect_summary_raised` | ERROR | (§4.14) `send_id` — the summary turn raised; the round does NOT close (F2-59 requires the texts), and the error reaches the topic |
 | `lab_intake_completion_raised` | ERROR | (§4.14) `send_id` — the completion check itself raised AFTER the file was recorded; logged loud rather than parked (a recorded file is never re-queued, #11) |
 | `lab_relay_duty_unbacked` | ERROR | (§4.6) the relay-duty belt's SECOND violation on one batch — the answer still does not leave the room after one redo, so the turn passes LOUDLY to the error topic rather than blocking the room. The first violation is a silent in-batch redo (`claim_guard_retry`, `libs/llm/hooks/claim_guard.py`) |

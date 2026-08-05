@@ -88,7 +88,7 @@
 
 ### apps.lab.services.slot_matcher
 `apps/lab/services/slot_matcher.py`
-**Card scope:** paths `apps/lab/services/slot_matcher.py` · verified `bde4ddc6e`
+**Card scope:** paths `apps/lab/services/slot_matcher.py` · verified `9bac8ffb3`
 - **Use when:** a file's READING must become a slot decision — `match_perception(
   facts, snapshot, file_kind)` is THE perception→slot authority (lab-one §4.12),
   returning either a `SlottingInput` for the unchanged `apply_slotting` rulebook
@@ -97,10 +97,16 @@
 - **Extension points:** `EscalationReason` (the four exception classes the ONE
   conversational operator answers) · `MAX_TOKEN_EDITS` / `MIN_MATCHED_TOKENS`
   (the name band — tighten, never loosen: the corpus gate measured 0 false
-  accepts over 3532 real-name pairings at these values) · `PanelItem.aliases`
-  (`panels.py`) is where a new printed spelling belongs, NOT a new rule here ·
-  `parameter_from_row` is the shared row→`Parameter` coercion, moved here
-  verbatim when `mcp_tools.py` was retired.
+  accepts over 3532 real-name pairings at these values) · `DOB_FIELD` (the ONE
+  spelling of the printed-birthdate field; a rename must also move in
+  `libs/vision/prompt.py`, which
+  `tests/apps/lab/services/test_dob_field_sync.py` enforces) ·
+  `_second_signature` (the DOB gate + the ARRIVED-sibling belt, both keyword-only
+  and defaulted: `passport_dob` / `arrived_sibling_names` /
+  `disarm_sibling_belt` — a SECOND signature beside the name band, never a
+  re-tune of it) · `PanelItem.aliases` (`panels.py`) is where a new printed
+  spelling belongs, NOT a new rule here · `parameter_from_row` is the shared
+  row→`Parameter` coercion, moved here verbatim when `mcp_tools.py` was retired.
 - **NOT for / do not merge with:** `apps/lab/services/slotting.py`. The two are
   deliberately separate authorities: this module decides WHICH slots a reading
   claims, `apply_slotting` decides whether the claim is allowed (freshness,
@@ -108,4 +114,6 @@
   perception concern inside the rulebook that must stay pure and mutation-tested.
   Also NOT a place for I/O — it takes no clock, no repo, no logger.
 - **Example** (from `LabIntakeService._match_and_record`):
-  `verdict = match_perception(facts, snapshot, ctx.file_kind)`
+  `verdict = match_perception(facts, snapshot, ctx.file_kind,
+  passport_dob=passport_dob, arrived_sibling_names=siblings,
+  disarm_sibling_belt=disarm_sibling_belt)`

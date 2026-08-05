@@ -56,7 +56,13 @@ prefetched), `apps/lab/services/slot_matcher.py::match_perception` routes the
 reading to a slot, and `LabIntakeService.record` writes it. The conversational
 operator is reached ONLY for the four exceptions the matcher declines
 (`EscalationReason`: `UNREADABLE` · `UNKNOWN_WHOSE` · `DISPUTED_MATCH` ·
-`NON_ANALYSIS`) and for manager↔lab correspondence.
+`NON_ANALYSIS`), for the ONE verdict whose sentence is Claude's
+(`REJECTED_WRONG_DOB`, §11 — a STATEMENT, not a question: the code decided and
+only the wording is the brain's), and for manager↔lab correspondence.
+`DISPUTED_MATCH` has TWO sources since lab-dob-cross-check: the shipped
+weak-name / two-slot ambiguity, and the arrived-sibling belt (rule 3b below),
+which the intake service tells apart by the escalation detail substring
+«also matches arrived sibling».
 
 - **AI — lab-operator (Opus 5 — owner 2026-07-27, Opus 5 everywhere; `Surface.LAB_OPERATOR`,
   memory-less):** answers the declined files in its own words, and carries the
@@ -114,6 +120,35 @@ analysis list, so no later rule may fire on its empty fields (the same reason
    `MIN_MATCHED_TOKENS = 2` matched tokens → `UNKNOWN_WHOSE`. Two is the
    surname+given-name pair; one match is a coincidence — half the region shares a
    surname — which is why one escalates rather than accepts.
+3a. **Birthdate** (lab-dob-cross-check, `slot_matcher.py::_second_signature`) — read
+   ONLY after the name gate passed, because «the name DID match and the birthdate did
+   not» is the whole meaning of the refusal it can return. The field is
+   `DOB_FIELD = "patient_date_of_birth"`, declared in the eye's response schema
+   (`libs/vision/prompt.py::perception_schema_for`) and held to it by
+   `tests/apps/lab/services/test_dob_field_sync.py` — a field asked for but not
+   declared comes back empty and the whole belt silently would not exist. The
+   reference date is her `contacts.date_of_birth`, read FRESH at match time via
+   `LabRepository.contact_dob` and passed in as a parameter (this module reads no
+   repo). Three branches:
+   - printed == passport → hers; carry on, and SKIP rule 3b (the date already
+     separated the twins).
+   - printed != passport → a `DobMismatch` fact on the `SlottingInput` with EMPTY
+     decisions; `apply_slotting` refuses with `REJECTED_WRONG_DOB` (§11). EXACT
+     equality, no tolerance: linkage tools grade dates tolerantly because their job is
+     to FIND the same person, and ours is the inverse.
+   - either date absent or unparseable (`_parse_form_date` — ISO, `[:10]`; a year-only
+     `"1996"` is «no date») → today's name-only rule, plus rule 3b.
+   A VIDEO ignores both (a clip prints nothing). A matching birthdate NEVER rescues a
+   failed name gate.
+3b. **Arrived-sibling belt** (lab-dob-cross-check, `slot_matcher.py::_ambiguous_sibling`)
+   — runs only where 3a could not decide. For each name in `arrived_sibling_names`
+   (`LabRepository.arrived_sibling_names`: OTHER sends of the SAME lab whose status is
+   `arrived`, ordered by send id) that is not already in `snapshot.mixup_cleared_names`,
+   re-run `_name_escalation` — the very gate the file just passed, so the belt and the
+   gate cannot disagree about what «matches» means. First hit →
+   `Escalation(DISPUTED_MATCH, "printed_name=… also matches arrived sibling … (same
+   lab, arrival pressed)")`. `disarm_sibling_belt=True` skips the belt and ONLY the
+   belt — a disarmed run still honours 3a.
 4. **Slots** — each read analysis name is matched exact-or-substring against the alias
    set of HER slots only (`panels.py::PanelItem.aliases`; `_panel_of` intersects
    `panel_items(program)` with the snapshot's slots, so a file naming an analysis
@@ -138,10 +173,32 @@ Sonnet split; the model is one builder line per surface in
 
 `intake_file(*, send_id, file_id, file_kind, group_id, thread_id, operator_id,
 mime="application/octet-stream", source_message_id=None, attempt=0,
-queue_row_id=None) -> bool` (conduit-1a added `mime`; fix-2 added
-`source_message_id`; f8c row 24 repurposes it to anchor the ONE outcome reply now
-that the ladder is gone; `reply_message_id` is GONE with the ladder, and the
-`conductor` is a constructor dep, not a per-call arg).
+queue_row_id=None, disarm_sibling_belt=False) -> bool` (conduit-1a added `mime`;
+fix-2 added `source_message_id`; f8c row 24 repurposes it to anchor the ONE outcome
+reply now that the ladder is gone; `reply_message_id` is GONE with the ladder, and
+the `conductor` is a constructor dep, not a per-call arg; lab-dob-cross-check added
+`disarm_sibling_belt`, set ONLY by the disarmed re-run below).
+
+**The mix-up answer round (lab-dob-cross-check §4.6a).** When rule 3b armed, the
+file's fork stashes a `PendingGlanceFile` whose `sibling_names` is NON-EMPTY — the
+discriminator that tells the belt's own entries from the other three escalation
+reasons'. `_fork_exception` submits the question only for the FIRST such file of a
+send; a later sibling-ambiguous file joins the stash silently
+(`lab_sibling_question_deduplicated`) and STILL marks its queue row done, or the
+poller would reclaim it and ask a second time. The worker's own-words answer reaches
+CODE through `FateHookSeams.mixup_answer`
+(`libs/flows/observer_proposals.py::build_reply_fate_hook`, wired in
+`apps/lab/features/dialog/runner.py::_lab_observer_seam`), which calls
+`LabIntakeService.resolve_mixup_answer` → `MixupOutcome`. «No mix-up» clears the
+belt entries, unions the answered names onto `LabSnapshot.mixup_cleared_names`
+(ROUND-scoped — reset by `carried_forward_snapshot`) and hands the files to
+`apps/lab/features/board/intake_batch.py::resubmit_disarmed`, a SECOND entry into
+the same per-send collector (same lock, same supervised task set, same E2E drain)
+that re-runs each file through `intake_file(disarm_sibling_belt=True)` with
+`MIME_BY_KIND[file_kind]`. «Mixed up» clears the entries and writes nothing. An
+answer whose `file` token matches no stashed belt entry, or whose `mixed_up` is not
+a real `bool`, is refused with `lab_mixup_answer_unmatched` (WARNING) — the
+hallucination bound.
 **fix-2 §4.11а/§4.11б — journal FIRST OF ALL:** the queue row is born before the
 download, so EVERY later failure (now including the download) leaves a claimable
 row. The order (f8c row 24 — silent intake: no per-stage reply edits; ONE outcome
@@ -679,6 +736,35 @@ deviations in LAB3, and no irreversible action is taken in the lab.
 
 `lab_events` DB types: `analysis_slotted`, `analysis_rejected` (the not-an-ultrasound
 outcome reuses `analysis_rejected` — no new DB type), `file_queued`, `collected`.
+
+**Verdicts and who says them** (`apps/lab/models/enums.py::FileVerdict`, spoken by
+the ONE seam `lab_intake_service.py::_post_trail_outcome`). Three classes, and the
+rule lives in that one place:
+- SILENT (`apps/lab/features/board/templates.py::SILENT_VERDICTS` = `accepted`,
+  `accepted_stale`) — the slot card is the whole confirmation (lab-one §4.15).
+- BRAIN-WORDED (`templates.py::BRAIN_WORDED_VERDICTS` = `rejected_wrong_dob`) — the
+  FACT is code's, the SENTENCE is Claude's (queue §8). NO `_STATUS_LINES` entry
+  exists and none may be added; a `KeyError` on `status_line` is the pinned
+  behaviour. The seam calls `_fork_wrong_dob`, which submits ONE topic line
+  `[file f<id>] analysis_form [wrong_dob: printed=<iso> passport=<iso>] <what the eye
+  saw>` to `TopicTurnConductor` and posts no template reply. The passport side is
+  read FRESH at fork time (`LabRepository.contact_dob`), so a birthdate corrected
+  between the match and the fork is the one the room hears. With no conductor wired
+  it logs `lab_wrong_dob_no_conductor` at WARNING and carries on — deliberately NOT
+  `_fork_exception`'s park-and-page, which protects an UNDECIDED file; this one is
+  already recorded and only the sentence is missing. The fork returns no message id,
+  so `set_queue_reply` is skipped and a poller repaint may restate the fact once.
+  A wrong-dob trail entry is also EXCLUDED from known-file reuse
+  (`_find_reusable_trail`): the stored outcome can be stale after a passport fix, so
+  a byte-identical re-send pays one read rather than copying a rejection forever.
+- TEMPLATED — everything else, via `BoardTemplates.status_line`.
+
+`analysis_rejected` payload keys: `dialog_id` · `file_id` · `verdict` ·
+`duplicate_of_contact_id` (iff `rejected_duplicate_foreign`) · `printed_dob` /
+`passport_dob` (ISO strings, iff `rejected_wrong_dob`).
+`analysis_slotted` payload keys: `dialog_id` · `file_id` · `verdict` · `panel_item` ·
+`sibling_belt_disarmed` (`true` only when the run followed a human's «no mix-up»
+answer — the audit mark that a WORD, not a birthdate, separated the twins).
 Structlog events + keys: see `docs/system/apps/lab/logging-events.md` (intake service /
 poller / handler sections). conduit-1a: the montage events moved out of intake into
 the Claude fallback reader as `vision_montage_started` / `vision_montage_completed`
