@@ -1,104 +1,105 @@
-# Ledger — selfheal-f6-passport-leg · PLAN (2026-08-05)
+# Ledger — selfheal-f6-passport-leg · EXECUTE (2026-08-05)
 
 Session model Opus 5 (1M context) — matches `agent-models.md` («Plan / Execute (code against ready
-decisions) → Opus 5 + xhigh»); stated at session start, no mismatch to report. Ran in worktree
+decisions) → Opus 5 + xhigh»); no mismatch to report. Ran in worktree
 `.claude/worktrees/selfheal-f6-plan` (branch `worktree-selfheal-f6-plan`) because the main checkout
-is claimed by live session `18d6ce63` — the session-start MANDATORY line ordered it.
+is still claimed by live session `18d6ce63` (PID 1736863 verified alive at session start) — the
+worktree-isolation hook refuses any git command aimed at the shared checkout.
 
 ## Step ledger
 
-- [x] Step 1: DONE — read in full, no skimming: `CLAUDE.md` · `.claude/rules/process.md` (auto-loaded)
-  · the bootstrap design (430 lines, both pages) · the hand-off · the engine sources
-  `conductor.py` (1059) `store.py` (683) `launchers.py` (620) `works.py` (415) `worktrees.py` (373)
-  `repair_queue.py` (290) `checker.py` (376) `packages.py` (618) `retro.py` (235) `decoys.py` (211)
-  `hook_repair.py` (263) `claude_proc.py` (175) `interlocks.py` (161) `model.py` (74) `limits.py` (50)
-  `seed_estate.py` (261) · the shipped spec `docs/system/tooling/selfheal.md` (363) · both gate hooks
-  (`selfheal-write-gate.sh`, `require-harden-marker.sh`) · `tests/tooling/selfheal/conftest.py` ·
-  `tests/boundary_helpers.py` · the live DB (artifact/passport/proposal counts).
-  look-back: I re-checked that I had read the LANDING path end to end (queue → split → worktree →
-  fixer → verifier → cherry-pick) before claiming git cannot carry these rows; I had NOT read
-  `decoys.py` on the first pass and went back for it — it changed the plan (the lane must honour
-  `decoy_ids` and restore instead of keeping).
-- [x] Step 2: DONE — audit trail written into the plan §1. READ IN FULL: `python-idioms`,
-  `error-handling-patterns`, `structured-logging`, `python-testing-strategies` (the four always-apply),
-  plus the File-Map matches `python-layered-architecture`, `python-design-patterns`,
-  `async-python-patterns`, `test-quality`, and `dry/SKILL.md`. SKIPPED WITH PROOF: `postgres-patterns`
-  (no migration; two WHERE predicates), `redis-patterns` (2 string-literal hits, no `import redis`),
-  `fastapi-patterns` (no HTTP surface), `telegram-features` (no bot code), `python-performance`
-  (widest loop = 579 files once per attempt), `docker-patterns`/`docker-networking-images` (no
-  deployment change), the six webapp/mock skills (no such file touched).
-  look-back: my first `redis-patterns` skip line claimed «0 hits» from reasoning; re-running the grep
-  showed 2 (both literals) and I rewrote the proof. That is the one class of error this step exists to
-  catch, and it caught it.
-- [x] Step 3: DONE — External-API ledger filled and PROVEN (plan §4): **Claude Code CLI 2.1.222**
-  (`claude --version`; `--add-dir`/`--json-schema`/`--max-budget-usd`/`--safe-mode` in `--help`; the
-  nested audit schema run LIVE → `is_error:false`, `total_cost_usd 0.1818`) · **permission-rule path
-  syntax** (official docs `code.claude.com/docs/en/permissions.md`, fetched today: `//abs`, `~/home`,
-  `/settings-source`, `Edit(...)` covers every editing tool, the arbitrary-subprocess limit) ·
-  **httpx** (constructor/call/error classes/no native retry) · **stamina** (`@stamina.retry` form +
-  the autouse testing fixture) · **five version sources**, each probed live with `curl | jq`
-  (pypi 3.30.0/0.31.0 · npm 2.5.7 · github v3.30.0/v8.1.0 · endoflife 3.14.6 / 18.4 · telegram
-  «Bot API 10.2»). Catalog check + reuse-probe re-run recorded in the same section.
-  look-back: I asked myself which of these I would otherwise have taken from memory — the endoflife
-  v1-vs-legacy endpoint and the `//abs` deny syntax were both about to be guessed, and both turned out
-  to have traps (`/root/...` is NOT an absolute pattern). One line stays deferred by design (the
-  installed httpx exception name) and is flagged in the plan and the hand-off, not silently defaulted.
-- [x] Step 4: DONE — design re-review for completeness. The f6 design row is ONE line by
-  construction (owner-locked: no new design for ф6–ф9), so the hand-off's seven LOCKED decisions ARE
-  this phase's spec; every one is mapped to a task in the plan's §6 coverage map, and both of the
-  questions the design left open (how passport rows meet the vacuous-probe pre-start; how a sweep
-  avoids starving repo repairs) are answered there explicitly. No design defect found → no return to
-  Design.
-  look-back: I checked whether any locked decision was being quietly re-litigated rather than
-  implemented — one was at risk (the "no commit" rule read as a call-site requirement), so instead of
-  bending it I recorded the deviation in the open, with its argument, as Clarify C1 and a new LOCKED
-  line in the hand-off.
-- [x] Step 5: DONE — plan written to
-  `docs/development/plans/2026-08-05-selfheal-f6-passport-leg-plan.md` (1143 lines after the Step 6
-  fixes, 13 tasks, commit `2ccad1830`), structured per `superpowers:writing-plans` as this cycle
-  overrides it: context
-  briefing · norms · clarify log (12 entries, none open) · external-API ledger · task graph with `[P]`
-  marks · per-task files/interfaces/TDD steps/DoD/risk · a knowledge-sync task naming its template
-  (`spec-template.md`) · spec-coverage map. No end-of-plan question (the Plan stage asks nothing).
-  look-back: I re-checked the two shift-left items easiest to skip — TYPING (every new value has its
-  strict form named: three `Literal` aliases, eight frozen dataclasses, two `frozenset`s) and
-  MIGRATIONS (none needed, stated with the reason). Both are in the plan, not left to the executor.
-- [x] Step 6: DONE — self-verify gate run with fresh eyes, ONE todo per item; the
-  `## Self-verify (gate — Plan)` block is in the plan with every item PASS or N/A, including the eight
-  named gates. It found real defects and I fixed them: a dangerous Task 13 step (a real
-  `conductor --run-type manual` pass would have launched live fixers, `doors=open`), three claims
-  written from reasoning instead of a run, an off-by-one file citation, a duplicated `BackupOutcome`
-  name, a stale `tools/…` file line, and a missing home for the shared `rerun_probe`. RED-FIXTURES:
-  three fixtures proven red by probe (the live DB queue probe, the two marker probes), one by
-  zero-hit grep, the rest exempt as new-module ImportErrors.
-  look-back: the item I nearly rubber-stamped was CROSS-REFS — I ran the actual
-  `grep -oE "Task [0-9]+|§[0-9]+|C[0-9]+"` sweep rather than trusting the numbering, which is the only
-  reason I can claim it. PATH-PIN was verified by having opened every cited file this session.
-- [x] Step 7: DONE — test scope stated in the plan: per-task `uv run pytest <file> -q` for the edit
-  loop, and the ONE canonical `uv run pytest tests/` at Task 13 (`testing.md` §1), plus `/lint` and
-  `bash tooling/selfheal/batteries/battery-c.sh` (Task 5 edits marker behaviour that battery judges).
-  No suite was run at Plan — nothing was implemented this stage, so there is nothing to claim green.
-  look-back: I checked that I was not implying any code is green: every DoD in the plan is future
-  tense, and the only things executed this session were read-only probes plus one throwaway test-DB
-  probe that dropped its own database.
-- [x] Step 8: DONE — plan committed `2ccad1830`; this ledger + the hand-off + the backlog row are
-  committed together after it. Hand-off updated per `dev-hand-off`: Plan ticked with its real work
-  hash, SCOPE/READ-FIRST/GOTCHAS/NEXT re-aimed at Execute, two new LOCKED decisions appended, NOT
-  DONE and Self-review refreshed, journaled count stated (1 — repair 520, the marker-gate gap).
-  Backlog row Status set to «Plan DONE `2ccad1830` → NEXT: Execute», and its section header corrected:
-  it still said the trial was pending with `doors=closed` / `trial_runs_left=2`, while live `state`
-  reads `doors=open`, `trial_runs_left=0` (owner opened it 2026-08-01; run 20 spent the last trial run
-  2026-08-04).
-  Post-close addendum, same stage: the owner answered all three 🟡 findings in chat and every word was
-  written back into the plan + hand-off — `home_skill_repairs_per_run=4` and, after a second exchange,
-  `home_skill_budget_usd=8.0` are BOTH his numbers now (so they move into the owner-frozen block of
-  `limits.py` with their own drift-lock, not beside the engineering works caps), and Task 7's single
-  live audit is authorized SINGLE-USE with the four things it must show named explicitly. No 🟡 left
-  open at stage close.
-  look-back: I verified the hash existed before writing it (commit first, read `git log -1`, then
-  tick) — the integrity rule easiest to violate by writing the tick first. On the addendum I checked
-  what he actually said versus what I had bundled into one finding: he spoke to the COUNT, not to the
-  nightly cap, so I recorded only the half he decided instead of borrowing his approval for both.
-  What I could NOT do is merge to master: the main checkout is claimed by another live session, so all
-  three commits sit on `worktree-selfheal-f6-plan` and the hand-off's NOT DONE carries the exact merge
-  + cleanup commands.
+- [x] Step 1: DONE — `superpowers:executing-plans` invoked; the plan read IN FULL (1162 lines, two
+  pages) plus the hand-off, then one todo per task (13 tasks, TaskCreate). Reviewed critically before
+  starting: no blocking concerns — the one deliberate deviation (C1: a separate lane instead of
+  `_attempt_repair`) is argued in the plan, and both spend steps are owner-authorized in the hand-off.
+  `git log` checked for already-done work: the phase's only prior commits were Plan's own, so nothing
+  was redone. Skipped the skill's worktree/subagent/merge sub-steps per house rules (already in a
+  worktree; subagents forbidden at Execute; the Post-work chain owns merging).
+  look-back: I re-checked whether the claiming session was actually alive rather than assuming a stale
+  claim (`ps -p 1736863` → 2 days of uptime), because acting on a stale-claim assumption would have
+  put two sessions in one index. I also confirmed the deferred External-API item (§4 B) BEFORE writing
+  any retry code: httpx 0.28.1 exposes `httpx.TransportError` — the plan's one open ledger line, now
+  closed.
+- [x] Step 2: DONE — `superpowers:test-driven-development` invoked and followed for all 13 tasks: one
+  failing test first, run, watched fail for the RIGHT reason, then minimal code, then the file green.
+  Every RED is quoted in its commit. Domain skills read for the files touched — `try-except` and
+  `tighten-types` at Step 6; `postgres-patterns`/`redis-patterns`/etc. were SKIPPED with the proof
+  already recorded in the plan's §2 audit trail (no migration, no Redis in this tool). `context7` was
+  not needed: no unfamiliar library entered the diff — the one new dependency surface (httpx/stamina)
+  was probed live instead.
+  DRY in-flow: no third duplicate was written. Two bodies were MOVED rather than copied when the
+  second caller appeared — `rerun_probe` (conductor keeps a two-line delegate) and `parse_verdict`
+  (now beside the `VERDICT_SCHEMA` it reads) — and the two prescription builders share one template.
+  New public symbols carry one-line EN docstrings and were checked against the `dry` glossary
+  (`is_home_skill` · `fetch_home_skill_repairs` · `build_fact_sheet` · `backup_skill` ·
+  `home_estate_digest` · `changes_outside` · `run_home_skill_repairs` · `run_passport_audit` ·
+  `run_home_content_fix` · `cluster_parked_findings` · `passport_audit_seed`).
+  Repo-wide ratchet after the symbol-adding tasks: `tests/tooling/dry` + `test_rule_guards_drift.py`
+  run at Task 9 → 673 passed.
+  look-back: the RED I nearly accepted for the wrong reason was Task 4's «unreadable source» test — it
+  passed on the FIRST run because this suite runs as ROOT and root ignores `chmod 0o000`. I replaced
+  it with a dangling symlink, a failure root cannot bypass. Two more tests were fixed rather than the
+  code when the code was right: the audit tests needed REAL skill dirs (the auditor's cwd IS the skill
+  dir) and a REAL run row (`repairs.run_id` is a foreign key).
+- [x] Step 3: DONE — every task's proving command run FRESH and FULL, unpiped, exit code read; done
+  claimed only on that output. `superpowers:verification-before-completion` invoked. No proving command
+  was read through a pipe. Failures went to root cause before any edit
+  (`superpowers:systematic-debugging`): the live audit's exit-1 was diagnosed from the SESSION
+  TRANSCRIPT — "API Error: Server error mid-response", an upstream 500, not my prompt or flags, which I
+  proved by two cheap flag-isolation probes that both succeeded; the conductor's home-lane failure was
+  root-caused to the witness digesting the REAL `~/.claude` because the conductor never passed its home
+  dir (now `ConductorConfig.home_dir`, one value for the seeder and the witness).
+  look-back: I checked that I was not editing a test to go green. Twice the test was genuinely wrong
+  (root/chmod; a missing FK row) and I said so in the commit; once my assertion over-reached (I claimed
+  a whole-estate restore after a lease escape, which the design cannot deliver) — I corrected the
+  ASSERTION and wrote the limitation into the module docstring rather than quietly weakening the test.
+  I also caught myself editing a fixture to contain the word the assertion wanted, and reverted it.
+- [x] Step 4: DONE — 14 commits, one per green task plus a plan amendment, the self-audit cleanup and
+  the gates. Every commit used an explicit pathspec of its own files; `git show --stat` read after the
+  first commits to confirm nothing foreign rode along. New files were `git add`-ed then committed by
+  pathspec.
+  look-back: I verified the pathspec discipline actually held rather than trusting it — `git status`
+  before each commit, and the two live-DB writes (the audit, the clustering) are DB rows, not files, so
+  they could not ride a commit at all.
+- [x] Step 5: DONE — two divergences found, and the PLAN was amended first, in its own commit, before
+  the code: (a) `apache/kafka` publishes tags but no GitHub *releases* (`/releases/latest` is a
+  permanent 404, proven by the live sheet), so its truth moved to endoflife.date — `67b6c4936`;
+  (b) `build_home_fixer_launch`'s separate `skill_dir` parameter is gone, because 9 arguments trip
+  ruff's PLR0913 and deriving the leased dir from the repair row makes the `--add-dir` lease
+  structurally equal to the DECLARED artifact — amended in `39311dc08`. No file outside the plan's
+  named set was touched except `docs/development/*` (the cycle's own deliverables).
+  look-back: I asked whether each was really a plan defect or just my convenience. The kafka row is a
+  fact the plan got wrong; the signature is a lint gate plus a safety improvement — both worth the
+  amendment, neither worth silent drift.
+- [x] Step 6: DONE — `try-except` and `tighten-types` run over the whole diff. `try-except` found one
+  block worth narrowing (the fact sheet's parser LOOKUP moved out of its try — the only KeyError the
+  block could raise by itself, and a missing kind is a bug to surface, not a subject to degrade); every
+  other block was read and kept with its reason (filesystem `OSError`, `json.loads` as
+  validation-as-parsing, the subprocess timeout, the deliberately best-effort escalation catch).
+  `tighten-types` found `_stamp(outcome: object)` reading fields via `getattr(..., default)` — a
+  silent-wrong-answer shape that would have recorded 0 tokens forever after a rename; it is
+  `ClaudeOutcome` now. Suite re-run green, cleanups committed `5d6de2097`.
+  NOT a mechanical-move phase, so `/prove-pure-move` does not apply.
+  DOC SKILLS: `harden-skill/spec-template.md` READ IN FULL and its self-review gate run for
+  `docs/system/tooling/selfheal.md` (Task 12, `d16d1e284`) — every cited symbol re-grepped, English-only
+  verified, `## Files` footer + cross-links updated. `user-template.md` and `brain-template.md` do NOT
+  apply: this phase ships no manager-facing surface and no prod brain (the machine has no Telegram
+  surface and `ai/**` is untouched).
+  RETIRED-BEHAVIOUR SWEEP: marker phrases listed and grepped across the diff, `docs/system/` and every
+  touched file — `_GOVERNED_PREFIX` (0 hits outside the plan's own prose), `$10` as the run budget
+  (0 hits left), `conductor::_parse_verdict` / `_rerun_probe` as implementations (both now delegates,
+  0 stale prose), and «the six statuses» in the spec, which adding `decoy` had just made false → now
+  «seven». 4 phrases swept, 1 hit fixed.
+  look-back: the sweep is what caught the six/seven slip — I had introduced it MYSELF two edits
+  earlier by adding `decoy` to the status list, which is exactly the class of thing a symbol-grep gate
+  cannot see because the symbol was fine and only the prose counted wrong.
+- [x] Step 7: DONE — all 13 tasks complete and the suite green. `uv run pytest tests/` → **9126 passed,
+  7 skipped, 1 xfailed** (43.7s). `uv run mypy apps libs main.py` → Success, 661 files. `mypy tests/`
+  → 27 errors, exactly the ceiling, not raised. `mypy tooling/selfheal` → Success, 35 files; ruff
+  clean. `battery-c.sh` → ALL PASS. `home_estate --list` → the lane's next four rows, read-only.
+  This ledger, the hand-off (`NEXT: Post-work`) and the backlog row are committed together.
+  look-back: the full-suite gate earned its keep twice — it caught a raw `rglob` of mine that trips
+  `test_no_raw_tree_walk_outside_helper_or_grandfather` (a per-file run would never have seen it), and
+  it surfaced a lab-board failure that is NOT mine: it passes alone and on rerun, this phase touches
+  nothing under `apps/lab`, and I recorded it as observed-once-not-reproducible rather than calling it
+  a flake I had diagnosed.
