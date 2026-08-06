@@ -118,6 +118,17 @@ class MessageDraft:
     updated_at: float = field(default_factory=time.time)
 
 
+@dataclass
+class MembershipState:
+    """Room membership, as the mock saw it happen."""
+
+    approved: list[tuple[int, int]] = field(default_factory=list)
+    declined: list[tuple[int, int]] = field(default_factory=list)
+    pending: set[tuple[int, int]] = field(default_factory=set)
+    tags: dict[tuple[int, int], str] = field(default_factory=dict)
+    invite_links: dict[str, int] = field(default_factory=dict)
+
+
 class ChatState:
     """
     Maintains conversation state like real Telegram.
@@ -135,6 +146,9 @@ class ChatState:
         self._hidden_general: set[int] = set()
         # chat_id -> draft_id -> MessageDraft (sendMessageDraft streaming previews)
         self._drafts: dict[int, dict[int, MessageDraft]] = {}
+        # T29: who the bot let into a room, who it refused, and what tag each
+        # approved person carries — the join flow's whole observable outcome.
+        self.membership = MembershipState()
         # Use random base to avoid collisions in parallel tests
         self._message_id_counter: int = random.randint(100000, 900000000)
         self._thread_id_counter: int = random.randint(1000, 9000)

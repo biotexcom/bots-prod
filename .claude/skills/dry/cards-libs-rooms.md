@@ -9,6 +9,7 @@ later — which is why it lives in `libs/` rather than inside either app.
 - `libs.rooms.repo` — the `call_bot.rooms` registry (create · by-chat · active-for)
 - `libs.rooms.feed` — the append-only record of everything said in both rooms
 - `libs.rooms.roster` — the ONE allowed set of a room, across four professions
+- `libs.rooms.tags` — the member tag: the role's word, in the room's language
 - `libs.providers.rooms` — the DI wiring for all three (manual, DI §6)
 
 ### libs.rooms.models
@@ -106,3 +107,22 @@ later — which is why it lives in `libs/` rather than inside either app.
   own graph (registry, send/board services) and may hold app types; anything
   APP-scoped — these three carry no state worth sharing across requests.
 - **Example:** `async def handler(..., roster: FromDishka[RoomRoster])`.
+
+### libs.rooms.tags
+`libs/rooms/tags.py`
+**Card scope:** paths `libs/rooms/tags.py` · verified `HEAD`
+- **Use when:** stamping the little word beside a name in a room.
+  `tag_for(role, language)` is the whole surface: the SAME doctor gets the Uzbek word in
+  the Uzbek room and the Russian one in the Russian room, because a tag says the
+  role in the ROOM's language. `None` means «no tag» — the OWNER carries none, since he
+  is not one of the roles being told apart.
+- **Extension points:** a new profession adds one entry per language. Telegram
+  caps a tag at 16 characters and refuses emoji; `TAG_MAX_LENGTH` and the tests
+  hold both rather than trusting them. The RU words are the owner's verbatim; UZ
+  is the session's own duty and is never taken to him for review.
+- **NOT for / do not merge with:** `libs.telegram.speech.SPEAKER_ICONS`, which is
+  the emoji beside RELAYED words (a different surface, and emoji are forbidden
+  here); `libs.models.enums.SpeakerRole`, which is the role itself rather than
+  its label; any per-user nickname — a tag is the ROLE, not the person.
+- **Example:** `tag_for(SpeakerRole.NURSE, room.language)` returns that room's
+  word for a nurse.

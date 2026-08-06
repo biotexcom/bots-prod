@@ -26,6 +26,12 @@ from tests.mock_server.methods.media import (
     handle_send_video,
     handle_send_video_note,
 )
+from tests.mock_server.methods.membership import (
+    handle_approve_chat_join_request,
+    handle_create_chat_invite_link,
+    handle_decline_chat_join_request,
+    handle_set_chat_member_tag,
+)
 from tests.mock_server.methods.messages import (
     handle_delete_message,
     handle_delete_messages,
@@ -46,8 +52,11 @@ from tests.mock_server.methods.rich_messages import handle_send_rich_message
 
 __all__ = [
     "handle_answer_callback_query",
+    "handle_approve_chat_join_request",
     "handle_close_forum_topic",
+    "handle_create_chat_invite_link",
     "handle_create_forum_topic",
+    "handle_decline_chat_join_request",
     "handle_delete_forum_topic",
     "handle_delete_message",
     "handle_delete_messages",
@@ -73,6 +82,7 @@ __all__ = [
     "handle_send_rich_message",
     "handle_send_video",
     "handle_send_video_note",
+    "handle_set_chat_member_tag",
     "handle_set_my_description",
     "handle_set_my_name",
     "handle_set_my_short_description",

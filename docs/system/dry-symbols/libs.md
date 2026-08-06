@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: eb4133259 · symbols 764 · documented 473 · undocumented 291 -->
+<!-- generated: df9aaf277 · symbols 767 · documented 474 · undocumented 293 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -614,6 +614,7 @@
 `strip_leading_question_icon(body, log_extra) -> str` — Drop a leading ❓ from a reply body (and say so in the log). · `libs/flows/brain_markers.py:235`
 `styled_button(text, callback_data, url, style) -> InlineKeyboardButton` · `libs/telegram/colored_button.py:26`
 `surface_config(surface) -> SurfaceConfig` · `libs/llm/engine/normalizer_surface.py:86`
+`tag_for(role, language) -> str | None` — The word to stamp on this person in this room, or None for no tag. · `libs/rooms/tags.py:45`
 `text_input() -> str` — Universal text-input prompt — `«Введите текст…»` / `«Matn kiriting…»`. · `libs/templates/flows.py:29`
 `to_bytes() -> bytes` · `libs/reporting/workbook.py:199`
 `touch_heartbeat() -> None` — Stamp the last-committed-turn heartbeat (Tashkent ISO) — the watchman · `libs/flows/topic_turns.py:226`
@@ -904,6 +905,7 @@
 `REVIEW_SEMAPHORE = asyncio.Semaphore(2)` · `libs/llm/gemini/client.py:23`
 `ROOM_BOT_ADMIN_RIGHTS = ChatAdministratorRights(is_anonymous=False, can_manage_chat=…` · `libs/telegram/room_permissions.py:50`
 `ROOM_MEMBER_PERMISSIONS = ChatPermissions(can_send_messages=True, can_send_audios=True…` · `libs/telegram/room_permissions.py:24`
+`ROOM_TAGS = {'uz': {SpeakerRole.LAB_OPERATOR: 'laborant', SpeakerRole.MA…` · `libs/rooms/tags.py:27`
 `SAFETY_TTL_SECONDS = 7 * 24 * 3600` · `libs/files/link_tokens.py:28`
 `SAME_MESSAGE_EDIT_SPACING_S = 1.1` · `libs/telegram/group_sender.py:53`
 `SELF_PREFIX = '[[SELF:'` · `libs/flows/brain_markers.py:58`
@@ -917,6 +919,7 @@
 `SUPPORTED_COUNTRIES = frozenset({'UZ', 'KZ', 'UA', 'MD', 'RU', 'TR', 'KG', 'GE'})` · `libs/core/phone.py:12`
 `SUPPORTED_COUNTRY_FLAGS = '🇺🇿 🇰🇿 🇺🇦 🇲🇩 🇷🇺 🇹🇷 🇰🇬 🇬🇪'` · `libs/core/phone.py:17`
 `SURFACES = {}` · `libs/llm/engine/normalizer_surface.py:77`
+`TAG_MAX_LENGTH = 16` · `libs/rooms/tags.py:22`
 `TASHKENT = ZoneInfo('Asia/Tashkent')` · `libs/core/timezone.py:13`
 `TELEGRAM_AD = 'telegram_ad'` · `libs/core/ad_sources.py:12`
 `TELEGRAM_ICON = '📣'` · `libs/templates/channel_icons.py:11`

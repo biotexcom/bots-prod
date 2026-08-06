@@ -22,13 +22,15 @@ _SESSION_MOUNT = "/var/lib/tg_rooms"
 
 @pytest.fixture(scope="module")
 def compose() -> dict[str, Any]:
-    return yaml.safe_load(_COMPOSE.read_text(encoding="utf-8"))
+    loaded: dict[str, Any] = yaml.safe_load(_COMPOSE.read_text(encoding="utf-8"))
+    return loaded
 
 
 @pytest.fixture(scope="module")
 def service(compose: dict[str, Any]) -> dict[str, Any]:
     assert _SERVICE in compose["services"], "the daemon has no prod service"
-    return compose["services"][_SERVICE]
+    entry: dict[str, Any] = compose["services"][_SERVICE]
+    return entry
 
 
 @pytest.fixture(scope="module")

@@ -19,8 +19,11 @@ if TYPE_CHECKING:
 
 from tests.mock_server.methods import (
     handle_answer_callback_query,
+    handle_approve_chat_join_request,
     handle_close_forum_topic,
+    handle_create_chat_invite_link,
     handle_create_forum_topic,
+    handle_decline_chat_join_request,
     handle_delete_forum_topic,
     handle_delete_message,
     handle_delete_messages,
@@ -46,6 +49,7 @@ from tests.mock_server.methods import (
     handle_send_rich_message,
     handle_send_video,
     handle_send_video_note,
+    handle_set_chat_member_tag,
     handle_set_my_description,
     handle_set_my_name,
     handle_set_my_short_description,
@@ -195,6 +199,17 @@ class FakeTelegramServer:
             ),
             # Chat operations
             "pinChatMessage": lambda d: handle_pin_chat_message(d, chat_state),
+            # T29 room membership: the bot decides who gets into a lab's rooms.
+            "approveChatJoinRequest": lambda d: handle_approve_chat_join_request(
+                d, chat_state
+            ),
+            "declineChatJoinRequest": lambda d: handle_decline_chat_join_request(
+                d, chat_state
+            ),
+            "setChatMemberTag": lambda d: handle_set_chat_member_tag(d, chat_state),
+            "createChatInviteLink": lambda d: handle_create_chat_invite_link(
+                d, chat_state
+            ),
             # Bot profile (Phase S8) — set + get pairs share BotProfile state
             "setMyName": lambda d: handle_set_my_name(d, bot_profile),
             "setMyDescription": lambda d: handle_set_my_description(d, bot_profile),

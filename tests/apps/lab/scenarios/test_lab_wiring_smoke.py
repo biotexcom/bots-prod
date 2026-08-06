@@ -146,7 +146,7 @@ async def test_discover_lab_features_returns_board_router(settings: Settings) ->
         routers = await discover_lab_features(container)
         # 1d Task 15: the Q&A composer joins the board — board FIRST so its
         # callbacks/files win first-match (PRIORITY).
-        assert [r.name for r in routers] == ["lab_board", "lab_dialog"]
+        assert [r.name for r in routers] == ["lab_rooms", "lab_board", "lab_dialog"]
     finally:
         await container.close()
 

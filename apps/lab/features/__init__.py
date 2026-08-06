@@ -15,7 +15,10 @@ if TYPE_CHECKING:
     from libs.middleware import ContentFilterMiddleware
 
 # lab_dialog AFTER lab_board — board callbacks/files win first-match (1d).
-PRIORITY: dict[str, int] = {"lab_board": 0, "lab_dialog": 1}
+# T29: `lab_rooms` handles only `chat_join_request`, which no other lab router
+# claims, so its position is about readability rather than first-match — it runs
+# BEFORE anybody is in the room at all.
+PRIORITY: dict[str, int] = {"lab_rooms": 0, "lab_board": 1, "lab_dialog": 2}
 
 
 async def auto_discover(
