@@ -233,8 +233,12 @@ already hold both halves); the card render (№7's per-room copies) passes the r
 same way. `libs/telegram/room_permissions.py` holds the two explicit constants + the
 model_fields drift-lock + an OFF-switch assertion test (queue §16 (7): «an assertion that
 can_pin_messages is False is the only thing standing between this decision and a future ‹why
-not just allow it›»). Member tags: stamped at join approval from the roster role (≤16 chars,
-«лаборант/врач/менеджер/медсестра») — built only on the owner's §16 (6) yes.
+not just allow it›»). Member tags: APPROVED by the owner
+2026-08-06 («да тоже делаем, на узбекском узбекская, на русском русская») — stamped at join
+approval from the roster role, ≤16 chars, no emoji, and the TAG LANGUAGE FOLLOWS THE ROOM
+(the §12 (2) rule applied): UZ room «laborant / menejer / shifokor / hamshira», RU room
+«лаборант / менеджер / врач / главврач / медсестра» (exact words pinned at Plan);
+`can_edit_tag` stays OFF so a self-written tag cannot destroy the signal (queue §16 (6)).
 
 ### 4.5 Card surfaces ×N + topics-with-card + reschedule reuse (№7, №8)
 

@@ -9,8 +9,8 @@ spec) + its decisions source `docs/development/plans/2026-08-05-lab-acceptance-q
 
 ## Checklist
 - [x] Design · commit `653ab36cd` — APPROVED by the owner 2026-08-06 («да» in chat, same
-  session; covers the design incl. §2.1 Gemini translation and §2.3 room-by-link — member tags
-  §16 (6) remain their own open yes/no, see NOT DONE)
+  session; covers the design incl. §2.1 Gemini translation and §2.3 room-by-link; member tags
+  §16 (6) approved SEPARATELY the same day — see LOCKED decisions)
 - [ ] Plan · commit ``
 - [ ] Execute · commit ``
 - [ ] Post-work · commit ``
@@ -34,9 +34,11 @@ bot admin rights with drift-locks).
   the userbot deletes the twin itself · per-environment daemon (dev on LAB, prod on prod;
   session secrets never ride ssh) · ONE cycle phase, staged S0–S6.
 - Owner approval LANDED 2026-08-06 («да»): the design as a whole, incl. Gemini translation
-  (§2.1) and role-not-pinned-to-room (§2.3). Still open: member tags §16 (6) — a bare «да» to
-  the design was NOT stretched to cover that build-or-skip sub-question
-  (`feedback_launch_word_is_single_use` discipline); Plan carries it as a conditional task.
+  (§2.1) and role-not-pinned-to-room (§2.3).
+- Member tags §16 (6): APPROVED same day, asked separately («да тоже делаем, на узбекском
+  узбекская, на русском русская») — BUILD, and the tag language follows the ROOM (§12 (2)):
+  UZ room «laborant / menejer / shifokor / hamshira», RU room «лаборант / менеджер / врач /
+  главврач / медсестра» (exact words pinned at Plan; ≤16 chars, no emoji; `can_edit_tag` OFF).
 
 ## SCOPE of next step
 Plan the S0–S6 stages into TDD tasks over design §3's numbered changes 1–16 — migrations
@@ -79,8 +81,6 @@ daemon + `tooling/mcp/tg_rooms/`, permission constants + drift-locks, mock-serve
   pairs + prod secret placement (design grill №11) — surface as 🔴 then, not before.
 
 ## NOT DONE / residual (mandatory)
-- Member tags (§16 (6)) — the owner's own yes/no NOT yet given; the design builds them only on
-  his yes. Plan tasks them CONDITIONALLY; ask in one line at the next live touchpoint.
 - Spec drafting via harden templates (spec-template/user-template/brain-template) — NOT done:
   paper-only session, no behaviour changed; design §4 carries the draft content; templates are
   applied at Execute per the knowledge-sync gate.
