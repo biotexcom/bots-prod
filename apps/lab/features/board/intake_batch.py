@@ -37,6 +37,7 @@ import structlog
 
 from apps.lab.features.board.render import force_uz
 from apps.lab.services.intake_queue_poller import MIME_BY_KIND
+from apps.lab.services.send_locks import send_lock
 from libs.flows.topic_turns import QUIET_WINDOW_S
 
 if TYPE_CHECKING:
@@ -53,12 +54,9 @@ logger = structlog.get_logger(__name__)
 # monkeypatch it to 0.
 _QUIET_WINDOW_S = QUIET_WINDOW_S
 
-# Process-local per-send serialization; open pack buffers keyed by send_id. The
-# lock dict is bounded: when over the cap the OLDEST IDLE (unlocked) entry is
-# evicted — a send that old is long done, so eviction never splits an in-flight
-# lock across two tasks.
-_MAX_TRACKED_SENDS = 1024
-_SEND_LOCKS: dict[int, asyncio.Lock] = {}
+# Open pack buffers keyed by send_id. Per-send serialization rides the SHARED
+# `send_lock` registry (`apps/lab/services/send_locks.py`) — shared because the
+# queue poller's retry must queue behind a live flush of the same send.
 _BURSTS: dict[int, _Burst] = {}
 # Strong-ref set so the flush tasks aren't GC'd mid-flight.
 _BATCH_TASKS: set[asyncio.Task[None]] = set()
@@ -83,41 +81,28 @@ class _Burst:
     files: list[_PendingFile] = field(default_factory=list)
 
 
-def _lock(send_id: int) -> asyncio.Lock:
-    lock = _SEND_LOCKS.get(send_id)
-    if lock is None:
-        _evict_oldest_idle()
-        lock = _SEND_LOCKS[send_id] = asyncio.Lock()
-    return lock
-
-
-def _evict_oldest_idle() -> None:
-    """Bound the tracking dict: drop the oldest UNLOCKED lock when at the cap.
-    Only idle entries are evicted, so an in-flight lock is never split."""
-    while len(_SEND_LOCKS) >= _MAX_TRACKED_SENDS:
-        for sid, held in _SEND_LOCKS.items():
-            if not held.locked():
-                del _SEND_LOCKS[sid]
-                break
-        else:
-            return  # everything is locked (pathological) — do not force-evict
-
-
-def _spawn(coro: Coroutine[object, object, None]) -> None:
+def _spawn(coro: Coroutine[object, object, None], *, context: str) -> None:
     task = asyncio.create_task(coro)
     _BATCH_TASKS.add(task)
     task.add_done_callback(_BATCH_TASKS.discard)
-    task.add_done_callback(_log_task)
+    task.add_done_callback(lambda t: _log_task(t, context))
 
 
-def _log_task(task: asyncio.Task[None]) -> None:
+def _log_task(task: asyncio.Task[None], context: str) -> None:
     if task.cancelled():
         return
     exc = task.exception()
     if exc is not None:
         # intake_file is designed never to raise; anything here is an unexpected
         # fault whose traceback must reach the error topic (logging.md §5).
-        logger.error("lab_intake_batch_task_failed", error=str(exc), exc_info=exc)
+        # `context` names the send and (for a resubmit) the files in flight, so
+        # the topic reader knows WHICH forms need re-asking (Post-work finding).
+        logger.error(
+            "lab_intake_batch_task_failed",
+            context=context,
+            error=str(exc),
+            exc_info=exc,
+        )
 
 
 async def submit_file(  # noqa: PLR0913
@@ -149,7 +134,10 @@ async def submit_file(  # noqa: PLR0913
     if burst is None:
         burst = _Burst(group_id=group_id, thread_id=thread_id)
         _BURSTS[send_id] = burst
-        _spawn(_flush_when_quiet(intake, sender, send_id))
+        _spawn(
+            _flush_when_quiet(intake, sender, send_id),
+            context=f"flush send={send_id}",
+        )
     burst.files.append(
         _PendingFile(
             file_id=file_id,
@@ -175,7 +163,7 @@ async def _flush_when_quiet(
         await asyncio.sleep(_QUIET_WINDOW_S)
     # A drop landing from here on starts a NEW pack — it queues behind the lock.
     del _BURSTS[send_id]
-    async with _lock(send_id):
+    async with send_lock(send_id):
         force_uz()
         # Process strictly in arrival order, one at a time. Each file's journal
         # row was born at arrival — CAS-claim it first: if the poller reclaimed
@@ -226,7 +214,7 @@ def resubmit_disarmed(
     replaces only the missing second signature."""
 
     async def _run() -> None:
-        async with _lock(send_id):
+        async with send_lock(send_id):
             force_uz()
             for file_id, file_kind in files:
                 await intake.intake_file(
@@ -243,7 +231,10 @@ def resubmit_disarmed(
                     disarm_sibling_belt=True,
                 )
 
-    _spawn(_run())
+    _spawn(
+        _run(),
+        context=(f"disarmed-resubmit send={send_id} files={[f for f, _ in files]}"),
+    )
 
 
 async def drain_pending_batch_intake() -> None:

@@ -357,9 +357,13 @@ async def _lab_observer_seam(
             strip_keyboard=strip_cb,
             pending_files=_pending_files,
             # A General line never reaches this builder, but a girl topic with
-            # no bound send (or no thread) has nothing to re-run — wiring the
-            # seam only when both are known keeps the failure at «no answer
-            # round» rather than a KeyError inside the hook.
+            # no bound send (or no thread) has nothing to re-run. The two
+            # halves guard different things: `data.get("send_id")` is the
+            # crash guard (the hook subscripts `data["send_id"]`), while
+            # `thread_id is not None` is purely semantic — a send with no
+            # topic thread has nowhere to re-post, and falling back to the
+            # General thread for a re-submit would be wrong, so the seam
+            # stays unwired and the failure reads «no answer round».
             mixup_answer=(
                 _mixup_answer if data.get("send_id") and thread_id is not None else None
             ),

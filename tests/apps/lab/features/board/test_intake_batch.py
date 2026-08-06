@@ -9,8 +9,10 @@ from collections.abc import Iterator
 from unittest.mock import AsyncMock
 
 import pytest
+import structlog.testing
 
 from apps.lab.features.board import intake_batch
+from apps.lab.services import send_locks
 from apps.lab.services.lab_intake_service import LabIntakeService
 from libs.flows.topic_turns import QUIET_WINDOW_S
 from libs.telegram.group_sender import GroupSender
@@ -28,14 +30,14 @@ def _fast_quiet_window(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     # Collector state is process-local — reset between tests; no real sleeps.
     monkeypatch.setattr(intake_batch, "_QUIET_WINDOW_S", 0)
     for store in (
-        intake_batch._SEND_LOCKS,
+        send_locks._SEND_LOCKS,
         intake_batch._BURSTS,
         intake_batch._BATCH_TASKS,
     ):
         store.clear()
     yield
     for store in (
-        intake_batch._SEND_LOCKS,
+        send_locks._SEND_LOCKS,
         intake_batch._BURSTS,
         intake_batch._BATCH_TASKS,
     ):
@@ -238,15 +240,6 @@ async def test_drop_during_processing_starts_new_pack_and_is_never_lost() -> Non
     assert not intake_batch._BURSTS  # no orphaned open pack
 
 
-def test_lock_dict_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
-    # The per-send lock dict must not grow without bound: idle locks are evicted
-    # at the cap.
-    monkeypatch.setattr(intake_batch, "_MAX_TRACKED_SENDS", 4)
-    for sid in range(20):
-        intake_batch._lock(sid)  # all idle (never acquired)
-    assert len(intake_batch._SEND_LOCKS) <= 4
-
-
 # ---- lab-dob-cross-check: the disarmed re-submit --------------------------
 
 
@@ -278,6 +271,22 @@ async def test_resubmit_disarmed_runs_each_file_with_the_belt_off() -> None:
     assert [c.kwargs["mime"] for c in runs] == ["image/jpeg", "application/pdf"]
     # A re-run is not an arrival: there is no message to anchor to.
     assert all(c.kwargs["source_message_id"] is None for c in runs)
+
+
+async def test_a_failed_resubmit_task_logs_its_send_and_files() -> None:
+    """Post-work reviewer finding: the failure log used to carry only
+    `error=str(exc)` — a topic reader could not tell WHICH forms were in
+    flight and need re-asking."""
+    intake = AsyncMock(spec=LabIntakeService)
+    intake.intake_file.side_effect = RuntimeError("boom")
+
+    with structlog.testing.capture_logs() as logs:
+        _resubmit(intake, [("fX", "photo")])
+        await intake_batch.drain_pending_batch_intake()
+
+    ev = next(e for e in logs if e["event"] == "lab_intake_batch_task_failed")
+    assert "send=" in ev["context"]
+    assert "fX" in ev["context"]
 
 
 async def test_resubmit_disarmed_serializes_against_a_pack_on_the_same_send(

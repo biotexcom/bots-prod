@@ -23,6 +23,7 @@ from apps.lab.features.board.render import card_keyboard
 from apps.lab.models.enums import LabProgram, LabSendStatus
 from apps.lab.models.send import LabSend
 from apps.lab.repositories.lab_repo import LabRepository
+from apps.lab.services import send_locks
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.send_service import SendService
@@ -43,7 +44,7 @@ def _fast_intake_collector(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(intake_batch, "_QUIET_WINDOW_S", 0)
     for store in (
         intake_batch._BURSTS,
-        intake_batch._SEND_LOCKS,
+        send_locks._SEND_LOCKS,
         intake_batch._BATCH_TASKS,
     ):
         store.clear()

@@ -775,7 +775,6 @@ def build_reply_fate_hook(
     async def hook(posted: ReplyPosted) -> None:
         try:
             kind, confidence = _classify_reply(posted)
-            prev = await proposals.pending_of_kind(chat_id, thread_id, kind)
             body = posted.body.strip()
             summary = body.splitlines()[0][:200] if body else kind.value
             facts: dict[str, Any] = {}
@@ -784,10 +783,14 @@ def build_reply_fate_hook(
                     parsed = json.loads(posted.facts_raw)
                     if isinstance(parsed, dict):
                         facts = parsed
-            # BEFORE the fate row on purpose: the human's answer must be acted
-            # on even if the analytics insert later fails (the blanket guard
-            # below logs `observer_fate_write_failed` and swallows).
+            # BEFORE any repo touch on purpose — the supersede READ included,
+            # not just the insert (Post-work finding: the dispatch used to sit
+            # after `pending_of_kind`, so a DB blip on that read dropped the
+            # human's answer): the answer must be acted on even when the
+            # analytics path fails (the blanket guard below logs
+            # `observer_fate_write_failed` and swallows).
             await _dispatch_mixup_answer(seams, facts)
+            prev = await proposals.pending_of_kind(chat_id, thread_id, kind)
             is_decision = kind in _DECISION_HOOK_KINDS
             payload: ObserverPayload
             if is_decision:
