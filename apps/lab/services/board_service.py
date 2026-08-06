@@ -43,6 +43,10 @@ from apps.lab.features.board.render import jump_link as _jump_link
 from apps.lab.models.enums import LabEventType
 from apps.lab.models.send import LabSend
 from apps.lab.repositories.lab_repo import LabRepository
+from apps.lab.repositories.lab_rooms_repo import (
+    LabRoomsRepository,
+    NoRoomSurfaces,
+)
 from apps.lab.services.lab_send_watchman import fire_topic_anchor
 from libs.flows.delivered_refs import (
     DeliveredKind,
@@ -70,6 +74,7 @@ class BoardService:
         "_photo_source",
         "_registry",
         "_repo",
+        "_rooms",
         "_sender",
         "_topics",
     )
@@ -83,6 +88,7 @@ class BoardService:
         registry: dict[int, LabConfig],
         delivered: DeliveredRefsRepo,
         photo_source: PassportPhotoSource | None = None,
+        rooms: LabRoomsRepository | None = None,
     ) -> None:
         self._repo = repo
         self._topics = topic_service
@@ -93,6 +99,8 @@ class BoardService:
         # as a photo. Optional so light unit tests stay light — without it the
         # card still posts (as a document), it just loses the photo look.
         self._photo_source = photo_source
+        # T30: where her topic lives in each room. Optional for the same reason.
+        self._rooms = rooms or NoRoomSurfaces()
 
     async def deliver_message(
         self,
@@ -268,17 +276,29 @@ class BoardService:
             snapshot = await self._repo.read_snapshot(send_id)
             force_lang(cfg.primary_room.language)
             manager = await self._repo.manager_pseudonym(send_id)
-            thread_id = await self._topics.ensure_personal_topic(
-                group_id=cfg.primary_room.group_id,
-                key=f"send:{send_id}",
-                name=topic_title(
-                    send,
-                    passport_name=snapshot.passport_name,
-                    manager=manager,
-                    collected=snapshot.collected,
-                ),
-                icon_custom_emoji_id=PROGRAM_TOPIC_ICON[send.program],
-            )
+            # T30: her topic exists in EVERY room of the lab. Each room gets its
+            # own cache key — one `send:{id}` key across two chats would hand the
+            # second room the first room's thread id, which is a different chat's
+            # number and simply does not exist there.
+            threads: dict[int, int] = {}
+            for room in cfg.rooms_in_order:
+                force_lang(room.language)
+                threads[room.room_id] = await self._topics.ensure_personal_topic(
+                    group_id=room.group_id,
+                    key=f"send:{send_id}:room:{room.room_id}",
+                    name=topic_title(
+                        send,
+                        passport_name=snapshot.passport_name,
+                        manager=manager,
+                        collected=snapshot.collected,
+                    ),
+                    icon_custom_emoji_id=PROGRAM_TOPIC_ICON[send.program],
+                )
+                await self._rooms.upsert_surface(
+                    send_id, room.room_id, thread_id=threads[room.room_id]
+                )
+            force_lang(cfg.primary_room.language)
+            thread_id = threads[cfg.primary_room.room_id]
             if send.topic_thread_id == thread_id:
                 # Already live and known — no re-post, just keep it warm.
                 await self._repo.touch_activity(send_id)

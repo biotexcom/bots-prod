@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: df9aaf277 · symbols 767 · documented 474 · undocumented 293 -->
+<!-- generated: 20d08a52a · symbols 767 · documented 474 · undocumented 293 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -87,7 +87,7 @@
 `close_meta(meta, outcome) -> None` — Close via the SAME `meta.registry_key` open() registered under (ф3 · `libs/llm/capture/recorder.py:209`
 
 ## compose
-`compose_card_body(header, status, blocks) -> str` — The shared F2-60 layout: header, blank line, status, blank line, then · `libs/telegram/board_card.py:108`
+`compose_card_body(header, status, blocks) -> str` — The shared F2-60 layout: header, blank line, status, blank line, then · `libs/telegram/board_card.py:120`
 `compose_relayed_speech(role, name, text) -> str` — HTML body for one relayed human message; caller sends with HTML. · `libs/telegram/speech.py:30`
 `compose_thread_header(display_name, role_label) -> str` — The conversation thread's bold header: «💬 <b>Name</b> (role)». · `libs/telegram/speech.py:47`
 `compose_thread_line(author, body_html) -> str` — One line of the thread: «— Ты: …» for the manager, «— Name: …» else. · `libs/telegram/speech.py:57`
@@ -522,13 +522,13 @@
 `answer_once(cb, callback_answer, text) -> None` — Show `text` on the pressed button — exactly one `answerCallbackQuery`. · `libs/flows/press_toast.py:23`
 `arm_delete_timer(group_id, key, seconds) -> None` — Redis fast-path marker (design §3.4). The sweep is the DB-fallback + · `libs/topics/topic_service.py:290`
 `banner_or(fallback) -> str` — The user banner: the category's shared text, or `fallback` when the · `libs/templates/claude_banners.py:43`
-`bold_card_header(name, date_str) -> str` — The card's ONE header line: bold `{name} {date}` — F2-60. `name` is the · `libs/telegram/board_card.py:98`
+`bold_card_header(name, date_str) -> str` — The card's ONE header line: bold `{name} {date}` — F2-60. `name` is the · `libs/telegram/board_card.py:110`
 `bootstrap_board(group_id, board_name) -> int` — Rename the built-in General topic to the board name (item 13) and return · `libs/topics/topic_service.py:165`
 `bot_name() -> str` · `libs/templates/bot_description.py:10`
 `business_today() -> date` — Today's date in the business timezone (Asia/Tashkent). · `libs/core/timezone.py:26`
 `calendar_cancel_label() -> str` · `libs/templates/flows.py:52`
 `cancel_pending(tid) -> None` — Cancel a trainee's in-flight runner task (its send() finally reaps the proc). · `libs/llm/engine/claude_runner.py:77`
-`card_button_rows(toggle, topic, place) -> list[list[InlineKeyboardButton]]` — The doctor card's row assembly: the pinned topic card shows the [toggle] · `libs/telegram/board_card.py:80`
+`card_button_rows(toggle, topic, place) -> list[list[InlineKeyboardButton]]` — The doctor card's row assembly: the pinned topic card shows the [toggle] · `libs/telegram/board_card.py:92`
 `category_by_hash(content_hash) -> FileCategory | None` — The newest NON-unclassified label of the same bytes (1d Task 18 · `libs/files/repo.py:79`
 `check_digit(field) -> str` · `libs/core/mrz.py:44`
 `claim(file_id) -> DocumentFacts | None` — The prefetched facts, or None when there is nothing to claim (the · `libs/vision/prefetch.py:98`

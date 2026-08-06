@@ -18,7 +18,7 @@ from apps.lab.services.lab_send_watchman import drain_pending_surface_tasks
 from apps.lab.services.send_service import SendService
 from libs.topics.topic_service import TopicService
 from tests.apps.lab.conftest import rich_groups, rich_rows
-from tests.apps.lab.scenarios.conftest import GROUP_ID
+from tests.apps.lab.scenarios.conftest import GROUP_ID, OPERATOR_ID
 from tests.mock_server import MockTelegramBot
 
 pytestmark = [
@@ -54,15 +54,16 @@ async def test_lifecycle_came(
     lab_e2e_bot: MockTelegramBot, test_pool: asyncpg.Pool
 ) -> None:
     sid = await _create_send(lab_e2e_bot, LabProgram.SURROGATE)
-    # queue №10: the ANNOUNCED board card carries 📂 Mavzu (blue callback, no
-    # topic yet) + ✅ + ❌. The [📋] toggle is gone — the card is a rich message
-    # and the client expands its groups. F2-32: no topic at send time at all.
+    # queue №10 + T30: the ANNOUNCED board card carries ✅ + ❌ and no 📂 — the
+    # blue create-on-press Mavzu is gone, and F2-32 still means no topic exists
+    # at send time, so there is nothing to link to yet. The [📋] toggle is gone
+    # too (the card is a rich message and the client expands its groups).
     board_card = lab_e2e_bot.chat_state.find_message_with_button(
         lab_e2e_bot.chat_id, "✅ Keldi"
     )
     assert board_card is not None and board_card.reply_markup is not None
     flat = [b for row in board_card.reply_markup["inline_keyboard"] for b in row]
-    assert len(flat) == 3  # 📂 + ✅ + ❌
+    assert len(flat) == 2  # ✅ + ❌
 
     await lab_e2e_bot.click_button_by_text("✅ Keldi")  # confirm row
     await lab_e2e_bot.click_button_by_text("✅ Ha, keldi")  # commit
@@ -124,8 +125,9 @@ async def test_topic_create_then_rebuild(
     assert "topic_created" in await _event_types(test_pool, sid)
 
     # simulate a sweep: delete the topic + NULL the DB thread + clear the cache
-    # + repaint the board card (🟢 → 🔵) exactly as scheduled_jobs does — so the
-    # Mavzu button becomes a clickable callback again (fix-2 §4.10).
+    # + repaint the board card exactly as scheduled_jobs does. T30: the card
+    # loses its 📂 row entirely rather than flipping to a blue callback — a
+    # press that CREATED a topic would create a second one beside the room's.
     container = lab_e2e_bot._lab_container  # type: ignore[attr-defined]
     async with container() as rc:
         repo = await rc.get(LabRepository)
@@ -138,8 +140,22 @@ async def test_topic_create_then_rebuild(
         await repo.mark_topic_swept(sid)
         await board.refresh_board_keyboard(sid)
 
-    # second 📂 → rebuild 1:1 by file_id → topic_restored
-    await lab_e2e_bot.click_button_by_text("📂 Mavzu")
+    # T30: nothing is left to press — the swept card carries no 📂 at all.
+    swept = lab_e2e_bot.chat_state.find_message_with_button(
+        lab_e2e_bot.chat_id, "✅ Keldi"
+    )
+    if swept is not None and swept.reply_markup is not None:
+        labels = [
+            b["text"] for row in swept.reply_markup["inline_keyboard"] for b in row
+        ]
+        assert "📂 Mavzu" not in labels
+
+    # The REBUILD path itself is unchanged and still self-heals — it is now
+    # driven by `ensure_send_surface` (the watchman's retry) rather than by a
+    # human press.
+    async with container() as rc:
+        board = await rc.get(BoardService)
+        await board.open_topic(sid, operator_id=OPERATOR_ID)
     assert "topic_restored" in await _event_types(test_pool, sid)
 
 

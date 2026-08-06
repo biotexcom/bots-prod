@@ -68,12 +68,24 @@ def compose_topic_title(glyph: str, name: str, manager: str | None) -> str:
 
 
 def topic_jump_button(
-    label: str, *, jump_url: str | None, callback_data: str
+    label: str, *, jump_url: str | None, callback_data: str | None = None
 ) -> InlineKeyboardButton:
     """The topic-jump button: 🟢 URL straight into the live topic when known, else
-    🔵 callback that (re)creates it and repaints the card (design §4.10)."""
+    🔵 callback that (re)creates it and repaints the card (design §4.10).
+
+    `callback_data` is OPTIONAL since T30: the LAB's topic exists in every room
+    from the moment a send's surfaces are ensured, so its button is always the
+    green URL and a create-on-press callback would be offering a SECOND topic.
+    The doctor still passes one — its topics are created on demand.
+
+    Both absent is a bug, not a degraded button: a jump button with nowhere to
+    jump and nothing to press would sit on the card doing nothing.
+    """
     if jump_url is not None:
         return styled_button(label, url=jump_url, style="success")
+    if callback_data is None:
+        msg = f"topic_jump_button({label!r}) has neither a url nor a callback"
+        raise ValueError(msg)
     return styled_button(label, callback_data, style="primary")
 
 

@@ -129,3 +129,23 @@ class LabRoomsRepository:
             thread_id,
         )
         return send_id
+
+
+class NoRoomSurfaces:
+    """The pre-rooms stand-in: no persisted surfaces, and writes go nowhere.
+
+    A service handed this posts one surface per room the registry knows and
+    records nothing — exactly what every test written before T30 asserts, and
+    what keeps a light unit test from having to build a database.
+    """
+
+    __slots__ = ()
+
+    async def surfaces_for(self, send_id: int) -> list[SendSurface]:
+        """No room has a recorded surface."""
+        return []
+
+    async def upsert_surface(
+        self, send_id: int, room_id: int, **ids: int | None
+    ) -> None:
+        """Nothing to record."""

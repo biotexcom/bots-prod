@@ -62,7 +62,9 @@ async def test_a_roster_member_is_approved_and_tagged(
     event.bot.approve_chat_join_request.assert_awaited_once()  # type: ignore[union-attr]
     event.bot.decline_chat_join_request.assert_not_awaited()  # type: ignore[union-attr]
     event.bot.set_chat_member_tag.assert_awaited_once_with(  # type: ignore[union-attr]
-        chat_id, _JOINER, tag=tag_for(role, language)  # type: ignore[arg-type]
+        chat_id,
+        _JOINER,
+        tag=tag_for(role, language),  # type: ignore[arg-type]
     )
 
 

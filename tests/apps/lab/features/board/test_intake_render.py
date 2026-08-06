@@ -110,10 +110,19 @@ def test_status_line_has_ru_for_every_POSTABLE_verdict() -> None:
 
 
 def _card(send, snapshot, *, manager=None, dates=_NO_DATES) -> str:  # type: ignore[no-untyped-def]
-    """The card's readable text — what a test used to read off the caption."""
+    """The card's readable text — what a test used to read off the caption.
+
+    T28/T30: the card renders in the language it is GIVEN. These tests all read
+    the lab operator's Uzbek surface, so they say so here — a card that pinned a
+    language itself would paint both of a lab's rooms the same."""
     return rich_text(
         build_rich_card(
-            send, snapshot, manager=manager, dates=dates, photo_file_id=None
+            send,
+            snapshot,
+            manager=manager,
+            dates=dates,
+            photo_file_id=None,
+            language="uz",
         )
     )
 

@@ -14,7 +14,9 @@ class LabCardAction(StrEnum):
     ARRIVE_OK = "arr_ok"
     NO_SHOW_OK = "nsh_ok"
     CANCEL = "cxl"
-    TOPIC = "topic"
+    # TOPIC is GONE (T30): a send's topic exists in every room from the moment
+    # its surfaces are ensured, so the 📂 button is always a URL and there is
+    # nothing left to press.
 
 
 class LabCardCb(CallbackData, prefix="labc"):

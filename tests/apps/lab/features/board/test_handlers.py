@@ -224,51 +224,6 @@ async def test_cancel_restores_action_row_without_db_write(
     holder.send_svc.mark_no_show.assert_not_awaited()
 
 
-async def test_topic_click_opens_repaints_and_toasts(
-    dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
-) -> None:
-    # 🔵 press: open_topic + refresh_board_keyboard, NO transient jump post
-    # (fix-2 §4.10 — the button IS the link).
-    _send, kb = _board_kb(make_lab_send, status="arrived")
-    holder.board.open_topic.return_value = 88
-    async with MockTelegramBot(
-        dp,
-        user_id=OPERATOR,
-        chat_id=GROUP_ID,
-        chat_type="supergroup",
-        message_thread_id=BOARD_TOPIC_ID,
-    ) as bot:
-        await _seed_card(bot, kb)
-        before = bot.get_message_count()
-        await bot.click_button_by_text("📂 Mavzu")
-        assert bot.get_message_count() == before  # no transient post
-    holder.board.open_topic.assert_awaited_once_with(5, operator_id=OPERATOR)
-    holder.board.refresh_board_keyboard.assert_awaited_once_with(5)
-
-
-async def test_topic_click_flood_toasts_retry_seconds(
-    dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
-) -> None:
-    from aiogram.exceptions import TelegramRetryAfter
-
-    _send, kb = _board_kb(make_lab_send, status="arrived")
-    holder.board.open_topic.side_effect = TelegramRetryAfter(
-        method=None,  # type: ignore[arg-type]
-        message="flood",
-        retry_after=17,
-    )
-    async with MockTelegramBot(
-        dp,
-        user_id=OPERATOR,
-        chat_id=GROUP_ID,
-        chat_type="supergroup",
-        message_thread_id=BOARD_TOPIC_ID,
-    ) as bot:
-        await _seed_card(bot, kb)
-        await bot.click_button_by_text("📂 Mavzu")
-    holder.board.refresh_board_keyboard.assert_not_awaited()  # open failed → no repaint
-
-
 async def test_a_file_before_arrival_is_captured_not_refused(
     dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
 ) -> None:

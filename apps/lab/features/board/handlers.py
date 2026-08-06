@@ -17,7 +17,6 @@ from aiogram.exceptions import (
     TelegramBadRequest,
     TelegramForbiddenError,
     TelegramNotFound,
-    TelegramRetryAfter,
 )
 from aiogram.types import (
     CallbackQuery,
@@ -207,30 +206,6 @@ def create_board_router() -> Router:
         # untouched.
         data = LabCardCb.unpack(_data(callback))
         await _edit_markup(sender, callback, await board.board_keyboard(data.sid))
-
-    @router.callback_query(LabCardCb.filter(F.act == LabCardAction.TOPIC))
-    @flags.callback_answer(pre=False)
-    @inject
-    async def on_topic(
-        callback: CallbackQuery,
-        callback_answer: CallbackAnswer,
-        board: FromDishka[BoardService],
-        registry: FromDishka[dict[int, LabConfig]],
-    ) -> None:
-        # 🔵 press: (re)create the topic, repaint the board card's Mavzu button to
-        # 🟢, and toast. No transient jump-post (fix-2 §4.10 — the button IS the
-        # link). A late/flooded press toasts «try in N s»; the sender normally
-        # absorbs 429s, so TelegramRetryAfter here is defensive.
-        data = LabCardCb.unpack(_data(callback))
-        assert callback.from_user is not None
-        force_lang(_press_language(callback, registry))
-        try:
-            await board.open_topic(data.sid, operator_id=callback.from_user.id)
-        except TelegramRetryAfter as e:
-            callback_answer.text = TopicGroupTemplates.flood_wait(e.retry_after)
-            return
-        await board.refresh_board_keyboard(data.sid)  # 🔵 → 🟢
-        callback_answer.text = TopicGroupTemplates.topic_opened()
 
     @router.message(F.photo | F.document | F.video)
     @inject

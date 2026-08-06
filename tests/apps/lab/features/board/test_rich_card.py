@@ -200,17 +200,37 @@ def test_a_terminal_card_drops_the_bar_and_keeps_one_state_line(
     assert "🟩" not in rich_text(tree) and "⬜" not in rich_text(tree)
 
 
-def test_the_card_forces_uz_regardless_of_the_actor(
+def test_the_card_renders_in_the_room_it_is_told_about(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
-    """The lab group renders Uzbek for EVERYONE. `card_caption` guaranteed this
-    itself; the guarantee moved here with the render, and a caller that forgot
-    `force_lang("uz")` must not leak a manager's Russian into the lab's card."""
-    _lang_var.set("ru")
+    """T28/T30: the ROOM decides, and the card obeys the language it is GIVEN.
+
+    Was: the card pinned Uzbek itself, so a manager's Russian context could not
+    leak in. That guarantee now belongs to the caller — and it has to, because
+    the same card is painted into a Uzbek room and a Russian one, and a card
+    that re-pinned its own language would paint both the same (T30 caught
+    exactly that: two rooms, one language)."""
+    _lang_var.set("ru")  # a manager's ambient context
 
     tree = build_rich_card(
-        make_lab_send(status="arrived"), _snap(), manager=None, photo_file_id=None
+        make_lab_send(status="arrived"),
+        _snap(),
+        manager=None,
+        photo_file_id=None,
+        language="uz",  # …but this card is going into the Uzbek room
     )
 
     _lang_var.set("uz")
     assert rich_groups(tree) == list(group_titles())
+
+
+def test_the_card_leaves_the_language_alone_when_not_told(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    # No language means «keep the caller's» — a default would silently overrule
+    # the room the copy is being painted into.
+    _lang_var.set("ru")
+    build_rich_card(
+        make_lab_send(status="arrived"), _snap(), manager=None, photo_file_id=None
+    )
+    assert _lang_var.get() == "ru"

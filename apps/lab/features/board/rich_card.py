@@ -47,10 +47,7 @@ from apps.lab.features.board.intake_render import (
     checklist_groups,
     header_line,
 )
-from apps.lab.features.board.render import (
-    OPERATOR_ROOM_LANGUAGE,
-    force_lang,
-)
+from apps.lab.features.board.render import force_lang
 from apps.lab.features.board.templates import BoardTemplates
 from libs.rooms.models import RoomLanguage
 
@@ -88,7 +85,7 @@ def build_rich_card(
     manager: str | None,
     dates: CardDates = NO_CARD_DATES,
     photo_file_id: str | None,
-    language: RoomLanguage = OPERATOR_ROOM_LANGUAGE,
+    language: RoomLanguage | None = None,
 ) -> InputRichMessage:
     """The whole card as blocks. PURE — no I/O, no bot.
 
@@ -100,7 +97,12 @@ def build_rich_card(
     T28: the LANGUAGE is a parameter, not a pin. The same card is painted
     into every room of the lab, and each copy is built under its own room's
     language — which is exactly what T31 iterates."""
-    force_lang(language)
+    # None means «keep the caller's» — a DEFAULT here would silently
+    # overrule the room this copy is being painted into, which is exactly
+    # what it did when the parameter was introduced with one (T30 caught it:
+    # both rooms' cards came out in the same language).
+    if language is not None:
+        force_lang(language)
     blocks: list[InputRichBlockUnion] = []
     if photo_file_id is not None:
         blocks.append(InputRichBlockPhoto(photo=InputMediaPhoto(media=photo_file_id)))

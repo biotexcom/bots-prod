@@ -286,7 +286,6 @@ async def test_refresh_board_keyboard_blue_after_sweep(
 ) -> None:
     # After a sweep NULLs topic_thread_id, the repaint flips the Mavzu button to
     # the 🔵 callback (no green URL to a deleted topic).
-    from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
 
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
@@ -303,9 +302,9 @@ async def test_refresh_board_keyboard_blue_after_sweep(
     svc = _service(registry, repo, bot, AsyncMock())
     await svc.refresh_board_keyboard(5)
     kb = bot.edit_message_reply_markup.await_args.kwargs["reply_markup"]
-    (mavzu,) = kb.inline_keyboard[0]  # queue №10: Mavzu owns the top row alone
-    assert mavzu.url is None
-    assert LabCardCb.unpack(mavzu.callback_data).act is LabCardAction.TOPIC
+    # T30: no topic to jump to means no Mavzu row at all — never a blue button
+    # that would create a second topic beside the one the watchman restores.
+    assert kb.inline_keyboard == []
 
 
 async def test_refresh_board_keyboard_force_no_topic_flips_blue_before_null(
@@ -314,7 +313,6 @@ async def test_refresh_board_keyboard_force_no_topic_flips_blue_before_null(
     # F4: the sweep repaints 🔵 BEFORE it NULLs the thread. force_no_topic renders the
     # 🔵 (recreate) button even while topic_thread_id is STILL set, so a repaint failure
     # self-heals on the next sweep instead of leaving a dangling green link.
-    from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
 
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
@@ -331,9 +329,9 @@ async def test_refresh_board_keyboard_force_no_topic_flips_blue_before_null(
     svc = _service(registry, repo, bot, AsyncMock())
     await svc.refresh_board_keyboard(5, force_no_topic=True)
     kb = bot.edit_message_reply_markup.await_args.kwargs["reply_markup"]
-    (mavzu,) = kb.inline_keyboard[0]  # queue №10: Mavzu owns the top row alone
-    assert mavzu.url is None  # 🔵 callback, NOT a 🟢 link to the doomed topic
-    assert LabCardCb.unpack(mavzu.callback_data).act is LabCardAction.TOPIC
+    # F4 still holds, with T30's shape: the sweep repaints the card WITHOUT a
+    # link before it NULLs the thread, so no 🟢 ever points at a doomed topic.
+    assert kb.inline_keyboard == []
 
 
 async def test_board_keyboard_rebuilds_the_action_row_from_the_send(

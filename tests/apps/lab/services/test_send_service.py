@@ -34,7 +34,7 @@ from apps.lab.models.snapshot import (
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_send_watchman import drain_pending_surface_tasks
-from apps.lab.services.send_service import SendService
+from apps.lab.services.send_service import SendService, SurfaceDeps
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
 from tests.apps.lab.conftest import one_room, rich_groups, rich_rows, rich_text
@@ -70,7 +70,7 @@ def _service(
         registry=registry,
         topic_service=topics,
         bot=bot,
-        board=board,
+        surfaces=SurfaceDeps(board=board),
     )
 
 
@@ -221,12 +221,13 @@ async def test_create_send_never_creates_a_topic(
     topics.ensure_personal_topic.assert_not_awaited()
     board.post_topic_anchor.assert_not_awaited()
     repo.set_topic_thread.assert_not_awaited()
-    # the initial board card carries the blue callback Mavzu (no topic yet)
+    # T30: no topic yet means NO Mavzu button. The blue create-on-press variant
+    # is gone — a send's topic is created with its surfaces, so a callback would
+    # be offering a second one.
     force_lang("uz")
     kb = bot.send_rich_message.await_args.kwargs["reply_markup"]
     flat = [b for row in kb.inline_keyboard for b in row]
-    mavzu = next(b for b in flat if b.text == BoardTemplates.topic())
-    assert mavzu.url is None and mavzu.callback_data is not None
+    assert not [b for b in flat if b.text == BoardTemplates.topic()]
 
 
 async def test_mark_came_creates_the_topic_when_none_exists(

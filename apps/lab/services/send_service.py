@@ -9,6 +9,7 @@ of truth; this service keeps the Telegram board card in sync with it.
 from __future__ import annotations
 
 from collections.abc import Awaitable
+from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING
 from uuid import uuid4
@@ -47,7 +48,9 @@ from apps.lab.models.snapshot import (
     merge_snapshot_for_program,
 )
 from apps.lab.repositories.lab_repo import LabRepository
+from apps.lab.repositories.lab_rooms_repo import LabRoomsRepository, NoRoomSurfaces
 from apps.lab.services.lab_send_watchman import fire_lab_surface
+from apps.lab.services.passport_photo_source import PassportPhotoSource
 from libs.core.timezone import business_today
 from libs.lab_link import CandidateLabSink, LabCancelReason, LabNotLoadedError
 from libs.telegram.delete_messages import delete_messages_chunked
@@ -58,7 +61,6 @@ if TYPE_CHECKING:
     from apps.lab.models.snapshot import LabSnapshot
     from apps.lab.repositories.lab_repo import LabEventRow
     from apps.lab.services.board_service import BoardService
-    from apps.lab.services.passport_photo_source import PassportPhotoSource
 
 logger = structlog.get_logger(__name__)
 
@@ -82,6 +84,22 @@ _TOPIC_OPEN_ERRORS = (
 )
 
 
+@dataclass(frozen=True, slots=True)
+class SurfaceDeps:
+    """The optional collaborators that put a send's cards on screen.
+
+    Bundled at T30 rather than added one by one: `rooms` would have been the
+    ninth constructor argument, and the house cap says an over-cap signature is
+    fixed by a bundle, never by a suppression. All three are optional for the
+    same reason — a unit test that never paints a card should not have to build
+    them.
+    """
+
+    board: BoardService | None = None
+    photo_source: PassportPhotoSource | None = None
+    rooms: LabRoomsRepository | None = None
+
+
 class SendService:
     __slots__ = (
         "_board",
@@ -89,6 +107,7 @@ class SendService:
         "_photo_source",
         "_registry",
         "_repo",
+        "_rooms",
         "_sender",
         "_sink",
         "_topics",
@@ -103,8 +122,7 @@ class SendService:
         topic_service: TopicService,
         bot: Bot,
         sink: CandidateLabSink | None = None,
-        board: BoardService | None = None,
-        photo_source: PassportPhotoSource | None = None,
+        surfaces: SurfaceDeps | None = None,
     ) -> None:
         self._repo = repo
         self._sender = sender
@@ -116,9 +134,14 @@ class SendService:
         # (the "Keldi" press). Optional so unit tests that never exercise it
         # stay light (None → the trigger no-ops, matching create_send's
         # never-fail-the-send spirit).
-        self._board = board
+        deps = surfaces or SurfaceDeps()
+        self._board = deps.board
         # fix-3 §4.4: the board card's photo-look source (see BoardService).
-        self._photo_source = photo_source
+        self._photo_source = deps.photo_source
+        # T30: where this send's card lives in EACH room. Absent → nothing is
+        # recorded and a send simply gets one card per room the registry knows,
+        # which is what every test written before T30 asserts.
+        self._rooms = deps.rooms or NoRoomSurfaces()
 
     async def _report_milestone(self, send_id: int, call: Awaitable[None]) -> None:
         """Await one sink call AFTER the lab's own transaction committed
@@ -209,18 +232,34 @@ class SendService:
         if snapshot is None:
             snapshot = await self._repo.read_snapshot(send_id)
         manager = await self._repo.manager_pseudonym(send_id)
-        force_lang(cfg.primary_room.language)
-        board_message_id = send.board_message_id
-        if board_message_id is None:
+        dates = await card_dates_for(self._repo, send)
+        # T30: a lab is a PAIR of rooms, so the board card exists in EACH of
+        # them. Idempotency is per (send, room) — the persisted surface row is
+        # consulted before every post, so a retry fills only the gap: a room
+        # whose card already landed is skipped even when its twin's failed.
+        existing = {
+            s.room_id: s.board_message_id
+            for s in await self._rooms.surfaces_for(send_id)
+        }
+        if send.board_message_id is not None:
+            # Every send created BEFORE mig lab/012 has its card recorded only on
+            # `lab_sends`, with no surface row at all. Without this line the next
+            # watchman sweep would read "no surface" and post a SECOND card into
+            # the primary room for every one of them.
+            existing.setdefault(cfg.primary_room.room_id, send.board_message_id)
+        for room in cfg.rooms_in_order:
+            if existing.get(room.room_id) is not None:
+                continue
+            force_lang(room.language)
             # SINGLE-COPY BY DESIGN — a CREATE, not a repaint. The rule this does
-            # not break: «any change to a girl repaints BOTH lab cards at once».
-            # This call is what brings the board copy into existence; the topic
-            # copy is created by `post_topic_anchor` when the topic opens.
+            # not break: «any change to a girl repaints EVERY lab card at once».
+            # This call is what brings a room's board copy into existence; its
+            # topic copy is created by `post_topic_anchor` when the topic opens.
             # Recorded in tests/apps/lab/test_card_edit_seam_drift.py's
             # shrink-only allowlist.
             msg = await post_card_photo(
                 self._sender,
-                group_id=cfg.primary_room.group_id,
+                group_id=room.group_id,
                 thread_id=GENERAL_THREAD_ID,  # item 13: the board lives in General
                 photo=send.passport_file_id,
                 send=send,
@@ -229,11 +268,23 @@ class SendService:
                 jump_url=None,
                 manager=manager,
                 photo_source=self._photo_source,
-                dates=await card_dates_for(self._repo, send),
+                dates=dates,
             )
-            board_message_id = msg.message_id
-            await self._repo.set_board_message_id(send_id, board_message_id)
-            logger.info("lab_send_surface_posted", send_id=send_id, resumed=resumed)
+            await self._rooms.upsert_surface(
+                send_id, room.room_id, board_message_id=msg.message_id
+            )
+            if room.room_id == cfg.primary_room.room_id:
+                # `lab_sends.board_message_id` is BACKWARDS-READ (mig lab/012):
+                # every consumer that still knows only one card reads the primary
+                # room's, and E3's teardown moves them onto the surface rows.
+                # Writing it here keeps them correct meanwhile.
+                await self._repo.set_board_message_id(send_id, msg.message_id)
+            logger.info(
+                "lab_send_surface_posted",
+                send_id=send_id,
+                room_id=room.room_id,
+                resumed=resumed,
+            )
 
     async def mark_came(self, send_id: int, *, operator_id: int) -> None:
         logger.info("lab_came_started", send_id=send_id)

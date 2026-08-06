@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
+from apps.lab.features.board.callbacks import LabCardCb
 from apps.lab.features.board.panels import panel_items
 from apps.lab.features.board.render import (
     ClosedGlyph,
@@ -67,7 +67,9 @@ def test_announced_card_keyboard_blue_buttons_and_mavzu(
     # toggle that used to sit beside Mavzu is gone: the card is a rich message
     # and the client expands its groups.
     send = make_lab_send(program=LabProgram.DONOR, status="announced")
-    kb = card_keyboard(send, place="board", collected=False, jump_url=None)
+    kb = card_keyboard(
+        send, place="board", collected=False, jump_url="https://t.me/c/1/2"
+    )
     flat = [b for row in kb.inline_keyboard for b in row]
     assert len(flat) == 3
     assert all(b.style == "primary" for b in flat if b.callback_data)
@@ -82,7 +84,11 @@ def test_the_list_toggle_is_gone_and_mavzu_owns_the_top_row(
     arrival pair keeps the second row."""
     send = make_lab_send(program=LabProgram.DONOR, status="announced")
 
-    kb = card_keyboard(send, place="board", collected=False, jump_url=None)
+    # T30: with a live topic the Mavzu row is a green URL; without one there is
+    # no row at all. This case has one, so both rows are present.
+    kb = card_keyboard(
+        send, place="board", collected=False, jump_url="https://t.me/c/1/2"
+    )
 
     (mavzu,), (came, not_came) = kb.inline_keyboard
     assert mavzu.text == BoardTemplates.topic()
@@ -129,15 +135,15 @@ def test_arrived_board_keyboard_green_url_when_topic_live(
     assert mavzu.callback_data is None
 
 
-def test_arrived_board_keyboard_blue_callback_without_topic(
+def test_arrived_board_keyboard_shows_no_mavzu_without_a_topic(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
+    # T30: no url means NO BUTTON, not a blue one that would create a SECOND
+    # topic. The state is transient — the watchman re-creates the topic and the
+    # next repaint brings the green button back.
     send = make_lab_send(status=LabSendStatus.ARRIVED)
     kb = card_keyboard(send, place="board", collected=False, jump_url=None)
-    mavzu = kb.inline_keyboard[0][0]
-    assert mavzu.url is None and mavzu.style == "primary"
-    assert mavzu.callback_data is not None
-    assert LabCardCb.unpack(mavzu.callback_data).act is LabCardAction.TOPIC
+    assert kb.inline_keyboard == []
 
 
 def test_the_topic_card_has_no_keyboard_at_all(

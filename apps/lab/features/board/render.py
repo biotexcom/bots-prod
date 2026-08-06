@@ -177,12 +177,21 @@ def confirm_keyboard(
     )
 
 
-def _mavzu_btn(send: LabSend, *, jump_url: str | None) -> InlineKeyboardButton:
-    return topic_jump_button(
-        BoardTemplates.topic(),
-        jump_url=jump_url,
-        callback_data=LabCardCb(act=LabCardAction.TOPIC, sid=send.id).pack(),
-    )
+def _mavzu_row(jump_url: str | None) -> list[list[InlineKeyboardButton]]:
+    """The 📂 row — ALWAYS the green URL, or NO ROW AT ALL (T30).
+
+    The blue create-on-press branch is gone with `LabCardAction.TOPIC`: a send's
+    topic is created in every room the moment its surfaces are ensured, so a
+    callback offering to create one would be offering to create a SECOND.
+
+    No url therefore means no button, not a button that makes one. That state is
+    transient by construction — the watchman's `ensure_send_surface` re-creates
+    the topic, and the next repaint brings the green button back — and an absent
+    button is honest about it where a blue one would invite a duplicate.
+    """
+    if jump_url is None:
+        return []
+    return [[topic_jump_button(BoardTemplates.topic(), jump_url=jump_url)]]
 
 
 def card_keyboard(
@@ -210,12 +219,12 @@ def card_keyboard(
         return InlineKeyboardMarkup(inline_keyboard=[])
 
     if send.status is LabSendStatus.ANNOUNCED:
-        # item 6: the Mavzu button lives on the ANNOUNCED card too — 🟢 URL when an
-        # earlier lazy trigger (F2-32) already opened the topic (e.g. a delivered
-        # question before arrival), 🔵 callback (rebuild-on-press) otherwise.
+        # item 6: the Mavzu button lives on the ANNOUNCED card too, and since T30
+        # it is always the 🟢 URL — her topic exists in every room from the moment
+        # the send's surfaces are ensured.
         return InlineKeyboardMarkup(
             inline_keyboard=[
-                [_mavzu_btn(send, jump_url=jump_url)],
+                *_mavzu_row(jump_url),
                 [
                     _btn(BoardTemplates.came(), LabCardAction.ARRIVE, sid),
                     _btn(BoardTemplates.not_came(), LabCardAction.NO_SHOW, sid),
@@ -223,9 +232,7 @@ def card_keyboard(
             ]
         )
     if send.status is LabSendStatus.ARRIVED:
-        return InlineKeyboardMarkup(
-            inline_keyboard=[[_mavzu_btn(send, jump_url=jump_url)]]
-        )
+        return InlineKeyboardMarkup(inline_keyboard=_mavzu_row(jump_url))
     # NO_SHOW / CANCELLED (terminal): the topic is deleted for good — no
     # recreate button, ever (F2-40). A new send gets its own topic.
     return InlineKeyboardMarkup(inline_keyboard=[])

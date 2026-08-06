@@ -18,10 +18,11 @@ from apps.lab.adapters.lab_link import SendServiceLabDispatcher
 from apps.lab.config import LabConfig, registry_from_partners
 from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
+from apps.lab.repositories.lab_rooms_repo import LabRoomsRepository
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_send_watchman import LabSendWatchmanService
 from apps.lab.services.passport_photo_source import PassportPhotoSource
-from apps.lab.services.send_service import SendService
+from apps.lab.services.send_service import SendService, SurfaceDeps
 from apps.lab.services.topic_sweep_source import LabOverdueTopicSource
 from libs.files.repo import FilesRepository
 from libs.flows.delivered_refs import DeliveredRefsRepo
@@ -67,6 +68,11 @@ class LabProvider(Provider):
     def lab_repo(self, pool: asyncpg.Pool) -> LabRepository:
         return LabRepository(pool)
 
+    @provide(scope=Scope.REQUEST)
+    def lab_rooms_repo(self, pool: asyncpg.Pool) -> LabRoomsRepository:
+        # T30: where a send's card and topic live in EACH room.
+        return LabRoomsRepository(pool)
+
     @provide(scope=Scope.APP)
     def passport_photo_source(
         self, pool: asyncpg.Pool, bot: Bot
@@ -82,6 +88,19 @@ class LabProvider(Provider):
         return SnapshotCollectedSetReader(pool)
 
     @provide(scope=Scope.REQUEST)
+    def send_surfaces(
+        self,
+        board_service: BoardService,
+        photo_source: PassportPhotoSource,
+        rooms: LabRoomsRepository,
+    ) -> SurfaceDeps:
+        # T30: the three collaborators that put a send's cards on screen, bundled
+        # so `send_service` below stays inside the house argument cap.
+        return SurfaceDeps(
+            board=board_service, photo_source=photo_source, rooms=rooms
+        )
+
+    @provide(scope=Scope.REQUEST)
     def send_service(
         self,
         repo: LabRepository,
@@ -90,8 +109,7 @@ class LabProvider(Provider):
         topic_service: TopicService,
         bot: Bot,
         sink: CandidateLabSink,
-        board_service: BoardService,
-        photo_source: PassportPhotoSource,
+        surfaces: SurfaceDeps,
     ) -> SendService:
         # The sink port is resolvable at REQUEST scope because LabSinkProvider
         # registers it at APP scope (Task 6, Gemini F1 note). board_service backs
@@ -106,8 +124,7 @@ class LabProvider(Provider):
             topic_service=topic_service,
             bot=bot,
             sink=sink,
-            board=board_service,
-            photo_source=photo_source,
+            surfaces=surfaces,
         )
 
     @provide(scope=Scope.REQUEST)
@@ -181,8 +198,9 @@ class LabProvider(Provider):
             topic_service=topic_service,
             bot=bot,
             sink=sink,
-            board=board,
-            photo_source=photo_source,
+            surfaces=SurfaceDeps(
+                board=board, photo_source=photo_source, rooms=LabRoomsRepository(pool)
+            ),
         )
         return LabSendWatchmanService(
             repo,
