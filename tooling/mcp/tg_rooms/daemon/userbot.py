@@ -130,6 +130,15 @@ class PyrogramUserbot:
     async def set_photo(self, chat_id: int, path: str) -> None:
         await self._client.set_chat_photo(chat_id, photo=path)
 
+    async def list_members(self, chat_id: int) -> tuple[int, ...]:
+        """Every human id currently in the room. Bots are skipped."""
+        ids: list[int] = []
+        async for member in self._client.get_chat_members(chat_id):
+            user = member.user
+            if user is not None and not user.is_bot:
+                ids.append(int(user.id))
+        return tuple(ids)
+
     async def delete_message(self, group_id: int, message_id: int) -> None:
         """The observer's twin delete — the userbot's own creator rights."""
         await self._client.delete_messages(group_id, message_id)

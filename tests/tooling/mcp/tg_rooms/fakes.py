@@ -8,9 +8,15 @@ from tooling.mcp.tg_rooms.daemon.observer import TwinRef
 class FakeUserbot:
     """Records every call in order; each room gets the next synthetic chat id."""
 
-    def __init__(self, *, pin_succeeds: bool = True) -> None:
+    def __init__(
+        self,
+        *,
+        pin_succeeds: bool = True,
+        members: dict[int, tuple[int, ...]] | None = None,
+    ) -> None:
         self.calls: list[tuple[str, object]] = []
         self.pin_succeeds = pin_succeeds
+        self.members = members or {}
         self._next_chat_id = -1_000_000_000_001
 
     async def create_supergroup(self, title: str) -> int:
@@ -37,6 +43,10 @@ class FakeUserbot:
 
     async def set_photo(self, chat_id: int, path: str) -> None:
         self.calls.append(("set_photo", (chat_id, path)))
+
+    async def list_members(self, chat_id: int) -> tuple[int, ...]:
+        self.calls.append(("list_members", chat_id))
+        return self.members.get(chat_id, ())
 
     @property
     def verbs(self) -> list[str]:

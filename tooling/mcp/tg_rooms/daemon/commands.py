@@ -36,6 +36,9 @@ class UserbotPort(Protocol):
     async def pin_general(self, chat_id: int) -> bool: ...
     async def set_title(self, chat_id: int, title: str) -> None: ...
     async def set_photo(self, chat_id: int, path: str) -> None: ...
+    # Only the userbot can enumerate a supergroup — the Bot API has no such call,
+    # which is why `sync_group_members` cannot be done bot-side.
+    async def list_members(self, chat_id: int) -> tuple[int, ...]: ...
 
 
 class FloodWaitError(Exception):
@@ -111,6 +114,11 @@ async def _cmd_set_room_photo(port: UserbotPort, args: Mapping[str, object]) -> 
     return Reply.success()
 
 
+async def _cmd_list_members(port: UserbotPort, args: Mapping[str, object]) -> Reply:
+    members = await port.list_members(_require_int(args, "chat_id"))
+    return Reply.success({"members": list(members)})
+
+
 async def _cmd_ping(_port: UserbotPort, _args: Mapping[str, object]) -> Reply:
     return Reply.success({"pong": True})
 
@@ -124,6 +132,7 @@ _TABLE: Mapping[str, _Handler] = {
     "pin_general": _cmd_pin_general,
     "rename_room": _cmd_rename_room,
     "set_room_photo": _cmd_set_room_photo,
+    "list_members": _cmd_list_members,
     "ping": _cmd_ping,
 }
 

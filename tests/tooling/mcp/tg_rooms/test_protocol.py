@@ -50,7 +50,7 @@ def test_args_default_to_empty() -> None:
     assert decode_command('{"name": "ping"}').args == {}
 
 
-def test_the_command_names_are_the_seven_the_daemon_serves() -> None:
+def test_the_command_names_are_the_eight_the_daemon_serves() -> None:
     assert set(COMMAND_NAMES) == {
         "create_room_pair",
         "set_permissions",
@@ -58,5 +58,6 @@ def test_the_command_names_are_the_seven_the_daemon_serves() -> None:
         "pin_general",
         "rename_room",
         "set_room_photo",
+        "list_members",
         "ping",
     }

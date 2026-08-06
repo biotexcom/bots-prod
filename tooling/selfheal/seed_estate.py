@@ -66,6 +66,9 @@ _ROT: dict[str, RotSpeed] = dict.fromkeys(
     _FAST_ROT_SKILLS, RotSpeed.FAST
 ) | dict.fromkeys(_MEDIUM_ROT_SKILLS, RotSpeed.MEDIUM)
 # The park's only passport today (audit §1: postgres-patterns' dated line).
+# Top-level `tooling/` dirs that get NO artifact row — see `_tool_seeds`.
+_UNSEEDED_TOOL_DIRS = frozenset({"selfheal", "mcp", "__pycache__"})
+
 _PASSPORT_VERSION = "PG 18.4 / asyncpg 0.31"
 _PASSPORT_AT = datetime(2026, 7, 18, tzinfo=UTC)
 # Methodology skills — knowledge is not their subject (audit §1 last row).
@@ -104,6 +107,12 @@ def _tool_seeds(repo_root: Path) -> list[ArtifactSeed]:
     (owner 2026-08-03; repairs 19/23 had no home). tooling/selfheal/** is
     EXCLUDED on purpose: the machine must never repair its own engine or
     judges (verify-the-verifier).
+
+    tooling/mcp/** is excluded for the neighbouring reason (queue §5a): those
+    servers hold an MTProto session and a production bot token, and can create
+    supergroups, kick people and rewrite prod rows. An unattended repair must not
+    be able to edit the one tool whose mistakes land on real people's chats —
+    the owner invokes it by hand, and he changes it by hand.
     """
     tool_home = repo_root / "tooling"
     if not tool_home.is_dir():
@@ -111,7 +120,7 @@ def _tool_seeds(repo_root: Path) -> list[ArtifactSeed]:
     return [
         _repo_seed(repo_root, tool_dir, world=World.DEV, kind=Kind.TOOL)
         for tool_dir in sorted(p for p in tool_home.iterdir() if p.is_dir())
-        if tool_dir.name not in ("selfheal", "__pycache__")
+        if tool_dir.name not in _UNSEEDED_TOOL_DIRS
     ]
 
 

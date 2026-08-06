@@ -19,6 +19,7 @@ type CommandName = Literal[
     "pin_general",
     "rename_room",
     "set_room_photo",
+    "list_members",
     "ping",
 ]
 

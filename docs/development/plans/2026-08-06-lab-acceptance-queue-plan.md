@@ -1624,6 +1624,28 @@ api creds + session + bot token + DSN) · `ops_prod.py` (the FIXED parameterised
 **DoD:** all tests green; `grep -rn "\.mcp\.json" tooling/mcp/tg_rooms` empty; the estate seeder
 never registers `tooling/mcp/**` (verify: `grep -n "tooling/mcp" tooling/selfheal/seed_estate.py`
 shows the exclusion, or ADD it in this task if absent — queue §5a).
+
+**AMENDMENTS at E2 — four, each forced by something the plan could not have known.**
+1. **An EIGHTH daemon verb, `list_members` (T17's table grows).** `sync_group_members` must report
+   «a stranger in the room», and the Bot API has NO call that enumerates a supergroup's members —
+   only the userbot can. The seven-verb table could not serve the tool the plan itself specifies.
+   `UserbotPort.list_members(chat_id) -> tuple[int, ...]` (bots skipped) joins the table; the
+   protocol drift-lock now names eight.
+2. **The prod remote command is CONFIGURED, never hardcoded** (`TG_ROOMS_PROD_SSH_HOST` /
+   `TG_ROOMS_PROD_REMOTE_CMD`). The plan says «over the existing ssh host `prod`», but the exact
+   remote invocation (container name, interpreter) is not readable from this repo, and inventing
+   one would be a guess pointed at production. `ProdOpsRunner` refuses to construct without it.
+   The payload rides stdin as JSON (`{"sql": …, "params": […]}`) against a FIXED argv, so no tool
+   argument ever reaches a shell word or an SQL string.
+3. **The seeder exclusion was ADDED** (the plan permitted either) —
+   `_UNSEEDED_TOOL_DIRS = {"selfheal", "mcp", "__pycache__"}`, with
+   `tests/tooling/mcp/tg_rooms/test_not_seeded.py` holding it. Reason recorded in the code: these
+   servers hold an MTProto session and a prod bot token and can create supergroups, kick people
+   and rewrite prod rows — the same verify-the-verifier logic that keeps the machine out of its
+   own engine.
+4. **`mcp>=1.28` becomes an EXPLICIT dependency.** It was present only transitively (via
+   `claude-agent-sdk`); `server.py` imports `mcp.server.fastmcp` at runtime, and a runtime import
+   resting on somebody else's transitive pin is one relock away from breaking.
 **Risk:** a prod-targeted mistake. **Rollback:** the MCP is owner-invoked with no automatic caller;
 deleting the directory removes it entirely.
 
