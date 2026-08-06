@@ -50,7 +50,7 @@ from libs.flows.delivered_refs import (
     DeliveredRefsRepo,
     record_delivered_ref,
 )
-from libs.telegram.file_send import send_file
+from libs.telegram.media_albums import post_file_albums
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import (
     TopicService,
@@ -218,15 +218,22 @@ class BoardService:
         *,
         reply_to: int | None = None,
     ) -> tuple[int, list[int]]:
-        """Returns (text message id, file message ids in posted order)."""
-        file_msg_ids: list[int] = []
-        for file_id, kind in files:
-            # fix-3 §4.4: the ONE kind dispatch — this loop used to send every
-            # non-photo as a document, so a relayed VIDEO 400'd on arrival.
-            sent = await send_file(
-                self._sender, cfg.group_id, file_id, kind, thread_id=thread_id
-            )
-            file_msg_ids.append(int(sent.message_id))
+        """Returns (text message id, file message ids in posted order).
+
+        queue №9 (owner, live 2026-08-05): the pack rides ONE album and the words
+        REPLY to it. This used to send each file as its own message and drop the
+        text underneath anchored to nothing, while the brain sender next door
+        already albumed correctly — the difference the owner saw on screen.
+        `post_file_albums` owns the kind dispatch and the 2–10 homogeneity rule
+        (a lone file still posts as one message, mixed kinds split into
+        successive albums), so this method keeps only the anchoring decision."""
+        file_msg_ids = await post_file_albums(
+            self._sender, cfg.group_id, thread_id, files
+        )
+        # An explicit `reply_to` is the CALLER's own fact (a question being
+        # answered) and outranks the pack's head; with neither, the text anchors
+        # to nothing exactly as a text-only delivery always did.
+        anchor = reply_to if reply_to is not None else next(iter(file_msg_ids), None)
         msg = await self._sender.send_message(
             cfg.group_id,
             message_thread_id=thread_id,
@@ -235,7 +242,7 @@ class BoardService:
             # so this send declares HTML like the card sites.
             parse_mode="HTML",
             reply_parameters=(
-                ReplyParameters(message_id=reply_to) if reply_to is not None else None
+                ReplyParameters(message_id=anchor) if anchor is not None else None
             ),
         )
         return int(msg.message_id), file_msg_ids
