@@ -5,14 +5,21 @@ the single row.
 **Design:** `docs/development/plans/2026-08-06-lab-two-rooms-design.md` (READ FIRST — the full
 spec) + its decisions source `docs/development/plans/2026-08-05-lab-acceptance-queue.md`
 §11–§16 (the owner's verbatim rulings — the design cites, never restates them all).
-**Plan:** `docs/development/plans/2026-08-06-lab-two-rooms-plan.md` (1585 lines, 33 tasks).
+**Plan (TWO parts, owner's ask 2026-08-06 — ~16 tasks per Execute session):**
+· PART 1 — `docs/development/plans/2026-08-06-lab-two-rooms-plan.md` (the briefing for BOTH
+parts + T0–T15: reconcile · daemon/MCP/permissions · the three migrations + the registry ·
+access, language, join+tags)
+· PART 2 — `docs/development/plans/2026-08-06-lab-two-rooms-part2-plan.md` (T16–T32: cards in
+every room · the mirror · the narrowed brain · the teardown · docs + green gate). Part 2 is
+tasks only and is NOT followable without part 1.
 
 ## Checklist
 - [x] Design · commit `653ab36cd` — APPROVED by the owner 2026-08-06 («да» in chat, same
   session; covers the design incl. §2.1 Gemini translation and §2.3 room-by-link; member tags
   §16 (6) approved SEPARATELY the same day — see LOCKED decisions)
-- [x] Plan · commit `635e7f0ef`
-- [ ] Execute · commit ``
+- [x] Plan · commit `635e7f0ef` (whole plan) + the two-part split, same day
+- [ ] Execute part 1 (T0–T15) · commit ``
+- [ ] Execute part 2 (T16–T32) · commit ``
 - [ ] Post-work · commit ``
 
 ## WHAT this phase is
@@ -49,18 +56,20 @@ rights with drift-locks).
   constant + its test.
 
 ## SCOPE of next step
-Execute the plan task by task, in its stated order: **T0 reconcile** (mandatory — the fixes
-№1–№10 land first and rewrite the card seams) → S0 (T1 permissions · T2 pyrotgfork pin · T3
-daemon · T4 MCP · T5 units · T6 live-fire) → S1 (T7–T10 DB + registry) → S2 (T11–T15 access,
-language, join+tags) → S3 (T16–T19 cards ×N, twins, reschedule) → S4 (T20–T25 translator,
-mirror, edits/reactions, deletions, bot-text twins, mock parity) → S5 (T26–T29 brain narrowing,
-teardown C, sweep removal) → S6 (T30 sweep B · T31 knowledge-sync · T32 green gate). One commit
-per task, TDD per task, full `uv run pytest tests/` before each commit.
+**Execute PART 1 only** — `2026-08-06-lab-two-rooms-plan.md`, tasks T0–T15 in its stated order:
+**T0 reconcile** (mandatory — the fixes №1–№10 land first and rewrite the card seams) → S0
+(T1 permissions · T2 pyrotgfork pin · T3 daemon · T4 MCP · T5 units · T6 live-fire) → S1
+(T7–T10 the three migrations + the registry) → S2 (T11–T15 roster, arrival gate, General opens,
+per-room language, join+tags). One commit per task, TDD per task, full `uv run pytest tests/`
+before each commit. Part 2 (T16–T32) is a SEPARATE Execute session, run right after — the
+surface is half migrated in between and must not sit that way for long (see GOTCHAS).
 
 ## READ-FIRST
-1. `docs/development/plans/2026-08-06-lab-two-rooms-plan.md` — the plan; its §0.3 lists what to
-   open before task 1, §4 is the norms, §5 the clarify log, §6 the graph + the run-command and
-   rollback norms.
+1. `docs/development/plans/2026-08-06-lab-two-rooms-plan.md` — PART 1, the briefing for both
+   parts; its §0.3 lists what to open before task 1, §4 is the norms, §5 the clarify log, §6 the
+   graph + the run-command / rollback / E2E-marker / boundary-guard norms. Read it in full even
+   when executing part 2 —
+   `docs/development/plans/2026-08-06-lab-two-rooms-part2-plan.md` repeats none of it.
 2. `docs/development/plans/2026-08-06-lab-two-rooms-design.md` — the spec the plan implements
    (§5 grill is the risk list).
 3. `docs/development/plans/2026-08-05-lab-acceptance-queue.md` §11–§16 — the owner's rulings;
@@ -70,6 +79,11 @@ per task, TDD per task, full `uv run pytest tests/` before each commit.
    composed components' contracts.
 
 ## GOTCHAS
+- **The plan is in TWO parts and the halfway point is a half-migrated surface.** After part 1's
+  T15 the registry knows two rooms and people can join and be answered in each room's language,
+  but cards and topics still live in ONE room and nothing mirrors. That is safe only because
+  nothing is deployed (the in-between states live on `master`/LAB alone — design §6). Run part 2
+  right after part 1; do not park the phase in between.
 - **The phase must not START before fixes №1–№10 are closed** and live traffic is calm (queue
   «Order»). The plan is written; Execute may not begin until then. **T0 is the reconcile that
   re-grounds every seam this plan names** — run it first, always.
@@ -133,10 +147,16 @@ per task, TDD per task, full `uv run pytest tests/` before each commit.
   behavioural claims (plan §9): each is proven by the live code that contradicts the fixture
   (counts of 0, an unconditional `submit`, the live 📅 glyph), not by running a not-yet-written
   test. New-module ImportError cases are exempt by the gate's own rule.
-- **Selfheal observations journaled this session: 0 (honest zero).** The one estate wrinkle
-  worth noting is a PROPOSAL, not a defect: `dev-plan/file-map.md` has no row pointing at the
-  `mock-telegram-server` skill even though `testing.md`'s Mock-parity rule is MANDATORY — it is
-  written into the plan's self-verify block as a proposal for the owner, not applied.
+- **Selfheal observations journaled this session: 0 (honest zero).** The one estate wrinkle was
+  a PROPOSAL, and the owner APPROVED it the same day («допиши в таблицу»): `.claude/skills/
+  dev-plan/file-map.md` now carries a `mock-telegram-server` row, shipped through the harden
+  pipeline's owner-authorized path (`others/harden/marker.md` — gitignored, so the marker itself
+  does not travel with the commit; its content is quoted in the commit body).
+- **The two-part split was NOT re-gated end to end.** The whole-plan self-verify ran BEFORE the
+  split; the split moved T16–T32 verbatim (`sed -n '996,1411p'`) and part 2 carries its own
+  block certifying only what the split could break (contiguity, dependency direction, the
+  half-migrated intermediate). The phase-level gates were not re-run over the two files
+  separately — the text is byte-identical, so re-running them would test the same content twice.
 - **This work lives on branch `worktree-lab-two-rooms-design`** (base `97683d567`), NOT on
   master — the main checkout was claimed by another live session at Design. Merge
   (fast-forward preferred) is still pending the owner's word / the claim clearing.
@@ -160,9 +180,11 @@ per task, TDD per task, full `uv run pytest tests/` before each commit.
   answered. Fetch the index page first when a doc site's URL scheme is unknown.
 
 ## NEXT
-Execute — invoke `dev-execute` → work the plan T0→T32, one commit per task.
+Execute — invoke `dev-execute` → **part 1 first** (`2026-08-06-lab-two-rooms-plan.md`, T0→T15),
+one commit per task; then a SECOND Execute session for part 2
+(`2026-08-06-lab-two-rooms-part2-plan.md`, T16→T32).
 **Gate:** Execute stays blocked until fixes №1–№10 are closed and live traffic is calm (queue
-§11 (11)); the plan itself is complete and needs nothing further.
+§11 (11)); both plan parts are complete and need nothing further.
 
 ## OUT of scope
 Fixes №1–№10 (their own execution track) · the doctor branch (untouched, owner's word) · deploy
