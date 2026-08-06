@@ -8,6 +8,7 @@ from datetime import date
 
 import asyncpg
 import pytest
+import structlog.testing
 
 from apps.potential.repositories.lab_partners_reader import LabPartnersReader
 from apps.potential.repositories.passport_repo import PassportRepository
@@ -316,9 +317,13 @@ async def test_confirmed_pair_not_excluded(pg_pool: asyncpg.Pool) -> None:
     assert [c.contact_id for c in found] == [other]
 
 
-async def test_phone_only_hidden_when_passport_hit(pg_pool: asyncpg.Pool) -> None:
-    # Ladder ordering (§D-4.12): a passport-key match makes phone-only rows
-    # noise — they are dropped in CODE, not shown below.
+async def test_every_found_candidate_is_returned_even_beside_a_passport_hit(
+    pg_pool: asyncpg.Pool,
+) -> None:
+    """№5 (queue §5, owner «чтобы показывал всех — и потолок 10»): the §D-4.12
+    ladder is DEAD. A passport-№ hit used to make phone-only rows «noise» and
+    drop them in code, so a manager never saw a girl the search had actually
+    found. Everyone found is shown; SHE decides."""
     me = await _contact(pg_pool)
     passport_girl = await _contact(pg_pool, name="Паспорт")
     await _add_passport(pg_pool, passport_girl, "AB1112223")
@@ -331,7 +336,27 @@ async def test_phone_only_hidden_when_passport_hit(pg_pool: asyncpg.Pool) -> Non
         phones=["998901112233"],
         exclude_contact_id=me,
     )
-    assert [c.contact_id for c in found] == [passport_girl]
+    assert {c.contact_id for c in found} == {passport_girl, phone_girl}
+
+
+async def test_the_cap_is_ten(pg_pool: asyncpg.Pool) -> None:
+    """The cap moves 20 → 10, aligning it with Telegram's 10-photo bound so one
+    confrontation message always fits every candidate that has a photo."""
+    me = await _contact(pg_pool)
+    for i in range(12):
+        girl = await _contact(pg_pool, name=f"Дубль {i}")
+        await _add_passport(pg_pool, girl, "AB1112223")
+    svc = IdentitySearchService(pg_pool)
+    with structlog.testing.capture_logs() as logs:
+        found = await svc.search(
+            passport_no="AB1112223",
+            dob=None,
+            phones=[],
+            exclude_contact_id=me,
+        )
+    assert len(found) == 10
+    completed = [e for e in logs if e["event"] == "identity_search_completed"]
+    assert completed and completed[0]["truncated"] is True
 
 
 # ---- 1d Task 14 (mig conduit/005): passports survive trash --------------------

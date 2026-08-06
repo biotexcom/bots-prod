@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: d60627a40 · symbols 960 · documented 269 · undocumented 691 -->
+<!-- generated: b05d76220 · symbols 960 · documented 269 · undocumented 691 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -884,7 +884,7 @@
 `run_sweep_once() -> int` — Re-dispatch every pending collected girl (ANALYSES_COLLECTED without a · `apps/potential/services/doctor_dispatch.py:393`
 `safe_fetch_card(fetcher, contact_id, telegram_id) -> PotentialCardData | None` — Returns None if the contact was deleted between clicks (graceful no-op). · `apps/potential/services/safe_fetch.py:16`
 `scheduled(events, kind) -> bool` · `apps/potential/services/report/event_query.py:73`
-`search(passport_no, dob, phones, exclude_contact_id) -> list[IdentityCandidate]` · `apps/potential/services/identity_search.py:149`
+`search(passport_no, dob, phones, exclude_contact_id) -> list[IdentityCandidate]` · `apps/potential/services/identity_search.py:151`
 `send_id_int(payload) -> int | None` — Parse `send_id` off a SENT_TO_DOCTOR payload; garbage/absent → None (never · `apps/potential/services/track_state/doctor_dispatch_fold.py:14`
 `show_stage2_calendar(bot, ctx, cancel_label, card_fetcher, lang, track_context, full_ru_override, full_uz_override, telegram_id, entity_id, send_new, title_text) -> Message | None` · `apps/potential/features/potential_pipeline/render/flow_screen.py:170`
 `sort_report_items(items, now, folded) -> list[_Item]` · `apps/potential/services/report/girl_sort.py:183`
@@ -972,7 +972,7 @@
 `GateResult` — One roster fold outcome (named fields, not a positional tuple). · `apps/potential/services/obzvon_gate_service.py:42`
 `HeaderTemplates` · `apps/potential/services/report/templates/headers.py:14`
 `HistoryScope` — Whose slice of the SAME source (candidate_events, current cycle). The · `apps/potential/services/advisor_context.py:37`
-`IdentityCandidate` · `apps/potential/services/identity_search.py:125`
+`IdentityCandidate` · `apps/potential/services/identity_search.py:127`
 `LabRow` · `apps/potential/repositories/lab_partners_reader.py:14`
 `ListExpandable` · `apps/potential/features/potential_pipeline/render/formatting.py:49`
 `ListPageData` · `apps/potential/models/list_page.py:81`
@@ -1093,7 +1093,7 @@
 `FinalePreconditionsNotMet` — Finale-write blocked by stale-keyboard re-check. · `apps/potential/errors.py:76`
 `FinaleService` — Track-finalization writes for the [🏁 Финал] sub-card (Phase S6.6/7). · `apps/potential/services/finale_service.py:62`
 `FsmStagingStore` — The producer dialog's compose-turn parking spot (fix-3 §4.6). · `apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py:260`
-`IdentitySearchService` · `apps/potential/services/identity_search.py:143`
+`IdentitySearchService` · `apps/potential/services/identity_search.py:145`
 `LabPartnersReader` · `apps/potential/repositories/lab_partners_reader.py:23`
 `ListPageService` · `apps/potential/services/list_service.py:56`
 `ListRowCache` · `apps/potential/services/list_cache.py:26`

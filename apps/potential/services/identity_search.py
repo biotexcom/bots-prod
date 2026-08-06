@@ -20,9 +20,11 @@ from libs.core.phone import normalize_phone
 
 logger = structlog.get_logger(__name__)
 
-# More than 20 identity hits is data corruption, not a real case — the cap is
-# logged so a truncated result never reads as "covered everything".
-_LIMIT = 20
+# queue №5 (owner 2026-08-05): TEN, aligned with Telegram's 10-photo album bound
+# so one confrontation message always fits every candidate that has a photo. More
+# than ten identity hits is data corruption, not a real case — the cap is logged
+# (`truncated=True`) so a cut result never reads as "covered everything".
+_LIMIT = 10
 
 _SEARCH_SQL = """
 WITH matches AS (
@@ -181,10 +183,12 @@ class IdentitySearchService:
             # §D-4.12: a REFUTED pair is never re-asked.
             if not r["refuted"]
         ]
-        # Ladder ordering (§D-4.12): with a passport-key hit present, the
-        # phone-only rows are noise — dropped in CODE, never shown below.
-        if any("passport_no" in c.matched_on for c in candidates):
-            candidates = [c for c in candidates if c.matched_on != ("phone",)]
+        # queue №5 (owner 2026-08-05, «чтобы показывал всех — и потолок 10»):
+        # the §D-4.12 LADDER is dead. It dropped phone-only rows in code whenever
+        # a passport-№ hit was present, so a manager never saw a girl the search
+        # had actually found and could not judge for herself. Everything found is
+        # returned now; the cap is what keeps the message finite. The refuted-pair
+        # suppression above and the `pending` flag are untouched.
         logger.info(
             "identity_search_completed",
             passport_no=passport_no,
