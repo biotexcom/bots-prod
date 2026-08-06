@@ -10,10 +10,13 @@ from typing import Any
 from aiogram.types import (
     CallbackQuery,
     Chat,
+    ChatJoinRequest,
     Contact,
     Document,
     Message,
+    MessageReactionUpdated,
     PhotoSize,
+    ReactionTypeEmoji,
     Update,
     User,
     Video,
@@ -102,6 +105,52 @@ class UpdateBuilder:
         return Update(
             update_id=self._get_next_update_id(),
             message=message,
+        )
+
+    def make_edited_message_update(self, text: str, message_id: int) -> Update:
+        """The same message, reworded (T36). The message id is the CALLER's —
+        an edit that invented a fresh one would be a different message."""
+        return Update(
+            update_id=self._get_next_update_id(),
+            edited_message=Message(
+                message_id=message_id,
+                date=datetime.now(),
+                edit_date=int(datetime.now().timestamp()),
+                chat=self._make_chat(),
+                from_user=self._make_user(),
+                text=text,
+                message_thread_id=self.message_thread_id,
+            ),
+        )
+
+    def make_message_reaction_update(
+        self, message_id: int, emoji: list[str], *, old: list[str] | None = None
+    ) -> Update:
+        """Somebody reacted (T36). An EMPTY `emoji` is a REMOVAL — which is how
+        Telegram reports one: the same update with nothing left in it."""
+        return Update(
+            update_id=self._get_next_update_id(),
+            message_reaction=MessageReactionUpdated(
+                chat=self._make_chat(),
+                message_id=message_id,
+                date=datetime.now(),
+                user=self._make_user(),
+                old_reaction=[ReactionTypeEmoji(emoji=e) for e in old or []],
+                new_reaction=[ReactionTypeEmoji(emoji=e) for e in emoji],
+            ),
+        )
+
+    def make_chat_join_request_update(self) -> Update:
+        """Somebody asked to be let in (T29). The link grants nothing on its own,
+        so the bot's decision IS the membership."""
+        return Update(
+            update_id=self._get_next_update_id(),
+            chat_join_request=ChatJoinRequest(
+                chat=self._make_chat(),
+                from_user=self._make_user(),
+                user_chat_id=self.user_id,
+                date=datetime.now(),
+            ),
         )
 
     def make_contact_update(
