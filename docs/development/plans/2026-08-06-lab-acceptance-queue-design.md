@@ -183,6 +183,13 @@ Owner-approved 2026-08-06 («да», `653ab36cd`), restated as THIS design's dec
    never said — the session pins it itself, 13 chars. The owner does not read Uzbek and Uzbek
    wording is NEVER brought to him — his standing order, repeated 2026-08-06; correctness of
    every Uzbek word is the session's own duty).
+9. **DEV userbot identity — settled (owner 2026-08-06, after this design was written).** The dev
+   service number is +380 97 096 99 45, and it is the number that OWNS the `.env.test` pair
+   (`TELEGRAM_API_ID=34193717`); my.telegram.org issues ONE pair per number, so on DEV the
+   userbot rides the SAME pair as the local Bot API container — the owner's explicit word,
+   overriding queue §15's separation for dev only (accepted blast radius: a flagged pair takes
+   dev big-file intake down too). PROD keeps the full separation (own number + own pair,
+   supplied later — «для прода не даю, пока»). The queue carries the dated override (§15 (5a)).
 
 **Reuse verdict:** compose `libs.telegram.file_send` (`send_file`/`resolve_kind`/
 `send_as_photo_or_document` — fixes №1/№3 and mirrored files) + `libs.telegram.media_albums`
@@ -565,8 +572,10 @@ consumer · DI: new providers in their own files (`libs/providers/` rows are lis
     built from `resolve_used_update_types()` + drift-locked (an unnamed type = a silently dead
     surface; `chat_join_request` must be named once the list exists).
 11. **Userbot flagged/banned/session revoked** — deletion mirroring goes dark, everything else
-    stands; heartbeat pages; per-environment identities cap the blast radius; big-file intake
-    credentials already separate.
+    stands; heartbeat pages; per-environment identities cap the blast radius. Credential note
+    (owner 2026-08-06, §2.3 (9)): on PROD the intake credential stays separate; on DEV the
+    userbot shares pair 34193717 with the local Bot API container by the owner's word — a flag
+    there also takes dev big-file intake down (accepted, dev-only).
 12. **Card copies drift at N rooms** — the seam + lock are proven two-copy in phase 3, ride to
     N in phase 6; a failed room's surface row is absent → watchman re-attempts; the mirror
     never substitutes General for a missing topic.
