@@ -19,15 +19,19 @@ QUESTION_ID = 500
 
 
 def _self(rests_on: list[int], travels_out: list[int]) -> str:
-    return "[[SELF: " + json.dumps(
-        {"rests_on": rests_on, "travels_out": travels_out}
-    ) + "]]"
+    return (
+        "[[SELF: "
+        + json.dumps({"rests_on": rests_on, "travels_out": travels_out})
+        + "]]"
+    )
 
 
 def _facts(kind: str = "relay_out", recipient: str = "manager") -> str:
-    return "[[FACTS: " + json.dumps(
-        {"kind": kind, "recipient": recipient, "text": "javob"}
-    ) + "]]"
+    return (
+        "[[FACTS: "
+        + json.dumps({"kind": kind, "recipient": recipient, "text": "javob"})
+        + "]]"
+    )
 
 
 def _reply(
@@ -104,9 +108,7 @@ async def test_open_question_confirm_without_anchor_blocks() -> None:
     demands an anchor when the reply rests on exactly ONE message, so this is
     the gap the relay duty closes."""
     _arm()
-    out = await _stop(
-        _reply(anchor=None, rests_on=[QUESTION_ID, 501], facts=_facts())
-    )
+    out = await _stop(_reply(anchor=None, rests_on=[QUESTION_ID, 501], facts=_facts()))
     assert out["decision"] == "block"
     assert "no [[REPLY: …]] line" in str(out["reason"])
 

@@ -201,15 +201,17 @@ text follows as its OWN message in the same thread, logged
 `doctor_delivery_caption_overflow` at INFO. NEVER truncated: a cut medical
 summary can drop the one deviation line that mattered.
 
-The doctor SPLITS where the lab card SHORTENS
-(`apps/lab/features/board/intake_render.py::card_caption`): a card is one
-message carrying buttons and cannot be split, and the detail it drops is
-recoverable by expanding the list — a dropped deviation line is not.
+The doctor SPLITS where the lab card used to SHORTEN: a card is one message
+carrying buttons and cannot be split, and the detail it dropped was recoverable
+by expanding the list — a dropped deviation line is not. (The lab card no longer
+shortens at all: queue №10 made it a rich message with no caption budget. The
+doctor card is still an HTML caption, so the split rule here stands unchanged.)
 
 ## Twin cards (fix-4 F2-62)
 
 The card exists twice — on the board and pinned in the girl's topic — and ANY
-redraw must update BOTH. `features/board/card_ops.py::edit_card_caption` returns
+redraw must update BOTH. `apps/doctor/features/board/card_ops.py::edit_card_caption`
+returns
 whether the edit LANDED (it used to swallow a lost message at WARNING and return
 None, so `_repaint_decided` could not tell a repaint from a loss). A copy that
 did not land is paged `doctor_card_copy_lost` at ERROR and re-posted through the

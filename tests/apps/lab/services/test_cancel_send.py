@@ -25,6 +25,7 @@ from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.send_service import SendService
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
+from tests.apps.lab.conftest import rich_text
 from tests.apps.lab.services.conftest import _instant
 
 LAB_ID = 7
@@ -74,12 +75,15 @@ async def test_cancel_send_closed_by_manager_marks_and_repaints(
     repo.mark_cancelled.assert_awaited_once_with(
         5, reason="closed_by_manager", created_by=0
     )
-    kwargs = bot.edit_message_caption.await_args.kwargs
+    kwargs = bot.edit_message_text.await_args.kwargs
     assert kwargs["chat_id"] == GROUP_ID
     assert kwargs["message_id"] == 100
-    assert "Bekor qilindi" in kwargs["caption"]  # per-reason UZ word (force_uz)
+    # queue №10: the tombstone is a block tree, so the word is read out of it.
+    assert "Bekor qilindi" in rich_text(kwargs["rich_message"])
     assert kwargs["reply_markup"] is None  # keyboard removed
-    assert kwargs["parse_mode"] == "HTML"  # card boundary — HTML (body HTML-safe)
+    # queue №10 took the card off the HTML boundary: a rich message has no
+    # parse_mode at all, and a `<b>` in it would render as three characters.
+    assert kwargs.get("parse_mode") is None
     bot.delete_messages.assert_not_awaited()
 
 
@@ -99,7 +103,8 @@ async def test_cancel_send_close_reason_caption(
 
     await svc.cancel_send(5, reason="closed_by_manager")
 
-    assert "Bekor qilindi" in bot.edit_message_caption.await_args.kwargs["caption"]
+    tree = bot.edit_message_text.await_args.kwargs["rich_message"]
+    assert "Bekor qilindi" in rich_text(tree)
 
 
 async def test_cancel_send_idempotent(
@@ -117,7 +122,7 @@ async def test_cancel_send_idempotent(
         await svc.cancel_send(5, reason="rescheduled")  # no-op, no crash
 
     repo.mark_cancelled.assert_not_awaited()
-    bot.edit_message_caption.assert_not_awaited()
+    bot.edit_message_text.assert_not_awaited()
     assert any(e["event"] == "lab_send_cancel_noop" for e in logs)
 
 
@@ -249,7 +254,7 @@ async def test_reschedule_card_delete_transient_never_fails_the_cancel(
     assert not any(e["event"] == "lab_board_card_deleted_on_reschedule" for e in logs)
     # best-effort tombstone: the stale card must lose its live keyboard so a
     # press cannot resurrect a CANCELLED row (card_ops suppresses edit errors)
-    kwargs = bot.edit_message_caption.await_args.kwargs
+    kwargs = bot.edit_message_text.await_args.kwargs
     assert kwargs["reply_markup"] is None
 
 
@@ -273,6 +278,6 @@ async def test_tombstone_fallback_close_date_is_tashkent(
 
     await svc.cancel_send(5, reason="closed_by_manager")
 
-    cap = bot.edit_message_caption.await_args.kwargs["caption"]
+    cap = rich_text(bot.edit_message_text.await_args.kwargs["rich_message"])
     assert "12" in cap  # 2026-06-12 in Tashkent
     assert "11" not in cap

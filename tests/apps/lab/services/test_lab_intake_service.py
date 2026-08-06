@@ -246,40 +246,40 @@ async def test_an_accepted_file_never_calls_set_queue_reply(
     spy.assert_not_awaited()
 
 
-async def test_sync_card_edits_both_captions_with_keyboards(
+async def test_sync_card_edits_both_copies_with_keyboards(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
     # _sync_card repaints BOTH the pinned topic card and the board card, each
-    # caption edit carrying its keyboard (an edit without reply_markup would
-    # strip the buttons).
+    # edit carrying its keyboard (an edit without reply_markup would strip the
+    # buttons). queue №10: the edit sends a block tree, not a caption.
     svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
     await repo.set_board_message_id(send_id, 42)
     await repo.set_header_message_id(send_id, 99)
     snap = await repo.read_snapshot(send_id)
     await svc._sync_card(send_id, group_id=-100, snapshot=snap)
-    calls = svc._bot.edit_message_caption.await_args_list
+    calls = svc._bot.edit_message_text.await_args_list
     assert len(calls) == 2  # pinned card + board card
     assert all(c.kwargs.get("reply_markup") is not None for c in calls)
 
 
-@pytest.mark.parametrize("expanded", [True, False])
-async def test_sync_card_repaints_in_the_persisted_expand_state(
+async def test_sync_card_always_repaints_the_full_collapsed_checklist(
     make_intake_service: Callable[..., Awaitable[Any]],
-    expanded: bool,
 ) -> None:
-    # F2-54: an auto-refresh must repaint the board card in ITS CURRENT view —
-    # an operator who opened the list must not lose it on the next accepted
-    # file (and a collapsed card must not suddenly pop open either).
+    """queue №10 replaced F2-54 («repaint in the operator's persisted view»)
+    with something simpler: there IS no bot-side view any more. Every repaint
+    carries all three groups, collapsed, and the client remembers what it had
+    open — so an accepted file can no longer close a list the operator opened,
+    nor pop one open that he had shut."""
     svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
     await repo.set_board_message_id(send_id, 42)
-    await repo.set_board_expanded(send_id, expanded)
     snap = await repo.read_snapshot(send_id)
 
     await svc._sync_card(send_id, group_id=-100, snapshot=snap)
 
-    (board_call,) = svc._bot.edit_message_caption.await_args_list
-    caption = board_call.kwargs["caption"]
-    assert ("⬜" in caption) is expanded
+    (board_call,) = svc._bot.edit_message_text.await_args_list
+    tree = board_call.kwargs["rich_message"].model_dump(exclude_none=True)
+    groups = [b for b in tree["blocks"] if b.get("type") == "details"]
+    assert groups and all(g["is_open"] is False for g in groups)
 
 
 async def test_sync_card_logs_when_edit_fails(
@@ -295,8 +295,8 @@ async def test_sync_card_logs_when_edit_fails(
     await repo.set_board_message_id(send_id, 42)
     await repo.set_header_message_id(send_id, 99)
     snap = await repo.read_snapshot(send_id)
-    svc._bot.edit_message_caption.side_effect = TelegramBadRequest(
-        method=MagicMock(), message="Bad Request: message caption is too long"
+    svc._bot.edit_message_text.side_effect = TelegramBadRequest(
+        method=MagicMock(), message="Bad Request: BLOCKS_TOO_LONG"
     )
     with structlog.testing.capture_logs() as logs:
         await svc._sync_card(send_id, group_id=-100, snapshot=snap)
@@ -319,7 +319,7 @@ async def test_a_lost_lab_twin_is_paged_and_recreated(
     await repo.set_topic_thread(send_id, 500, restored=False, created_by=0)
     snap = await repo.read_snapshot(send_id)
     # the pinned topic card is gone; the board card still edits
-    svc._bot.edit_message_caption.side_effect = [
+    svc._bot.edit_message_text.side_effect = [
         TelegramNotFound(method=MagicMock(), message="message to edit not found"),
         None,
     ]
@@ -329,7 +329,7 @@ async def test_a_lost_lab_twin_is_paged_and_recreated(
 
     lost = [e for e in logs if e["event"] == "lab_card_copy_lost"]
     assert [e["copy"] for e in lost] == ["topic"]
-    svc._bot.send_photo.assert_awaited_once()
+    svc._bot.send_rich_message.assert_awaited_once()
     svc._bot.pin_chat_message.assert_awaited_once()
     fresh = await repo.read_snapshot(send_id)
     assert fresh.header_message_id not in (None, 99)  # rebound to the new card
@@ -348,7 +348,7 @@ async def test_a_recreate_pin_failure_still_binds_the_fresh_card(
     await repo.set_header_message_id(send_id, 99)
     await repo.set_topic_thread(send_id, 500, restored=False, created_by=0)
     snap = await repo.read_snapshot(send_id)
-    svc._bot.edit_message_caption.side_effect = TelegramNotFound(
+    svc._bot.edit_message_text.side_effect = TelegramNotFound(
         method=MagicMock(), message="message to edit not found"
     )
     svc._bot.pin_chat_message.side_effect = TelegramForbiddenError(
@@ -377,10 +377,10 @@ async def test_a_failed_topic_recreate_never_skips_the_board_one(
     await repo.set_topic_thread(send_id, 500, restored=False, created_by=0)
     snap = await repo.read_snapshot(send_id)
     # BOTH twins are lost; the topic RE-POST itself then dies
-    svc._bot.edit_message_caption.side_effect = TelegramNotFound(
+    svc._bot.edit_message_text.side_effect = TelegramNotFound(
         method=MagicMock(), message="message to edit not found"
     )
-    svc._bot.send_photo.side_effect = [
+    svc._bot.send_rich_message.side_effect = [
         TelegramBadRequest(method=MagicMock(), message="thread is gone"),
         MagicMock(message_id=777),
     ]

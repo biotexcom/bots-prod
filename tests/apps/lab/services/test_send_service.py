@@ -33,6 +33,7 @@ from apps.lab.services.lab_send_watchman import drain_pending_surface_tasks
 from apps.lab.services.send_service import SendService
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
+from tests.apps.lab.conftest import rich_groups, rich_rows, rich_text
 from tests.apps.lab.services.conftest import _instant
 
 LAB_ID = 7
@@ -88,7 +89,7 @@ async def test_create_send_posts_board_photo(
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.manager_pseudonym.return_value = None
     bot = AsyncMock(spec=Bot)
-    bot.send_photo.return_value = MagicMock(message_id=42)
+    bot.send_rich_message.return_value = MagicMock(message_id=42)
     topics = AsyncMock(spec=TopicService)
 
     svc = _service(registry, repo, bot, topics)
@@ -99,12 +100,14 @@ async def test_create_send_posts_board_photo(
 
     assert sid == 5
     repo.create_send.assert_awaited_once()
-    kwargs = bot.send_photo.await_args.kwargs
+    kwargs = bot.send_rich_message.await_args.kwargs
     assert kwargs["chat_id"] == GROUP_ID
     # item 13: board posts to General → wire-correct message_thread_id=None
     # (thread 1 is a myth the real API rejects; F-2A-1).
     assert kwargs["message_thread_id"] is None
-    assert kwargs["photo"] == "pX"
+    # queue №10: the passport rides INSIDE the tree as its first block, so
+    # there is no `photo` kwarg — `test_rich_card.py` owns that placement.
+    assert "photo" not in kwargs
     repo.set_board_message_id.assert_awaited_once_with(5, 42)
 
 
@@ -129,7 +132,7 @@ async def test_board_card_post_rides_the_sender(
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.manager_pseudonym.return_value = None
     bot = AsyncMock(spec=Bot)
-    bot.send_photo.side_effect = [
+    bot.send_rich_message.side_effect = [
         TelegramRetryAfter(method=None, message="flood", retry_after=1),  # type: ignore[arg-type]
         MagicMock(message_id=77),
     ]
@@ -142,7 +145,7 @@ async def test_board_card_post_rides_the_sender(
     await drain_pending_surface_tasks()  # F2-29: the post is now backgrounded
 
     assert sid == 5
-    assert bot.send_photo.await_count == 2
+    assert bot.send_rich_message.await_count == 2
     repo.set_board_message_id.assert_awaited_once_with(5, 77)
 
 
@@ -166,7 +169,7 @@ async def test_create_send_returns_before_the_surface_post_lands(
         await hangs.wait()
         return MagicMock(message_id=1)
 
-    bot.send_photo.side_effect = _never_returns
+    bot.send_rich_message.side_effect = _never_returns
     svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
 
     send_id = await asyncio.wait_for(
@@ -200,7 +203,7 @@ async def test_create_send_never_creates_a_topic(
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.manager_pseudonym.return_value = None
     bot = AsyncMock(spec=Bot)
-    bot.send_photo.return_value = MagicMock(message_id=42)
+    bot.send_rich_message.return_value = MagicMock(message_id=42)
     topics = AsyncMock(spec=TopicService)
     board = AsyncMock(spec=BoardService)
 
@@ -216,7 +219,7 @@ async def test_create_send_never_creates_a_topic(
     repo.set_topic_thread.assert_not_awaited()
     # the initial board card carries the blue callback Mavzu (no topic yet)
     force_uz()
-    kb = bot.send_photo.await_args.kwargs["reply_markup"]
+    kb = bot.send_rich_message.await_args.kwargs["reply_markup"]
     flat = [b for row in kb.inline_keyboard for b in row]
     mavzu = next(b for b in flat if b.text == BoardTemplates.topic())
     assert mavzu.url is None and mavzu.callback_data is not None
@@ -279,7 +282,7 @@ async def test_create_send_logs_started_and_completed(
     repo.create_send.return_value = 5
     repo.get.return_value = make_lab_send(send_id=5, lab_id=LAB_ID, status="announced")
     bot = AsyncMock(spec=Bot)
-    bot.send_photo.return_value = MagicMock(message_id=42)
+    bot.send_rich_message.return_value = MagicMock(message_id=42)
     topics = AsyncMock(spec=TopicService)
 
     svc = _service(registry, repo, bot, topics)
@@ -314,8 +317,8 @@ async def test_mark_came_edits_board_card(
     repo.mark_came.assert_awaited_once_with(5, created_by=111)
     # one edit carries both caption AND keyboard (a markup-less caption edit
     # would strip the buttons)
-    bot.edit_message_caption.assert_awaited_once()
-    assert bot.edit_message_caption.call_args.kwargs["reply_markup"] is not None
+    bot.edit_message_text.assert_awaited_once()
+    assert bot.edit_message_text.call_args.kwargs["reply_markup"] is not None
     topics.delete_topic.assert_not_awaited()
 
 
@@ -460,7 +463,7 @@ async def test_mark_no_show_card_never_shows_a_recreate_button(
     topics.forget_thread.assert_not_awaited()
     repo.mark_topic_swept.assert_not_awaited()
     # card re-rendered (caption + keyboard in one edit) with NO topic button
-    kwargs = bot.edit_message_caption.await_args.kwargs
+    kwargs = bot.edit_message_text.await_args.kwargs
     assert kwargs["reply_markup"].inline_keyboard == []
 
 
@@ -472,7 +475,7 @@ async def test_create_send_writes_initial_snapshot(
 
     repo = LabRepository(db_pool)
     bot = AsyncMock(spec=Bot)
-    bot.send_photo.return_value = MagicMock(message_id=99)
+    bot.send_rich_message.return_value = MagicMock(message_id=99)
     registry = {
         1: LabConfig(
             lab_id=1,
@@ -511,7 +514,7 @@ async def test_create_send_forwards_contact_link_fields(
     repo.create_send.return_value = 6
     repo.get.return_value = make_lab_send(send_id=6, lab_id=LAB_ID)
     bot = AsyncMock(spec=Bot)
-    bot.send_photo.return_value = MagicMock(message_id=43)
+    bot.send_rich_message.return_value = MagicMock(message_id=43)
     topics = AsyncMock(spec=TopicService)
 
     svc = _service(registry, repo, bot, topics)
@@ -537,7 +540,7 @@ async def test_create_send_unchanged_call_still_works(
     repo.create_send.return_value = 7
     repo.get.return_value = make_lab_send(send_id=7, lab_id=LAB_ID)
     bot = AsyncMock(spec=Bot)
-    bot.send_photo.return_value = MagicMock(message_id=44)
+    bot.send_rich_message.return_value = MagicMock(message_id=44)
     topics = AsyncMock(spec=TopicService)
 
     svc = _service(registry, repo, bot, topics)
@@ -567,7 +570,7 @@ async def test_cancel_send_idempotent_when_already_cancelled(
     await svc.cancel_send(5, reason="rescheduled")
 
     repo.mark_cancelled.assert_not_awaited()
-    bot.edit_message_caption.assert_not_awaited()
+    bot.edit_message_text.assert_not_awaited()
     topics.delete_topic.assert_not_awaited()
 
 
@@ -612,7 +615,7 @@ async def test_cancel_send_reschedule_deletes_board_card_but_keeps_the_topic(
     repo.mark_topic_swept.assert_not_awaited()
     assert bot.edit_forum_topic.await_args.kwargs["name"].startswith("📅")
     bot.delete_messages.assert_awaited_once_with(GROUP_ID, [42])
-    bot.edit_message_caption.assert_not_awaited()
+    bot.edit_message_text.assert_not_awaited()
 
 
 async def test_cancel_send_reasoned_close_shows_by_manager_word(
@@ -639,7 +642,7 @@ async def test_cancel_send_reasoned_close_shows_by_manager_word(
         5, reason="closed_by_manager", created_by=0
     )
     force_uz()
-    caption = bot.edit_message_caption.call_args.kwargs["caption"]
+    caption = rich_text(bot.edit_message_text.call_args.kwargs["rich_message"])
     # fix-3 §4.17: the tombstone is the same three-zone card, so the cancelled
     # word now rides its dated state line.
     assert BoardTemplates.cancelled_line("12 iyun") in caption
@@ -808,14 +811,16 @@ async def test_mark_came_topic_open_failure_degrades_and_still_repaints(
         await svc.mark_came(5, operator_id=9)  # must NOT raise
 
     assert any(e["event"] == "lab_topic_open_on_came_failed" for e in logs)
-    bot.edit_message_caption.assert_awaited()  # the repaint still happened
+    bot.edit_message_text.assert_awaited()  # the repaint still happened
 
 
-async def test_mark_came_repaint_honors_persisted_expand_state(
+async def test_mark_came_repaints_the_whole_checklist(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
-    # F2-54: a status-transition repaint must keep the operator's opened
-    # checklist open — expanded state is persisted, not hardcoded collapsed.
+    """F2-54 asked that a status-transition repaint keep the operator's opened
+    checklist open. queue №10 answers it structurally: every repaint carries
+    all three groups collapsed and the CLIENT keeps whatever he had open, so
+    there is no persisted state left for a transition to lose."""
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
@@ -825,17 +830,16 @@ async def test_mark_came_repaint_honors_persisted_expand_state(
         board_message_id=42,
         topic_thread_id=77,
     )
-    repo.read_snapshot.return_value = build_initial_snapshot(
-        LabProgram.SURROGATE, None
-    ).model_copy(update={"board_expanded": True})
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.manager_pseudonym.return_value = None
     bot = AsyncMock(spec=Bot)
     svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
 
     await svc.mark_came(5, operator_id=9)
 
-    cap = bot.edit_message_caption.await_args.kwargs["caption"]
-    assert "⬜" in cap  # the opened checklist survived the arrival repaint
+    tree = bot.edit_message_text.await_args.kwargs["rich_message"]
+    assert len(rich_groups(tree)) == 3
+    assert rich_rows(tree)  # …and every row travelled with it
 
 
 async def test_mark_came_refetch_feeds_the_topic_rename(
@@ -894,7 +898,7 @@ async def test_repaint_identity_redraws_the_card_and_renames_the_topic(
 
     await svc.repaint_identity(5)
 
-    bot.edit_message_caption.assert_awaited_once()
+    bot.edit_message_text.assert_awaited_once()
     bot.edit_forum_topic.assert_awaited_once()
     assert "Дана" in bot.edit_forum_topic.await_args.kwargs["name"]
 
@@ -979,7 +983,7 @@ async def test_rebuild_send_program_recuts_the_panel_card_and_topic(
     assert [s.panel_item for s in saved.slots] == [
         item.id for item in panel_items(LabProgram.SURROGATE)
     ]
-    bot.edit_message_caption.assert_awaited_once()
+    bot.edit_message_text.assert_awaited_once()
     assert (
         bot.edit_forum_topic.await_args.kwargs["icon_custom_emoji_id"]
         == PROGRAM_TOPIC_ICON["surrogate"]
@@ -1062,7 +1066,7 @@ async def test_rebuild_send_program_recuts_an_arrived_send_with_an_empty_panel(
     assert [s.panel_item for s in saved.slots] == [
         item.id for item in panel_items(LabProgram.SURROGATE)
     ]
-    bot.edit_message_caption.assert_awaited_once()
+    bot.edit_message_text.assert_awaited_once()
     assert (
         bot.edit_forum_topic.await_args.kwargs["icon_custom_emoji_id"]
         == PROGRAM_TOPIC_ICON["surrogate"]
@@ -1120,7 +1124,7 @@ async def test_repaint_identity_on_a_vanished_send_is_quiet(
 
     await svc.repaint_identity(404)  # must not raise
 
-    bot.edit_message_caption.assert_not_awaited()
+    bot.edit_message_text.assert_not_awaited()
 
 
 # ---- primary-and-transition T9: the carry-forward top-up (§4.6) ------------
@@ -1148,7 +1152,7 @@ async def test_a_carried_send_starts_from_the_previous_panel(
     )
     repo.manager_pseudonym.return_value = None
     bot = AsyncMock(spec=Bot)
-    bot.send_photo.return_value = MagicMock(message_id=42)
+    bot.send_rich_message.return_value = MagicMock(message_id=42)
     svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
 
     await svc.create_send(
@@ -1184,7 +1188,6 @@ async def test_a_carried_send_drops_the_previous_rounds_collected_marks(
             "collected_reported": True,
             "collected_by": 7,
             "header_message_id": 99,
-            "board_expanded": True,
             "trail": [
                 FileTrail(
                     file_id="f1",
@@ -1202,7 +1205,7 @@ async def test_a_carried_send_drops_the_previous_rounds_collected_marks(
     )
     repo.manager_pseudonym.return_value = None
     bot = AsyncMock(spec=Bot)
-    bot.send_photo.return_value = MagicMock(message_id=42)
+    bot.send_rich_message.return_value = MagicMock(message_id=42)
     svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
 
     await svc.create_send(
@@ -1220,7 +1223,6 @@ async def test_a_carried_send_drops_the_previous_rounds_collected_marks(
     assert saved.collected_by is None
     assert saved.collected_at is None
     assert saved.header_message_id is None
-    assert saved.board_expanded is False
     assert saved.trail == []
 
 
@@ -1236,7 +1238,7 @@ async def test_a_send_without_a_carry_is_born_empty(
     )
     repo.manager_pseudonym.return_value = None
     bot = AsyncMock(spec=Bot)
-    bot.send_photo.return_value = MagicMock(message_id=42)
+    bot.send_rich_message.return_value = MagicMock(message_id=42)
     svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
 
     with structlog.testing.capture_logs() as logs:

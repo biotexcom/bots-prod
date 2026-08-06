@@ -142,9 +142,9 @@ async def test_a_text_only_delivery_anchors_nothing() -> None:
 async def test_the_returned_file_ids_are_the_albums_in_posted_order() -> None:
     """`deliver_message` writes one FILE ref per posted id — the order it records
     is now the album's."""
-    svc, bot = _service()
+    svc, _bot = _service()
     delivered = AsyncMock(spec=DeliveredRefsRepo)
-    svc._delivered = delivered  # noqa: SLF001 — the ref writer is the assertion
+    svc._delivered = delivered
 
     await _deliver(svc, [("f1", "photo"), ("f2", "photo"), ("f3", "photo")])
 

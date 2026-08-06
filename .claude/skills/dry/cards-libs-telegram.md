@@ -19,6 +19,8 @@
   no-op edit suppression, same-message edit coalescing). Never call
   `bot.send_*`/`bot.edit_*` directly for group traffic.
 - **Extension points:** `send_message/photo/document/video`,
+  `send_rich_message` (Bot API 10.2 block trees — the lab checklist card, queue
+  №10; the tree carries its own formatting, so this send takes NO `parse_mode`),
   all file sends take `InputFile | str` (fix-4 T11: an `FSInputFile` upload
   carries a display filename — the only way to NAME a delivered file, since a
   `file_id` cannot be renamed),
@@ -26,7 +28,9 @@
   LAST item (F2-55 — it renders under the whole pack), one paced group action;
   the CALLER partitions for Telegram homogeneity — see
   `libs.telegram.media_albums`),
-  `edit_message_text/caption/reply_markup` (native
+  `edit_message_text/caption/reply_markup` (`edit_message_text` also takes
+  `rich_message` — 10.2 grew the EXISTING method rather than adding one — and
+  its no-op dedup hashes the tree; native
   `reply_parameters` quoting on EVERY send — fix-2 F2-12 extended it to
   `send_document`/`send_video`/`send_media_group`, and the two file sends also
   take `reply_markup` so a single-file confirm carries its button, F2-53),

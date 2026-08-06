@@ -1,8 +1,8 @@
 """Board callback handlers — thin: parse `LabCardCb` → service → render.
 
 The confirm flow (`arr`/`nsh` → `arr_ok`/`nsh_ok`, `cxl` to back out) writes
-nothing to the DB until commit; it only swaps the keyboard row in place. The
-list toggle is stateless (the action encodes the direction). `📂 Топик` ensures
+nothing to the DB until commit; it only swaps the keyboard row in place.
+`📂 Топик` ensures
 the personal topic (create / rebuild) and repaints the board keyboard — no
 transient jump-post (fix-2 §4.10: the button IS the link).
 `CallbackAnswerMiddleware(pre=True)` already answers every callback, so handlers
@@ -30,7 +30,6 @@ from dishka.integrations.aiogram import FromDishka, inject
 
 from apps.lab.config import LabConfig
 from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
-from apps.lab.features.board.card_ops import edit_card_caption_raw
 from apps.lab.features.board.intake_batch import submit_file
 from apps.lab.features.board.render import confirm_keyboard, force_uz
 from apps.lab.repositories.lab_repo import LabRepository
@@ -66,41 +65,8 @@ def _extract_file(message: Message) -> tuple[str, FileKind, str] | None:
     return None
 
 
-def create_board_router() -> Router:  # noqa: C901, PLR0915
+def create_board_router() -> Router:  # noqa: C901
     router = Router(name="lab_board")
-
-    @router.callback_query(
-        LabCardCb.filter(F.act.in_({LabCardAction.LIST_SHOW, LabCardAction.LIST_HIDE}))
-    )
-    @inject
-    async def on_list_toggle(
-        callback: CallbackQuery,
-        board: FromDishka[BoardService],
-        sender: FromDishka[GroupSender],
-    ) -> None:
-        data = LabCardCb.unpack(_data(callback))
-        cap, kb = await board.toggle_list(
-            data.sid, show=data.act == LabCardAction.LIST_SHOW
-        )
-        await _edit_card(sender, callback, cap, kb)
-
-    @router.callback_query(
-        LabCardCb.filter(
-            F.act.in_({LabCardAction.TOPIC_LIST_SHOW, LabCardAction.TOPIC_LIST_HIDE})
-        )
-    )
-    @inject
-    async def on_topic_list_toggle(
-        callback: CallbackQuery,
-        board: FromDishka[BoardService],
-        sender: FromDishka[GroupSender],
-    ) -> None:
-        # The pinned TOPIC card's [📋] toggle — edits the pinned card in place.
-        data = LabCardCb.unpack(_data(callback))
-        cap, kb = await board.toggle_topic_card(
-            data.sid, show=data.act == LabCardAction.TOPIC_LIST_SHOW
-        )
-        await _edit_card(sender, callback, cap, kb)
 
     @router.callback_query(LabCardCb.filter(F.act == LabCardAction.ARRIVE))
     @inject
@@ -125,11 +91,11 @@ def create_board_router() -> Router:  # noqa: C901, PLR0915
         board: FromDishka[BoardService],
         sender: FromDishka[GroupSender],
     ) -> None:
-        # Restore the action row in the PERSISTED expand state (F2-54 —
-        # show=None reads, never writes); caption is left untouched.
+        # queue №10: there is no expand state to restore any more — the
+        # client owns it. Just put the action row back; the card body is
+        # untouched.
         data = LabCardCb.unpack(_data(callback))
-        _cap, kb = await board.toggle_list(data.sid)
-        await _edit_markup(sender, callback, kb)
+        await _edit_markup(sender, callback, await board.board_keyboard(data.sid))
 
     @router.callback_query(LabCardCb.filter(F.act == LabCardAction.ARRIVE_OK))
     @inject
@@ -244,26 +210,6 @@ def create_board_router() -> Router:  # noqa: C901, PLR0915
 def _data(callback: CallbackQuery) -> str:
     assert callback.data is not None
     return callback.data
-
-
-async def _edit_card(
-    sender: GroupSender,
-    callback: CallbackQuery,
-    caption: str,
-    kb: InlineKeyboardMarkup,
-) -> None:
-    message = callback.message
-    if not isinstance(message, Message):
-        return
-    # SINGLE-COPY BY DESIGN. The rule this does NOT break: «any change to a girl
-    # repaints BOTH lab cards at once — the manager must never press anything to
-    # see the truth». A list toggle changes no fact about her; it changes how the
-    # message the operator PRESSED is drawn, and the twin's own expand state is
-    # its own. Recorded, with every other single-copy site, in
-    # tests/apps/lab/test_card_edit_seam_drift.py's shrink-only allowlist.
-    await edit_card_caption_raw(
-        sender, message.chat.id, message.message_id, caption, kb
-    )
 
 
 async def _edit_markup(

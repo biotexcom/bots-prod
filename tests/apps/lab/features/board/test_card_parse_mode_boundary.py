@@ -1,15 +1,16 @@
 """Drift-lock: the lab parse_mode boundary (item 14, fix-2a §4.14 / plan T2;
 F2-50 moved the verdict outcome reply from PLAIN to HTML).
 
-Exactly TWO classes of lab group text:
-- HTML (card renders via `card_ops.py`'s `_CARD_PARSE_MODE`, composed relayed
-  speech, and the F2-50 verdict outcome reply) — every embedded free field is
-  escaped at its own boundary.
+Since queue №10 there are THREE classes, not two:
+- the CARD, which carries NO parse_mode at all — it is a rich message and its
+  formatting is the block tree (a bold node; an HTML tag would render literally);
+- HTML (composed relayed speech and the F2-50 verdict outcome reply) — every
+  embedded free field is escaped at its own boundary;
 - PLAIN operator / ladder / dialog text → `parse_mode=None`.
 
-A card site that forgets HTML renders raw `<b>`; a plain site that switches to
-HTML throws "can't parse entities" on an unescaped `<`/`&`. This source-grep
-freezes both halves so neither can silently regress.
+A plain site that switches to HTML throws "can't parse entities" on an
+unescaped `<`/`&`; a card site that grows a parse_mode is a caller bug the real
+API rejects. This source-grep freezes all three so none can silently regress.
 """
 
 from __future__ import annotations
@@ -23,13 +24,20 @@ def _src(rel: str) -> str:
     return (_ROOT / rel).read_text(encoding="utf-8")
 
 
-def test_card_ops_is_html_never_none() -> None:
+def test_the_card_carries_no_parse_mode_at_all() -> None:
+    """queue №10 took the card OFF the HTML boundary entirely.
+
+    It is a rich message now: Bot API 10.2 gives `sendRichMessage` no
+    `parse_mode` at all, and formatting is the block tree — a bold node, never a
+    `<b>` tag, which would render literally. So `card_ops` must mention neither
+    the constant nor the argument. The escaping this lock used to protect is not
+    needed either: a free field is a `text` value in the tree, not markup.
+
+    The OTHER half of the boundary (`test_plain_sites_stay_none` below) is
+    untouched — plain operator/ladder/dialog text still must not become HTML."""
     src = _src("apps/lab/features/board/card_ops.py")
-    # both the post (send_photo) and the edit (edit_message_caption) carry HTML
-    assert src.count("parse_mode=_CARD_PARSE_MODE") == 2
-    assert '_CARD_PARSE_MODE = "HTML"' in src
-    # no card send/edit may fall back to plain
-    assert "parse_mode=None" not in src
+    assert "_CARD_PARSE_MODE" not in src
+    assert "parse_mode" not in src
 
 
 def test_plain_sites_stay_none() -> None:

@@ -1,6 +1,11 @@
-"""card_ops — the shared card post/edit helpers (T1). Behaviour-preserving
-merge of the 3 edit-dups + 2 post-blocks; every card render uses parse_mode=HTML
-(_CARD_PARSE_MODE) — the lab card boundary (fix-2a §4.14, drift-locked)."""
+"""card_ops — the shared card post/edit helpers.
+
+queue №10 turned the card from a photo-with-HTML-caption into a RICH message, so
+these tests moved with it: the helpers keep their NAMES and call sites (the
+ast-grep rule and every caller depend on that), and what changed is the wire —
+`send_rich_message` / `edit_message_text(rich_message=…)`, no `parse_mode`, no
+caption, and the passport riding INSIDE the tree as its first block.
+"""
 
 from collections.abc import Callable
 from unittest.mock import AsyncMock, MagicMock
@@ -8,32 +13,39 @@ from unittest.mock import AsyncMock, MagicMock
 import structlog
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
-from aiogram.types import BufferedInputFile, InlineKeyboardMarkup
+from aiogram.types import (
+    InlineKeyboardMarkup,
+    InputRichBlockParagraph,
+    InputRichMessage,
+)
 
 from apps.lab.features.board.card_ops import (
-    edit_card_caption_raw,
+    edit_card_rich_raw,
     post_card_photo,
 )
-from apps.lab.features.board.intake_render import card_caption
 from apps.lab.features.board.render import card_keyboard, force_uz
+from apps.lab.features.board.rich_card import build_rich_card
 from apps.lab.models.enums import LabProgram
 from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import build_initial_snapshot
 from libs.telegram.group_sender import GroupSender
+from tests.apps.lab.conftest import rich_groups, rich_text
 from tests.apps.lab.services.conftest import _instant
 
+_TREE = InputRichMessage(blocks=[InputRichBlockParagraph(text="cap")])
 
-async def test_edit_card_caption_raw_suppresses_edit_errors() -> None:
+
+async def test_edit_card_rich_raw_suppresses_edit_errors() -> None:
     # A stale/deleted card must not turn a committed transition into error-topic
     # noise (handlers.md §18): _EDIT_ERRORS are swallowed + logged at WARNING.
     bot = AsyncMock(spec=Bot)
-    bot.edit_message_caption.side_effect = TelegramNotFound(
+    bot.edit_message_text.side_effect = TelegramNotFound(
         method=MagicMock(), message="Bad Request: message to edit not found"
     )
     sender = GroupSender(bot, sleeper=_instant)
     kb = InlineKeyboardMarkup(inline_keyboard=[])
     with structlog.testing.capture_logs() as logs:
-        await edit_card_caption_raw(sender, -100, 42, "cap", kb)  # must not raise
+        await edit_card_rich_raw(sender, -100, 42, _TREE, kb)  # must not raise
     assert any(
         e["event"] == "lab_board_edit_failed" and e["log_level"] == "warning"
         for e in logs
@@ -43,32 +55,32 @@ async def test_edit_card_caption_raw_suppresses_edit_errors() -> None:
 
 async def test_a_not_modified_400_reads_as_landed_not_lost() -> None:
     """fix-4 F2-62 post-work: the card already shows this content — a benign
-    «message is not modified» must return True, or `_sync_card` re-posts a
-    DUPLICATE card the first time a repeat edit reaches Telegram (post-restart,
-    the GroupSender no-op dedup cache is empty)."""
+    «message is not modified» must return True, or the seam re-posts a DUPLICATE
+    card the first time a repeat edit reaches Telegram (post-restart, the
+    GroupSender no-op dedup cache is empty)."""
     bot = AsyncMock(spec=Bot)
-    bot.edit_message_caption.side_effect = TelegramBadRequest(
+    bot.edit_message_text.side_effect = TelegramBadRequest(
         method=MagicMock(), message="Bad Request: message is not modified"
     )
     sender = GroupSender(bot, sleeper=_instant)
     kb = InlineKeyboardMarkup(inline_keyboard=[])
-    assert await edit_card_caption_raw(sender, -100, 42, "cap", kb) is True
+    assert await edit_card_rich_raw(sender, -100, 42, _TREE, kb) is True
     await sender.stop()
 
 
-async def test_edit_card_caption_raw_honours_log_event() -> None:
+async def test_edit_card_rich_raw_honours_log_event() -> None:
     # The intake sync path keeps its distinct analytics key `lab_card_sync_failed`.
     bot = AsyncMock(spec=Bot)
-    bot.edit_message_caption.side_effect = TelegramNotFound(
+    bot.edit_message_text.side_effect = TelegramNotFound(
         method=MagicMock(), message="gone"
     )
     sender = GroupSender(bot, sleeper=_instant)
     with structlog.testing.capture_logs() as logs:
-        await edit_card_caption_raw(
+        await edit_card_rich_raw(
             sender,
             -100,
             42,
-            "cap",
+            _TREE,
             InlineKeyboardMarkup(inline_keyboard=[]),
             log_event="lab_card_sync_failed",
         )
@@ -76,69 +88,69 @@ async def test_edit_card_caption_raw_honours_log_event() -> None:
     await sender.stop()
 
 
-async def test_edit_card_caption_raw_html_and_kb_none_strips_keyboard() -> None:
-    # Every card edit renders HTML (_CARD_PARSE_MODE, the lab card boundary); the
-    # tombstone caller passes kb=None → keyboard stripped while staying HTML (its
-    # body is HTML-safe: emoji + fixed word + date, no free field).
+async def test_kb_none_strips_the_keyboard_and_no_parse_mode_is_sent() -> None:
+    """The tombstone caller passes kb=None → keyboard stripped. And a rich edit
+    carries NO `parse_mode`: Bot API 10.2 has none on this path (formatting is
+    the blocks), so sending one would be a caller bug the real API rejects."""
     bot = AsyncMock(spec=Bot)
     sender = GroupSender(bot, sleeper=_instant)
-    await edit_card_caption_raw(sender, -100, 43, "tomb", None)  # tombstone path
+    await edit_card_rich_raw(sender, -100, 43, _TREE, None)  # tombstone path
     await sender.stop()
-    kwargs = bot.edit_message_caption.await_args.kwargs
-    assert kwargs["parse_mode"] == "HTML"  # card boundary — never plain
-    assert kwargs["reply_markup"] is None  # keyboard stripped
+    kwargs = bot.edit_message_text.await_args.kwargs
+    assert kwargs["reply_markup"] is None
+    assert kwargs.get("parse_mode") is None
+    assert kwargs["rich_message"] is _TREE
 
 
-async def test_post_card_photo_builds_card(
+async def test_post_card_photo_builds_the_card(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
     force_uz()
     send = make_lab_send(send_id=5, program="surrogate", status="announced")
     snap = build_initial_snapshot(LabProgram.SURROGATE, "X")
     bot = AsyncMock(spec=Bot)
-    bot.send_photo.return_value = MagicMock(message_id=70)
+    bot.send_rich_message.return_value = MagicMock(message_id=70)
     sender = GroupSender(bot, sleeper=_instant)
 
     msg = await post_card_photo(
         sender,
         group_id=-100,
         thread_id=9,
-        photo="pX",
+        photo="AgACAgIAAxkBAAI-photo",
         send=send,
         snapshot=snap,
         place="board",
-        expanded=False,
         jump_url=None,
         manager=None,
         photo_source=None,
     )
 
     assert msg.message_id == 70
-    kwargs = bot.send_photo.await_args.kwargs
-    assert kwargs["caption"] == card_caption(send, snap, expanded=False, manager=None)
+    kwargs = bot.send_rich_message.await_args.kwargs
+    assert kwargs["rich_message"] == build_rich_card(
+        send, snap, manager=None, photo_file_id="AgACAgIAAxkBAAI-photo"
+    )
     assert kwargs["reply_markup"] == card_keyboard(
-        send, place="board", expanded=False, collected=snap.collected, jump_url=None
+        send, place="board", collected=snap.collected, jump_url=None
     )
     assert kwargs["message_thread_id"] == 9
-    assert kwargs["photo"] == "pX"
     await sender.stop()
 
 
-async def test_post_card_photo_reuploads_a_document_passport_for_the_photo_look(
+async def test_a_document_stored_passport_yields_a_card_with_no_picture(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
-    """fix-3 §4.4: the card wants a picture. A passport stored as an image
-    DOCUMENT is re-uploaded from its bytes, so the board still shows a photo
-    instead of 400-ing on «can't use file of type Document as Photo»."""
+    """queue №3's general rule, applied here: `InputRichBlockPhoto` takes an
+    `InputMediaPhoto`, so a passport stored under a DOCUMENT id may not ride it.
+    The card posts WITHOUT a top image instead of failing the send — strictly
+    better than the «can't use file of type Document as Photo» crash it
+    replaced, and the checklist (the point of the card) is untouched."""
     force_uz()
     send = make_lab_send(send_id=5, program="surrogate", status="announced")
     snap = build_initial_snapshot(LabProgram.SURROGATE, "X")
     bot = AsyncMock(spec=Bot)
-    bot.send_photo.return_value = MagicMock(message_id=70)
+    bot.send_rich_message.return_value = MagicMock(message_id=70)
     sender = GroupSender(bot, sleeper=_instant)
-    source = AsyncMock()
-    source.mime_of.return_value = "image/jpeg"
-    source.fetch_bytes.return_value = b"jpeg-bytes"
 
     await post_card_photo(
         sender,
@@ -148,13 +160,15 @@ async def test_post_card_photo_reuploads_a_document_passport_for_the_photo_look(
         send=send,
         snapshot=snap,
         place="board",
-        expanded=False,
         jump_url=None,
         manager=None,
-        photo_source=source,
+        photo_source=None,
     )
     await sender.stop()
 
-    source.fetch_bytes.assert_awaited_once_with("BQACAgIAAxkBAAI-doc")
-    assert isinstance(bot.send_photo.await_args.kwargs["photo"], BufferedInputFile)
-    assert bot.send_photo.await_args.kwargs["reply_markup"] is not None
+    tree = bot.send_rich_message.await_args.kwargs["rich_message"]
+    dumped = tree.model_dump(exclude_none=True)
+    assert not any(b.get("type") == "photo" for b in dumped["blocks"])
+    # The card still says everything it is for.
+    assert rich_groups(tree)
+    assert "X" in rich_text(tree)

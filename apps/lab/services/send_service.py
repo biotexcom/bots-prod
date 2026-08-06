@@ -29,16 +29,16 @@ from structlog.contextvars import bound_contextvars
 from apps.lab.config import LabConfig
 from apps.lab.features.board.card_dates import card_dates_for
 from apps.lab.features.board.card_ops import (
-    edit_card_caption_raw,
+    edit_card_rich_raw,
     post_card_photo,
 )
 from apps.lab.features.board.card_sync import CardSyncDeps, sync_card_copies
-from apps.lab.features.board.intake_render import card_caption
 from apps.lab.features.board.render import (
     PROGRAM_TOPIC_ICON,
     force_uz,
     topic_title,
 )
+from apps.lab.features.board.rich_card import build_rich_card
 from apps.lab.models.enums import LabProgram, LabSendStatus
 from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import (
@@ -226,7 +226,6 @@ class SendService:
                 send=send,
                 snapshot=snapshot,
                 place="board",
-                expanded=False,
                 jump_url=None,
                 manager=manager,
                 photo_source=self._photo_source,
@@ -366,9 +365,10 @@ class SendService:
         a live keyboard on a cancelled row could resurrect it via mark_came.
 
         The caller fetched `send` BEFORE `mark_cancelled` landed, so the status
-        is re-stamped here; every free field the caption embeds is escaped by
-        `card_caption` itself (fix-2a §4.14). Routes through card_ops (dry pilot
-        rule) — the helper owns the _EDIT_ERRORS suppress+warn."""
+        is re-stamped here. queue №10: the card is a rich message, so a free
+        field is a text NODE — there is no markup to escape it into and no
+        parse_mode at all. Routes through card_ops (dry pilot rule) — the
+        helper owns the _EDIT_ERRORS suppress+warn."""
         assert send.board_message_id is not None  # gated by the caller
         force_uz()
         cancelled = send.model_copy(update={"status": LabSendStatus.CANCELLED})
@@ -380,16 +380,17 @@ class SendService:
         # resurrected; the topic copy's fate belongs to the topic (the sweep
         # removes it). Recorded in
         # tests/apps/lab/test_card_edit_seam_drift.py's shrink-only allowlist.
-        await edit_card_caption_raw(
+        await edit_card_rich_raw(
             self._sender,
             cfg.group_id,
             send.board_message_id,
-            card_caption(
+            build_rich_card(
                 cancelled,
                 snapshot,
-                expanded=False,
                 manager=manager,
                 dates=await card_dates_for(self._repo, cancelled),
+                # A tombstone needs no picture — the round is over.
+                photo_file_id=None,
             ),
             None,
         )

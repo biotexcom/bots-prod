@@ -62,17 +62,33 @@ without manual encoding.
 
 ## Card states + transitions
 
-**F2-60: ONE shared card-layout core** (`intake_render.card_caption` +
-`render.card_keyboard`, geometry from `libs/telegram/board_card.py`'s
-`bold_card_header`/`compose_card_body`) — IDENTICAL on the board and pinned in
-the girl's topic (a photo caption; ≤ 1024 UTF-16 units, deterministic degrade
-to the header + «✅ Yig'ildi N» + missing-⬜ lines if a long note overflows).
-Layout: a bold `<b>Фамилия И.О. <date></b>` header line, a blank line, the
-status/verdict line (+ manager pseudonym + note — no date, the header owns it
-exclusively), then — when expanded — a blank line and 3 blank-line-separated
-checklist blocks (`checklist_blocks`: analyses / УЗИ incl. the mandatory video
-slot / anketa). The panel program glyph is per-program (🤰 / 👑 (ф4) / 👶 —
-fix-2: 👶 replaces 🥚 everywhere).
+**queue №10 (2026-08-06) — the card is a RICH message.** `rich_card.build_rich_card`
+composes an `InputRichMessage` (Bot API 10.2, aiogram 3.30) that is IDENTICAL on the
+board and pinned in the girl's topic; `render.card_keyboard` still owns the buttons.
+Blocks, in order: the passport as `InputRichBlockPhoto` (FIRST — it renders as the
+message's top image), the header paragraph, the bar paragraph (`«{bar}  »` + the
+counter as a `RichTextBold` node), the state paragraph, the manager paragraph (also
+bold), then the checklist as three `InputRichBlockDetails(is_open=False)` titled
+RU «Анализы» / UZ «Tahlillar», RU «УЗИ» / UZ «UZI», RU «Анкета» / UZ «Anketa» — no
+counts in the titles, and a group with no slots is OMITTED. Rows are
+`InputRichBlockListItem(has_checkbox=True, is_checked=slot.filled)`: the typed ✅/⬜
+glyphs are gone. Zone WORDING and zone ORDER are unchanged from the caption it
+replaced — `rich_card` calls `intake_render`'s three zone seams (`header_line` ·
+`card_state_zone` · `checklist_groups`) rather than re-deriving any string, and
+`tests/apps/lab/features/board/test_rich_card.py` pins the layout. The panel program
+glyph is per-program (🤰 / 👑 (ф4) / 👶 — fix-2: 👶 replaces 🥚 everywhere).
+
+Three consequences of the container change:
+- **no `parse_mode`** — formatting is a NODE, so a `<b>` would render literally; the
+  1024-unit caption budget and its deterministic degrade are gone with it, and a long
+  pseudonym no longer costs the operator the checklist;
+- **no bot-side expand state** — the CLIENT opens a collapsed group, so the `[📋]`
+  toggle, its four callback actions, `BoardService.toggle_list`/`toggle_topic_card`
+  and the persisted `LabSnapshot.board_expanded` are all DELETED. `board_keyboard`
+  is what survives them (the confirm back-out needs the action row rebuilt);
+- **`is_open=False` is INPUT-ONLY** — Telegram accepts it and never echoes it back
+  (proven live 2026-08-06), so every repaint re-sends the WHOLE tree; the collapse
+  preference travels with each edit rather than being stored by us.
 
 **F2-34+доп — the header date:** a live card (`announced`/`arrived`) shows
 `send.appointment_date`.
@@ -81,13 +97,17 @@ fix-2: 👶 replaces 🥚 everywhere).
 `_header_name` · `_state_zone` · the manager line), with the date INSIDE the
 state line, no middle dots and no parenthesised dates:
 
-| Status | Collapsed card | Keyboard (board) |
+| Status | Card zones (the checklist always follows, collapsed) | Keyboard (board) |
 |---|---|---|
-| `announced` | `<b>🤰 Surname I.</b>` · RU «Ждём 25 июля» / UZ «25 iyul kutyapmiz» · manager | `[📋][📂 Mavzu]` · `[✅][❌]` |
-| `arrived` (nothing in yet) | header · `⬜⬜⬜⬜⬜⬜⬜⬜  RU «0 из 35» / UZ «0 / 35»` + RU «Пришла 27 июля» / UZ «27 iyul keldi» · manager | `[📋][📂 Mavzu]` |
-| `arrived` (filling) | header · `🟩🟩🟩⬜⬜⬜⬜⬜  12 / 35` + the came line; ✅/⬜ checklist blocks when expanded | `[📋][📂 Mavzu]` |
-| collected | header · full bar + RU «Всё собрано 30 июля» / UZ «Hammasi yig'ildi 30 iyul» · manager | `[📋][📂 Mavzu]` |
+| `announced` | `🤰 Surname I.` · RU «Ждём 25 июля» / UZ «25 iyul kutyapmiz» · manager | `[📂 Mavzu]` · `[✅][❌]` |
+| `arrived` (nothing in yet) | header · `⬜⬜⬜⬜⬜⬜⬜⬜` + **RU «0 из 35» / UZ «0 / 35»** + RU «Пришла 27 июля» / UZ «27 iyul keldi» · manager | `[📂 Mavzu]` |
+| `arrived` (filling) | header · `🟩🟩🟩⬜⬜⬜⬜⬜` + **12 / 35** + the came line | `[📂 Mavzu]` |
+| collected | header · full bar + RU «Всё собрано 30 июля» / UZ «Hammasi yig'ildi 30 iyul» · manager | `[📂 Mavzu]` |
 | `no_show` / `cancelled` | header · RU «❌ Не пришла 25 июля» / UZ «❌ Kelmadi 25 iyul» — or RU «❌ Отменено 26 июля» / UZ «❌ Bekor qilindi 26 iyul» — and NO bar | `[]` — ALWAYS empty (F2-40: no recreate button, ever, regardless of any past `topic_created` event) |
+
+The pinned TOPIC copy renders the same tree with an EMPTY keyboard: it already
+lives inside the topic, so it needs no Mavzu button and (since queue №10) has
+nothing else to carry.
 
 The bar is `intake_render.progress_bar(filled, total)`: 8 cells, `filled/total`
 scaled, one filled slot always lights one cell, `total == 0` renders no bar. The
@@ -102,28 +122,28 @@ Tashkent) · COLLECTED → `snapshot.collected_at` · NO_SHOW → the MISSED
 CANCELLED → `closed_at`. The cancelled tombstone renders the SAME card with its
 keyboard stripped.
 
-The card caption is rendered as **Telegram HTML**: the header is bold, every
-per-verdict status word is bold (F2-50, all 12 `_STATUS_LINES` — the one
-exception is `MISSING_FOLLICLE_COUNT`'s UZ variant, which bolds only the
-summary clause before the em dash), and every embedded free field (manager
-pseudonym, note, `file_reply`'s `seen_description`/`duplicate_of_name`) is
-HTML-escaped at its own boundary. Both card sends AND edits route through
-`board/card_ops.py` (`post_card_photo` / `edit_card_caption`) — the ONE
-`_CARD_PARSE_MODE="HTML"`; a drift-lock (`test_card_parse_mode_boundary.py`)
-freezes the card-HTML sites vs the ONE remaining plain site
-(`board/handlers.py::on_premature_file`) — F2-50 moved the per-file outcome
-reply (`lab_intake_service._post_outcome_reply`) to HTML too.
+**The HTML boundary now has THREE classes, not two** (drift-lock:
+`test_card_parse_mode_boundary.py`). The CARD carries NO `parse_mode` at all
+(queue №10). The per-file replies stay **Telegram HTML**: every per-verdict
+status word is bold (F2-50, all 12 `_STATUS_LINES` — the one exception is
+`MISSING_FOLLICLE_COUNT`'s UZ variant, which bolds only the summary clause
+before the em dash), and every embedded free field (`file_reply`'s
+`seen_description`/`duplicate_of_name`) is HTML-escaped at its own boundary;
+F2-50 moved the per-file outcome reply
+(`lab_intake_service._post_outcome_reply`) to HTML too. Operator/ladder/dialog
+text stays PLAIN. Both card sends AND edits still route through
+`board/card_ops.py` (`post_card_photo` / `edit_card_caption` /
+`edit_card_rich_raw`) — the names and call sites are unchanged, the wire under
+them is `sendRichMessage` / `editMessageText(rich_message=…)` through
+`GroupSender`.
 
-**F2-54 — persisted expand state:** `LabSnapshot.board_expanded` (additive
-JSONB) tracks whether the BOARD half is open; `BoardService.toggle_list`
-persists it (`LabRepository.set_board_expanded`; `show=None` = restore the
-persisted state WITHOUT writing — the Arrive/No-Show confirm-row back-out) and
-EVERY board repaint reads it: `_sync_card`'s auto-refresh,
-`SendService._edit_board_card` (status transitions), and
-`refresh_board_keyboard`'s markup-only Mavzu flip — an operator who opened
-the list no longer loses it on the next accepted file/press, and a collapsed
-card stays collapsed. The TOPIC half is unaffected by F2-54 (its intake-sync
-repaint stays hardcoded `expanded=True`).
+**F2-54 — RETIRED at queue №10.** It persisted `LabSnapshot.board_expanded` so a
+repaint would not close a list the operator had opened. The rich card answers the
+same need structurally: every repaint carries all three groups collapsed and the
+CLIENT remembers what it had open, so there is no state to lose. `board_expanded`,
+`LabRepository.set_board_expanded` and both toggle services are DELETED;
+`LabSnapshot` stays tolerant of unknown keys, so an old row that still carries
+`board_expanded` parses without error.
 
 Every render forces Uzbek (`render.force_uz`). The `[📂 Mavzu]` button on the
 `announced`/`arrived` card has two states (§4.10): 🟢 a `url=` deep-link
@@ -131,11 +151,9 @@ straight into the live topic when the thread is known, or 🔵 a `TOPIC`
 callback that (re)creates the topic and repaints the button to 🟢
 (`refresh_board_keyboard`). **F2-32 retired the eager topic** — a fresh
 `announced` card's Mavzu is ALWAYS 🔵 at send time now (see Topic lifecycle
-below for the 3 lazy triggers that create it). The `[📋]` list toggle goes 🟢
-(`success`) on `collected`. The topic-pinned card's INITIAL post opens
-**collapsed** (`expanded=False`) and scopes its own toggle (`tshow`/`thide`),
-never a Mavzu button; every later intake-sync repaint re-expands it
-(unchanged, pre-fix-3). No dots animation anywhere in the group — the pinned
+below for the 3 lazy triggers that create it). Since queue №10 Mavzu takes the
+top row of its own, and the topic-pinned card carries no keyboard at all. No
+dots animation anywhere in the group — the pinned
 card edits only on events, and the per-file reply ladder (⏳→👀→🧾→verdict,
 lively rotating pools per fix-2a item 11; the pack-aware anchor per item 12)
 carries in-flight signal.
@@ -162,8 +180,9 @@ a confirm row; `cxl` restores it; `arr_ok` → `mark_came`, `nsh_ok` → `mark_n
   race), passing the program icon (`PROGRAM_TOPIC_ICON`: 🤰/🤰/👶 by program, fix-2
   §4.12), and the press then BINDS it (`set_topic_thread` → `topic_created` /
   `topic_restored`) and returns. fix-3 §4.16 (item q): the pinned unified card
-  that anchors the topic (`card_caption` **collapsed** — fix-2a item 5 — + topic
-  keyboard, pinned, its id persisted via `set_header_message_id`) is posted
+  that anchors the topic (`build_rich_card`, its groups **collapsed** — fix-2a
+  item 5 — with no keyboard, pinned, its id persisted via
+  `set_header_message_id`) is posted
   BEHIND the press by `fire_topic_anchor` → `BoardService.ensure_topic_anchor`,
   which is idempotent on `snapshot.header_message_id`. The watchman sweep
   re-attempts every bound-but-anchorless topic
@@ -244,7 +263,8 @@ would strip the buttons).
 doctor's twin-card rule to hold here too: «сегодняшняя подавленная-"benign" ветка
 `lab_card_sync_failed` на WARNING — кандидат на то же правило "пересоздать, не
 пропустить"». `features/board/card_ops.py::edit_card_caption` (and its
-`edit_card_caption_raw` core) now RETURN whether the edit landed; a copy that did
+`edit_card_rich_raw` core — `edit_card_caption_raw` until queue №10) now RETURN
+whether the edit landed; a copy that did
 not is paged `lab_card_copy_lost` at ERROR and re-posted by
 `lab_intake_service.py::_recreate_card` — post → (topic only) pin → rebind the
 fresh id via `set_header_message_id` / `set_board_message_id`. A send whose TOPIC

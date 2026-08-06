@@ -334,9 +334,10 @@ async def test_send_media_group_paces_and_translates_sentinel(
 def test_every_wire_send_translates_the_general_sentinel() -> None:
     # Drift-lock: every wire-send method must route message_thread_id through
     # _general_to_none, or the General myth (thread 1) resurrects on that path.
+    # SIX since queue №10 added `send_rich_message` (the lab checklist card).
     import inspect
 
     from libs.telegram import group_sender
 
     src = inspect.getsource(group_sender)
-    assert src.count("message_thread_id=self._general_to_none(message_thread_id)") == 5
+    assert src.count("message_thread_id=self._general_to_none(message_thread_id)") == 6

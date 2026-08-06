@@ -1,18 +1,22 @@
 """Shared lab-card post/edit helpers — the ONE place a checklist card is created
 or repainted (fix-2a T1).
 
-Board create, topic create/rebuild, and every in-place caption edit route through
-these so the item-5 (collapsed) and item-14 (card→HTML) flips land on a single
-site. Renders assume the caller already set `force_uz()` (card_caption /
-card_keyboard also force it). Every card carries a bold manager pseudonym → the
-caption is sent HTML (`_CARD_PARSE_MODE`); `card_caption` escapes each embedded
-free field so the only tags are ours. The plain operator/verdict/ladder/dialog
-text keeps a None parse mode at its own sites (frozen by the T2 drift-lock).
+Board create, topic create/rebuild, and every in-place repaint route through
+these so a render change lands on a single site.
+
+queue №10 (2026-08-06): the card is a RICH message now, not a photo with an HTML
+caption. The NAMES and the call sites are unchanged on purpose — the ast-grep
+rule `use-card-ops-edit-card-caption` and every caller keep working — only the
+bodies moved to `send_rich_message` / `edit_message_text(rich_message=…)`. Two
+consequences worth stating where a reader will look for them:
+- the message is no longer a photo message, so `editMessageCaption` does not
+  apply; the passport rides INSIDE the tree as the first block instead;
+- `expanded` is gone from every signature. The CLIENT expands a collapsed group
+  now, so there is no bot-side state to pass (and none to persist).
 """
 
 from __future__ import annotations
 
-from functools import partial
 from typing import TYPE_CHECKING
 
 import structlog
@@ -23,12 +27,12 @@ from aiogram.exceptions import (
 )
 
 from apps.lab.features.board.card_dates import NO_CARD_DATES, CardDates
-from apps.lab.features.board.intake_render import card_caption
 from apps.lab.features.board.render import CardPlace, card_keyboard
-from libs.telegram.file_send import SendOpts, send_as_photo_or_document
+from apps.lab.features.board.rich_card import build_rich_card
+from libs.telegram.file_send import resolve_kind
 
 if TYPE_CHECKING:
-    from aiogram.types import InlineKeyboardMarkup, Message
+    from aiogram.types import InlineKeyboardMarkup, InputRichMessage, Message
 
     from apps.lab.models.send import LabSend
     from apps.lab.models.snapshot import LabSnapshot
@@ -41,12 +45,18 @@ logger = structlog.get_logger(__name__)
 # (handlers.md §18) — a stale/deleted card edit is suppressed + logged at WARNING.
 _EDIT_ERRORS = (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError)
 
-# The card caption carries a bold manager pseudonym (item 14) → it MUST render as
-# HTML. `card_caption` escapes every embedded free field via md_to_telegram_html,
-# so the only tags in the caption are the ones we emit (injection/parse-safe).
-# This is the SINGLE card parse_mode — the plain operator/verdict/ladder text
-# keeps a None parse mode at its own sites (T2 drift-lock freezes the boundary).
-_CARD_PARSE_MODE = "HTML"
+
+def _photo_for_block(photo: str | None) -> str | None:
+    """The passport id ONLY when it may ride `InputRichBlockPhoto`.
+
+    That block takes an `InputMediaPhoto`, so a passport stored under a DOCUMENT
+    id would fail the send exactly the way bug №1 failed — the card simply shows
+    no top image instead (queue §3's general rule: choose from the stored kind,
+    never assume)."""
+    if photo is None:
+        return None
+    kind = resolve_kind(photo, stored_kind=None, mime=None)
+    return photo if kind == "photo" else None
 
 
 async def post_card_photo(  # noqa: PLR0913
@@ -58,45 +68,35 @@ async def post_card_photo(  # noqa: PLR0913
     send: LabSend,
     snapshot: LabSnapshot,
     place: CardPlace,
-    expanded: bool,
     jump_url: str | None,
     manager: str | None,
     photo_source: PassportPhotoSource | None,
     dates: CardDates = NO_CARD_DATES,
 ) -> Message:
-    """Post the passport photo as a checklist card (caption + keyboard) — the ONE
-    place a card is created (board create + topic create/rebuild).
+    """Post the checklist card — the ONE place a card is created (board create +
+    topic create/rebuild).
 
-    The passport id is USUALLY a photo id (F2-28 normalizes a document upload at
-    save), but when that declined the card must still appear: fix-3 §4.4 routes
-    every card post through the photo-look sender, which re-uploads an image
-    document as a photo and otherwise degrades to a document post carrying the
-    same caption and keyboard. `photo_source` is the byte/mime source; None (a
-    surface that holds no files repo) simply skips the re-upload — it never
-    reinstates the old `can't use file of type Document as Photo` crash."""
-    return await send_as_photo_or_document(
-        sender,
+    The passport is the FIRST block and renders as the message's top image
+    (owner, probe 4504). `photo_source` is kept in the signature because callers
+    hold it and the two-rooms phase will need the mime again; the rich path does
+    not re-upload — an id that cannot be a photo block simply yields a card with
+    no picture, which is strictly better than the crash it replaced."""
+    _ = photo_source
+    return await sender.send_rich_message(
         group_id,
-        photo,
-        thread_id=thread_id,
-        mime=await photo_source.mime_of(photo) if photo_source is not None else None,
-        fetch_bytes=(
-            partial(photo_source.fetch_bytes, photo)
-            if photo_source is not None
-            else None
+        build_rich_card(
+            send,
+            snapshot,
+            manager=manager,
+            dates=dates,
+            photo_file_id=_photo_for_block(photo),
         ),
-        opts=SendOpts(
-            caption=card_caption(
-                send, snapshot, expanded=expanded, manager=manager, dates=dates
-            ),
-            reply_markup=card_keyboard(
-                send,
-                place=place,
-                expanded=expanded,
-                collected=snapshot.collected,
-                jump_url=jump_url,
-            ),
-            parse_mode=_CARD_PARSE_MODE,
+        message_thread_id=thread_id,
+        reply_markup=card_keyboard(
+            send,
+            place=place,
+            collected=snapshot.collected,
+            jump_url=jump_url,
         ),
     )
 
@@ -109,27 +109,33 @@ async def edit_card_caption(  # noqa: PLR0913
     send: LabSend,
     snapshot: LabSnapshot,
     place: CardPlace,
-    expanded: bool,
     jump_url: str | None,
     manager: str | None,
     dates: CardDates = NO_CARD_DATES,
     log_event: str = "lab_board_edit_failed",
 ) -> bool:
-    """Repaint a live card's caption + keyboard in ONE edit (a markup-less caption
-    edit would strip the buttons). Suppress + warn on _EDIT_ERRORS.
+    """Repaint a live card in ONE edit — the block tree AND its keyboard.
 
-    Returns whether the edit LANDED — fix-4 F2-62's lab half: the owner asked
-    for the doctor's twin-card rule to be checked here too, and a caller that
-    cannot tell a repaint from a lost card can only be silent about it."""
-    return await edit_card_caption_raw(
+    Returns whether the edit LANDED (fix-4 F2-62's lab half): a caller that
+    cannot tell a repaint from a lost card can only be silent about it.
+
+    The WHOLE tree is re-sent every time, deliberately: `is_open=False` is an
+    INPUT-only field Telegram never echoes back (proven live at T10), so the
+    collapse preference has to travel with each edit."""
+    return await edit_card_rich_raw(
         sender,
         group_id,
         message_id,
-        card_caption(send, snapshot, expanded=expanded, manager=manager, dates=dates),
+        build_rich_card(
+            send,
+            snapshot,
+            manager=manager,
+            dates=dates,
+            photo_file_id=_photo_for_block(send.passport_file_id),
+        ),
         card_keyboard(
             send,
             place=place,
-            expanded=expanded,
             collected=snapshot.collected,
             jump_url=jump_url,
         ),
@@ -137,29 +143,28 @@ async def edit_card_caption(  # noqa: PLR0913
     )
 
 
-async def edit_card_caption_raw(
+async def edit_card_rich_raw(
     sender: GroupSender,
     group_id: int,
     message_id: int,
-    caption: str,
+    rich_message: InputRichMessage,
     kb: InlineKeyboardMarkup | None,
     *,
     log_event: str = "lab_board_edit_failed",
 ) -> bool:
-    """The low-level card-caption edit shared by the send-aware helper and the
-    precomputed toggle path (which already holds caption+kb). Owns the
-    _EDIT_ERRORS suppress + warn so no caller re-implements it, and REPORTS
-    whether the edit landed (fix-4 F2-62).
-    kb=None strips the keyboard (the tombstone path). Renders HTML like every card
-    (the lab card boundary, fix-2a §4.14) — callers must HTML-escape any embedded
-    free field in `caption`."""
+    """The low-level card repaint shared by the send-aware helper and the
+    tombstone path (which already holds its own tree). Owns the _EDIT_ERRORS
+    suppress + warn so no caller re-implements it, and REPORTS whether the edit
+    landed (fix-4 F2-62). `kb=None` strips the keyboard (the tombstone path).
+
+    Was `edit_card_caption_raw` until queue №10 turned the card into a rich
+    message: there is no caption to edit any more."""
     try:
-        await sender.edit_message_caption(
+        await sender.edit_message_text(
             group_id,
             message_id,
-            caption,
+            rich_message=rich_message,
             reply_markup=kb,
-            parse_mode=_CARD_PARSE_MODE,
         )
     except _EDIT_ERRORS as exc:
         if "message is not modified" in str(exc):

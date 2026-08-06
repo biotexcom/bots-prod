@@ -77,6 +77,10 @@ class RequestTracker:
         """Get all sendPhoto requests."""
         return self.get_requests_by_method("sendPhoto")
 
+    def get_send_rich_message_requests(self) -> list[TrackedRequest]:
+        """Get all sendRichMessage requests (Bot API 10.2 block trees)."""
+        return self.get_requests_by_method("sendRichMessage")
+
     def get_send_video_requests(self) -> list[TrackedRequest]:
         """Get all sendVideo requests."""
         return self.get_requests_by_method("sendVideo")

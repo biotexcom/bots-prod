@@ -1,4 +1,4 @@
-"""BoardService — personal-topic open / rebuild, jump-link, and list toggle.
+"""BoardService — personal-topic open / rebuild, jump-link, board keyboard.
 
 F2-32: the personal topic is created LAZILY, by whichever of 3 triggers fires
 first — `SendService.mark_came` (Keldi), the first delivered question
@@ -32,7 +32,6 @@ if TYPE_CHECKING:
 from apps.lab.config import LabConfig
 from apps.lab.features.board.card_dates import card_dates_for
 from apps.lab.features.board.card_ops import post_card_photo
-from apps.lab.features.board.intake_render import card_caption
 from apps.lab.features.board.render import (
     PROGRAM_TOPIC_ICON,
     card_keyboard,
@@ -354,9 +353,10 @@ class BoardService:
         """Post the pinned passport card into the (already-created) personal topic
         and persist it as the header anchor. Called from open_topic's lazy
         create/rebuild (F2-32: the ONLY topic-open path). The card rebuilds
-        1:1 from state and opens COLLAPSED (item 5); the [📋] toggle expands. The
-        caller has already read `snapshot`/`manager` (passed in to avoid a redundant
-        fetch) and owns the `set_topic_thread` bind (so topic_created fires once)."""
+        1:1 from state and opens COLLAPSED (item 5) — the CLIENT expands its
+        groups (queue №10). The caller has already read `snapshot`/`manager`
+        (passed in to avoid a redundant fetch) and owns the `set_topic_thread`
+        bind (so topic_created fires once)."""
         # SINGLE-COPY BY DESIGN — a CREATE, not a repaint. The rule this does not
         # break: «any change to a girl repaints BOTH lab cards at once». There is
         # no second copy to repaint here — this call is what brings the topic copy
@@ -370,7 +370,6 @@ class BoardService:
             send=send,
             snapshot=snapshot,
             place="topic",
-            expanded=False,
             jump_url=None,
             manager=manager,
             photo_source=self._photo_source,
@@ -404,8 +403,9 @@ class BoardService:
 
     async def strip_board_keyboard(self, send_id: int) -> None:
         """lab-one §4.3: a CLOSED round whose topic was swept keeps no buttons
-        at all — no 🔵 recreate, no [📋] toggle. Markup-only edit; the caption
-        (the tombstone or the collected card) is untouched.
+        at all — no 🔵 recreate button, and since queue №10 there is nothing
+        else on that card either. Markup-only edit; the card body (the
+        tombstone or the collected card) is untouched.
 
         Distinct from `refresh_board_keyboard(force_no_topic=True)`, which
         repaints the OPEN round's Mavzu button blue so the lazy rebuild path
@@ -446,73 +446,29 @@ class BoardService:
             card_keyboard(
                 send,
                 place="board",
-                # F2-54: keep the [📋] toggle in step with the caption's
-                # persisted expand state — a markup-only repaint must not desync.
-                expanded=snapshot.board_expanded,
                 collected=snapshot.collected,
                 jump_url=jump_url,
             ),
         )
         logger.info("lab_board_keyboard_repainted", send_id=send_id)
 
-    async def toggle_topic_card(
-        self, send_id: int, *, show: bool
-    ) -> tuple[str, InlineKeyboardMarkup]:
-        """Recompute the pinned TOPIC card caption + keyboard (its own toggle
-        scope — never a Mavzu button)."""
-        send = await self._repo.get(send_id)
-        assert send is not None
-        snapshot = await self._repo.read_snapshot(send_id)
-        manager = await self._repo.manager_pseudonym(send_id)
-        force_uz()
-        return (
-            card_caption(
-                send,
-                snapshot,
-                expanded=show,
-                manager=manager,
-                dates=await card_dates_for(self._repo, send),
-            ),
-            card_keyboard(
-                send,
-                place="topic",
-                expanded=show,
-                collected=snapshot.collected,
-                jump_url=None,
-            ),
-        )
+    async def board_keyboard(self, send_id: int) -> InlineKeyboardMarkup:
+        """The board card's CURRENT keyboard, rebuilt from the send.
 
-    async def toggle_list(
-        self, send_id: int, *, show: bool | None = None
-    ) -> tuple[str, InlineKeyboardMarkup]:
-        """Recompute the board card caption + keyboard. `show=True/False` is an
-        operator toggle press — persisted (F2-54); `show=None` restores the
-        PERSISTED state without writing (the Arrive/No-Show confirm-row
-        back-out must not force-collapse an opened checklist)."""
+        queue №10 retired `toggle_list` / `toggle_topic_card` with the [📋]
+        button: the card is a rich message and the CLIENT expands a collapsed
+        group, so there is no expand state to read, write, or keep two copies
+        of. What survives is this — the confirm back-out needs the action row
+        put back, and it needs it computed where every other repaint computes
+        it."""
         send = await self._repo.get(send_id)
         assert send is not None
         snapshot = await self._repo.read_snapshot(send_id)
-        manager = await self._repo.manager_pseudonym(send_id)
         force_uz()
         cfg = self._registry[send.lab_id]
-        jump_url = jump_url_for(cfg.group_id, send)
-        if show is None:
-            show = snapshot.board_expanded
-        else:
-            await self._repo.set_board_expanded(send_id, show)
-        return (
-            card_caption(
-                send,
-                snapshot,
-                expanded=show,
-                manager=manager,
-                dates=await card_dates_for(self._repo, send),
-            ),
-            card_keyboard(
-                send,
-                place="board",
-                expanded=show,
-                collected=snapshot.collected,
-                jump_url=jump_url,
-            ),
+        return card_keyboard(
+            send,
+            place="board",
+            collected=snapshot.collected,
+            jump_url=jump_url_for(cfg.group_id, send),
         )

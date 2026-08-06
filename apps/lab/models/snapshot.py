@@ -103,7 +103,6 @@ class LabSnapshot(BaseModel):
     # auto-refresh (file accepted, sweep repaint) must repaint the card IN
     # its current view, never silently re-collapse it. Additive; old jsonb
     # parses via the default (database.md §20).
-    board_expanded: bool = False
     # lab-dob-cross-check §4.6a: the ARRIVED sibling names a «no mix-up» answer
     # already covered, so a later file of the same pack passes the belt without
     # asking again. ROUND-scoped bookkeeping — it is reset in
@@ -160,7 +159,6 @@ def carried_forward_snapshot(
             "collected_at": None,
             "collected_reported": False,
             "header_message_id": None,
-            "board_expanded": False,
             "mixup_cleared_names": (),
         }
     )

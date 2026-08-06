@@ -84,3 +84,95 @@ async def cleanup_lab(db_pool: asyncpg.Pool) -> AsyncIterator[None]:
     await _delete_lab_data(db_pool)
     yield
     await _delete_lab_data(db_pool)
+
+
+# --- queue №10: reading the RICH card in a test ------------------------------
+# The card stopped being a photo with an HTML caption and became a block tree,
+# so an assertion that used to read `kwargs["caption"]` reads the tree instead.
+# These three helpers are the ONE place that knows its shape — the assertions
+# themselves keep checking exactly what they checked before.
+
+
+def _rich_payload(rich: object) -> dict[str, Any] | list[Any]:
+    """A rich message (or a slice of one) as plain JSON-ish data."""
+    if isinstance(rich, dict | list):
+        return rich
+    dumped: dict[str, Any] = rich.model_dump(exclude_none=True)  # type: ignore[attr-defined]
+    return dumped
+
+
+def rich_text(rich: object) -> str:
+    """Every human-readable string in a rich card, newline-joined.
+
+    Paragraph text, bold nodes and a group's `summary` all count: they are what
+    a person sees. Use it wherever a test used to read the caption.
+
+    A paragraph's `text` may be a bare string OR a list mixing bare strings with
+    formatting nodes (`«bar »` + a bold counter is exactly that), so BOTH shapes
+    are collected — a walker that only descended into dicts would silently drop
+    the unformatted half of a mixed line."""
+    out: list[str] = []
+
+    def walk(node: object, *, displayed: bool) -> None:
+        """`displayed` marks the subtree hanging off a `summary`/`text` key —
+        only there is a bare string a WORD. Without the flag the walk would
+        harvest `"type": "paragraph"` and the photo's file id too."""
+        if isinstance(node, str):
+            if displayed:
+                out.append(node)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item, displayed=displayed)
+        elif isinstance(node, dict):
+            for key, value in node.items():
+                walk(value, displayed=key in ("summary", "text"))
+
+    walk(_rich_payload(rich), displayed=False)
+    return "\n".join(out)
+
+
+def rich_rows(rich: object) -> list[tuple[str, bool]]:
+    """The checklist rows as (name, checked) — the typed ✅/⬜ glyphs are gone,
+    so a test that asserted on them asserts on this."""
+    rows: list[tuple[str, bool]] = []
+
+    def walk(node: object) -> None:
+        if isinstance(node, dict):
+            if node.get("has_checkbox"):
+                name = rich_text(node.get("blocks") or [])
+                rows.append((name, bool(node.get("is_checked"))))
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item)
+
+    walk(_rich_payload(rich))
+    return rows
+
+
+def rich_zone_text(rich: object) -> str:
+    """The card's OWN zones only — header, bar+counter, state line, manager.
+
+    The checklist rows are excluded on purpose: they are panel-item names the
+    lab owns (several carry parentheses), so a style rule about how the CARD
+    writes its own lines must not be read against them."""
+    payload = _rich_payload(rich)
+    assert isinstance(payload, dict)
+    zones = [
+        b
+        for b in (payload.get("blocks") or [])
+        if isinstance(b, dict) and b.get("type") != "details"
+    ]
+    return rich_text(zones)
+
+
+def rich_groups(rich: object) -> list[str]:
+    """The collapsed group titles, in render order."""
+    payload = _rich_payload(rich)
+    assert isinstance(payload, dict)
+    return [
+        str(b.get("summary"))
+        for b in (payload.get("blocks") or [])
+        if isinstance(b, dict) and b.get("type") == "details"
+    ]

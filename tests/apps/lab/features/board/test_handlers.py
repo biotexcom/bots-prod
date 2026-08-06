@@ -7,7 +7,11 @@ import pytest
 import pytest_asyncio
 from aiogram import Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.types import InlineKeyboardMarkup
+from aiogram.types import (
+    InlineKeyboardMarkup,
+    InputRichBlockParagraph,
+    InputRichMessage,
+)
 from aiogram.utils.callback_answer import CallbackAnswerMiddleware
 from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import (
@@ -126,52 +130,22 @@ def _board_kb(
 ) -> tuple[LabSend, InlineKeyboardMarkup]:
     _lang_var.set("uz")
     send = make_lab_send(send_id=5, lab_id=7, status=status, program=program)
-    return send, card_keyboard(
-        send, place="board", expanded=False, collected=False, jump_url=None
-    )
+    return send, card_keyboard(send, place="board", collected=False, jump_url=None)
 
 
 async def _seed_card(bot: MockTelegramBot, kb: InlineKeyboardMarkup) -> int:
-    msg = await bot.bot.send_photo(
+    # queue №10: the card is a rich message, so the fixture seeds one too — a
+    # handler test that pressed a button on a photo message would be testing a
+    # shape production no longer produces.
+    msg = await bot.bot.send_rich_message(
         chat_id=GROUP_ID,
         message_thread_id=BOARD_TOPIC_ID,
-        photo="passport",
-        caption="🤰 · card",
+        rich_message=InputRichMessage(
+            blocks=[InputRichBlockParagraph(text="🤰 · card")]
+        ),
         reply_markup=kb,
     )
     return msg.message_id
-
-
-async def test_topic_list_toggle_edits_pinned_card(
-    dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
-) -> None:
-    # Clicking the pinned TOPIC card's [📋] routes to toggle_topic_card and edits
-    # that card's caption in place (its own scope — never the board card).
-    _lang_var.set("uz")
-    send = make_lab_send(
-        send_id=5, lab_id=7, status="arrived", program=LabProgram.DONOR
-    )
-    topic_kb = card_keyboard(
-        send, place="topic", expanded=False, collected=False, jump_url=None
-    )
-    expanded_kb = card_keyboard(
-        send, place="topic", expanded=True, collected=False, jump_url=None
-    )
-    holder.board.toggle_topic_card.return_value = ("🤰 · card\n\n⬜ AMG", expanded_kb)
-    async with MockTelegramBot(
-        dp,
-        user_id=OPERATOR,
-        chat_id=GROUP_ID,
-        chat_type="supergroup",
-        message_thread_id=99,
-    ) as bot:
-        await _seed_card(bot, topic_kb)
-        await bot.click_button_by_text("📋 Ro'yxat")
-        holder.board.toggle_topic_card.assert_awaited_once_with(5, show=True)
-        last = bot.get_last_bot_message()
-        assert last is not None and last.reply_markup is not None
-        texts = [b["text"] for row in last.reply_markup["inline_keyboard"] for b in row]
-        assert texts == ["📋 Yashirish"]  # flipped to the hide (expanded) button
 
 
 async def test_arrive_shows_confirm_row(
@@ -217,14 +191,15 @@ async def test_confirm_came_calls_mark_came(
 async def test_cancel_restores_action_row_without_db_write(
     dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
 ) -> None:
-    # ◀ Yo'q backs out of the confirm row: it re-renders the action keyboard via
-    # toggle_list() — show OMITTED restores the PERSISTED expand state and
-    # writes NOTHING to the DB (F2-54: backing out must not force-collapse).
+    # ◀ Yo'q backs out of the confirm row: it puts the action keyboard back via
+    # `board_keyboard()` and writes NOTHING to the DB. queue №10 removed the
+    # expand state this used to have to restore — the client owns it now — so
+    # the back-out only needs the row, and the card body is left untouched.
     _lang_var.set("uz")
     send, action_kb = _board_kb(make_lab_send)
     from apps.lab.features.board.render import confirm_keyboard
 
-    holder.board.toggle_list.return_value = ("🤰 · card", action_kb)
+    holder.board.board_keyboard.return_value = action_kb
     confirm_kb = confirm_keyboard(send.id, "came")
     async with MockTelegramBot(
         dp,
@@ -235,26 +210,9 @@ async def test_cancel_restores_action_row_without_db_write(
     ) as bot:
         await _seed_card(bot, confirm_kb)
         await bot.click_button_by_text("◀ Yo'q")
-    holder.board.toggle_list.assert_awaited_once_with(5)
+    holder.board.board_keyboard.assert_awaited_once_with(5)
     holder.send_svc.mark_came.assert_not_awaited()
     holder.send_svc.mark_no_show.assert_not_awaited()
-
-
-async def test_list_toggle_calls_service(
-    dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
-) -> None:
-    _send, kb = _board_kb(make_lab_send)
-    holder.board.toggle_list.return_value = ("🤰 · card\n\n⬜ AMH", kb)
-    async with MockTelegramBot(
-        dp,
-        user_id=OPERATOR,
-        chat_id=GROUP_ID,
-        chat_type="supergroup",
-        message_thread_id=BOARD_TOPIC_ID,
-    ) as bot:
-        await _seed_card(bot, kb)
-        await bot.click_button_by_text("📋 Ro'yxat")
-    holder.board.toggle_list.assert_awaited_once_with(5, show=True)
 
 
 async def test_topic_click_opens_repaints_and_toasts(

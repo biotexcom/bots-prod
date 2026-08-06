@@ -3,9 +3,11 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime
 
 import pytest
+from aiogram.types import RichTextBold
 
 from apps.lab.features.board.card_dates import CardDates
-from apps.lab.features.board.intake_render import card_caption, file_reply
+from apps.lab.features.board.intake_render import file_reply
+from apps.lab.features.board.rich_card import build_rich_card
 from apps.lab.features.board.templates import (
     BRAIN_WORDED_VERDICTS,
     SILENT_VERDICTS,
@@ -20,6 +22,10 @@ from apps.potential.features.potential_pipeline.render.track_b_analyses_line imp
 from apps.potential.models.analyses_state import AnalysesState
 from apps.potential.models.enums import ReasonCode, TrackBStageKind
 from libs.core.i18n import _lang_var
+from tests.apps.lab.conftest import rich_groups, rich_rows, rich_text
+
+# A call in a default argument is a ruff B008; CardDates is frozen anyway.
+_NO_DATES = CardDates()
 
 # The verdicts with NO `_STATUS_LINES` entry, for two different reasons: an
 # ACCEPTED file says nothing at all (lab-one §4.15), and a BRAIN-WORDED refusal
@@ -100,72 +106,72 @@ def test_status_line_has_ru_for_every_POSTABLE_verdict() -> None:
         assert BoardTemplates.status_line(v)
 
 
-# ---- item 14: manager bold on the card (card → HTML) -----------------------
+# ---- item 14: the manager's pseudonym on the card ---------------------------
 
 
-def test_card_caption_renders_bold_pseudonym_html(
+def _card(send, snapshot, *, manager=None, dates=_NO_DATES) -> str:  # type: ignore[no-untyped-def]
+    """The card's readable text — what a test used to read off the caption."""
+    return rich_text(
+        build_rich_card(
+            send, snapshot, manager=manager, dates=dates, photo_file_id=None
+        )
+    )
+
+
+def test_the_manager_is_a_bold_node_not_a_bold_tag(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
+    """Item 14 survives queue №10, in the only form a rich message has: the
+    pseudonym is its own paragraph whose single child is a `RichTextBold`. A
+    literal `<b>` would render as the four characters `<b>`."""
     send = make_lab_send(status="announced")
     snap = build_initial_snapshot(send.program, "X")
-    cap = card_caption(send, snap, expanded=False, manager="Иван")
-    assert "<b>Иван</b>" in cap
+
+    tree = build_rich_card(send, snap, manager="Иван", photo_file_id=None)
+
+    (bold,) = [
+        node
+        for block in tree.blocks or []
+        if isinstance(getattr(block, "text", None), list)
+        for node in block.text  # type: ignore[union-attr]
+        if isinstance(node, RichTextBold) and node.text == "Иван"
+    ]
+    assert bold.text == "Иван"
+    assert "<b>" not in rich_text(tree)
 
 
-def test_card_caption_escapes_manager_angle(
+def test_a_pseudonym_with_angle_brackets_travels_verbatim(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
-    # A pseudonym with <, >, & must be HTML-escaped at the embedding boundary —
-    # only OUR <b> tag survives (no raw injection).
+    """The HTML caption had to escape `<`/`&` at this boundary or a stray
+    pseudonym could break the parse. A rich message carries text as DATA — no
+    parse_mode, nothing to inject into — so the same pseudonym must arrive
+    unchanged, neither escaped nor mangled."""
     send = make_lab_send(status="announced")
     snap = build_initial_snapshot(send.program, "X")
-    cap = card_caption(send, snap, expanded=False, manager="a<b>&")
-    assert "a&lt;b&gt;&amp;" in cap
-    assert "a<b>" not in cap  # the raw (unescaped) pseudonym never appears
+
+    card = _card(send, snap, manager="a<b>&")
+
+    assert "a<b>&" in card
+    assert "&amp;" not in card and "&lt;" not in card
 
 
-def test_card_caption_degrade_is_html(
+def test_a_huge_pseudonym_no_longer_amputates_the_checklist(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
-    # An over-budget caption degrades to the header + «✅ collected N» + missing
-    # ⬜ lines; the header (F2-60's ONE date-carrying line) survives every
-    # degrade — only the manager line drops, and only the header stays bold (C2).
+    """The 1024-unit CAPTION budget is gone with the caption, and so is the
+    degrade it forced: an over-long pseudonym used to cost the operator the
+    whole checklist (header + «✅ collected N» + the missing rows only). The
+    rich card keeps every group — the one behaviour queue №10 improves for
+    free, pinned so a future size limit is a deliberate choice, not a silent
+    return of the amputation."""
     send = make_lab_send(program=LabProgram.SURROGATE_DONOR)
     snap = build_initial_snapshot(LabProgram.SURROGATE_DONOR, "X")
-    snap = snap.model_copy(
-        update={
-            "slots": [
-                snap.slots[0].model_copy(update={"filled": True}),
-                *snap.slots[1:],
-            ]
-        }
-    )
-    cap = card_caption(send, snap, expanded=True, manager="Иван" * 500)
-    assert BoardTemplates.collected_short(1) in cap
-    assert cap.count("<b>") == 1  # only the header stays bold
 
+    tree = build_rich_card(send, snap, manager="Иван" * 500, photo_file_id=None)
 
-# ---- F2-60: shared bold-header/blank-line/3-block layout -------------------
-
-
-def test_card_caption_expanded_has_three_blank_separated_blocks(
-    make_lab_send: Callable[..., LabSend],
-) -> None:
-    send = make_lab_send()
-    snapshot = build_initial_snapshot(LabProgram.DONOR, "Sartbayeva Uljan")
-    caption = card_caption(send, snapshot, expanded=True, manager="Aziza")
-    # header / blank / status / blank / analyses / blank / ultrasound / blank / anketa
-    assert caption.count("\n\n") == 4
-    assert "<b>" in caption  # the header is bold
-
-
-def test_card_caption_collapsed_has_no_blank_line_after_status(
-    make_lab_send: Callable[..., LabSend],
-) -> None:
-    send = make_lab_send()
-    snapshot = build_initial_snapshot(LabProgram.DONOR, "Sartbayeva Uljan")
-    caption = card_caption(send, snapshot, expanded=False, manager="Aziza")
-    assert caption.count("\n\n") == 1  # header / blank / status only
+    assert len(rich_groups(tree)) == 3
+    assert len(rich_rows(tree)) == len(snap.slots)
 
 
 # ---- F2-34+доп: visit/close date on the card header -------------------------
@@ -197,17 +203,15 @@ def test_card_header_date_by_status(
         status=status, appointment_date=date.fromisoformat(appointment)
     )
     snapshot = build_initial_snapshot(send.program, "X")
-    caption = card_caption(
+    card = _card(
         send,
         snapshot,
-        expanded=False,
-        manager=None,
         dates=CardDates(
             closed_at=date.fromisoformat(closed) if closed else None,
             came_on=date.fromisoformat(came) if came else None,
         ),
     )
-    assert expected_fragment in caption
+    assert expected_fragment in card
 
 
 def test_an_arrived_card_falls_back_to_the_visit_day_until_the_came_day_is_known(
@@ -218,9 +222,9 @@ def test_an_arrived_card_falls_back_to_the_visit_day_until_the_came_day_is_known
     send = make_lab_send(status="arrived", appointment_date=date(2026, 7, 25))
     snapshot = build_initial_snapshot(send.program, "X")
 
-    caption = card_caption(send, snapshot, expanded=False, manager=None)
+    card = _card(send, snapshot)
 
-    assert "25 iyul" in caption
+    assert "25 iyul" in card
 
 
 def test_a_collected_card_shows_the_day_the_collection_finished(
@@ -236,15 +240,9 @@ def test_a_collected_card_shows_the_day_the_collection_finished(
         }
     )
 
-    caption = card_caption(
-        send,
-        snapshot,
-        expanded=False,
-        manager=None,
-        dates=CardDates(came_on=date(2026, 7, 27)),
-    )
+    card = _card(send, snapshot, dates=CardDates(came_on=date(2026, 7, 27)))
 
-    assert "30 iyul" in caption
+    assert "30 iyul" in card
 
 
 def test_a_no_show_without_a_visit_date_still_shows_the_close_day(
@@ -255,15 +253,9 @@ def test_a_no_show_without_a_visit_date_still_shows_the_close_day(
     send = make_lab_send(status="no_show", appointment_date=None)
     snapshot = build_initial_snapshot(send.program, "X")
 
-    caption = card_caption(
-        send,
-        snapshot,
-        expanded=False,
-        manager=None,
-        dates=CardDates(closed_at=date(2026, 7, 23)),
-    )
+    card = _card(send, snapshot, dates=CardDates(closed_at=date(2026, 7, 23)))
 
-    assert "23 iyul" in caption
+    assert "23 iyul" in card
 
 
 def test_an_evening_no_show_press_shows_the_missed_day_on_both_surfaces(
@@ -276,13 +268,7 @@ def test_an_evening_no_show_press_shows_the_missed_day_on_both_surfaces(
     send = make_lab_send(status="no_show", appointment_date=missed)
     snapshot = build_initial_snapshot(send.program, "X")
 
-    board = card_caption(
-        send,
-        snapshot,
-        expanded=False,
-        manager=None,
-        dates=CardDates(closed_at=pressed),
-    )
+    board = _card(send, snapshot, dates=CardDates(closed_at=pressed))
     manager = build_analyses_lines(
         AnalysesState(
             kind=TrackBStageKind.CLOSED_NEGATIVE,
@@ -307,7 +293,7 @@ def test_header_fallback_date_is_tashkent_not_utc(
         update={"created_at": datetime(2026, 6, 11, 21, 0, tzinfo=UTC)}
     )
     snapshot = build_initial_snapshot(LabProgram.SURROGATE, None)
-    header = card_caption(send, snapshot, expanded=False, manager=None).splitlines()[0]
+    header = _card(send, snapshot).splitlines()[0]
     assert "12" in header  # 2026-06-12 in Tashkent
     assert "11" not in header
 
@@ -333,7 +319,7 @@ def test_header_closed_status_without_close_date_falls_back_to_created_day(
         update={"created_at": datetime(2026, 6, 11, 21, 0, tzinfo=UTC)}
     )
     snapshot = build_initial_snapshot(LabProgram.SURROGATE, None)
-    header = card_caption(send, snapshot, expanded=False, manager=None).splitlines()[0]
+    header = _card(send, snapshot).splitlines()[0]
     assert "12" in header  # 2026-06-12 in Tashkent
     assert "11" not in header
 

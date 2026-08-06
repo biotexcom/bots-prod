@@ -8,10 +8,13 @@ is neither the seam, nor the write primitive itself, nor a site recorded below
 with the reason it is legitimately single-copy.
 
 The allowlist is SHRINK-ONLY and every entry is a JUDGEMENT, not a suppression:
-a create is not a repaint (there is no second copy yet), and a toggle acts on the
-message the operator pressed. A stale entry — a module that no longer writes a
-card — reds too, the `test_file_send_guard` precedent: scaffolding that blesses a
-future violation is worse than none.
+a create is not a repaint — there is no second copy yet. A stale entry — a module
+that no longer writes a card — reds too, the `test_file_send_guard` precedent:
+scaffolding that blesses a future violation is worse than none.
+
+It SHRANK at queue №10 (3 → 2): `handlers.py` held the third entry for the [📋]
+toggle, which repainted only the message the operator pressed. The card is a rich
+message now and the client does the expanding, so that write does not exist.
 """
 
 from __future__ import annotations
@@ -21,9 +24,7 @@ from pathlib import Path
 
 from tests.boundary_helpers import iter_repo_files
 
-_CARD_WRITES = frozenset(
-    {"edit_card_caption", "edit_card_caption_raw", "post_card_photo"}
-)
+_CARD_WRITES = frozenset({"edit_card_caption", "edit_card_rich_raw", "post_card_photo"})
 
 # The seam and the primitive — not allowlist entries, they ARE the mechanism.
 _SEAM = "apps/lab/features/board/card_sync.py"
@@ -31,10 +32,6 @@ _PRIMITIVE = "apps/lab/features/board/card_ops.py"
 
 # module → why this write is legitimately single-copy. SHRINK-ONLY.
 _SINGLE_COPY_ALLOWLIST: dict[str, str] = {
-    "apps/lab/features/board/handlers.py": (
-        "the precomputed list toggle acts on the message the operator PRESSED; "
-        "the twin's own expand state is its own"
-    ),
     "apps/lab/services/board_service.py": (
         "post_topic_anchor CREATES the topic copy — there is no second copy to "
         "repaint yet, and the board copy is already current"
@@ -103,7 +100,7 @@ def test_the_allowlist_has_no_stale_entries() -> None:
 def test_the_allowlist_never_grows() -> None:
     """SHRINK-ONLY: a new single-copy site is a design decision the owner's rule
     says should be rare, so it costs an explicit edit here."""
-    assert len(_SINGLE_COPY_ALLOWLIST) <= 3
+    assert len(_SINGLE_COPY_ALLOWLIST) <= 2
 
 
 def test_the_seam_itself_still_writes_cards() -> None:

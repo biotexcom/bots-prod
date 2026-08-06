@@ -94,11 +94,13 @@ async def sync_card_copies(
 ) -> None:
     """Repaint EVERY copy of a send's checklist card from one snapshot.
 
-    The pinned topic card renders expanded; the board card keeps the operator's
-    persisted expand state (F2-54). Each carries its OWN keyboard — a caption
-    edit that omits `reply_markup` would strip the buttons. A copy that no longer
-    edits is LOST (F2-62), not benign: it is paged and re-posted, and each
-    recreate degrades on its own so a failed topic re-post never skips the board.
+    Both copies now render IDENTICALLY: queue №10 made the card a rich message
+    whose groups the CLIENT expands, so the persisted expand state (F2-54) is
+    gone and the two differ only by their keyboards — the topic copy carries none
+    (it already lives in the topic). Each carries its OWN, because an edit that
+    omits `reply_markup` would strip the buttons. A copy that no longer edits is
+    LOST (F2-62), not benign: it is paged and re-posted, and each recreate
+    degrades on its own so a failed topic re-post never skips the board.
     """
     send = await deps.repo.get(send_id)
     if send is None:
@@ -117,7 +119,6 @@ async def sync_card_copies(
         send=send,
         snapshot=snapshot,
         place="topic",
-        expanded=True,
         jump_url=None,
         manager=manager,
         dates=dates,
@@ -130,7 +131,6 @@ async def sync_card_copies(
         send=send,
         snapshot=snapshot,
         place="board",
-        expanded=snapshot.board_expanded,
         jump_url=jump_url_for(group_id, send),
         manager=manager,
         dates=dates,
@@ -191,7 +191,6 @@ async def _recreate_card(
         send=send,
         snapshot=snapshot,
         place=copy,
-        expanded=is_topic,
         jump_url=None if is_topic else jump_url_for(group_id, send),
         manager=manager,
         # fix-3 §4.4: a caller that holds both halves keeps the photo look on the

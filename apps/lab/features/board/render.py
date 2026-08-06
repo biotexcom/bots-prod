@@ -24,13 +24,12 @@ from libs.telegram.board_card import (
     PROGRAM_EMOJI,
     PROGRAM_TOPIC_ICON,
     TITLE_MAX,
-    card_button_rows,
     compose_topic_title,
     jump_link,
     short_name,
     topic_jump_button,
 )
-from libs.telegram.colored_button import ButtonStyle, styled_button
+from libs.telegram.colored_button import styled_button
 
 __all__ = [  # names other modules resolve off this render (re-exported from core)
     "PROGRAM_TOPIC_ICON",
@@ -157,21 +156,6 @@ def confirm_keyboard(
     )
 
 
-def _list_toggle_btn(
-    send: LabSend, *, place: CardPlace, expanded: bool, collected: bool
-) -> InlineKeyboardButton:
-    if place == "board":
-        act = LabCardAction.LIST_HIDE if expanded else LabCardAction.LIST_SHOW
-    else:
-        act = (
-            LabCardAction.TOPIC_LIST_HIDE if expanded else LabCardAction.TOPIC_LIST_SHOW
-        )
-    label = BoardTemplates.list_hide() if expanded else BoardTemplates.list_show()
-    # Green [📋] once the girl's panel is complete (design §4.11B).
-    style: ButtonStyle = "success" if collected else "primary"
-    return styled_button(label, LabCardCb(act=act, sid=send.id).pack(), style=style)
-
-
 def _mavzu_btn(send: LabSend, *, jump_url: str | None) -> InlineKeyboardButton:
     return topic_jump_button(
         BoardTemplates.topic(),
@@ -184,21 +168,23 @@ def card_keyboard(
     send: LabSend,
     *,
     place: CardPlace,
-    expanded: bool,
     collected: bool,
     jump_url: str | None,
 ) -> InlineKeyboardMarkup:
-    """The ONE checklist-card keyboard. `place="topic"` omits the Mavzu button
-    (already inside the topic) and scopes its [📋] toggle to the pinned card."""
+    """The ONE checklist-card keyboard.
+
+    queue №10: the [📋 Ro'yxat] toggle is GONE — the card is a rich message and
+    the CLIENT expands a collapsed group, so there is nothing for the bot to
+    toggle and nothing to persist. [📂 Mavzu] therefore takes the top row of its
+    own. `place="topic"` still omits it (the card already lives in the topic),
+    which leaves that card with no keyboard at all until it is ARRIVED.
+
+    `collected` stays in the signature: the two-rooms phase paints from it, and
+    the arrival pair below is the only thing that still varies by status."""
     force_uz()
     sid = send.id
-    list_btn = _list_toggle_btn(
-        send, place=place, expanded=expanded, collected=collected
-    )
     if place == "topic":
-        return InlineKeyboardMarkup(
-            inline_keyboard=card_button_rows(list_btn, None, place="topic")
-        )
+        return InlineKeyboardMarkup(inline_keyboard=[])
 
     if send.status is LabSendStatus.ANNOUNCED:
         # item 6: the Mavzu button lives on the ANNOUNCED card too — 🟢 URL when an
@@ -206,7 +192,7 @@ def card_keyboard(
         # question before arrival), 🔵 callback (rebuild-on-press) otherwise.
         return InlineKeyboardMarkup(
             inline_keyboard=[
-                [list_btn, _mavzu_btn(send, jump_url=jump_url)],
+                [_mavzu_btn(send, jump_url=jump_url)],
                 [
                     _btn(BoardTemplates.came(), LabCardAction.ARRIVE, sid),
                     _btn(BoardTemplates.not_came(), LabCardAction.NO_SHOW, sid),
@@ -215,9 +201,7 @@ def card_keyboard(
         )
     if send.status is LabSendStatus.ARRIVED:
         return InlineKeyboardMarkup(
-            inline_keyboard=card_button_rows(
-                list_btn, _mavzu_btn(send, jump_url=jump_url), place="board"
-            )
+            inline_keyboard=[[_mavzu_btn(send, jump_url=jump_url)]]
         )
     # NO_SHOW / CANCELLED (terminal): the topic is deleted for good — no
     # recreate button, ever (F2-40). A new send gets its own topic.

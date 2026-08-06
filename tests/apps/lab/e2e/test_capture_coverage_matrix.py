@@ -109,9 +109,7 @@ def test_an_unsupported_message_is_declined_not_guessed() -> None:
 def test_an_album_is_just_several_messages_on_one_path() -> None:
     """An album arrives as N separate messages; each takes the SAME single path,
     which is why the burst collector (not the extractor) is what groups them."""
-    album = [
-        _message(photo=[_file(f"a{i}")]) for i in range(3)
-    ]
+    album = [_message(photo=[_file(f"a{i}")]) for i in range(3)]
     kinds = {_extract_file(m)[1] for m in album}  # type: ignore[index]
     assert kinds == {"photo"}
 

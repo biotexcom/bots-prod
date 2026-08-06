@@ -33,11 +33,9 @@ BOARD_MSG = 42
 TOPIC_MSG = 99
 
 
-def _snapshot(*, header: int | None = TOPIC_MSG, expanded: bool = False) -> LabSnapshot:
+def _snapshot(*, header: int | None = TOPIC_MSG) -> LabSnapshot:
     base = build_initial_snapshot(LabProgram.SURROGATE, "KARIMOVA AZIZA")
-    return base.model_copy(
-        update={"header_message_id": header, "board_expanded": expanded}
-    )
+    return base.model_copy(update={"header_message_id": header})
 
 
 def _deps(bot: AsyncMock, repo: AsyncMock) -> CardSyncDeps:
@@ -78,7 +76,7 @@ async def _sync(
 
 
 def _edited_ids(bot: AsyncMock) -> list[int]:
-    return [c.kwargs["message_id"] for c in bot.edit_message_caption.await_args_list]
+    return [c.kwargs["message_id"] for c in bot.edit_message_text.await_args_list]
 
 
 async def test_a_status_transition_repaints_both_copies(
@@ -90,35 +88,25 @@ async def test_a_status_transition_repaints_both_copies(
     await _sync(bot, _repo(_send(make_lab_send)))
 
     assert _edited_ids(bot) == [TOPIC_MSG, BOARD_MSG]
-    for call in bot.edit_message_caption.await_args_list:
+    for call in bot.edit_message_text.await_args_list:
         assert call.kwargs["reply_markup"] is not None
 
 
-async def test_the_topic_copy_renders_expanded_and_the_board_copy_does_not(
+async def test_both_copies_now_render_identically(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
-    """The two copies are NOT byte-identical by design: the pinned topic card is
-    always expanded, the board card keeps the operator's persisted state
-    (F2-54)."""
+    """queue №10 removed the difference. The pinned topic card used to render
+    EXPANDED while the board card kept the operator's persisted state (F2-54);
+    the card is a rich message now and the CLIENT expands a collapsed group, so
+    the two trees are the same and only the KEYBOARDS differ — the topic copy
+    carries none, because it already lives inside the topic."""
     bot = AsyncMock(spec=Bot)
-    await _sync(bot, _repo(_send(make_lab_send)), _snapshot(expanded=False))
+    await _sync(bot, _repo(_send(make_lab_send)))
 
-    topic_caption, board_caption = (
-        c.kwargs["caption"] for c in bot.edit_message_caption.await_args_list
-    )
-    assert len(topic_caption) > len(board_caption)
-
-
-async def test_the_board_copy_keeps_its_persisted_expand_state(
-    make_lab_send: Callable[..., LabSend],
-) -> None:
-    bot = AsyncMock(spec=Bot)
-    await _sync(bot, _repo(_send(make_lab_send)), _snapshot(expanded=True))
-
-    topic_caption, board_caption = (
-        c.kwargs["caption"] for c in bot.edit_message_caption.await_args_list
-    )
-    assert board_caption == topic_caption
+    topic_call, board_call = bot.edit_message_text.await_args_list
+    assert topic_call.kwargs["rich_message"] == board_call.kwargs["rich_message"]
+    assert topic_call.kwargs["reply_markup"].inline_keyboard == []
+    assert board_call.kwargs["reply_markup"].inline_keyboard != []
 
 
 async def test_a_send_with_no_topic_copy_yet_repaints_only_the_board(
@@ -130,7 +118,7 @@ async def test_a_send_with_no_topic_copy_yet_repaints_only_the_board(
     await _sync(bot, _repo(_send(make_lab_send)), _snapshot(header=None))
 
     assert _edited_ids(bot) == [BOARD_MSG]
-    bot.send_photo.assert_not_awaited()
+    bot.send_rich_message.assert_not_awaited()
 
 
 async def test_a_lost_topic_copy_is_recreated_and_the_board_copy_still_repaints(
@@ -140,8 +128,8 @@ async def test_a_lost_topic_copy_is_recreated_and_the_board_copy_still_repaints(
     card that no longer edits is re-posted, rebound and re-pinned, and the board
     copy's own repaint is NOT skipped by that work."""
     bot = AsyncMock(spec=Bot)
-    bot.send_photo.return_value = MagicMock(message_id=1234)
-    bot.edit_message_caption.side_effect = [
+    bot.send_rich_message.return_value = MagicMock(message_id=1234)
+    bot.edit_message_text.side_effect = [
         TelegramNotFound(method=MagicMock(), message="message to edit not found"),
         MagicMock(),
     ]
@@ -150,7 +138,7 @@ async def test_a_lost_topic_copy_is_recreated_and_the_board_copy_still_repaints(
     await _sync(bot, repo)
 
     assert _edited_ids(bot) == [TOPIC_MSG, BOARD_MSG]  # the board one still ran
-    bot.send_photo.assert_awaited_once()
+    bot.send_rich_message.assert_awaited_once()
     repo.set_header_message_id.assert_awaited_once_with(5, 1234)
     bot.pin_chat_message.assert_awaited_once()
 
@@ -159,8 +147,8 @@ async def test_a_lost_board_copy_is_recreated_and_rebound(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
     bot = AsyncMock(spec=Bot)
-    bot.send_photo.return_value = MagicMock(message_id=4321)
-    bot.edit_message_caption.side_effect = [
+    bot.send_rich_message.return_value = MagicMock(message_id=4321)
+    bot.edit_message_text.side_effect = [
         MagicMock(),
         TelegramNotFound(method=MagicMock(), message="message to edit not found"),
     ]
@@ -178,10 +166,10 @@ async def test_a_failed_recreate_degrades_instead_of_breaking_the_caller(
     """A repaint runs AFTER a committed transition — it may never turn that
     transition into an exception (error-handling.md §5)."""
     bot = AsyncMock(spec=Bot)
-    bot.edit_message_caption.side_effect = TelegramNotFound(
+    bot.edit_message_text.side_effect = TelegramNotFound(
         method=MagicMock(), message="message to edit not found"
     )
-    bot.send_photo.side_effect = TelegramNotFound(
+    bot.send_rich_message.side_effect = TelegramNotFound(
         method=MagicMock(), message="chat not found"
     )
 

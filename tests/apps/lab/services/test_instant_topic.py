@@ -81,7 +81,7 @@ async def test_the_press_binds_the_topic_and_returns_before_the_anchor(
         make_lab_send(send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=33),
     ]
     bot = AsyncMock(spec=Bot)
-    bot.send_photo.return_value = MagicMock(message_id=70)
+    bot.send_rich_message.return_value = MagicMock(message_id=70)
     topics = AsyncMock(spec=TopicService)
     topics.ensure_personal_topic.return_value = 33
 
@@ -89,9 +89,9 @@ async def test_the_press_binds_the_topic_and_returns_before_the_anchor(
 
     assert thread_id == 33
     repo.set_topic_thread.assert_awaited_once()  # bound BEFORE the heavy post
-    bot.send_photo.assert_not_awaited()  # the anchor has not run yet
+    bot.send_rich_message.assert_not_awaited()  # the anchor has not run yet
     await drain_pending_anchor_tasks()
-    bot.send_photo.assert_awaited_once()
+    bot.send_rich_message.assert_awaited_once()
     bot.pin_chat_message.assert_awaited_once()
     repo.set_header_message_id.assert_awaited_once_with(5, 70)
 
@@ -109,7 +109,10 @@ async def test_an_anchor_that_throws_never_reaches_the_presser(
         make_lab_send(send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=33),
     ]
     bot = AsyncMock(spec=Bot)
-    bot.send_photo.side_effect = TelegramNetworkError(method=None, message="down")  # type: ignore[arg-type]
+    bot.send_rich_message.side_effect = TelegramNetworkError(
+        method=None,  # type: ignore[arg-type]
+        message="down",
+    )
     topics = AsyncMock(spec=TopicService)
     topics.ensure_personal_topic.return_value = 33
 
@@ -134,7 +137,7 @@ async def test_the_anchor_is_never_posted_twice(
 
     await _board(registry, repo, bot, topics).ensure_topic_anchor(5)
 
-    bot.send_photo.assert_not_awaited()
+    bot.send_rich_message.assert_not_awaited()
     repo.set_header_message_id.assert_not_awaited()
 
 
@@ -206,11 +209,11 @@ async def test_two_concurrent_anchor_attempts_pin_one_card(
         await asyncio.sleep(0.02)  # long enough for the rival to run its read
         return MagicMock(message_id=71)
 
-    bot.send_photo.side_effect = _slow_send
+    bot.send_rich_message.side_effect = _slow_send
     topics = AsyncMock(spec=TopicService)
     board = _board(registry, repo, bot, topics)
 
     await asyncio.gather(board.ensure_topic_anchor(5), board.ensure_topic_anchor(5))
 
-    assert bot.send_photo.await_count == 1  # ONE pinned card, ever
+    assert bot.send_rich_message.await_count == 1  # ONE pinned card, ever
     repo.set_header_message_id.assert_awaited_once()

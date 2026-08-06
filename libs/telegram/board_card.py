@@ -1,7 +1,8 @@
 """The ONE forum-card geometry core (f8c row 31, extracted byte-identical from the
 lab + doctor board renders). Shared: the supergroup jump-link math, the
 surname+initials short name, the title compose/clamp, the topic-jump button flip
-(🟢 URL / 🔵 callback), the `[toggle, topic]` row assembly, and the two program
+(🟢 URL / 🔵 callback), the `[toggle, topic]` row assembly (DOCTOR-only since
+queue №10 — the lab card lost its toggle), and the two program
 maps (custom-emoji topic icons + the program emoji). Divergences STAY per surface
 (force_uz vs force_ru; status/verdict glyphs; base_caption/board_caption; the lab's
 total enum lookup vs the doctor's unknown→🩺 fallback) — apps IMPORT this core and
@@ -81,8 +82,13 @@ def card_button_rows(
     *,
     place: Literal["board", "topic"],
 ) -> list[list[InlineKeyboardButton]]:
-    """The shared card row assembly: the pinned topic card shows the [toggle] only
-    (the card already lives inside the topic); a board card shows [toggle, topic]."""
+    """The doctor card's row assembly: the pinned topic card shows the [toggle]
+    only (the card already lives inside the topic); a board card shows
+    [toggle, topic].
+
+    Shared with the lab until queue №10 turned the lab card into a rich message
+    whose groups the client expands — that card has no toggle to place, so it
+    builds its rows itself (`apps/lab/features/board/render.py`)."""
     if place == "topic" or topic is None:
         return [[toggle]]
     return [[toggle, topic]]

@@ -28,7 +28,10 @@ The five states of the middle zone:
 🤰 Surname I.
 Waiting 25 July
 Manager: Aziza
-[📋 List]   [📂 Topic]
+▸ Analyses
+▸ Ultrasound
+▸ Questionnaire
+[📂 Topic]
 [✅ Came]   [❌ Did not come]
 ```
 
@@ -37,7 +40,10 @@ Manager: Aziza
 🟩🟩🟩⬜⬜⬜⬜⬜  12 / 35
 Came 27 July
 Manager: Aziza
-[📋 List]   [📂 Topic]
+▸ Analyses
+▸ Ultrasound
+▸ Questionnaire
+[📂 Topic]
 ```
 
 ```
@@ -45,7 +51,10 @@ Manager: Aziza
 🟩🟩🟩🟩🟩🟩🟩🟩  35 / 35
 All collected 30 July
 Manager: Aziza
-[📋 List]   [📂 Topic]
+▸ Analyses
+▸ Ultrasound
+▸ Questionnaire
+[📂 Topic]
 ```
 
 ```
@@ -60,9 +69,9 @@ Manager: Aziza
 Manager: Aziza
 ```
 
-- **Waiting.** She has been sent but has not arrived. Buttons: 📋 List, 📂 Topic, ✅ Came, ❌ Did not come.
-- **Came.** She arrived; the analyses are being collected. The bar and its counter grow as slots fill. Buttons: 📋 List and 📂 Topic.
-- **All collected.** Every analysis in her list is in — the bar is full. Buttons: 📋 List and 📂 Topic.
+- **Waiting.** She has been sent but has not arrived. Buttons: 📂 Topic, ✅ Came, ❌ Did not come.
+- **Came.** She arrived; the analyses are being collected. The bar and its counter grow as slots fill. Button: 📂 Topic.
+- **All collected.** Every analysis in her list is in — the bar is full. Button: 📂 Topic.
 - **Did not come (final).** She never arrived. No bar, and **no buttons at all** — a final card is never pressed again. A later visit appears as a brand-new card.
 - **Cancelled (final).** The clinic called the visit off. Same shape as a no-show card: no bar, no buttons.
 
@@ -70,9 +79,11 @@ Manager: Aziza
 
 ---
 
-## 2. The 📋 List button — the program checklist
+## 2. The checklist — three groups inside the card
 
-📋 List shows the analyses this woman's program requires, as a plain checklist under the caption. Pressing it swaps the label to 📋 Hide and reveals the list; pressing 📋 Hide removes it again. Nothing is saved — it is just a view toggle, the same on the board card and inside her topic.
+The analyses this woman's program requires are **part of the card itself**, as three folded groups under the manager line: Analyses, Ultrasound, Questionnaire. Tapping a group's title opens it; tapping again folds it. There is no button to press — the folding happens in Telegram, on the phone doing the tapping, so two operators can have different groups open on the same card at the same time and neither disturbs the other.
+
+A group with nothing in it for this program is simply not shown. The titles carry no numbers: the count that matters is the progress bar and its counter above (see §1), and repeating "3 of 7 left" in every title only added noise.
 
 There are three programs, with different checklists:
 
@@ -82,7 +93,7 @@ There are three programs, with different checklists:
 | Surrogate + donor | the surrogate panel plus the donor-only items |
 | Donor | the short donor panel |
 
-In the open checklist a collected analysis shows a green tick ✅ and a missing one a square ⬜, each followed by the analysis name. When the checklist is closed, the card still shows how far along she is — the progress bar with its counter (see §1) stays visible on every Came and All-collected card.
+Inside an open group every analysis is a line with a **real checkbox** — ticked once that analysis is collected, empty while it is missing. Because the checklist travels with the card, a card that arrives while a group is folded still carries everything: nothing has to be fetched, and no press can lose it.
 
 ---
 
@@ -98,17 +109,15 @@ In the open checklist a collected analysis shows a green tick ✅ and a missing 
 [❌ Yes, did not come]   [◀ No]
 ```
 
-- ◀ No restores the original action row (📋 List + 📂 Topic + ✅ Came + ❌ Did not come). Nothing is saved.
+- ◀ No restores the original action row (📂 Topic + ✅ Came + ❌ Did not come). Nothing is saved.
 - ✅ Yes, came → the card becomes the **Came** card (§1). If a personal topic was already open for her, its title updates to show she arrived.
 - ❌ Yes, did not come → the card becomes the final **❌ Did not come** card. If a personal topic was open, it is **deleted immediately**.
-
-During the confirm there is no 📋 List button.
 
 ---
 
 ## 4. The 📂 Topic button — her personal topic
 
-📂 Topic opens the woman's own topic inside the lab group. Her topic is created the **moment she is sent** — the 📂 Topic button is a live green jump-link straight away, so a tap opens her topic instantly (no waiting). Her passport photo is pinned at the top, with the same caption as the board card and its own 📋 List button; that pinned card opens with its checklist **collapsed** (press 📋 List to reveal it). If the topic could not be created for some reason, the button falls back to a blue press-to-open — the first press creates it as before.
+📂 Topic opens the woman's own topic inside the lab group. Her topic is created the **moment she is sent** — the 📂 Topic button is a live green jump-link straight away, so a tap opens her topic instantly (no waiting). Her passport photo is pinned at the top, on a card identical to the board one — same lines, same three folded groups — and with **no buttons at all**: she is already inside her topic, so there is nowhere left to jump. If the topic could not be created for some reason, the button falls back to a blue press-to-open — the first press creates it as before.
 
 If the topic was cleaned up earlier (see §6) and the operator presses 📂 Topic again, the bot **rebuilds it from scratch** — the same passport photo is re-posted — so nothing is ever lost. Pressing 📂 Topic twice quickly, or two operators pressing at the same time, still results in a single topic.
 
@@ -155,14 +164,20 @@ Every on-screen word lives here once. Body sections above refer to them by emoji
 
 | Meaning | RU | UZ |
 |---|---|---|
-| List (show) | `📋 Список` | `📋 Ro'yxat` |
-| Hide (the list) | `📋 Скрыть` | `📋 Yashirish` |
 | Came | `✅ Пришла` | `✅ Keldi` |
 | Did not come | `❌ Не пришла` | `❌ Kelmadi` |
 | Yes, came | `✅ Да, пришла` | `✅ Ha, keldi` |
 | Yes, did not come | `❌ Да, не пришла` | `❌ Ha, kelmadi` |
 | No (back out of confirm) | `◀ Нет` | `◀ Yo'q` |
 | Topic | `📂 Топик` | `📂 Mavzu` |
+
+### Checklist group titles
+
+| Meaning | RU | UZ |
+|---|---|---|
+| Analyses | `Анализы` | `Tahlillar` |
+| Ultrasound | `УЗИ` | `UZI` |
+| Questionnaire | `Анкета` | `Anketa` |
 
 ### State lines (the sample day stands for the real day of the fact)
 
@@ -174,7 +189,6 @@ Every on-screen word lives here once. Body sections above refer to them by emoji
 | Did not come (the missed day) | `❌ Не пришла 25 июля` | `❌ Kelmadi 25 iyul` |
 | Cancelled (the decision day) | `❌ Отменено 26 июля` | `❌ Bekor qilindi 26 iyul` |
 | Counter under the progress bar | `12 из 35` | `12 / 35` |
-| Collected summary (only when a long card is trimmed) | `✅ Собрано 12` | `✅ Yig'ildi 12` |
 
 ### Other messages
 

@@ -267,17 +267,22 @@ def test_checklist_blocks_omits_an_empty_block() -> None:
     assert checklist_blocks(entries) == ("✅ ОАК",)
 
 
-def test_doctor_and_lab_checklist_blocks_agree_on_order() -> None:
+def test_doctor_and_lab_checklists_agree_on_order() -> None:
     """Two surfaces, two input types, ONE rule (F2-60 §3): analyses, УЗИ,
     анкета. `apps/doctor` may never IMPORT `apps/lab` in production code
     (architecture.md) — so the rule is mirrored, and this lock is what keeps the
-    two mirrors from drifting. A test may import both apps."""
+    two mirrors from drifting. A test may import both apps.
+
+    queue №10 changed the lab's SHAPE, not its rule: its three blank-line
+    separated blocks became three collapsed rich groups, so the lock now reads
+    `checklist_groups`. The doctor card is still an HTML caption and its half is
+    untouched."""
     from apps.lab.features.board import intake_render
     from apps.lab.models.enums import LabProgram
     from apps.lab.models.snapshot import LabSnapshot, Slot
 
     doctor = checklist_blocks(checklist_entries(_all_three_kinds()))
-    lab = intake_render.checklist_blocks(
+    lab = intake_render.checklist_groups(
         LabSnapshot(
             program=LabProgram.SURROGATE,
             passport_name=None,
@@ -289,7 +294,9 @@ def test_doctor_and_lab_checklist_blocks_agree_on_order() -> None:
     )
     assert len(doctor) == len(lab) == 3
     assert "Анкета" in doctor[2]
-    assert "Anketa" in lab[2]
+    # The group ROWS, not its title: a title is bilingual and this test runs in
+    # RU, while the panel-item display is the hard-UZ name the operator reads.
+    assert "Anketa" in [name for name, _filled in lab[2][1]]
 
 
 def test_force_ru_overrides_uz_context() -> None:

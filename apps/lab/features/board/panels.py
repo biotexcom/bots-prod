@@ -1,4 +1,4 @@
-"""Per-program required-analyses panels — the board's `📋 Список` checklist.
+"""Per-program required-analyses panels — the checklist inside the board card.
 
 Transcribed from `docs/system/apps/potential/normalizer/program-panels.md` at
 individual-analysis granularity. LAB1 rendered the ultrasound battery as one line;

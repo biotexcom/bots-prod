@@ -29,14 +29,6 @@ class LabTransportMode(StrEnum):
 class BoardTemplates:
     # ---- buttons ---------------------------------------------------------
     @staticmethod
-    def list_show() -> str:
-        return _t(ru="📋 Список", uz="📋 Ro'yxat")
-
-    @staticmethod
-    def list_hide() -> str:
-        return _t(ru="📋 Скрыть", uz="📋 Yashirish")
-
-    @staticmethod
     def came() -> str:
         return _t(ru="✅ Пришла", uz="✅ Keldi")
 
@@ -70,6 +62,24 @@ class BoardTemplates:
         # item 13: the General topic is renamed to this (plain — Telegram titles
         # have no HTML). Hard-UZ on screen.
         return _t(ru="🧪 Анализы", uz="🧪 Tahlillar")
+
+    # ---- queue №10: the rich card's three collapsed group titles ---------
+    # NO counts in the titles — owner 2026-08-04, «не надо писать сколько
+    # осталось». The client shows what is left when it expands the group.
+    @staticmethod
+    def group_analyses() -> str:
+        """The rich card's analyses group heading."""
+        return _t(ru="Анализы", uz="Tahlillar")
+
+    @staticmethod
+    def group_ultrasound() -> str:
+        """The rich card's ultrasound group heading."""
+        return _t(ru="УЗИ", uz="UZI")
+
+    @staticmethod
+    def group_anketa() -> str:
+        """The rich card's anketa group heading."""
+        return _t(ru="Анкета", uz="Anketa")
 
     # ---- intake: per-file status lines (design §3) ----------------------
     @staticmethod
@@ -128,11 +138,6 @@ class BoardTemplates:
         """The number under the progress bar — the bar shows the shape, this
         line carries the truth (8 cells cannot express 34 slots exactly)."""
         return _t(ru=f"{filled} из {total}", uz=f"{filled} / {total}")
-
-    @staticmethod
-    def collected_short(n: int) -> str:
-        # Degrade-path summary line (design §4.11C) — count only, no total.
-        return _t(ru=f"✅ Собрано {n}", uz=f"✅ Yig'ildi {n}")
 
 
 # Per-verdict status lines. Kept as a dispatch dict so `status_line` is total over

@@ -62,16 +62,39 @@ def test_confirm_no_show_row_commits_via_nsh_ok(
 def test_announced_card_keyboard_blue_buttons_and_mavzu(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
-    # item 6: ANNOUNCED now carries list + Mavzu (blue callback, no topic yet) +
-    # came/not_came — four blue buttons.
+    # item 6 + queue №10: ANNOUNCED carries Mavzu (blue callback, no topic yet)
+    # on its OWN top row, then came/not_came — THREE blue buttons. The [📋]
+    # toggle that used to sit beside Mavzu is gone: the card is a rich message
+    # and the client expands its groups.
     send = make_lab_send(program=LabProgram.DONOR, status="announced")
-    kb = card_keyboard(
-        send, place="board", expanded=False, collected=False, jump_url=None
-    )
+    kb = card_keyboard(send, place="board", collected=False, jump_url=None)
     flat = [b for row in kb.inline_keyboard for b in row]
-    assert len(flat) == 4
+    assert len(flat) == 3
     assert all(b.style == "primary" for b in flat if b.callback_data)
     assert any(b.text == BoardTemplates.topic() for b in flat)  # Mavzu present
+
+
+def test_the_list_toggle_is_gone_and_mavzu_owns_the_top_row(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    """queue №10's keyboard change, stated exactly: no button anywhere toggles a
+    list any more, and the row Mavzu used to SHARE with it is now its own. The
+    arrival pair keeps the second row."""
+    send = make_lab_send(program=LabProgram.DONOR, status="announced")
+
+    kb = card_keyboard(send, place="board", collected=False, jump_url=None)
+
+    (mavzu,), (came, not_came) = kb.inline_keyboard
+    assert mavzu.text == BoardTemplates.topic()
+    assert (came.text, not_came.text) == (
+        BoardTemplates.came(),
+        BoardTemplates.not_came(),
+    )
+    assert not any(
+        "Ro'yxat" in b.text or "Список" in b.text
+        for row in kb.inline_keyboard
+        for b in row
+    )
 
 
 def test_announced_card_keyboard_greens_mavzu_with_jump_url(
@@ -83,33 +106,12 @@ def test_announced_card_keyboard_greens_mavzu_with_jump_url(
     kb = card_keyboard(
         send,
         place="board",
-        expanded=False,
         collected=False,
         jump_url="https://t.me/c/1/2",
     )
-    mavzu = kb.inline_keyboard[0][1]
+    mavzu = kb.inline_keyboard[0][0]
     assert mavzu.url == "https://t.me/c/1/2" and mavzu.style == "success"
     assert mavzu.callback_data is None
-
-
-def test_list_button_label_and_action_flip_with_panel_state(
-    make_lab_send: Callable[..., LabSend],
-) -> None:
-    # The list button encodes its direction: hidden → 📋 Show/`lshow`,
-    # shown → 📋 Hide/`lhide`. Guards the expanded ternary against a swap.
-    _lang_var.set("uz")
-    send = make_lab_send(status="announced")
-    hidden = card_keyboard(
-        send, place="board", expanded=False, collected=False, jump_url=None
-    ).inline_keyboard[0][0]
-    shown = card_keyboard(
-        send, place="board", expanded=True, collected=False, jump_url=None
-    ).inline_keyboard[0][0]
-    assert hidden.callback_data is not None and shown.callback_data is not None
-    assert hidden.text == BoardTemplates.list_show()
-    assert shown.text == BoardTemplates.list_hide()
-    assert LabCardCb.unpack(hidden.callback_data).act == "lshow"
-    assert LabCardCb.unpack(shown.callback_data).act == "lhide"
 
 
 def test_arrived_board_keyboard_green_url_when_topic_live(
@@ -119,11 +121,10 @@ def test_arrived_board_keyboard_green_url_when_topic_live(
     kb = card_keyboard(
         send,
         place="board",
-        expanded=False,
         collected=False,
         jump_url="https://t.me/c/1/2",
     )
-    mavzu = kb.inline_keyboard[0][1]
+    mavzu = kb.inline_keyboard[0][0]
     assert mavzu.url == "https://t.me/c/1/2" and mavzu.style == "success"
     assert mavzu.callback_data is None
 
@@ -132,35 +133,23 @@ def test_arrived_board_keyboard_blue_callback_without_topic(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
     send = make_lab_send(status=LabSendStatus.ARRIVED)
-    kb = card_keyboard(
-        send, place="board", expanded=False, collected=False, jump_url=None
-    )
-    mavzu = kb.inline_keyboard[0][1]
+    kb = card_keyboard(send, place="board", collected=False, jump_url=None)
+    mavzu = kb.inline_keyboard[0][0]
     assert mavzu.url is None and mavzu.style == "primary"
     assert mavzu.callback_data is not None
     assert LabCardCb.unpack(mavzu.callback_data).act is LabCardAction.TOPIC
 
 
-def test_topic_place_has_no_mavzu_and_own_toggle_scope(
+def test_the_topic_card_has_no_keyboard_at_all(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
+    """queue №10: the pinned topic card never had a Mavzu button (it already
+    lives inside the topic) and its [📋] toggle is now gone — so it carries no
+    keyboard at all. The card is still fully readable: the client expands its
+    collapsed groups."""
     send = make_lab_send(status=LabSendStatus.ARRIVED)
-    kb = card_keyboard(
-        send, place="topic", expanded=True, collected=False, jump_url=None
-    )
-    (toggle,) = kb.inline_keyboard[0]
-    assert toggle.callback_data is not None
-    assert LabCardCb.unpack(toggle.callback_data).act is (LabCardAction.TOPIC_LIST_HIDE)
-
-
-def test_list_button_goes_green_on_collected(
-    make_lab_send: Callable[..., LabSend],
-) -> None:
-    send = make_lab_send(status=LabSendStatus.ARRIVED)
-    kb = card_keyboard(
-        send, place="board", expanded=False, collected=True, jump_url=None
-    )
-    assert kb.inline_keyboard[0][0].style == "success"
+    kb = card_keyboard(send, place="topic", collected=False, jump_url=None)
+    assert kb.inline_keyboard == []
 
 
 def test_no_show_card_never_shows_the_topic_button(
@@ -171,9 +160,7 @@ def test_no_show_card_never_shows_the_topic_button(
     # Mavzu button (the reproduced thread-442 bug: a press re-created an empty
     # topic after the sweep had already NULLed topic_thread_id).
     send = make_lab_send(status="no_show", board_message_id=1)
-    kb = card_keyboard(
-        send, place="board", expanded=False, collected=False, jump_url=None
-    )
+    kb = card_keyboard(send, place="board", collected=False, jump_url=None)
     buttons = [b.text for row in kb.inline_keyboard for b in row]
     assert not any("Mavzu" in t or "Топик" in t for t in buttons)
 
@@ -182,9 +169,7 @@ def test_cancelled_card_never_shows_the_topic_button(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
     send = make_lab_send(status="cancelled", board_message_id=1)
-    kb = card_keyboard(
-        send, place="board", expanded=False, collected=False, jump_url=None
-    )
+    kb = card_keyboard(send, place="board", collected=False, jump_url=None)
     assert kb.inline_keyboard == []
 
 

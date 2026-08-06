@@ -5,8 +5,7 @@ from datetime import timedelta
 import asyncpg
 import pytest
 
-from apps.lab.models.enums import LabProgram, LabSendStatus
-from apps.lab.models.snapshot import build_initial_snapshot
+from apps.lab.models.enums import LabSendStatus
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.core.timezone import now_tashkent
 
@@ -163,17 +162,6 @@ async def test_overdue_returns_a_chatty_but_long_closed_round(
     quiet = now_tashkent() - timedelta(hours=5)
     ceiling = now_tashkent() - timedelta(hours=48)
     assert [r.id for r in await repo.overdue_topics(quiet, ceiling)] == [sid]
-
-
-async def test_set_board_expanded_persists(
-    db_pool: asyncpg.Pool, cleanup_lab: None
-) -> None:
-    repo = LabRepository(db_pool)
-    sid = await repo.create_send(lab_id=7, program="donor", passport_file_id="p1")
-    await repo.set_snapshot(sid, build_initial_snapshot(LabProgram.DONOR, None))
-    await repo.set_board_expanded(sid, True)
-    snap = await repo.read_snapshot(sid)
-    assert snap.board_expanded is True
 
 
 async def test_pending_surface_sends_returns_board_message_id_null_rows(

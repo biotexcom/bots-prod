@@ -38,6 +38,7 @@ if TYPE_CHECKING:
         ForumTopic,
         InlineKeyboardMarkup,
         InputFile,
+        InputRichMessage,
         MediaUnion,
         Message,
         ReplyParameters,
@@ -223,6 +224,32 @@ class GroupSender:
             ),
         )
 
+    async def send_rich_message(
+        self,
+        chat_id: int,
+        rich_message: InputRichMessage,
+        *,
+        message_thread_id: int | None,
+        reply_markup: InlineKeyboardMarkup | None = None,
+        reply_parameters: ReplyParameters | None = None,
+    ) -> Message:
+        """Bot API 10.2's block-tree message, through the paced gateway.
+
+        Norm 10 (`test_no_direct_group_io`): a lab group send NEVER reaches for
+        the raw `bot`, so the rich card gets its method here rather than a
+        bypass. No `parse_mode` — the method has none; formatting is the blocks."""
+        return await self._submit(
+            chat_id,
+            kind="send",
+            run=lambda: self._bot.send_rich_message(
+                chat_id=chat_id,
+                rich_message=rich_message,
+                message_thread_id=self._general_to_none(message_thread_id),
+                reply_markup=reply_markup,
+                reply_parameters=reply_parameters,
+            ),
+        )
+
     async def send_media_group(
         self,
         chat_id: int,
@@ -252,23 +279,31 @@ class GroupSender:
         self,
         chat_id: int,
         message_id: int,
-        text: str,
+        text: str | None = None,
         *,
         parse_mode: str | None = None,
         reply_markup: InlineKeyboardMarkup | None = None,
+        rich_message: InputRichMessage | None = None,
     ) -> None:
+        """Repaint a message's text — or, on Bot API 10.2, its BLOCK TREE.
+
+        Exactly one of `text` / `rich_message` is meaningful; the rich arm is
+        what repaints the lab checklist card (queue №10). The no-op dedup hashes
+        whichever one arrived, so a rich repaint coalesces like any other edit."""
         key = (chat_id, message_id)
+        body = text if rich_message is None else rich_message.model_dump_json()
         await self._submit(
             chat_id,
             kind="edit",
             edit_key=key,
-            content_hash=_content_hash("text", text, reply_markup),
+            content_hash=_content_hash("text", body or "", reply_markup),
             run=lambda: self._bot.edit_message_text(
                 chat_id=chat_id,
                 message_id=message_id,
                 text=text,
                 parse_mode=parse_mode,
                 reply_markup=reply_markup,
+                rich_message=rich_message,
             ),
         )
 

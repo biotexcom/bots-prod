@@ -1,5 +1,5 @@
 """Intake rendering (design §3, fix-2 §4.11B): the per-file reply ladder and the
-ONE unified checklist card (board + pinned topic share `card_caption`).
+ONE unified checklist card (board + pinned topic share `build_rich_card`).
 
 Hard-UZ: every entrypoint relies on the caller having set `force_uz()` (the lab
 group renders Uzbek for everyone). The DB snapshot is the source of truth. There
@@ -11,12 +11,11 @@ from __future__ import annotations
 
 import html as _html
 from datetime import date
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
 from apps.lab.features.board.card_dates import NO_CARD_DATES, CardDates
 from apps.lab.features.board.panels import panel_items
 from apps.lab.features.board.render import (
-    force_uz,
     program_emoji,
     short_name,
 )
@@ -24,17 +23,10 @@ from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabSendStatus
 from libs.core.date_format import format_day_month
 from libs.core.timezone import TASHKENT
-from libs.telegram.board_card import bold_card_header, compose_card_body
-from libs.telegram.markdown_html import md_to_telegram_html
 
 if TYPE_CHECKING:
     from apps.lab.models.send import LabSend
     from apps.lab.models.snapshot import LabSnapshot
-
-# Caption limit is 1024 UTF-16 code units after entity parsing (design §4.11C);
-# 50 units of headroom against a long note / future panel growth. Measured
-# worst case (SURROGATE_DONOR, all ✅, realistic note) = 831.
-CAPTION_BUDGET = 1024 - 50
 
 
 def file_reply(
@@ -63,23 +55,8 @@ def _counts(snapshot: LabSnapshot) -> tuple[int, int]:
     return filled, len(snapshot.slots)
 
 
-def _utf16_len(s: str) -> int:
-    """Caption length as Telegram counts it — UTF-16 code units (emoji = 2)."""
-    return len(s.encode("utf-16-le")) // 2
-
-
 def _slot_displays(snapshot: LabSnapshot) -> dict[str, str]:
     return {item.id: item.display for item in panel_items(snapshot.program)}
-
-
-def panel_marks(snapshot: LabSnapshot) -> str:
-    """The checklist block: ✅/⬜ + display per slot, in panel-item order."""
-    displays = _slot_displays(snapshot)
-    lines = []
-    for slot in snapshot.slots:
-        mark = "✅" if slot.filled else "⬜"
-        lines.append(f"{mark} {displays.get(slot.panel_item, slot.panel_item)}")
-    return "\n".join(lines)
 
 
 _BAR_CELLS = 8
@@ -102,6 +79,9 @@ def progress_bar(filled: int, total: int) -> str:
 
 def _state_zone(send: LabSend, snapshot: LabSnapshot, *, day: date) -> list[str]:
     """Zone 2 (fix-3 §4.17): what this card asserts right now, dated.
+
+    Reached through `card_state_zone`, which splits it into the pieces the rich
+    card draws separately.
 
     Terminal states are ONE line and no bar — the collection is over, and a bar
     frozen at 3/34 would only invite the question «is it still filling?».
@@ -163,79 +143,75 @@ def _header_name(send: LabSend, snapshot: LabSnapshot, *, created_day: date) -> 
     return f"{program_emoji(send.program)} {name}"
 
 
-def _block(
-    snapshot: LabSnapshot, *, kind: Literal["analysis", "ultrasound"], is_document: bool
-) -> str | None:
+# --- the three zone seams the RICH card renders from (queue №10) ---
+# This module owns WHAT each zone says; `rich_card.py` owns how it is drawn.
+# Until queue №10 an HTML `card_caption` drew the same zones here and the two
+# had to be kept in step — that render is gone, and these three are what is
+# left of it.
+
+
+def header_line(
+    send: LabSend, snapshot: LabSnapshot, *, dates: CardDates = NO_CARD_DATES
+) -> str:
+    """Zone 1 as PLAIN text — her program glyph and short name, nothing else.
+
+    The HTML caption wraps the same string in `<b>`; the rich card makes it a
+    paragraph. `dates` is accepted for signature symmetry with the other seams
+    and is not read: the header carries no date (fix-3 §4.17 moved it into the
+    state line)."""
+    _ = dates
+    created_day = send.created_at.astimezone(TASHKENT).date()
+    return _header_name(send, snapshot, created_day=created_day)
+
+
+def card_state_zone(
+    send: LabSend, snapshot: LabSnapshot, *, dates: CardDates = NO_CARD_DATES
+) -> tuple[str, str, str]:
+    """Zone 2, split into its three renderable pieces: (bar, counter, state).
+
+    The HTML caption glues bar+counter into one line and joins them with the
+    state; the rich card needs the COUNTER separately because it is a bold NODE
+    there (never `code` — owner, probe 4506). An empty bar means a terminal
+    state: one line, no bar, exactly as `_state_zone` decides."""
+    day = _defining_day(
+        send, snapshot, dates, fallback=send.created_at.astimezone(TASHKENT).date()
+    )
+    if send.status is not LabSendStatus.ARRIVED:
+        return "", "", _state_zone(send, snapshot, day=day)[0]
+    filled, total = _counts(snapshot)
+    bar = progress_bar(filled, total)
+    tail = (
+        BoardTemplates.collected_line(format_day_month(day))
+        if snapshot.collected
+        else BoardTemplates.came_line(format_day_month(day))
+    )
+    return bar, BoardTemplates.bar_counter(filled, total), tail
+
+
+def checklist_groups(
+    snapshot: LabSnapshot,
+) -> tuple[tuple[str, tuple[tuple[str, bool], ...]], ...]:
+    """The three groups as (title, rows) — the rich card's own shape.
+
+    Same partition and same omit-when-empty rule as `checklist_blocks`, but the
+    rows carry the FILLED flag instead of a typed ✅/⬜ glyph, because the rich
+    card draws a native checkbox from it."""
     displays = _slot_displays(snapshot)
     items = {i.id: i for i in panel_items(snapshot.program)}
-    lines = [
-        f"{'✅' if slot.filled else '⬜'} "
-        f"{displays.get(slot.panel_item, slot.panel_item)}"
-        for slot in snapshot.slots
-        if items.get(slot.panel_item)
-        and items[slot.panel_item].kind == kind
-        and items[slot.panel_item].is_document == is_document
-    ]
-    return "\n".join(lines) if lines else None
-
-
-def checklist_blocks(snapshot: LabSnapshot) -> tuple[str, ...]:
-    """F2-60: analyses / УЗИ (incl. video, F2-56) / anketa, blank-line
-    separated, each block omitted when empty (a program with no anketa slot
-    renders 2 blocks, never a stray blank)."""
-    candidates = (
-        _block(snapshot, kind="analysis", is_document=False),
-        _block(snapshot, kind="ultrasound", is_document=False),
-        _block(snapshot, kind="analysis", is_document=True),
+    specs = (
+        (BoardTemplates.group_analyses(), "analysis", False),
+        (BoardTemplates.group_ultrasound(), "ultrasound", False),
+        (BoardTemplates.group_anketa(), "analysis", True),
     )
-    return tuple(b for b in candidates if b is not None)
-
-
-def card_caption(
-    send: LabSend,
-    snapshot: LabSnapshot,
-    *,
-    expanded: bool,
-    manager: str | None,
-    dates: CardDates = NO_CARD_DATES,
-) -> str:
-    """The ONE checklist-card caption — board and pinned topic share this render.
-
-    Three zones (fix-3 §4.17, item r), rendered as Telegram HTML: her program
-    and short name in bold · what the card asserts, dated, with a progress bar
-    above it from the moment she arrives · her manager last. Expanded appends
-    the 3 checklist blocks (analyses / УЗИ / anketa), each blank-line separated
-    and byte-unchanged. Every embedded free field (pseudonym) is escaped via
-    `md_to_telegram_html` so a literal `<`/`&` is never an injection/parse risk.
-    If the checklist ever pushes the caption over budget, degrade
-    deterministically to the header + «✅ Yig'ildi N» + the missing-⬜ lines
-    only (design §4.11C) — never a silent edit failure. `manager=None`
-    (tests/legacy callers) → no manager line. `dates` (fix-3 §4.10) carries the
-    two days that are not on the send row — callers resolve them once via
-    `card_dates_for`; an arm that does not apply to this status is ignored.
-    """
-    force_uz()
-    # timezone.md #1: the created_at fallback is a manager-facing day — convert
-    # the UTC timestamptz to the Tashkent business day first.
-    created_day = send.created_at.astimezone(TASHKENT).date()
-    header = bold_card_header(_header_name(send, snapshot, created_day=created_day))
-    status_parts = _state_zone(
-        send, snapshot, day=_defining_day(send, snapshot, dates, fallback=created_day)
-    )
-    if manager:
-        status_parts.append(md_to_telegram_html(f"**{manager}**"))
-    status = "\n".join(status_parts)
-    blocks = checklist_blocks(snapshot) if expanded else ()
-    full = compose_card_body(header=header, status=status, blocks=blocks)
-    if _utf16_len(full) <= CAPTION_BUDGET:
-        return full
-    filled = sum(1 for slot in snapshot.slots if slot.filled)
-    missing = "\n".join(
-        f"⬜ {_slot_displays(snapshot).get(slot.panel_item, slot.panel_item)}"
-        for slot in snapshot.slots
-        if not slot.filled
-    )
-    degraded = BoardTemplates.collected_short(filled)
-    if missing:
-        return f"{header}\n\n{degraded}\n{missing}"
-    return f"{header}\n\n{degraded}"
+    out: list[tuple[str, tuple[tuple[str, bool], ...]]] = []
+    for title, kind, is_document in specs:
+        rows = tuple(
+            (displays.get(slot.panel_item, slot.panel_item), slot.filled)
+            for slot in snapshot.slots
+            if items.get(slot.panel_item)
+            and items[slot.panel_item].kind == kind
+            and items[slot.panel_item].is_document == is_document
+        )
+        if rows:
+            out.append((title, rows))
+    return tuple(out)

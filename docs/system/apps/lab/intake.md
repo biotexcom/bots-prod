@@ -546,20 +546,20 @@ A file too large for the cloud transport posts its own single line
 `post_notice`. A known-file reuse, an exception fork, a download failure and an
 internal park post NOTHING. A poller repaint re-posts the same outcome reply from the
 trail — through the same seam, so a silent verdict stays silent.
-Aggregate = the ONE unified checklist card (`card_caption`), IDENTICAL on the board and
-pinned in the girl's topic (fix-2 §4.11; layout shared via `libs/telegram/board_card.py`
-since fix-3 F2-60): a bold `<b>Фамилия И.О. <date></b>` header (F2-34+доп: visit date
-live, close date once `no_show`/`cancelled`), blank line, then zone 2 —
-`intake_render._state_zone`, what the card asserts right now: a `progress_bar` +
-`bar_counter` (RU «N из M» / UZ «N / M») above a dated state line
-(`waiting_line` → `came_line` → `collected_line`, or `no_show_line` /
-`cancelled_line`). A TERMINAL state is one line and NO bar — a bar frozen at 3/34 would
-only invite «is it still filling?». Expanded appends a blank line + 3
-blank-line-separated checklist blocks (`checklist_blocks`: analyses / УЗИ incl. the
-mandatory video slot / anketa) instead of one flat ✅/⬜ list; over the UTF-16 caption
-budget it degrades deterministically to the header + `collected_short` + missing-⬜
-lines (§4.11C) — never a silent edit failure. **NO walking-dots animation anywhere in
-the group** — `HeaderAnimator` is DELETED (fix-2 §4.11); the DM `claude_runner` dots
+Aggregate = the ONE unified checklist card (`rich_card.build_rich_card` since queue
+№10; `intake_render.card_caption` before it), IDENTICAL on the board and pinned in the
+girl's topic (fix-2 §4.11): the passport as the first block, then a header paragraph
+(`intake_render.header_line` — F2-34+доп: visit date live, close date once
+`no_show`/`cancelled`), then zone 2 (`intake_render.card_state_zone`) — what the card
+asserts right now: a `progress_bar` + a BOLD `bar_counter` (RU «N из M» / UZ «N / M»)
+above a dated state line (`waiting_line` → `came_line` → `collected_line`, or
+`no_show_line` / `cancelled_line`). A TERMINAL state is one line and NO bar — a bar
+frozen at 3/34 would only invite «is it still filling?». The checklist ALWAYS follows,
+as three collapsed `InputRichBlockDetails` of native checkboxes
+(`intake_render.checklist_groups`: analyses / УЗИ incl. the mandatory video slot /
+anketa); the CLIENT expands them, so nothing is toggled or persisted bot-side, and the
+UTF-16 caption budget with its deterministic degrade is gone with the caption. **NO
+walking-dots animation anywhere in the group** — `HeaderAnimator` is DELETED (fix-2 §4.11); the DM `claude_runner` dots
 (`with_dots`) are unaffected. All renders go through `force_uz()` (hard-UZ).
 
 ## 9. Access / video (LAB2b shipped)

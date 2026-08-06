@@ -26,8 +26,6 @@ def test_button_labels_ru_branch() -> None:
     assert BoardTemplates.came() == "✅ Пришла"
     assert BoardTemplates.not_came() == "❌ Не пришла"
     assert BoardTemplates.confirm_came() == "✅ Да, пришла"
-    assert BoardTemplates.list_show() == "📋 Список"
-    assert BoardTemplates.list_hide() == "📋 Скрыть"
 
 
 def test_caption_fragments_uz() -> None:
@@ -35,18 +33,6 @@ def test_caption_fragments_uz() -> None:
     # Keldi · ⏳ natijani kutyapmiz») with the layout that used them; the
     # per-file reply fragment stays.
     _lang_var.set("uz")
-
-
-def test_collected_short_uz_branch() -> None:
-    _lang_var.set("uz")
-    assert BoardTemplates.collected_short(7) == "✅ Yig'ildi 7"
-    _lang_var.set("ru")
-    assert BoardTemplates.collected_short(7) == "✅ Собрано 7"
-
-
-# `card_line` (the ` · ` joiner) died in fix-3 Post-work: zero production
-# callers after the three-zone rewrite, and its middle-dot separators are the
-# exact style §4.17 banned.
 
 
 def test_download_and_dead_letter_lines_uz() -> None:

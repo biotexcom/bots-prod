@@ -225,10 +225,12 @@ async def test_producer_happy_path_sends_to_lab(  # type: ignore[no-untyped-def]
         contact_id,
     )
     assert row is not None
-    # 2. the lab board got the passport photo (real SendService → mock server)
-    photos = e2e_bot._server.tracker.get_send_photo_requests()
-    assert any(str(p.data.get("chat_id")) == "-1001234567" for p in photos), (
-        "lab board sendPhoto missing"
+    # 2. the lab board got her card (real SendService → mock server). queue №10:
+    # the card is a rich message whose FIRST block carries the passport, so the
+    # wire call is sendRichMessage, not sendPhoto.
+    cards = e2e_bot._server.tracker.get_send_rich_message_requests()
+    assert any(str(p.data.get("chat_id")) == "-1001234567" for p in cards), (
+        "lab board card missing"
     )
     # 3. the send row is linked to the contact (mig lab/003)
     send_contact = await test_pool.fetchval(

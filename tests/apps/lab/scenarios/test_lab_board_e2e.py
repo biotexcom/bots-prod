@@ -17,6 +17,7 @@ from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_send_watchman import drain_pending_surface_tasks
 from apps.lab.services.send_service import SendService
 from libs.topics.topic_service import TopicService
+from tests.apps.lab.conftest import rich_groups, rich_rows
 from tests.apps.lab.scenarios.conftest import GROUP_ID
 from tests.mock_server import MockTelegramBot
 
@@ -53,14 +54,15 @@ async def test_lifecycle_came(
     lab_e2e_bot: MockTelegramBot, test_pool: asyncpg.Pool
 ) -> None:
     sid = await _create_send(lab_e2e_bot, LabProgram.SURROGATE)
-    # the ANNOUNCED board card carries 📋 + 📂 Mavzu (blue callback, no topic
-    # yet) + ✅ + ❌ — F2-32: the topic is not created at send time at all.
+    # queue №10: the ANNOUNCED board card carries 📂 Mavzu (blue callback, no
+    # topic yet) + ✅ + ❌. The [📋] toggle is gone — the card is a rich message
+    # and the client expands its groups. F2-32: no topic at send time at all.
     board_card = lab_e2e_bot.chat_state.find_message_with_button(
         lab_e2e_bot.chat_id, "✅ Keldi"
     )
     assert board_card is not None and board_card.reply_markup is not None
     flat = [b for row in board_card.reply_markup["inline_keyboard"] for b in row]
-    assert len(flat) == 4  # 📋 + 📂 + ✅ + ❌
+    assert len(flat) == 3  # 📂 + ✅ + ❌
 
     await lab_e2e_bot.click_button_by_text("✅ Keldi")  # confirm row
     await lab_e2e_bot.click_button_by_text("✅ Ha, keldi")  # commit
@@ -246,15 +248,14 @@ async def test_program_variants_list(
 
     assert len(panel_items(program)) == expected
     await _create_send(lab_e2e_bot, program)
-    # F2-32: only the board card exists at this point (no topic yet). Toggle it
-    # specifically (the one with ✅ Keldi) and re-read it by id.
+    # F2-32: only the board card exists at this point (no topic yet). queue №10:
+    # there is nothing to press — the whole panel travels IN the card as
+    # collapsed groups of native checkboxes, so the assertion reads the tree.
     board_card = lab_e2e_bot.chat_state.find_message_with_button(
         lab_e2e_bot.chat_id, "✅ Keldi"
     )
     assert board_card is not None
-    list_cb = board_card.get_button_callback_data("📋 Ro'yxat")
-    assert list_cb is not None
-    await lab_e2e_bot.click_button(list_cb, board_card.message_id)
-    card = lab_e2e_bot.get_message(board_card.message_id)
-    # the toggled caption now carries the checklist
-    assert card is not None and card.text is not None and "⬜" in card.text
+    assert board_card.get_button_callback_data("📋 Ro'yxat") is None
+    assert board_card.rich_message is not None
+    assert len(rich_rows(board_card.rich_message)) == expected
+    assert rich_groups(board_card.rich_message)  # …grouped, and collapsed
