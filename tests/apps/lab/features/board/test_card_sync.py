@@ -21,6 +21,7 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramNotFound
 
 from apps.lab.features.board.card_sync import CardSyncDeps, sync_card_copies
+from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import LabProgram
 from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import LabSnapshot, build_initial_snapshot
@@ -83,11 +84,15 @@ async def test_a_status_transition_repaints_both_copies(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
     """The came / no-show / rename / program-switch shape: one seam call, TWO
-    edits, each on its own message id and each carrying its own keyboard."""
+    edits, each on its own message id and each carrying its own keyboard.
+
+    The BOARD copy goes first since T32: the topic card's 🗂 link carries the
+    board card's message id, so a board copy that had to be re-posted has to be
+    painted before the copy that links to it."""
     bot = AsyncMock(spec=Bot)
     await _sync(bot, _repo(_send(make_lab_send)))
 
-    assert _edited_ids(bot) == [TOPIC_MSG, BOARD_MSG]
+    assert _edited_ids(bot) == [BOARD_MSG, TOPIC_MSG]
     for call in bot.edit_message_text.await_args_list:
         assert call.kwargs["reply_markup"] is not None
 
@@ -103,9 +108,12 @@ async def test_both_copies_now_render_identically(
     bot = AsyncMock(spec=Bot)
     await _sync(bot, _repo(_send(make_lab_send)))
 
-    topic_call, board_call = bot.edit_message_text.await_args_list
+    board_call, topic_call = bot.edit_message_text.await_args_list
     assert topic_call.kwargs["rich_message"] == board_call.kwargs["rich_message"]
-    assert topic_call.kwargs["reply_markup"].inline_keyboard == []
+    # The topic copy's ONLY button is T32's 🗂 link back to the board card.
+    assert [
+        b.text for row in topic_call.kwargs["reply_markup"].inline_keyboard for b in row
+    ] == [BoardTemplates.card()]
     assert board_call.kwargs["reply_markup"].inline_keyboard != []
 
 
@@ -129,15 +137,16 @@ async def test_a_lost_topic_copy_is_recreated_and_the_board_copy_still_repaints(
     copy's own repaint is NOT skipped by that work."""
     bot = AsyncMock(spec=Bot)
     bot.send_rich_message.return_value = MagicMock(message_id=1234)
+    # T32 order: the board edit lands first, the topic edit then fails.
     bot.edit_message_text.side_effect = [
-        TelegramNotFound(method=MagicMock(), message="message to edit not found"),
         MagicMock(),
+        TelegramNotFound(method=MagicMock(), message="message to edit not found"),
     ]
     repo = _repo(_send(make_lab_send))
 
     await _sync(bot, repo)
 
-    assert _edited_ids(bot) == [TOPIC_MSG, BOARD_MSG]  # the board one still ran
+    assert _edited_ids(bot) == [BOARD_MSG, TOPIC_MSG]  # the board one still ran
     bot.send_rich_message.assert_awaited_once()
     repo.set_header_message_id.assert_awaited_once_with(5, 1234)
     bot.pin_chat_message.assert_awaited_once()
@@ -148,9 +157,10 @@ async def test_a_lost_board_copy_is_recreated_and_rebound(
 ) -> None:
     bot = AsyncMock(spec=Bot)
     bot.send_rich_message.return_value = MagicMock(message_id=4321)
+    # T32 order: the BOARD edit runs first, so its failure is the first effect.
     bot.edit_message_text.side_effect = [
-        MagicMock(),
         TelegramNotFound(method=MagicMock(), message="message to edit not found"),
+        MagicMock(),
     ]
     repo = _repo(_send(make_lab_send))
 

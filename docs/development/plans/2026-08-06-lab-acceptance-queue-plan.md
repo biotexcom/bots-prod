@@ -2184,8 +2184,29 @@ Commit: `feat(lab-acceptance-queue): T31 repaint every copy — the N-rooms seam
 
 ### T32 — Twin links both ways (queue §12 (7))
 
+**AMENDED at Execute (A-E3-1) — the twin room's topic had NO card to put the link on.** T30
+teaches `open_topic` to create her topic in EVERY room, but `ensure_topic_anchor` /
+`post_topic_anchor` still posted and pinned ONE card, into `cfg.primary_room`, and recorded it only
+on `snapshot.header_message_id`. The twin room's topic therefore stood empty — and an empty topic
+has nowhere to carry this task's 🗂 button. T32 finishes T30's rule: `ensure_topic_anchor` loops
+`cfg.rooms_in_order`, is idempotent per (send, room) on `room_send_surfaces.header_message_id`, and
+`post_topic_anchor` takes the `RoomRef` it is speaking into instead of the whole `LabConfig` (a lab
+has more than one room, so `cfg` could no longer say which). Only the PRIMARY room still writes the
+backwards-read `snapshot.header_message_id`.
+
+**AMENDED at Execute (A-E3-2) — the seam paints BOARD before TOPIC.** The 🗂 link is a URL carrying
+the board card's message id, so a board copy that F2-62 had to RE-POST leaves the topic side
+pointing at a message that no longer exists. `card_sync._repaint_one_room` therefore paints the
+board copy (edit, then recreate if lost) and only then the topic copy, from the board card's
+CURRENT id — which is what «rewritten in the SAME operation» means in code. Four existing tests
+asserted the old order and were updated with that reason; `_recreate_card` now RETURNS the new
+message id so the caller can use it.
+
 **Files:** `apps/lab/features/board/render.py` (the topic card gains «🗂 Карточка» / «🗂 Kartochka»
-green URL button) · `apps/lab/features/board/templates.py` · tests.
+green URL button) · `apps/lab/features/board/templates.py` · `card_ops.py` (a `card_url`
+parameter on both write helpers) · `card_sync.py` (order + the recreate's return) ·
+`apps/lab/services/board_service.py` (the per-room anchor) · `.claude/skills/dry/cards-lab.md` ·
+tests.
 
 **Rule:** the board card keeps «📂 Топик» → her topic; the topic card gains «🗂 Карточка» → her
 board card. Both `style="success"` URL buttons. If the board card is EVER re-posted (T31's

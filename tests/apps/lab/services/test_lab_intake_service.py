@@ -318,10 +318,12 @@ async def test_a_lost_lab_twin_is_paged_and_recreated(
     await repo.set_header_message_id(send_id, 99)
     await repo.set_topic_thread(send_id, 500, restored=False, created_by=0)
     snap = await repo.read_snapshot(send_id)
-    # the pinned topic card is gone; the board card still edits
+    # the pinned topic card is gone; the board card still edits. T32 paints the
+    # BOARD copy first (the topic card's 🗂 link carries its message id), so the
+    # board's edit is the first side effect and the topic's is the second.
     svc._bot.edit_message_text.side_effect = [
-        TelegramNotFound(method=MagicMock(), message="message to edit not found"),
         None,
+        TelegramNotFound(method=MagicMock(), message="message to edit not found"),
     ]
 
     with structlog.testing.capture_logs() as logs:
@@ -380,9 +382,10 @@ async def test_a_failed_topic_recreate_never_skips_the_board_one(
     svc._bot.edit_message_text.side_effect = TelegramNotFound(
         method=MagicMock(), message="message to edit not found"
     )
+    # T32 order: the BOARD copy is recreated first, then the topic one.
     svc._bot.send_rich_message.side_effect = [
-        TelegramBadRequest(method=MagicMock(), message="thread is gone"),
         MagicMock(message_id=777),
+        TelegramBadRequest(method=MagicMock(), message="thread is gone"),
     ]
 
     with structlog.testing.capture_logs() as logs:

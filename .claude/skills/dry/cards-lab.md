@@ -19,9 +19,9 @@
   `edit_card_caption_raw` — `False` = the card is gone (fix-4 F2-62), which the
   caller turns into `lab_card_copy_lost` + a re-post instead of a silent skip;
   `log_event` (per-caller warn event name);
-  `edit_card_caption_raw(sender, group_id, message_id, caption, kb)` for
-  precomputed caption+keyboard paths — `kb=None` strips the keyboard (tombstone
-  path); the single `_CARD_PARSE_MODE = "HTML"` constant.
+  `edit_card_rich_raw(sender, group_id, message_id, rich_message, kb)` for
+  precomputed tree+keyboard paths — `kb=None` strips the keyboard (tombstone
+  path); `card_url=` (T32) for the topic copy's link back to the board copy.
 - **NOT for / do not merge with:** plain operator/verdict/ladder/dialog text —
   those keep a None parse mode at their own sites (frozen by the parse-mode
   boundary drift-lock `tests/apps/lab/features/board/test_card_parse_mode_boundary.py`).
@@ -31,8 +31,11 @@
   single-copy write (a toggle on the pressed message, the cancel tombstone) —
   and each of those is recorded in `tests/apps/lab/test_card_edit_seam_drift.py`'s
   shrink-only allowlist with its reason.
-- **Example** (from `card_sync.sync_card_copies`, the both-copies seam):
-  `await edit_card_caption(deps.sender, group_id=group_id, message_id=send.board_message_id, send=send, snapshot=snapshot, place="board", expanded=snapshot.board_expanded, jump_url=jump_url_for(group_id, send), manager=manager, dates=dates, log_event="lab_card_sync_failed")`
+- **Example** (from `card_sync.sync_card_copies`, the every-copy seam):
+  `await edit_card_caption(deps.sender, group_id=room.group_id, message_id=room.board_message_id, send=send, snapshot=snapshot, place="board", jump_url=jump_url_for(room.group_id, send), manager=manager, dates=dates, log_event="lab_card_sync_failed")`
+  (`expanded` went with queue №10 — the card is a rich message and the CLIENT
+  expands a group; `card_url=` is the topic copy's 🗂 link back to the board
+  copy, T32.)
 
 ### apps.lab.features.board.card_sync
 `apps/lab/features/board/card_sync.py`
@@ -47,8 +50,11 @@
   bundle exists because the two callers live in DIFFERENT Dishka scopes
   (`LabIntakeService` APP, `SendService` REQUEST), so neither may hold the other;
   omit `files`/`bot` and a recreate posts the stored id instead of re-uploading
-  the photo. A THIRD card copy (the two-rooms phase) extends the `recreates`
-  tuple, never the call sites.
+  the photo. `rooms`/`registry` (T31) turn the pair into N pairs — one per room
+  of the lab — and their absence keeps the single pre-rooms pair. Each room is
+  painted BOARD copy first, then TOPIC (T32): the topic card's 🗂 link carries
+  the board card's message id, so a re-posted board copy is rewritten into the
+  topic side in the same pass.
 - **NOT for / do not merge with:** `card_ops` itself (that is the write
   primitive, this is the both-copies POLICY over it); `board_service.post_topic_anchor`
   (creating the topic copy, not repainting it).
@@ -60,12 +66,14 @@
 `apps/lab/services/board_service.py`
 **Card scope:** paths `apps/lab/services/board_service.py` · verified `2bedf626`
 - **Use when:** a lab send needs its pinned passport-card anchor posted into a
-  personal topic — `post_topic_anchor(send, cfg, thread_id, snapshot, manager,
-  *, restored)` is THE reuse surface, called from `open_topic`'s
+  personal topic — `post_topic_anchor(send, room, thread_id, snapshot, manager,
+  *, restored, card_url=None, primary=True)` is THE reuse surface, called from
+  `open_topic`'s
   create/rebuild (F2-32: the ONLY topic-open path — eager creation at
   `create_send` was retired fix-3). fix-3 §4.16 split the press from the
   anchor: `open_topic` creates + BINDS and returns, and
-  `ensure_topic_anchor(send_id)` — idempotent on `snapshot.header_message_id` —
+  `ensure_topic_anchor(send_id)` — which loops the lab's rooms and is
+  idempotent per (send, room) on `room_send_surfaces.header_message_id` (T32) —
   is the surface the background task AND the watchman sweep both call. A method
   never gets its own
   card key — it is documented here, inside its module's card. f7: `deliver`
@@ -93,8 +101,8 @@
 - **NOT for / do not merge with:** the COLLECTED day, which the snapshot
   already stamps (`LabSnapshot.collected_at`) — a second source for one fact
   could only ever disagree with it.
-- **Example** (from `open_topic`):
-  `await self.post_topic_anchor(send, cfg, thread_id, snapshot, manager, restored=prior)`
+- **Example** (from `ensure_topic_anchor`, once per room):
+  `await self.post_topic_anchor(send, room, thread_id, snapshot, manager, restored=prior, card_url=card_url_for(room.group_id, board_id), primary=primary)`
 
 ### apps.lab.models.snapshot::merge_snapshot_for_program
 `apps/lab/models/snapshot.py`

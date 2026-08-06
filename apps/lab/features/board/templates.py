@@ -57,6 +57,11 @@ class BoardTemplates:
     def topic() -> str:
         return _t(ru="📂 Топик", uz="📂 Mavzu")
 
+    @staticmethod
+    def card() -> str:
+        """The way BACK: from the pinned topic card to her board card (T32)."""
+        return _t(ru="🗂 Карточка", uz="🗂 Kartochka")
+
     # ---- caption fragments ----------------------------------------------
     @staticmethod
     def board_topic_title() -> str:

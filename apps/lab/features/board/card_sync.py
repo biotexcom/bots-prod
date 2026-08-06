@@ -36,7 +36,7 @@ from aiogram.exceptions import (
 from apps.lab.config import LabConfig
 from apps.lab.features.board.card_dates import CardDates, card_dates_for
 from apps.lab.features.board.card_ops import edit_card_caption, post_card_photo
-from apps.lab.features.board.render import force_lang, jump_url_for
+from apps.lab.features.board.render import card_url_for, force_lang, jump_url_for
 from apps.lab.repositories.lab_rooms_repo import LabRoomsRepository
 from apps.lab.services.passport_photo_source import PassportPhotoSource
 from libs.rooms.models import RoomLanguage
@@ -215,24 +215,18 @@ async def _repaint_one_room(
     re-posted without touching the Uzbek room's pair, and a failure in one never
     stops the other — which is the whole reason «repaint every copy» is a loop
     rather than one call that happens to hit two message ids.
+
+    The BOARD copy goes first and the TOPIC copy second (T32). The topic card's
+    🗂 button is a URL carrying the board card's message id, so a board copy that
+    had to be RE-POSTED leaves that link pointing at a message that no longer
+    exists — painting the topic afterwards rewrites it in the same operation
+    instead of waiting for some unrelated change to come along.
     """
     if room.language is not None:
         force_lang(room.language)
     # A card repaint that fails must NOT be silent (code-review F1): the shared
     # helper suppresses only benign edit errors and logs `lab_card_sync_failed`
     # at WARNING (the distinct analytics key for this path).
-    topic_ok = room.header_message_id is not None and await edit_card_caption(
-        deps.sender,
-        group_id=room.group_id,
-        message_id=room.header_message_id,
-        send=send,
-        snapshot=snapshot,
-        place="topic",
-        jump_url=None,
-        manager=manager,
-        dates=dates,
-        log_event="lab_card_sync_failed",
-    )
     board_ok = room.board_message_id is not None and await edit_card_caption(
         deps.sender,
         group_id=room.group_id,
@@ -248,24 +242,67 @@ async def _repaint_one_room(
     # Only a card that EXISTED and went missing is recreated; a send with no
     # board card yet is the normal pre-surface state and belongs to
     # `ensure_surface`.
-    recreates: tuple[tuple[CardCopy, bool], ...] = (
-        ("topic", room.header_message_id is not None and not topic_ok),
-        ("board", room.board_message_id is not None and not board_ok),
+    board_id = room.board_message_id
+    if board_id is not None and not board_ok:
+        # A recreate that itself fails leaves the OLD id standing: the card is
+        # gone either way, and dropping it would also strip the topic's 🗂 link,
+        # which the next successful recreate would have to put back.
+        board_id = (
+            await _recreate_copy(deps, send, room, snapshot, manager, copy="board")
+            or board_id
+        )
+    topic_ok = room.header_message_id is not None and await edit_card_caption(
+        deps.sender,
+        group_id=room.group_id,
+        message_id=room.header_message_id,
+        send=send,
+        snapshot=snapshot,
+        place="topic",
+        jump_url=None,
+        manager=manager,
+        dates=dates,
+        log_event="lab_card_sync_failed",
+        card_url=card_url_for(room.group_id, board_id),
     )
-    for copy, lost in recreates:
-        if not lost:
-            continue
-        try:
-            await _recreate_card(
-                deps, send, room, snapshot, manager, copy=copy
-            )
-        except (*_RECREATE_DEGRADE, asyncpg.PostgresError, asyncpg.InterfaceError):
-            logger.exception(
-                "lab_card_copy_recreate_failed",
-                send_id=send.id,
-                copy=copy,
-                room_id=room.room_id,
-            )
+    if room.header_message_id is not None and not topic_ok:
+        await _recreate_copy(
+            deps,
+            send,
+            room,
+            snapshot,
+            manager,
+            copy="topic",
+            card_url=card_url_for(room.group_id, board_id),
+        )
+
+
+async def _recreate_copy(
+    deps: CardSyncDeps,
+    send: LabSend,
+    room: _RoomCards,
+    snapshot: LabSnapshot,
+    manager: str | None,
+    *,
+    copy: CardCopy,
+    card_url: str | None = None,
+) -> int | None:
+    """Re-post one lost copy, degrading on its own so the other still lands.
+
+    A repaint runs AFTER a committed transition, so a failure here may never
+    reach the caller (error-handling.md §5). Returns the new message id, or None
+    when nothing was posted."""
+    try:
+        return await _recreate_card(
+            deps, send, room, snapshot, manager, copy=copy, card_url=card_url
+        )
+    except (*_RECREATE_DEGRADE, asyncpg.PostgresError, asyncpg.InterfaceError):
+        logger.exception(
+            "lab_card_copy_recreate_failed",
+            send_id=send.id,
+            copy=copy,
+            room_id=room.room_id,
+        )
+        return None
 
 
 async def _recreate_card(
@@ -276,9 +313,10 @@ async def _recreate_card(
     manager: str | None,
     *,
     copy: CardCopy,
-) -> None:
+    card_url: str | None = None,
+) -> int | None:
     """F2-62: re-post a lost twin and rebind it, so the pair converges with no
-    manual UPDATE.
+    manual UPDATE. Returns the new message id, or None when nothing was posted.
 
     The topic copy mirrors `BoardService.post_topic_anchor` (post → pin →
     persist) and the board copy mirrors `SendService.ensure_surface`'s post
@@ -303,7 +341,7 @@ async def _recreate_card(
     if thread_id is None:
         # The topic itself is gone, not just the card — `open_topic` posts a
         # fresh anchor when the operator next opens it (F2-32 lazy rebuild).
-        return
+        return None
     msg = await post_card_photo(
         deps.sender,
         group_id=group_id,
@@ -313,6 +351,7 @@ async def _recreate_card(
         snapshot=snapshot,
         place=copy,
         jump_url=None if is_topic else jump_url_for(group_id, send),
+        card_url=card_url if is_topic else None,
         manager=manager,
         # fix-3 §4.4: a caller that holds both halves keeps the photo look on the
         # re-created twin too; one that does not simply posts the stored id.
@@ -341,6 +380,7 @@ async def _recreate_card(
         room_id=room.room_id,
         message_id=msg.message_id,
     )
+    return msg.message_id
 
 
 async def _rebind(

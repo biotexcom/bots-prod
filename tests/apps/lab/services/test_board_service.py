@@ -235,9 +235,11 @@ async def test_post_topic_anchor_pins_and_persists(
     bot = AsyncMock(spec=Bot)
     bot.send_rich_message.return_value = MagicMock(message_id=70)
     svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
-    cfg = registry[LAB_ID]
+    # T32: the anchor is posted per ROOM, so it takes the room it is speaking
+    # into — a lab has more than one and `cfg` could not say which.
+    room = registry[LAB_ID].primary_room
 
-    await svc.post_topic_anchor(send, cfg, 88, snap, None, restored=True)
+    await svc.post_topic_anchor(send, room, 88, snap, None, restored=True)
 
     bot.send_rich_message.assert_awaited_once()
     bot.pin_chat_message.assert_awaited_once()

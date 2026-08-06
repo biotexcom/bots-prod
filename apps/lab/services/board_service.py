@@ -35,6 +35,7 @@ from apps.lab.features.board.card_ops import post_card_photo
 from apps.lab.features.board.render import (
     PROGRAM_TOPIC_ICON,
     card_keyboard,
+    card_url_for,
     force_lang,
     jump_url_for,
     topic_title,
@@ -53,6 +54,7 @@ from libs.flows.delivered_refs import (
     DeliveredRefsRepo,
     record_delivered_ref,
 )
+from libs.rooms.models import RoomRef
 from libs.telegram.group_sender import GroupSender
 from libs.telegram.media_albums import post_file_albums
 from libs.topics.topic_service import (
@@ -341,67 +343,121 @@ class BoardService:
                 _ANCHOR_LOCKS.pop(send_id, None)
 
     async def _ensure_topic_anchor_locked(self, send_id: int) -> None:
+        """Anchor her topic in EVERY room of the lab, once per room.
+
+        T32 finishes what T30 started: `open_topic` already creates the topic in
+        every room, but only the primary room's got a pinned card, so the twin
+        room's topic opened empty. Idempotency is per (send, room) — a room whose
+        anchor already landed is skipped even when its twin's post failed.
+        """
         send = await self._repo.get(send_id)
         if send is None or send.topic_thread_id is None:
             logger.debug("lab_topic_anchor_skipped", send_id=send_id)
-            return
-        snapshot = await self._repo.read_snapshot(send_id)
-        if snapshot.header_message_id is not None:
-            logger.debug("lab_topic_anchor_present", send_id=send_id)
             return
         cfg = self._registry.get(send.lab_id)
         if cfg is None:
             logger.warning("lab_topic_anchor_lab_missing", send_id=send_id)
             return
-        force_lang(cfg.primary_room.language)
+        snapshot = await self._repo.read_snapshot(send_id)
         manager = await self._repo.manager_pseudonym(send_id)
         prior = await self._repo.has_event(send_id, LabEventType.TOPIC_RESTORED)
-        await self.post_topic_anchor(
-            send, cfg, send.topic_thread_id, snapshot, manager, restored=prior
-        )
+        surfaces = {s.room_id: s for s in await self._rooms.surfaces_for(send_id)}
+        for room in cfg.rooms_in_order:
+            surface = surfaces.get(room.room_id)
+            primary = room.room_id == cfg.primary_room.room_id
+            # The primary room's ids also live on the snapshot / `lab_sends`
+            # (backwards-read, mig lab/012), so a send that predates the surface
+            # rows is still recognised as already anchored.
+            header = (surface.header_message_id if surface else None) or (
+                snapshot.header_message_id if primary else None
+            )
+            if header is not None:
+                logger.debug(
+                    "lab_topic_anchor_present", send_id=send_id, room_id=room.room_id
+                )
+                continue
+            thread_id = (surface.thread_id if surface else None) or (
+                send.topic_thread_id if primary else None
+            )
+            if thread_id is None:
+                # This room's topic does not exist yet — `open_topic` creates it
+                # and fires this again.
+                logger.debug(
+                    "lab_topic_anchor_no_thread",
+                    send_id=send_id,
+                    room_id=room.room_id,
+                )
+                continue
+            force_lang(room.language)
+            board_id = (surface.board_message_id if surface else None) or (
+                send.board_message_id if primary else None
+            )
+            await self.post_topic_anchor(
+                send,
+                room,
+                thread_id,
+                snapshot,
+                manager,
+                restored=prior,
+                card_url=card_url_for(room.group_id, board_id),
+                primary=primary,
+            )
 
     async def post_topic_anchor(
         self,
         send: LabSend,
-        cfg: LabConfig,
+        room: RoomRef,
         thread_id: int,
         snapshot: LabSnapshot,
         manager: str | None,
         *,
         restored: bool,
+        card_url: str | None = None,
+        primary: bool = True,
     ) -> None:
-        """Post the pinned passport card into the (already-created) personal topic
-        and persist it as the header anchor. Called from open_topic's lazy
-        create/rebuild (F2-32: the ONLY topic-open path). The card rebuilds
-        1:1 from state and opens COLLAPSED (item 5) — the CLIENT expands its
-        groups (queue №10). The caller has already read `snapshot`/`manager`
-        (passed in to avoid a redundant fetch) and owns the `set_topic_thread`
-        bind (so topic_created fires once)."""
+        """Post the pinned passport card into ONE room's (already-created)
+        personal topic and persist it as that room's header anchor. Called from
+        open_topic's lazy create/rebuild (F2-32: the ONLY topic-open path). The
+        card rebuilds 1:1 from state and opens COLLAPSED (item 5) — the CLIENT
+        expands its groups (queue №10). The caller has already read
+        `snapshot`/`manager` (passed in to avoid a redundant fetch) and owns the
+        `set_topic_thread` bind (so topic_created fires once).
+
+        `card_url` is the 🗂 link back to THIS room's board card (T32)."""
         # SINGLE-COPY BY DESIGN — a CREATE, not a repaint. The rule this does not
-        # break: «any change to a girl repaints BOTH lab cards at once». There is
-        # no second copy to repaint here — this call is what brings the topic copy
-        # into existence, and the board copy is already current. Recorded in
-        # tests/apps/lab/test_card_edit_seam_drift.py's shrink-only allowlist.
+        # break: «any change to a girl repaints EVERY lab card at once». There is
+        # no second copy to repaint here — this call is what brings one room's
+        # topic copy into existence, and its board copy is already current.
+        # Recorded in tests/apps/lab/test_card_edit_seam_drift.py's shrink-only
+        # allowlist.
         msg = await post_card_photo(
             self._sender,
-            group_id=cfg.primary_room.group_id,
+            group_id=room.group_id,
             thread_id=thread_id,
             photo=send.passport_file_id,
             send=send,
             snapshot=snapshot,
             place="topic",
             jump_url=None,
+            card_url=card_url,
             manager=manager,
             photo_source=self._photo_source,
             dates=await card_dates_for(self._repo, send),
         )
         await self._sender.pin_chat_message(
-            cfg.primary_room.group_id, msg.message_id, disable_notification=True
+            room.group_id, msg.message_id, disable_notification=True
         )
-        await self._repo.set_header_message_id(send.id, msg.message_id)
+        await self._rooms.upsert_surface(
+            send.id, room.room_id, header_message_id=msg.message_id
+        )
+        if primary:
+            # `snapshot.header_message_id` is BACKWARDS-READ (mig lab/012): every
+            # consumer that still knows one topic card reads the primary room's.
+            await self._repo.set_header_message_id(send.id, msg.message_id)
         logger.info(
             "lab_topic_card_pinned",
             send_id=send.id,
+            room_id=room.room_id,
             message_id=msg.message_id,
             rebuilt=restored,
         )

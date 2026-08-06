@@ -72,6 +72,7 @@ async def post_card_photo(  # noqa: PLR0913
     manager: str | None,
     photo_source: PassportPhotoSource | None,
     dates: CardDates = NO_CARD_DATES,
+    card_url: str | None = None,
 ) -> Message:
     """Post the checklist card — the ONE place a card is created (board create +
     topic create/rebuild).
@@ -80,7 +81,10 @@ async def post_card_photo(  # noqa: PLR0913
     (owner, probe 4504). `photo_source` is kept in the signature because callers
     hold it and the two-rooms phase will need the mime again; the rich path does
     not re-upload — an id that cannot be a photo block simply yields a card with
-    no picture, which is strictly better than the crash it replaced."""
+    no picture, which is strictly better than the crash it replaced.
+
+    `card_url` is the topic copy's link back to the board card (T32); the board
+    copy ignores it, exactly as the topic copy ignores `jump_url`."""
     _ = photo_source
     return await sender.send_rich_message(
         group_id,
@@ -97,6 +101,7 @@ async def post_card_photo(  # noqa: PLR0913
             place=place,
             collected=snapshot.collected,
             jump_url=jump_url,
+            card_url=card_url,
         ),
     )
 
@@ -113,6 +118,7 @@ async def edit_card_caption(  # noqa: PLR0913
     manager: str | None,
     dates: CardDates = NO_CARD_DATES,
     log_event: str = "lab_board_edit_failed",
+    card_url: str | None = None,
 ) -> bool:
     """Repaint a live card in ONE edit — the block tree AND its keyboard.
 
@@ -138,6 +144,7 @@ async def edit_card_caption(  # noqa: PLR0913
             place=place,
             collected=snapshot.collected,
             jump_url=jump_url,
+            card_url=card_url,
         ),
         log_event=log_event,
     )

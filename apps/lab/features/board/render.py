@@ -72,6 +72,18 @@ def jump_url_for(group_id: int, send: LabSend) -> str | None:
     return jump_link(group_id, send.topic_thread_id)
 
 
+def card_url_for(group_id: int, board_message_id: int | None) -> str | None:
+    """The deep link back to a send's BOARD card, or None while it has none.
+
+    T32, the twin of `jump_url_for`. Both are `t.me/c/<internal>/<id>` — a forum
+    topic IS a message in its chat, so the same link math serves the topic's id
+    and the board card's message id, and `jump_link` stays the one place that
+    knows the supergroup offset."""
+    if board_message_id is None:
+        return None
+    return jump_link(group_id, board_message_id)
+
+
 class ClosedGlyph(StrEnum):
     """How a round ENDED, in one mark (lab-one §4.2).
 
@@ -194,20 +206,34 @@ def _mavzu_row(jump_url: str | None) -> list[list[InlineKeyboardButton]]:
     return [[topic_jump_button(BoardTemplates.topic(), jump_url=jump_url)]]
 
 
+def _card_row(card_url: str | None) -> list[list[InlineKeyboardButton]]:
+    """The 🗂 row — the topic card's link BACK to the board card (T32).
+
+    Green URL or nothing, for the same reason the 📂 row is: the board card is
+    posted before the topic one, so «no url» is a transient state the next
+    repaint closes, and a blue button here could only offer to create a second
+    board card."""
+    if card_url is None:
+        return []
+    return [[topic_jump_button(BoardTemplates.card(), jump_url=card_url)]]
+
+
 def card_keyboard(
     send: LabSend,
     *,
     place: CardPlace,
     collected: bool,
     jump_url: str | None,
+    card_url: str | None = None,
 ) -> InlineKeyboardMarkup:
     """The ONE checklist-card keyboard.
 
     queue №10: the [📋 Ro'yxat] toggle is GONE — the card is a rich message and
     the CLIENT expands a collapsed group, so there is nothing for the bot to
     toggle and nothing to persist. [📂 Mavzu] therefore takes the top row of its
-    own. `place="topic"` still omits it (the card already lives in the topic),
-    which leaves that card with no keyboard at all until it is ARRIVED.
+    own; `place="topic"` never carries it (that card already lives in the topic)
+    and carries [🗂 Kartochka] instead — the link BACK to the board card, where
+    the arrival buttons are (T32, queue §12 (7)).
 
     `collected` stays in the signature: the two-rooms phase paints from it, and
     the arrival pair below is the only thing that still varies by status.
@@ -216,7 +242,7 @@ def card_keyboard(
     and each copy is rendered under its own `force_lang`."""
     sid = send.id
     if place == "topic":
-        return InlineKeyboardMarkup(inline_keyboard=[])
+        return InlineKeyboardMarkup(inline_keyboard=_card_row(card_url))
 
     if send.status is LabSendStatus.ANNOUNCED:
         # item 6: the Mavzu button lives on the ANNOUNCED card too, and since T30
