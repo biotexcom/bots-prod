@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import contextlib
 import warnings
+from collections.abc import Awaitable, Callable
 from typing import Final
 
 import structlog
@@ -179,6 +180,28 @@ class PyrogramUserbot:
     async def delete_message(self, group_id: int, message_id: int) -> None:
         """The observer's twin delete — the userbot's own creator rights."""
         await self._client.delete_messages(group_id, message_id)
+
+    def watch_deletions(
+        self, on_deleted: Callable[[int, tuple[int, ...]], Awaitable[None]]
+    ) -> None:
+        """Call back whenever a human deletes lines in a supergroup (T37, C5).
+
+        The RAW update is the contract: pyrotgfork's high-level
+        `on_deleted_messages` shape for supergroups is unverified, while
+        `UpdateDeleteChannelMessages(channel_id, messages)` is a documented field
+        set the smoke test pins at the installed version. Anything else on the
+        raw stream is ignored — this handler sees every update there is."""
+
+        @self._client.on_raw_update()
+        async def _on_raw(
+            _client: object, update: object, *_rest: object
+        ) -> None:  # pragma: no cover — live wiring, probed at T20
+            if isinstance(update, raw.types.UpdateDeleteChannelMessages):
+                await on_deleted(
+                    int(update.channel_id), tuple(int(m) for m in update.messages)
+                )
+
+        del _on_raw  # registered by the decorator; the name itself is not used
 
 
 def as_flood_wait(exc: BaseException) -> FloodWaitError | None:

@@ -82,3 +82,58 @@ async def test_a_known_line_with_no_twin_is_marked_but_deletes_nothing() -> None
     assert deleted == 0
     assert feed.marked == [(_ROOM_ID, 7)]
     assert deleter.deleted == []
+
+
+async def test_a_twin_delete_failure_keeps_the_mark_and_pages() -> None:
+    """Deletion is best-effort by design: the mark is written FIRST and stays
+    written whatever Telegram says next. The feed's job is to record what
+    happened, and a twin that could not be removed does not un-happen it."""
+    import structlog
+
+    feed = _feed()
+
+    class _RefusingDeleter:
+        async def delete_message(self, group_id: int, message_id: int) -> None:
+            raise RuntimeError("MESSAGE_DELETE_FORBIDDEN")
+
+    with structlog.testing.capture_logs() as logs:
+        deleted = await mirror_deletion(
+            channel_id=_CHANNEL_ID,
+            message_ids=(500,),
+            feed=feed,
+            deleter=_RefusingDeleter(),
+        )
+
+    assert deleted == 0
+    assert feed.marked == [(_ROOM_ID, 500)]  # the mark stands
+    pages = [e for e in logs if e["event"] == "room_deletion_twin_failed"]
+    assert pages and pages[0]["log_level"] == "error"
+
+
+async def test_one_refused_twin_never_stops_the_next_one() -> None:
+    """The observer runs inside the userbot's raw-update loop; one room's
+    refusal must not take the observer down for every other room."""
+    feed = StubFeed(
+        room_for_group={_GROUP_ID: _ROOM_ID},
+        twins={
+            (_ROOM_ID, 500): TwinRef(group_id=_TWIN_GROUP_ID, message_id=901),
+            (_ROOM_ID, 501): TwinRef(group_id=_TWIN_GROUP_ID, message_id=902),
+        },
+    )
+
+    class _FirstOneRefuses:
+        def __init__(self) -> None:
+            self.deleted: list[tuple[int, int]] = []
+
+        async def delete_message(self, group_id: int, message_id: int) -> None:
+            if message_id == 901:
+                raise RuntimeError("MESSAGE_DELETE_FORBIDDEN")
+            self.deleted.append((group_id, message_id))
+
+    deleter = _FirstOneRefuses()
+    deleted = await mirror_deletion(
+        channel_id=_CHANNEL_ID, message_ids=(500, 501), feed=feed, deleter=deleter
+    )
+
+    assert deleted == 1
+    assert deleter.deleted == [(_TWIN_GROUP_ID, 902)]

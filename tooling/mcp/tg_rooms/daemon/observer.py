@@ -62,6 +62,11 @@ async def mirror_deletion(
     A message the feed does not know is NOT an error — a room holds plenty of
     lines that were never mirrored (a service plaque, anything posted before the
     room joined the feed), and deleting one of those must be a quiet no-op.
+
+    Deletion is BEST-EFFORT by design (T37): the mark is written first and stays
+    written whatever Telegram says next, because the feed's job is to record
+    what happened and a twin that could not be removed does not un-happen it. A
+    twin that is ALREADY gone is success — that is the state we were asking for.
     """
     group_id = bot_chat_id(channel_id)
     await logger.ainfo(
@@ -88,9 +93,29 @@ async def mirror_deletion(
             continue
         if twin is None:
             continue
-        await deleter.delete_message(twin.group_id, twin.message_id)
-        deleted += 1
+        if await _delete_twin(deleter, twin):
+            deleted += 1
     await logger.ainfo(
         "room_deletion_mirror_completed", group_id=group_id, deleted=deleted
     )
     return deleted
+
+
+async def _delete_twin(deleter: TwinDeleter, twin: TwinRef) -> bool:
+    """Remove one twin, degrading loudly.
+
+    The exception set is deliberately WIDE (`Exception`): this runs inside the
+    userbot's raw-update loop, where an unhandled error would take down the
+    observer for every room, and the MTProto library's refusals are not a set
+    this module can enumerate honestly. The page is what makes it visible — the
+    one thing a swallowed error must never be."""
+    try:
+        await deleter.delete_message(twin.group_id, twin.message_id)
+    except Exception:
+        await logger.aexception(
+            "room_deletion_twin_failed",
+            group_id=twin.group_id,
+            message_id=twin.message_id,
+        )
+        return False
+    return True

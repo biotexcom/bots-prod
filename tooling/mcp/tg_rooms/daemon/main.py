@@ -103,10 +103,30 @@ async def main() -> None:  # pragma: no cover — the live wiring, probed at T20
             config.error_topic_id,
         )
 
+    import asyncpg
+
+    from tooling.mcp.tg_rooms.daemon.deletion_feed import PostgresDeletionFeed
+    from tooling.mcp.tg_rooms.daemon.observer import mirror_deletion
     from tooling.mcp.tg_rooms.daemon.userbot import PyrogramUserbot
 
     userbot = PyrogramUserbot(config)
     await userbot.start()
+    # T37: a bot cannot see a human delete a message; the userbot can, and it
+    # holds the creator rights that let it remove the twin. Its own small pool —
+    # the daemon runs outside the bot process and shares nothing with it.
+    pool = await asyncpg.create_pool(config.dsn, min_size=1, max_size=2)
+    assert pool is not None
+    feed = PostgresDeletionFeed(pool)
+
+    async def _on_deleted(channel_id: int, message_ids: tuple[int, ...]) -> None:
+        await mirror_deletion(
+            channel_id=channel_id,
+            message_ids=message_ids,
+            feed=feed,
+            deleter=userbot,
+        )
+
+    userbot.watch_deletions(_on_deleted)
     stop = asyncio.Event()
     install_signal_handlers(stop)
     spawn(heartbeat(userbot.is_connected), name="tg_rooms_heartbeat")
@@ -116,6 +136,7 @@ async def main() -> None:  # pragma: no cover — the live wiring, probed at T20
     finally:
         serving.cancel()
         await userbot.stop()
+        await pool.close()
 
 
 if __name__ == "__main__":  # pragma: no cover
