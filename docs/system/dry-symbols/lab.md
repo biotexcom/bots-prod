@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: a53b78bf4 · symbols 227 · documented 155 · undocumented 72 -->
+<!-- generated: 6f4a9d7b5 · symbols 229 · documented 157 · undocumented 72 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:204`
@@ -52,6 +52,7 @@
 ## create
 `create_board_router() -> Router` · `apps/lab/features/board/handlers.py:192`
 `create_lab_dialog_router() -> Router` · `apps/lab/features/dialog/handlers.py:97`
+`create_room_mirror_router() -> Router` — The mirror router — one message handler, and it never consumes. · `apps/lab/features/rooms/handlers.py:55`
 `create_rooms_router() -> Router` — The join-request router: one handler, one decision per arrival. · `apps/lab/features/rooms/join.py:22`
 `create_send(contact_id, lab_id, program, passport_file_id, passport_name, appointment_date, carry_from_send_id, reschedule_of) -> int` · `apps/lab/adapters/lab_link.py:33`
 `create_send(lab_id, program, passport_file_id, contact_id, appointment_date) -> int` — INSERT a send (status announced) + its `announced` event, atomically. · `apps/lab/repositories/lab_repo.py:87`
@@ -212,6 +213,7 @@
 `match_perception(facts, snapshot, file_kind, passport_dob, arrived_sibling_names, disarm_sibling_belt) -> MatchVerdict` — The whole matcher: one reading + her panel → slots, or an escalation. · `apps/lab/services/slot_matcher.py:477`
 `merge_snapshot_for_program(snap, program) -> LabSnapshot` — Re-cut the panel for a NEW program (fix-3 §4.14), keeping what survives. · `apps/lab/models/snapshot.py:124`
 `mime_of(file_id) -> str | None` — The mime recorded when the file was captured — None when the file has · `apps/lab/services/passport_photo_source.py:53`
+`mirror_room_message(msg, registry, roster, mirror, repo) -> None` — Carry one human message into the twin room. Never raises at the caller. · `apps/lab/features/rooms/handlers.py:76`
 `no_show_line(date_str) -> str` — She did not come on the day she was due (never the press day). · `apps/lab/features/board/templates.py:132`
 `not_came() -> str` · `apps/lab/features/board/templates.py:36`
 `open_topic(send_id, operator_id) -> int` — Ensure the personal topic exists (create / rebuild) and return its id. · `apps/lab/services/board_service.py:259`

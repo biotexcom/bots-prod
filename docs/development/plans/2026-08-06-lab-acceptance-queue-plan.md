@@ -2316,8 +2316,34 @@ Commit: `feat(lab-acceptance-queue): T34 the room translator (Gemini Flash behin
 
 ### T35 — The mirror engine (messages · files · albums · replies)
 
+**AMENDED at Execute (A-E3-7) — the mirror handler must not CONSUME the message.** aiogram stops
+propagation on the first matching handler, so a mirror that ran first and returned normally would
+silently switch off the board's file intake and the dialog's brain entry. It `raise SkipHandler`s
+instead, which resumes propagation to the sibling routers. That ordering is also what makes T40
+safe: a line is mirrored because it was SAID, not because a later handler chose to act on it.
+
+**AMENDED at Execute (A-E3-8) — the rooms router carries the group filter and the guard.** It runs
+FIRST (`PRIORITY` 0), so it cannot inherit the board's access check; without its own, an outsider's
+words would be copied into the twin room and only then deleted. The guard is also where the ECHO
+protection lives (it drops bot-authored messages before any handler), which is why test 7 pins the
+guard's wiring rather than a branch inside the mirror.
+
+**AMENDED at Execute (A-E3-9) — the album test asserts T6's shape, not a caption.**
+`post_file_albums` has no caption parameter: the owner's live ruling on queue №9 was «the pack
+rides ONE album and the words REPLY to it», which T6 implemented and this reuses verbatim. The test
+is `::test_an_album_is_partitioned_and_the_words_anchor_to_it`.
+
+**AMENDED at Execute (A-E3-10) — nine test containers needed `RoomsProvider` + `LlmUsageProvider`.**
+`LabProvider.room_mirror` composes `RoomFeed` and `GeminiTranslator`, and dishka validates the WHOLE
+graph at container build; `libs/providers/` is never auto-discovered (DI §6). Every test container
+that builds the lab graph now lists both, and `apps/lab/features/rooms/handlers.py` imports
+`LabRepository` at RUNTIME (a `TYPE_CHECKING` import + `from __future__ import annotations` makes
+the annotation a string dishka cannot resolve — nine E2E errors said so).
+
 **Files:** NEW `libs/rooms/mirror.py` · NEW `apps/lab/features/rooms/handlers.py` ·
-`apps/lab/features/rooms/__init__.py` (router `setup()` discovered by `auto_discover`) · tests.
+`apps/lab/features/rooms/__init__.py` (the EXISTING router gains the mirror sub-router, the group
+filter and the per-room guard — D-E3-1) · `apps/lab/providers/lab.py` (`room_mirror`) ·
+`.claude/skills/dry/cards-libs-rooms.md` · nine test containers · tests.
 
 **Interfaces**
 ```python

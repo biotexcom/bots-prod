@@ -1,0 +1,286 @@
+"""The mirror — every human word said in one room appears in the other (T35).
+
+A lab is a PAIR of rooms, one per language, and the whole point is that nobody
+has to choose which one to write in. Somebody speaks Uzbek in the Uzbek room and
+the Russian room sees the same words in Russian, under the same name, in the same
+place, quoting the same message.
+
+Three rules the shape enforces:
+
+- **The feed is written BEFORE the twin is posted.** A post that fails leaves a
+  recoverable row rather than a lost line (norms §4).
+- **A word is never dropped.** A translation the engine could not produce degrades
+  to the ORIGINAL text plus a page (`room_mirror_untranslated`); a girl's topic
+  with no twin surface yet is skipped LOUDLY rather than posted into General,
+  where it would be visible to a room that is not her conversation (C14).
+- **No aiogram type crosses this seam** (`handlers.md` §3). The handler flattens
+  its `Message` into `MirrorMessage`, a frozen record of primitives, so this
+  module can be tested without a Telegram object anywhere in sight.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Protocol
+from uuid import uuid4
+
+import structlog
+from aiogram.types import ReplyParameters
+from structlog.contextvars import bound_contextvars
+
+from libs.rooms.feed import FeedRow, RoomFeed
+from libs.rooms.models import AuthorKind, FeedKind, RoomPlace, RoomRef
+from libs.telegram.media_albums import post_file_albums
+from libs.telegram.speech import compose_relayed_speech
+from libs.topics.topic_service import GENERAL_THREAD_ID
+
+if TYPE_CHECKING:
+    from libs.models.enums import FileKind, SpeakerRole
+    from libs.rooms.translator import RoomTranslator
+    from libs.telegram.group_sender import GroupSender
+
+logger = structlog.get_logger(__name__)
+
+
+class RoomSurface(Protocol):
+    """Where one send lives in one room. The mirror needs only the thread."""
+
+    @property
+    def thread_id(self) -> int | None:
+        """The girl's topic in THIS room, or None before it is created."""
+        ...
+
+
+class SendSurfaces(Protocol):
+    """The per-(send, room) surface rows — a PORT, so `libs` never imports `apps`.
+
+    `apps.lab.repositories.lab_rooms_repo.LabRoomsRepository` satisfies it
+    structurally (`python-layered-architecture`: a port is defined WITH its
+    consumer and implemented in the adapter)."""
+
+    async def surface_in(self, send_id: int, room_id: int) -> RoomSurface | None:
+        """One send's surfaces in one room, or None before it has any."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class MirrorMessage:
+    """One human message, flattened to primitives (`handlers.md` §3).
+
+    `speaker_role` is resolved by the HANDLER at write time and travels with the
+    message, so a later role change never rewrites who somebody was when they
+    spoke (C18). `from_name` is the speaker's own display name: everyone in the
+    room already sees it on the original, so the twin carrying it hides nothing
+    and invents nothing.
+    """
+
+    message_id: int
+    from_id: int
+    from_name: str
+    speaker_role: SpeakerRole
+    place: RoomPlace
+    thread_id: int | None = None
+    send_id: int | None = None
+    contact_id: int | None = None
+    text: str | None = None
+    files: tuple[tuple[str, FileKind], ...] = ()
+    reply_to_message_id: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class MirrorReaction:
+    """One reaction, flattened. An EMPTY `emoji` is a removal, which is exactly
+    how Telegram reports it — the same call with nothing in it."""
+
+    message_id: int
+    actor_id: int
+    emoji: tuple[str, ...] = ()
+
+
+class RoomMirror:
+    """Carries messages, edits and reactions from one room into its twin."""
+
+    __slots__ = ("_feed", "_sender", "_surfaces", "_translator")
+
+    def __init__(
+        self,
+        *,
+        sender: GroupSender,
+        feed: RoomFeed,
+        translator: RoomTranslator,
+        surfaces: SendSurfaces,
+    ) -> None:
+        self._sender = sender
+        self._feed = feed
+        self._translator = translator
+        self._surfaces = surfaces
+
+    async def mirror_message(
+        self, *, origin: RoomRef, twin: RoomRef, msg: MirrorMessage
+    ) -> None:
+        """Record the line, then say it in the other room."""
+        with bound_contextvars(flow_run_id=str(uuid4())):
+            logger.info(
+                "room_mirror_started",
+                room_id=origin.room_id,
+                twin_room_id=twin.room_id,
+                message_id=msg.message_id,
+                place=msg.place,
+            )
+            origin_id = await self._feed.append(self._origin_row(origin, msg))
+            thread_id = await self._twin_thread(twin, msg)
+            if thread_id is None:
+                logger.warning(
+                    "room_mirror_no_twin_surface",
+                    twin_room_id=twin.room_id,
+                    send_id=msg.send_id,
+                    message_id=msg.message_id,
+                )
+                return
+            text = await self._twin_text(msg, origin=origin, twin=twin)
+            posted_id = await self._post(origin, twin, thread_id, msg, text)
+            await self._feed.append(
+                self._twin_row(twin, msg, posted_id, text, mirror_of=origin_id)
+            )
+            logger.info(
+                "room_mirror_completed",
+                room_id=origin.room_id,
+                twin_room_id=twin.room_id,
+                message_id=msg.message_id,
+                twin_message_id=posted_id,
+            )
+
+    async def _twin_thread(self, twin: RoomRef, msg: MirrorMessage) -> int | None:
+        """Where in the twin room this line belongs.
+
+        General maps to General — the two rooms' board threads are the same
+        place. A girl's topic maps through `room_send_surfaces`, because her
+        topic in the twin room is a DIFFERENT thread id in a different chat, and
+        posting into the wrong one would put her conversation somewhere it does
+        not belong. None = the twin has no such place yet (C14): the caller skips
+        the line loudly and the watchman's `ensure_send_surface` creates it.
+        """
+        if msg.place == "general":
+            return GENERAL_THREAD_ID
+        if msg.send_id is None:
+            return None
+        surface = await self._surfaces.surface_in(msg.send_id, twin.room_id)
+        return surface.thread_id if surface is not None else None
+
+    async def _twin_text(
+        self, msg: MirrorMessage, *, origin: RoomRef, twin: RoomRef
+    ) -> str | None:
+        """The words as the twin room should read them.
+
+        A failed translation degrades to the ORIGINAL and pages: the other room
+        seeing a line it has to puzzle over beats it never seeing the line."""
+        if not msg.text:
+            return None
+        translated = await self._translator.translate(
+            msg.text,
+            source=origin.language,
+            target=twin.language,
+            contact_id=msg.contact_id,
+        )
+        if translated is None:
+            logger.error(
+                "room_mirror_untranslated",
+                room_id=origin.room_id,
+                twin_room_id=twin.room_id,
+                message_id=msg.message_id,
+            )
+            return msg.text
+        return translated
+
+    async def _post(
+        self,
+        origin: RoomRef,
+        twin: RoomRef,
+        thread_id: int,
+        msg: MirrorMessage,
+        text: str | None,
+    ) -> int:
+        """Post the twin: files as one album, the words anchored under it.
+
+        The shape is T6's, deliberately — the owner's live ruling on queue №9 was
+        «the pack rides ONE album and the words REPLY to it», and a mirrored pack
+        is the same pack. An explicit reply (the speaker quoting something) beats
+        the pack's head, because that is the speaker's own fact."""
+        file_ids = (
+            await post_file_albums(self._sender, twin.group_id, thread_id, msg.files)
+            if msg.files
+            else []
+        )
+        quoted = await self._twin_anchor(origin, msg)
+        anchor = quoted if quoted is not None else next(iter(file_ids), None)
+        if text is None:
+            # A caption-less pack: the album IS the message, and its first item
+            # is what a later reply has to be able to point at.
+            return next(iter(file_ids), 0)
+        sent = await self._sender.send_message(
+            twin.group_id,
+            message_thread_id=thread_id,
+            text=compose_relayed_speech(msg.speaker_role, msg.from_name, text),
+            # F2-45: relayed speech is HTML (bold name) — every site that
+            # composes it declares the parse mode.
+            parse_mode="HTML",
+            reply_parameters=(
+                ReplyParameters(message_id=anchor) if anchor is not None else None
+            ),
+        )
+        return int(sent.message_id)
+
+    async def _twin_anchor(self, origin: RoomRef, msg: MirrorMessage) -> int | None:
+        """The twin of the message this one replies to, or None.
+
+        The quoted message lives in the ORIGIN room, so that is the room the feed
+        is asked about. A quote whose target has no twin — it was deleted, or it
+        predates the mirror — drops the QUOTE and keeps the message: a reply
+        nobody can follow is still worth more than a reply nobody receives."""
+        if msg.reply_to_message_id is None:
+            return None
+        row = await self._feed.twin_of(origin.room_id, msg.reply_to_message_id)
+        return row.message_id if row is not None else None
+
+    def _origin_row(self, origin: RoomRef, msg: MirrorMessage) -> FeedRow:
+        return FeedRow(
+            room_id=origin.room_id,
+            place=msg.place,
+            message_id=msg.message_id,
+            author_id=msg.from_id,
+            author_kind=AuthorKind.HUMAN,
+            lang=origin.language,
+            kind=FeedKind.MESSAGE,
+            contact_id=msg.contact_id,
+            send_id=msg.send_id,
+            thread_id=msg.thread_id,
+            speaker_role=str(msg.speaker_role),
+            text=msg.text,
+            telegram_file_id=msg.files[0][0] if msg.files else None,
+            reply_to_message_id=msg.reply_to_message_id,
+        )
+
+    def _twin_row(
+        self,
+        twin: RoomRef,
+        msg: MirrorMessage,
+        message_id: int,
+        text: str | None,
+        *,
+        mirror_of: int,
+    ) -> FeedRow:
+        return FeedRow(
+            room_id=twin.room_id,
+            place=msg.place,
+            message_id=message_id,
+            author_id=msg.from_id,
+            author_kind=AuthorKind.BOT_MIRROR,
+            lang=twin.language,
+            kind=FeedKind.MESSAGE,
+            contact_id=msg.contact_id,
+            send_id=msg.send_id,
+            speaker_role=str(msg.speaker_role),
+            text=text,
+            telegram_file_id=msg.files[0][0] if msg.files else None,
+            mirror_of=mirror_of,
+        )

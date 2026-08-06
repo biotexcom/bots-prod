@@ -37,6 +37,8 @@ from apps.potential.providers.thread_notify import ThreadNotifyProvider
 from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from libs.core.config import Settings, get_settings
 from libs.providers import get_libs_providers
+from libs.providers.llm_usage import LlmUsageProvider
+from libs.providers.rooms import RoomsProvider
 from main import create_dp
 from tests.mock_server import MockTelegramBot
 from tests.mock_server.e2e_harness import _filter_providers
@@ -164,7 +166,11 @@ async def lab_e2e_bot(
         container = make_async_container(
             *_filter_providers(get_libs_providers()),
             *lab_providers,
-            LabSinkProvider(),  # C-Exec-4: the sink dep of Send/Intake services
+            LabSinkProvider(),
+        # T35: LabProvider.room_mirror composes the room feed, and a
+        # libs provider is never auto-discovered (DI §6).
+        RoomsProvider(),
+        LlmUsageProvider(),  # the translator's cost row (DI §6: by hand)  # C-Exec-4: the sink dep of Send/Intake services
             MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook
             # Change 17: the sink now posts the thread, so its notifier must be
             # in the graph — it is what makes the lab's answer reach a manager.

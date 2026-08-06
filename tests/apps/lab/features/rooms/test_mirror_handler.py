@@ -1,0 +1,183 @@
+"""T35, the lab side: which messages reach the mirror, and with what facts.
+
+The seam takes primitives, so this file's job is the flattening — that the
+handler puts the right room, the right send and the right speaker on the record,
+and that it never SWALLOWS the message the board and the dialog still need.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+from unittest.mock import AsyncMock
+
+import pytest
+from aiogram.types import Chat, Document, Message, PhotoSize, User
+
+from apps.lab.config import LabConfig
+from apps.lab.features.rooms.handlers import mirror_room_message
+from apps.lab.models.send import LabSend
+from apps.lab.repositories.lab_repo import LabRepository
+from libs.models.enums import SpeakerRole
+from libs.rooms.mirror import RoomMirror
+from libs.rooms.roster import RoomRoster
+from tests.apps.lab.conftest import one_room, two_rooms
+
+_UZ_GROUP = -1_001_000_000_001
+_RU_GROUP = -1_001_000_000_002
+_SPEAKER = 8_542_208_463
+LAB_ID = 7
+
+_REGISTRY = {
+    LAB_ID: LabConfig(lab_id=LAB_ID, name="Lab", rooms=two_rooms(_UZ_GROUP, _RU_GROUP))
+}
+
+
+def _message(chat_id: int = _UZ_GROUP, **overrides: Any) -> Message:
+    base: dict[str, Any] = {
+        "message_id": 900,
+        "date": datetime(2026, 8, 6, tzinfo=UTC),
+        "chat": Chat(id=chat_id, type="supergroup"),
+        "from_user": User(
+            id=_SPEAKER, is_bot=False, first_name="Sabina", last_name="Y."
+        ),
+        "text": "Assalomu alaykum",
+        "message_thread_id": 55,
+    }
+    return Message(**{**base, **overrides}).as_(AsyncMock())
+
+
+def _roster(role: SpeakerRole | None = SpeakerRole.LAB_OPERATOR) -> RoomRoster:
+    roster = AsyncMock(spec=RoomRoster)
+    roster.role_of.return_value = role
+    return roster
+
+
+def _repo(send: LabSend | None) -> LabRepository:
+    repo = AsyncMock(spec=LabRepository)
+    repo.by_thread.return_value = send
+    return repo
+
+
+async def test_a_girl_topic_line_carries_her_send_and_her_room(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    mirror = AsyncMock(spec=RoomMirror)
+    send = make_lab_send(send_id=5, lab_id=LAB_ID, contact_id=42, topic_thread_id=55)
+
+    await mirror_room_message(
+        _message(), _REGISTRY, _roster(), mirror, _repo(send)
+    )
+
+    kwargs = mirror.mirror_message.await_args.kwargs
+    assert kwargs["origin"].group_id == _UZ_GROUP
+    assert kwargs["twin"].group_id == _RU_GROUP
+    msg = kwargs["msg"]
+    assert (msg.place, msg.send_id, msg.contact_id) == ("girl_topic", 5, 42)
+    assert msg.speaker_role is SpeakerRole.LAB_OPERATOR
+    assert msg.from_name == "Sabina Y."
+
+
+async def test_a_general_line_is_mirrored_without_a_send() -> None:
+    mirror = AsyncMock(spec=RoomMirror)
+
+    await mirror_room_message(
+        _message(message_thread_id=None),
+        _REGISTRY,
+        _roster(),
+        mirror,
+        _repo(None),
+    )
+
+    msg = mirror.mirror_message.await_args.kwargs["msg"]
+    assert (msg.place, msg.send_id) == ("general", None)
+
+
+async def test_a_girl_topic_with_no_live_send_is_plain_chatter() -> None:
+    mirror = AsyncMock(spec=RoomMirror)
+
+    await mirror_room_message(_message(), _REGISTRY, _roster(), mirror, _repo(None))
+
+    mirror.mirror_message.assert_not_awaited()
+
+
+async def test_a_speaker_who_is_not_on_the_roster_is_not_copied() -> None:
+    """The guard refuses an outsider before this runs; if the roster changed
+    mid-flight, copying words we would not have accepted is worse than dropping
+    them."""
+    mirror = AsyncMock(spec=RoomMirror)
+
+    await mirror_room_message(
+        _message(), _REGISTRY, _roster(None), mirror, _repo(None)
+    )
+
+    mirror.mirror_message.assert_not_awaited()
+
+
+async def test_a_lab_with_one_room_has_nowhere_to_mirror_to(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    mirror = AsyncMock(spec=RoomMirror)
+    registry = {LAB_ID: LabConfig(lab_id=LAB_ID, name="Lab", rooms=one_room(_UZ_GROUP))}
+    send = make_lab_send(send_id=5, lab_id=LAB_ID, topic_thread_id=55)
+
+    await mirror_room_message(_message(), registry, _roster(), mirror, _repo(send))
+
+    mirror.mirror_message.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "kind"),
+    [
+        (
+            "photo",
+            [PhotoSize(file_id="AgAC1", file_unique_id="u1", width=1, height=1)],
+            "photo",
+        ),
+        ("document", Document(file_id="BQAC1", file_unique_id="u2"), "document"),
+    ],
+)
+async def test_a_file_travels_by_the_kind_telegram_gave_it(
+    make_lab_send: Callable[..., LabSend],
+    field: str,
+    value: object,
+    kind: str,
+) -> None:
+    mirror = AsyncMock(spec=RoomMirror)
+    send = make_lab_send(send_id=5, lab_id=LAB_ID, topic_thread_id=55)
+
+    await mirror_room_message(
+        _message(text=None, caption="qarang", **{field: value}),
+        _REGISTRY,
+        _roster(),
+        mirror,
+        _repo(send),
+    )
+
+    msg = mirror.mirror_message.await_args.kwargs["msg"]
+    assert msg.files[0][1] == kind
+    assert msg.text == "qarang"  # the caption IS the words
+
+
+def test_the_handler_hands_the_message_on_instead_of_swallowing_it() -> None:
+    """The board's file intake and the dialog's brain entry are still owed this
+    message. Without `SkipHandler` the mirror — which runs FIRST — would consume
+    every line in the room and silently switch both of them off."""
+    source = Path("apps/lab/features/rooms/handlers.py").read_text(encoding="utf-8")
+    assert "raise SkipHandler" in source
+
+
+def test_the_mirror_never_sees_a_bot_message() -> None:
+    """The echo guard, and it is not the mirror's own: `TopicGroupGuard` drops
+    every bot-authored message before any handler runs, so the bot's own twin
+    post cannot come back round and be mirrored again. Pinned HERE because the
+    loop it prevents is this feature's, not the guard's."""
+    guard = Path("libs/middleware/feature/topic_group_guard.py").read_text(
+        encoding="utf-8"
+    )
+    assert "msg.from_user.is_bot" in guard
+    rooms = Path("apps/lab/features/rooms/__init__.py").read_text(encoding="utf-8")
+    assert "TopicGroupGuard" in rooms
+    assert "router.message.outer_middleware(" in rooms

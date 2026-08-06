@@ -28,8 +28,11 @@ from libs.files.repo import FilesRepository
 from libs.flows.delivered_refs import DeliveredRefsRepo
 from libs.flows.observer_protocols import ProposalStateReader
 from libs.lab_link import CandidateLabSink, CollectedSetReader, LabDispatcher
+from libs.rooms.feed import RoomFeed
+from libs.rooms.mirror import RoomMirror
 from libs.rooms.models import OwnerKind
 from libs.rooms.repo import RoomsRepository
+from libs.rooms.translator import GeminiTranslator
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
 
@@ -72,6 +75,23 @@ class LabProvider(Provider):
     def lab_rooms_repo(self, pool: asyncpg.Pool) -> LabRoomsRepository:
         # T30: where a send's card and topic live in EACH room.
         return LabRoomsRepository(pool)
+
+    @provide(scope=Scope.REQUEST)
+    def room_mirror(
+        self,
+        sender: GroupSender,
+        feed: RoomFeed,
+        translator: GeminiTranslator,
+        rooms: LabRoomsRepository,
+    ) -> RoomMirror:
+        """T35: the seam that carries a human line into the twin room.
+
+        REQUEST scope like the repositories it composes; the translator it holds
+        is the APP-scoped Gemini bundle, injected as the concrete type because
+        there is exactly one implementation of the port (rule of three)."""
+        return RoomMirror(
+            sender=sender, feed=feed, translator=translator, surfaces=rooms
+        )
 
     @provide(scope=Scope.APP)
     def passport_photo_source(

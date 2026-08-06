@@ -11,6 +11,7 @@ later — which is why it lives in `libs/` rather than inside either app.
 - `libs.rooms.roster` — the ONE allowed set of a room, across four professions
 - `libs.rooms.tags` — the member tag: the role's word, in the room's language
 - `libs.rooms.translator` — one line, carried into the other room's language
+- `libs.rooms.mirror` — every human word said in one room, said in the other
 - `libs.providers.rooms` — the DI wiring for all three (manual, DI §6)
 
 ### libs.rooms.models
@@ -151,3 +152,34 @@ later — which is why it lives in `libs/` rather than inside either app.
   None, the Latin guard, the usage row, both short circuits).
 - **Example:** `await translator.translate(line, source="uz", target="ru",
   contact_id=send.contact_id)`.
+
+### libs.rooms.mirror
+`libs/rooms/mirror.py`
+**Card scope:** paths `libs/rooms/mirror.py` · verified `HEAD`
+- **Use when:** something said in one room has to appear in the other.
+  `RoomMirror.mirror_message(origin=, twin=, msg=)` is the whole surface;
+  `MirrorMessage` / `MirrorReaction` are frozen records of PRIMITIVES, so no
+  aiogram type crosses the seam (`handlers.md` §3) and the engine tests without
+  a Telegram object anywhere.
+- **Extension points:** `SendSurfaces` is the PORT that answers «where does this
+  send live in that room» — `apps.lab.repositories.lab_rooms_repo.LabRoomsRepository`
+  satisfies it structurally, so `libs` never imports `apps`, and the doctor's
+  own repository can satisfy it later unchanged. `speaker_role` travels ON the
+  message (resolved at write time, C18) rather than being looked up here, so a
+  later role change never rewrites who somebody was when they spoke.
+- **The three rules the shape enforces:** the feed row is written BEFORE the twin
+  is posted (a failed post leaves a recoverable row); a failed translation
+  degrades to the ORIGINAL words plus `room_mirror_untranslated` at ERROR; a
+  girl's topic with no twin surface is skipped LOUDLY (C14) rather than posted
+  into General, where her conversation does not belong.
+- **NOT for / do not merge with:** `libs.rooms.feed`, which STORES what was said
+  and talks to no one; `libs.telegram.speech`, which FORMATS one relayed line;
+  `apps.lab.features.board.card_sync`, which repaints CARDS in every room (state,
+  not conversation). Echo prevention is NOT here either — `TopicGroupGuard` drops
+  bot-authored messages before any handler runs.
+- **Guard:** `tests/libs/rooms/test_mirror.py` (the round trip, the same file_id,
+  the album anchor, replies and lost replies, the untranslated degrade, the
+  missing twin surface, both feed rows) +
+  `tests/apps/lab/features/rooms/test_mirror_handler.py` (the flattening and the
+  `SkipHandler` that keeps the board and the dialog alive).
+- **Example:** `await mirror.mirror_message(origin=room, twin=twin, msg=MirrorMessage(...))`.

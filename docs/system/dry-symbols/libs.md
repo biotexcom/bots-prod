@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: a53b78bf4 · symbols 772 · documented 479 · undocumented 293 -->
+<!-- generated: 6f4a9d7b5 · symbols 779 · documented 486 · undocumented 293 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -481,6 +481,10 @@
 `submit(channel, telegram_id, name, age, phone_e164, has_ad) -> IntakeOutcome` — Create/refresh/keep/skip a contact for this phone in ONE transaction. · `libs/ad_intake/service.py:42`
 `submit(key, line, urgent) -> None` — Enqueue a line and (re)arm the topic's debounce; `urgent` flushes now. · `libs/flows/topic_turns.py:322`
 
+## surface
+`surface_config(surface) -> SurfaceConfig` · `libs/llm/engine/normalizer_surface.py:86`
+`surface_in(send_id, room_id) -> RoomSurface | None` — One send's surfaces in one room, or None before it has any. · `libs/rooms/mirror.py:61`
+
 ## sweep
 `sweep(source, now, on_deleted) -> int` — Delete every overdue + deletable topic; clear its thread cache. A · `libs/topics/topic_service.py:295`
 `sweep_orphans_once() -> int` · `libs/files/reconcile.py:112`
@@ -577,6 +581,7 @@
 `md_to_telegram_html(text, quote) -> str` — Escape `text`, then convert the **bold** / *italic* / `code` subset, · `libs/telegram/markdown_html.py:57`
 `members(lab_id) -> list[RosterMember]` — Everyone who belongs, for `sync_group_members` to compare against. · `libs/rooms/roster.py:98`
 `mime_of(file_id) -> str | None` — The mime recorded at capture time, or None when the file has no row. · `libs/telegram/file_send.py:143`
+`mirror_message(origin, twin, msg) -> None` — Record the line, then say it in the other room. · `libs/rooms/mirror.py:118`
 `move_to_trash_on_conn(conn, contact_id, reason, by) -> None` · `libs/repositories/protocols.py:93`
 `mrz_candidate_line(fields) -> str | None` — The RAW MRZ data line a read produced, whatever length it came out at. · `libs/core/passport_dates.py:88`
 `normalize_phone(raw) -> str` — Strip spaces, dashes and the leading ``+`` → digit-only storage/lookup form. · `libs/core/phone.py:42`
@@ -618,7 +623,6 @@
 `static_prompt(getter) -> AsyncStrGetter` — Adapt a sync no-arg bilingual template method to `AsyncStrGetter`. · `libs/templates/flows.py:152`
 `strip_leading_question_icon(body, log_extra) -> str` — Drop a leading ❓ from a reply body (and say so in the log). · `libs/flows/brain_markers.py:235`
 `styled_button(text, callback_data, url, style) -> InlineKeyboardButton` · `libs/telegram/colored_button.py:26`
-`surface_config(surface) -> SurfaceConfig` · `libs/llm/engine/normalizer_surface.py:86`
 `tag_for(role, language) -> str | None` — The word to stamp on this person in this room, or None for no tag. · `libs/rooms/tags.py:45`
 `text_input() -> str` — Universal text-input prompt — `«Введите текст…»` / `«Matn kiriting…»`. · `libs/templates/flows.py:29`
 `to_bytes() -> bytes` · `libs/reporting/workbook.py:199`
@@ -712,6 +716,8 @@
 `ManagerRoleReader` — BatchService — get active managers for position calc. · `libs/repositories/protocols.py:24`
 `ManagerSeat` — A round-robin candidate: who, what name, last ad-lead assignment. · `libs/ad_intake/models.py:10`
 `MediaAttachment` — One in-memory file handed DIRECTLY to the model as a streaming-input · `libs/llm/engine/claude_process_manager.py:95`
+`MirrorMessage` — One human message, flattened to primitives (`handlers.md` §3). · `libs/rooms/mirror.py:66`
+`MirrorReaction` — One reaction, flattened. An EMPTY `emoji` is a removal, which is exactly · `libs/rooms/mirror.py:90`
 `MrzChecksPayload` — The `mrz_checks` block of the tool payload (fix-3 Post-work: a typo in · `libs/llm/mcp/tools/read_file.py:56`
 `MrzVerdict` · `libs/core/mrz.py:17`
 `ObserverProposalKind` — What the observer proposed — the fate table's analytics key. · `libs/flows/observer_proposals.py:49`
@@ -749,6 +755,7 @@
 `ReportTemplates` · `libs/templates/report.py:12`
 `RoomRef` — The three facts a caller needs to speak into a room. · `libs/rooms/models.py:38`
 `RoomRow` — One `call_bot.rooms` row. · `libs/rooms/models.py:47`
+`RoomSurface` — Where one send lives in one room. The mirror needs only the thread. · `libs/rooms/mirror.py:45`
 `RoomTranslator` — What the mirror needs to speak a line into the other room. · `libs/rooms/translator.py:48`
 `RosterMember` — One person who belongs in a lab's rooms. · `libs/rooms/roster.py:69`
 `RouteRule` — WHICH precedence rule fired — logged so any read is reconstructable. · `libs/vision/route.py:59`
@@ -756,6 +763,7 @@
 `ScheduledJob` · `libs/scheduler/scheduler.py:24`
 `SelfReportCheck` — The brain's own `[[SELF: …]]` facts vs what its reply actually did. · `libs/llm/hooks/claim_guard.py:84`
 `SendOpts` — How the message carrying the file is decorated — one value the photo and · `libs/telegram/file_send.py:152`
+`SendSurfaces` — The per-(send, room) surface rows — a PORT, so `libs` never imports `apps`. · `libs/rooms/mirror.py:54`
 `SessionRoute` — How a `run_once` turn is placed — beyond the bare `chat_id` (ф5а). · `libs/llm/engine/claude_runner.py:124`
 `SheetSpec` · `libs/reporting/workbook.py:88`
 `SpeakerRole` — Who wrote a relayed/prefixed line, as brains and the speech composer read · `libs/models/enums.py:21`
@@ -833,6 +841,7 @@
 `RedisSessionStore` · `libs/llm/engine/redis_session_store.py:35`
 `ReportWorkbook` · `libs/reporting/workbook.py:107`
 `RoomFeed` — Reads and appends room history. One table, no caching. · `libs/rooms/feed.py:86`
+`RoomMirror` — Carries messages, edits and reactions from one room into its twin. · `libs/rooms/mirror.py:100`
 `RoomRoster` — Who may be in a lab's rooms, and as what. · `libs/rooms/roster.py:77`
 `RoomsRepository` — Reads and writes rooms. No caching: the registry is read at startup. · `libs/rooms/repo.py:12`
 `Settings` — Application settings loaded from environment variables. · `libs/core/config.py:55`

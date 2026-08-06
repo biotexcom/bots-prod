@@ -64,6 +64,8 @@ from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.link_tokens import LinkTokenProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
+from libs.providers.llm_usage import LlmUsageProvider
+from libs.providers.rooms import RoomsProvider
 from libs.providers.topic_turns import TopicTurnsProvider
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.storage.blob import BlobStore
@@ -182,6 +184,10 @@ def _container(
         DialogCaptureProvider(),
         TopicTurnsProvider(),  # ф5а: the real conductor under test
         LabSinkProvider(),
+        # T35: LabProvider.room_mirror composes the room feed, and a
+        # libs provider is never auto-discovered (DI §6).
+        RoomsProvider(),
+        LlmUsageProvider(),  # the translator's cost row (DI §6: by hand)
         MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook
         DoctorSinkProvider(),
         MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook

@@ -33,7 +33,9 @@ from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.link_tokens import LinkTokenProvider
+from libs.providers.llm_usage import LlmUsageProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
+from libs.providers.rooms import RoomsProvider
 from libs.providers.topic_turns import TopicTurnsProvider
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.storage.blob import BlobStore
@@ -132,6 +134,10 @@ async def test_group_sender_resolves_at_app_scope(settings: Settings) -> None:
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
         LabSinkProvider(),
+        # T35: LabProvider.room_mirror composes the room feed, and a
+        # libs provider is never auto-discovered (DI §6).
+        RoomsProvider(),
+        LlmUsageProvider(),  # the translator's cost row (DI §6: by hand)
         MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook
         *get_all_providers(),
         DoctorDispatchProvider(),
@@ -157,6 +163,8 @@ async def test_container_resolves_lab_services(settings: Settings) -> None:
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
         LabSinkProvider(),
+        RoomsProvider(),  # T35: room_mirror composes the feed + the translator
+        LlmUsageProvider(),  # the translator's cost row (DI §6: by hand)
         MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook  # C-Exec-4
         *get_all_providers(),
         DoctorDispatchProvider(),
@@ -227,6 +235,8 @@ async def test_lab_intake_service_resolves_with_its_eye_and_operator(
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
         LabSinkProvider(),
+        RoomsProvider(),  # T35: room_mirror composes the feed + the translator
+        LlmUsageProvider(),  # the translator's cost row (DI §6: by hand)
         MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook  # C-Exec-4
         *get_all_providers(),
         DoctorDispatchProvider(),
@@ -280,6 +290,8 @@ async def test_lab_dialog_manager_distinct_key_lab_namespace(
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
         LabSinkProvider(),
+        RoomsProvider(),  # T35: room_mirror composes the feed + the translator
+        LlmUsageProvider(),  # the translator's cost row (DI §6: by hand)
         MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook  # C-Exec-4
         *get_all_providers(),
         DoctorDispatchProvider(),
@@ -351,6 +363,8 @@ async def test_lab_send_watchman_page_state_survives_across_sweeps(
         ClaudePoolProvider(),
         DialogCaptureProvider(),
         LabSinkProvider(),
+        RoomsProvider(),  # T35: room_mirror composes the feed + the translator
+        LlmUsageProvider(),  # the translator's cost row (DI §6: by hand)
         MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook
         *get_all_providers(),
         DoctorDispatchProvider(),

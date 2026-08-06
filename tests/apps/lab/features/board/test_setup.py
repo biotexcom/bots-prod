@@ -25,7 +25,9 @@ from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.link_tokens import LinkTokenProvider
+from libs.providers.llm_usage import LlmUsageProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
+from libs.providers.rooms import RoomsProvider
 from libs.providers.topic_turns import TopicTurnsProvider
 from libs.vision.prefetch import VisionPrefetchService
 
@@ -90,6 +92,10 @@ def _container(settings: Settings) -> AsyncContainer:
         ObserverProposalsProvider(),  # lab-one: the sweep predicate's relay side
         TopicTurnsProvider(),  # f8b deliveries map (Pool from _TestInfra)
         LabSinkProvider(),
+        # T35: LabProvider.room_mirror composes the room feed, and a
+        # libs provider is never auto-discovered (DI §6).
+        RoomsProvider(),
+        LlmUsageProvider(),  # the translator's cost row (DI §6: by hand)
         MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook  # C-Exec-4
         *get_all_providers(),
     )
