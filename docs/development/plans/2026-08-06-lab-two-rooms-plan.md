@@ -1207,3 +1207,92 @@ MANDATORY and this phase owes five new routes plus two update builders. The `moc
 skill exists and covers it, but nothing in the Plan stage's own file map points at it — a plan
 that reads the map literally can miss the parity debt until Execute. A row «new Telegram API
 surface / mock parity → `mock-telegram-server`» would close that.
+
+---
+
+## T0 reconcile — run 2026-08-06, Execute part 1, base `960338c24`
+
+Mandatory first task of part 1 (§7 T0). No code was changed. Re-grounds this plan on the tree
+it will actually execute against. **Result: DIVERGENCE — one headline, one blocking schema
+correction, and one open question now closed.** Per-task impact at the bottom.
+
+### D1 (HEADLINE) — fixes №1–№10 have NOT landed; the START GATE is open, not met
+
+This plan's start gate (§ header, queue §11 (11)) says Execute must not begin before the ten
+fixes are closed. They are not.
+- `git log --oneline -30 -- apps/lab libs/telegram libs/flows` contains ZERO fix commits: the
+  newest entries are `0daa2ba04` (lab-dob Post-work harvest) and the lab-dob `T1..T15` series.
+- Code proof for fix №1: `libs/flows/brain_reply_send.py:175` still calls `deps.bot.send_photo`
+  raw, on this branch AND on master — the exact line the fix reroutes through `send_file`.
+- The only queue item CLOSED is **№8** (the vision response schema), folded into
+  `lab-dob-cross-check` and shipped with it (`f235f9540`, `2f5398eae` revert-then-rebuild).
+- Every symbol the fixes are supposed to delete is still present: `board_expanded` 9 hits ·
+  `no_writing_here` 2 · `flood_wait` 4 · `status_glyph` 2 (`apps/` + `libs/`).
+**Consequence, recorded not decided:** this reconcile therefore grounds the plan on the PRE-fix
+tree. When the fixes land, T0 must be RE-RUN before any task that touches the card render
+(T10/T12/T14 in part 1; all of S3 in part 2). The tasks listed as UNAFFECTED below do not
+depend on the card seams and are safe to execute against this base.
+
+### D2 (BLOCKING, new) — T8's `room_messages` cannot live in the `call_bot` namespace either
+
+The plan flagged this risk for T9 only. It applies to **T8 as well**, and the cause is the same
+namespace ORDER — which this reconcile read for the first time (the Plan hand-off listed it as
+NOT DONE).
+
+`db/migrate.py:21-30` — `MIGRATION_NAMESPACES` is an insertion-ordered dict, applied in this
+order: **`call_bot` → `potential` → `lab` → `conduit` → `doctor`**.
+
+| Table | FK targets | Creating migration of each target | Verdict |
+|---|---|---|---|
+| T7 `rooms` | none | — | **`call_bot/027_rooms.sql`** — unchanged, correct |
+| T8 `room_messages` | `call_bot.rooms` · `call_bot.files` | `call_bot/027` · **`conduit/001_files.sql`** | **MOVE → `conduit/012_room_messages.sql`** — `conduit` runs AFTER `call_bot`, so both FKs exist |
+| T9 `room_send_surfaces` | `call_bot.lab_sends` · `call_bot.rooms` | **`lab/001_init.sql`** · `call_bot/027` | **MOVE → `lab/012_room_send_surfaces.sql`** — the plan's own alternative path, now confirmed |
+
+A `call_bot/028` FK to `call_bot.files` would run BEFORE `conduit/001_files.sql` on a fresh
+database and fail; the same for `call_bot/029` against `lab/001_init.sql`. The fresh-DB test is
+the proof either way and the total is unchanged: `tests/libs/test_migrate_fresh_db.py:77`
+`applied == 56` → **59** (call_bot 25→26, lab 11→12, conduit 11→12), so the C1 arithmetic
+survives; only the three FILE PATHS change. Numbering is free in all three namespaces (highest
+today: call_bot `026`, lab `011`, conduit `011`).
+
+### D3 — measurements re-taken, all UNCHANGED from Plan
+
+| Fact | Plan said | Measured now | Status |
+|---|---|---|---|
+| `force_uz()` call sites | 31 (`apps/lab`) | **31** (`apps/lab`; also 31 repo-wide prod) | unchanged |
+| aiogram | 3.29.1 / Bot API 10.1 | **3.29.1 / 10.1** | unchanged — the §2 field-set ledger holds |
+| `call_bot` migrations | highest 026, 25 files | **highest 026, 25 files** | 027 free |
+| Mock routes for the 5 methods | none routed | **none routed** (0 hits each in `server.py`) | T25 still goes red-then-green |
+| `TopicGroupGuard(` sites | «verify first» | **4**: lab board `:70` + lab dialog `:53`, doctor board `:43` + doctor dialog `:55` | T13's flag must cover BOTH lab sites, not one |
+| `_sync_card` home | `LabIntakeService` | **`apps/lab/services/lab_intake_service.py:2018`**, 4 call sites | unchanged |
+| `LabConfig(` construction sites | «grep at execute» | **21** (prod + tests) | T10 blast radius |
+| `.group_id` readers (`apps/lab` + `libs/lab_link`) | «every hit repointed or kept» | **50** | T10 blast radius |
+
+### D4 — the base moved under the plan (resolved by this session)
+
+The plan was written on `worktree-lab-two-rooms-design` at base `97683d567`; master had since
+gained `0daa2ba04` (lab-dob Post-work reviewer harvest — real lab code: the narrowed
+arrived-sibling stash, `apps/lab/services/send_locks.py` NEW, the poller's per-send lock, the
+fate-hook dispatch order), plus two docs commits. Master was merged into this branch as
+`960338c24` before T0 ran, so every grep above is against the post-merge tree. Full suite on the
+merged base: **9261 passed, 7 skipped, 1 xfailed, 0 failed** (`uv run pytest tests/`, 68.67 s) —
+identical to master's own Post-work final verify, so the merge introduced nothing.
+
+### Per-task impact
+
+| Task | Impact |
+|---|---|
+| T1 · T2 · T3 · T4 · T5 | **UNAFFECTED.** No lab render seam, no migration. Note only: fix №10 intends an aiogram **3.30** bump; T1's constants are pinned to the field sets of 3.29.1 and its drift-lock is designed to go RED on exactly that change — which is the intended behaviour, not a defect, but T1 must be re-verified after the bump. |
+| T6 | **BLOCKED on the owner** — two service numbers, two my.telegram.org api pairs, prod secret placement (design grill №11). Unchanged by this reconcile. |
+| T7 | **UNAFFECTED** — `call_bot/027_rooms.sql` confirmed correct. |
+| T8 | **AMENDED by D2** — file path becomes `db/migrations/conduit/012_room_messages.sql`. Same DDL, same tests, same interfaces. |
+| T9 | **AMENDED by D2** — file path becomes `db/migrations/lab/012_room_send_surfaces.sql` (the plan's own alternative, now proven). The `applied == 56 → 59` edit still lands here. |
+| T10 | **EXPOSED to the fixes** — 21 `LabConfig(` sites and 50 `.group_id` readers, some inside `apps/lab/features/board/` which fixes №7/№10 rewrite. Executable now, but re-grep after the fixes land. |
+| T11 | **UNAFFECTED** — new module, roster sources untouched by the fixes. |
+| T12 | **EXPOSED** — edits `apps/lab/features/board/handlers.py`, a file fixes №7/№10 also touch. |
+| T13 | **UNAFFECTED**, with a correction: the per-surface flag must be threaded through **four** `TopicGroupGuard(` sites (lab board + lab dialog pass `False`; doctor board + doctor dialog keep `True`), not the two the plan implies. |
+| T14 | **MOST EXPOSED** — rewrites `apps/lab/features/board/render.py` across 31 `force_uz()` sites; fix №10 rewrites that same render into a rich message. Running T14 before the fixes means doing the render work twice. |
+| T15 | **UNAFFECTED** — new package, and the mock-parity gap it depends on is unchanged. |
+
+**DoD met:** this block exists, names the divergences and the affected task ids, and no code was
+changed by T0.
