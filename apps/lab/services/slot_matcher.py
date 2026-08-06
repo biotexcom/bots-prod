@@ -87,6 +87,13 @@ class Escalation:
 
     reason: EscalationReason
     detail: str
+    # Set ONLY by the sibling belt: the one ARRIVED name the printed name also
+    # passed for. Structural on purpose (Post-work reviewer finding): the
+    # service stashes and later CLEARS exactly this name — clearing the whole
+    # `arrived_sibling_names` read would silently disarm the belt for pairs
+    # the worker was never asked about, re-opening the false-ACCEPT hole this
+    # module exists to close.
+    sibling: str | None = None
 
 
 type MatchVerdict = SlottingInput | Escalation
@@ -451,6 +458,7 @@ def _second_signature(
         EscalationReason.DISPUTED_MATCH,
         f"printed_name={printed_name!r} also matches arrived "
         f"sibling {sibling!r} (same lab, arrival pressed)",
+        sibling=sibling,
     )
 
 

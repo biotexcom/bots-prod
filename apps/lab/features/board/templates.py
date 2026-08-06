@@ -157,8 +157,11 @@ SILENT_VERDICTS: Final[frozenset[FileVerdict]] = frozenset(
 # queue §8 (owner 2026-08-05): verdicts whose FACT is code's and whose
 # SENTENCE is Claude's. They get NO `_STATUS_LINES` entry — the fixed RU/UZ
 # rejection line the backlog once proposed was WITHDRAWN, emoji included.
-# Read in exactly ONE place, `_post_trail_outcome`, beside the silence rule
-# it sits next to.
+# Read in TWO places in `lab_intake_service.py`, answering different
+# questions: `_post_trail_outcome` («should this file SPEAK») and
+# `_find_reusable_trail` («may this stored outcome be COPIED») — the comment
+# at the second site says why that is not the defect the silence drift-lock
+# forbids.
 BRAIN_WORDED_VERDICTS: Final[frozenset[FileVerdict]] = frozenset(
     {FileVerdict.REJECTED_WRONG_DOB}
 )

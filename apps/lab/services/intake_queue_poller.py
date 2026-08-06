@@ -19,6 +19,7 @@ import structlog
 
 from apps.lab.features.board.render import force_uz
 from apps.lab.features.board.templates import BoardTemplates
+from apps.lab.services.send_locks import send_lock
 from libs.core.timezone import now_tashkent
 
 if TYPE_CHECKING:
@@ -237,18 +238,23 @@ async def _finish_retry(
 ) -> None:
     """No existing trail — run the full `intake_file` retry, then done / dead-
     letter / bump per its result."""
-    resolved = await intake.intake_file(
-        send_id=row.send_id,
-        file_id=row.file_id,
-        file_kind=row.file_kind,
-        mime=MIME_BY_KIND.get(row.file_kind, "application/octet-stream"),
-        group_id=cfg.group_id,
-        thread_id=row.thread_id,
-        operator_id=_SYSTEM_OPERATOR,
-        source_message_id=row.source_message_id,
-        attempt=row.attempts + 1,
-        queue_row_id=row.id,  # so a freshly-posted outcome is persisted (#2)
-    )
+    # Under the shared per-send lock (Post-work reviewer finding): the
+    # once-per-pack mix-up dedup is a read-then-write over the FSM stash, so
+    # an unlocked retry interleaving with a live burst flush of the same send
+    # could ask the question twice or drop a freshly-stashed entry.
+    async with send_lock(row.send_id):
+        resolved = await intake.intake_file(
+            send_id=row.send_id,
+            file_id=row.file_id,
+            file_kind=row.file_kind,
+            mime=MIME_BY_KIND.get(row.file_kind, "application/octet-stream"),
+            group_id=cfg.group_id,
+            thread_id=row.thread_id,
+            operator_id=_SYSTEM_OPERATOR,
+            source_message_id=row.source_message_id,
+            attempt=row.attempts + 1,
+            queue_row_id=row.id,  # so a freshly-posted outcome is persisted (#2)
+        )
     await _close_retry(
         repo,
         intake,

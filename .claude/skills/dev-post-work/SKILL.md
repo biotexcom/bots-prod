@@ -117,7 +117,12 @@ principle).
 
 ## 7. Final verify (`superpowers:verification-before-completion`) — BLOCKING
 After ALL fixes from steps 1-6: re-run `pytest tests/` → green; re-run `/lint` on the changed
-files → clean. Claim the phase done ONLY on this fresh evidence.
+files → clean. Any edit landed after step 3's shard regen — a fix, a `ruff format`, anything
+that shifts line numbers → regenerate the dry symbol shards again, LAST
+(`uv run python -m tooling.dry.symbols.build_symbols`, then `git checkout --` the shard files
+whose only diff is the volatile `generated:` header line): the shards record `file:line`
+numbers, so an edit after a regen re-reds the shard lock (`test_committed_shards_match_code`;
+hit twice live 2026-08-06, repair 562). Claim the phase done ONLY on this fresh evidence.
 
 ## 8. `/commit`
 Commit the post-work FIXES (the changes from steps 1-7) — English conventional message, files by

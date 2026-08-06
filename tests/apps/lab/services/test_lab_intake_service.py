@@ -2452,6 +2452,44 @@ async def test_a_second_sibling_ambiguous_file_of_the_same_send_joins_silently(
     assert svc._prefetcher.claim.await_count == 2
 
 
+async def test_only_the_flagged_sibling_is_stashed_and_cleared_not_every_arrival(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Post-work finding (two reviewers independently): the stash used to carry
+    the WHOLE arrived-sibling read, so one «no mix-up» answer cleared girls the
+    worker was never asked about — and a later misfiled form of an unasked
+    near-name pair would slot silently, the matcher's one unacceptable error.
+    Only the FLAGGED name may ride the stash and the cleared mark."""
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _twin_send(svc, repo, sid)
+    # SIBLING is one edit from TWIN (the belt's target); Karimova is merely
+    # arrived at the same lab and must NOT be cleared by the answer.
+    _stub_dob_reads(monkeypatch, passport=None, siblings=[SIBLING, "Karimova Aziza"])
+    _stub_eye_twin_form(svc)
+    svc._conductor = AsyncMock()
+    # A files row exists so the marker carries `f42` — the answer's token.
+    # The full `_wrong_dob_file` shape: `content_hash=None` keeps the row-26
+    # reuse shortcut out of the way, `gs_uri`/`category` keep the prior-row
+    # probe path walking.
+    svc._files.by_telegram_file_id.return_value = SimpleNamespace(
+        id=42,
+        content_hash=None,
+        gs_uri="gs://b/k",
+        category=FileCategory.ANALYSIS_FORM,
+    )
+
+    await _drop(svc, sid, "f1")
+
+    entries = await _stashed(svc, -100, 5)
+    assert [e.sibling_names for e in entries] == [(SIBLING,)]
+
+    outcome = await _resolve(svc, sid, _mixup_facts(file="f42"))
+
+    assert outcome.files == (("f1", "photo"),)
+    assert (await repo.read_snapshot(sid)).mixup_cleared_names == (SIBLING,)
+
+
 async def test_the_deduplicated_file_still_marks_its_queue_row_done(
     make_intake_service: Callable[..., Awaitable[Any]],
     monkeypatch: pytest.MonkeyPatch,
@@ -2607,6 +2645,26 @@ async def test_the_wrong_dob_marker_is_anchored_on_the_file_message(
     assert line.message_id == 777
 
 
+async def test_a_wrong_dob_fork_with_no_files_row_degrades_the_marker_head(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    cleanup_pg: None,
+) -> None:
+    """The `record is None` arm the fork's own comment promises («degrades to
+    «[file] …»») had no direct proof (Post-work reviewer finding): a fork whose
+    files-row lookup misses — a very fresh capture race — must still fork a
+    well-formed statement, only without the `f<id>` token."""
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _wrong_dob_file(svc, sid)
+    svc._conductor = AsyncMock()
+    svc._files.by_telegram_file_id.return_value = None
+
+    await _drop(svc, sid, "f1")
+
+    _key, line = svc._conductor.submit.await_args.args
+    assert line.text.startswith("[file] ")
+    assert "[wrong_dob: printed=1990-01-02" in line.text
+
+
 async def test_the_wrong_dob_fork_reads_the_passport_date_fresh_at_fork_time(
     make_intake_service: Callable[..., Awaitable[Any]],
     cleanup_pg: None,
@@ -2753,6 +2811,29 @@ async def test_a_no_mixup_answer_writes_the_cleared_sibling_names_to_the_snapsho
     await _resolve(svc, sid, _mixup_facts())
 
     assert (await repo.read_snapshot(sid)).mixup_cleared_names == (SIBLING,)
+
+
+async def test_a_failing_cleared_mark_write_still_returns_the_files(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Post-work reviewer finding: the stash is already cleared by the time the
+    snapshot mark is written, so an infra error there must DEGRADE (a later
+    file of the pack may ask again) — never swallow the resubmit, which would
+    drop the pack tail from every durable record."""
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _stash(svc, file_id="f1", record_id=42, siblings=(SIBLING,))
+
+    async def _boom(self: Any, *a: Any, **kw: Any) -> None:
+        raise asyncpg.PostgresError("connection dropped")
+
+    monkeypatch.setattr(LabRepository, "apply_to_snapshot", _boom, raising=False)
+
+    outcome = await _resolve(svc, sid, _mixup_facts())
+
+    assert outcome.mixed_up is False
+    assert outcome.files == (("f1", "photo"),)
+    assert await _stashed(svc, -100, 5) == []
 
 
 async def test_a_mixed_up_answer_clears_the_stash_and_returns_nothing(

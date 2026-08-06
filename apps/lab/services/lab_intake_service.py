@@ -254,7 +254,10 @@ def _record_events(
 class MixupOutcome:
     """What the worker's answer settled (lab-dob-cross-check §4.6a). `files` is
     empty on «mixed up» — nothing is counted — and on a refused (unmatched)
-    line."""
+    line. `mixed_up=False` therefore means BOTH «confirmed no mix-up» AND «the
+    answer failed validation» — today only `files` drives behaviour, so a
+    future consumer branching on `mixed_up` alone must first split the two
+    (Post-work reviewer note)."""
 
     mixed_up: bool
     files: tuple[tuple[str, FileKind], ...] = ()
@@ -1032,10 +1035,13 @@ class LabIntakeService:
         defect in three copies. Each caller only honours a `None` return — none
         of them re-tests the verdict.
 
-        And so does the BRAIN-WORDED rule, for the same reason and pinned by the
-        same source drift-lock: a verdict whose FACT is code's but whose SENTENCE
-        is Claude's (queue §8) forks the fact to the conductor and posts no
-        template line."""
+        And so does the BRAIN-WORDED rule, for the same reason: a verdict whose
+        FACT is code's but whose SENTENCE is Claude's (queue §8) forks the fact
+        to the conductor and posts no template line. Unlike the silent set,
+        the brain-worded set carries no single-read-site drift-lock — it is
+        legitimately read a SECOND time, in `_find_reusable_trail`, which
+        answers a different question («may this outcome be COPIED»); the
+        comment there says why the two reads must not be merged."""
         if trail.verdict in SILENT_VERDICTS:
             # The slot card is the whole confirmation. The trail still records
             # WHICH file and why, which is exactly what this event is for.
@@ -1084,6 +1090,7 @@ class LabIntakeService:
         # the date the room is told about (the self-heal §2.1 buys).
         passport = await self._repo.contact_dob(ctx.send_id)
         printed = trail.printed_dob.isoformat() if trail.printed_dob else "?"
+        passport_str = passport.isoformat() if passport else "?"
         # `wrong_dob` is a plain literal in the marker grammar, deliberately NOT
         # an `EscalationReason` member: nothing is pending here, the code
         # DECIDED. A `None` record degrades to «[file] …», the shipped behaviour.
@@ -1091,8 +1098,7 @@ class LabIntakeService:
             record.id if record is not None else None, FileCategory.ANALYSIS_FORM
         )
         marker = (
-            f"{head} [wrong_dob: printed={printed} "
-            f"passport={passport.isoformat() if passport else '?'}] "
+            f"{head} [wrong_dob: printed={printed} passport={passport_str}] "
             f"{trail.seen_description}".rstrip()
         )
         await self._conductor.submit(
@@ -1396,7 +1402,15 @@ class LabIntakeService:
                 # from the reading the eye already made — so an exception costs
                 # no extra read.
                 seen=seen_description(facts),
-                sibling_names=siblings if belt else (),
+                # The FLAGGED name only, never the whole `siblings` read
+                # (Post-work reviewer finding): the stash feeds
+                # `mixup_cleared_names`, and clearing every girl who merely
+                # happened to be arrived would disarm the belt for pairs the
+                # worker was never asked about — a later misfiled form of an
+                # unasked near-name pair would then slot silently, the exact
+                # false ACCEPT the matcher's docstring calls the one
+                # unacceptable error.
+                sibling_names=((verdict.sibling,) if belt and verdict.sibling else ()),
             ):
                 # No conductor wired: the file has nowhere to be answered. It
                 # must PARK and page — never be marked handled, which would
@@ -1623,7 +1637,15 @@ class LabIntakeService:
             pending_files=[e.dump() for e in keep]
         )
         if not mixed_up:
-            await self._remember_cleared_siblings(send_id, belt)
+            try:
+                await self._remember_cleared_siblings(send_id, belt)
+            except (asyncpg.PostgresError, asyncpg.InterfaceError):
+                # The mark is only the ask-once optimisation; the RESUBMIT is
+                # the promise. The stash is already cleared above, so raising
+                # here would drop the girl's forms from every durable record —
+                # degrade to «a later file of the pack may ask again» and let
+                # the error topic hear about it (error-handling.md §5).
+                logger.exception("lab_mixup_cleared_mark_failed", send_id=send_id)
         # The stash stores `file_kind` as a plain str (JSON), but the value was
         # WRITTEN by `_fork_exception` from `ctx.file_kind` — ours, never a
         # model's — so the cast restores what the round trip erased. A junk

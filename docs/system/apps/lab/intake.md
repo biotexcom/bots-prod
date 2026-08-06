@@ -191,7 +191,11 @@ CODE through `FateHookSeams.mixup_answer`
 `apps/lab/features/dialog/runner.py::_lab_observer_seam`), which calls
 `LabIntakeService.resolve_mixup_answer` → `MixupOutcome`. «No mix-up» clears the
 belt entries, unions the answered names onto `LabSnapshot.mixup_cleared_names`
-(ROUND-scoped — reset by `carried_forward_snapshot`) and hands the files to
+(ROUND-scoped — reset by `carried_forward_snapshot`; each stashed belt entry
+carries ONLY the sibling the belt actually flagged, `Escalation.sibling` — never
+the whole `arrived_sibling_names` read — so the answer clears exactly the pairs
+the worker was asked about and an unasked near-name pair keeps its belt) and
+hands the files to
 `apps/lab/features/board/intake_batch.py::resubmit_disarmed`, a SECOND entry into
 the same per-send collector (same lock, same supervised task set, same E2E drain)
 that re-runs each file through `intake_file(disarm_sibling_belt=True)` with

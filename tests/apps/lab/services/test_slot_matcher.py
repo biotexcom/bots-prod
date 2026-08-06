@@ -651,6 +651,26 @@ def test_an_undated_form_whose_name_also_fits_an_arrived_sibling_escalates() -> 
     assert isinstance(verdict, Escalation)
     assert verdict.reason is EscalationReason.DISPUTED_MATCH
     assert SIBLING in verdict.detail
+    # Structural, not only prose (Post-work finding): the service stashes and
+    # clears exactly this name, so it must ride the verdict as data.
+    assert verdict.sibling == SIBLING
+
+
+def test_a_single_token_sibling_name_does_not_falsely_arm_the_belt() -> None:
+    """Post-work mutation probe: the belt re-runs `_name_escalation` with the
+    SIBLING as the printed side and the FILE's tokens as the passport side —
+    so the pressure-valve length gate reads the FILE's token count. A sibling
+    recorded as a bare surname (a real data-entry shape) shares one token but
+    must NOT arm the belt; the «intuitive» argument swap would interrogate the
+    worker on every such file."""
+    verdict = match_perception(
+        _facts(patient_name="Karimova Aziza", analyses=_hiv()),
+        _snapshot(name="Karimova Aziza"),
+        "document",
+        arrived_sibling_names=["Karimova"],
+    )
+
+    assert isinstance(verdict, SlottingInput)
 
 
 def test_the_belt_is_quiet_when_no_sibling_name_fits() -> None:
@@ -716,6 +736,22 @@ def test_a_cleared_sibling_does_not_re_arm_the_belt() -> None:
     verdict = match_perception(
         _twin_facts(),
         _twin_snapshot(mixup_cleared_names=(SIBLING,)),
+        "document",
+        arrived_sibling_names=[SIBLING],
+    )
+
+    assert isinstance(verdict, SlottingInput)
+
+
+def test_a_cleared_sibling_is_recognized_across_case_and_script() -> None:
+    # The cleared-set membership goes through `_normalize` on BOTH sides — a
+    # casing (or Cyrillic/Latin) drift between the stashed answer and a later
+    # `arrived_sibling_names` read must not re-ask the settled question.
+    # (Post-work mutation probe: dropping the normalization survived the
+    # byte-identical fixtures.)
+    verdict = match_perception(
+        _twin_facts(),
+        _twin_snapshot(mixup_cleared_names=(SIBLING.upper(),)),
         "document",
         arrived_sibling_names=[SIBLING],
     )

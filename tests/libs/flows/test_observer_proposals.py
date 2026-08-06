@@ -988,6 +988,27 @@ async def test_the_hook_dispatches_a_mixup_answer_to_its_seam(
     assert seen == [{"kind": "mixup_answer", "file": "f42", "mixed_up": False}]
 
 
+async def test_the_mixup_answer_still_dispatches_when_the_fate_write_fails() -> None:
+    """The dispatch runs BEFORE the fate-row analytics on purpose — the
+    human's answer must be acted on even when the insert later fails. That
+    ordering was a comment's promise with no test (Post-work reviewer
+    finding: moving the dispatch to the end of the try block stayed green),
+    so a readability refactor could ship the regression silently."""
+    seen: list[dict[str, Any]] = []
+
+    async def _mixup(facts: dict[str, Any]) -> None:
+        seen.append(facts)
+
+    repo = AsyncMock()
+    repo.pending_of_kind.side_effect = RuntimeError("db down")
+    repo.insert_raise.side_effect = RuntimeError("db down")
+
+    hook = _mixup_hook(repo, FateHookSeams(mixup_answer=_mixup))
+    await hook(_answer(_MIXUP_LINE))
+
+    assert seen == [{"kind": "mixup_answer", "file": "f42", "mixed_up": False}]
+
+
 @_db_test
 async def test_the_hook_ignores_a_facts_line_of_another_kind(
     test_pool: asyncpg.Pool,
