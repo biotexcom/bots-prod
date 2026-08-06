@@ -30,6 +30,7 @@ dependencies = [
     "google-cloud-storage>=3.3",
     "pypdfium2>=5.12.1",
     "pillow>=12.3.0",
+    "pyrotgfork==2.2.24",
 ]
 
 [dependency-groups]
@@ -112,6 +113,17 @@ strict = true
 ignore_missing_imports = true
 plugins = ["pydantic.mypy"]
 enable_error_code = ["deprecated"]
+
+[[tool.mypy.overrides]]
+# PyroTGFork's raw layer is CODE-GENERATED from Telegram's schema: every
+# `raw.functions.*` / `raw.types.*` name reaches the caller through a package
+# __init__ with no __all__, so strict mode's no-implicit-reexport calls each one
+# "not explicitly exported". The flag applies to the module being imported FROM,
+# so scoping it here leaves our own strictness untouched. What actually guards
+# these shapes is the smoke test that probes them at the pinned version
+# (tests/tooling/mcp/tg_rooms/test_pyrotgfork_smoke.py).
+module = ["pyrogram", "pyrogram.*"]
+implicit_reexport = true
 
 [tool.pyright]
 venvPath = "."

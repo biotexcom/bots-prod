@@ -256,7 +256,8 @@ at all.
   it** — T17 observes deletions through `on_raw_update` and reads
   `raw.types.UpdateDeleteChannelMessages(channel_id, messages)`, whose field set IS documented.
   T20's live-fire probe confirms the shape before the mirror trusts it.
-- (b) `channels.updatePinnedForumTopic` on General (topic 1) — UNPROVEN; T20's first probe.
+- (b) `messages.updatePinnedForumTopic` on General (topic 1) — UNPROVEN; T20's first probe.
+  (Name corrected at E2 against the installed 2.2.24 — it is NOT on `channels`; see T16.)
   Failure = cosmetic skip, never a bootstrap abort.
 - (c) Every live MTProto call needs the owner's service number + api pair. The DEV half is
   SUPPLIED and already logged in (see the hand-off): account `7172139170`, session
@@ -1486,7 +1487,14 @@ fake extra field to a copy reds the first test (verify by hand once, do not comm
    - imports `from pyrogram import Client, raw`, asserts `Client` is constructible with
      `in_memory=True, api_id=1, api_hash="x", no_updates=True` WITHOUT connecting;
    - asserts `raw.functions.channels.ToggleForum` and
-     `raw.functions.channels.UpdatePinnedForumTopic` exist (the two raw calls T17 needs);
+     `raw.functions.messages.UpdatePinnedForumTopic` exist (the two raw calls T17 needs);
+     **AMENDED at E2 — the pin lives on `messages`, not `channels`.** Probed against the
+     installed 2.2.24: `raw.functions.channels` carries `ToggleForum(channel, enabled, tabs)`
+     but NO `UpdatePinnedForumTopic`; the call is
+     `raw.functions.messages.UpdatePinnedForumTopic(peer, topic_id, pinned)`. The smoke test
+     asserts BOTH halves — that `channels` does not have it and that `messages` does — so the
+     record cannot rot back. Note `ToggleForum.tabs` is REQUIRED in this fork (no default);
+     T17 passes it explicitly.
    - asserts `raw.types.UpdateDeleteChannelMessages` exists and carries `channel_id` +
      `messages` (C5's contract).
 3. Run → PASS. Commit: `build(lab-acceptance-queue): T16 pin pyrotgfork==2.2.24 + its smoke test`.
@@ -1645,7 +1653,7 @@ that as 🔴 at Execute START, not before.
 | # | Probe | Pass condition |
 |---|---|---|
 | 1 | `channels.toggleForum` on a fresh dev supergroup | Topics ON, no participant-count error (queue §15 (4i)) |
-| 2 | `channels.updatePinnedForumTopic` on General (topic 1) | pinned, OR a clean error → cosmetic skip recorded |
+| 2 | `messages.updatePinnedForumTopic` on General (topic 1) | pinned, OR a clean error → cosmetic skip recorded |
 | 3 | Human deletes a message in a dev room | `UpdateDeleteChannelMessages` arrives with the room's `channel_id` and the message id (C5) |
 | 4 | Bot promoted with the 7 rights; `setChatPermissions` written with `use_independent_chat_permissions=True` | `getChat` shows exactly the 16-switch set |
 | 5 | Join by link → `chat_join_request` reaches the bot | approve/decline both work; a tag is stamped |
