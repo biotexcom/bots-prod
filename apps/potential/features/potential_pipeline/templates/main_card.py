@@ -29,15 +29,6 @@ class MainCardTemplates:
             uz="🧪 Tahlillar — tayinlanmagan",
         )
 
-    # --- Mode banners (Режимы 3/4/5 stub) ---
-    @staticmethod
-    def line_anketa_age_unconfirmed(age: int) -> str:
-        # fix-3 §4.5B: anketa-only >40 — the card stays alive, 🧪 open.
-        return _t(
-            ru=f"⚠️ По анкете ей {age} — подтвердите возраст паспортом",
-            uz=f"⚠️ Anketa bo'yicha u {age} yoshda — yoshini pasport bilan tasdiqlang",
-        )
-
     # --- Button labels ---
     @staticmethod
     def btn_period() -> str:

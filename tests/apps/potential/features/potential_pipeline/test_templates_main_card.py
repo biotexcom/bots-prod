@@ -81,13 +81,6 @@ def test_btn_donor_2nd_bilingual() -> None:
     _lang_var.reset(token)
 
 
-def test_line_anketa_age_unconfirmed_bilingual() -> None:
-    _lang_var.set("ru")
-    assert "паспортом" in MainCardTemplates.line_anketa_age_unconfirmed(43)
-    _lang_var.set("uz")
-    assert "pasport" in MainCardTemplates.line_anketa_age_unconfirmed(43)
-
-
 def test_popup_door_age_surrogate_texts() -> None:
     """fix-5 (owner ruling 2026-07-27): the age door wears the AUTHORED wording;
     it supersedes `popup_age_stop(age)`, which is retired with its last caller."""

@@ -67,11 +67,10 @@ def build_main_card_text(card: PotentialCardData) -> str:
         program_type=program_type,
     )
     body = _build_card_body(card)
-    blk = card.age_block
-    if blk is not None and blk.soft_age_warning and blk.age is not None:
-        # fix-3 §4.5B: anketa-only >40 renders NORMAL with a warning line.
-        warning = MainCardTemplates.line_anketa_age_unconfirmed(blk.age)
-        return f"{header}\n{warning}\n\n{body}"
+    # queue №4 (owner 2026-08-04): an anketa-only girl over 40 renders like any
+    # other girl — the ⚠️ warning LINE is gone. `age_block.soft_age_warning`
+    # itself stays: the advisor's block line and the producer tool's refusal
+    # still read it, and the PASSPORT tier (full_stop → AGE_STOP) is untouched.
     return f"{header}\n\n{body}"
 
 
