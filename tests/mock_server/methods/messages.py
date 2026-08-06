@@ -162,11 +162,14 @@ def handle_edit_message_text(
     message_id = _safe_int(data.get("message_id"))
     text = data.get("text")
     reply_markup = data.get("reply_markup")
+    # Bot API 10.2 (aiogram 3.30) added `rich_message` to THIS method — a rich
+    # message is repainted by replacing its block tree, and it carries no text.
+    rich_message = data.get("rich_message")
 
     if chat_id is None or message_id is None:
         return make_error_response("Bad Request: chat_id and message_id are required")
 
-    if text is None:
+    if text is None and rich_message is None:
         return make_error_response("Bad Request: text is required")
 
     stored = chat_state.edit_message_text(
@@ -174,6 +177,7 @@ def handle_edit_message_text(
         message_id=message_id,
         text=text,
         reply_markup=reply_markup,
+        rich_message=rich_message if isinstance(rich_message, dict) else None,
     )
 
     if stored is None:

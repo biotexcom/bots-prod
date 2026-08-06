@@ -165,17 +165,14 @@ class TestSendMediaGroup:
         self, simple_dispatcher: Dispatcher
     ) -> None:
         """sendMediaGroup with 3 photos returns 3 Message objects."""
-        from aiogram.types import (
-            InputMediaAudio,
-            InputMediaDocument,
-            InputMediaPhoto,
-            InputMediaVideo,
-        )
+        from aiogram.types import InputMediaPhoto, MediaUnion
 
         async with MockTelegramBot(simple_dispatcher) as mock_bot:
-            media: list[
-                InputMediaAudio | InputMediaDocument | InputMediaPhoto | InputMediaVideo
-            ] = [
+            # aiogram 3.30 (Bot API 10.2) widened the union with
+            # InputMediaLivePhoto; `list` is invariant, so spelling the members
+            # by hand breaks on every such addition. `MediaUnion` is aiogram's
+            # own alias and follows the library.
+            media: list[MediaUnion] = [
                 InputMediaPhoto(media="photo_1", caption="Caption text"),
                 InputMediaPhoto(media="photo_2"),
                 InputMediaPhoto(media="photo_3"),
@@ -193,17 +190,14 @@ class TestSendMediaGroup:
         self, simple_dispatcher: Dispatcher
     ) -> None:
         """sendMediaGroup request is tracked."""
-        from aiogram.types import (
-            InputMediaAudio,
-            InputMediaDocument,
-            InputMediaPhoto,
-            InputMediaVideo,
-        )
+        from aiogram.types import InputMediaPhoto, MediaUnion
 
         async with MockTelegramBot(simple_dispatcher) as mock_bot:
-            media: list[
-                InputMediaAudio | InputMediaDocument | InputMediaPhoto | InputMediaVideo
-            ] = [
+            # aiogram 3.30 (Bot API 10.2) widened the union with
+            # InputMediaLivePhoto; `list` is invariant, so spelling the members
+            # by hand breaks on every such addition. `MediaUnion` is aiogram's
+            # own alias and follows the library.
+            media: list[MediaUnion] = [
                 InputMediaPhoto(media="photo_a"),
                 InputMediaPhoto(media="photo_b"),
             ]
@@ -216,17 +210,14 @@ class TestSendMediaGroup:
         self, simple_dispatcher: Dispatcher
     ) -> None:
         """All returned messages share the same media_group_id."""
-        from aiogram.types import (
-            InputMediaAudio,
-            InputMediaDocument,
-            InputMediaPhoto,
-            InputMediaVideo,
-        )
+        from aiogram.types import InputMediaPhoto, MediaUnion
 
         async with MockTelegramBot(simple_dispatcher) as mock_bot:
-            media: list[
-                InputMediaAudio | InputMediaDocument | InputMediaPhoto | InputMediaVideo
-            ] = [
+            # aiogram 3.30 (Bot API 10.2) widened the union with
+            # InputMediaLivePhoto; `list` is invariant, so spelling the members
+            # by hand breaks on every such addition. `MediaUnion` is aiogram's
+            # own alias and follows the library.
+            media: list[MediaUnion] = [
                 InputMediaPhoto(media="p1"),
                 InputMediaPhoto(media="p2"),
             ]

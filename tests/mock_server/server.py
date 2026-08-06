@@ -43,6 +43,7 @@ from tests.mock_server.methods import (
     handle_send_message,
     handle_send_message_draft,
     handle_send_photo,
+    handle_send_rich_message,
     handle_send_video,
     handle_send_video_note,
     handle_set_my_description,
@@ -176,6 +177,10 @@ class FakeTelegramServer:
             "sendVideoNote": lambda d: handle_send_video_note(d, chat_state),
             "sendMediaGroup": lambda d: handle_send_media_group(d, chat_state),
             "sendDocument": lambda d: handle_send_document(d, chat_state),
+            # Bot API 10.2 — the block-tree message (the checklist card and the
+            # identity confrontation). `editMessageText` above learned its
+            # `rich_message` argument in the same bump.
+            "sendRichMessage": lambda d: handle_send_rich_message(d, chat_state),
             # Forum topics
             "createForumTopic": lambda d: handle_create_forum_topic(d, chat_state),
             "editForumTopic": lambda d: handle_edit_forum_topic(d, chat_state),
@@ -264,7 +269,11 @@ class FakeTelegramServer:
             "sendMediaGroup",
             "editMessageCaption",
         }
-        markup_methods = text_methods | caption_methods | {"editMessageReplyMarkup"}
+        markup_methods = (
+            text_methods
+            | caption_methods
+            | {"editMessageReplyMarkup", "sendRichMessage"}
+        )
         # Every method that carries message_thread_id (all sends) — the General
         # myth (thread=1) must 400 like the real API (F-2A-1).
         thread_methods = {
@@ -274,6 +283,7 @@ class FakeTelegramServer:
             "sendVideoNote",
             "sendDocument",
             "sendMediaGroup",
+            "sendRichMessage",
         }
 
         if (
@@ -308,7 +318,7 @@ class FakeTelegramServer:
         ):
             return make_error_response(err.description, error_code=err.error_code)
 
-        if (err := FakeTelegramServer._validate_media_kinds(method, data)) is not None:
+        if (err := _per_method_error(method, data)) is not None:
             return make_error_response(err.description, error_code=err.error_code)
 
         return None
@@ -391,3 +401,39 @@ class FakeTelegramServer:
     def clear(self) -> None:
         """Clear all tracked requests and chat state."""
         self.tracker.clear()
+
+
+def _rich_message_error(method: str, data: dict[str, Any]) -> "ValidationError | None":
+    """What the real API rejects about a `sendRichMessage` payload, or None.
+
+    Bot API 10.2 gives this method NO `parse_mode` — formatting is either the
+    block tree or the payload's own html/markdown — so a caller that sends one
+    has a bug, and a mock that quietly accepted it would hide that until
+    production. Its own function because `_validate_send` sits at its complexity
+    cap; that ratchet is fixed by extraction, never by a suppression.
+    """
+    from tests.mock_server.validators import ValidationError
+
+    if method != "sendRichMessage":
+        return None
+    if data.get("parse_mode") is not None:
+        return ValidationError(
+            error_code=400,
+            description="Bad Request: parse_mode is not supported for rich messages",
+        )
+    if data.get("rich_message") is None:
+        return ValidationError(
+            error_code=400, description="Bad Request: rich_message is required"
+        )
+    return None
+
+
+def _per_method_error(
+    method: str, data: dict[str, Any]
+) -> "ValidationError | None":
+    """The per-method checks that do not fit the generic text/caption/markup
+    chain: media-kind agreement, and the rich-message rules above. Kept OUT of
+    `_validate_send` because that function sits at its complexity cap, and the
+    ratchet is fixed by extraction, never by a suppression."""
+    media = FakeTelegramServer._validate_media_kinds(method, data)
+    return media if media is not None else _rich_message_error(method, data)

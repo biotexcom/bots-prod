@@ -31,6 +31,10 @@ class StoredMessage:
     animation: dict[str, Any] | None = None
     document: dict[str, Any] | None = None
     message_thread_id: int | None = None
+    # Bot API 10.2 (aiogram 3.30): a rich message's block tree, stored as the
+    # payload we were sent. A rich message has NO `text` — the words live inside
+    # its blocks — so a test asserts on this rather than on `text`.
+    rich_message: dict[str, Any] | None = None
     # ф6 T9: the parent message id from reply_parameters (secondary-round chain).
     reply_to_message: int | None = None
     is_pinned: bool = False
@@ -166,6 +170,7 @@ class ChatState:
         message_id: int | None = None,
         message_thread_id: int | None = None,
         reply_to_message: int | None = None,
+        rich_message: dict[str, Any] | None = None,
     ) -> StoredMessage:
         """Add a new message to the chat."""
         self._ensure_chat_exists(chat_id)
@@ -194,6 +199,7 @@ class ChatState:
             document=document,
             message_thread_id=message_thread_id,
             reply_to_message=reply_to_message,
+            rich_message=rich_message,
         )
 
         self._chats[chat_id][message_id] = message
@@ -210,10 +216,14 @@ class ChatState:
         self,
         chat_id: int,
         message_id: int,
-        text: str,
+        text: str | None = None,
         reply_markup: dict[str, Any] | None = None,
+        rich_message: dict[str, Any] | None = None,
     ) -> StoredMessage | None:
-        """Edit message text."""
+        """Edit message text, or REPLACE a rich message's block tree.
+
+        Bot API 10.2 gives `editMessageText` a `rich_message` field, so exactly
+        one of the two arrives; the other stays as it was."""
         message = self.get_message(chat_id, message_id)
         if message is None:
             logger.warning(
@@ -231,7 +241,10 @@ class ChatState:
             )
             return None
 
-        message.text = text
+        if text is not None:
+            message.text = text
+        if rich_message is not None:
+            message.rich_message = rich_message
         message.edited_at = time.time()
         if reply_markup is not None:
             message.reply_markup = reply_markup

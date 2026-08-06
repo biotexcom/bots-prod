@@ -42,6 +42,7 @@ from tests.mock_server.methods.profile import (
     handle_set_my_name,
     handle_set_my_short_description,
 )
+from tests.mock_server.methods.rich_messages import handle_send_rich_message
 
 __all__ = [
     "handle_answer_callback_query",
@@ -69,6 +70,7 @@ __all__ = [
     "handle_send_message",
     "handle_send_message_draft",
     "handle_send_photo",
+    "handle_send_rich_message",
     "handle_send_video",
     "handle_send_video_note",
     "handle_set_my_description",

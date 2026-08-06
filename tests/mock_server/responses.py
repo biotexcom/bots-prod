@@ -29,7 +29,18 @@ def make_message_response(
     reply_markup: dict[str, Any] | None = None,
     message_thread_id: int | None = None,
 ) -> dict[str, Any]:
-    """Create Message object for sendMessage/editMessageText response."""
+    """Create Message object for sendMessage/editMessageText response.
+
+    NOTE on rich messages (Bot API 10.2), from the /mock-sync read-through of
+    2026-08-06: aiogram 3.30's `Message` does have a `rich_message` field, but
+    the response tree is NOT a mirror of the request's. The OUTPUT
+    `RichBlockListItem` REQUIRES a `label` (Telegram's own rendered bullet) that
+    the INPUT `InputRichBlockListItem` does not carry, so echoing the payload
+    back fails aiogram's validation — proven, not assumed
+    (`test_a_send_response_is_not_a_mirror_of_the_block_tree_sent`). This mock
+    therefore answers WITHOUT the field rather than inventing Telegram's
+    rendering; a test that needs the tree reads it from `ChatState`, which stores
+    exactly what was sent."""
     message: dict[str, Any] = {
         "message_id": message_id,
         "date": int(time.time()),
