@@ -32,6 +32,7 @@ from apps.lab.config import LabConfig, lab_for_chat
 from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
 from apps.lab.features.board.intake_batch import submit_file
 from apps.lab.features.board.render import confirm_keyboard, force_uz
+from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_intake_service import LabIntakeService
@@ -65,24 +66,112 @@ def _extract_file(message: Message) -> tuple[str, FileKind, str] | None:
     return None
 
 
-def create_board_router() -> Router:  # noqa: C901
-    router = Router(name="lab_board")
+async def _is_operator_press(
+    callback: CallbackQuery,
+    registry: dict[int, LabConfig],
+    partners: LabPartnersRepository,
+) -> bool:
+    """queue §12 (4)/(5): only the LABORANT marks a girl arrived or absent.
+
+    Two steps, and the first one already ran: `TopicGroupGuard` refused every
+    stranger before the router saw this press, so what is left to decide is which
+    MEMBER pressed. A doctor, a nurse or a manager is in the room legitimately and
+    can see the card — but only the person standing at the laboratory knows
+    whether she walked in.
+    """
+    chat_id = callback.message.chat.id if callback.message else 0
+    cfg = lab_for_chat(registry, chat_id)
+    if cfg is None or callback.from_user is None:
+        return False
+    return await partners.is_operator(callback.from_user.id, cfg.lab_id)
+
+
+def _register_arrival_pair(router: Router) -> None:
+    """The four presses that decide whether a girl arrived (queue §12 (4)/(5)).
+
+    Lifted out of `create_board_router` when the operator gate pushed it past
+    the statement cap — these four share one gate and one refusal string, so
+    they read better together than scattered among the card's other actions.
+    """
 
     @router.callback_query(LabCardCb.filter(F.act == LabCardAction.ARRIVE))
+    @flags.callback_answer(pre=False)
     @inject
     async def on_arrive(
-        callback: CallbackQuery, sender: FromDishka[GroupSender]
+        callback: CallbackQuery,
+        callback_answer: CallbackAnswer,
+        sender: FromDishka[GroupSender],
+        registry: FromDishka[dict[int, LabConfig]],
+        partners: FromDishka[LabPartnersRepository],
     ) -> None:
+        force_uz()
+        if not await _is_operator_press(callback, registry, partners):
+            callback_answer.text = TopicGroupTemplates.only_operator_presses()
+            return
         data = LabCardCb.unpack(_data(callback))
         await _edit_markup(sender, callback, confirm_keyboard(data.sid, "came"))
 
     @router.callback_query(LabCardCb.filter(F.act == LabCardAction.NO_SHOW))
+    @flags.callback_answer(pre=False)
     @inject
     async def on_no_show(
-        callback: CallbackQuery, sender: FromDishka[GroupSender]
+        callback: CallbackQuery,
+        callback_answer: CallbackAnswer,
+        sender: FromDishka[GroupSender],
+        registry: FromDishka[dict[int, LabConfig]],
+        partners: FromDishka[LabPartnersRepository],
     ) -> None:
+        force_uz()
+        if not await _is_operator_press(callback, registry, partners):
+            callback_answer.text = TopicGroupTemplates.only_operator_presses()
+            return
         data = LabCardCb.unpack(_data(callback))
         await _edit_markup(sender, callback, confirm_keyboard(data.sid, "no_show"))
+
+    # The CONFIRM twins are gated too: the keyboard they answer is already on the
+    # card, so a non-operator who did not press ARRIVE can still reach `arr_ok`
+    # by pressing the confirm somebody else's press put there.
+    @router.callback_query(LabCardCb.filter(F.act == LabCardAction.ARRIVE_OK))
+    @flags.callback_answer(pre=False)
+    @inject
+    async def on_arrive_confirm(
+        callback: CallbackQuery,
+        callback_answer: CallbackAnswer,
+        send_svc: FromDishka[SendService],
+        registry: FromDishka[dict[int, LabConfig]],
+        partners: FromDishka[LabPartnersRepository],
+    ) -> None:
+        force_uz()
+        if not await _is_operator_press(callback, registry, partners):
+            callback_answer.text = TopicGroupTemplates.only_operator_presses()
+            return
+        data = LabCardCb.unpack(_data(callback))
+        assert callback.from_user is not None
+        await send_svc.mark_came(data.sid, operator_id=callback.from_user.id)
+
+    @router.callback_query(LabCardCb.filter(F.act == LabCardAction.NO_SHOW_OK))
+    @flags.callback_answer(pre=False)
+    @inject
+    async def on_no_show_confirm(
+        callback: CallbackQuery,
+        callback_answer: CallbackAnswer,
+        send_svc: FromDishka[SendService],
+        registry: FromDishka[dict[int, LabConfig]],
+        partners: FromDishka[LabPartnersRepository],
+    ) -> None:
+        force_uz()
+        if not await _is_operator_press(callback, registry, partners):
+            callback_answer.text = TopicGroupTemplates.only_operator_presses()
+            return
+        data = LabCardCb.unpack(_data(callback))
+        assert callback.from_user is not None
+        await send_svc.mark_no_show(data.sid, operator_id=callback.from_user.id)
+
+
+def create_board_router() -> Router:
+    router = Router(name="lab_board")
+
+    _register_arrival_pair(router)
 
     @router.callback_query(LabCardCb.filter(F.act == LabCardAction.CANCEL))
     @inject
@@ -96,24 +185,6 @@ def create_board_router() -> Router:  # noqa: C901
         # untouched.
         data = LabCardCb.unpack(_data(callback))
         await _edit_markup(sender, callback, await board.board_keyboard(data.sid))
-
-    @router.callback_query(LabCardCb.filter(F.act == LabCardAction.ARRIVE_OK))
-    @inject
-    async def on_arrive_confirm(
-        callback: CallbackQuery, send_svc: FromDishka[SendService]
-    ) -> None:
-        data = LabCardCb.unpack(_data(callback))
-        assert callback.from_user is not None
-        await send_svc.mark_came(data.sid, operator_id=callback.from_user.id)
-
-    @router.callback_query(LabCardCb.filter(F.act == LabCardAction.NO_SHOW_OK))
-    @inject
-    async def on_no_show_confirm(
-        callback: CallbackQuery, send_svc: FromDishka[SendService]
-    ) -> None:
-        data = LabCardCb.unpack(_data(callback))
-        assert callback.from_user is not None
-        await send_svc.mark_no_show(data.sid, operator_id=callback.from_user.id)
 
     @router.callback_query(LabCardCb.filter(F.act == LabCardAction.TOPIC))
     @flags.callback_answer(pre=False)

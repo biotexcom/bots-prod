@@ -26,6 +26,7 @@ from apps.lab.features.board.handlers import create_board_router
 from apps.lab.features.board.render import card_keyboard
 from apps.lab.models.enums import LabProgram, LabSendStatus
 from apps.lab.models.send import LabSend
+from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services import send_locks
 from apps.lab.services.board_service import BoardService
@@ -62,6 +63,9 @@ class MockHolder:
         self.repo = AsyncMock(spec=LabRepository)
         self.repo.by_thread.return_value = None  # default: no live send
         self.intake = AsyncMock(spec=LabIntakeService)
+        # T26: the arrival pair asks whether the presser is THIS lab's operator.
+        self.partners = AsyncMock(spec=LabPartnersRepository)
+        self.partners.is_operator.return_value = True
         self.registry = {
             7: LabConfig(
                 lab_id=7,
@@ -97,6 +101,10 @@ class _MockProvider(Provider):
     @provide
     def intake(self) -> LabIntakeService:
         return self._holder.intake
+
+    @provide
+    def partners(self) -> LabPartnersRepository:
+        return self._holder.partners
 
     @provide
     def sender(self, data: AiogramMiddlewareData) -> GroupSender:

@@ -28,6 +28,19 @@ class TopicGroupTemplates:
         return _t(ru="🔴 Здесь писать запрещено", uz="🔴 Bu yerda yozish taqiqlanadi")
 
     @staticmethod
+    def only_operator_presses() -> str:
+        """queue §12 (4)/(5): the arrival pair is the LABORANT's press alone.
+
+        A room now holds doctors, nurses and managers beside the operator, and
+        every one of them can see the card. Only the person physically at the
+        laboratory knows whether the girl walked in, so everyone else gets this
+        instead of marking somebody arrived by accident."""
+        return _t(
+            ru="🔴 Эту кнопку нажимает только лаборант",
+            uz="🔴 Bu tugmani faqat laborant bosadi",
+        )
+
+    @staticmethod
     def file_unavailable() -> str:
         # Posted by the system rebuild (no per-user lang context) → both
         # languages at once, unlike the per-actor guard hints above.

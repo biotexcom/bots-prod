@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: a56e130e2 · symbols 763 · documented 472 · undocumented 291 -->
+<!-- generated: 6bb155677 · symbols 764 · documented 473 · undocumented 291 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -176,7 +176,7 @@
 `file_marker_line(record_id, category) -> str` — The English glance marker for a captured bare file: `[file f{id}] · `libs/files/markers.py:18`
 `file_photo() -> str` — Word-link label for a photo. · `libs/templates/thread_speech.py:43`
 `file_record_from_row(row) -> FileRecord` · `libs/files/model.py:29`
-`file_unavailable() -> str` · `libs/templates/topic_group.py:30`
+`file_unavailable() -> str` · `libs/templates/topic_group.py:43`
 `file_video() -> str` — Word-link label for a video — it wears its own icon. · `libs/templates/thread_speech.py:48`
 
 ## find
@@ -496,7 +496,7 @@
 ## topic
 `topic_jump_button(label, jump_url, callback_data) -> InlineKeyboardButton` — The topic-jump button: 🟢 URL straight into the live topic when known, else · `libs/telegram/board_card.py:69`
 `topic_key_from_queue_name(name) -> TopicKey` — Decode `queue_key_for`'s format (the pair of the encoder above). · `libs/flows/topic_turns.py:209`
-`topic_opened() -> str` · `libs/templates/topic_group.py:36`
+`topic_opened() -> str` · `libs/templates/topic_group.py:49`
 
 ## track
 `track(message_id) -> None` — Add a message ID to the bulk tracked list. · `libs/telegram/message_tracker.py:27`
@@ -551,7 +551,7 @@
 `fire_and_forget_stream(coro, tid, name) -> None` · `libs/llm/engine/claude_runner.py:64`
 `first_page_jpeg(data) -> bytes | None` — The PDF's first page as JPEG bytes, or None when it cannot be drawn. · `libs/files/pdf_preview.py:38`
 `flash_press_toast(cb, callback_answer, data) -> None` — Answer a ✅ press NOW with the brain's pre-composed `[[TOAST:]]` text. · `libs/flows/press_toast.py:43`
-`flood_wait(seconds) -> str` · `libs/templates/topic_group.py:41`
+`flood_wait(seconds) -> str` · `libs/templates/topic_group.py:54`
 `flush_pending_on_startup() -> None` — Re-run every topic that still has buffered lines after a restart (D2). · `libs/flows/topic_turns.py:368`
 `forget_thread(group_id, key) -> None` — Clear the Redis thread cache for a key (after a delete / sweep). · `libs/topics/topic_service.py:335`
 `gs_uris_chunk(after_id, limit) -> list[tuple[int, str]]` — Keyset page of (id, gs_uri) for the orphan sweep's DB set. · `libs/files/repo.py:131`
@@ -575,6 +575,7 @@
 `move_to_trash_on_conn(conn, contact_id, reason, by) -> None` · `libs/repositories/protocols.py:93`
 `mrz_candidate_line(fields) -> str | None` — The RAW MRZ data line a read produced, whatever length it came out at. · `libs/core/passport_dates.py:88`
 `normalize_phone(raw) -> str` — Strip spaces, dashes and the leading ``+`` → digit-only storage/lookup form. · `libs/core/phone.py:42`
+`only_operator_presses() -> str` — queue §12 (4)/(5): the arrival pair is the LABORANT's press alone. · `libs/templates/topic_group.py:30`
 `outdated_toast() -> str` — Any press on a SUPERSEDED message (f8a §4.4) — owner's exact wording · `libs/templates/observer.py:23`
 `overdue(now) -> list[OverdueTopic]` · `libs/topics/topic_service.py:139`
 `owner_tab_unavailable_popup() -> str` · `libs/templates/main_keyboard.py:111`
