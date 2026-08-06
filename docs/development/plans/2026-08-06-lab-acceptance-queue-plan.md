@@ -17,12 +17,22 @@
 >    escalation traffic seen calm before the concept half starts.
 > 2. **T10's rich-edit probe** gates T13 only (design §2.2 (2)).
 >
-> **Session-model note for Execute (`.claude/rules/agent-models.md`).** T12 and T41 author BRAIN
-> wording that lands in `ai/**` verbatim; the brain-wording row WINS over every other row, so the
-> Execute session that runs them is **Fable + ultracode**. Every other Execute session is Opus 5 +
-> xhigh. This plan deliberately does NOT contain the brain's final sentences — it specifies the
-> DELTA's contract (what must be said, what must be deleted, which tests pin it) and leaves the
-> verbatim authoring to that session.
+> **Session model — the OWNER's call 2026-08-06, in chat: every Execute session on Opus 5,
+> Post-work on Fable.** That matches `.claude/rules/agent-models.md`'s stage table as written
+> (Plan/Execute = Opus 5 + xhigh · Post-work = Fable + ultracode, writer ≠ reviewer).
+>
+> **DATED OVERRIDE of ONE rule row, by the owner's word.** The same rule carries «any stage that
+> authors BRAIN wording landing in the file verbatim → Fable + ultracode», and marks that row as
+> WINNING over every other row. Exactly two tasks fall under it — **T12** (the producer brain's
+> screen-B delta) and **T41** (the lab-operator brain's refusal-string rules). The owner put them
+> on **Opus 5** together with everything else. The rule file is NOT edited; this line is the
+> record, and one word from him flips it back. Consequence to carry: on Opus those two tasks must
+> lean harder on their brain-contract tests (T12 step 10, T41 test 7) — the tests, not the model,
+> are then the only thing standing between a sloppy sentence and production.
+>
+> This plan deliberately does NOT contain the brain's final sentences — it specifies the DELTA's
+> contract (what must be said, what must be deleted, which tests pin it) and leaves the verbatim
+> authoring to the Execute session.
 
 ---
 
@@ -545,12 +555,13 @@ The owner split Execute into three fresh sessions. The PLAN is not split: §0–
 parts, and duplicating them into three files is how the cancelled plan's part 2 became «not
 followable without part 1». Each session `/clear`s, reads this file, and works its own range.
 
-| Session | Range | Tasks | State at its end |
-|---|---|---|---|
-| **E1** | T0 → T14 | 15 | All nine fixes shipped; stops EXACTLY at the live gate |
-| — | **LIVE GATE** | — | The owner accepts the fixes live; escalation traffic is calm |
-| **E2** | T15 → T31 | 17 | Rooms exist, a send has its card+topic in EVERY room, and the repaint seam already covers N copies |
-| **E3** | T32 → T46 | 15 | The mirror, the narrowed brain, the teardown, the docs, the green gate |
+| Session | Range | Tasks | Model | State at its end |
+|---|---|---|---|---|
+| **E1** | T0 → T14 | 15 | Opus 5 | All nine fixes shipped; stops EXACTLY at the live gate |
+| — | **LIVE GATE** | — | — | The owner accepts the fixes live; escalation traffic is calm |
+| **E2** | T15 → T31 | 17 | Opus 5 | Rooms exist, a send has its card+topic in EVERY room, and the repaint seam already covers N copies |
+| **E3** | T32 → T46 | 15 | Opus 5 | The mirror, the narrowed brain, the teardown, the docs, the green gate |
+| — | **Post-work** | — | **Fable** | ONE for the whole row; writer ≠ reviewer |
 
 **Why the second cut falls at T31 and not at T30** (the round-16 boundary): T30 creates the card
 and topic in every room, and T31 teaches the seam to repaint all of them. Cutting between them
@@ -1102,8 +1113,10 @@ coverage, and T12's 13-case matrix includes the 10-cap case.
 ### T12 — №3: the confrontation becomes ONE rich message (code-owned layout) + the brain delta
 
 **Depends on:** T4 (kind resolution), T5 (the anchor), T9 (the block model), T11 (the result set).
-**Session model:** this task authors BRAIN wording that lands in `ai/**` verbatim → the Execute
-session running it is **Fable + ultracode** (`agent-models.md`, brain-wording row wins).
+**Session model:** this task authors BRAIN wording that lands in `ai/**` verbatim. The
+`agent-models.md` brain-wording row asks for Fable; the OWNER overrode it 2026-08-06 — this runs
+on **Opus 5** with E1 (see the header's dated override). Step 10's brain-contract test is
+therefore load-bearing, not decoration.
 
 **Files:** NEW `apps/potential/features/potential_pipeline/render/identity_confrontation.py` ·
 NEW `apps/potential/features/potential_pipeline/handlers/identity_answer.py` ·
@@ -2244,8 +2257,10 @@ Commit: `feat(lab-acceptance-queue): T40 only a reply to the bot (or a direct ad
 
 ### T41 — Claude's two jobs; answers post DIRECTLY
 
-**Session model:** this task rewrites `ai/` lab-operator brain wording that lands verbatim → the
-Execute session running it is **Fable + ultracode** (`agent-models.md`).
+**Session model:** this task rewrites `ai/` lab-operator brain wording that lands verbatim. The
+`agent-models.md` brain-wording row asks for Fable; the OWNER overrode it 2026-08-06 — this runs
+on **Opus 5** with E3 (see the header's dated override). Test 7 (no hard-coded refusal string or
+emoji left in Claude's lane) is therefore load-bearing, not decoration.
 
 **Files:** `apps/lab/features/dialog/runner.py` (drop `run_turn_with_confirm_lift` for the lab) ·
 `apps/lab/features/dialog/handlers.py` (the ✅ commit path dies with the confirm) ·

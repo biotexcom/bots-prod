@@ -88,10 +88,16 @@ session re-runs T0 at its head and re-reads this file's `## NOT DONE / residual`
 Post-work for the whole row, after E3** — the design's «seven phases» are internal stages of ONE
 cycle phase.
 
-**Session-model split (`.claude/rules/agent-models.md`) — read before starting:**
-- T12 and T41 author BRAIN wording that lands in `ai/**` verbatim. The brain-wording row WINS
-  over every other row, so the Execute session that runs THOSE tasks is **Fable + ultracode**.
-- Every other Execute session is **Opus 5 + xhigh**.
+**Session model — the OWNER's call 2026-08-06, in chat: E1/E2/E3 all on Opus 5, Post-work on
+Fable.** That matches `agent-models.md`'s stage table as written.
+- **DATED OVERRIDE of one rule row, by his word.** The same rule says «a stage authoring BRAIN
+  wording that lands in the file verbatim → Fable», and marks that row as WINNING over every
+  other. Exactly two tasks fall under it — **T12** (producer brain, screen-B delta) and **T41**
+  (lab-operator brain, refusal strings). The owner put them on Opus 5 with everything else. The
+  rule file is NOT edited; the plan's header carries the record, and one word flips it back.
+- Consequence to carry into Execute: on Opus those two tasks lean on their brain-contract tests
+  (T12 step 10, T41 test 7) — the tests, not the model, are then the only thing between a sloppy
+  sentence and production.
 - The plan deliberately does NOT contain the brain's final sentences — it specifies the delta's
   CONTRACT (what must be said, what must be deleted, which test pins it).
 
