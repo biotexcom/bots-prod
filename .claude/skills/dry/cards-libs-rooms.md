@@ -7,6 +7,7 @@ later — which is why it lives in `libs/` rather than inside either app.
 ## Contents
 - `libs.rooms.models` — the room vocabulary: languages, kinds, `RoomRef`, `RoomRow`
 - `libs.rooms.repo` — the `call_bot.rooms` registry (create · by-chat · active-for)
+- `libs.rooms.feed` — the append-only record of everything said in both rooms
 
 ### libs.rooms.models
 `libs/rooms/models.py`
@@ -44,3 +45,23 @@ later — which is why it lives in `libs/` rather than inside either app.
   disagree with `by_group_id`.
 - **Example:** `room = await rooms.by_group_id(update.chat.id)` → `None` means
   "not ours, pass the update on".
+
+### libs.rooms.feed
+`libs/rooms/feed.py`
+**Card scope:** paths `libs/rooms/feed.py` · verified `HEAD`
+- **Use when:** a line is said, edited, reacted to or deleted in a room. `append`
+  is the ONLY insert; `append_edit(previous, text)` writes a NEW row carrying
+  `revises`, so the earlier wording survives (queue §11 (7)); `mark_deleted` is
+  the single permitted UPDATE and stamps a time WITHOUT touching the text.
+  `twin_of` resolves the copy in the other room in BOTH directions in one query
+  (a mirrored line points at its origin; the origin has no back-pointer).
+  `rows_for_room` is keyset-paged — the whole conversation rebuilds from here.
+- **Extension points:** `FeedKind` / `AuthorKind` in `libs.rooms.models` — a new
+  kind of recorded event adds a member there, not a column here. Files are
+  REFERENCED (`file_row_id` → `call_bot.files`), never copied; keep it that way.
+- **NOT for / do not merge with:** `libs.llm.capture` (that records what the
+  BRAIN was asked and answered — a different conversation); `apps.lab`'s
+  `lab_events` (the send's lifecycle, not its words); any Redis cache of twins —
+  C12 chose the DB precisely so there is one source of truth.
+- **Example:** write the feed row BEFORE posting the twin, so a failed post
+  leaves something recoverable rather than a line that was never recorded.

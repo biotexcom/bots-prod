@@ -74,7 +74,7 @@ async def test_fresh_db_migrations_complete(fresh_db_pool: asyncpg.Pool) -> None
     applied = await fresh_db_pool.fetchval(
         "SELECT count(*) FROM call_bot.applied_migrations"
     )
-    assert applied == 57  # 26 call_bot + 6 potential + 11 lab + 11 conduit + 3 doctor
+    assert applied == 58  # 26 call_bot + 6 potential + 11 lab + 12 conduit + 3 doctor
     # (lab-acceptance-queue T21: +call_bot/027 rooms — the two-language group pair;
     #  T22 and T23 take this to 58 and 59 as their own migrations land)
     # (fix-2b: +call_bot/022 drop-topic-cols, +lab/007 slotted-file-id index)

@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 32afede8f · symbols 750 · documented 459 · undocumented 291 -->
+<!-- generated: c4756a639 · symbols 758 · documented 467 · undocumented 291 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -16,8 +16,10 @@
 
 ## append
 `append(key, entries) -> None` · `libs/llm/engine/redis_session_store.py:52`
+`append(row) -> int` — Record one line and return its feed id. · `libs/rooms/feed.py:94`
 `append(tool, args) -> None` — Park one `{tool, args}` action for the coming press. · `libs/llm/mcp/registry.py:111`
 `append_dialog_msgs(state, msg_ids) -> None` — Track BOT messages for the eventual collapse; the LAST bot message is · `libs/flows/brain_dialog.py:316`
+`append_edit(previous, new_text) -> int` — Record a rewording as a NEW row; the previous one stays untouched. · `libs/rooms/feed.py:201`
 
 ## brain
 `brain_could_not_process() -> str` — Brain-dialog generic failure banner (engine last-resort + unknown). · `libs/templates/flows.py:95`
@@ -56,6 +58,7 @@
 ## by
 `by_group_id(group_id) -> RoomRow | None` — Which room an update came from, or None for a chat we do not own. · `libs/rooms/repo.py:38`
 `by_id(file_id) -> FileRecord | None` — One files row by its primary key, or None (f8b §4.9: the deep-read · `libs/files/repo.py:154`
+`by_message(room_id, message_id) -> FeedRow | None` — The feed row a chat message belongs to, or None if we never saw it. · `libs/rooms/feed.py:127`
 `by_telegram_file_id(telegram_file_id) -> FileRecord | None` · `libs/files/repo.py:162`
 
 ## capture
@@ -270,6 +273,7 @@
 
 ## mark
 `mark_archived_on_conn(conn, contact_id) -> None` · `libs/repositories/protocols.py:87`
+`mark_deleted(room_id, message_id) -> FeedRow | None` — Stamp the deletion. The text is NEVER touched. · `libs/rooms/feed.py:162`
 `mark_in_program_on_conn(conn, contact_id) -> None` · `libs/repositories/protocols.py:76`
 `mark_superseded(old_id, new_id) -> None` — A newer raise of the same (topic, kind) replaces the pending one. · `libs/flows/observer_proposals.py:452`
 `mark_superseded(old_id, new_id) -> None` — A newer raise of the same topic+kind supersedes the pending one. · `libs/flows/observer_protocols.py:55`
@@ -592,6 +596,7 @@
 `return_to_queue_fields_on_conn(conn, contact_id, status, available_from) -> None` · `libs/repositories/protocols.py:113`
 `reupload_once(limit) -> int` · `libs/files/reconcile.py:70`
 `route_vision_read(mime, category, surface) -> VisionRoute` · `libs/vision/route.py:79`
+`rows_for_room(room_id, after_id, limit) -> list[FeedRow]` — One room's lines in order — keyset paged, never OFFSET. · `libs/rooms/feed.py:184`
 `scan_pending() -> list[TopicKey]` — Every topic key with a non-empty queue (startup recovery). · `libs/flows/topic_turns.py:267`
 `schedule_delete(bot, chat_id, message_ids, delay) -> None` — Schedule message deletion after delay. Fire-and-forget safe. · `libs/telegram/schedule_delete.py:32`
 `scrub_marker_fragments(text, log_extra) -> str` — Engine-wide safety net (ф5а carried finding 1): after the well-formed · `libs/flows/brain_markers.py:181`
@@ -610,6 +615,7 @@
 `touch_heartbeat() -> None` — Stamp the last-committed-turn heartbeat (Tashkent ISO) — the watchman · `libs/flows/topic_turns.py:226`
 `translation_in_progress() -> str` · `libs/templates/content_filter.py:39`
 `try_open(meta, register) -> DialogHandle | None` — open() that DEGRADES to None on a DB failure — the answer path must · `libs/llm/capture/recorder.py:182`
+`twin_of(room_id, message_id) -> FeedRow | None` — The copy of this line in the OTHER room — both directions. · `libs/rooms/feed.py:140`
 `unmapped_cyrillic(text) -> str` — The Cyrillic characters this guard would DROP rather than transliterate. · `libs/core/uzbek_latin.py:99`
 `unreadable(cause, raw) -> DocumentFacts` — The ONE unreadable constructor (owner proposal #4 — was 10 · `libs/llm/engine/document_reader.py:74`
 `unuploaded(older_than_minutes, limit) -> list[FileRecord]` — Rows whose GCS upload failed (gs_uri IS NULL) and are old enough · `libs/files/repo.py:112`
@@ -669,6 +675,7 @@
 `ExcuseClaim` — A fabricated unavailability EXCUSE (F2-22): the reply blames a tool · `libs/llm/hooks/claim_guard.py:73`
 `FateHookSeams` — The runner's per-raise customization of the shared fate hook (f8a/f8b): · `libs/flows/observer_proposals.py:254`
 `FeedKind` — What a feed row records. · `libs/rooms/models.py:21`
+`FeedRow` — One line of a room's history. `id` is 0 until the row is appended. · `libs/rooms/feed.py:49`
 `FileCategory` — What a captured file IS. Stored as text in call_bot.files.category. In · `libs/models/enums.py:78`
 `FileRecord` · `libs/files/model.py:15`
 `FileRef` · `libs/topics/topic_service.py:118`
@@ -812,6 +819,7 @@
 `PrivateChatFilter` — Pass events only when they originate from a 1-on-1 private chat. · `libs/telegram/filters.py:15`
 `RedisSessionStore` · `libs/llm/engine/redis_session_store.py:35`
 `ReportWorkbook` · `libs/reporting/workbook.py:107`
+`RoomFeed` — Reads and appends room history. One table, no caching. · `libs/rooms/feed.py:86`
 `RoomsRepository` — Reads and writes rooms. No caching: the registry is read at startup. · `libs/rooms/repo.py:12`
 `Settings` — Application settings loaded from environment variables. · `libs/core/config.py:55`
 `StyledCalendar` · `libs/telegram/calendar.py:108`

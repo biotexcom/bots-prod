@@ -16,11 +16,6 @@ _RU_GROUP = -1_004_405_154_203
 
 
 @pytest_asyncio.fixture(loop_scope="session")
-async def clean_rooms(test_pool: asyncpg.Pool) -> None:
-    await test_pool.execute("DELETE FROM call_bot.rooms")
-
-
-@pytest_asyncio.fixture(loop_scope="session")
 async def repo(test_pool: asyncpg.Pool) -> RoomsRepository:
     return RoomsRepository(test_pool)
 
