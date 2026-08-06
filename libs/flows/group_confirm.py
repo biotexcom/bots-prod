@@ -208,17 +208,32 @@ def reply_marker_params(
     reply_to_id: int | None,
     reply_targets: frozenset[int],
     log_extra: dict[str, Any],
+    *,
+    default_reply_to: int | None = None,
 ) -> ReplyParameters | None:
-    """F2-12: honor [[REPLY:#id]] ONLY for an id the topic's INPUT exposed —
-    the authorized_by_message_id precedent; foreign/invented → ignore + WARN."""
-    if reply_to_id is None:
-        return None
-    if reply_to_id not in reply_targets:
+    """Which message this reply hangs under.
+
+    F2-12: honor `[[REPLY:#id]]` ONLY for an id the topic's INPUT exposed — the
+    authorized_by_message_id precedent; foreign/invented → ignore + WARN.
+
+    Queue №9 (owner «почему реплай не делает — он должен»): anchoring is
+    MECHANICS, so the SURFACE supplies `default_reply_to` — the subject this turn
+    is about — and the marker becomes an OVERRIDE rather than the only channel.
+    Order: a valid marker wins · an invalid marker still warns and then falls
+    back (a fabricated id must not cost the anchor) · no marker → the default ·
+    neither → None. `default_reply_to=None` is the default, so every DM surface
+    that passes nothing behaves exactly as before."""
+    if reply_to_id is not None and reply_to_id in reply_targets:
+        return ReplyParameters(message_id=reply_to_id, allow_sending_without_reply=True)
+    if reply_to_id is not None:
         logger.warning(
             "brain_dialog_reply_rejected", reply_to_id=reply_to_id, **log_extra
         )
+    if default_reply_to is None:
         return None
-    return ReplyParameters(message_id=reply_to_id, allow_sending_without_reply=True)
+    return ReplyParameters(
+        message_id=default_reply_to, allow_sending_without_reply=True
+    )
 
 
 async def resolve_confirm_files(

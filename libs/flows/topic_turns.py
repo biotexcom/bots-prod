@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -137,6 +137,10 @@ class TopicLine:
     # the SAFE schema direction; never remove/rename — `topic-turns.md`).
     file_id: str | None = None
     file_kind: str | None = None
+    # queue №9 (C22) — this line is answered ALONE, so the reply can anchor to
+    # ITS subject. Set by a surface that escalates file-by-file; the default
+    # False keeps every batching surface (the doctor) byte-identical.
+    own_batch: bool = False
 
     def dump(self) -> str:
         """Serialize to the JSON string stored in the Redis LIST."""
@@ -151,6 +155,7 @@ class TopicLine:
                 "reply_quote": self.reply_quote,
                 "file_id": self.file_id,
                 "file_kind": self.file_kind,
+                "own_batch": self.own_batch,
             }
         )
 
@@ -158,6 +163,22 @@ class TopicLine:
     def load(cls, raw: str) -> TopicLine:
         """Rebuild a line from its stored JSON string."""
         return cls(**json.loads(raw))
+
+
+def cut_at_own_batch(lines: Sequence[TopicLine]) -> tuple[TopicLine, ...]:
+    """Trim a peeked batch so an `own_batch` line is answered ALONE (C22).
+
+    The conductor batches a topic's buffered lines into ONE runner call — right
+    for a burst of human chatter, wrong for a pack of files the code escalated
+    one by one: the brain would answer all of them in a single message anchored
+    to nothing (queue №9, «one reply per file»). The cut keeps the head intact
+    and stops at the first `own_batch` line past position 0; when the head itself
+    claims its own batch, the batch is exactly that one line. The remainder stays
+    QUEUED — `commit(key, len(lines))` trims only what actually ran."""
+    for i, line in enumerate(lines):
+        if line.own_batch:
+            return tuple(lines[: i + 1] if i == 0 else lines[:i])
+    return tuple(lines)
 
 
 @dataclass(frozen=True, slots=True)
@@ -432,7 +453,11 @@ class TopicTurnConductor:
                 while True:
                     try:
                         rt.pending = False
-                        lines = await self._queue.peek(key, MAX_BATCH_LINES)
+                        # C22: the peek is a BURST; the cut is what turns N
+                        # code-escalated files into N anchored turns.
+                        lines = cut_at_own_batch(
+                            await self._queue.peek(key, MAX_BATCH_LINES)
+                        )
                         if not lines:
                             if rt.pending:
                                 continue  # a line landed mid-peek — re-drain

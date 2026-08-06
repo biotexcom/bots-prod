@@ -139,6 +139,11 @@ class ObserverSeam:
     # F2-12: the message ids the topic's INPUT exposed — the ONLY ids a
     # [[REPLY:#id]] marker may anchor to (an invented id is a fabrication).
     reply_targets: frozenset[int] = frozenset()
+    # queue №9: the SUBJECT this turn is about, set by the surface that built the
+    # batch. The code anchors the reply to it when the brain emitted no
+    # `[[REPLY:]]` — anchoring is mechanics, not composition. None = no known
+    # subject (a General line), and then the marker stays the only channel.
+    default_reply_to: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -703,7 +708,12 @@ async def _turn_task_body(
         await deps.state.update_data(confirm_body=body)
     keyboard = _reply_keyboard(deps, is_confirm=is_confirm)
     reply_params = reply_marker_params(
-        parsed.reply_to_id, _seam_reply_targets(deps), log_extra
+        parsed.reply_to_id,
+        _seam_reply_targets(deps),
+        log_extra,
+        default_reply_to=(
+            deps.observer_seam.default_reply_to if deps.observer_seam else None
+        ),
     )
     # Send + record ids BEFORE reopening input (review [9]): while the state is
     # still `normalizing` the manager is content-blocked, so the id append

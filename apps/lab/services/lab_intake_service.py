@@ -1520,6 +1520,11 @@ class LabIntakeService:
                     ts=now_tashkent().isoformat(),
                     file_id=ctx.file_id,
                     file_kind=ctx.file_kind,
+                    # queue №9 (C22): ONE reply PER FILE. Without this the
+                    # conductor folds a pack of escalated forms into one turn
+                    # and the worker gets a single answer about all of them,
+                    # anchored to none.
+                    own_batch=True,
                 ),
             )
         await self._stash_pending_file(

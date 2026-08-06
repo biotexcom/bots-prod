@@ -370,7 +370,20 @@ async def _lab_observer_seam(
         ),
     )
     # F2-12: the lab has no speaker map — its known-id set is `seen_message_ids`.
-    return ObserverSeam(on_reply_posted=fate_hook, reply_targets=reply_targets)
+    # queue №9: the SUBJECT of this turn is the newest file-bearing line of the
+    # batch — after C22's `own_batch` cut that IS the file being escalated, so
+    # every answer hangs under the form it is about instead of floating free.
+    # None when the batch carries no file (plain operator chatter): the marker
+    # then stays the only channel, exactly as before.
+    default_reply_to = next(
+        (ln.message_id for ln in reversed(lines) if ln.file_id and ln.message_id),
+        None,
+    )
+    return ObserverSeam(
+        on_reply_posted=fate_hook,
+        reply_targets=reply_targets,
+        default_reply_to=default_reply_to,
+    )
 
 
 def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:

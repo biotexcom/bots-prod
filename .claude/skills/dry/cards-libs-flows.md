@@ -25,7 +25,12 @@
   and `FAILED` (f8a §4.5 engine error, retry pending) KEEP the lines queued,
   every other outcome trims them (peek-then-commit — a crash never loses a human
   line).
-- **Extension points:** `register_runner(surface, runner)` per surface;
+- **Extension points:** `TopicLine.own_batch` (queue №9 / C22, default False) —
+  a line pushed with it is answered ALONE: `cut_at_own_batch` trims the peeked
+  batch at the first such line past position 0, so N code-escalated files get N
+  turns instead of one reply about all of them. The default keeps every batching
+  surface (the doctor) byte-identical; only the lab's `_fork_exception` sets it.
+  `register_runner(surface, runner)` per surface;
   `run_exclusive(key, coro_factory)` spawns a supervised task that AWAITS the
   topic lock (f7 press path — never a try-acquire): an in-flight turn finishes
   first, then the press executes — a racing line neither blocks nor voids the
