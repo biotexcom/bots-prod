@@ -123,6 +123,8 @@ has a card is extended or composed per its card — never re-invented.
   predicate, transient-retry session middleware.
 - [cards-libs-telegram-rooms.md](cards-libs-telegram-rooms.md) — the room
   permission policy: the 16 member switches and the bot's 7 admin rights.
+- [cards-libs-rooms.md](cards-libs-rooms.md) — `libs/rooms` components: the room
+  vocabulary and the `call_bot.rooms` registry.
 
 Find a component by concept: `grep -il "<concept>" .claude/skills/dry/cards-*.md`.
 A new zone gets its own `cards-<zone>.md` beside this file — the card parser

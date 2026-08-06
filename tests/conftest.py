@@ -251,7 +251,7 @@ async def delete_call_bot_data(pool: asyncpg.Pool) -> None:
         await conn.execute(
             "TRUNCATE call_bot.candidate_events, call_bot.contact_phones_trash, "
             "call_bot.contact_phones, call_bot.contacts_trash, call_bot.contacts, "
-            "call_bot.managers RESTART IDENTITY CASCADE"
+            "call_bot.managers, call_bot.rooms RESTART IDENTITY CASCADE"
         )
 
 

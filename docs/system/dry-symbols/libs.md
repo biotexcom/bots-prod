@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: c4b3d53ed · symbols 740 · documented 449 · undocumented 291 -->
+<!-- generated: 32afede8f · symbols 750 · documented 459 · undocumented 291 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -54,6 +54,7 @@
 `bump_wrong_role(pid) -> None` — Count a rights-refused press on this proposal (analytics). · `libs/flows/observer_protocols.py:93`
 
 ## by
+`by_group_id(group_id) -> RoomRow | None` — Which room an update came from, or None for a chat we do not own. · `libs/rooms/repo.py:38`
 `by_id(file_id) -> FileRecord | None` — One files row by its primary key, or None (f8b §4.9: the deep-read · `libs/files/repo.py:154`
 `by_telegram_file_id(telegram_file_id) -> FileRecord | None` · `libs/files/repo.py:162`
 
@@ -95,6 +96,7 @@
 `confirm_turn(deps, tool_context, outcome_ok, on_success, log_extra, silent_failure, on_failure) -> None` — ✅: state → committing FIRST (handlers-potential.md §33), send one `CONFIRMED` · `libs/flows/brain_dialog.py:804`
 
 ## create
+`create(owner_kind, owner_id, language, group_id) -> int` — Record a freshly created room and return its id. · `libs/rooms/repo.py:46`
 `create(target, conversation_key) -> str` — Mint a token for `target`, registered under its conversation. · `libs/files/link_tokens.py:57`
 `create_ad_contact_on_conn(conn, name, age, source, assigned_to, has_uz_phone) -> int` · `libs/ad_intake/protocols.py:26`
 `create_ad_contact_on_conn(conn, name, age, source, assigned_to, has_uz_phone) -> int` · `libs/ad_intake/repo.py:127`
@@ -428,6 +430,7 @@
 `set_fate(pid, fate, actor_id, actor_role, edit_diff, effect_event_id) -> None` — Idempotent: the first terminal fate wins (fate IS NULL guard). · `libs/flows/observer_proposals.py:428`
 `set_fate(pid, fate, actor_id, actor_role, edit_diff, effect_event_id) -> None` — Write the first terminal fate (idempotent). · `libs/flows/observer_protocols.py:81`
 `set_gs_uri(file_id, gs_uri) -> None` · `libs/files/repo.py:147`
+`set_invite_link(room_id, link) -> None` — Store the join-request link the bot created for this room. · `libs/rooms/repo.py:68`
 `set_msg_id(pid, msg_id) -> None` — Back-fill the posted proposal message id after the post succeeds. · `libs/flows/observer_proposals.py:420`
 `set_msg_id(pid, msg_id) -> None` — Back-fill the posted proposal message id. · `libs/flows/observer_protocols.py:52`
 `set_pointer(telegram_id, session_id) -> None` · `libs/llm/engine/redis_session_store.py:93`
@@ -507,6 +510,7 @@
 `verify_td3(line2) -> MrzVerdict` — Verify the second (data) line of a 2×44 TD3 MRZ. · `libs/core/mrz.py:57`
 
 ## other verbs
+`active_for(owner_kind, owner_id) -> list[RoomRow]` — Every live room of one owner, in a stable language order. · `libs/rooms/repo.py:20`
 `age_from_dob(dob, today) -> int` — Full years elapsed since `dob` on the Tashkent business day. The ONE · `libs/models/age.py:16`
 `all_tools() -> tuple[AssistantTool, ...]` — Immutable snapshot of registered tools (registration order). · `libs/llm/mcp/registry.py:225`
 `answer_once(cb, callback_answer, text) -> None` — Show `text` on the pressed button — exactly one `answerCallbackQuery`. · `libs/flows/press_toast.py:23`
@@ -622,6 +626,7 @@
 `AdIntakeRepo` · `libs/ad_intake/protocols.py:12`
 `AdPoolSourcesReader` — BatchService — which ad sources this manager's pool flags cover (AD4). · `libs/repositories/protocols.py:31`
 `AssistantTool` — A thin tool wrapper (umbrella design): name + description + JSON input · `libs/llm/mcp/registry.py:193`
+`AuthorKind` — Who wrote a feed row: a person, a mirrored copy, or the bot's own line. · `libs/rooms/models.py:30`
 `BareFileJob` — One inbound bare file's identity — the seam's whole input. · `libs/files/bare_capture.py:35`
 `BatchInfo` — The conductor's per-batch context handed to the runner. · `libs/flows/topic_turns.py:184`
 `BlobStore` · `libs/storage/blob.py:9`
@@ -663,6 +668,7 @@
 `DocumentFacts` · `libs/llm/engine/document_reader.py:63`
 `ExcuseClaim` — A fabricated unavailability EXCUSE (F2-22): the reply blames a tool · `libs/llm/hooks/claim_guard.py:73`
 `FateHookSeams` — The runner's per-raise customization of the shared fate hook (f8a/f8b): · `libs/flows/observer_proposals.py:254`
+`FeedKind` — What a feed row records. · `libs/rooms/models.py:21`
 `FileCategory` — What a captured file IS. Stored as text in call_bot.files.category. In · `libs/models/enums.py:78`
 `FileRecord` · `libs/files/model.py:15`
 `FileRef` · `libs/topics/topic_service.py:118`
@@ -698,6 +704,7 @@
 `OpenQuestion` — The unanswered manager message(s) standing in this room right now. · `libs/llm/hooks/claim_guard.py:122`
 `OverdueTopic` · `libs/topics/topic_service.py:125`
 `OverdueTopicSource` — The DB-fallback sweep source (design §3.4). LAB1 supplies the asyncpg · `libs/topics/topic_service.py:134`
+`OwnerKind` — Which surface a room belongs to. Stored as text, read as this. · `libs/rooms/models.py:14`
 `ParsedPhone` — A valid number in one of the 8 supported countries, split for the form. · `libs/core/phone.py:27`
 `ParsedReply` — The turn's whole-line markers, parsed BEFORE any display concern. · `libs/flows/brain_markers.py:146`
 `PassportDateChecks` · `libs/core/passport_dates.py:54`
@@ -723,6 +730,8 @@
 `ReportFile` — A built .xlsx ready to send as a Telegram document. · `libs/models/report_file.py:11`
 `ReportFileBuilder` · `libs/reporting/builder.py:17`
 `ReportTemplates` · `libs/templates/report.py:12`
+`RoomRef` — The three facts a caller needs to speak into a room. · `libs/rooms/models.py:38`
+`RoomRow` — One `call_bot.rooms` row. · `libs/rooms/models.py:47`
 `RouteRule` — WHICH precedence rule fired — logged so any read is reconstructable. · `libs/vision/route.py:59`
 `SaveContext` — Data passed to preconfirm SAVE handler (archive/return flows). · `libs/flows/text_input_llm.py:60`
 `ScheduledJob` · `libs/scheduler/scheduler.py:24`
@@ -803,6 +812,7 @@
 `PrivateChatFilter` — Pass events only when they originate from a 1-on-1 private chat. · `libs/telegram/filters.py:15`
 `RedisSessionStore` · `libs/llm/engine/redis_session_store.py:35`
 `ReportWorkbook` · `libs/reporting/workbook.py:107`
+`RoomsRepository` — Reads and writes rooms. No caching: the registry is read at startup. · `libs/rooms/repo.py:12`
 `Settings` — Application settings loaded from environment variables. · `libs/core/config.py:55`
 `StyledCalendar` · `libs/telegram/calendar.py:108`
 `TelegramErrorHandler` — Sends ERROR/CRITICAL logs to a Telegram forum topic via Bot. · `libs/telegram/telegram_error_handler.py:12`
