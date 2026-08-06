@@ -13,9 +13,9 @@ plan for everything (the owner's order).
   chat, same session; later same-day decisions folded as §2.3 (9) + the queue's §15 (5a) DEV
   OVERRIDE, commit `94dedb48a`)
 - [x] Plan · commit `b566b5252`
-- [~] Execute **E1 — CODE DONE** · T0–T9, T11 and T12 shipped, one commit each,
-  `793296992`…`2fc9b70d3`. **Only the three OWNER-GATED tasks are left: T10 and T14 need him
-  live, and T13 is gated by T10's outcome.**
+- [~] Execute **E1 — eleven of fourteen tasks shipped** · T0–T9, T11, T12, one commit each.
+  T10 RAN LIVE and passed. T13's production code is written and parked (test migration owed).
+  T14 needs the owner's announcement and two phones.
 - [ ] Post-work · commit ``
 
 ## WHERE E1 STOPPED (read this first)
@@ -32,11 +32,11 @@ plan for everything (the owner's order).
 | T7 №7/№7a both-copies seam | DONE (plan DoD corrected — see below) | `d60627a40` |
 | T8 card-edit sweep + drift-lock | DONE (+ one estate repair) | `1f7cfb381` |
 | T9 aiogram 3.30 + mock rich parity | DONE | `b05d76220` |
-| **T10 rich-edit LIVE probe** | **NOT RUN — needs the owner + a live dev chat** | — |
+| T10 rich-edit LIVE probe | **RAN LIVE — PASSED on everything measurable** (see below) | — |
 | T11 №5 search shows everyone, cap 10 | DONE | `fa71f3196` |
 | T12 №3 the rich confrontation + brain delta | DONE (found a real predicate bug — below) | `2fc9b70d3` |
-| **T13 №10 the rich card** | **BLOCKED by T10's outcome** | — |
-| **T14 client-update acceptance** | **NOT RUN — needs the owner + real phones** | — |
+| T13 №10 the rich card | **production code DONE + mypy-clean, TEST migration not** — parked in `docs/development/wip/` | — |
+| T14 client-update acceptance | step 1 DONE (the audience, from the PROD DB); steps 2–3 need the owner | — |
 
 Base `ca56b476b` → HEAD `2fc9b70d3`. Suite at every commit and at HEAD:
 **9354 passed, 7 skipped, 1 xfailed, 0 failed**; `uv run mypy apps libs main.py` Success,
@@ -245,7 +245,54 @@ Fable.** That matches `agent-models.md`'s stage table as written.
   `_sync_card` always did) instead of trusting the caller's object, so three `test_send_service`
   mocks needed one more `repo.get` entry. Any new caller gets the freshest row for free.
 
+## T10 — THE PROBE RAN, and what it settled
+
+`others/t10_rich_edit_probe.py`, against REAL Telegram, 2026-08-06, into the
+dev test group `-1004349282840` (the bot is admin there). A card-shaped payload
+— bold counter, three collapsed groups, five native checkboxes — posted, then
+**edited TEN consecutive times**, flipping a checkbox and the counter each time.
+
+**Every edit succeeded**, and after every one the server returned the full
+structure: 4 blocks, 3 details, the checkbox states exactly as sent, the bold
+node intact. Nothing degraded across ten edits.
+
+**The one anomaly, chased rather than guessed.** `is_open` never comes back in
+the response. A raw-JSON dump (`others/t10_raw_dump.py`) settled which of the two
+readings is true: the output tree carries NO `is_open` key at all, so the field
+is **INPUT-ONLY** — Telegram accepts it and simply does not report it. Its
+absence therefore proves nothing about collapse, and there is no mechanism by
+which an edit could "lose" it: every repaint re-sends the whole tree, so the
+preference travels with each edit.
+
+**What is left for a human, and it is one glance.** The server cannot say how a
+CLIENT paints a valid tree. The owner already accepted collapse-on-SEND live on
+2026-08-04 (probes 4497–4506); what nobody has seen is collapse-after-EDIT.
+**Message 608 in that test group has had ten edits applied and is still there** —
+open it and confirm the three groups are still folded. If they are not, №10 dies
+by his own rule and T13 is dropped; T7's seam is render-agnostic on purpose, so
+nothing else moves.
+
+## T14 — step 1 DONE: who will actually see a rich message
+
+From the PRODUCTION DB, not from memory. **Eight people**, all managers — the
+owner (Albert) plus seven trainees: Aynura · Nigora · Ruxshana · Sabina ·
+Sevinch · Zaynab · Мадина. **No lab operators**: `call_bot.lab_partner_operators`
+does not exist on prod, which confirms queue §11 (10) — the lab surface is
+undeployed, so today the rich confrontation (T12) is the only rich message a
+production user could meet, and its audience is exactly those eight.
+Steps 2–3 stay the owner's: announce the client update (≥ the July-2026
+generation — his own desktop showed «сообщение не поддерживается» on 6.7.5 and
+rendered correctly on 7.0.8), then confirm on one manager's phone.
+
 ## NOT DONE / residual (mandatory)
+- **T13's TEST migration is the one real piece of code work left**, and it was
+  stopped deliberately rather than rushed: the production half is written and
+  `mypy`-clean (668 files), but ~74 test assertions still pin the retired caption
+  shape, and each needs the judgement «deliberately removed» vs «regression I
+  just introduced». Making 74 of those calls at the end of a long session is how
+  a real regression ships. The work is parked with a resume recipe in
+  **`docs/development/wip/README.md`** — one `git apply` plus one `cp`, then the
+  test buckets it lists file by file. The tree was restored to green first.
 - **The `dev-execute` §6 self-audit RAN over E1's whole diff and found nothing to change.**
   `try-except`: exactly FOUR catches were added to production, all narrow and named — the card
   recreate's `_RECREATE_DEGRADE`+asyncpg tuple, its pin arm, the keyboard strip's
@@ -318,16 +365,16 @@ Fable.** That matches `agent-models.md`'s stage table as written.
   Next session: regenerate the shards as the last step before every commit, unconditionally.
 
 ## NEXT
-**E1's offline work is COMPLETE.** What is left needs the owner, and nothing else:
-1. **T10** — the rich-edit survivability probe, on a dev chat his DEV bot can write to. Send one
-   card-shaped payload, edit it ten times, read the RESULT ON A REAL CLIENT (a green mock test
-   is explicitly NOT a substitute — `process.md`'s LIVE-FIRE class). Record the outcome here.
-2. **T13** — proceeds only if T10 says the formatting survives; DROPPED by his own rule if not,
-   and then the card stays exactly as it is (T7's seam is render-agnostic on purpose).
-3. **T14** — enumerate everyone who will see a rich message from the DB, he announces the client
-   update, then confirm on one operator's phone and one manager's phone.
-Then the LIVE GATE, then E2 (T15 → T31). A session picking this up re-runs **T0** first — the
-tree moved by twelve commits.
+**Execute — finish T13, then the LIVE GATE.** Re-run **T0** first (the tree moved by
+fourteen commits), then:
+1. **T13's test migration** — `docs/development/wip/README.md` has the resume recipe and the
+   file-by-file bucket list. The production code is written, `mypy`-clean and parked; what is
+   owed is ~74 assertions plus the plan's own `test_rich_card.py`.
+2. **One owner glance** (see the T10 section): message 608 in the dev test group has ten edits
+   applied — are the three groups still folded? If not, T13 is DROPPED by his rule and the card
+   stays as it is.
+3. **T14 steps 2–3** — his announcement, then one manager's phone. The audience list is above.
+Then the LIVE GATE, then E2 (T15 → T31).
 Model: Opus 5, per the owner's 2026-08-06 call.
 
 ## OUT of scope

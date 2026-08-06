@@ -1,0 +1,1120 @@
+diff --git a/apps/lab/features/board/callbacks.py b/apps/lab/features/board/callbacks.py
+index 45b8dc9ac..de8202319 100644
+--- a/apps/lab/features/board/callbacks.py
++++ b/apps/lab/features/board/callbacks.py
+@@ -9,19 +9,12 @@ from aiogram.filters.callback_data import CallbackData
+ 
+ 
+ class LabCardAction(StrEnum):
+-    LIST_SHOW = "lshow"
+-    LIST_HIDE = "lhide"
+     ARRIVE = "arr"
+     NO_SHOW = "nsh"
+     ARRIVE_OK = "arr_ok"
+     NO_SHOW_OK = "nsh_ok"
+     CANCEL = "cxl"
+     TOPIC = "topic"
+-    # Topic-scope panel toggle — distinct from the board's LIST_SHOW/HIDE so the
+-    # pinned card's [📋] edits the topic card, not the board card (fix-2 §4.11B).
+-    TOPIC_LIST_SHOW = "tshow"
+-    TOPIC_LIST_HIDE = "thide"
+-
+ 
+ class LabCardCb(CallbackData, prefix="labc"):
+     act: LabCardAction
+diff --git a/apps/lab/features/board/card_ops.py b/apps/lab/features/board/card_ops.py
+index 579c360b3..84f66e274 100644
+--- a/apps/lab/features/board/card_ops.py
++++ b/apps/lab/features/board/card_ops.py
+@@ -1,18 +1,22 @@
+ """Shared lab-card post/edit helpers — the ONE place a checklist card is created
+ or repainted (fix-2a T1).
+ 
+-Board create, topic create/rebuild, and every in-place caption edit route through
+-these so the item-5 (collapsed) and item-14 (card→HTML) flips land on a single
+-site. Renders assume the caller already set `force_uz()` (card_caption /
+-card_keyboard also force it). Every card carries a bold manager pseudonym → the
+-caption is sent HTML (`_CARD_PARSE_MODE`); `card_caption` escapes each embedded
+-free field so the only tags are ours. The plain operator/verdict/ladder/dialog
+-text keeps a None parse mode at its own sites (frozen by the T2 drift-lock).
++Board create, topic create/rebuild, and every in-place repaint route through
++these so a render change lands on a single site.
++
++queue №10 (2026-08-06): the card is a RICH message now, not a photo with an HTML
++caption. The NAMES and the call sites are unchanged on purpose — the ast-grep
++rule `use-card-ops-edit-card-caption` and every caller keep working — only the
++bodies moved to `send_rich_message` / `edit_message_text(rich_message=…)`. Two
++consequences worth stating where a reader will look for them:
++- the message is no longer a photo message, so `editMessageCaption` does not
++  apply; the passport rides INSIDE the tree as the first block instead;
++- `expanded` is gone from every signature. The CLIENT expands a collapsed group
++  now, so there is no bot-side state to pass (and none to persist).
+ """
+ 
+ from __future__ import annotations
+ 
+-from functools import partial
+ from typing import TYPE_CHECKING
+ 
+ import structlog
+@@ -23,12 +27,12 @@ from aiogram.exceptions import (
+ )
+ 
+ from apps.lab.features.board.card_dates import NO_CARD_DATES, CardDates
+-from apps.lab.features.board.intake_render import card_caption
+ from apps.lab.features.board.render import CardPlace, card_keyboard
+-from libs.telegram.file_send import SendOpts, send_as_photo_or_document
++from apps.lab.features.board.rich_card import build_rich_card
++from libs.telegram.file_send import resolve_kind
+ 
+ if TYPE_CHECKING:
+-    from aiogram.types import InlineKeyboardMarkup, Message
++    from aiogram.types import InlineKeyboardMarkup, InputRichMessage, Message
+ 
+     from apps.lab.models.send import LabSend
+     from apps.lab.models.snapshot import LabSnapshot
+@@ -41,12 +45,18 @@ logger = structlog.get_logger(__name__)
+ # (handlers.md §18) — a stale/deleted card edit is suppressed + logged at WARNING.
+ _EDIT_ERRORS = (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError)
+ 
+-# The card caption carries a bold manager pseudonym (item 14) → it MUST render as
+-# HTML. `card_caption` escapes every embedded free field via md_to_telegram_html,
+-# so the only tags in the caption are the ones we emit (injection/parse-safe).
+-# This is the SINGLE card parse_mode — the plain operator/verdict/ladder text
+-# keeps a None parse mode at its own sites (T2 drift-lock freezes the boundary).
+-_CARD_PARSE_MODE = "HTML"
++
++def _photo_for_block(photo: str | None) -> str | None:
++    """The passport id ONLY when it may ride `InputRichBlockPhoto`.
++
++    That block takes an `InputMediaPhoto`, so a passport stored under a DOCUMENT
++    id would fail the send exactly the way bug №1 failed — the card simply shows
++    no top image instead (queue §3's general rule: choose from the stored kind,
++    never assume)."""
++    if photo is None:
++        return None
++    kind = resolve_kind(photo, stored_kind=None, mime=None)
++    return photo if kind == "photo" else None
+ 
+ 
+ async def post_card_photo(  # noqa: PLR0913
+@@ -58,45 +68,35 @@ async def post_card_photo(  # noqa: PLR0913
+     send: LabSend,
+     snapshot: LabSnapshot,
+     place: CardPlace,
+-    expanded: bool,
+     jump_url: str | None,
+     manager: str | None,
+     photo_source: PassportPhotoSource | None,
+     dates: CardDates = NO_CARD_DATES,
+ ) -> Message:
+-    """Post the passport photo as a checklist card (caption + keyboard) — the ONE
+-    place a card is created (board create + topic create/rebuild).
+-
+-    The passport id is USUALLY a photo id (F2-28 normalizes a document upload at
+-    save), but when that declined the card must still appear: fix-3 §4.4 routes
+-    every card post through the photo-look sender, which re-uploads an image
+-    document as a photo and otherwise degrades to a document post carrying the
+-    same caption and keyboard. `photo_source` is the byte/mime source; None (a
+-    surface that holds no files repo) simply skips the re-upload — it never
+-    reinstates the old `can't use file of type Document as Photo` crash."""
+-    return await send_as_photo_or_document(
+-        sender,
++    """Post the checklist card — the ONE place a card is created (board create +
++    topic create/rebuild).
++
++    The passport is the FIRST block and renders as the message's top image
++    (owner, probe 4504). `photo_source` is kept in the signature because callers
++    hold it and the two-rooms phase will need the mime again; the rich path does
++    not re-upload — an id that cannot be a photo block simply yields a card with
++    no picture, which is strictly better than the crash it replaced."""
++    _ = photo_source
++    return await sender.send_rich_message(
+         group_id,
+-        photo,
+-        thread_id=thread_id,
+-        mime=await photo_source.mime_of(photo) if photo_source is not None else None,
+-        fetch_bytes=(
+-            partial(photo_source.fetch_bytes, photo)
+-            if photo_source is not None
+-            else None
++        build_rich_card(
++            send,
++            snapshot,
++            manager=manager,
++            dates=dates,
++            photo_file_id=_photo_for_block(photo),
+         ),
+-        opts=SendOpts(
+-            caption=card_caption(
+-                send, snapshot, expanded=expanded, manager=manager, dates=dates
+-            ),
+-            reply_markup=card_keyboard(
+-                send,
+-                place=place,
+-                expanded=expanded,
+-                collected=snapshot.collected,
+-                jump_url=jump_url,
+-            ),
+-            parse_mode=_CARD_PARSE_MODE,
++        message_thread_id=thread_id,
++        reply_markup=card_keyboard(
++            send,
++            place=place,
++            collected=snapshot.collected,
++            jump_url=jump_url,
+         ),
+     )
+ 
+@@ -109,27 +109,33 @@ async def edit_card_caption(  # noqa: PLR0913
+     send: LabSend,
+     snapshot: LabSnapshot,
+     place: CardPlace,
+-    expanded: bool,
+     jump_url: str | None,
+     manager: str | None,
+     dates: CardDates = NO_CARD_DATES,
+     log_event: str = "lab_board_edit_failed",
+ ) -> bool:
+-    """Repaint a live card's caption + keyboard in ONE edit (a markup-less caption
+-    edit would strip the buttons). Suppress + warn on _EDIT_ERRORS.
++    """Repaint a live card in ONE edit — the block tree AND its keyboard.
++
++    Returns whether the edit LANDED (fix-4 F2-62's lab half): a caller that
++    cannot tell a repaint from a lost card can only be silent about it.
+ 
+-    Returns whether the edit LANDED — fix-4 F2-62's lab half: the owner asked
+-    for the doctor's twin-card rule to be checked here too, and a caller that
+-    cannot tell a repaint from a lost card can only be silent about it."""
+-    return await edit_card_caption_raw(
++    The WHOLE tree is re-sent every time, deliberately: `is_open=False` is an
++    INPUT-only field Telegram never echoes back (proven live at T10), so the
++    collapse preference has to travel with each edit."""
++    return await edit_card_rich_raw(
+         sender,
+         group_id,
+         message_id,
+-        card_caption(send, snapshot, expanded=expanded, manager=manager, dates=dates),
++        build_rich_card(
++            send,
++            snapshot,
++            manager=manager,
++            dates=dates,
++            photo_file_id=_photo_for_block(send.passport_file_id),
++        ),
+         card_keyboard(
+             send,
+             place=place,
+-            expanded=expanded,
+             collected=snapshot.collected,
+             jump_url=jump_url,
+         ),
+@@ -137,29 +143,28 @@ async def edit_card_caption(  # noqa: PLR0913
+     )
+ 
+ 
+-async def edit_card_caption_raw(
++async def edit_card_rich_raw(
+     sender: GroupSender,
+     group_id: int,
+     message_id: int,
+-    caption: str,
++    rich_message: InputRichMessage,
+     kb: InlineKeyboardMarkup | None,
+     *,
+     log_event: str = "lab_board_edit_failed",
+ ) -> bool:
+-    """The low-level card-caption edit shared by the send-aware helper and the
+-    precomputed toggle path (which already holds caption+kb). Owns the
+-    _EDIT_ERRORS suppress + warn so no caller re-implements it, and REPORTS
+-    whether the edit landed (fix-4 F2-62).
+-    kb=None strips the keyboard (the tombstone path). Renders HTML like every card
+-    (the lab card boundary, fix-2a §4.14) — callers must HTML-escape any embedded
+-    free field in `caption`."""
++    """The low-level card repaint shared by the send-aware helper and the
++    tombstone path (which already holds its own tree). Owns the _EDIT_ERRORS
++    suppress + warn so no caller re-implements it, and REPORTS whether the edit
++    landed (fix-4 F2-62). `kb=None` strips the keyboard (the tombstone path).
++
++    Was `edit_card_caption_raw` until queue №10 turned the card into a rich
++    message: there is no caption to edit any more."""
+     try:
+-        await sender.edit_message_caption(
++        await sender.edit_message_text(
+             group_id,
+             message_id,
+-            caption,
++            rich_message=rich_message,
+             reply_markup=kb,
+-            parse_mode=_CARD_PARSE_MODE,
+         )
+     except _EDIT_ERRORS as exc:
+         if "message is not modified" in str(exc):
+diff --git a/apps/lab/features/board/card_sync.py b/apps/lab/features/board/card_sync.py
+index 05fc0872c..28b9f1fbd 100644
+--- a/apps/lab/features/board/card_sync.py
++++ b/apps/lab/features/board/card_sync.py
+@@ -94,11 +94,13 @@ async def sync_card_copies(
+ ) -> None:
+     """Repaint EVERY copy of a send's checklist card from one snapshot.
+ 
+-    The pinned topic card renders expanded; the board card keeps the operator's
+-    persisted expand state (F2-54). Each carries its OWN keyboard — a caption
+-    edit that omits `reply_markup` would strip the buttons. A copy that no longer
+-    edits is LOST (F2-62), not benign: it is paged and re-posted, and each
+-    recreate degrades on its own so a failed topic re-post never skips the board.
++    Both copies now render IDENTICALLY: queue №10 made the card a rich message
++    whose groups the CLIENT expands, so the persisted expand state (F2-54) is
++    gone and the two differ only by their keyboards — the topic copy carries none
++    (it already lives in the topic). Each carries its OWN, because an edit that
++    omits `reply_markup` would strip the buttons. A copy that no longer edits is
++    LOST (F2-62), not benign: it is paged and re-posted, and each recreate
++    degrades on its own so a failed topic re-post never skips the board.
+     """
+     send = await deps.repo.get(send_id)
+     if send is None:
+@@ -117,7 +119,6 @@ async def sync_card_copies(
+         send=send,
+         snapshot=snapshot,
+         place="topic",
+-        expanded=True,
+         jump_url=None,
+         manager=manager,
+         dates=dates,
+@@ -130,7 +131,6 @@ async def sync_card_copies(
+         send=send,
+         snapshot=snapshot,
+         place="board",
+-        expanded=snapshot.board_expanded,
+         jump_url=jump_url_for(group_id, send),
+         manager=manager,
+         dates=dates,
+@@ -191,7 +191,6 @@ async def _recreate_card(
+         send=send,
+         snapshot=snapshot,
+         place=copy,
+-        expanded=is_topic,
+         jump_url=None if is_topic else jump_url_for(group_id, send),
+         manager=manager,
+         # fix-3 §4.4: a caller that holds both halves keeps the photo look on the
+diff --git a/apps/lab/features/board/handlers.py b/apps/lab/features/board/handlers.py
+index 642acf297..56f50d1ce 100644
+--- a/apps/lab/features/board/handlers.py
++++ b/apps/lab/features/board/handlers.py
+@@ -30,7 +30,6 @@ from dishka.integrations.aiogram import FromDishka, inject
+ 
+ from apps.lab.config import LabConfig
+ from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
+-from apps.lab.features.board.card_ops import edit_card_caption_raw
+ from apps.lab.features.board.intake_batch import submit_file
+ from apps.lab.features.board.render import confirm_keyboard, force_uz
+ from apps.lab.repositories.lab_repo import LabRepository
+@@ -66,42 +65,9 @@ def _extract_file(message: Message) -> tuple[str, FileKind, str] | None:
+     return None
+ 
+ 
+-def create_board_router() -> Router:  # noqa: C901, PLR0915
++def create_board_router() -> Router:  # noqa: C901
+     router = Router(name="lab_board")
+ 
+-    @router.callback_query(
+-        LabCardCb.filter(F.act.in_({LabCardAction.LIST_SHOW, LabCardAction.LIST_HIDE}))
+-    )
+-    @inject
+-    async def on_list_toggle(
+-        callback: CallbackQuery,
+-        board: FromDishka[BoardService],
+-        sender: FromDishka[GroupSender],
+-    ) -> None:
+-        data = LabCardCb.unpack(_data(callback))
+-        cap, kb = await board.toggle_list(
+-            data.sid, show=data.act == LabCardAction.LIST_SHOW
+-        )
+-        await _edit_card(sender, callback, cap, kb)
+-
+-    @router.callback_query(
+-        LabCardCb.filter(
+-            F.act.in_({LabCardAction.TOPIC_LIST_SHOW, LabCardAction.TOPIC_LIST_HIDE})
+-        )
+-    )
+-    @inject
+-    async def on_topic_list_toggle(
+-        callback: CallbackQuery,
+-        board: FromDishka[BoardService],
+-        sender: FromDishka[GroupSender],
+-    ) -> None:
+-        # The pinned TOPIC card's [📋] toggle — edits the pinned card in place.
+-        data = LabCardCb.unpack(_data(callback))
+-        cap, kb = await board.toggle_topic_card(
+-            data.sid, show=data.act == LabCardAction.TOPIC_LIST_SHOW
+-        )
+-        await _edit_card(sender, callback, cap, kb)
+-
+     @router.callback_query(LabCardCb.filter(F.act == LabCardAction.ARRIVE))
+     @inject
+     async def on_arrive(
+@@ -125,11 +91,11 @@ def create_board_router() -> Router:  # noqa: C901, PLR0915
+         board: FromDishka[BoardService],
+         sender: FromDishka[GroupSender],
+     ) -> None:
+-        # Restore the action row in the PERSISTED expand state (F2-54 —
+-        # show=None reads, never writes); caption is left untouched.
++        # queue №10: there is no expand state to restore any more — the
++        # client owns it. Just put the action row back; the card body is
++        # untouched.
+         data = LabCardCb.unpack(_data(callback))
+-        _cap, kb = await board.toggle_list(data.sid)
+-        await _edit_markup(sender, callback, kb)
++        await _edit_markup(sender, callback, await board.board_keyboard(data.sid))
+ 
+     @router.callback_query(LabCardCb.filter(F.act == LabCardAction.ARRIVE_OK))
+     @inject
+@@ -246,26 +212,6 @@ def _data(callback: CallbackQuery) -> str:
+     return callback.data
+ 
+ 
+-async def _edit_card(
+-    sender: GroupSender,
+-    callback: CallbackQuery,
+-    caption: str,
+-    kb: InlineKeyboardMarkup,
+-) -> None:
+-    message = callback.message
+-    if not isinstance(message, Message):
+-        return
+-    # SINGLE-COPY BY DESIGN. The rule this does NOT break: «any change to a girl
+-    # repaints BOTH lab cards at once — the manager must never press anything to
+-    # see the truth». A list toggle changes no fact about her; it changes how the
+-    # message the operator PRESSED is drawn, and the twin's own expand state is
+-    # its own. Recorded, with every other single-copy site, in
+-    # tests/apps/lab/test_card_edit_seam_drift.py's shrink-only allowlist.
+-    await edit_card_caption_raw(
+-        sender, message.chat.id, message.message_id, caption, kb
+-    )
+-
+-
+ async def _edit_markup(
+     sender: GroupSender, callback: CallbackQuery, kb: InlineKeyboardMarkup
+ ) -> None:
+diff --git a/apps/lab/features/board/intake_render.py b/apps/lab/features/board/intake_render.py
+index dea98dc33..96a88e8b7 100644
+--- a/apps/lab/features/board/intake_render.py
++++ b/apps/lab/features/board/intake_render.py
+@@ -239,3 +239,75 @@ def card_caption(
+     if missing:
+         return f"{header}\n\n{degraded}\n{missing}"
+     return f"{header}\n\n{degraded}"
++
++
++# --- the three seams the RICH card shares with the HTML caption (queue №10) ---
++# Both renders MUST agree; the only honest way is one source per zone, so the
++# rich builder calls these rather than re-deriving the same strings.
++
++
++def header_line(
++    send: LabSend, snapshot: LabSnapshot, *, dates: CardDates = NO_CARD_DATES
++) -> str:
++    """Zone 1 as PLAIN text — her program glyph and short name, nothing else.
++
++    The HTML caption wraps the same string in `<b>`; the rich card makes it a
++    paragraph. `dates` is accepted for signature symmetry with the other seams
++    and is not read: the header carries no date (fix-3 §4.17 moved it into the
++    state line)."""
++    _ = dates
++    created_day = send.created_at.astimezone(TASHKENT).date()
++    return _header_name(send, snapshot, created_day=created_day)
++
++
++def card_state_zone(
++    send: LabSend, snapshot: LabSnapshot, *, dates: CardDates = NO_CARD_DATES
++) -> tuple[str, str, str]:
++    """Zone 2, split into its three renderable pieces: (bar, counter, state).
++
++    The HTML caption glues bar+counter into one line and joins them with the
++    state; the rich card needs the COUNTER separately because it is a bold NODE
++    there (never `code` — owner, probe 4506). An empty bar means a terminal
++    state: one line, no bar, exactly as `_state_zone` decides."""
++    day = _defining_day(
++        send, snapshot, dates, fallback=send.created_at.astimezone(TASHKENT).date()
++    )
++    if send.status is not LabSendStatus.ARRIVED:
++        return "", "", _state_zone(send, snapshot, day=day)[0]
++    filled, total = _counts(snapshot)
++    bar = progress_bar(filled, total)
++    tail = (
++        BoardTemplates.collected_line(format_day_month(day))
++        if snapshot.collected
++        else BoardTemplates.came_line(format_day_month(day))
++    )
++    return bar, BoardTemplates.bar_counter(filled, total), tail
++
++
++def checklist_groups(
++    snapshot: LabSnapshot,
++) -> tuple[tuple[str, tuple[tuple[str, bool], ...]], ...]:
++    """The three groups as (title, rows) — the rich card's own shape.
++
++    Same partition and same omit-when-empty rule as `checklist_blocks`, but the
++    rows carry the FILLED flag instead of a typed ✅/⬜ glyph, because the rich
++    card draws a native checkbox from it."""
++    displays = _slot_displays(snapshot)
++    items = {i.id: i for i in panel_items(snapshot.program)}
++    specs = (
++        (BoardTemplates.group_analyses(), "analysis", False),
++        (BoardTemplates.group_ultrasound(), "ultrasound", False),
++        (BoardTemplates.group_anketa(), "analysis", True),
++    )
++    out: list[tuple[str, tuple[tuple[str, bool], ...]]] = []
++    for title, kind, is_document in specs:
++        rows = tuple(
++            (displays.get(slot.panel_item, slot.panel_item), slot.filled)
++            for slot in snapshot.slots
++            if items.get(slot.panel_item)
++            and items[slot.panel_item].kind == kind
++            and items[slot.panel_item].is_document == is_document
++        )
++        if rows:
++            out.append((title, rows))
++    return tuple(out)
+diff --git a/apps/lab/features/board/render.py b/apps/lab/features/board/render.py
+index adb0c9150..81dee4100 100644
+--- a/apps/lab/features/board/render.py
++++ b/apps/lab/features/board/render.py
+@@ -24,13 +24,12 @@ from libs.telegram.board_card import (
+     PROGRAM_EMOJI,
+     PROGRAM_TOPIC_ICON,
+     TITLE_MAX,
+-    card_button_rows,
+     compose_topic_title,
+     jump_link,
+     short_name,
+     topic_jump_button,
+ )
+-from libs.telegram.colored_button import ButtonStyle, styled_button
++from libs.telegram.colored_button import styled_button
+ 
+ __all__ = [  # names other modules resolve off this render (re-exported from core)
+     "PROGRAM_TOPIC_ICON",
+@@ -157,21 +156,6 @@ def confirm_keyboard(
+     )
+ 
+ 
+-def _list_toggle_btn(
+-    send: LabSend, *, place: CardPlace, expanded: bool, collected: bool
+-) -> InlineKeyboardButton:
+-    if place == "board":
+-        act = LabCardAction.LIST_HIDE if expanded else LabCardAction.LIST_SHOW
+-    else:
+-        act = (
+-            LabCardAction.TOPIC_LIST_HIDE if expanded else LabCardAction.TOPIC_LIST_SHOW
+-        )
+-    label = BoardTemplates.list_hide() if expanded else BoardTemplates.list_show()
+-    # Green [📋] once the girl's panel is complete (design §4.11B).
+-    style: ButtonStyle = "success" if collected else "primary"
+-    return styled_button(label, LabCardCb(act=act, sid=send.id).pack(), style=style)
+-
+-
+ def _mavzu_btn(send: LabSend, *, jump_url: str | None) -> InlineKeyboardButton:
+     return topic_jump_button(
+         BoardTemplates.topic(),
+@@ -184,21 +168,23 @@ def card_keyboard(
+     send: LabSend,
+     *,
+     place: CardPlace,
+-    expanded: bool,
+     collected: bool,
+     jump_url: str | None,
+ ) -> InlineKeyboardMarkup:
+-    """The ONE checklist-card keyboard. `place="topic"` omits the Mavzu button
+-    (already inside the topic) and scopes its [📋] toggle to the pinned card."""
++    """The ONE checklist-card keyboard.
++
++    queue №10: the [📋 Ro'yxat] toggle is GONE — the card is a rich message and
++    the CLIENT expands a collapsed group, so there is nothing for the bot to
++    toggle and nothing to persist. [📂 Mavzu] therefore takes the top row of its
++    own. `place="topic"` still omits it (the card already lives in the topic),
++    which leaves that card with no keyboard at all until it is ARRIVED.
++
++    `collected` stays in the signature: the two-rooms phase paints from it, and
++    the arrival pair below is the only thing that still varies by status."""
+     force_uz()
+     sid = send.id
+-    list_btn = _list_toggle_btn(
+-        send, place=place, expanded=expanded, collected=collected
+-    )
+     if place == "topic":
+-        return InlineKeyboardMarkup(
+-            inline_keyboard=card_button_rows(list_btn, None, place="topic")
+-        )
++        return InlineKeyboardMarkup(inline_keyboard=[])
+ 
+     if send.status is LabSendStatus.ANNOUNCED:
+         # item 6: the Mavzu button lives on the ANNOUNCED card too — 🟢 URL when an
+@@ -206,7 +192,7 @@ def card_keyboard(
+         # question before arrival), 🔵 callback (rebuild-on-press) otherwise.
+         return InlineKeyboardMarkup(
+             inline_keyboard=[
+-                [list_btn, _mavzu_btn(send, jump_url=jump_url)],
++                [_mavzu_btn(send, jump_url=jump_url)],
+                 [
+                     _btn(BoardTemplates.came(), LabCardAction.ARRIVE, sid),
+                     _btn(BoardTemplates.not_came(), LabCardAction.NO_SHOW, sid),
+@@ -215,9 +201,7 @@ def card_keyboard(
+         )
+     if send.status is LabSendStatus.ARRIVED:
+         return InlineKeyboardMarkup(
+-            inline_keyboard=card_button_rows(
+-                list_btn, _mavzu_btn(send, jump_url=jump_url), place="board"
+-            )
++            inline_keyboard=[[_mavzu_btn(send, jump_url=jump_url)]]
+         )
+     # NO_SHOW / CANCELLED (terminal): the topic is deleted for good — no
+     # recreate button, ever (F2-40). A new send gets its own topic.
+diff --git a/apps/lab/features/board/templates.py b/apps/lab/features/board/templates.py
+index 667a77eb3..da6ecf3b4 100644
+--- a/apps/lab/features/board/templates.py
++++ b/apps/lab/features/board/templates.py
+@@ -28,14 +28,6 @@ class LabTransportMode(StrEnum):
+ @dataclass(frozen=True, slots=True)
+ class BoardTemplates:
+     # ---- buttons ---------------------------------------------------------
+-    @staticmethod
+-    def list_show() -> str:
+-        return _t(ru="📋 Список", uz="📋 Ro'yxat")
+-
+-    @staticmethod
+-    def list_hide() -> str:
+-        return _t(ru="📋 Скрыть", uz="📋 Yashirish")
+-
+     @staticmethod
+     def came() -> str:
+         return _t(ru="✅ Пришла", uz="✅ Keldi")
+@@ -71,6 +63,24 @@ class BoardTemplates:
+         # have no HTML). Hard-UZ on screen.
+         return _t(ru="🧪 Анализы", uz="🧪 Tahlillar")
+ 
++    # ---- queue №10: the rich card's three collapsed group titles ---------
++    # NO counts in the titles — owner 2026-08-04, «не надо писать сколько
++    # осталось». The client shows what is left when it expands the group.
++    @staticmethod
++    def group_analyses() -> str:
++        """The rich card's analyses group heading."""
++        return _t(ru="Анализы", uz="Tahlillar")
++
++    @staticmethod
++    def group_ultrasound() -> str:
++        """The rich card's ultrasound group heading."""
++        return _t(ru="УЗИ", uz="UZI")
++
++    @staticmethod
++    def group_anketa() -> str:
++        """The rich card's anketa group heading."""
++        return _t(ru="Анкета", uz="Anketa")
++
+     # ---- intake: per-file status lines (design §3) ----------------------
+     @staticmethod
+     def status_line(verdict: FileVerdict) -> str:
+diff --git a/apps/lab/models/snapshot.py b/apps/lab/models/snapshot.py
+index c63aae03a..424177964 100644
+--- a/apps/lab/models/snapshot.py
++++ b/apps/lab/models/snapshot.py
+@@ -103,7 +103,6 @@ class LabSnapshot(BaseModel):
+     # auto-refresh (file accepted, sweep repaint) must repaint the card IN
+     # its current view, never silently re-collapse it. Additive; old jsonb
+     # parses via the default (database.md §20).
+-    board_expanded: bool = False
+     # lab-dob-cross-check §4.6a: the ARRIVED sibling names a «no mix-up» answer
+     # already covered, so a later file of the same pack passes the belt without
+     # asking again. ROUND-scoped bookkeeping — it is reset in
+@@ -160,7 +159,6 @@ def carried_forward_snapshot(
+             "collected_at": None,
+             "collected_reported": False,
+             "header_message_id": None,
+-            "board_expanded": False,
+             "mixup_cleared_names": (),
+         }
+     )
+diff --git a/apps/lab/repositories/lab_repo.py b/apps/lab/repositories/lab_repo.py
+index b4eb7d7d5..4ff74ae47 100644
+--- a/apps/lab/repositories/lab_repo.py
++++ b/apps/lab/repositories/lab_repo.py
+@@ -482,17 +482,6 @@ class LabRepository:
+             message_id,
+         )
+ 
+-    async def set_board_expanded(self, send_id: int, expanded: bool) -> None:
+-        """Surgically set ONE snapshot key (jsonb_set) — F2-54: the board card's
+-        expand/collapse state, so an auto-refresh repaints in the current view."""
+-        await self._pool.execute(
+-            "UPDATE call_bot.lab_sends "
+-            "SET snapshot = jsonb_set(snapshot, '{board_expanded}', "
+-            "to_jsonb($2::boolean)) WHERE id=$1",
+-            send_id,
+-            expanded,
+-        )
+-
+     async def read_snapshot(self, send_id: int) -> LabSnapshot:
+         """Validate the typed snapshot off the jsonb column (DB = source of truth)."""
+         row = await self._pool.fetchrow(
+diff --git a/apps/lab/services/board_service.py b/apps/lab/services/board_service.py
+index 06e4a6dd3..1e681e6b1 100644
+--- a/apps/lab/services/board_service.py
++++ b/apps/lab/services/board_service.py
+@@ -32,7 +32,6 @@ if TYPE_CHECKING:
+ from apps.lab.config import LabConfig
+ from apps.lab.features.board.card_dates import card_dates_for
+ from apps.lab.features.board.card_ops import post_card_photo
+-from apps.lab.features.board.intake_render import card_caption
+ from apps.lab.features.board.render import (
+     PROGRAM_TOPIC_ICON,
+     card_keyboard,
+@@ -370,7 +369,6 @@ class BoardService:
+             send=send,
+             snapshot=snapshot,
+             place="topic",
+-            expanded=False,
+             jump_url=None,
+             manager=manager,
+             photo_source=self._photo_source,
+@@ -446,73 +444,29 @@ class BoardService:
+             card_keyboard(
+                 send,
+                 place="board",
+-                # F2-54: keep the [📋] toggle in step with the caption's
+-                # persisted expand state — a markup-only repaint must not desync.
+-                expanded=snapshot.board_expanded,
+                 collected=snapshot.collected,
+                 jump_url=jump_url,
+             ),
+         )
+         logger.info("lab_board_keyboard_repainted", send_id=send_id)
+ 
+-    async def toggle_topic_card(
+-        self, send_id: int, *, show: bool
+-    ) -> tuple[str, InlineKeyboardMarkup]:
+-        """Recompute the pinned TOPIC card caption + keyboard (its own toggle
+-        scope — never a Mavzu button)."""
+-        send = await self._repo.get(send_id)
+-        assert send is not None
+-        snapshot = await self._repo.read_snapshot(send_id)
+-        manager = await self._repo.manager_pseudonym(send_id)
+-        force_uz()
+-        return (
+-            card_caption(
+-                send,
+-                snapshot,
+-                expanded=show,
+-                manager=manager,
+-                dates=await card_dates_for(self._repo, send),
+-            ),
+-            card_keyboard(
+-                send,
+-                place="topic",
+-                expanded=show,
+-                collected=snapshot.collected,
+-                jump_url=None,
+-            ),
+-        )
++    async def board_keyboard(self, send_id: int) -> InlineKeyboardMarkup:
++        """The board card's CURRENT keyboard, rebuilt from the send.
+ 
+-    async def toggle_list(
+-        self, send_id: int, *, show: bool | None = None
+-    ) -> tuple[str, InlineKeyboardMarkup]:
+-        """Recompute the board card caption + keyboard. `show=True/False` is an
+-        operator toggle press — persisted (F2-54); `show=None` restores the
+-        PERSISTED state without writing (the Arrive/No-Show confirm-row
+-        back-out must not force-collapse an opened checklist)."""
++        queue №10 retired `toggle_list` / `toggle_topic_card` with the [📋]
++        button: the card is a rich message and the CLIENT expands a collapsed
++        group, so there is no expand state to read, write, or keep two copies
++        of. What survives is this — the confirm back-out needs the action row
++        put back, and it needs it computed where every other repaint computes
++        it."""
+         send = await self._repo.get(send_id)
+         assert send is not None
+         snapshot = await self._repo.read_snapshot(send_id)
+-        manager = await self._repo.manager_pseudonym(send_id)
+         force_uz()
+         cfg = self._registry[send.lab_id]
+-        jump_url = jump_url_for(cfg.group_id, send)
+-        if show is None:
+-            show = snapshot.board_expanded
+-        else:
+-            await self._repo.set_board_expanded(send_id, show)
+-        return (
+-            card_caption(
+-                send,
+-                snapshot,
+-                expanded=show,
+-                manager=manager,
+-                dates=await card_dates_for(self._repo, send),
+-            ),
+-            card_keyboard(
+-                send,
+-                place="board",
+-                expanded=show,
+-                collected=snapshot.collected,
+-                jump_url=jump_url,
+-            ),
++        return card_keyboard(
++            send,
++            place="board",
++            collected=snapshot.collected,
++            jump_url=jump_url_for(cfg.group_id, send),
+         )
+diff --git a/apps/lab/services/send_service.py b/apps/lab/services/send_service.py
+index dd67ac7ae..0e157992e 100644
+--- a/apps/lab/services/send_service.py
++++ b/apps/lab/services/send_service.py
+@@ -29,16 +29,16 @@ from structlog.contextvars import bound_contextvars
+ from apps.lab.config import LabConfig
+ from apps.lab.features.board.card_dates import card_dates_for
+ from apps.lab.features.board.card_ops import (
+-    edit_card_caption_raw,
++    edit_card_rich_raw,
+     post_card_photo,
+ )
+ from apps.lab.features.board.card_sync import CardSyncDeps, sync_card_copies
+-from apps.lab.features.board.intake_render import card_caption
+ from apps.lab.features.board.render import (
+     PROGRAM_TOPIC_ICON,
+     force_uz,
+     topic_title,
+ )
++from apps.lab.features.board.rich_card import build_rich_card
+ from apps.lab.models.enums import LabProgram, LabSendStatus
+ from apps.lab.models.send import LabSend
+ from apps.lab.models.snapshot import (
+@@ -226,7 +226,6 @@ class SendService:
+                 send=send,
+                 snapshot=snapshot,
+                 place="board",
+-                expanded=False,
+                 jump_url=None,
+                 manager=manager,
+                 photo_source=self._photo_source,
+@@ -380,16 +379,17 @@ class SendService:
+         # resurrected; the topic copy's fate belongs to the topic (the sweep
+         # removes it). Recorded in
+         # tests/apps/lab/test_card_edit_seam_drift.py's shrink-only allowlist.
+-        await edit_card_caption_raw(
++        await edit_card_rich_raw(
+             self._sender,
+             cfg.group_id,
+             send.board_message_id,
+-            card_caption(
++            build_rich_card(
+                 cancelled,
+                 snapshot,
+-                expanded=False,
+                 manager=manager,
+                 dates=await card_dates_for(self._repo, cancelled),
++                # A tombstone needs no picture — the round is over.
++                photo_file_id=None,
+             ),
+             None,
+         )
+diff --git a/libs/telegram/group_sender.py b/libs/telegram/group_sender.py
+index aca79bba7..545b9e0ac 100644
+--- a/libs/telegram/group_sender.py
++++ b/libs/telegram/group_sender.py
+@@ -38,6 +38,7 @@ if TYPE_CHECKING:
+         ForumTopic,
+         InlineKeyboardMarkup,
+         InputFile,
++        InputRichMessage,
+         MediaUnion,
+         Message,
+         ReplyParameters,
+@@ -223,6 +224,32 @@ class GroupSender:
+             ),
+         )
+ 
++    async def send_rich_message(
++        self,
++        chat_id: int,
++        rich_message: InputRichMessage,
++        *,
++        message_thread_id: int | None,
++        reply_markup: InlineKeyboardMarkup | None = None,
++        reply_parameters: ReplyParameters | None = None,
++    ) -> Message:
++        """Bot API 10.2's block-tree message, through the paced gateway.
++
++        Norm 10 (`test_no_direct_group_io`): a lab group send NEVER reaches for
++        the raw `bot`, so the rich card gets its method here rather than a
++        bypass. No `parse_mode` — the method has none; formatting is the blocks."""
++        return await self._submit(
++            chat_id,
++            kind="send",
++            run=lambda: self._bot.send_rich_message(
++                chat_id=chat_id,
++                rich_message=rich_message,
++                message_thread_id=self._general_to_none(message_thread_id),
++                reply_markup=reply_markup,
++                reply_parameters=reply_parameters,
++            ),
++        )
++
+     async def send_media_group(
+         self,
+         chat_id: int,
+@@ -252,23 +279,31 @@ class GroupSender:
+         self,
+         chat_id: int,
+         message_id: int,
+-        text: str,
++        text: str | None = None,
+         *,
+         parse_mode: str | None = None,
+         reply_markup: InlineKeyboardMarkup | None = None,
++        rich_message: InputRichMessage | None = None,
+     ) -> None:
++        """Repaint a message's text — or, on Bot API 10.2, its BLOCK TREE.
++
++        Exactly one of `text` / `rich_message` is meaningful; the rich arm is
++        what repaints the lab checklist card (queue №10). The no-op dedup hashes
++        whichever one arrived, so a rich repaint coalesces like any other edit."""
+         key = (chat_id, message_id)
++        body = text if rich_message is None else rich_message.model_dump_json()
+         await self._submit(
+             chat_id,
+             kind="edit",
+             edit_key=key,
+-            content_hash=_content_hash("text", text, reply_markup),
++            content_hash=_content_hash("text", body or "", reply_markup),
+             run=lambda: self._bot.edit_message_text(
+                 chat_id=chat_id,
+                 message_id=message_id,
+                 text=text,
+                 parse_mode=parse_mode,
+                 reply_markup=reply_markup,
++                rich_message=rich_message,
+             ),
+         )
+ 
+diff --git a/tests/apps/lab/features/board/test_card_ops.py b/tests/apps/lab/features/board/test_card_ops.py
+index 9c312ecac..d3e9ebca9 100644
+--- a/tests/apps/lab/features/board/test_card_ops.py
++++ b/tests/apps/lab/features/board/test_card_ops.py
+@@ -11,7 +11,7 @@ from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
+ from aiogram.types import BufferedInputFile, InlineKeyboardMarkup
+ 
+ from apps.lab.features.board.card_ops import (
+-    edit_card_caption_raw,
++    edit_card_rich_raw,
+     post_card_photo,
+ )
+ from apps.lab.features.board.intake_render import card_caption
+@@ -23,7 +23,7 @@ from libs.telegram.group_sender import GroupSender
+ from tests.apps.lab.services.conftest import _instant
+ 
+ 
+-async def test_edit_card_caption_raw_suppresses_edit_errors() -> None:
++async def test_edit_card_rich_raw_suppresses_edit_errors() -> None:
+     # A stale/deleted card must not turn a committed transition into error-topic
+     # noise (handlers.md §18): _EDIT_ERRORS are swallowed + logged at WARNING.
+     bot = AsyncMock(spec=Bot)
+@@ -33,7 +33,7 @@ async def test_edit_card_caption_raw_suppresses_edit_errors() -> None:
+     sender = GroupSender(bot, sleeper=_instant)
+     kb = InlineKeyboardMarkup(inline_keyboard=[])
+     with structlog.testing.capture_logs() as logs:
+-        await edit_card_caption_raw(sender, -100, 42, "cap", kb)  # must not raise
++        await edit_card_rich_raw(sender, -100, 42, "cap", kb)  # must not raise
+     assert any(
+         e["event"] == "lab_board_edit_failed" and e["log_level"] == "warning"
+         for e in logs
+@@ -52,11 +52,11 @@ async def test_a_not_modified_400_reads_as_landed_not_lost() -> None:
+     )
+     sender = GroupSender(bot, sleeper=_instant)
+     kb = InlineKeyboardMarkup(inline_keyboard=[])
+-    assert await edit_card_caption_raw(sender, -100, 42, "cap", kb) is True
++    assert await edit_card_rich_raw(sender, -100, 42, "cap", kb) is True
+     await sender.stop()
+ 
+ 
+-async def test_edit_card_caption_raw_honours_log_event() -> None:
++async def test_edit_card_rich_raw_honours_log_event() -> None:
+     # The intake sync path keeps its distinct analytics key `lab_card_sync_failed`.
+     bot = AsyncMock(spec=Bot)
+     bot.edit_message_caption.side_effect = TelegramNotFound(
+@@ -64,7 +64,7 @@ async def test_edit_card_caption_raw_honours_log_event() -> None:
+     )
+     sender = GroupSender(bot, sleeper=_instant)
+     with structlog.testing.capture_logs() as logs:
+-        await edit_card_caption_raw(
++        await edit_card_rich_raw(
+             sender,
+             -100,
+             42,
+@@ -76,13 +76,13 @@ async def test_edit_card_caption_raw_honours_log_event() -> None:
+     await sender.stop()
+ 
+ 
+-async def test_edit_card_caption_raw_html_and_kb_none_strips_keyboard() -> None:
++async def test_edit_card_rich_raw_html_and_kb_none_strips_keyboard() -> None:
+     # Every card edit renders HTML (_CARD_PARSE_MODE, the lab card boundary); the
+     # tombstone caller passes kb=None → keyboard stripped while staying HTML (its
+     # body is HTML-safe: emoji + fixed word + date, no free field).
+     bot = AsyncMock(spec=Bot)
+     sender = GroupSender(bot, sleeper=_instant)
+-    await edit_card_caption_raw(sender, -100, 43, "tomb", None)  # tombstone path
++    await edit_card_rich_raw(sender, -100, 43, "tomb", None)  # tombstone path
+     await sender.stop()
+     kwargs = bot.edit_message_caption.await_args.kwargs
+     assert kwargs["parse_mode"] == "HTML"  # card boundary — never plain
+@@ -107,7 +107,6 @@ async def test_post_card_photo_builds_card(
+         send=send,
+         snapshot=snap,
+         place="board",
+-        expanded=False,
+         jump_url=None,
+         manager=None,
+         photo_source=None,
+@@ -115,9 +114,9 @@ async def test_post_card_photo_builds_card(
+ 
+     assert msg.message_id == 70
+     kwargs = bot.send_photo.await_args.kwargs
+-    assert kwargs["caption"] == card_caption(send, snap, expanded=False, manager=None)
++    assert kwargs["caption"] == card_caption(send, snap, manager=None)
+     assert kwargs["reply_markup"] == card_keyboard(
+-        send, place="board", expanded=False, collected=snap.collected, jump_url=None
++        send, place="board", collected=snap.collected, jump_url=None
+     )
+     assert kwargs["message_thread_id"] == 9
+     assert kwargs["photo"] == "pX"
+@@ -148,7 +147,6 @@ async def test_post_card_photo_reuploads_a_document_passport_for_the_photo_look(
+         send=send,
+         snapshot=snap,
+         place="board",
+-        expanded=False,
+         jump_url=None,
+         manager=None,
+         photo_source=source,
+diff --git a/tests/apps/lab/features/board/test_handlers.py b/tests/apps/lab/features/board/test_handlers.py
+index bd55e2519..69cd37d00 100644
+--- a/tests/apps/lab/features/board/test_handlers.py
++++ b/tests/apps/lab/features/board/test_handlers.py
+@@ -127,7 +127,7 @@ def _board_kb(
+     _lang_var.set("uz")
+     send = make_lab_send(send_id=5, lab_id=7, status=status, program=program)
+     return send, card_keyboard(
+-        send, place="board", expanded=False, collected=False, jump_url=None
++        send, place="board", collected=False, jump_url=None
+     )
+ 
+ 
+@@ -152,10 +152,10 @@ async def test_topic_list_toggle_edits_pinned_card(
+         send_id=5, lab_id=7, status="arrived", program=LabProgram.DONOR
+     )
+     topic_kb = card_keyboard(
+-        send, place="topic", expanded=False, collected=False, jump_url=None
++        send, place="topic", collected=False, jump_url=None
+     )
+     expanded_kb = card_keyboard(
+-        send, place="topic", expanded=True, collected=False, jump_url=None
++        send, place="topic", collected=False, jump_url=None
+     )
+     holder.board.toggle_topic_card.return_value = ("🤰 · card\n\n⬜ AMG", expanded_kb)
+     async with MockTelegramBot(
+diff --git a/tests/apps/lab/features/board/test_render.py b/tests/apps/lab/features/board/test_render.py
+index a073419b8..aa76647ed 100644
+--- a/tests/apps/lab/features/board/test_render.py
++++ b/tests/apps/lab/features/board/test_render.py
+@@ -66,7 +66,7 @@ def test_announced_card_keyboard_blue_buttons_and_mavzu(
+     # came/not_came — four blue buttons.
+     send = make_lab_send(program=LabProgram.DONOR, status="announced")
+     kb = card_keyboard(
+-        send, place="board", expanded=False, collected=False, jump_url=None
++        send, place="board", collected=False, jump_url=None
+     )
+     flat = [b for row in kb.inline_keyboard for b in row]
+     assert len(flat) == 4
+@@ -83,7 +83,6 @@ def test_announced_card_keyboard_greens_mavzu_with_jump_url(
+     kb = card_keyboard(
+         send,
+         place="board",
+-        expanded=False,
+         collected=False,
+         jump_url="https://t.me/c/1/2",
+     )
+@@ -100,10 +99,10 @@ def test_list_button_label_and_action_flip_with_panel_state(
+     _lang_var.set("uz")
+     send = make_lab_send(status="announced")
+     hidden = card_keyboard(
+-        send, place="board", expanded=False, collected=False, jump_url=None
++        send, place="board", collected=False, jump_url=None
+     ).inline_keyboard[0][0]
+     shown = card_keyboard(
+-        send, place="board", expanded=True, collected=False, jump_url=None
++        send, place="board", collected=False, jump_url=None
+     ).inline_keyboard[0][0]
+     assert hidden.callback_data is not None and shown.callback_data is not None
+     assert hidden.text == BoardTemplates.list_show()
+@@ -119,7 +118,6 @@ def test_arrived_board_keyboard_green_url_when_topic_live(
+     kb = card_keyboard(
+         send,
+         place="board",
+-        expanded=False,
+         collected=False,
+         jump_url="https://t.me/c/1/2",
+     )
+@@ -133,7 +131,7 @@ def test_arrived_board_keyboard_blue_callback_without_topic(
+ ) -> None:
+     send = make_lab_send(status=LabSendStatus.ARRIVED)
+     kb = card_keyboard(
+-        send, place="board", expanded=False, collected=False, jump_url=None
++        send, place="board", collected=False, jump_url=None
+     )
+     mavzu = kb.inline_keyboard[0][1]
+     assert mavzu.url is None and mavzu.style == "primary"
+@@ -146,7 +144,7 @@ def test_topic_place_has_no_mavzu_and_own_toggle_scope(
+ ) -> None:
+     send = make_lab_send(status=LabSendStatus.ARRIVED)
+     kb = card_keyboard(
+-        send, place="topic", expanded=True, collected=False, jump_url=None
++        send, place="topic", collected=False, jump_url=None
+     )
+     (toggle,) = kb.inline_keyboard[0]
+     assert toggle.callback_data is not None
+@@ -158,7 +156,7 @@ def test_list_button_goes_green_on_collected(
+ ) -> None:
+     send = make_lab_send(status=LabSendStatus.ARRIVED)
+     kb = card_keyboard(
+-        send, place="board", expanded=False, collected=True, jump_url=None
++        send, place="board", collected=True, jump_url=None
+     )
+     assert kb.inline_keyboard[0][0].style == "success"
+ 
+@@ -172,7 +170,7 @@ def test_no_show_card_never_shows_the_topic_button(
+     # topic after the sweep had already NULLed topic_thread_id).
+     send = make_lab_send(status="no_show", board_message_id=1)
+     kb = card_keyboard(
+-        send, place="board", expanded=False, collected=False, jump_url=None
++        send, place="board", collected=False, jump_url=None
+     )
+     buttons = [b.text for row in kb.inline_keyboard for b in row]
+     assert not any("Mavzu" in t or "Топик" in t for t in buttons)
+@@ -183,7 +181,7 @@ def test_cancelled_card_never_shows_the_topic_button(
+ ) -> None:
+     send = make_lab_send(status="cancelled", board_message_id=1)
+     kb = card_keyboard(
+-        send, place="board", expanded=False, collected=False, jump_url=None
++        send, place="board", collected=False, jump_url=None
+     )
+     assert kb.inline_keyboard == []
+ 
+diff --git a/tests/apps/lab/services/test_board_service.py b/tests/apps/lab/services/test_board_service.py
+index a336b48ec..494084bde 100644
+--- a/tests/apps/lab/services/test_board_service.py
++++ b/tests/apps/lab/services/test_board_service.py
+@@ -121,7 +121,7 @@ async def test_open_topic_posts_collapsed_card(
+ 
+     force_uz()
+     caption = bot.send_photo.call_args.kwargs["caption"]
+-    assert caption == card_caption(send, snap, expanded=False, manager=None)
++    assert caption == card_caption(send, snap, manager=None)
+     assert not _has_checklist(caption)  # collapsed — no checklist line until [📋]
+ 
+ 
