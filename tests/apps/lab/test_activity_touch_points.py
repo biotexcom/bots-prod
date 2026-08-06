@@ -10,7 +10,10 @@ _SITES: tuple[tuple[str, str], ...] = (
     ("apps/lab/services/board_service.py", "open_topic"),
     ("apps/lab/services/board_service.py", "deliver_message"),
     ("apps/lab/services/lab_intake_service.py", "journal_drop"),
-    ("apps/lab/features/dialog/handlers.py", "on_lab_dialog_text"),
+    # T40 moved the body out of the handler and into a module-level function
+    # so the «is this line addressed to him» decision could be tested without
+    # a container. The touch is where the body is.
+    ("apps/lab/features/dialog/handlers.py", "submit_lab_dialog_line"),
     ("apps/lab/features/dialog/handlers.py", "_commit_lab_verdict"),
 )
 

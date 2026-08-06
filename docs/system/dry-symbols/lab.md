@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 7e105c272 · symbols 231 · documented 159 · undocumented 72 -->
+<!-- generated: cc17f78da · symbols 232 · documented 160 · undocumented 72 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:204`
@@ -173,6 +173,10 @@
 `status_glyph(status, collected) -> str` — The topic-title glyph, keyed on arrival status AND slot completeness · `apps/lab/features/board/render.py:104`
 `status_line(verdict) -> str` — The fixed code-set first line of a per-file reply (hard-UZ on screen). · `apps/lab/features/board/templates.py:91`
 
+## submit
+`submit_file(intake, sender, send_id, group_id, thread_id, file_id, file_kind, mime, source_message_id, operator_id) -> None` — Journal the drop (durable BEFORE any buffering — restart-safe), then · `apps/lab/features/board/intake_batch.py:108`
+`submit_lab_dialog_line(msg, state, registry, repo, conductor, sender) -> None` — Decide whether one line is Claude's to answer, and enqueue it if so. · `apps/lab/features/dialog/handlers.py:132`
+
 ## surfaces
 `surfaces_for(send_id) -> list[SendSurface]` — Every room this send has surfaces in, in a stable order. · `apps/lab/repositories/lab_rooms_repo.py:35`
 `surfaces_for(send_id) -> list[SendSurface]` — No room has a recorded surface. · `apps/lab/repositories/lab_rooms_repo.py:144`
@@ -235,7 +239,6 @@
 `retry_seconds(category) -> int` — The single source of truth for the re-due interval per retry category — · `apps/lab/services/intake_queue_poller.py:44`
 `seen_description(facts) -> str` — What the eye saw, in one line: `doc_type · name · analyses`. · `apps/lab/services/slot_matcher.py:267`
 `strip_board_keyboard(send_id) -> None` — lab-one §4.3: a CLOSED round whose topic was swept keeps no buttons · `apps/lab/services/board_service.py:480`
-`submit_file(intake, sender, send_id, group_id, thread_id, file_id, file_kind, mime, source_message_id, operator_id) -> None` — Journal the drop (durable BEFORE any buffering — restart-safe), then · `apps/lab/features/board/intake_batch.py:108`
 `surface_in(send_id, room_id) -> SendSurface | None` — One send's surfaces in one room, or None before it has any. · `apps/lab/repositories/lab_rooms_repo.py:48`
 `sync_card_copies(deps, send_id, group_id, snapshot, language) -> None` — Repaint EVERY copy of a send's checklist card from one snapshot. · `apps/lab/features/board/card_sync.py:170`
 `touch_activity(send_id) -> None` · `apps/lab/repositories/lab_repo.py:195`

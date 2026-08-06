@@ -168,6 +168,7 @@ def _msg(
     text: str = "Ertaga keladi",
     thread_id: int | None = THREAD,
     reply_to: int | None = None,
+    reply_from_bot: bool = True,
 ) -> MagicMock:
     msg = MagicMock()
     msg.from_user.id = 9001
@@ -178,9 +179,16 @@ def _msg(
     msg.chat.id = GROUP_ID
     msg.message_thread_id = thread_id
     msg.text = text
-    msg.reply_to_message = (
-        MagicMock(message_id=reply_to, text="вопрос") if reply_to is not None else None
-    )
+    # T40: a line only enters the conductor when it is ADDRESSED to the bot.
+    # A quoted message therefore defaults to one the BOT wrote, which is the
+    # plainest form of that — a test that means «two humans talking» passes
+    # `reply_from_bot=False`.
+    if reply_to is None:
+        msg.reply_to_message = None
+    else:
+        quoted = MagicMock(message_id=reply_to, text="вопрос")
+        quoted.from_user.id = msg.bot.id if reply_from_bot else 7777
+        msg.reply_to_message = quoted
     return msg
 
 
@@ -222,7 +230,9 @@ async def test_girl_topic_text_is_enqueued(
         topic_thread_id=THREAD,
         contact_id=101,
     )
-    conductor = await _run_text(mocks, _msg())
+    # T40: an unaddressed line is mirrored and dropped — the enqueue path is
+    # the ADDRESSED one, so this exercises a reply to the bot.
+    conductor = await _run_text(mocks, _msg(reply_to=444))
     conductor.submit.assert_awaited_once()
     key, line = conductor.submit.await_args.args
     assert key == _KEY

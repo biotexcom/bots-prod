@@ -107,53 +107,7 @@ def create_lab_dialog_router() -> Router:
         conductor: FromDishka[TopicTurnConductor],
         sender: FromDishka[GroupSender],
     ) -> None:
-        # Enqueue-only (§4.18-A6). The cfg + General/girl-topic accept-check stays
-        # here (it decides only whether to take the line); the send SNAPSHOT
-        # lookup for composition moves to the runner.
-        assert msg.from_user is not None
-        assert msg.bot is not None
-        cfg = lab_for_chat(registry, msg.chat.id)
-        if cfg is None:
-            return
-        thread_id = msg.message_thread_id
-        # fix-3 §4.19 (item t): only a GIRL's topic feeds the dialog — General
-        # is board-only and its messages are deleted by the guard before they
-        # reach here (this is the belt, not the braces). F-2A-1: real General
-        # messages arrive with message_thread_id=None.
-        if thread_id is None or thread_id == GENERAL_THREAD_ID:
-            return
-        send = await repo.by_thread(thread_id)
-        if send is None:
-            # A girl topic with no live send is plain group chatter.
-            return
-        # lab-one §4.1: the lab writing in her topic is the room being alive —
-        # it resets the 5h quiet clock the sweep computes. The send is already
-        # fetched above; no second query.
-        await repo.touch_activity(send.id)
-        force_lang(cfg.primary_room.language)
-        await _retire_live_keyboards(msg, state, sender)
-        line = TopicLine(
-            message_id=msg.message_id,
-            from_id=msg.from_user.id,
-            text=msg.text or "",
-            surface=Surface.LAB_OPERATOR.value,
-            ts=now_tashkent().isoformat(),
-            reply_to_message_id=(
-                msg.reply_to_message.message_id
-                if msg.reply_to_message is not None
-                else None
-            ),
-            reply_quote=(
-                msg.reply_to_message.text
-                if msg.reply_to_message is not None and msg.reply_to_message.text
-                else None
-            ),
-        )
-        await conductor.submit(
-            TopicKey(chat_id=msg.chat.id, thread_id=thread_id),
-            line,
-            urgent=await is_direct_address(msg),
-        )
+        await submit_lab_dialog_line(msg, state, registry, repo, conductor, sender)
 
     @router.callback_query(
         StateFilter(BrainDialogSG.in_dialog),
@@ -173,6 +127,88 @@ def create_lab_dialog_router() -> Router:
         )
 
     return router
+
+
+async def submit_lab_dialog_line(
+    msg: Message,
+    state: FSMContext,
+    registry: dict[int, LabConfig],
+    repo: LabRepository,
+    conductor: TopicTurnConductor,
+    sender: GroupSender,
+) -> None:
+    """Decide whether one line is Claude's to answer, and enqueue it if so.
+
+    Enqueue-only (§4.18-A6): the cfg + girl-topic accept check decides only
+    whether to TAKE the line; the send snapshot for composition is the runner's.
+    A module-level function so the decision can be exercised without a container
+    — the handler above is one line of delegation."""
+    assert msg.from_user is not None
+    assert msg.bot is not None
+    cfg = lab_for_chat(registry, msg.chat.id)
+    if cfg is None:
+        return
+    thread_id = msg.message_thread_id
+    # fix-3 §4.19 (item t): only a GIRL's topic feeds the dialog — General
+    # is board-only and its messages are deleted by the guard before they
+    # reach here (this is the belt, not the braces). F-2A-1: real General
+    # messages arrive with message_thread_id=None.
+    if thread_id is None or thread_id == GENERAL_THREAD_ID:
+        return
+    send = await repo.by_thread(thread_id)
+    if send is None:
+        # A girl topic with no live send is plain group chatter.
+        return
+    # lab-one §4.1: the lab writing in her topic is the room being alive —
+    # it resets the 5h quiet clock the sweep computes. The send is already
+    # fetched above; no second query.
+    await repo.touch_activity(send.id)
+    # T40: her topic is a room where people TALK TO EACH OTHER now, not a
+    # console. A line only wakes Claude when it is ADDRESSED to him — a reply
+    # to something HE said, or his @username / name in the text. That is
+    # exactly `is_direct_address`, the predicate the doctor surface already
+    # uses for its own flush, so the two surfaces cannot drift apart on what
+    # «addressed» means.
+    #
+    # A line that does not enter is NOT lost: the mirror runs first and never
+    # consumes, so it has already reached the other room. What changed is only
+    # that two people arranging a courier no longer wake the brain twice.
+    addressed = await is_direct_address(msg)
+    if not addressed:
+        logger.info(
+            "lab_dialog_line_not_addressed",
+            send_id=send.id,
+            thread_id=thread_id,
+            message_id=msg.message_id,
+        )
+        return
+    force_lang(cfg.primary_room.language)
+    await _retire_live_keyboards(msg, state, sender)
+    line = TopicLine(
+        message_id=msg.message_id,
+        from_id=msg.from_user.id,
+        text=msg.text or "",
+        surface=Surface.LAB_OPERATOR.value,
+        ts=now_tashkent().isoformat(),
+        reply_to_message_id=(
+            msg.reply_to_message.message_id
+            if msg.reply_to_message is not None
+            else None
+        ),
+        reply_quote=(
+            msg.reply_to_message.text
+            if msg.reply_to_message is not None and msg.reply_to_message.text
+            else None
+        ),
+    )
+    await conductor.submit(
+        TopicKey(chat_id=msg.chat.id, thread_id=thread_id),
+        line,
+        # Every line that gets this far is addressed to him, so every one of
+        # them flushes the batch — the debounce exists for the lines this
+        # handler now drops before they are ever queued.
+        urgent=True,
+    )
 
 
 async def _run_lab_confirm(

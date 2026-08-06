@@ -2525,7 +2525,23 @@ Commit: `test(lab-acceptance-queue): T39 mock-server parity for reactions, join 
 
 ### T40 — Narrow the brain entry
 
-**Files:** `apps/lab/features/dialog/handlers.py::on_lab_dialog_text` · tests.
+**AMENDED at Execute (A-E3-16) — the predicate is `is_direct_address` ALONE, not a second one.**
+The plan's «a reply to a bot message OR a direct address» is one condition, because
+`is_direct_address` already counts a reply to OUR bot as an address — and it compares against
+`msg.bot.id`, which is narrower and more correct than «any bot». Writing a second predicate beside
+it would have given the lab and the doctor two definitions of «addressed» that could drift.
+Consequence: every line that now enters is urgent, so the debounce only ever applies to the lines
+this handler drops before they are queued.
+
+**AMENDED at Execute (A-E3-17) — the handler body moved to a module-level function.** `@inject`
+resolves through the container, so the decision could not be exercised without one;
+`submit_lab_dialog_line` is now the testable seam and `on_lab_dialog_text` is one line of
+delegation (the same shape T35's mirror handler uses). `tests/apps/lab/test_activity_touch_points.py`
+follows the body, since the touch is where the body is.
+
+**Files:** `apps/lab/features/dialog/handlers.py` (`submit_lab_dialog_line`) ·
+`tests/apps/lab/test_activity_touch_points.py` · `tests/apps/lab/features/dialog/test_lab_dialog.py`
+· `tests/apps/lab/e2e/test_lab_dialog_e2e.py` · tests.
 
 **Rule:** a girl-topic human message enters the conductor ONLY when it is a REPLY TO A BOT message
 or a direct address (`is_direct_address`). Everything else mirrors without a brain turn. General

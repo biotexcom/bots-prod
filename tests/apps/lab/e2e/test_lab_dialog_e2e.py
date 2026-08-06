@@ -150,7 +150,10 @@ async def test_engine_error_banners_and_reopens_input(
     msg.chat.id = GROUP_ID
     msg.message_thread_id = THREAD_ID
     msg.text = "Ertaga keladi"
-    msg.reply_to_message = None
+    # T40: only a line ADDRESSED to the bot enters the conductor, and a reply to
+    # something HE said is the plainest form of that.
+    msg.reply_to_message = MagicMock(message_id=444, text="savol")
+    msg.reply_to_message.from_user.id = msg.bot.id
 
     router = create_lab_dialog_router()
     handler = next(
