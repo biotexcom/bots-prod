@@ -22,6 +22,7 @@ from apps.potential.repositories.passport_repo import (
     PassportRecord,
     PassportRepository,
 )
+from apps.potential.services.identity_search import open_identity_pairs
 from apps.potential.services.program_age_block import conduit_gates_for_card
 from apps.potential.services.track_state.effective_program import (
     compute_effective_program,
@@ -453,6 +454,30 @@ def _doctor_plan_part(card: PotentialCardData) -> str | None:
     return "doctor plan: " + " · ".join(items)
 
 
+def _open_identity_question_part(card: PotentialCardData) -> str | None:
+    """The confrontation she has not answered yet — C19 (b), the owner's own
+    addition: «она не может пропустить этот ход, Клод скажет нажми одну из
+    кнопок, он умный и должен напомнить, сообщение уже висит».
+
+    The FACT only. The code never writes the reminder sentence and never picks an
+    emoji (queue §11 (4)) — the brain says it in his own words, every time, and
+    he never re-posts the confrontation: the message with its buttons is still
+    hanging in the chat.
+
+    Derived with the SAME predicate the search's `pending` column uses
+    (`identity_search.open_identity_pairs`), so «is it still open» has ONE
+    source of truth rather than two that can disagree."""
+    open_pairs = open_identity_pairs(card.events)
+    if not open_pairs:
+        return None
+    cards = ", ".join(f"№{other}" for other in open_pairs)
+    return (
+        f"open identity question: she has NOT answered which girl this is "
+        f"({cards}); the message with the buttons is still in the chat — ask her "
+        f"to press one before doing anything else, and never re-post it"
+    )
+
+
 def _render_current_state(
     card: PotentialCardData, passport: PassportRecord | None
 ) -> str:
@@ -471,6 +496,9 @@ def _render_current_state(
             "is accepted; never call set_switch_program, relay her wish"
         )
     parts.append(_passport_part(passport))
+    open_question = _open_identity_question_part(card)
+    if open_question:
+        parts.append(open_question)
     blocks = _blocks_part(card)
     if blocks:
         parts.append(blocks)

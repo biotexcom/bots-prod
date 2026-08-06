@@ -29,6 +29,9 @@ from apps.potential.features.potential_pipeline.handlers.card import create_card
 from apps.potential.features.potential_pipeline.handlers.filter_menu import (
     create_filter_menu_router,
 )
+from apps.potential.features.potential_pipeline.handlers.identity_answer import (
+    create_identity_answer_router,
+)
 from apps.potential.features.potential_pipeline.handlers.list import create_list_router
 from apps.potential.features.potential_pipeline.handlers.search import (
     create_search_router,
@@ -290,6 +293,10 @@ def register_all(  # noqa: PLR0915
     parent.include_router(create_filter_menu_router())
     parent.include_router(create_thread_router())  # fix-2 §4.5 thread buttons
     parent.include_router(create_search_router())
+    # queue №3: the confrontation's number buttons. Its own prefix (`idans`),
+    # so order against the other sub-routers does not matter — only that it
+    # sits BEFORE the stale catch-all below.
+    parent.include_router(create_identity_answer_router())
 
     # Track A
     parent.include_router(create_period_started_picker_router())

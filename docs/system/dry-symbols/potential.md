@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: b05d76220 · symbols 960 · documented 269 · undocumented 691 -->
+<!-- generated: 7fdb3fc9f · symbols 980 · documented 289 · undocumented 691 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -91,6 +91,7 @@
 `btn_injected() -> str` · `apps/potential/features/potential_pipeline/templates/track_d.py:16`
 `btn_last() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:180`
 `btn_next() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:176`
+`btn_no_match() -> str` — Always the LAST row, alone — «none of these is her». · `apps/potential/features/potential_pipeline/templates/identity_confrontation.py:91`
 `btn_not_flown() -> str` · `apps/potential/features/potential_pipeline/templates/track_d.py:43`
 `btn_ok() -> str` · `apps/potential/features/potential_pipeline/templates/doctor_1st_templates.py:12`
 `btn_other() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:49`
@@ -130,7 +131,7 @@
 ## build
 `build_admission_question_line(question, icon, today) -> TrackLine | None` — Change 16: the performer's line when an ADMISSION question owns it. · `apps/potential/features/potential_pipeline/render/track_line.py:55`
 `build_advisor_context(contact_id, telegram_id) -> str` · `apps/potential/services/protocols.py:503`
-`build_advisor_context(contact_id, telegram_id, scope) -> str` · `apps/potential/services/advisor_context.py:532`
+`build_advisor_context(contact_id, telegram_id, scope) -> str` · `apps/potential/services/advisor_context.py:560`
 `build_all_track_lines(card, today) -> list[TrackLine]` — S32 Bug 1 fix: build ALL track lines from ALL tracks. · `apps/potential/features/potential_pipeline/render/track_line.py:196`
 `build_analyses_lines(state, today) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_b_analyses_line.py:76`
 `build_archive_confirm_keyboard(contact_id) -> InlineKeyboardMarkup` — Single `[◀ К списку]` row using the existing BACK_TO_LIST callback. · `apps/potential/features/potential_pipeline/render/archive_confirm.py:58`
@@ -152,6 +153,7 @@
 `build_flight_line(state, today) -> TrackLine | None` · `apps/potential/features/potential_pipeline/render/track_d_line.py:48`
 `build_flow_screen_text(card, program_type, track_context, full_ru_override, full_uz_override) -> str` · `apps/potential/features/potential_pipeline/render/flow_screen.py:78`
 `build_history_suggestion(events) -> Suggestion | None` — Pick the newest eligible cancellation event and wrap as a Suggestion. · `apps/potential/services/history_suggestion.py:47`
+`build_identity_confrontation(passport_name, candidates) -> tuple[InputRichMessage, InlineKeyboardMarkup]` — Build the whole confrontation: the message and its keyboard. · `apps/potential/features/potential_pipeline/render/identity_confrontation.py:167`
 `build_idle_line(row, today) -> tuple[str, str]` · `apps/potential/features/potential_pipeline/render/idle_line.py:78`
 `build_list_keyboard(data) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/list_view.py:169`
 `build_list_text(data, today) -> str` · `apps/potential/features/potential_pipeline/render/list_view.py:90`
@@ -300,7 +302,7 @@
 `doctor_verdict(record) -> None` — Append the girl's `doctor_verdict` event (append-only; a later verdict · `apps/potential/adapters/doctor_sink.py:67`
 
 ## donor
-`donor_age_exceeds(age, limit) -> str` · `apps/potential/mcp_producer_messages.py:268`
+`donor_age_exceeds(age, limit) -> str` · `apps/potential/mcp_producer_messages.py:274`
 `donor_switch_after_reject(events) -> bool` — True iff a PROGRAM_SWITCHED{program:donor, decided_by:doctor} exists with · `apps/potential/services/program_age_block.py:279`
 `donor_verdict_ok_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:198`
 `donor_verdict_rejected_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:206`
@@ -352,6 +354,10 @@
 `fetch_card(contact_id, telegram_id) -> PotentialCardData` · `apps/potential/services/protocols.py:42`
 `fetch_page(telegram_id, filter_, page, search_query, sub_filter, counts) -> ListPageData` · `apps/potential/services/list_service.py:118`
 `fetch_page(telegram_id, filter_, page, search_query, sub_filter, counts) -> ListPageData` · `apps/potential/services/protocols.py:20`
+
+## field
+`field_dob() -> str` — Named while her photo is on screen; printed as a date when it is not. · `apps/potential/features/potential_pipeline/templates/identity_confrontation.py:81`
+`field_passport_no() -> str` — Named, never printed — the shown photo carries the number itself. · `apps/potential/features/potential_pipeline/templates/identity_confrontation.py:76`
 
 ## finish
 `finish_coke(contact_id, telegram_id, previous_event_id, end_date) -> int` · `apps/potential/services/period_service.py:185`
@@ -513,6 +519,11 @@
 `mark_joined_program(contact_id, telegram_id, previous_coke_event_id, previous_analysis_event_id, joined_date) -> int` · `apps/potential/services/protocols.py:345`
 `mark_not_flown(contact_id, telegram_id, original_lang, normalized_by_llm, not_flown_date, full_ru, full_uz) -> int` · `apps/potential/services/dif_service.py:98`
 `mark_not_flown(contact_id, telegram_id, original_lang, normalized_by_llm, not_flown_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:462`
+`mark_pending(contact_id, candidates, created_by, dialog_id) -> None` — Every candidate the confrontation LISTS becomes an open question. · `apps/potential/services/identity_answer_service.py:53`
+
+## matched
+`matched_line(candidate) -> str` — The «Совпадает: …» line, by the owner's wording rule (C20). · `apps/potential/features/potential_pipeline/render/identity_confrontation.py:79`
+`matched_prefix() -> str` — What opens the «Совпадает: …» line inside a candidate's block. · `apps/potential/features/potential_pipeline/templates/identity_confrontation.py:71`
 
 ## matches
 `matches_filter(category, row) -> bool` · `apps/potential/services/track_state/filter_predicates.py:30`
@@ -652,6 +663,8 @@
 
 ## read
 `read_label() -> str` — [Прочитано] — closes the round; the next message starts fresh. · `apps/potential/features/potential_pipeline/templates/thread_templates.py:19`
+`read_passport_prefix() -> str` — The header's opening, up to the bolded NAME node. · `apps/potential/features/potential_pipeline/templates/identity_confrontation.py:47`
+`read_passport_suffix() -> str` — What closes the header sentence after the NAME. · `apps/potential/features/potential_pipeline/templates/identity_confrontation.py:52`
 `read_toast() -> str` — What the press answers with. · `apps/potential/features/potential_pipeline/templates/thread_templates.py:24`
 
 ## reason
@@ -674,7 +687,7 @@
 `record_verdict_treatment(contact_id, telegram_id, previous_analysis_event_id, original_lang, normalized_by_llm, treatment_end_date, full_ru, full_uz) -> tuple[int, int]` · `apps/potential/services/protocols.py:192`
 
 ## register
-`register() -> None` · `apps/potential/mcp_producer_tools.py:2273`
+`register() -> None` · `apps/potential/mcp_producer_tools.py:2408`
 `register() -> None` · `apps/potential/mcp_tools.py:181`
 
 ## render
@@ -775,6 +788,11 @@
 `text_prompt() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:125`
 `text_prompt() -> str` · `apps/potential/features/potential_pipeline/templates/callback_flow.py:71`
 
+## toast
+`toast_already_answered() -> str` — A second press on a message whose keyboard is already stripped. · `apps/potential/features/potential_pipeline/templates/identity_confrontation.py:96`
+`toast_linked() -> str` — The toast after a number press — the cards are now linked. · `apps/potential/features/potential_pipeline/templates/identity_confrontation.py:101`
+`toast_refuted() -> str` — The toast after «✖️ Совпадений нет» — every listed pair is closed. · `apps/potential/features/potential_pipeline/templates/identity_confrontation.py:106`
+
 ## track
 `track_a_empty() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:18`
 `track_b_empty() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:25`
@@ -793,6 +811,7 @@
 
 ## unknown
 `unknown_doc_type(doc_type) -> str` · `apps/potential/mcp_producer_messages.py:109`
+`unknown_name() -> str` — A candidate row with no stored name still needs a summary to press. · `apps/potential/features/potential_pipeline/templates/identity_confrontation.py:86`
 `unknown_program(program, programs) -> str` · `apps/potential/mcp_producer_messages.py:76`
 
 ## verdict
@@ -856,6 +875,7 @@
 `insert(contact_id, surname, given_name, patronymic, dob, passport_no, doc_type, mrz, telegram_file_id, file_row_id, created_by, expiry_date, conn) -> int` — INSERT one passport row; `conn` lets PassportApplyService run this · `apps/potential/repositories/passport_repo.py:76`
 `labs_lines() -> str` — The active labs, one per line — `- <id> · <name> · <address>`. · `apps/potential/services/producer_state.py:50`
 `left_col() -> str` · `apps/potential/services/report/templates/summary.py:97`
+`link(contact_id, other_contact_id, created_by) -> None` — «Это она» — the same CONTACT_LINK_SUSPECTED the brain's · `apps/potential/services/identity_answer_service.py:90`
 `list_visible_tracks(row) -> list[str]` · `apps/potential/services/track_state/priority.py:29`
 `make_flow_screen_builder(track_context) -> Callable[[int, int, Any], Awaitable[str]]` · `apps/potential/features/potential_pipeline/render/flow_screen.py:230`
 `manager_col() -> str` · `apps/potential/services/report/templates/summary.py:89`
@@ -866,11 +886,13 @@
 `notify(contact_id, performer) -> None` — Post (or re-post) this performer's round to the girl's manager. · `apps/potential/services/thread_notify.py:81`
 `now_bucket(item, folded) -> FunnelColumn | NowBucket | None` — Classify a girl into EXACTLY ONE current-state bucket for the `now` · `apps/potential/services/report/girl_sort.py:92`
 `on_event(contact_id, event_type, payload) -> None` — Post-commit hook — NEVER raises. · `apps/potential/services/mirror.py:134`
+`open_identity_pairs(events) -> tuple[int, ...]` — Which other-card ids still have an UNANSWERED «та же девушка?» question. · `apps/potential/services/identity_search.py:147`
 `pending_doctor_verdict(card) -> PendingDoctor | None` — Which doctor stage still awaits a conclusion, or None. · `apps/potential/services/track_state/pending_verdict.py:17`
 `pre_entry_decision(ruling) -> tuple[int, int | None]` — f9 §4.6 step 1: append the pre-entry ruling. · `apps/potential/adapters/doctor_sink.py:163`
 `programs_sheet_title() -> str` · `apps/potential/services/report/templates/summary.py:85`
 `recompute(telegram_id) -> bool` — Fold the roster, refresh the cache, return the new flag. · `apps/potential/services/obzvon_gate_service.py:79`
 `reentry_tag() -> str` · `apps/potential/services/report/templates/detail.py:58`
+`refute_all_open(contact_id, created_by) -> int` — «Совпадений нет» — one IDENTITY_REFUTED per OPEN pair, atomically. · `apps/potential/services/identity_answer_service.py:116`
 `relative_date_phrase(days_offset) -> str` · `apps/potential/features/potential_pipeline/render/relative_date.py:14`
 `remaining(doctor) -> tuple[PlanStep, ...]` — Steps not started and not done, optionally for one doctor only. · `apps/potential/services/track_state/verdict_plan.py:67`
 `repeat_entry_decision(contact_id, case_id, round_no, answer, when_date, note, clinician_id, clinician_kind, created_by, dialog_id, full_ru, full_uz, group_key) -> tuple[int, int | None]` — f7 §4.6: append the girl's repeat-entry ruling. f9 §4.6: when it · `apps/potential/adapters/doctor_sink.py:212`
@@ -884,16 +906,17 @@
 `run_sweep_once() -> int` — Re-dispatch every pending collected girl (ANALYSES_COLLECTED without a · `apps/potential/services/doctor_dispatch.py:393`
 `safe_fetch_card(fetcher, contact_id, telegram_id) -> PotentialCardData | None` — Returns None if the contact was deleted between clicks (graceful no-op). · `apps/potential/services/safe_fetch.py:16`
 `scheduled(events, kind) -> bool` · `apps/potential/services/report/event_query.py:73`
-`search(passport_no, dob, phones, exclude_contact_id) -> list[IdentityCandidate]` · `apps/potential/services/identity_search.py:151`
+`search(passport_no, dob, phones, exclude_contact_id) -> list[IdentityCandidate]` · `apps/potential/services/identity_search.py:202`
 `send_id_int(payload) -> int | None` — Parse `send_id` off a SENT_TO_DOCTOR payload; garbage/absent → None (never · `apps/potential/services/track_state/doctor_dispatch_fold.py:14`
 `show_stage2_calendar(bot, ctx, cancel_label, card_fetcher, lang, track_context, full_ru_override, full_uz_override, telegram_id, entity_id, send_new, title_text) -> Message | None` · `apps/potential/features/potential_pipeline/render/flow_screen.py:170`
+`similar_count(n) -> str` — «Похожих девушек две:» — the count line, on its own paragraph. · `apps/potential/features/potential_pipeline/templates/identity_confrontation.py:57`
 `sort_report_items(items, now, folded) -> list[_Item]` · `apps/potential/services/report/girl_sort.py:183`
 `sources_sheet_title() -> str` · `apps/potential/services/report/templates/summary.py:81`
 `status_circle(expected, today, prev_close) -> str` · `apps/potential/features/potential_pipeline/render/track_line.py:176`
 `strip_confirm_line(text) -> str` — Safety net: the normalizer prompt no longer appends a confirmation line, · `apps/potential/flows/text_input_cli.py:94`
 `sub_icon(sub) -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:52`
 `success(name) -> str` · `apps/potential/features/potential_pipeline/templates/transfer.py:30`
-`surrogate_age_blocked(age) -> str` · `apps/potential/mcp_producer_messages.py:264`
+`surrogate_age_blocked(age) -> str` · `apps/potential/mcp_producer_messages.py:270`
 `taking_analyses() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:172`
 `total_row() -> str` · `apps/potential/services/report/templates/summary.py:105`
 `transfer_failed() -> str` · `apps/potential/features/potential_pipeline/templates/transfer.py:23`
@@ -909,7 +932,7 @@
 `AdvisorContextSource` — HISTORY + CURRENT STATE prompt block for the curator (design §4.2). · `apps/potential/services/protocols.py:499`
 `AgePin` — The age frozen at the ACTIVE cycle's entry — empty until she enters. · `apps/potential/services/track_state/age_pin.py:29`
 `AgeSource` · `apps/potential/services/program_age_block.py:40`
-`AnalysesMenuAction` — S32: submenu 🧪🥼🤒 — 4 independent stage buttons + back. · `apps/potential/features/potential_pipeline/callbacks.py:340`
+`AnalysesMenuAction` — S32: submenu 🧪🥼🤒 — 4 independent stage buttons + back. · `apps/potential/features/potential_pipeline/callbacks.py:342`
 `AnalysesState` · `apps/potential/models/analyses_state.py:32`
 `AnalysisVerdictRecorder` — Three verdict methods on one Protocol -- trainee's verdict screen has · `apps/potential/services/protocols.py:185`
 `ArchiveConfirmAction` · `apps/potential/features/potential_pipeline/handlers/archive/archive_flow.py:137`
@@ -920,7 +943,7 @@
 `CandidateEvent` — Shallow-immutable projection of one event row. · `apps/potential/models/candidate_event.py:12`
 `CandidateListView` · `apps/potential/features/potential_pipeline/render/formatting.py:56`
 `CandidateRow` — Fully computed row for list rendering. · `apps/potential/models/list_page.py:39`
-`CardAction` · `apps/potential/features/potential_pipeline/callbacks.py:129`
+`CardAction` · `apps/potential/features/potential_pipeline/callbacks.py:131`
 `CardFetcher` · `apps/potential/services/protocols.py:40`
 `CardMode` · `apps/potential/models/enums.py:161`
 `CliSaveContext` · `apps/potential/flows/text_input_cli.py:134`
@@ -933,6 +956,7 @@
 `CokeStopTemplates` · `apps/potential/features/potential_pipeline/templates/period_templates.py:192`
 `CokeStopper` · `apps/potential/services/protocols.py:146`
 `ConduitGates` — The computed ДИФ/Вылет gate: each cause (or None=open) + the reject stop. · `apps/potential/services/program_age_block.py:133`
+`ConfrontationCandidate` — One girl the search found, ready to render. · `apps/potential/features/potential_pipeline/render/identity_confrontation.py:62`
 `ContactActiveIdsReader` — Bulk fetch of active (hot/warm) contact ids for a trainee. · `apps/potential/repositories/protocols.py:126`
 `ContactArchiver` — ArchiveService.archive_contact — atomic event + status flip + trash copy. · `apps/potential/services/protocols.py:380`
 `ContactPotentialReader` — Thin reader over call_bot.contacts restricted to potential queries. · `apps/potential/repositories/protocols.py:103`
@@ -971,8 +995,8 @@
 `FunnelColumn` · `apps/potential/services/report/enums.py:23`
 `GateResult` — One roster fold outcome (named fields, not a positional tuple). · `apps/potential/services/obzvon_gate_service.py:42`
 `HeaderTemplates` · `apps/potential/services/report/templates/headers.py:14`
-`HistoryScope` — Whose slice of the SAME source (candidate_events, current cycle). The · `apps/potential/services/advisor_context.py:37`
-`IdentityCandidate` · `apps/potential/services/identity_search.py:127`
+`HistoryScope` — Whose slice of the SAME source (candidate_events, current cycle). The · `apps/potential/services/advisor_context.py:38`
+`IdentityCandidate` · `apps/potential/services/identity_search.py:129`
 `LabRow` · `apps/potential/repositories/lab_partners_reader.py:14`
 `ListExpandable` · `apps/potential/features/potential_pipeline/render/formatting.py:49`
 `ListPageData` · `apps/potential/models/list_page.py:81`
@@ -996,11 +1020,11 @@
 `PeriodCancelTemplates` · `apps/potential/features/potential_pipeline/templates/period_templates.py:139`
 `PeriodCanceller` · `apps/potential/services/protocols.py:118`
 `PeriodKind` · `apps/potential/models/period_enums.py:4`
-`PeriodMenuAction` · `apps/potential/features/potential_pipeline/callbacks.py:330`
+`PeriodMenuAction` · `apps/potential/features/potential_pipeline/callbacks.py:332`
 `PeriodMenuTemplates` · `apps/potential/features/potential_pipeline/templates/period_templates.py:261`
 `PeriodReschedule` · `apps/potential/services/protocols.py:101`
 `PeriodState` · `apps/potential/models/track_state.py:24`
-`PeriodSubAction` — Sub-card actions for Track A (Phase S4). · `apps/potential/features/potential_pipeline/callbacks.py:194`
+`PeriodSubAction` — Sub-card actions for Track A (Phase S4). · `apps/potential/features/potential_pipeline/callbacks.py:196`
 `PeriodWaitingCompleter` · `apps/potential/services/protocols.py:78`
 `PeriodWaitingSaver` · `apps/potential/services/protocols.py:67`
 `PeriodWaitingTemplates` · `apps/potential/features/potential_pipeline/templates/period_templates.py:24`
@@ -1049,9 +1073,9 @@
 `ThreadView` — A rendered thread message, ready to send. · `apps/potential/features/potential_pipeline/render/thread_message.py:67`
 `TrackBMenuTemplates` · `apps/potential/features/potential_pipeline/templates/track_b_menu.py:8`
 `TrackBStageKind` — S32: per-stage state for independent Track B stages. · `apps/potential/models/enums.py:103`
-`TrackBSubAction` — Sub-card actions for Track B (Phase S5). · `apps/potential/features/potential_pipeline/callbacks.py:230`
-`TrackCSubAction` — Sub-card actions for Track C (Phase S6 Phase 4). · `apps/potential/features/potential_pipeline/callbacks.py:276`
-`TrackDSubAction` — Sub-card actions for Track D (Phase S16b). · `apps/potential/features/potential_pipeline/callbacks.py:303`
+`TrackBSubAction` — Sub-card actions for Track B (Phase S5). · `apps/potential/features/potential_pipeline/callbacks.py:232`
+`TrackCSubAction` — Sub-card actions for Track C (Phase S6 Phase 4). · `apps/potential/features/potential_pipeline/callbacks.py:278`
+`TrackDSubAction` — Sub-card actions for Track D (Phase S16b). · `apps/potential/features/potential_pipeline/callbacks.py:305`
 `TrackKind` · `apps/potential/models/enums.py:82`
 `TrackLine` · `apps/potential/features/potential_pipeline/render/track_line.py:26`
 `TrackStateKind` · `apps/potential/models/enums.py:89`
@@ -1078,11 +1102,12 @@
 
 ## services
 `AdvisorCaseHistoryReader` — DOCTOR-scope history + the donor age-gate line, for the doctor brain. · `apps/potential/adapters/doctor_history.py:28`
-`AdvisorContextBuilder` · `apps/potential/services/advisor_context.py:523`
+`AdvisorContextBuilder` · `apps/potential/services/advisor_context.py:551`
 `AnalysisService` · `apps/potential/services/analysis_service.py:53`
 `ArchiveService` — Atomic archive finalization for the `[🗑 В архив]` flow (Phase S6.8). · `apps/potential/services/archive_service.py:57`
 `CallbackAlreadyReturned` — Return-to-queue refused — she already went back since her last entry. · `apps/potential/errors.py:95`
 `CandidateEventsRepository` · `apps/potential/repositories/candidate_events_repo.py:81`
+`ConfrontationTemplates` — The confrontation's strings. Frozen wording — see the module docstring. · `apps/potential/features/potential_pipeline/templates/identity_confrontation.py:44`
 `ContactPotentialRepository` · `apps/potential/repositories/contact_potential_repo.py:14`
 `DifService` · `apps/potential/services/dif_service.py:23`
 `DoctorDispatchService` — Reads the girl, routes her to her doctor, writes the SENT_TO_DOCTOR mark. · `apps/potential/services/doctor_dispatch.py:221`
@@ -1093,7 +1118,8 @@
 `FinalePreconditionsNotMet` — Finale-write blocked by stale-keyboard re-check. · `apps/potential/errors.py:76`
 `FinaleService` — Track-finalization writes for the [🏁 Финал] sub-card (Phase S6.6/7). · `apps/potential/services/finale_service.py:62`
 `FsmStagingStore` — The producer dialog's compose-turn parking spot (fix-3 §4.6). · `apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py:260`
-`IdentitySearchService` · `apps/potential/services/identity_search.py:145`
+`IdentityAnswerService` — The three writes the confrontation needs. No rendering, no Telegram. · `apps/potential/services/identity_answer_service.py:37`
+`IdentitySearchService` · `apps/potential/services/identity_search.py:196`
 `LabPartnersReader` · `apps/potential/repositories/lab_partners_reader.py:23`
 `ListPageService` · `apps/potential/services/list_service.py:56`
 `ListRowCache` · `apps/potential/services/list_cache.py:26`
@@ -1116,14 +1142,14 @@
 `TraineeCardService` · `apps/potential/services/card_service.py:30`
 
 ## constants
-`AGE_STOP_BLOCKED_ACTIONS = frozenset({CardAction.PERIOD, CardAction.PERIOD_MENU, CardAc…` · `apps/potential/features/potential_pipeline/callbacks.py:150`
+`AGE_STOP_BLOCKED_ACTIONS = frozenset({CardAction.PERIOD, CardAction.PERIOD_MENU, CardAc…` · `apps/potential/features/potential_pipeline/callbacks.py:152`
 `CATEGORY_SUBS = {FilterCategory.TRACK_A: (SubFilterKind.COKE, SubFilterKind.…` · `apps/potential/services/track_state/filter_predicates.py:40`
 `COKE_COURSE_DAYS = 21` · `apps/potential/common/constants.py:17`
 `COLUMN_COUNT = HeaderTemplates.COLUMN_COUNT` · `apps/potential/services/report/display_tokens.py:50`
 `DASH = '—'` · `apps/potential/services/report/templates/detail.py:19`
 `DEAD_END_POPUP = {0: ListTemplates.popup_already_first_page, -1: ListTemplate…` · `apps/potential/features/potential_pipeline/render/keyboard_parts.py:21`
 `DEFAULT_FILE_KIND = 'document'` · `apps/potential/services/track_state/conversation_state.py:42`
-`DELIVERY_TOOLS = frozenset({'ask_lab', 'deliver_to_topic', 'ask_doctor', 'del…` · `apps/potential/mcp_producer_tools.py:2268`
+`DELIVERY_TOOLS = frozenset({'ask_lab', 'deliver_to_topic', 'ask_doctor', 'del…` · `apps/potential/mcp_producer_tools.py:2403`
 `DOC_TYPES = frozenset(get_args(PassportDocType.__value__))` · `apps/potential/repositories/passport_repo.py:19`
 `DONOR_AGE_MAX_INCLUSIVE = 31` · `apps/potential/common/constants.py:8`
 `DUTY_TO_DOCTOR = {'surrogate_verdict': 'doctor_1st', 'donor_verdict': 'doctor…` · `apps/potential/services/track_state/verdict_plan.py:39`
@@ -1133,15 +1159,15 @@
 `PAGE_SIZE = 5` · `apps/potential/common/constants.py:5`
 `PASSPORT_FRESH_DAYS = 60` · `apps/potential/common/constants.py:14`
 `POPUP_MAX_LEN = 200` · `apps/potential/common/constants.py:22`
-`PRESS_PRECEDENCE = {'link_by_passport': 0, 'set_switch_program': 1, 'send_to_la…` · `apps/potential/mcp_producer_tools.py:2252`
-`PRODUCER_TOOL_RUNNERS = {'link_by_passport': _run_link_by_passport, 'send_to_lab': _…` · `apps/potential/mcp_producer_tools.py:2237`
+`PRESS_PRECEDENCE = {'link_by_passport': 0, 'set_switch_program': 1, 'send_to_la…` · `apps/potential/mcp_producer_tools.py:2387`
+`PRODUCER_TOOL_RUNNERS = {'link_by_passport': _run_link_by_passport, 'send_to_lab': _…` · `apps/potential/mcp_producer_tools.py:2372`
 `SCREEN_CARD = 'card'` · `apps/potential/repositories/redis_potential_session.py:36`
 `SCREEN_DIALOG = 'dialog'` · `apps/potential/repositories/redis_potential_session.py:39`
 `SCREEN_LIST = 'list'` · `apps/potential/repositories/redis_potential_session.py:35`
 `SCREEN_SUBMENU_A = 'submenu_a'` · `apps/potential/repositories/redis_potential_session.py:37`
 `SCREEN_SUBMENU_B = 'submenu_b'` · `apps/potential/repositories/redis_potential_session.py:38`
-`STAGEABLE_TOOLS = frozenset({'link_by_passport', 'send_to_lab', 'reschedule_se…` · `apps/potential/mcp_producer_tools.py:326`
-`STOP_BLOCKED_ACTIONS = frozenset({CardAction.PERIOD, CardAction.PERIOD_MENU, CardAc…` · `apps/potential/features/potential_pipeline/callbacks.py:171`
+`STAGEABLE_TOOLS = frozenset({'link_by_passport', 'send_to_lab', 'reschedule_se…` · `apps/potential/mcp_producer_tools.py:349`
+`STOP_BLOCKED_ACTIONS = frozenset({CardAction.PERIOD, CardAction.PERIOD_MENU, CardAc…` · `apps/potential/features/potential_pipeline/callbacks.py:173`
 `SURROGATE_AGE_MAX_INCLUSIVE = 40` · `apps/potential/common/constants.py:10`
 `THINK_HARD_LINE = 'Think hard about this turn: it carries a file — read it car…` · `apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py:99`
 `THREAD_REPOST_DEBOUNCE_S = 3.0` · `apps/potential/features/potential_pipeline/handlers/track_b/thread.py:68`

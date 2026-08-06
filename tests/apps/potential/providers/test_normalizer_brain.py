@@ -187,8 +187,12 @@ def test_producer_rules_carry_1d_contracts() -> None:
         "`text_ru`",
         "`doctor`",
         "record_identity_answer",
+        # queue №3: the CODE posts the confrontation now, so the brain CALLS
+        # rather than composes. `[[PHOTO:` left this file with the screen-B
+        # rewrite — the marker is still the engine's, the producer just has no
+        # message of its own to attach one to.
+        "confront_identity",
         "[[FACTS:",
-        "[[PHOTO:",
         # fix-2 ledger 1: the «fact-sheet on every confirm» rule was what
         # MANDATED the wall of text (the ledger's own note to the repairer),
         # so it is retitled, not merely reworded. The confirm now carries the
@@ -288,3 +292,37 @@ def test_the_responsibility_map_ships_as_its_own_rule() -> None:
     text = _producer_rules()
     for anchor in ("responsibility map", "The conveyor does:", "The manager does:"):
         assert anchor in text
+
+
+def test_the_producer_brain_calls_the_confrontation_instead_of_composing_it() -> None:
+    """T12 / C21: nothing in code stops the brain writing its own screen B, so
+    the rules have to. It must CALL `confront_identity`, say nothing that turn,
+    and never re-post the message that is already hanging."""
+    from pathlib import Path
+
+    text = Path(
+        "ai/surfaces/potential-normalizer/.claude/rules/8-producer.md"
+    ).read_text(encoding="utf-8")
+    section = text.split("## Identity confrontation — screen B")[1]
+
+    assert "confront_identity" in section
+    # The composed message is GONE — no photo album, no self-written screen.
+    assert "[[PHOTO:" not in section
+    # C19 (b): the open question blocks the next turn, and he never re-posts.
+    assert "press one of the buttons" in section
+    assert "Never post the confrontation" in section
+
+
+def test_no_fixed_reminder_sentence_or_emoji_entered_the_code() -> None:
+    """queue §11 (4): the code supplies the FACT, Claude supplies the words —
+    and that covers the emoji as much as the sentence. The STATE line is the
+    place this would slip in."""
+    from pathlib import Path
+
+    source = Path("apps/potential/services/advisor_context.py").read_text(
+        encoding="utf-8"
+    )
+    line = source.split("def _open_identity_question_part")[1].split("def ")[0]
+    body = line.split('"""')[2]  # past the docstring — the emitted string only
+    assert "нажми" not in body
+    assert not any(ch in body for ch in "⚠️✖️❗🔴")

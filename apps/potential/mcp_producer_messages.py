@@ -244,6 +244,12 @@ class ProducerMsg:
     # -- search_identity ------------------------------------------------------
     SEARCH_BAD_ARGS = "error: bad arguments — passport_no required"
     NO_MATCHES = "no matches"
+    # queue №3: the CODE posted the confrontation; the brain says nothing
+    # this turn and waits for her button.
+    CONFRONTATION_POSTED = (
+        "confrontation posted with the buttons — say nothing this turn, "
+        "she answers by pressing"
+    )
 
     # -- record_identity_answer ----------------------------------------------
     IDENTITY_IDS_INT = "error: other_contact_id must be an integer"

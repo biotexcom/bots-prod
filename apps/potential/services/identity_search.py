@@ -15,6 +15,8 @@ from datetime import date
 import asyncpg
 import structlog
 
+from apps.potential.models.candidate_event import CandidateEvent
+from apps.potential.models.enums import EventType
 from apps.potential.models.identity import KEY_ORDER, MatchKey
 from libs.core.phone import normalize_phone
 
@@ -140,6 +142,55 @@ class IdentityCandidate:
     # fix-3 §4.3: an unanswered «та же девушка?» — the brain reminds, never
     # re-confronts.
     pending: bool = False
+
+
+def open_identity_pairs(events: Sequence[CandidateEvent]) -> tuple[int, ...]:
+    """Which other-card ids still have an UNANSWERED «та же девушка?» question.
+
+    The events-side twin of the `pending` column in `_SEARCH_SQL` above, and it
+    lives in this file ON PURPOSE: the two must agree, and a reader who changes
+    one has to see the other (C19 (b) — «ONE source of truth, not two»; the
+    agreement is asserted by a test that drives both over the same rows).
+
+    The rule, identical in both: an `identity_check_pending` for the pair whose
+    id is GREATER than every `contact_link_suspected` / `identity_refuted` for
+    that same pair. Only THIS girl's rows are visible here (the SQL also sees the
+    mirror direction, which is why it stays the authority for the search itself);
+    for the producer's STATE that is exactly right — it asks what SHE still owes
+    an answer about.
+
+    A pair that was EVER refuted is never open, whatever came after: §D-4.12's
+    «a REFUTED pair is never re-asked» is enforced by the `refuted` column above,
+    which drops the candidate from the search entirely — so a later stray pending
+    row could never produce a message for her to press. Reporting it as open
+    would ask her about a question that no longer exists on her screen. This
+    clause is NOT decoration: without it the two predicates disagreed on the
+    re-asked and answer-then-ask orderings, and the agreement test in
+    `tests/apps/potential/services/test_identity_search.py` is what found it.
+
+    Ordered oldest-question-first so the brain names the cards in the order they
+    were asked."""
+    latest_pending: dict[int, int] = {}
+    latest_answer: dict[int, int] = {}
+    ever_refuted: set[int] = set()
+    for ev in events:
+        other = ev.payload.get("other_contact_id")
+        if not isinstance(other, int):
+            continue
+        if ev.event_type == EventType.IDENTITY_CHECK_PENDING:
+            latest_pending[other] = max(latest_pending.get(other, 0), ev.id)
+        elif ev.event_type in (
+            EventType.CONTACT_LINK_SUSPECTED,
+            EventType.IDENTITY_REFUTED,
+        ):
+            latest_answer[other] = max(latest_answer.get(other, 0), ev.id)
+            if ev.event_type == EventType.IDENTITY_REFUTED:
+                ever_refuted.add(other)
+    return tuple(
+        other
+        for other, asked in sorted(latest_pending.items(), key=lambda kv: kv[1])
+        if other not in ever_refuted and asked > latest_answer.get(other, 0)
+    )
 
 
 class IdentitySearchService:

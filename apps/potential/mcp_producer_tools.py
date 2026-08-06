@@ -23,6 +23,7 @@ from typing import Any, Final, NamedTuple, get_args
 
 import structlog
 from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
+from aiogram.types import ReplyParameters
 from dishka import AsyncContainer
 
 from apps.potential.common.constants import (
@@ -45,6 +46,7 @@ from apps.potential.services.duty_routing import (
     duty_for_plan_doctor,
     duty_for_transition,
 )
+from apps.potential.services.identity_answer_service import IdentityAnswerService
 from apps.potential.services.identity_search import IdentitySearchService
 from apps.potential.services.passport_service import PassportApplyService
 from apps.potential.services.program_age_block import compute_program_age_block
@@ -99,7 +101,7 @@ from libs.llm.mcp.registry import (
 from libs.models.enums import SpeakerRole, Surface
 from libs.repositories.protocols import ManagerAuthChecker
 from libs.telegram.download import download_file_bytes
-from libs.telegram.file_send import upload_bytes_as_photo
+from libs.telegram.file_send import resolve_kind, upload_bytes_as_photo
 from libs.telegram.speech import compose_relayed_speech
 
 logger = structlog.get_logger(__name__)
@@ -281,6 +283,27 @@ _ANSWER_SCHEMA: dict[str, Any] = {
         },
     },
     "required": ["other_contact_id", "answer"],
+}
+
+
+_CONFRONT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "passport_name": {
+            "type": "string",
+            "description": "the name you read on the passport, as printed",
+        },
+        "passport_no": {
+            "type": "string",
+            "description": "the passport № you just read — the code re-runs the "
+            "search with it, so you never pass a candidate list",
+        },
+        "dob": {
+            "type": "string",
+            "description": "date of birth, ISO yyyy-mm-dd (optional)",
+        },
+    },
+    "required": ["passport_name", "passport_no"],
 }
 
 
@@ -2176,6 +2199,118 @@ async def _run_search_identity(args: dict[str, Any], ctx: ToolContext) -> ToolRe
     return _text(json.dumps(payload, ensure_ascii=False))
 
 
+async def _run_confront_identity(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
+    """queue №3 / C21: the code POSTS the confrontation; the brain only calls.
+
+    The candidate list is re-derived here from the passport № rather than taken
+    from the model, for the same reason her phones are (fix-3 §4.2): a
+    model-supplied list can silently drop the girl that matters. Every listed
+    candidate is marked PENDING at post time, which is what makes the question
+    visible to the producer's STATE on every later turn (C19 (b)).
+
+    The brain says NOTHING on this turn — the message it would have composed is
+    exactly what this replaces.
+    """
+    logger.info(
+        "producer_tool_confront_identity_started",
+        manager_id=ctx.telegram_id,
+        contact_id=ctx.contact_id,
+        args=args,
+    )
+    # Imported HERE, not at module scope: this module is imported BY the
+    # feature package's dialog handler, so reaching into `features/…/render`
+    # at import time closes a cycle (the same reason `_build_card_body`
+    # imports `track_line` inside its body).
+    from apps.potential.features.potential_pipeline.render.identity_confrontation import (  # noqa: E501
+        ConfrontationCandidate,
+        build_identity_confrontation,
+    )
+
+    if (refusal := _no_contact(ctx, "confront_identity")) is not None:
+        return refusal
+    assert ctx.contact_id is not None  # narrowed by _no_contact
+    contact_id = ctx.contact_id
+    try:
+        passport_no = str(args["passport_no"])
+        passport_name = str(args["passport_name"])
+    except KeyError:
+        return _error(ProducerMsg.SEARCH_BAD_ARGS)
+    dob = _parse_date(args.get("dob"))
+    if args.get("dob") and dob is None:
+        return _error(ProducerMsg.DOB_ISO)
+    async with ctx.container() as req:
+        fetcher = await req.get(CardFetcher)
+        card = await fetcher.fetch_card(
+            contact_id=contact_id, telegram_id=ctx.telegram_id
+        )
+        found = await (await req.get(IdentitySearchService)).search(
+            passport_no=passport_no,
+            dob=dob,
+            phones=[p.phone for p in card.phones],
+            exclude_contact_id=contact_id,
+        )
+        if not found:
+            return _text(ProducerMsg.NO_MATCHES)
+        candidates = [
+            ConfrontationCandidate(
+                number=i,
+                contact_id=c.contact_id,
+                name=c.name,
+                matched_on=c.matched_on,
+                matched_phone=c.matched_phone,
+                dob=c.dob,
+                # T4's rule at the block boundary: `InputRichBlockPhoto` takes an
+                # `InputMediaPhoto`, so a passport stored under a DOCUMENT id may
+                # never ride it — that candidate simply shows no picture.
+                photo_file_id=(
+                    c.passport_file_id
+                    if c.passport_file_id
+                    and resolve_kind(c.passport_file_id, stored_kind=None, mime=None)
+                    == "photo"
+                    else None
+                ),
+            )
+            for i, c in enumerate(found, start=1)
+        ]
+        message, keyboard = build_identity_confrontation(
+            passport_name=passport_name, candidates=candidates
+        )
+        answers = await req.get(IdentityAnswerService)
+        # PENDING first: if the send fails, the question is still on the record
+        # and the STATE line still blocks — the opposite order could lose it.
+        await answers.mark_pending(
+            contact_id=contact_id,
+            candidates=[(c.contact_id, c.matched_on) for c in candidates],
+            created_by=ctx.telegram_id,
+            dialog_id=ctx.signals.dialog_id,  # ф2 two-way link
+        )
+    sent = await ctx.bot.send_rich_message(
+        chat_id=ctx.telegram_id,
+        rich_message=message,
+        reply_markup=keyboard,
+        # queue №9: the message REPLIES to the passport that triggered it, and
+        # the CODE sets that — never the brain.
+        reply_parameters=(
+            ReplyParameters(
+                message_id=ctx.reply_to_message_id, allow_sending_without_reply=True
+            )
+            if ctx.reply_to_message_id is not None
+            else None
+        ),
+    )
+    # The tool already delivered a user-visible message, so the handler must
+    # not add a duplicate text reply (§11.2).
+    ctx.signals.delivered_message_id = sent.message_id
+    logger.info(
+        "producer_tool_confront_identity_completed",
+        manager_id=ctx.telegram_id,
+        contact_id=contact_id,
+        candidates=len(candidates),
+        message_id=sent.message_id,
+    )
+    return _text(ProducerMsg.CONFRONTATION_POSTED)
+
+
 async def _run_record_identity_answer(
     args: dict[str, Any], ctx: ToolContext
 ) -> ToolResult:
@@ -2285,6 +2420,21 @@ def register() -> None:
             input_schema=_SEARCH_SCHEMA,
             roles=frozenset(),
             run=_run_search_identity,
+            surfaces=manager_surface,
+        ),
+        AssistantTool(
+            name="confront_identity",
+            description=(
+                "Show the manager the girls that look like the same person, as "
+                "ONE message with numbered buttons. Call it right after "
+                "search_identity returns a non-exact match, and then say NOTHING "
+                "that turn — the code posts the message and she answers by "
+                "pressing a number or «✖️ Совпадений нет». The code re-runs the "
+                "search itself, so you pass only what you read on the passport."
+            ),
+            input_schema=_CONFRONT_SCHEMA,
+            roles=frozenset(),
+            run=_run_confront_identity,
             surfaces=manager_surface,
         ),
         AssistantTool(

@@ -4,15 +4,20 @@ reader of call_bot.lab_partners (boundary: never imports apps.lab)."""
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, date, datetime
 
 import asyncpg
 import pytest
 import structlog.testing
 
+from apps.potential.models.candidate_event import CandidateEvent
+from apps.potential.models.enums import EventType
 from apps.potential.repositories.lab_partners_reader import LabPartnersReader
 from apps.potential.repositories.passport_repo import PassportRepository
-from apps.potential.services.identity_search import IdentitySearchService
+from apps.potential.services.identity_search import (
+    IdentitySearchService,
+    open_identity_pairs,
+)
 from tests.conftest import create_test_contact_pg
 
 pytestmark = [
@@ -476,3 +481,64 @@ async def test_pending_cleared_by_newer_resolution(pg_pool: asyncpg.Pool) -> Non
         passport_no="AB1234567", dob=None, phones=[], exclude_contact_id=girl
     )
     assert found[0].pending is False
+
+
+# ---- C19 (b): the SQL `pending` and the events fold are ONE source of truth ---
+
+
+@pytest.mark.parametrize(
+    "sequence",
+    [
+        ["identity_check_pending"],
+        ["identity_check_pending", "identity_refuted"],
+        ["identity_check_pending", "contact_link_suspected"],
+        ["identity_check_pending", "identity_refuted", "identity_check_pending"],
+        ["identity_refuted", "identity_check_pending"],
+    ],
+    ids=["asked", "refuted", "linked", "re-asked", "older-answer"],
+)
+async def test_the_state_predicate_agrees_with_the_search_sql(
+    pg_pool: asyncpg.Pool, sequence: list[str]
+) -> None:
+    """Two implementations answer «is this pair still open?» — the SQL for the
+    search, `open_identity_pairs` for the producer's STATE line. C19 (b) demands
+    ONE source of truth, and the only honest way to know they agree is to run
+    both over the SAME rows.
+
+    They live in the same module so a reader who changes one sees the other; this
+    test is what makes that more than an intention."""
+    me = await _contact(pg_pool, name="Я")
+    other = await _contact(pg_pool, name="Другая")
+    await _add_passport(pg_pool, other, "AB1112223")
+    for event_type in sequence:
+        await pg_pool.execute(
+            "INSERT INTO call_bot.candidate_events (contact_id, event_type, payload) "
+            "VALUES ($1, $2, $3)",
+            me,
+            event_type,
+            {"other_contact_id": other, "matched_on": ["passport_no"]},
+        )
+
+    found = await IdentitySearchService(pg_pool).search(
+        passport_no="AB1112223", dob=None, phones=[], exclude_contact_id=me
+    )
+    rows = await pg_pool.fetch(
+        "SELECT id, event_type, payload FROM call_bot.candidate_events "
+        "WHERE contact_id = $1 ORDER BY id",
+        me,
+    )
+    events = [
+        CandidateEvent(
+            id=r["id"],
+            contact_id=me,
+            event_type=EventType(r["event_type"]),
+            payload=r["payload"],
+            created_at=datetime(2026, 8, 6, tzinfo=UTC),
+            created_by=None,
+        )
+        for r in rows
+    ]
+
+    sql_says_open = bool(found) and found[0].pending
+    fold_says_open = other in open_identity_pairs(events)
+    assert sql_says_open == fold_says_open, sequence

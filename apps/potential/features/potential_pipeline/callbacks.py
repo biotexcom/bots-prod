@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Literal
 
 from aiogram.filters.callback_data import CallbackData
 
@@ -18,6 +19,7 @@ __all__ = [
     "AnalysesMenuSub",
     "CardAction",
     "FilterCategory",
+    "IdentityAnswerCb",
     "PeriodSub",
     "PeriodSubAction",
     "PotCard",
@@ -354,3 +356,20 @@ class AnalysesMenuSub(CallbackData, prefix="ams"):
     """
 
     action: AnalysesMenuAction
+
+
+class IdentityAnswerCb(CallbackData, prefix="idans"):
+    """queue №3 (C19a): the manager's answer to an identity confrontation.
+
+    A number press means «this is her» and links that candidate; «✖️ Совпадений
+    нет» (`act="none"`, `cid=0`) refutes EVERY candidate the message listed, in
+    one transaction. Answering in WORDS keeps working through the existing
+    `record_identity_answer` / `link_by_passport` tools — the buttons are the
+    fast lane, not the only one.
+
+    Worst-case packed length: `idans:pick:9223372036854775807` = 30 bytes
+    (well under the 64-byte callback_data budget).
+    """
+
+    act: Literal["pick", "none"]
+    cid: int  # the picked candidate's contact_id; 0 for "none"
