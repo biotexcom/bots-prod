@@ -8,8 +8,10 @@ full spec, seven phases) + its decisions source
 **Plan:** — not written yet (ONE plan for everything is the owner's order).
 
 ## Checklist
-- [ ] Design · commit `9ae607a35` — WRITTEN; the owner's approval word is AWAITED (asked in the
-  session report together with the two deferred credential questions)
+- [x] Design · commit `9ae607a35` — APPROVED by the owner 2026-08-06 («закрывай дизайн» in
+  chat, same session; covers the design incl. the §2.2 fix calls and the §2.3 carried concept
+  calls; later same-day decisions folded as §2.3 (9) + the queue's §15 (5a) DEV OVERRIDE,
+  commit `94dedb48a`)
 - [ ] Plan · commit ``
 - [ ] Execute · commit ``
 - [ ] Post-work · commit ``
@@ -54,7 +56,7 @@ permission set + the bot's 7 admin rights with drift-locks.
 - Uzbek words are decided by the session, never brought to the owner (he does not speak Uzbek).
 
 ## SCOPE of next step
-Plan (after the owner's approval word lands): ONE plan implementing design §3's 25 rows across
+Plan (approval landed 2026-08-06): ONE plan implementing design §3's 25 rows across
 the seven phases. Lift the cancelled plan's 33 recorded task bodies (`git show 635e7f0ef` for
 part 1 incl. §1 skill audit, §2 verification ledger, §5 clarify log C1–C18, §8–§10 gates;
 part 2 at the same sha's tree) with the recorded amendments instead of re-deriving; write the
@@ -74,9 +76,9 @@ fixes' tasks fresh from design §4.1–§4.4. Report the total task count to the
    composed components' contracts.
 
 ## GOTCHAS
-- **Approval is not yet given.** The design awaits the owner's word (asked in the session
-  report); Plan must not start before it lands. If he vetoes a §2.2/§2.3 call, revise +
-  re-present — the queue's decisions themselves are NOT open.
+- Approval LANDED 2026-08-06 («закрывай дизайн») — Plan may start. The queue's decisions and
+  the design's §2.2/§2.3 calls are all settled; only the EXECUTION gate remains (fixes before
+  concept, queue §11 (11)).
 - **The fixes have NOT landed** (T0 reconcile D1, re-verified this session:
   `brain_reply_send.py:175` still raw; `board_expanded` 9 hits; `no_writing_here` 2;
   `flood_wait` 4). Phases 5–7 stay gated behind phases 1–4 + calm live traffic.
@@ -120,21 +122,20 @@ fixes' tasks fresh from design §4.1–§4.4. Report the total task count to the
   только для дева»). The owner believed «две пары api_id/api_hash уже есть в .env.test» — the
   file holds ONE pair (`.env.test:42-43`, `TELEGRAM_API_ID=34193717`), and it is the pair the
   local Bot API container runs on. Platform fact verified at source
-  (core.telegram.org/api/obtaining_api_id): ONE api_id per phone number, no second app. OPEN
-  FORK, asked in chat: which number created 34193717 — (a) another/personal number → the dev
-  userbot gets its OWN pair created on the service number and queue §15's
-  userbot-never-on-the-Bot-API-pair separation HOLDS; (b) the service number itself → no second
-  pair is possible there, so dev either reuses 34193717 for the userbot (needs the owner's
-  explicit word overriding the §15 separation FOR DEV) or gets another number. The dev userbot
-  SESSION is created right after the fork answer (two-step non-interactive login; the owner
-  relays the code that arrives on the number; session file OUTSIDE the repo — volume-secret
-  rule).
+  (core.telegram.org/api/obtaining_api_id): ONE api_id per phone number, no second app. The
+  fork was RESOLVED by the owner the same day: the service number OWNS pair 34193717, so on
+  DEV the userbot rides that pair (dated override recorded — queue §15 (5a) + design §2.3 (9),
+  commit `94dedb48a`). The dev userbot SESSION is created by two-step non-interactive login
+  (the owner relays the code that arrives on the number); session file OUTSIDE the repo at
+  `/root/.tg_rooms/dev/` (volume-secret rule) — the daemon's unit (plan T5 successor) points
+  there.
 - This work lives on branch `worktree-lab-two-rooms-design`; merge to master is pending the
   owner's word / the main-checkout claim clearing.
 
 ## NOT DONE / residual (mandatory)
-- **Owner approval of the design is NOT obtained yet** — asked in the session report; the
-  checklist stays unticked until his word.
+- **The dev userbot session may still be PENDING** — the login is two-step and interactive
+  (the owner relays the code); check `/root/.tg_rooms/dev/` for `tg_rooms_dev.session` before
+  assuming it exists. Prod number + prod pair remain owner-deferred («для прода не даю, пока»).
 - **No code was written; no live probe ran.** The rich-edit survivability probe, the pin-General
   probe, toggleForum and the deletion observe remain live-fire items at their phases (the design
   deliberately defers them — they need live chats / the owner's service numbers).
@@ -160,7 +161,7 @@ fixes' tasks fresh from design §4.1–§4.4. Report the total task count to the
   fix seam be re-confirmed with one grep each.
 
 ## NEXT
-Plan — after the owner's approval word: invoke `dev-plan` →
+Plan — invoke `dev-plan` →
 `docs/development/plans/2026-08-06-lab-acceptance-queue-plan.md` (ONE plan, all seven phases;
 report the task count; the owner decides any split).
 
