@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 0d98d1d99 · symbols 767 · documented 474 · undocumented 293 -->
+<!-- generated: a53b78bf4 · symbols 772 · documented 479 · undocumented 293 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -506,6 +506,11 @@
 `transcribe(data, mime, contact_id, surface) -> str | None` — Delegate — one call, one llm_usage row, None on failure. · `libs/vision/transcribe.py:100`
 `transcribe_audio(client, data, mime, model, recorder, contact_id, surface) -> str | None` — The transcript text, or None on APIError / blocked / empty (the caller · `libs/vision/transcribe.py:39`
 
+## translate
+`translate(text, source, target, contact_id) -> str | None` — Delegate — one call, one llm_usage row, None on failure. · `libs/rooms/translator.py:152`
+`translate(text, source, target, contact_id) -> str | None` — The line in `target`, or None when the engine could not produce it. · `libs/rooms/translator.py:51`
+`translate_line(client, text, source, target, model, recorder, contact_id) -> str | None` — One line into one language. None = the engine failed; the caller posts · `libs/rooms/translator.py:77`
+
 ## use
 `use_buttons() -> str` · `libs/templates/topic_group.py:16`
 `use_menu_buttons() -> str` · `libs/templates/content_filter.py:17`
@@ -641,7 +646,7 @@
 `BareFileJob` — One inbound bare file's identity — the seam's whole input. · `libs/files/bare_capture.py:35`
 `BatchInfo` — The conductor's per-batch context handed to the runner. · `libs/flows/topic_turns.py:184`
 `BlobStore` · `libs/storage/blob.py:9`
-`BloodType` — Blood type values stored in contacts. · `libs/models/enums.py:95`
+`BloodType` — Blood type values stored in contacts. · `libs/models/enums.py:98`
 `BotDescriptionTemplates` — Texts for set_my_description — whole bot, not domain-specific. · `libs/templates/bot_description.py:6`
 `BrainTurnDeps` · `libs/flows/brain_dialog.py:149`
 `CalendarAct` · `libs/telegram/calendar.py:32`
@@ -649,7 +654,7 @@
 `CandidateCoverageCheck` — `search_identity` returned N candidates — every one must be COVERED by · `libs/llm/hooks/claim_guard.py:156`
 `CaptureResult` — `capture_and_classify`'s labelled return (post-work type-design review #4) · `libs/files/capture.py:40`
 `Channel` · `libs/ad_intake/channel.py:13`
-`City` — Uzbekistan regions stored in contacts. DB stores Russian values. · `libs/models/enums.py:109`
+`City` — Uzbekistan regions stored in contacts. DB stores Russian values. · `libs/models/enums.py:112`
 `ClarifyPayload` — The CLARIFY (question) row payload (f8b §4.7). · `libs/flows/observer_proposals.py:210`
 `ClaudeBannerTemplates` · `libs/templates/claude_banners.py:56`
 `ClaudePool` — A named concurrency pool. `name` is a log field + DI key discriminator; · `libs/llm/engine/claude_pool.py:22`
@@ -661,7 +666,7 @@
 `ContactPhone` · `libs/models/contact_phone.py:11`
 `ContactPhoneReader` — Webapp form — read phones for a contact. · `libs/repositories/protocols.py:57`
 `ContactReturnToQueueWriter` — ReturnToQueueService — reset contact ownership for callback flow. · `libs/repositories/protocols.py:103`
-`ContactStatus` — Contact distribution status. · `libs/models/enums.py:128`
+`ContactStatus` — Contact distribution status. · `libs/models/enums.py:131`
 `ContentFilterTemplates` — Texts for `libs/middleware/dialog/content_filter.py::ContentFilterMiddleware`. · `libs/templates/content_filter.py:8`
 `ContentRule` — Rule for an FSM state. `allowed` is checked against `event.content_type`. · `libs/middleware/dialog/content_filter.py:24`
 `CostBreakdown` · `libs/llm/gemini/cost.py:14`
@@ -673,7 +678,7 @@
 `DialogMeta` — Everything the recorder needs to open (find-or-create) one dialog. · `libs/llm/capture/model.py:75`
 `DialogOutcome` — A dialog's terminal verdict (`abandoned` is DERIVED, never written). · `libs/llm/capture/model.py:38`
 `DialogTarget` · `libs/flows/brain_dialog.py:104`
-`Disposition` — Disposition after a call — trainee's assessment of the contact. · `libs/models/enums.py:141`
+`Disposition` — Disposition after a call — trainee's assessment of the contact. · `libs/models/enums.py:144`
 `DocType` — The canonical vision vocabulary — ONE home (lab-one Clarify C5). · `libs/vision/prompt.py:87`
 `DoctorOperatorPool` — The doctor-operator pool (ф5). Own semaphore so a doctor's interrogation · `libs/llm/engine/claude_pool.py:54`
 `DocumentFacts` · `libs/llm/engine/document_reader.py:63`
@@ -681,12 +686,12 @@
 `FateHookSeams` — The runner's per-raise customization of the shared fate hook (f8a/f8b): · `libs/flows/observer_proposals.py:254`
 `FeedKind` — What a feed row records. · `libs/rooms/models.py:21`
 `FeedRow` — One line of a room's history. `id` is 0 until the row is appended. · `libs/rooms/feed.py:49`
-`FileCategory` — What a captured file IS. Stored as text in call_bot.files.category. In · `libs/models/enums.py:78`
+`FileCategory` — What a captured file IS. Stored as text in call_bot.files.category. In · `libs/models/enums.py:81`
 `FileRecord` · `libs/files/model.py:15`
 `FileRef` · `libs/topics/topic_service.py:118`
 `FileRef` — A vision handle for one captured file (NOT the DB row — that is · `libs/vision/reader.py:24`
 `FileSendApi` — The bot-shaped transport subset this module drives — satisfied by · `libs/telegram/file_send.py:79`
-`FileSource` — Which surface an inbound file arrived through. Stored as text in · `libs/models/enums.py:68`
+`FileSource` — Which surface an inbound file arrived through. Stored as text in · `libs/models/enums.py:71`
 `FlowPrompts` — Bilingual prompt strings for text-input + date-picker flows. · `libs/templates/flows.py:21`
 `FlowStepAction` · `libs/flows/text_input_llm.py:50`
 `GeminiConfig` — Review-tuned generation knobs. 3.1 Pro defaults to thinking 'low'; · `libs/llm/gemini/config.py:34`
@@ -744,6 +749,7 @@
 `ReportTemplates` · `libs/templates/report.py:12`
 `RoomRef` — The three facts a caller needs to speak into a room. · `libs/rooms/models.py:38`
 `RoomRow` — One `call_bot.rooms` row. · `libs/rooms/models.py:47`
+`RoomTranslator` — What the mirror needs to speak a line into the other room. · `libs/rooms/translator.py:48`
 `RosterMember` — One person who belongs in a lab's rooms. · `libs/rooms/roster.py:69`
 `RouteRule` — WHICH precedence rule fired — logged so any read is reconstructable. · `libs/vision/route.py:59`
 `SaveContext` — Data passed to preconfirm SAVE handler (archive/return flows). · `libs/flows/text_input_llm.py:60`
@@ -811,6 +817,7 @@
 `FilesRepository` · `libs/files/repo.py:24`
 `GcsReconciler` · `libs/files/reconcile.py:54`
 `GcsStore` · `libs/storage/gcs.py:28`
+`GeminiTranslator` — The DI bundle over `translate_line` (client + model + recorder). · `libs/rooms/translator.py:140`
 `GeminiVisionReader` · `libs/vision/gemini_reader.py:88`
 `GroupSender` · `libs/telegram/group_sender.py:80`
 `IntakeService` · `libs/ad_intake/service.py:31`

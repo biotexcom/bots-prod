@@ -63,6 +63,9 @@ class LlmPurpose(StrEnum):
     CLASSIFY = "classify"
     # f7 §4.13: doctor-topic voice/video_note → text (the observer's ears).
     TRANSCRIBE = "transcribe"
+    # T34 (C11): one human line carried from one room's language into the
+    # other's — the two-rooms mirror's only LLM cost.
+    TRANSLATE = "translate"
 
 
 class FileSource(StrEnum):

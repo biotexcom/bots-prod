@@ -10,6 +10,7 @@ later — which is why it lives in `libs/` rather than inside either app.
 - `libs.rooms.feed` — the append-only record of everything said in both rooms
 - `libs.rooms.roster` — the ONE allowed set of a room, across four professions
 - `libs.rooms.tags` — the member tag: the role's word, in the room's language
+- `libs.rooms.translator` — one line, carried into the other room's language
 - `libs.providers.rooms` — the DI wiring for all three (manual, DI §6)
 
 ### libs.rooms.models
@@ -126,3 +127,27 @@ later — which is why it lives in `libs/` rather than inside either app.
   its label; any per-user nickname — a tag is the ROLE, not the person.
 - **Example:** `tag_for(SpeakerRole.NURSE, room.language)` returns that room's
   word for a nurse.
+
+### libs.rooms.translator
+`libs/rooms/translator.py`
+**Card scope:** paths `libs/rooms/translator.py` · verified `HEAD`
+- **Use when:** a line written in one room's language has to appear in the
+  other's. `RoomTranslator` is the PORT (one method: `translate(text, source=,
+  target=, contact_id=)`), `GeminiTranslator` the only implementation, and
+  `translate_line` the function under it. `None` is the whole failure
+  vocabulary — the caller posts the ORIGINAL words and pages, because a
+  translation nobody could produce must never become a message nobody receives.
+- **Extension points:** a second engine implements the Protocol and swaps in the
+  provider; nothing else learns about either. Two short circuits come BEFORE the
+  call and both return the text unchanged — same language, and no words at all
+  (a caption-less file) — so a room that already speaks the origin's language
+  costs nothing. UZ output goes through `libs.core.uzbek_latin.guard_uzbek_latin`
+  on the way out.
+- **NOT for / do not merge with:** `libs.vision.transcribe` (audio → text, a
+  different question on the same client); `libs.llm.gemini.client`, which BUILDS
+  the client this composes; the Claude engine — a translation is a one-shot call
+  with no session, no history and no tools.
+- **Guard:** `tests/libs/rooms/test_translator.py` (the answer, the API-error
+  None, the Latin guard, the usage row, both short circuits).
+- **Example:** `await translator.translate(line, source="uz", target="ru",
+  contact_id=send.contact_id)`.
