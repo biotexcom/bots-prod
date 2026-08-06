@@ -13,8 +13,9 @@ plan for everything (the owner's order).
   chat, same session; later same-day decisions folded as §2.3 (9) + the queue's §15 (5a) DEV
   OVERRIDE, commit `94dedb48a`)
 - [x] Plan · commit `b566b5252`
-- [~] Execute **E1 — PART DONE** · T0–T9 and T11 shipped, one commit each,
-  `793296992`…`fa71f3196`. **T12 not started; T10 and T14 are owner-gated; T13 is gated by T10.**
+- [~] Execute **E1 — CODE DONE** · T0–T9, T11 and T12 shipped, one commit each,
+  `793296992`…`2fc9b70d3`. **Only the three OWNER-GATED tasks are left: T10 and T14 need him
+  live, and T13 is gated by T10's outcome.**
 - [ ] Post-work · commit ``
 
 ## WHERE E1 STOPPED (read this first)
@@ -33,17 +34,17 @@ plan for everything (the owner's order).
 | T9 aiogram 3.30 + mock rich parity | DONE | `b05d76220` |
 | **T10 rich-edit LIVE probe** | **NOT RUN — needs the owner + a live dev chat** | — |
 | T11 №5 search shows everyone, cap 10 | DONE | `fa71f3196` |
-| **T12 №3 the rich confrontation** | **NOT STARTED — unblocked, next up** | — |
+| T12 №3 the rich confrontation + brain delta | DONE (found a real predicate bug — below) | `2fc9b70d3` |
 | **T13 №10 the rich card** | **BLOCKED by T10's outcome** | — |
 | **T14 client-update acceptance** | **NOT RUN — needs the owner + real phones** | — |
 
-Base `ca56b476b` → HEAD `fa71f3196`. Suite at every commit and at HEAD:
-**9303 passed, 7 skipped, 1 xfailed, 0 failed**; `uv run mypy apps libs main.py` Success,
-662 files; ruff clean on every touched tree.
+Base `ca56b476b` → HEAD `2fc9b70d3`. Suite at every commit and at HEAD:
+**9354 passed, 7 skipped, 1 xfailed, 0 failed**; `uv run mypy apps libs main.py` Success,
+667 files; `mypy tests/` 24 (under the 27 ceiling); ruff clean on every touched tree.
 
-**The next session resumes at T12.** Its dependencies (T4 kind resolution · T5 the anchor ·
-T9 the block model · T11 the result set) are ALL shipped, so it can start immediately after
-re-running T0.
+**The next session cannot advance E1 without the owner.** T10 is a live probe on a dev chat,
+T14 needs real phones and his announcement, and T13 is dropped outright if T10 says the
+formatting does not survive. Everything offline in E1 is done.
 
 ## WHAT this phase is
 ONE phase for the whole backlog row. Phases 1–4 (plan T1–T14): the nine remaining live-acceptance
@@ -245,14 +246,31 @@ Fable.** That matches `agent-models.md`'s stage table as written.
   mocks needed one more `repo.get` entry. Any new caller gets the freshest row for free.
 
 ## NOT DONE / residual (mandatory)
-- **T12 is NOT started.** It is the largest remaining fix-half task (a pure builder with 13
-  probed cases · a callback handler with a new `idans` prefix · the `confront_identity` MCP tool ·
-  the producer STATE's open-question line · the `8-producer.md` brain delta). Stopping before it
-  rather than half-landing it was the call — every task above is committed, tested and green, so
-  the tree is at a clean boundary.
-- **The `dev-execute` §6 pre-hand-off self-audit has NOT run** (`tighten-types`, `try-except`,
-  the retired-behaviour sweep over the whole diff, the harden-template doc finalization). It is
-  a once-per-Execute pass over the FULL diff and E1's diff is not final — run it after T12.
+- **The `dev-execute` §6 self-audit RAN over E1's whole diff and found nothing to change.**
+  `try-except`: exactly FOUR catches were added to production, all narrow and named — the card
+  recreate's `_RECREATE_DEGRADE`+asyncpg tuple, its pin arm, the keyboard strip's
+  `contextlib.suppress(*_STRIP_ERRORS)`, and `confront_identity`'s `except KeyError` on its own
+  args. No bare `except Exception` anywhere. `tighten-types`: ZERO `: Any`, ZERO `# type: ignore`
+  and ZERO `cast(` in added production lines; the two `dict[str, Any]` are an MCP tool schema and
+  its args, the shape every tool in that file already uses.
+- **RETIRED-BEHAVIOUR SWEEP — four stale doc references found, and they are T45's.** Phrases
+  swept: `_edit_board_card` · `pending_identity`/`PendingIdentity` · `compute_pending_identity` ·
+  `line_anketa_age_unconfirmed` · «жду ответа» · «Ladder ordering» · `_LIMIT = 20` ·
+  `board_expanded`. On ADDED lines every hit is a deliberate historical reference (a docstring
+  saying what a thing REPLACED, or a test asserting the phrase is ABSENT) — no prose describes
+  the old world as current. Under `docs/system/` FOUR genuinely lie now and T45 must fix exactly
+  these, no re-derivation needed:
+    · `docs/system/apps/lab/general-board.md` — `_edit_board_card` (retired at T7)
+    · `docs/system/apps/potential/lab-receive.md` — `pending_identity` ×2 +
+      `compute_pending_identity` (all deleted at T1); it ALSO cites
+      `test_unseen_and_pending.py`, which is the rename pending below
+    · `docs/system/apps/potential/main-card.md` and `card-modes.md` —
+      `line_anketa_age_unconfirmed` (deleted at T2)
+  `board_expanded`'s 2 hits in `general-board.md` are still TRUE — T13 retires it, and if T10
+  kills T13 they stay true forever.
+- **No harden-template doc skill was invoked**: the plan parks the knowledge-sync at T45 (E3),
+  and syncing a spec for behaviour whose other half (T13) may still be dropped would have to be
+  redone. The exact list above is the substitute for doing it early.
 - **T10's rich-edit survivability is UNPROVEN** and cannot be proven offline — it needs a live dev
   chat on the bumped runtime. Until it runs, T13 is conditional. The runtime is now ready
   (3.30.0 / API 10.2) and the mock serves both halves, so the probe is unblocked on everything
@@ -300,12 +318,17 @@ Fable.** That matches `agent-models.md`'s stage table as written.
   Next session: regenerate the shards as the last step before every commit, unconditionally.
 
 ## NEXT
-**Execute — E1 continuation.** Invoke `dev-execute`, re-run **T0** at the head (the tree moved:
-eleven commits), then **T12**. After T12 run the `dev-execute` §6 self-audit over E1's whole
-diff. T10, T13 and T14 need the owner (see the 🔴/🟡 rows the E1 session reported in chat);
-E1 is not closed and the LIVE GATE stays shut until they are done.
-Model: Opus 5, per the owner's 2026-08-06 call — including T12, whose brain-wording row he
-overrode (SCOPE above); step 10's brain-contract test is therefore load-bearing.
+**E1's offline work is COMPLETE.** What is left needs the owner, and nothing else:
+1. **T10** — the rich-edit survivability probe, on a dev chat his DEV bot can write to. Send one
+   card-shaped payload, edit it ten times, read the RESULT ON A REAL CLIENT (a green mock test
+   is explicitly NOT a substitute — `process.md`'s LIVE-FIRE class). Record the outcome here.
+2. **T13** — proceeds only if T10 says the formatting survives; DROPPED by his own rule if not,
+   and then the card stays exactly as it is (T7's seam is render-agnostic on purpose).
+3. **T14** — enumerate everyone who will see a rich message from the DB, he announces the client
+   update, then confirm on one operator's phone and one manager's phone.
+Then the LIVE GATE, then E2 (T15 → T31). A session picking this up re-runs **T0** first — the
+tree moved by twelve commits.
+Model: Opus 5, per the owner's 2026-08-06 call.
 
 ## OUT of scope
 The doctor branch (all of it) · doctor two-rooms adoption · deploy / transport migration ·
