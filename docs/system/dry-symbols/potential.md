@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 8a1326806 · symbols 960 · documented 269 · undocumented 691 -->
+<!-- generated: 218779f62 · symbols 960 · documented 269 · undocumented 691 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -132,7 +132,7 @@
 `build_advisor_context(contact_id, telegram_id) -> str` · `apps/potential/services/protocols.py:503`
 `build_advisor_context(contact_id, telegram_id, scope) -> str` · `apps/potential/services/advisor_context.py:532`
 `build_all_track_lines(card, today) -> list[TrackLine]` — S32 Bug 1 fix: build ALL track lines from ALL tracks. · `apps/potential/features/potential_pipeline/render/track_line.py:196`
-`build_analyses_lines(state, today) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_b_analyses_line.py:74`
+`build_analyses_lines(state, today) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_b_analyses_line.py:76`
 `build_archive_confirm_keyboard(contact_id) -> InlineKeyboardMarkup` — Single `[◀ К списку]` row using the existing BACK_TO_LIST callback. · `apps/potential/features/potential_pipeline/render/archive_confirm.py:58`
 `build_archive_confirm_text(card) -> str` — Header + body for the 'В архиве' confirmation card. · `apps/potential/features/potential_pipeline/render/archive_confirm.py:41`
 `build_b_winner_line(row, today) -> TrackLine | None` — The girl's ONE track-B line — the SAME line the card renders (F2-24). · `apps/potential/features/potential_pipeline/render/track_b_stage_view.py:50`

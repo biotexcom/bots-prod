@@ -40,16 +40,18 @@ def _active_line(state: AnalysesState, today: date) -> TrackLine:
     assert state.appointment_date is not None  # guarded by the caller
     circle = status_circle(state.appointment_date, today)
     fmt = format_date_with_relative(_ICON, state.appointment_date, today)
-    # C8 removed the old `extension_count > 0` gate so the brain-composed
-    # dispatch fact-sheet shows whenever non-empty; F2-33 keeps that and adds the
-    # one exception — a reason explicitly marked UNIMPORTANT stays in the archive
-    # but off the card. Legacy and brain-written payloads carry no flag and fall
-    # back to «non-empty», so C8's behaviour is unchanged for them.
+    # queue №6 (owner 2026-08-05, «переносы-причины анализов пишем в экспандбл»):
+    # F2-33's importance gate is REVERSED on this track — every stored reason
+    # rides the expandable, so a manager never has to open История to learn why a
+    # girl was moved. The `important` payload flag and `reason_is_important` are
+    # untouched: История and the DOCTOR lines still honour F2-33 (the owner spoke
+    # about the analyses track only). An empty reason still renders no accordion,
+    # which `format_full_text_block` handles on its own.
     return TrackLine(
         sort_date=state.appointment_date,
         text=f"{circle} {fmt}",
-        full_ru=state.full_ru if state.reason_important else "",
-        full_uz=state.full_uz if state.reason_important else "",
+        full_ru=state.full_ru,
+        full_uz=state.full_uz,
     )
 
 
