@@ -48,11 +48,19 @@ permission set + the bot's 7 admin rights with drift-locks.
 - ONE plan for everything; the owner is told the TASK COUNT and decides any split — the session
   never splits it itself.
 - **NEW at Plan (the four gaps the design left, closed in the plan's clarify log C19–C22 — do not
-  re-litigate, and do not re-open them with the owner unless he vetoes):**
-  (C19) the confrontation's number buttons ARE the manager's answer — a number press links that
-  candidate, «✖️ Совпадений нет» refutes every listed one, and posting the message writes
-  `identity_check_pending` for each so the existing in-dialog reminder still fires when nobody
-  presses. 🟡 reported to the owner.
+  re-litigate). C19 and C21 were put to the owner in chat on 2026-08-06 and he RULED on both:**
+  (C19 a) the confrontation's number buttons ARE the manager's answer — a number press links that
+  candidate, «✖️ Совпадений нет» refutes every listed one. Answering in WORDS keeps working; the
+  buttons are the fast lane, not the only one. **OWNER-CONFIRMED.**
+  (C19 b) **OWNER'S OWN ADDITION, verbatim: «она не может пропустить этот ход, Клод скажет нажми
+  одну из кнопок, он умный и должен напомнить, сообщение уже висит».** So an unanswered
+  confrontation BLOCKS the next turn: the producer's STATE gains an open-identity-question line
+  (derived with the SAME predicate `identity_search`'s `pending` SQL uses — one source of truth),
+  and while it is present the brain opens its answer by asking her to press a button and does NOT
+  carry out what she asked for. His words every time — no fixed sentence and no fixed emoji in
+  code. He NEVER re-posts the confrontation; the message is still hanging. This REINFORCES fix
+  №2 rather than fighting it: the banner leaves the CARD, and the reminder lives in the DIALOG,
+  which is exactly «он зайдёт ещё раз… он спросит», only now it cannot be walked past.
   (C20) the «Совпадает: …» line is CODE's, not the brain's — the owner's wording rule is fully
   mechanical (a key a shown photo proves prints as a bare field name; a key no photo can show
   prints as its raw value).
@@ -60,7 +68,7 @@ permission set + the bot's 7 admin rights with drift-locks.
   the brain delta ships INSIDE plan T12. `door_brain` is `closed` in the selfheal DB, but that
   door binds the SELF-REPAIR machine, not a cycle stage's own owner-approved deliverable (the
   same scope rule the breaker carries); the live precedent is `9bac8ffb3 feat(lab-dob): the brain
-  delta`, plus `0551bb0f3` and `b96134d4c`. 🟡 reported.
+  delta`, plus `0551bb0f3` and `b96134d4c`. **OWNER-APPROVED 2026-08-06 («да все верно!»).**
   (C22) «one reply per file» needs BOTH halves: a code-owned default anchor AND a per-line
   `own_batch` cut in the conductor, because the conductor batches a topic's lines into ONE turn.
 
@@ -170,6 +178,10 @@ for live acceptance; phases 5–7 (T15–T46) are a LATER Execute session and re
   changed); plan T45 carries the knowledge-sync duty at Execute.
 - The `tests/` mypy ceiling (27) and the size ratchets were NOT re-measured this session — no
   code changed, so nothing could move them; T46 re-measures.
+- **The C19 (b) blocking rule is a BEHAVIOUR the plan specifies but nobody has seen live.** Whether
+  «the brain does not carry out what she asked» reads as helpful or as stubborn is a live-acceptance
+  question, and T12's tests can only prove the STATE line and the brain contract, not the feel.
+  Watch it in the first live session after T12.
 - Selfheal observations journaled this session: **1** — repair 680 (`dev-plan`'s File Map has no
   row routing MOCK-SERVER work to the `mock-telegram-server` skill, while `testing.md`'s
   Mock-parity rule is MANDATORY; tripped on this same phase twice now). Proposed to the owner in

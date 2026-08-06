@@ -430,8 +430,9 @@ plan's new components**, so no preparatory extraction task is owed.
 
 C1–C18 are the cancelled plan's rows (`635e7f0ef`), carried with the T0-reconcile amendments
 folded in. C19–C30 are this plan's own, raised by the FIX half the cancelled plan never covered.
-**The Plan stage asks the owner nothing** — every row below is decided here; the two rows marked
-🟡 are reported in the session's findings table for a post-hoc veto, and neither blocks Execute.
+**The Plan stage asks the owner nothing** — every row below was decided here. Two of them (C19,
+C21) were then REPORTED to him in the session's findings table, and he ruled on both the same
+day; their rows carry his ruling and his verbatim words.
 
 | id | Question | Resolution (binding) |
 |---|---|---|
@@ -453,9 +454,9 @@ folded in. C19–C30 are this plan's own, raised by the FIX half the cancelled p
 | **C16** | Does the potential-side manager card lose anything at teardown? | No. The manager keeps send/reschedule/close/change-program; only the lab CORRESPONDENCE arms die (thread performer=lab, unread badges, «Ответить/Прочитано» for lab). The DOCTOR arms are untouched. |
 | **C17** | Which language does a Claude answer arrive in? | UZ, as today (`output_language="uz"`, `guard_uzbek_latin` at the engine seam). The RU room receives the translated twin (C6). |
 | **C18** | Who resolves a speaker's ROLE for `compose_relayed_speech`? | `RoomRoster.role_of(lab_id, telegram_id)` → `SpeakerRole`, resolved at WRITE time and stored on the feed row (`speaker_role`), so a later role change never rewrites history. |
-| **C19** | Fix №3 gives the confrontation NUMBER buttons and «✖️ Совпадений нет», but neither the queue nor the design says what a press DOES. | **The buttons ARE the manager's answer for this screen.** A number press = «this is her» → the code commits the link exactly as `link_by_passport(linked_contact_id=…, matched_on=…, confidence="partial", confirmed_same_name=True)` does today, then re-renders her card. «✖️ Совпадений нет» = `IDENTITY_REFUTED` for EVERY listed candidate in one transaction (the pair is never re-asked). No press = nothing is committed. Reasoning: the owner replaced a prose question with a button row; a button row that only decorates would leave the answer channel undefined, and the two events already exist with exactly these meanings. 🟡 reported for a post-hoc veto — a veto changes ONE handler. |
+| **C19** | Fix №3 gives the confrontation NUMBER buttons and «✖️ Совпадений нет», but neither the queue nor the design says what a press DOES — nor what happens when the manager presses nothing. | **RULED BY THE OWNER 2026-08-06 (in chat), both halves.** (a) **The buttons ARE the manager's answer.** A number press = «this is her» → the code commits the link exactly as `link_by_passport(linked_contact_id=…, matched_on=…, confidence="partial", confirmed_same_name=True)` does today, then re-renders her card. «✖️ Совпадений нет» = `IDENTITY_REFUTED` for EVERY listed candidate in one transaction (the pair is never re-asked). Answering in WORDS keeps working — the buttons are the fast path, not the only one. (b) **The turn CANNOT be skipped** (owner verbatim: «она не может пропустить этот ход, Клод скажет нажми одну из кнопок, он умный и должен напомнить, сообщение уже висит»). While the question is open, the brain OPENS every following answer by asking her to press one of the buttons, in HIS OWN words (no hardcoded string — queue §11 (4)), and does NOT carry out the action she asked for until she answers. He never re-posts the confrontation: the message is still hanging in the chat, and a second copy is exactly the noise fix №2 removed. What makes this possible in code: the confrontation writes `IDENTITY_CHECK_PENDING` for every listed candidate at POST time, and the producer's STATE gains an open-question line so the brain sees it on EVERY turn, not only when a fresh `search_identity` runs. |
 | **C20** | Who composes the «Совпадает: …» line — code or the brain? Queue §3 (c) says «the brain keeps the sentence-level judgement», but §3's own wording RULE is fully mechanical. | **CODE.** The rule is derivable with no judgement: for each key in `matched_on`, a key the SHOWN passport photo proves (`passport_no`, `dob`) is printed as its bare FIELD NAME; a key no photo can show (`phone`) is printed as its raw VALUE with no label; when the candidate has no photo to show, every key is printed as its raw value. Never both forms for one fact, never the word «телефон» beside digits, never a value legible on the shown photo. What survives on the brain side is the RULE as documentation plus the duty to CALL the tool — no composition. This is what «the LAYOUT is code» means in practice, and it is the only reading under which the 13 probed cases can be pinned by tests. |
-| **C21** | If the code posts the confrontation, what stops the brain composing its own screen B on the same turn? | Nothing in code — so **T12 ships a BRAIN DELTA in the same task**: the producer brain's «Identity confrontation — screen B» section (`ai/surfaces/potential-normalizer/.claude/rules/8-producer.md`) stops describing a message and starts describing a CALL (`confront_identity` after `search_identity` when a non-exact match exists) plus silence for that turn. `door_brain` is `closed` in the selfheal DB, but that door binds the SELF-REPAIR machine, not a cycle stage's own owner-approved deliverable — the same scope rule the breaker carries, and the live precedent is `9bac8ffb3 feat(lab-dob): the brain delta` (a phase-owned `ai/**` change, 2026-08-05), `0551bb0f3` and `b96134d4c`. The «мозг вне полигона не трогать» rule governs POLYGON findings, not a design-mandated delta. |
+| **C21** | If the code posts the confrontation, what stops the brain composing its own screen B on the same turn? | Nothing in code — so **T12 ships a BRAIN DELTA in the same task**: the producer brain's «Identity confrontation — screen B» section (`ai/surfaces/potential-normalizer/.claude/rules/8-producer.md`) stops describing a message and starts describing a CALL (`confront_identity` after `search_identity` when a non-exact match exists) plus silence for that turn, and adds the C19 (b) open-question reminder. `door_brain` is `closed` in the selfheal DB, but that door binds the SELF-REPAIR machine, not a cycle stage's own owner-approved deliverable — the same scope rule the breaker carries, and the live precedent is `9bac8ffb3 feat(lab-dob): the brain delta` (a phase-owned `ai/**` change, 2026-08-05), `0551bb0f3` and `b96134d4c`. The «мозг вне полигона не трогать» rule governs POLYGON findings, not a design-mandated delta. **APPROVED BY THE OWNER 2026-08-06 in chat («да все верно!») after the reasoning above was put to him.** |
 | **C22** | Fix №9 says «one reply PER FILE», but `TopicTurnConductor` batches a topic's lines into ONE runner call, so a pack of unclear files yields ONE brain reply. | **Both halves are built.** (a) The ANCHOR becomes code's: `ObserverSeam` gains `default_reply_to: int | None`, and `reply_marker_params` falls back to it when the brain emitted no `[[REPLY:]]`. (b) `TopicLine` gains `own_batch: bool = False`; a line pushed with it is committed as a batch of exactly ONE (the conductor cuts the batch at the first `own_batch` line it peeks past the first position). `_fork_exception` pushes its escalation line with `own_batch=True`, so N unclear files produce N turns, each anchored to its own file. Default `False` keeps the doctor surface byte-identical. |
 | **C23** | Fix №2 deletes the render — does the `PendingIdentity` thread die too? | **YES**, the re-grep confirms today's finding: `card.pending_identity` has exactly ONE reader (`build_pending_identity_part`, `render/main_card.py:102`), fed by `card_service.py:116` from `fold.py:224`'s `compute_pending_identity` (`fold.py:140`). The whole thread goes: the two render call sites, the builder, `pending_identity_line`/`pending_identity_full` (`analysis_templates.py:233,240`), the `TrackFold`/`PotentialCardData` field, `compute_pending_identity` and `apps/potential/models/pending_identity.py`. The `identity_check_pending` EVENT and `identity_search`'s `pending` flag STAY. |
 | **C24** | T7 lifts `_sync_card`, which carries the F2-62 lost-twin RECREATE. `send_service`'s four board-only tails have no recreate today. Does the lift change their behaviour? | **Yes, deliberately, and it is an improvement the owner's rule requires.** After T7 a came/no-show/rename/program-switch repaint that finds a card gone re-posts it instead of warning. The recreate is already degrade-safe per copy (each arm catches its own `_RECREATE_DEGRADE` + asyncpg errors). The task's tests pin both: all copies repainted on the happy path, and a lost copy recreated without skipping the other. |
@@ -466,8 +467,9 @@ folded in. C19–C30 are this plan's own, raised by the FIX half the cancelled p
 | **C29** | Old clients render a rich message as «сообщение не поддерживается». What does the code do? | **Nothing** — there is no client-version signal in the Bot API and a dual-send would double every card forever (design §2.2 (1)). T14 is the ORGANIZATIONAL gate instead: the owner announces the update, and the acceptance probe confirms on real devices before phase 4 closes. Accepted residual: a manager who skips the update sees the stub until they update. |
 | **C30** | `libs/flows/brain_reply_send.py` sits in `test_file_send_guard`'s allowlist with the reason «the `[[PHOTO:]]` ids are whitelisted … the group-shaped `send_file` does not fit». T4 reverses that. | The allowlist entry is REMOVED in T4 — and it must be, because the same test carries `test_stale_allowlist_entries`, which reds an entry whose module no longer sends. The dry card `libs.flows.brain_reply_send`'s «NOT for» line is edited in the same commit (dry SKILL §1: a card update ships WITH its component change). |
 
-**Nothing is left open.** C19 and C21 are the two 🟡 owner-veto candidates reported in chat; both
-are decided here and neither blocks Execute.
+**Nothing is left open.** C19 and C21 were put to the owner in chat on 2026-08-06 and he RULED on
+both — C19 gained its (b) half from his own words, C21 was approved verbatim («да все верно!»).
+Neither is a pending veto candidate any more.
 
 ---
 
@@ -1075,7 +1077,9 @@ session running it is **Fable + ultracode** (`agent-models.md`, brain-wording ro
 NEW `apps/potential/features/potential_pipeline/handlers/identity_answer.py` ·
 `apps/potential/features/potential_pipeline/callbacks.py` (a new `IdentityAnswerCb` prefix —
 `grep -rn 'prefix=' apps/*/features/*/callbacks.py` FIRST for collision, `handlers.md` §15) ·
-`apps/potential/mcp_producer_tools.py` (a new `confront_identity` tool + its registration) ·
+`apps/potential/mcp_producer_tools.py` (a new `confront_identity` tool + its registration, AND
+the STATE composer's new open-identity-question line — C19 (b)) · NEW
+`tests/apps/potential/test_producer_state.py` ·
 `ai/surfaces/potential-normalizer/.claude/rules/8-producer.md` (the «Identity confrontation —
 screen B» section) · NEW `tests/apps/potential/features/potential_pipeline/render/test_identity_confrontation.py` ·
 NEW `tests/apps/potential/features/potential_pipeline/handlers/test_identity_answer.py` ·
@@ -1138,21 +1142,41 @@ private surface), so it goes out on the raw `bot.send_rich_message` — the 20/m
 `potential_pipeline` parent router, so it inherits `ManagerAccessMiddleware` +
 `PrivateChatFilter` and needs no new access layer (`middleware.md`'s feature checklist).
 
-**Answer semantics (C19).** `pick` → commit the link exactly as
+**Answer semantics (C19 (a)).** `pick` → commit the link exactly as
 `_run_link_by_passport(linked_contact_id=cid, matched_on=…, confidence="partial",
 confirmed_same_name=True)` does, then re-render her card. `none` → append `IDENTITY_REFUTED` for
 EVERY candidate listed on that message, in ONE transaction. Posting the confrontation appends
-`IDENTITY_CHECK_PENDING` for every listed candidate, so `identity_search`'s existing `pending` SQL
-(`:99-118`: a pending row newer than any link/refute) drives the in-dialog reminder when nobody
-presses. The pressed message's keyboard is stripped after either answer.
+`IDENTITY_CHECK_PENDING` for every listed candidate. The pressed message's keyboard is stripped
+after either answer. A TYPED answer keeps working through the existing
+`record_identity_answer` / `link_by_passport` path — the buttons are the fast lane, not the only
+one.
 
-**The BRAIN DELTA (contract, not wording — the Execute session authors the sentences).** In
-`8-producer.md`'s «Identity confrontation — screen B» section: DELETE the instruction to compose
-the message (`[[PHOTO:]]` album + the one sentence + the question) and the ladder's screen-B
-prose. REPLACE with: after `search_identity` returns a non-exact match, CALL `confront_identity`
-and say NOTHING that turn (the code posts and the manager answers with buttons); the `pending`
-reminder rule and the `record_identity_answer` rules for a TYPED answer STAY (a manager may still
-answer in words). The §D-4.12 «A — exact» auto-link arm is UNCHANGED.
+**The open question BLOCKS the next turn (C19 (b) — the owner's ruling, «она не может пропустить
+этот ход»).** The manager cannot walk past an unanswered confrontation:
+- **Code side.** The producer's STATE composer (`mcp_producer_tools.py`, the same builder that
+  already carries `soft_age_warning` at `:455`) gains ONE line while an unanswered
+  `IDENTITY_CHECK_PENDING` exists for this girl — naming the card number(s) in question and the
+  fact that the message with its buttons is still in the chat. It is derived from the events with
+  the SAME predicate `identity_search`'s `pending` SQL uses (`:99-118` — a pending row newer than
+  any `contact_link_suspected`/`identity_refuted` for that pair), so there is ONE source of truth
+  for «is it still open», not two.
+- **Brain side.** While that STATE line is present, the brain OPENS its answer by asking her to
+  press one of the buttons and does NOT carry out whatever she asked for. His words, every time
+  — no fixed sentence and no fixed emoji live in code (queue §11 (4)); the code supplies only the
+  FACT.
+- **Never a second confrontation.** The message is already hanging in the chat; the brain reminds,
+  it does not re-post (fix-3 §4.3's rule, now enforced by the STATE line rather than by a
+  fresh search's `pending` flag).
+
+**The BRAIN DELTA (contract, not wording — the Execute session authors the sentences on Fable).**
+In `8-producer.md`'s «Identity confrontation — screen B» section: DELETE the instruction to
+compose the message (`[[PHOTO:]]` album + the one sentence + the question) and the ladder's
+screen-B prose. REPLACE with two rules — (1) after `search_identity` returns a non-exact match,
+CALL `confront_identity` and say NOTHING that turn (the code posts and she answers with buttons);
+(2) while the STATE carries the open-identity-question line, ask her to press one of the buttons
+before doing anything else, in your own words, and never re-show the confrontation. The
+`record_identity_answer` rules for a TYPED answer STAY. The §D-4.12 «A — exact» auto-link arm is
+UNCHANGED.
 
 **TDD**
 1. `test_identity_confrontation.py` — the **13 probed cases** as a parametrized matrix, each
@@ -1174,19 +1198,31 @@ answer in words). The §D-4.12 «A — exact» auto-link arm is UNCHANGED.
 8. `test_identity_answer.py::test_picking_a_number_links_that_candidate` ·
    `::test_no_match_refutes_every_listed_candidate` ·
    `::test_posting_the_confrontation_marks_every_candidate_pending` ·
-   `::test_a_second_press_on_a_stripped_keyboard_is_a_no-op_toast`.
-9. Brain-contract test: assert `8-producer.md` no longer contains the `[[PHOTO:` instruction inside
-   the screen-B section AND names `confront_identity`.
-10. Verify on a REAL 3-candidate fixture before closing (queue §3 (e)) — the mock server renders
+   `::test_a_second_press_on_a_stripped_keyboard_is_a_no-op_toast` ·
+   `::test_a_typed_answer_still_works` (the words channel is not removed).
+9. The open-question STATE (C19 (b)):
+   `tests/apps/potential/test_producer_state.py::test_an_unanswered_confrontation_shows_in_the_state`
+   — events carrying `identity_check_pending` with no later link/refute → the STATE line is
+   present and names the card number. Run → **FAIL** (no such line today).
+   `::test_a_press_clears_the_state_line` — after `pick` or `none` the line is gone.
+   `::test_the_state_line_uses_the_same_predicate_as_the_search` — parametrized over the
+   link/refute/newer-pending orderings, the STATE line and `identity_search(...).pending` agree on
+   every case (ONE source of truth, not two).
+10. Brain-contract test: assert `8-producer.md` no longer contains the `[[PHOTO:` instruction
+    inside the screen-B section, names `confront_identity`, and carries the open-question rule;
+    and assert NO fixed reminder sentence or emoji was added to `apps/` (the words are Claude's —
+    a source-grep over the new STATE builder).
+11. Verify on a REAL 3-candidate fixture before closing (queue §3 (e)) — the mock server renders
     the payload and the test asserts the exact block tree.
-11. Full suite. Commit: `feat(lab-acceptance-queue): T12 №3 the confrontation is one rich message`.
+12. Full suite. Commit: `feat(lab-acceptance-queue): T12 №3 the confrontation is one rich message`.
 
-**DoD:** all 13 cases green; the four handler tests green; the brain-contract test green;
-`grep -rn "IdentityAnswerCb" apps/potential | head` shows one prefix and
-`grep -rn "prefix=\"idans\"" apps/ | wc -l` is 1.
-**Risk:** the biggest single behaviour change of the fix half, and it moves the answer channel
-from prose to buttons (C19, 🟡 reported). **Rollback:** one commit; reverting restores the brain's
-old screen B together with the code.
+**DoD:** all 13 cases green; the five handler tests green; the three STATE tests green; the
+brain-contract test green; `grep -rn "prefix=\"idans\"" apps/ | wc -l` is 1; a source-grep proves
+no fixed reminder sentence or emoji entered `apps/` (the words stay Claude's).
+**Risk:** the biggest single behaviour change of the fix half — it moves the answer channel from
+prose to buttons AND makes an unanswered question block the next turn. Both halves are the
+owner's own ruling (C19), so the risk is execution, not direction. **Rollback:** one commit;
+reverting restores the brain's old screen B together with the code.
 
 ---
 
@@ -2439,8 +2475,10 @@ The §6 gate requires a fixture claimed to fail against EXISTING behaviour to be
   (`RoomRef`, `place`, `room_send_surfaces`, `SpeakerRole`, `card_ops`, `GroupSender`,
   `CardSyncDeps`).
 - [x] **COMPLETENESS: PASS** — §8 maps all 25 design rows plus the reconcile, the client-update
-  gate and the green gate; §5's clarify log closes **30** ambiguities and ends with NOTHING open
-  (C19 and C21 are reported owner-veto candidates, not blockers).
+  gate and the green gate; §5's clarify log closes **30** ambiguities and ends with NOTHING open.
+  C19 and C21 were put to the owner in chat the same day and he RULED on both: C19 gained its (b)
+  half from his own words («она не может пропустить этот ход») and C21 was approved verbatim
+  («да все верно!»). Nothing is left pending his veto.
 - [x] **GRANULARITY: PASS** — 47 tasks, each independently testable and reviewer-rejectable; the
   largest (T12) is one builder + one handler + one tool + a brain delta with 13 named cases; no
   placeholder text («TBD» / «handle errors» / «etc.») appears anywhere in the file.
