@@ -98,7 +98,6 @@ Row format: title · Status (`NEXT: <step> · hand-off: …`) · Design · Plan.
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| selfheal-ф6-merge — land the CLOSED f6-passport-leg phase on `master`: from `/root/clinic-bot`, once the live claim (session `18d6ce63`) frees, run `git merge --ff-only worktree-selfheal-f6-plan`, then `git worktree remove .claude/worktrees/selfheal-f6-plan` and `git branch -d worktree-selfheal-f6-plan`. The phase itself (ф6 both halves) is DONE — Post-work closed 2026-08-05, git log is the archive (`9f083dabf`..`7e997c790` + post-work `5ac0852b4`, `1fed0ceef`); ONLY this mechanical landing remains | pending — blocked by the foreign live claim on the main checkout | same design | — |
 | selfheal-ф7 — Skills merge → python/telegram/webapp/infra/dev (250 cap, zero broken links) | AUTONOMOUS · order ф6–ф9 flexible | same design | — |
 | selfheal-ф8 — Specs → skills (docs/system → specs/) | AUTONOMOUS | same design | — |
 | selfheal-ф9 — User-behavior skills reform (EN prose + verbatim tables RU\|UZ + coverage guard) | AUTONOMOUS | same design | — |
