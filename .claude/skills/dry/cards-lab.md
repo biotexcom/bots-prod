@@ -7,6 +7,7 @@
 - `apps.lab.features.board.card_dates` — the date a card's header shows
 - `apps.lab.models.snapshot::merge_snapshot_for_program` — the ONE panel re-cutter
 - `apps.lab.services.slot_matcher` — the ONE perception→slot authority (code slotting)
+- `apps.lab.repositories.lab_rooms_repo` — where one send lives in EACH room
 
 ### apps.lab.features.board.card_ops
 `apps/lab/features/board/card_ops.py`
@@ -146,3 +147,26 @@
   `verdict = match_perception(facts, snapshot, ctx.file_kind,
   passport_dob=passport_dob, arrived_sibling_names=siblings,
   disarm_sibling_belt=disarm_sibling_belt)`
+
+### apps.lab.repositories.lab_rooms_repo
+`apps/lab/repositories/lab_rooms_repo.py`
+**Card scope:** paths `apps/lab/repositories/lab_rooms_repo.py` · verified `HEAD`
+- **Use when:** anything needs a send's card/topic ids. A lab holds a PAIR of
+  rooms, so a send has surfaces in each: `surfaces_for(send_id)` is what the
+  repaint seam enumerates, `surface_in(send_id, room_id)` is the single-room
+  read, `send_id_for_thread(room_id, thread_id)` resolves an update arriving in
+  a girl's topic. `upsert_surface` writes only the ids it is GIVEN — a None
+  leaves the stored value — so a crash between «card posted» and «topic opened»
+  loses neither.
+- **Extension points:** a new per-room surface id is a column here plus a keyword
+  on `upsert_surface`; nothing else changes, because every reader goes through
+  `SendSurface`. `transfer_surfaces(old, new)` is the reschedule's ONE move (C7)
+  and is atomic on purpose: two sends pointing at one message id, even briefly,
+  is how a repaint hits the wrong card.
+- **NOT for / do not merge with:** `lab_sends.board_message_id` /
+  `.topic_thread_id`, which this REPLACES — they are backwards-read only, with no
+  writer after the cutover, and a later migration drops them (`database.md` §19);
+  `libs.rooms.repo`, which owns the rooms themselves rather than what a send put
+  in them.
+- **Example:** the repaint seam reads `surfaces_for(send_id)` and edits every row
+  it returns — that is what makes «repaint all copies» mean four copies, not two.
