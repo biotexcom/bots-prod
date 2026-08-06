@@ -1,0 +1,32 @@
+# tooling/mcp/tg_rooms/systemd/tg-rooms-daemon.service — repo copy; installed at
+# /etc/systemd/system/. After editing: cp + systemctl daemon-reload.
+#
+# DEV only (the LAB box). Prod runs the same entrypoint as a compose service.
+# WorkingDirectory is deliberately OUTSIDE the repo: the account file lives at
+# /root/.tg_rooms/dev/ (chmod 600) and must never be reachable from a checkout,
+# a worktree, or a `git clean`.
+[Unit]
+Description=tg_rooms userbot daemon (clinic-bot, dev)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/.tg_rooms/dev
+Environment=HOME=/root
+Environment=PATH=/root/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=TG_ROOMS_PROFILE=dev
+Environment=TG_ROOMS_SESSION_DIR=/root/.tg_rooms/dev
+Environment=TG_ROOMS_SOCKET_PATH=/run/tg_rooms/dev.sock
+# The credentials themselves come from the drop-in below, never from this file.
+EnvironmentFile=-/root/.tg_rooms/dev/daemon.env
+ExecStart=/root/.local/bin/uv --directory /root/clinic-bot run python -m tooling.mcp.tg_rooms.daemon.main
+RuntimeDirectory=tg_rooms
+Restart=always
+RestartSec=10
+TimeoutStopSec=30
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=multi-user.target

@@ -1660,6 +1660,15 @@ different CMD (prefer reuse over a new Dockerfile).
 **Rules:** exec-form CMD · `init: true` · `restart: unless-stopped` · `stop_grace_period: 30s` ·
 named volume for the session dir · `x-logging` rotation (`max-size`/`max-file`) ·
 `deploy.resources.limits.memory: 512M` · env from the prod env file, never baked.
+
+**AMENDED at E2 — rotation is journald's, not `max-size`.** Every one of the five services in
+`deployment/prod/compose.yaml` already logs with `driver: journald` + a `tag:`, and journald owns
+their rotation. `max-size`/`max-file` are `json-file` DRIVER options — journald ignores them — so
+a sixth service written the plan's way would be the only one journald never rotates, while
+carrying two options that do nothing. The test asserts the real invariant instead: this service
+logs to journald with a tag, AND the whole file's driver set is exactly `{journald}` — which reds
+if anyone later mixes drivers. `logging.md` §6's «rotation is MANDATORY» is satisfied by
+journald, not weakened.
 **AMENDMENT (dev workdir, settled 2026-08-06):** the dev unit's `WorkingDirectory` /
 `TG_ROOMS_SESSION_DIR` point at `/root/.tg_rooms/dev/` — the session
 `tg_rooms_dev.session` (chmod 600) already lives there, OUTSIDE the repo (volume-secret rule).

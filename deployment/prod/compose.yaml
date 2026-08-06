@@ -213,6 +213,51 @@ services:
       - backend
 
   # -----------------------------------------
+  # tg_rooms userbot daemon — the two-rooms estate tool
+  # Reuses the app image with a different command (no second Dockerfile). It
+  # holds the MTProto account that can create supergroups, turn them into forums
+  # and promote the bot — none of which a bot token may do. It is NOT part of the
+  # request path: the bot keeps working if this is down, and only the owner's MCP
+  # talks to it, over the unix socket on the shared run volume.
+  # -----------------------------------------
+  tg-rooms-daemon:
+    image: ghcr.io/biotexcom/bots-prod:latest
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:mode=1777,size=16m
+    # Secrets are never baked into the image or this file — they arrive from the
+    # deploy host's env file, exactly like `api`.
+    env_file: .env
+    command: ["python", "-m", "tooling.mcp.tg_rooms.daemon.main"]
+    volumes:
+      # The account file survives redeploys; losing it means logging in again by
+      # hand, with a code that dies the moment it is typed into any Telegram chat.
+      - tg-rooms-session:/var/lib/tg_rooms
+      - tg-rooms-run:/run/tg_rooms
+    depends_on:
+      postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 64M
+    logging:
+      driver: journald
+      options:
+        tag: "bots-tg-rooms-daemon"
+    networks:
+      - web
+      - backend
+
+  # -----------------------------------------
   # Caddy — reverse proxy + auto SSL (DuckDNS)
   # -----------------------------------------
   caddy:
@@ -268,6 +313,8 @@ volumes:
   pgdata:
   redis-data:
   tg-bot-api-data:  # LAB2b: shared on-disk store for the local Bot API server
+  tg-rooms-session:  # the userbot's account file — must outlive every redeploy
+  tg-rooms-run:      # the daemon's unix socket
 
 networks:
   web:
