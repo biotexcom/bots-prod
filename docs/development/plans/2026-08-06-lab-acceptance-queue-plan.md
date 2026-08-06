@@ -972,10 +972,27 @@ is either rewired or deleted; list them in the commit body.
    SHRINKS, which the shrink-only baseline accepts).
 9. Commit: `fix(lab-acceptance-queue): T7 №7/№7a every card change repaints both copies`.
 
-**DoD:** the seven tests green; `grep -rn "_edit_board_card" apps/ tests/` → empty;
-`grep -c "edit_card_caption\|post_card_photo" apps/lab/services/send_service.py` → 0 (every card
-write in `send_service` now goes through the seam); the ast-grep rule
-`use-card-ops-edit-card-caption` still green.
+**DoD:** the seven tests green; `grep -rn "_edit_board_card" apps/ tests/` → no CALL sites (two
+prose mentions in the new module's docstring and the replacement method's, naming what they
+replaced, are intended); the ast-grep rule `use-card-ops-edit-card-caption` still green.
+
+**DoD CORRECTED at Execute E1 (2026-08-06).** The original line demanded
+`grep -c "edit_card_caption\|post_card_photo" apps/lab/services/send_service.py` → **0**, which
+contradicts this plan's OWN T8 sweep table two tasks later. Two card writes legitimately stay in
+`send_service`: `post_card_photo` in `ensure_send_surface` (that CREATES the board copy — there is
+no second copy to repaint yet) and `edit_card_caption_raw` in `cancel_send` (the tombstone, which
+T8's table already lists as «legitimately single-copy»). The seam owns REPAINTS; creates and
+deliberate single-copy writes are T8's allowlist, not violations. Corrected count: **4** hits (2
+imports + 2 calls).
+
+**ALSO at Execute E1 — one behaviour fix inside the lift, deliberately not mechanical.**
+`_RECREATE_DEGRADE` gains `TelegramNotFound`. aiogram makes that a SIBLING of
+`TelegramBadRequest`, not a subclass, so the inherited tuple let «chat not found» escape. That was
+survivable while only the intake path recreated (its caller is a supervised background task), but
+T7 hands the recreate to `SendService`'s four tails, where it runs AFTER a COMMITTED transition —
+`error-handling.md` §5 forbids a repaint turning a committed came/no-show into an exception, and
+`card_ops._EDIT_ERRORS` already lists the type for the edit half. Pinned by
+`test_a_failed_recreate_degrades_instead_of_breaking_the_caller`, which found it.
 **Risk:** the widest blast radius of the fix half. **Rollback:** one commit, `git revert`.
 
 ---

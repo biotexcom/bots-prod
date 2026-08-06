@@ -854,7 +854,10 @@ async def test_mark_came_refetch_feeds_the_topic_rename(
     fresh = stale.model_copy(update={"topic_thread_id": 77})
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
-    repo.get.side_effect = [stale, fresh]
+    # Three reads since T7: the initial fetch, the post-open refetch, and the
+    # card seam's own — it repaints from the FRESHEST row rather than trusting
+    # whatever object the caller happened to be holding.
+    repo.get.side_effect = [stale, fresh, fresh]
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.manager_pseudonym.return_value = None
     bot = AsyncMock(spec=Bot)
@@ -950,6 +953,14 @@ async def test_rebuild_send_program_recuts_the_panel_card_and_topic(
             board_message_id=42,
             topic_thread_id=7,
         ),
+        make_lab_send(  # T7: the card seam reads the freshest row itself
+            send_id=5,
+            lab_id=LAB_ID,
+            status="announced",
+            program="surrogate",
+            board_message_id=42,
+            topic_thread_id=7,
+        ),
     ]
     spy = _SnapshotSpy(build_initial_snapshot(LabProgram.DONOR, "KARIMOVA AZIZA"))
     repo.apply_to_snapshot.side_effect = spy
@@ -1019,6 +1030,14 @@ async def test_rebuild_send_program_recuts_an_arrived_send_with_an_empty_panel(
             topic_thread_id=7,
         ),
         make_lab_send(
+            send_id=5,
+            lab_id=LAB_ID,
+            status="arrived",
+            program="surrogate",
+            board_message_id=42,
+            topic_thread_id=7,
+        ),
+        make_lab_send(  # T7: the card seam reads the freshest row itself
             send_id=5,
             lab_id=LAB_ID,
             status="arrived",

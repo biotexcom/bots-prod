@@ -29,15 +29,14 @@ from structlog.contextvars import bound_contextvars
 from apps.lab.config import LabConfig
 from apps.lab.features.board.card_dates import card_dates_for
 from apps.lab.features.board.card_ops import (
-    edit_card_caption,
     edit_card_caption_raw,
     post_card_photo,
 )
+from apps.lab.features.board.card_sync import CardSyncDeps, sync_card_copies
 from apps.lab.features.board.intake_render import card_caption
 from apps.lab.features.board.render import (
     PROGRAM_TOPIC_ICON,
     force_uz,
-    jump_link,
     topic_title,
 )
 from apps.lab.models.enums import LabProgram, LabSendStatus
@@ -255,7 +254,7 @@ class SendService:
                 send = await self._repo.get(send_id)  # open_topic set the thread
                 assert send is not None
         cfg = self._registry[send.lab_id]
-        await self._edit_board_card(cfg.group_id, send)
+        await self._sync_cards(cfg.group_id, send)
         await self._rename_topic(send, cfg)
         if self._sink is not None and send.contact_id is not None:
             await self._report_milestone(
@@ -280,7 +279,7 @@ class SendService:
         # be said there. The title just gains the 🔴 tail; the 5h/48h sweep
         # (LabOverdueTopicSource) is what eventually removes the topic.
         await self._rename_topic(send, cfg)
-        await self._edit_board_card(cfg.group_id, send)
+        await self._sync_cards(cfg.group_id, send)
         if self._sink is not None and send.contact_id is not None:
             await self._report_milestone(
                 send_id,
@@ -455,7 +454,7 @@ class SendService:
             logger.warning("lab_repaint_identity_lab_missing", send_id=send_id)
             return
         logger.info("lab_repaint_identity_started", send_id=send_id)
-        await self._edit_board_card(cfg.group_id, send)
+        await self._sync_cards(cfg.group_id, send)
         await self._rename_topic(send, cfg)
         logger.info("lab_repaint_identity_completed", send_id=send_id)
 
@@ -525,39 +524,30 @@ class SendService:
         if fresh is None:  # deleted between the two reads — nothing to repaint
             logger.warning("lab_rebuild_program_gone", send_id=send_id)
             return
-        await self._edit_board_card(cfg.group_id, fresh)
+        await self._sync_cards(cfg.group_id, fresh)
         await self._rename_topic(fresh, cfg, icon=PROGRAM_TOPIC_ICON.get(program))
         logger.info("lab_rebuild_program_completed", send_id=send_id, program=program)
 
-    async def _edit_board_card(self, group_id: int, send: LabSend) -> None:
+    async def _sync_cards(self, group_id: int, send: LabSend) -> None:
+        """Repaint EVERY copy of this send's card (queue §7, owner's live ruling
+        2026-08-05: «any change to a girl repaints BOTH lab cards AT ONCE — the
+        manager must never press anything to see the truth»).
+
+        This used to be `_edit_board_card`, which touched the BOARD copy only, so
+        a came / no-show / rename / program-switch left the pinned topic card
+        showing yesterday's state. It now rides the shared seam, which also
+        brings the F2-62 lost-twin recreate to these four tails — a deliberate
+        improvement the owner's rule requires (C24). This service holds no files
+        repository, so a recreate here posts the stored id rather than
+        re-uploading the photo."""
         if send.board_message_id is None:
             # A send whose card was never persisted (half-completed create_send) —
             # nothing to repaint; surface the inconsistency rather than no-op.
             logger.warning("lab_board_card_missing_id", send_id=send.id)
             return
-        force_uz()
-        snapshot = await self._repo.read_snapshot(send.id)
-        manager = await self._repo.manager_pseudonym(send.id)
-        jump_url = (
-            jump_link(group_id, send.topic_thread_id)
-            if send.topic_thread_id is not None
-            else None
-        )
-        # The board card is a disposable rendering; a stale/deleted card must not
-        # turn a committed status transition into error-topic noise (handlers.md §18).
-        # One edit carries BOTH caption and keyboard — an editMessageCaption without
-        # reply_markup would strip the buttons (Bot API semantics).
-        await edit_card_caption(
-            self._sender,
+        await sync_card_copies(
+            CardSyncDeps(sender=self._sender, repo=self._repo),
+            send_id=send.id,
             group_id=group_id,
-            message_id=send.board_message_id,
-            send=send,
-            snapshot=snapshot,
-            place="board",
-            # F2-54: a status-transition repaint keeps the operator's persisted
-            # expand state — never a hardcoded collapse.
-            expanded=snapshot.board_expanded,
-            jump_url=jump_url,
-            dates=await card_dates_for(self._repo, send),
-            manager=manager,
+            snapshot=await self._repo.read_snapshot(send.id),
         )

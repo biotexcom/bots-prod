@@ -50,8 +50,8 @@ from libs.flows.delivered_refs import (
     DeliveredRefsRepo,
     record_delivered_ref,
 )
-from libs.telegram.media_albums import post_file_albums
 from libs.telegram.group_sender import GroupSender
+from libs.telegram.media_albums import post_file_albums
 from libs.topics.topic_service import (
     TopicService,
     is_thread_gone,

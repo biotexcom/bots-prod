@@ -2,6 +2,7 @@
 
 ## Contents
 - `apps.lab.features.board.card_ops` — the ONE lab checklist-card post/edit site
+- `apps.lab.features.board.card_sync` — the ONE seam that repaints EVERY card copy
 - `apps.lab.services.board_service` — pinned passport-card topic anchor
 - `apps.lab.features.board.card_dates` — the date a card's header shows
 - `apps.lab.models.snapshot::merge_snapshot_for_program` — the ONE panel re-cutter
@@ -23,8 +24,36 @@
 - **NOT for / do not merge with:** plain operator/verdict/ladder/dialog text —
   those keep a None parse mode at their own sites (frozen by the parse-mode
   boundary drift-lock `tests/apps/lab/features/board/test_card_parse_mode_boundary.py`).
-- **Example** (from `send_service._edit_board_card`):
-  `await edit_card_caption(self._sender, group_id=group_id, message_id=send.board_message_id, send=send, snapshot=snapshot, place="board", expanded=snapshot.board_expanded, jump_url=jump_url, closed_at=closed_at, manager=manager)`
+- **Do NOT call it directly to REPAINT** (queue №7, T7): a repaint touches EVERY
+  copy of the card, so it goes through `apps.lab.features.board.card_sync`.
+  Direct `card_ops` calls are for CREATING a copy, or for a deliberately
+  single-copy write (a toggle on the pressed message, the cancel tombstone) —
+  and each of those is recorded in `tests/apps/lab/test_card_edit_seam_drift.py`'s
+  shrink-only allowlist with its reason.
+- **Example** (from `card_sync.sync_card_copies`, the both-copies seam):
+  `await edit_card_caption(deps.sender, group_id=group_id, message_id=send.board_message_id, send=send, snapshot=snapshot, place="board", expanded=snapshot.board_expanded, jump_url=jump_url_for(group_id, send), manager=manager, dates=dates, log_event="lab_card_sync_failed")`
+
+### apps.lab.features.board.card_sync
+`apps/lab/features/board/card_sync.py`
+**Card scope:** paths `apps/lab/features/board/card_sync.py` · verified `HEAD`
+- **Use when:** ANY change to a girl has to show up on her card — one call,
+  `sync_card_copies(deps, send_id=…, group_id=…, snapshot=…)`, repaints EVERY
+  copy (pinned topic + board) from one snapshot, each through `card_ops`, each
+  with its own keyboard, and re-posts any copy that has gone missing (F2-62).
+  The owner's rule it enforces: «the manager must never press anything to see
+  the truth» (queue §7, live 2026-08-05).
+- **Extension points:** `CardSyncDeps(sender, repo, files=None, bot=None)` — the
+  bundle exists because the two callers live in DIFFERENT Dishka scopes
+  (`LabIntakeService` APP, `SendService` REQUEST), so neither may hold the other;
+  omit `files`/`bot` and a recreate posts the stored id instead of re-uploading
+  the photo. A THIRD card copy (the two-rooms phase) extends the `recreates`
+  tuple, never the call sites.
+- **NOT for / do not merge with:** `card_ops` itself (that is the write
+  primitive, this is the both-copies POLICY over it); `board_service.post_topic_anchor`
+  (creating the topic copy, not repainting it).
+- **Guard:** `tests/apps/lab/features/board/test_card_sync.py` (both copies, the
+  expand-state split, per-copy recreate, degrade-never-raise) +
+  `tests/apps/lab/test_card_edit_seam_drift.py` (nothing repaints outside it).
 
 ### apps.lab.services.board_service
 `apps/lab/services/board_service.py`
