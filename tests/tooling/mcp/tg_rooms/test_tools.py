@@ -102,7 +102,7 @@ async def test_bootstrap_writes_exactly_two_rooms_and_returns_two_links() -> Non
         lab_id=5,
         title_uz="Lab UZ",
         title_ru="Лаб RU",
-        bot_id=777,
+        bot_username="clinic_bot",
         daemon=daemon,
         store=store,
         links=FakeLinks(),
@@ -120,7 +120,7 @@ async def test_bootstrap_records_one_room_per_language_against_the_lab() -> None
         5,
         "Lab UZ",
         "Лаб RU",
-        777,
+        "clinic_bot",
         daemon=daemon,
         store=store,
         links=FakeLinks(),
@@ -139,7 +139,7 @@ async def test_bootstrap_uses_the_owners_titles_verbatim() -> None:
         5,
         "Sirdaryo laboratoriyasi",
         "Лаборатория Сырдарья",
-        777,
+        "clinic_bot",
         daemon=daemon,
         store=store,
         links=FakeLinks(),
@@ -156,7 +156,7 @@ async def test_a_down_daemon_says_so_in_words() -> None:
             5,
             "a",
             "b",
-            777,
+            "clinic_bot",
             daemon=FakeDaemon(up=False),
             store=FakeStore(),
             links=FakeLinks(),
@@ -166,7 +166,14 @@ async def test_a_down_daemon_says_so_in_words() -> None:
 async def test_the_daemon_is_pinged_before_anything_is_created() -> None:
     daemon, store = FakeDaemon(), FakeStore()
     await bootstrap_lab_core(
-        _profile(), 5, "a", "b", 777, daemon=daemon, store=store, links=FakeLinks()
+        _profile(),
+        5,
+        "a",
+        "b",
+        "clinic_bot",
+        daemon=daemon,
+        store=store,
+        links=FakeLinks(),
     )
     assert daemon.asked[0].name == "ping"
 

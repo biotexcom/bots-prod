@@ -12,6 +12,7 @@ libraries that happen to name the same switches identically.
 
 from __future__ import annotations
 
+import contextlib
 import warnings
 from typing import Final
 
@@ -23,7 +24,7 @@ from libs.telegram.room_permissions import (
     USE_INDEPENDENT_CHAT_PERMISSIONS,
 )
 from tooling.mcp.tg_rooms.daemon.commands import FloodWaitError
-from tooling.mcp.tg_rooms.daemon.config import SESSION_NAME, DaemonConfig
+from tooling.mcp.tg_rooms.daemon.config import DaemonConfig
 
 with warnings.catch_warnings():  # the fork's generated docstrings, see the smoke test
     warnings.simplefilter("ignore", SyntaxWarning)
@@ -37,12 +38,38 @@ logger = structlog.get_logger(__name__)
 GENERAL_TOPIC_ID: Final[int] = 1
 
 
+# Media kinds whose umbrella is the legacy `can_send_media_messages` switch.
+_MEDIA_KINDS: Final[tuple[str, ...]] = (
+    "can_send_audios",
+    "can_send_documents",
+    "can_send_photos",
+    "can_send_videos",
+    "can_send_video_notes",
+    "can_send_voice_notes",
+)
+
+
 def _member_permissions() -> pyro_types.ChatPermissions:
-    """Translate the drift-locked member set into pyrogram's model, by name."""
+    """Translate the drift-locked member set into pyrogram's model, by name.
+
+    One field cannot be translated by name, and it decides whether a room can
+    carry files at all. pyrogram writes MTProto's LEGACY umbrella
+    `send_media = not can_send_media_messages`; aiogram dropped that field when
+    Bot API split media into six kinds, so it is absent from our constant and
+    arrives as None — which pyrogram reads as «ban all media», overriding the six
+    granular flags it sends alongside. Probed live 2026-08-06 (T20): six switches
+    sent True read back False until this line existed.
+
+    So the umbrella is DERIVED: on when any media kind is on. There is still one
+    source of truth — the drift-locked constant — and this is its adapter.
+    """
     fields = {
         name: getattr(ROOM_MEMBER_PERMISSIONS, name)
         for name in ROOM_MEMBER_PERMISSIONS.model_fields_set
     }
+    fields["can_send_media_messages"] = any(
+        getattr(ROOM_MEMBER_PERMISSIONS, kind) for kind in _MEDIA_KINDS
+    )
     return pyro_types.ChatPermissions(**fields)
 
 
@@ -62,7 +89,7 @@ class PyrogramUserbot:
 
     def __init__(self, config: DaemonConfig) -> None:
         self._client = Client(
-            SESSION_NAME,
+            config.session_name,
             api_id=config.api_id,
             api_hash=config.api_hash,
             workdir=str(config.session_dir),
@@ -91,9 +118,19 @@ class PyrogramUserbot:
             raw.functions.channels.ToggleForum(channel=peer, enabled=True, tabs=False)
         )
 
-    async def promote_bot(self, chat_id: int, bot_id: int) -> None:
+    async def promote_bot(self, chat_id: int, bot_username: str) -> None:
+        """Add the bot to the room, then give it the seven rights.
+
+        By USERNAME, and added before promoted — both halves are forced by
+        MTProto and were proven live (T20). A fresh session holds no access hash
+        for a user it has never seen, so a bare numeric bot id answers
+        PEER_ID_INVALID; a @username is resolved server-side. And a user who is
+        not IN the chat cannot be made its administrator.
+        """
+        with contextlib.suppress(pyro_errors.UserAlreadyParticipant):
+            await self._client.add_chat_members(chat_id, bot_username)
         await self._client.promote_chat_member(
-            chat_id, bot_id, privileges=_bot_privileges()
+            chat_id, bot_username, privileges=_bot_privileges()
         )
 
     async def set_permissions(self, chat_id: int) -> None:

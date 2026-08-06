@@ -18,7 +18,7 @@ _BOOTSTRAP_ORDER = [
 def _pair_command() -> Command:
     return Command(
         name="create_room_pair",
-        args={"title_uz": "Lab UZ", "title_ru": "Лаб RU", "bot_id": 777},
+        args={"title_uz": "Lab UZ", "title_ru": "Лаб RU", "bot_username": "clinic_bot"},
     )
 
 
@@ -60,7 +60,10 @@ async def test_the_bot_is_promoted_in_every_room_it_must_run() -> None:
     bot = FakeUserbot()
     await dispatch(_pair_command(), bot)
     promotions = [args for name, args in bot.calls if name == "promote_bot"]
-    assert promotions == [(-1_000_000_000_001, 777), (-1_000_000_000_002, 777)]
+    assert promotions == [
+        (-1_000_000_000_001, "clinic_bot"),
+        (-1_000_000_000_002, "clinic_bot"),
+    ]
 
 
 async def test_a_telegram_refusal_becomes_a_reply_not_a_crash() -> None:

@@ -27,9 +27,10 @@ _REQUIRED: Final[tuple[str, ...]] = (
     "TG_ROOMS_DSN",
 )
 
-# The account file's basename inside TG_ROOMS_SESSION_DIR. Fixed, not configurable:
-# one daemon per environment holds exactly one account.
-SESSION_NAME: Final[str] = "tg_rooms"
+# The account file's basename inside TG_ROOMS_SESSION_DIR is `tg_rooms_<profile>`
+# — fixed, not configurable: one daemon per environment holds exactly one account,
+# and the dev file already on the LAB box is `tg_rooms_dev.session`.
+SESSION_PREFIX: Final[str] = "tg_rooms"
 
 HEARTBEAT_SECONDS: Final[int] = 60
 
@@ -53,9 +54,14 @@ class DaemonConfig:
     error_topic_id: int
 
     @property
+    def session_name(self) -> str:
+        """The account file's basename, without its suffix."""
+        return f"{SESSION_PREFIX}_{self.profile}"
+
+    @property
     def session_path(self) -> Path:
         """Where the account file lives. Never rendered into any output."""
-        return self.session_dir / f"{SESSION_NAME}.session"
+        return self.session_dir / f"{self.session_name}.session"
 
 
 def _int_or_zero(raw: str | None) -> int:

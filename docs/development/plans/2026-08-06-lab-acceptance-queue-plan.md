@@ -1703,6 +1703,43 @@ that as 🔴 at Execute START, not before.
 **DoD:** each row has a recorded outcome (pass / cosmetic-skip / blocked) pasted into the hand-off.
 A green fake-port test is explicitly NOT a substitute (`process.md` LIVE-FIRE rule).
 
+### T20 RAN — 2026-08-06, dev userbot `7172139170`, probe room `-1004405154202`
+
+Scripts: `others/t20_live_fire.py` · `t20_probe4.py` · `t20_probe3.py` · `t20_probe3b.py`
+(gitignored). The probe room is left standing for inspection.
+
+| # | Probe | Outcome |
+|---|---|---|
+| 1 | `channels.toggleForum` on a fresh supergroup | **PASS** — topics ON, no participant-count error |
+| 2 | `messages.updatePinnedForumTopic` on General (topic 1) | **PASS — it PINS.** The design's «unproven, cosmetic skip if refused» risk is closed: General really can be pinned. The refusal arm stays as a belt |
+| 3 | A delete observed as `UpdateDeleteChannelMessages` | **PASS** — `channel_id=4405154202` → `bot_chat_id()` = `-1004349…`-shaped `-1004405154202`, message ids exact. C5's contract holds against the live server |
+| 4 | Bot promoted with 7 rights; `setChatPermissions` with `use_independent_chat_permissions=True` | **PASS after two REAL fixes** (below) — `getChat` reads back all 16 switches as sent, and the chat reports exactly the 7 admin rights |
+| 5 | Join by link → `chat_join_request` reaches the bot | **BLOCKED** — needs a SECOND human account; the userbot is the room's creator and cannot request to join its own group. Owner-supplied account or a second test number closes it |
+| 6 | A reaction in room A appears on the twin in room B | **DEFERRED to E3** — there is no mirror to exercise yet (it is built at T35/T36). Running it here could only test a fake |
+
+**TWO REAL DEFECTS the probes caught — neither was findable offline.**
+
+1. **Six media switches were silently BANNED.** `setChatPermissions` reported success and
+   `getChat` then read `can_send_photos/videos/documents/audios/voice_notes/video_notes` back as
+   **False**. Cause: pyrogram writes MTProto's LEGACY umbrella `send_media = not
+   can_send_media_messages`, and aiogram DROPPED that field when Bot API split media into six
+   kinds — so it was absent from our constant, arrived as `None`, and «unknown» writes as
+   «banned», overriding the six granular flags sent beside it. A room that cannot carry a photo
+   is a room the lab surface cannot use at all, and every offline test was green.
+   **Fix:** `_member_permissions()` DERIVES the umbrella from the six kinds. One source of truth
+   stays the drift-locked constant; this is its adapter. Guarded offline now by
+   `tests/tooling/mcp/tg_rooms/test_permission_translation.py`. Re-probed: all 16 match.
+2. **`promote_bot` cannot take a bot ID.** A bare numeric id answers `PEER_ID_INVALID`: a fresh
+   MTProto session holds no access hash for a user it has never seen. And a non-member cannot be
+   made an administrator. **Fix:** `UserbotPort.promote_bot(chat_id, bot_username)` — resolve by
+   `@username`, `add_chat_members` first (tolerating `UserAlreadyParticipant`), then promote.
+   The command arg is `bot_username`, and `bootstrap_lab` takes it through.
+
+**One nuance worth carrying into E3's mirror.** The ACTING session gets NO echo of its own
+delete — probe 3a (userbot deletes, userbot watches) saw zero updates; 3b (bot deletes, userbot
+watches) saw it immediately. So the daemon deleting a twin cannot re-trigger its own observer.
+That is the deletion-side analogue of C4's reaction-echo guard, and it comes free.
+
 ---
 
 ### T21 — Migration `call_bot/027_rooms.sql` + `libs/rooms/repo.py`

@@ -23,7 +23,13 @@ def test_a_complete_environment_builds_the_profile() -> None:
     assert config.profile == "dev"
     assert config.api_id == 34193717
     assert config.session_dir == Path("/root/.tg_rooms/dev")
-    assert config.session_path == Path("/root/.tg_rooms/dev/tg_rooms.session")
+    # The name follows the profile — this exact file already exists on the LAB box.
+    assert config.session_path == Path("/root/.tg_rooms/dev/tg_rooms_dev.session")
+
+
+def test_the_prod_account_file_is_a_different_file() -> None:
+    prod = load_config({**_ENV, "TG_ROOMS_PROFILE": "prod"})
+    assert prod.session_name == "tg_rooms_prod"
 
 
 def test_the_account_file_lives_outside_the_repo() -> None:

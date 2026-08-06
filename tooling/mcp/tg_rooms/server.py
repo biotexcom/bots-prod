@@ -148,7 +148,7 @@ async def bootstrap_lab_core(
     lab_id: int,
     title_uz: str,
     title_ru: str,
-    bot_id: int,
+    bot_username: str,
     *,
     daemon: DaemonPort,
     store: RoomsStore,
@@ -165,7 +165,11 @@ async def bootstrap_lab_core(
     reply = await daemon.ask(
         Command(
             name="create_room_pair",
-            args={"title_uz": title_uz, "title_ru": title_ru, "bot_id": bot_id},
+            args={
+                "title_uz": title_uz,
+                "title_ru": title_ru,
+                "bot_username": bot_username,
+            },
         )
     )
     if not reply.ok or reply.result is None:
@@ -308,7 +312,7 @@ def build_server() -> object:  # pragma: no cover — wiring, exercised by hand 
         lab_id: int,
         title_uz: str,
         title_ru: str,
-        bot_id: int,
+        bot_username: str,
     ) -> str:
         """Create a lab's two rooms and return both join links."""
         p, daemon, store = _parts(profile)
@@ -317,7 +321,7 @@ def build_server() -> object:  # pragma: no cover — wiring, exercised by hand 
             lab_id,
             title_uz,
             title_ru,
-            bot_id,
+            bot_username,
             daemon=daemon,
             store=store,
             links=BotInviteLinks(p.bot_token),

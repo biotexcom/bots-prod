@@ -31,7 +31,9 @@ class UserbotPort(Protocol):
 
     async def create_supergroup(self, title: str) -> int: ...
     async def toggle_forum(self, chat_id: int) -> None: ...
-    async def promote_bot(self, chat_id: int, bot_id: int) -> None: ...
+    # By USERNAME, not id: a fresh MTProto session cannot resolve a bare bot id
+    # (PEER_ID_INVALID, proven live at T20).
+    async def promote_bot(self, chat_id: int, bot_username: str) -> None: ...
     async def set_permissions(self, chat_id: int) -> None: ...
     async def pin_general(self, chat_id: int) -> bool: ...
     async def set_title(self, chat_id: int, title: str) -> None: ...
@@ -64,7 +66,7 @@ def _require_str(args: Mapping[str, object], key: str) -> str:
 
 
 async def _create_one_room(
-    port: UserbotPort, title: str, bot_id: int
+    port: UserbotPort, title: str, bot_username: str
 ) -> dict[str, object]:
     """Create ONE room and bring it to a usable state.
 
@@ -74,16 +76,16 @@ async def _create_one_room(
     """
     chat_id = await port.create_supergroup(title)
     await port.toggle_forum(chat_id)
-    await port.promote_bot(chat_id, bot_id)
+    await port.promote_bot(chat_id, bot_username)
     await port.set_permissions(chat_id)
     pinned = await port.pin_general(chat_id)
     return {"chat_id": chat_id, "title": title, "general_pinned": pinned}
 
 
 async def _cmd_create_room_pair(port: UserbotPort, args: Mapping[str, object]) -> Reply:
-    bot_id = _require_int(args, "bot_id")
-    uz = await _create_one_room(port, _require_str(args, "title_uz"), bot_id)
-    ru = await _create_one_room(port, _require_str(args, "title_ru"), bot_id)
+    bot_username = _require_str(args, "bot_username")
+    uz = await _create_one_room(port, _require_str(args, "title_uz"), bot_username)
+    ru = await _create_one_room(port, _require_str(args, "title_ru"), bot_username)
     # A failed pin is COSMETIC (the plan's own rule): the pair is usable without
     # it, so the command still succeeds and the result says what happened.
     return Reply.success({"uz": uz, "ru": ru})
@@ -95,7 +97,9 @@ async def _cmd_set_permissions(port: UserbotPort, args: Mapping[str, object]) ->
 
 
 async def _cmd_promote_bot(port: UserbotPort, args: Mapping[str, object]) -> Reply:
-    await port.promote_bot(_require_int(args, "chat_id"), _require_int(args, "bot_id"))
+    await port.promote_bot(
+        _require_int(args, "chat_id"), _require_str(args, "bot_username")
+    )
     return Reply.success()
 
 

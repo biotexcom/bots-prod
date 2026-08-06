@@ -28,8 +28,8 @@ class FakeUserbot:
     async def toggle_forum(self, chat_id: int) -> None:
         self.calls.append(("toggle_forum", chat_id))
 
-    async def promote_bot(self, chat_id: int, bot_id: int) -> None:
-        self.calls.append(("promote_bot", (chat_id, bot_id)))
+    async def promote_bot(self, chat_id: int, bot_username: str) -> None:
+        self.calls.append(("promote_bot", (chat_id, bot_username)))
 
     async def set_permissions(self, chat_id: int) -> None:
         self.calls.append(("set_permissions", chat_id))
