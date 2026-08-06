@@ -51,7 +51,9 @@ async def test_other_chat_passes_through_untouched() -> None:
     # An update from a DIFFERENT chat (a DM, another group) that merely reaches
     # this router must pass straight through — never a spurious "no access" toast,
     # even when is_allowed would say False. Guards the cross-surface denial bug.
-    guard = TopicGroupGuard(_allow(False), group_id=-100500, board_topic_id=2)
+    guard = TopicGroupGuard(
+        _allow(False), group_id=-100500, board_topic_id=2, general_is_cards_only=True
+    )
     cb = _callback()
     cb.message.chat.id = 424242  # a private/other chat, NOT the lab group
     handler = AsyncMock(return_value="ok")
@@ -62,7 +64,9 @@ async def test_other_chat_passes_through_untouched() -> None:
 
 
 async def test_other_chat_message_passes_through_untouched() -> None:
-    guard = TopicGroupGuard(_allow(False), group_id=-100500, board_topic_id=2)
+    guard = TopicGroupGuard(
+        _allow(False), group_id=-100500, board_topic_id=2, general_is_cards_only=True
+    )
     msg = _message()
     msg.chat.id = 424242  # a DM / other group
     msg.message_thread_id = None
@@ -74,7 +78,9 @@ async def test_other_chat_message_passes_through_untouched() -> None:
 
 
 async def test_denied_button_toasts_and_stops() -> None:
-    guard = TopicGroupGuard(_allow(False), group_id=-100500, board_topic_id=2)
+    guard = TopicGroupGuard(
+        _allow(False), group_id=-100500, board_topic_id=2, general_is_cards_only=True
+    )
     cb = _callback()
     handler = AsyncMock()
     await guard(handler, cb, {})
@@ -83,7 +89,9 @@ async def test_denied_button_toasts_and_stops() -> None:
 
 
 async def test_allowed_button_passes_through() -> None:
-    guard = TopicGroupGuard(_allow(True), group_id=-100500, board_topic_id=2)
+    guard = TopicGroupGuard(
+        _allow(True), group_id=-100500, board_topic_id=2, general_is_cards_only=True
+    )
     cb = _callback()
     handler = AsyncMock(return_value="ok")
     result = await guard(handler, cb, {})
@@ -91,7 +99,9 @@ async def test_allowed_button_passes_through() -> None:
 
 
 async def test_text_in_board_topic_deleted_for_outsider() -> None:
-    guard = TopicGroupGuard(_allow(False), group_id=-100500, board_topic_id=2)
+    guard = TopicGroupGuard(
+        _allow(False), group_id=-100500, board_topic_id=2, general_is_cards_only=True
+    )
     msg = _message()
     msg.message_thread_id = 2  # the board topic
     handler = AsyncMock()
@@ -108,7 +118,9 @@ async def test_text_in_board_topic_deleted_for_outsider() -> None:
 async def test_allowed_user_in_personal_topic_passes_through() -> None:
     # The core "let real work through" path: an allowed operator in a non-board
     # topic reaches the handler.
-    guard = TopicGroupGuard(_allow(True), group_id=-100500, board_topic_id=2)
+    guard = TopicGroupGuard(
+        _allow(True), group_id=-100500, board_topic_id=2, general_is_cards_only=True
+    )
     msg = _message()
     msg.message_thread_id = 99  # a personal topic, not the board
     handler = AsyncMock(return_value="ok")
@@ -121,7 +133,9 @@ async def test_an_operators_text_on_the_board_is_deleted_and_pointed_home() -> N
     # fix-3 §4.19 (item t): General carries board CARDS and nothing else. Even
     # an allowed operator's text is deleted — with the hint that names where it
     # belongs, her topic — instead of falling through to a general dialog.
-    guard = TopicGroupGuard(_allow(True), group_id=-100500, board_topic_id=2)
+    guard = TopicGroupGuard(
+        _allow(True), group_id=-100500, board_topic_id=2, general_is_cards_only=True
+    )
     msg = _message()
     msg.message_thread_id = 2  # the board/General thread
     handler = AsyncMock(return_value="ok")
@@ -137,7 +151,9 @@ async def test_an_operators_text_on_the_board_is_deleted_and_pointed_home() -> N
 
 
 async def test_an_outsiders_text_on_the_board_still_says_no_access() -> None:
-    guard = TopicGroupGuard(_allow(False), group_id=-100500, board_topic_id=2)
+    guard = TopicGroupGuard(
+        _allow(False), group_id=-100500, board_topic_id=2, general_is_cards_only=True
+    )
     msg = _message()
     msg.message_thread_id = 2
     handler = AsyncMock()
@@ -162,7 +178,9 @@ def _media_message() -> AsyncMock:
 async def test_media_on_the_board_is_deleted_like_everything_else() -> None:
     # The lab General file path is gone with its input (fix-3 §4.19): files are
     # eaten in the girl's topic, where the sorter lives.
-    guard = TopicGroupGuard(_allow(True), group_id=-100500, board_topic_id=2)
+    guard = TopicGroupGuard(
+        _allow(True), group_id=-100500, board_topic_id=2, general_is_cards_only=True
+    )
     msg = _media_message()
     handler = AsyncMock()
 
@@ -174,7 +192,9 @@ async def test_media_on_the_board_is_deleted_like_everything_else() -> None:
 
 
 async def test_denied_user_in_personal_topic_deleted_with_no_access() -> None:
-    guard = TopicGroupGuard(_allow(False), group_id=-100500, board_topic_id=2)
+    guard = TopicGroupGuard(
+        _allow(False), group_id=-100500, board_topic_id=2, general_is_cards_only=True
+    )
     msg = _message()
     msg.message_thread_id = 99  # non-board topic
     handler = AsyncMock()
@@ -188,7 +208,9 @@ async def test_bot_service_message_is_ignored() -> None:
     # forum_topic_created arrives authored by OUR bot on every topic creation:
     # silently ignored — not deleted (undeletable service line), no hint, never
     # passed to handlers.
-    guard = TopicGroupGuard(_allow(True), group_id=-100500, board_topic_id=2)
+    guard = TopicGroupGuard(
+        _allow(True), group_id=-100500, board_topic_id=2, general_is_cards_only=True
+    )
     msg = _message(is_bot=True, content_type="forum_topic_created")
     msg.message_thread_id = 2  # the board topic
     handler = AsyncMock()
@@ -208,7 +230,9 @@ async def _drain_service_deletes() -> None:
 async def test_deletable_service_plaque_is_deleted_immediately() -> None:
     # F2-61 (RED against today: the guard only logs group_message_ignored — a
     # deletable service plaque should leave the group on sight).
-    guard = TopicGroupGuard(_allow(True), group_id=-100500, board_topic_id=2)
+    guard = TopicGroupGuard(
+        _allow(True), group_id=-100500, board_topic_id=2, general_is_cards_only=True
+    )
     msg = _message(is_bot=True, content_type="pinned_message")
     msg.message_id = 555
     msg.message_thread_id = 99
@@ -228,7 +252,9 @@ async def test_delete_forbidden_pages_once_per_chat() -> None:
     from libs.telegram import service_messages
 
     service_messages._FORBIDDEN_PAGED_CHATS.clear()
-    guard = TopicGroupGuard(_allow(True), group_id=-100500, board_topic_id=2)
+    guard = TopicGroupGuard(
+        _allow(True), group_id=-100500, board_topic_id=2, general_is_cards_only=True
+    )
     handler = AsyncMock()
     with capture_logs() as logs:
         for mid in (556, 557):
@@ -251,7 +277,9 @@ async def test_delete_forbidden_pages_once_per_chat() -> None:
 async def test_foreign_bot_photo_is_ignored_not_intaken() -> None:
     # Bot API 10.0: bots can see certain other bots' group messages — a foreign
     # bot's photo must NOT reach handlers (paid intake).
-    guard = TopicGroupGuard(_allow(True), group_id=-100500, board_topic_id=2)
+    guard = TopicGroupGuard(
+        _allow(True), group_id=-100500, board_topic_id=2, general_is_cards_only=True
+    )
     msg = _message(is_bot=True, content_type="photo")
     msg.message_thread_id = 99  # a personal (girl) topic
     handler = AsyncMock()
@@ -262,7 +290,9 @@ async def test_foreign_bot_photo_is_ignored_not_intaken() -> None:
 
 async def test_human_junk_text_still_deleted() -> None:
     # regression: the existing delete+hint path must survive
-    guard = TopicGroupGuard(_allow(False), group_id=-100500, board_topic_id=2)
+    guard = TopicGroupGuard(
+        _allow(False), group_id=-100500, board_topic_id=2, general_is_cards_only=True
+    )
     msg = _message(is_bot=False, content_type="text")
     msg.message_thread_id = 2  # the board topic
     handler = AsyncMock()
@@ -276,7 +306,9 @@ async def test_both_messages_ride_one_schedule_delete() -> None:
     # shared 3 s (the DM content-filter pattern). A routine delete failure is
     # swallowed inside schedule_delete, which is fire-and-forget and
     # error-suppressed — the guard itself never calls msg.delete() any more.
-    guard = TopicGroupGuard(_allow(False), group_id=-100500, board_topic_id=2)
+    guard = TopicGroupGuard(
+        _allow(False), group_id=-100500, board_topic_id=2, general_is_cards_only=True
+    )
     msg = _message()
     msg.message_thread_id = 2
     handler = AsyncMock()
@@ -295,7 +327,9 @@ async def test_each_writer_sees_the_hint_in_their_own_language() -> None:
     per-writer contextvar, yet the owner OBSERVED a wrong language live. This
     pins the mechanism; the LIVE check is a separate acceptance step that code
     cannot close."""
-    guard = TopicGroupGuard(_allow(True), group_id=-100500, board_topic_id=2)
+    guard = TopicGroupGuard(
+        _allow(True), group_id=-100500, board_topic_id=2, general_is_cards_only=True
+    )
     seen: dict[str, str] = {}
     for lang, expected in (
         ("ru", "🔴 Здесь писать запрещено"),

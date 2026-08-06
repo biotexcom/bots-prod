@@ -2010,6 +2010,25 @@ Commit: `feat(lab-acceptance-queue): T27 General becomes a room — cards-only i
 
 **DoD:** the greps empty for production; the doctor's guard tests untouched and green.
 
+**AMENDED at E2 (D-E2-5) — NEITHER template is deleted, and the `flood_wait` catch moves to T30.**
+- **`no_writing_here` and `flood_wait` STAY.** Both have live DOCTOR consumers the plan never
+  named: `flood_wait` is called by `apps/doctor/features/board/handlers.py:75` (its own
+  topic-open flood arm), and `no_writing_here` is called by the SHARED guard —
+  `topic_group_guard.py:145`, the very branch this task turns into a per-surface flag, which the
+  doctor keeps at `True`. Deleting either would break a surface this phase declares OUT OF SCOPE.
+  What T27 removes is the LAB's REACH to `no_writing_here`: with `general_is_cards_only=False`
+  the lab never enters that branch. The DoD grep is corrected to «no LAB production hit», and
+  `test_general_opens.py::test_the_lab_never_renders_the_cards_only_hint` is what holds it.
+- **The lab's `TelegramRetryAfter` catch stays until T30.** It lives inside `on_topic`, the
+  handler for `LabCardAction.TOPIC` — and T30 DELETES that handler whole (both jump buttons
+  become the green URL variant, the blue create-on-press branch dies). Removing only the catch
+  here would leave the still-live handler without its defensive arm for three tasks, for no gain.
+  It goes with its handler, in the task that removes the handler.
+- **The flag is REQUIRED, with no default.** The plan implies a default `True`; a default is
+  exactly how a future surface silently inherits somebody else's answer about whether people may
+  talk. All four sites state their answer, a source drift-lock pins the four values, and a test
+  asserts the parameter has no default.
+
 ---
 
 ### T28 — Language follows the ROOM (every `force_uz()` pin)

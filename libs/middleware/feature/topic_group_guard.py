@@ -43,7 +43,12 @@ def _chat_id(event: TelegramObject) -> int | None:
 
 
 class TopicGroupGuard(BaseMiddleware):
-    __slots__ = ("_board_topic_id", "_group_id", "_is_allowed")
+    __slots__ = (
+        "_board_topic_id",
+        "_general_is_cards_only",
+        "_group_id",
+        "_is_allowed",
+    )
 
     def __init__(
         self,
@@ -51,10 +56,20 @@ class TopicGroupGuard(BaseMiddleware):
         *,
         group_id: int,
         board_topic_id: int,
+        general_is_cards_only: bool,
     ) -> None:
+        """`general_is_cards_only` is REQUIRED, and deliberately has no default.
+
+        It decides whether General is a noticeboard or a place people talk in,
+        and the two surfaces disagree: the DOCTOR's groups stay cards-only, the
+        LAB's rooms open (queue §12 — a room is a shared workplace). A default
+        would quietly hand a future surface whichever answer happened to be
+        written here, so every construction site says which it means.
+        """
         self._is_allowed = is_allowed
         self._group_id = group_id
         self._board_topic_id = board_topic_id
+        self._general_is_cards_only = general_is_cards_only
         super().__init__()
 
     async def __call__(
@@ -138,9 +153,15 @@ class TopicGroupGuard(BaseMiddleware):
         # F-2A-1: real General/board messages arrive with message_thread_id=None
         # (never 1), so `== self._board_topic_id (1)` alone never matched — also
         # accept None when the board lives in General.
-        if msg.message_thread_id == self._board_topic_id or (
+        in_general = msg.message_thread_id == self._board_topic_id or (
             self._board_topic_id == 1 and msg.message_thread_id is None
-        ):
+        )
+        if in_general and (self._general_is_cards_only or not allowed):
+            # Two reasons to delete, and they are not the same reason. On a
+            # cards-only surface EVERY human line goes, member or not. On an
+            # open surface (the lab's rooms since T27) only a STRANGER's does —
+            # a member is talking to their colleagues, which is what a room is
+            # for, and the cards live above them.
             hint = (
                 TopicGroupTemplates.no_writing_here()
                 if allowed

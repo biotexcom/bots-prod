@@ -75,6 +75,9 @@ async def setup(container: AsyncContainer) -> Router:
                 is_allowed,
                 group_id=room.group_id,
                 board_topic_id=GENERAL_THREAD_ID,
+                # queue §12: a room is a shared workplace — General is where the
+                # operator, the manager and the doctor talk, not a noticeboard.
+                general_is_cards_only=False,
             )
             router.message.outer_middleware(guard)
             router.callback_query.outer_middleware(guard)

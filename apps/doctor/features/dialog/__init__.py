@@ -53,7 +53,12 @@ async def setup(
     is_allowed = _make_is_allowed(container, registry)
     for group_id in registry.group_ids():
         guard = TopicGroupGuard(
-            is_allowed, group_id=group_id, board_topic_id=GENERAL_THREAD_ID
+            is_allowed,
+            group_id=group_id,
+            board_topic_id=GENERAL_THREAD_ID,
+            # The doctor's groups stay cards-only — the lab's two-rooms concept
+            # does not reach this surface. Stated, never inherited.
+            general_is_cards_only=True,
         )
         router.message.outer_middleware(guard)
         router.callback_query.outer_middleware(guard)
