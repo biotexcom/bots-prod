@@ -542,6 +542,25 @@ def test_an_iso_datetime_is_read_as_its_date() -> None:
     assert verdict.dob_mismatch is None
 
 
+def test_a_mismatching_iso_datetime_still_refuses() -> None:
+    # Only a MISMATCHING timestamp can tell parse-success from parse-failure:
+    # the matching one above yields «slots, no mismatch» either way, because a
+    # failed parse falls back to the name-only rule — so this is the test that
+    # actually proves the timestamp was READ as its date rather than dropped
+    # as garbage (a Post-work mutation of `_parse_form_date` survived without it).
+    verdict = match_perception(
+        _facts(analyses=_hiv(), patient_date_of_birth="1990-01-02T00:00:00"),
+        _snapshot(),
+        "document",
+        passport_dob=_PASSPORT_DOB,
+    )
+
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.dob_mismatch == DobMismatch(
+        printed=date(1990, 1, 2), passport=_PASSPORT_DOB
+    )
+
+
 def test_no_passport_birthdate_falls_back_to_the_name_rule() -> None:
     verdict = match_perception(
         _facts(analyses=_hiv(), patient_date_of_birth="1990-01-02"),
