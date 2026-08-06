@@ -62,6 +62,7 @@ from libs.llm.mcp.registry import ToolContext
 
 if TYPE_CHECKING:
     from libs.llm.capture.recorder import DialogHandle
+    from libs.telegram.file_send import PhotoLookSource
     from libs.telegram.group_sender import GroupSender
 from libs.middleware.dialog.content_filter import (
     ContentFilterMiddleware,
@@ -164,6 +165,11 @@ class BrainTurnDeps:
     # through `bot` byte-identically. When set, every engine reply/banner into
     # the group queues through it instead of a raw `bot.send_*`.
     group_sender: GroupSender | None = None
+    # queue №1: the mime/bytes source that lets a DM reply give a document-stored
+    # passport the PHOTO look (`send_as_photo_or_document`). None — the default —
+    # keeps every surface that holds no files repository byte-identical: it still
+    # dispatches by kind, it just cannot re-upload an image document as a photo.
+    photo_source: PhotoLookSource | None = None
     # fix-2 §4.11: run this turn with no «⏳ Запускаюсь…» bubble (instant ✅).
     silent: bool = False
 

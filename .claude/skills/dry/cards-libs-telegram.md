@@ -61,7 +61,9 @@
 ### libs.telegram.file_send
 `libs/telegram/file_send.py`
 **Card scope:** paths `libs/telegram/file_send.py` · verified `HEAD`
-- **Use when:** posting ONE stored/relayed file into a group — `send_file(api,
+- **Use when:** posting ONE stored/relayed file into a group OR a DM (queue №1
+  2026-08-06 widened `thread_id` to `int | None`, matching aiogram, so the
+  brain's DM replies dispatch here too) — `send_file(api,
   chat_id, file_id, kind, thread_id=…, opts=SendOpts(...))` is the 3-way
   kind→method dispatch (photo→sendPhoto · video→sendVideo · document→
   sendDocument) over a `FileSendApi`-shaped transport (`GroupSender` or raw
@@ -75,7 +77,9 @@
 - **Extension points:** `SendOpts` (frozen: caption / parse_mode / reply_markup /
   reply_parameters) is the decoration value both arms post with — a new Telegram
   field is added there, not as another parameter. `FileSendApi` is the narrow
-  transport port; a new transport satisfies it structurally.
+  transport port; a new transport satisfies it structurally. `PhotoLookSource`
+  is the mime+bytes port the photo-look arm reads — defined HERE, with its
+  consumer, so `libs` never imports `apps` to type it.
 - **NOT for / do not merge with:** `libs.telegram.media_albums.input_media_for`
   (that table dispatches InputMedia CLASSES for an ALBUM — one concept each);
   `libs.telegram.dm_files` (DM caption/album rules differ — the recorded

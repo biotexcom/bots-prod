@@ -206,12 +206,19 @@
   `send_photo` / `send_album` are the two transport halves — each already picks
   the paced `GroupSender` for group traffic and the raw `bot` on a DM, so a new
   media kind adds a sibling rather than a branch at a call site.
-- **NOT for / do not merge with:** `libs.telegram.file_send` — that dispatcher is
-  group-shaped and 3-way by stored KIND; here the ids are `[[PHOTO:]]` values
-  already whitelisted from in-dialog captures, and the DM branch carries no
-  thread id (the same reason this module is named in `test_file_send_guard`'s
-  allowlist). Split OUT of `libs.flows.brain_dialog` at vision-speed T10 — the
-  engine decides WHAT to say, this module only puts it on the wire; do not fold
-  it back.
+  `BrainTurnDeps.photo_source` (a `libs.telegram.file_send.PhotoLookSource`,
+  default None) is what lets a DM re-upload an image document as a picture.
+- **COMPOSES (reversed at queue №1, 2026-08-06):** `libs.telegram.file_send` —
+  `send_photo` used to hardcode `sendPhoto`, which crashed live on a passport
+  stored under a DOCUMENT id. It now resolves the kind and dispatches there:
+  GROUP through `send_file` on the paced `GroupSender`, DM through
+  `send_as_photo_or_document`. The card's old «NOT for» verdict (group-shaped
+  dispatcher · DM carries no thread id) is DEAD — `file_send`'s `thread_id` is
+  `int | None` now, matching aiogram. The module is no longer in
+  `test_file_send_guard`'s allowlist, and it must never grow a raw single-kind
+  send again.
+- **NOT for / do not merge with:** `libs.flows.brain_dialog` — split OUT of it at
+  vision-speed T10; the engine decides WHAT to say, this module only puts it on
+  the wire. Do not fold it back.
 - **Example** (`brain_dialog._turn_task_body`):
   `msg_ids = await send_reply(deps, body, keyboard, photo_ids, reply_parameters=reply_params)`

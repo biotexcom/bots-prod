@@ -10,12 +10,24 @@ The album shape is `post_group_confirm`'s, reused rather than re-derived:
 Telegram takes the caption on the LAST album item (F2-55 — it renders under the
 whole pack) and accepts NO `reply_markup` on an album at all, so the keyboard
 rides its own trailing message.
+
+Single-file sends go through `libs.telegram.file_send` (queue №1, 2026-08-06):
+the module used to hardcode `sendPhoto`, which crashes on a passport stored as a
+document. It no longer owns a kind dispatch of its own, which is why its
+`test_file_send_guard` allowlist entry is gone.
 """
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 
+from libs.telegram.file_send import (
+    SendOpts,
+    resolve_kind,
+    send_as_photo_or_document,
+    send_file,
+)
 from libs.telegram.llm_message import send_llm_text
 from libs.telegram.markdown_html import md_to_telegram_html
 from libs.telegram.media_albums import input_media_for
@@ -159,27 +171,49 @@ async def send_photo(
     reply_markup: InlineKeyboardMarkup | None = None,
     reply_parameters: ReplyParameters | None = None,
 ) -> Message:
-    """One photo out — through the flood-aware gateway for GROUP traffic
-    (fix-1 F2-21), raw `bot` on DM surfaces."""
-    if deps.group_sender is not None:
-        assert deps.target.thread_id is not None
-        return await deps.group_sender.send_photo(
-            deps.target.chat_id,
-            photo_id,
-            message_thread_id=deps.target.thread_id,
-            caption=caption,
-            parse_mode=parse_mode,
-            reply_markup=reply_markup,
-            reply_parameters=reply_parameters,
-        )
-    return await deps.bot.send_photo(
-        chat_id=deps.target.chat_id,
-        photo=photo_id,
+    """One stored file out, dispatched by the KIND its id actually is (queue №1).
+
+    A brain turn's `[[PHOTO:]]` ids come from in-dialog captures, so a passport
+    saved as a DOCUMENT rides a document id — a hardcoded `sendPhoto` on it is
+    the live 2026-08-04 crash («can't use file of type Document as Photo»), and
+    the manager saw nothing at all. Both branches now go through
+    `libs.telegram.file_send`:
+    - GROUP keeps the flood-aware gateway (fix-1 F2-21) and picks the method by
+      kind — a video id rides `sendVideo`, a document id `sendDocument`;
+    - DM takes the photo-look arm, the same rule the lab card already follows: an
+      image behind a document id is re-uploaded so it SHOWS as a picture, and
+      anything undrawable degrades to a document post carrying the same caption
+      and keyboard. Never a crash, never a silent drop.
+
+    The function name stays `send_photo` because that is what the CALLERS mean —
+    the brain's whitelisted picture — while the wire method is now resolved."""
+    opts = SendOpts(
         caption=caption,
         parse_mode=parse_mode,
         reply_markup=reply_markup,
-        message_thread_id=deps.target.thread_id,
         reply_parameters=reply_parameters,
+    )
+    if deps.group_sender is not None:
+        assert deps.target.thread_id is not None
+        return await send_file(
+            deps.group_sender,
+            deps.target.chat_id,
+            photo_id,
+            resolve_kind(photo_id, stored_kind=None, mime=None),
+            thread_id=deps.target.thread_id,
+            opts=opts,
+        )
+    source = deps.photo_source
+    return await send_as_photo_or_document(
+        deps.bot,
+        deps.target.chat_id,
+        photo_id,
+        thread_id=deps.target.thread_id,
+        mime=await source.mime_of(photo_id) if source is not None else None,
+        fetch_bytes=(
+            partial(source.fetch_bytes, photo_id) if source is not None else None
+        ),
+        opts=opts,
     )
 
 

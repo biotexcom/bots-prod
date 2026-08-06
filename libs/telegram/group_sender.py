@@ -114,13 +114,15 @@ class GroupSender:
     # Public API — mirrors the aiogram calls the lab uses today.          #
     # ------------------------------------------------------------------ #
     @staticmethod
-    def _general_to_none(message_thread_id: int) -> int | None:
+    def _general_to_none(message_thread_id: int | None) -> int | None:
         # Telegram's General topic has NO addressable thread id — a send must
         # OMIT message_thread_id (pass None). `message_thread_id=1` is a myth the
         # real Bot API rejects («message thread not found»); see the
         # telegram-features skill (forum-topics.md). The lab uses the sentinel
         # GENERAL_THREAD_ID=1 internally, so translate it to None here at the one
         # send boundary — every General send goes out wire-correct (F-2A-1).
+        # An already-None thread passes straight through: it is the SAME wire
+        # shape the sentinel resolves to, so accepting it costs no guarantee.
         return None if message_thread_id == 1 else message_thread_id
 
     async def send_message(
@@ -151,7 +153,7 @@ class GroupSender:
         chat_id: int,
         photo: InputFile | str,
         *,
-        message_thread_id: int,
+        message_thread_id: int | None,
         caption: str | None = None,
         parse_mode: str | None = None,
         reply_markup: InlineKeyboardMarkup | None = None,
@@ -176,7 +178,7 @@ class GroupSender:
         chat_id: int,
         document: InputFile | str,
         *,
-        message_thread_id: int,
+        message_thread_id: int | None,
         caption: str | None = None,
         parse_mode: str | None = None,
         reply_markup: InlineKeyboardMarkup | None = None,
@@ -201,7 +203,7 @@ class GroupSender:
         chat_id: int,
         video: InputFile | str,
         *,
-        message_thread_id: int,
+        message_thread_id: int | None,
         caption: str | None = None,
         parse_mode: str | None = None,
         reply_markup: InlineKeyboardMarkup | None = None,

@@ -71,6 +71,18 @@ def ctx() -> ToolContext:
     )
 
 
+def _sent_file(send_mock: AsyncMock) -> str:
+    """The file id the last single-file send carried.
+
+    Since queue №1 (2026-08-06) `brain_reply_send.send_photo` dispatches through
+    `libs.telegram.file_send.send_file`, which passes chat_id and the file
+    POSITIONALLY (the aiogram parameter is named differently per method, so the
+    dispatcher cannot use one keyword). The caption/keyboard stay keywords."""
+    call = send_mock.await_args
+    assert call is not None, "the send was never awaited"
+    return str(call.args[1])
+
+
 def _as_mock(obj: object) -> AsyncMock:
     """The deps dataclasses carry runtime AsyncMocks behind production types —
     narrow explicitly so strict mypy sees the mock assertion surface."""
@@ -666,7 +678,7 @@ async def test_photo_marker_sends_photo_with_keyboard(
         await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
     kwargs = _as_mock(engine_deps.bot).send_photo.await_args.kwargs
-    assert kwargs["photo"] == "good-id"
+    assert _sent_file(_as_mock(engine_deps.bot).send_photo) == "good-id"
     assert kwargs["reply_markup"] is not None
     assert "Это она?" in kwargs["caption"]
     data = await engine_deps.state.get_data()
@@ -711,8 +723,7 @@ async def test_signals_photo_ids_whitelist_same_turn(
     with patch("libs.flows.brain_dialog.run_once", _tool_ran):
         await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
-    sent_photo = _as_mock(engine_deps.bot).send_photo.await_args
-    assert sent_photo.kwargs["photo"] == "from-tool"
+    assert _sent_file(_as_mock(engine_deps.bot).send_photo) == "from-tool"
     data = await engine_deps.state.get_data()
     assert data["identity_photo_ids"] == ["from-tool"]
 
@@ -1455,7 +1466,7 @@ async def test_a_hallucinated_id_is_dropped_and_the_rest_still_posts(
         await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
     bot.send_media_group.assert_not_awaited()
-    assert bot.send_photo.await_args.kwargs["photo"] == "p1"
+    assert _sent_file(bot.send_photo) == "p1"
     assert any(e["event"] == "brain_dialog_photo_rejected" for e in logs)
 
 
@@ -1499,7 +1510,7 @@ async def test_an_eleventh_face_arrives_as_a_plain_photo_not_a_crash(
     assert [len(c.kwargs["media"]) for c in calls] == [10]
     assert calls[0].kwargs["media"][-1].caption is None
     bot.send_photo.assert_awaited_once()
-    assert bot.send_photo.await_args.kwargs["photo"] == "p10"
+    assert _sent_file(bot.send_photo) == "p10"
     assert "Все они" in bot.send_photo.await_args.kwargs["caption"]
 
 

@@ -81,14 +81,19 @@ class FileSendApi(Protocol):
     `libs.telegram.group_sender.GroupSender` (paced group traffic) and by
     aiogram `Bot`. Deliberately NOT `topics.topic_service.GroupApi`: that port
     declares no `reply_markup` on the video/document sends, and the photo-look
-    degrade must keep a card's keyboard when it falls back to a document."""
+    degrade must keep a card's keyboard when it falls back to a document.
+
+    `message_thread_id` is `int | None` because aiogram's own is: a DM has no
+    thread, and queue №1 put the brain's DM replies through this dispatcher too.
+    A None thread is the same wire shape `GroupSender` already produces for the
+    General topic, so nothing about group traffic changed."""
 
     async def send_photo(
         self,
         chat_id: int,
         photo: InputFile | str,
         *,
-        message_thread_id: int,
+        message_thread_id: int | None,
         caption: str | None = None,
         parse_mode: str | None = None,
         reply_markup: InlineKeyboardMarkup | None = None,
@@ -102,7 +107,7 @@ class FileSendApi(Protocol):
         chat_id: int,
         video: InputFile | str,
         *,
-        message_thread_id: int,
+        message_thread_id: int | None,
         caption: str | None = None,
         parse_mode: str | None = None,
         reply_markup: InlineKeyboardMarkup | None = None,
@@ -116,13 +121,31 @@ class FileSendApi(Protocol):
         chat_id: int,
         document: InputFile | str,
         *,
-        message_thread_id: int,
+        message_thread_id: int | None,
         caption: str | None = None,
         parse_mode: str | None = None,
         reply_markup: InlineKeyboardMarkup | None = None,
         reply_parameters: ReplyParameters | None = None,
     ) -> Message:
         """Post any file as a document — the kind that accepts every id."""
+        ...
+
+
+class PhotoLookSource(Protocol):
+    """What a surface must know about a stored file to give it the photo look:
+    its recorded mime, and its raw bytes on demand.
+
+    A PORT, defined with its consumer (`python-layered-architecture`): the lab's
+    `apps.lab.services.passport_photo_source.PassportPhotoSource` satisfies it
+    structurally, so `libs` never imports `apps`. A surface that holds no files
+    repository passes None instead and simply skips the re-upload."""
+
+    async def mime_of(self, file_id: str) -> str | None:
+        """The mime recorded at capture time, or None when the file has no row."""
+        ...
+
+    async def fetch_bytes(self, file_id: str) -> bytes | None:
+        """The file's raw bytes, or None when they cannot be had."""
         ...
 
 
@@ -167,7 +190,7 @@ async def send_file(
     file_id: InputFile | str,
     kind: FileKind,
     *,
-    thread_id: int,
+    thread_id: int | None,
     opts: SendOpts = _PLAIN,
 ) -> Message:
     """Post one file by its KIND — the 3-way method dispatch every surface
@@ -211,7 +234,7 @@ async def send_as_photo_or_document(
     chat_id: int,
     file_id: str,
     *,
-    thread_id: int,
+    thread_id: int | None,
     mime: str | None,
     fetch_bytes: Callable[[], Awaitable[bytes | None]] | None = None,
     opts: SendOpts = _PLAIN,

@@ -32,11 +32,6 @@ _ALLOWED: dict[str, str] = {
     "libs/telegram/dm_files.py": "DM caption/album rules differ (tripwire)",
     "libs/topics/topic_service.py": "clean 3-way over GroupApi (plan Clarify 15)",
     "libs/flows/group_confirm.py": "clean 3-way, sender + bot halves",
-    "libs/flows/brain_reply_send.py": (
-        "the [[PHOTO:]] ids are whitelisted from in-dialog photo captures, and the "
-        "DM branch carries no thread id — the group-shaped send_file does not fit "
-        "(moved out of brain_dialog.py at vision-speed T10)"
-    ),
 }
 
 

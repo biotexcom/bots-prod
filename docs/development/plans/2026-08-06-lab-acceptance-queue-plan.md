@@ -707,6 +707,26 @@ allowlist entry at `:35-39`) · NEW `tests/libs/flows/test_brain_reply_send_kind
 `.claude/skills/dry/cards-libs-flows.md` (the `libs.flows.brain_reply_send` card's «NOT for» line
 — C30).
 
+**AMENDED at Execute E1 (2026-08-06) — three more files, and why.** The Plan assumed the DM
+branch could call `send_as_photo_or_document` as it stands. It cannot: that function and
+`FileSendApi` type `thread_id` / `message_thread_id` as a required `int`, because until now every
+consumer was a forum topic — the very reason the old allowlist entry read «the DM branch carries
+no thread id». Reversing that verdict (C30) therefore MUST widen the port to aiogram's own
+`int | None`:
+- `libs/telegram/file_send.py` — `FileSendApi`'s three methods, `send_file` and
+  `send_as_photo_or_document` take `thread_id: int | None`; a NEW `PhotoLookSource` Protocol is
+  defined here (mime + bytes) so `libs/flows` can type the source without importing `apps`
+  (`PassportPhotoSource` satisfies it structurally).
+- `libs/telegram/group_sender.py` — `send_photo`/`send_video`/`send_document` and
+  `_general_to_none` accept `int | None`. Contravariance forces this: a port method typed
+  `int | None` cannot be satisfied by an implementation that only accepts `int`. It costs NO
+  guarantee — `_general_to_none` already maps the General sentinel (1) to None, so a None thread
+  is a wire shape the sender produced anyway.
+- `libs/flows/brain_dialog.py` — `BrainTurnDeps.photo_source: PhotoLookSource | None = None`.
+Also amended: the dry card for `libs.telegram.file_send` (`cards-libs-telegram.md`) is a FOURTH
+card update owed in the same commit — its «group only» wording and the new port are both stale
+otherwise.
+
 **Rule (design §4.2, queue §1):** a stored file_id may ride only the method matching the type it
 was uploaded as. `send_photo` must resolve the kind first and dispatch through
 `libs/telegram/file_send.py`:
