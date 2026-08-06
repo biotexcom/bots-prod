@@ -40,6 +40,7 @@ class SendServiceLabDispatcher:
         passport_name: str,
         appointment_date: date,
         carry_from_send_id: int | None = None,
+        reschedule_of: int | None = None,
     ) -> int:
         # Every method wraps in lang_preserved(): the lab side renders its
         # board in its ROOM's language, and this port is the ONE potential→lab
@@ -54,6 +55,7 @@ class SendServiceLabDispatcher:
                 contact_id=contact_id,
                 appointment_date=appointment_date,
                 carry_from_send_id=carry_from_send_id,
+                reschedule_of=reschedule_of,
             )
 
     async def cancel_send(self, send_id: int, *, reason: LabCancelReason) -> None:

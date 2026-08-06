@@ -197,21 +197,17 @@ def test_status_glyph_reads_status_and_completeness() -> None:
     # closed — no-show is its own 🔴, distinct from a manager's ❌ close.
     assert status_glyph(LabSendStatus.NO_SHOW, collected=False) == "🔴"
     assert status_glyph(LabSendStatus.CANCELLED, collected=False) == "❌"
-    assert (
-        status_glyph(
-            LabSendStatus.CANCELLED, collected=False, cancel_reason="rescheduled"
-        )
-        == "📅"
-    )
 
 
-def test_closed_glyph_members_are_the_four_closing_marks() -> None:
+def test_closed_glyph_members_are_the_three_closing_marks() -> None:
+    # T33 retired 📅: a reschedule keeps her card and her topic and puts ⏳ back,
+    # so «closed, and it was a reschedule» is a state nothing can be in.
     assert (
-        ClosedGlyph.RESCHEDULED,
         ClosedGlyph.CANCELLED,
         ClosedGlyph.NO_SHOW,
         ClosedGlyph.COLLECTED,
-    ) == ("📅", "❌", "🔴", "🟢")
+    ) == ("❌", "🔴", "🟢")
+    assert not hasattr(ClosedGlyph, "RESCHEDULED")
 
 
 @pytest.mark.parametrize(

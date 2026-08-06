@@ -235,18 +235,48 @@ class LabRepository:
         )
         return created_at
 
-    async def cancel_reason(self, send_id: int) -> str | None:
-        """The NEWEST `cancelled` event's reason (lab-one §4.2): the closed
-        topic's title keeps 📅 for a reschedule and ❌ for a reasoned close, and
-        every later repaint must reach the same verdict — so the glyph reads
-        the persisted reason, never a threaded argument."""
-        reason: str | None = await self._pool.fetchval(
-            "SELECT payload->>'reason' FROM call_bot.lab_events "
-            "WHERE send_id=$1 AND event_type='cancelled' "
-            "ORDER BY id DESC LIMIT 1",
-            send_id,
-        )
-        return reason
+    async def adopt_surfaces(self, old_send_id: int, new_send_id: int) -> None:
+        """A reschedule hands the card, the topic and the pinned header from the
+        closed round to its replacement (queue §9a iii, C7).
+
+        ONE transaction, and no event: nothing was created or restored — the
+        SAME surfaces changed owner. The old row is emptied in the same step,
+        because two live sends pointing at one message id is exactly what makes
+        a later repaint land on the wrong card.
+
+        These are the BACKWARDS-READ columns (mig lab/012); the per-room rows in
+        `room_send_surfaces` move through `LabRoomsRepository.transfer_surfaces`,
+        which the same caller runs beside this one."""
+        async with self._pool.acquire() as conn, conn.transaction():
+            await conn.execute(
+                """
+                UPDATE call_bot.lab_sends AS fresh
+                SET topic_thread_id = old.topic_thread_id,
+                    board_message_id = old.board_message_id,
+                    snapshot = jsonb_set(
+                        fresh.snapshot,
+                        '{header_message_id}',
+                        COALESCE(old.snapshot -> 'header_message_id', 'null'::jsonb)
+                    ),
+                    last_activity_at = now()
+                FROM call_bot.lab_sends AS old
+                WHERE fresh.id = $2 AND old.id = $1
+                """,
+                old_send_id,
+                new_send_id,
+            )
+            await conn.execute(
+                """
+                UPDATE call_bot.lab_sends
+                SET topic_thread_id = NULL,
+                    board_message_id = NULL,
+                    snapshot = jsonb_set(
+                        snapshot, '{header_message_id}', 'null'::jsonb
+                    )
+                WHERE id = $1
+                """,
+                old_send_id,
+            )
 
     async def came_at(self, send_id: int) -> datetime | None:
         """The CAME event's timestamp (fix-3 §4.10): from her arrival the card

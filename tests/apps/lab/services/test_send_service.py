@@ -69,7 +69,6 @@ def _service(
         sender=GroupSender(bot, sleeper=_instant),
         registry=registry,
         topic_service=topics,
-        bot=bot,
         surfaces=SurfaceDeps(board=board),
     )
 
@@ -493,7 +492,6 @@ async def test_create_send_writes_initial_snapshot(
         sender=GroupSender(bot, sleeper=_instant),
         registry=registry,
         topic_service=AsyncMock(spec=TopicService),
-        bot=bot,
     )
     sid = await svc.create_send(
         lab_id=1,
@@ -579,36 +577,25 @@ async def test_cancel_send_idempotent_when_already_cancelled(
     topics.delete_topic.assert_not_awaited()
 
 
-async def test_cancel_send_reschedule_deletes_board_card_but_keeps_the_topic(
+async def test_cancel_send_reschedule_leaves_every_surface_standing(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
-    # F2-35: a reschedule deletes the OLD board card (a replacement follows
-    # right after) — no tombstone caption. lab-one §4.1: the TOPIC survives and
-    # is renamed 📅; the board-card half is deliberately unchanged.
+    # T33 (queue §9a iii): a reschedule closes the ROW and nothing else. The
+    # card, the topic and the pinned header are handed to the replacement round
+    # by `create_send(reschedule_of=…)`, so deleting or tombstoning them here
+    # would be throwing away what the next line is about to adopt.
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
-    # get() is called twice: the pre-flight read, then the post-transition
-    # read the rename paints from — so the second sees the flipped status.
-    repo.get.side_effect = [
-        make_lab_send(
-            send_id=5,
-            lab_id=LAB_ID,
-            status="announced",
-            board_message_id=42,
-            topic_thread_id=88,
-        ),
-        make_lab_send(
-            send_id=5,
-            lab_id=LAB_ID,
-            status="cancelled",
-            board_message_id=42,
-            topic_thread_id=88,
-        ),
-    ]
+    repo.get.return_value = make_lab_send(
+        send_id=5,
+        lab_id=LAB_ID,
+        status="announced",
+        board_message_id=42,
+        topic_thread_id=88,
+    )
     repo.closed_at.return_value = None
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.manager_pseudonym.return_value = None
-    repo.cancel_reason.return_value = "rescheduled"
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
     svc = _service(registry, repo, bot, topics)
@@ -618,8 +605,8 @@ async def test_cancel_send_reschedule_deletes_board_card_but_keeps_the_topic(
     repo.mark_cancelled.assert_awaited_once_with(5, reason="rescheduled", created_by=0)
     topics.delete_topic.assert_not_awaited()
     repo.mark_topic_swept.assert_not_awaited()
-    assert bot.edit_forum_topic.await_args.kwargs["name"].startswith("📅")
-    bot.delete_messages.assert_awaited_once_with(GROUP_ID, [42])
+    bot.edit_forum_topic.assert_not_awaited()
+    bot.delete_messages.assert_not_awaited()
     bot.edit_message_text.assert_not_awaited()
 
 
@@ -627,8 +614,8 @@ async def test_cancel_send_reasoned_close_shows_by_manager_word(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
     # Any non-"rescheduled" reason (a terminal close) flips the board to
-    # «cancelled by manager» via the tombstone edit (F2-35: only "rescheduled"
-    # deletes the card instead).
+    # «cancelled by manager» via the tombstone edit — a reschedule leaves the
+    # card untouched for its replacement round (T33).
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
     repo.get.return_value = make_lab_send(
@@ -676,7 +663,6 @@ def _sink_service(
         sender=GroupSender(bot, sleeper=_instant),
         registry=registry,
         topic_service=topics,
-        bot=bot,
         sink=sink,
     )
 
@@ -781,7 +767,6 @@ async def test_send_service_without_sink_still_works(
         sender=GroupSender(bot, sleeper=_instant),
         registry=registry,
         topic_service=topics,
-        bot=bot,
     )
     with _frozen_clock():
         await svc.mark_came(5, operator_id=9)  # sink=None default — no crash

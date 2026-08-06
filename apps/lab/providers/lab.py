@@ -107,22 +107,21 @@ class LabProvider(Provider):
         sender: GroupSender,
         registry: dict[int, LabConfig],
         topic_service: TopicService,
-        bot: Bot,
         sink: CandidateLabSink,
         surfaces: SurfaceDeps,
     ) -> SendService:
         # The sink port is resolvable at REQUEST scope because LabSinkProvider
         # registers it at APP scope (Task 6, Gemini F1 note). board_service backs
         # F2-32's lazy topic trigger (mark_came → open_topic); no cycle since
-        # BoardService never depends on SendService. `bot` is the APP-scope
-        # singleton (F2-35: SendService.cancel_send deletes the old board card
-        # directly via delete_messages_chunked, outside GroupSender's budget).
+        # BoardService never depends on SendService. The raw `Bot` left this
+        # signature at T33: it existed ONLY for the reschedule's card delete,
+        # and a reschedule deletes nothing now — every write here rides the
+        # paced GroupSender (`test_no_direct_group_io`).
         return SendService(
             repo=repo,
             sender=sender,
             registry=registry,
             topic_service=topic_service,
-            bot=bot,
             sink=sink,
             surfaces=surfaces,
         )
@@ -168,7 +167,6 @@ class LabProvider(Provider):
         sender: GroupSender,
         registry: dict[int, LabConfig],
         topic_service: TopicService,
-        bot: Bot,
         sink: CandidateLabSink,
         delivered: DeliveredRefsRepo,
         photo_source: PassportPhotoSource,
@@ -183,6 +181,7 @@ class LabProvider(Provider):
         # send-service graph is constructed inline from APP resources — keep in
         # sync with the send_service/board_service providers above.
         repo = LabRepository(pool)
+        rooms = LabRoomsRepository(pool)
         board = BoardService(
             repo=repo,
             topic_service=topic_service,
@@ -190,16 +189,19 @@ class LabProvider(Provider):
             registry=registry,
             delivered=delivered,
             photo_source=photo_source,
+            # T32: the sweep's `ensure_topic_anchor` anchors her topic in EVERY
+            # room, and it reads the per-room surface rows to know which are
+            # still missing — without this it would only ever see the primary.
+            rooms=rooms,
         )
         send_service = SendService(
             repo=repo,
             sender=sender,
             registry=registry,
             topic_service=topic_service,
-            bot=bot,
             sink=sink,
             surfaces=SurfaceDeps(
-                board=board, photo_source=photo_source, rooms=LabRoomsRepository(pool)
+                board=board, photo_source=photo_source, rooms=rooms
             ),
         )
         return LabSendWatchmanService(

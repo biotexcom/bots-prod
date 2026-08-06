@@ -15,7 +15,6 @@ from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import structlog
-from aiogram import Bot
 from aiogram.exceptions import (
     TelegramBadRequest,
     TelegramForbiddenError,
@@ -53,7 +52,6 @@ from apps.lab.services.lab_send_watchman import fire_lab_surface
 from apps.lab.services.passport_photo_source import PassportPhotoSource
 from libs.core.timezone import business_today
 from libs.lab_link import CandidateLabSink, LabCancelReason, LabNotLoadedError
-from libs.telegram.delete_messages import delete_messages_chunked
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import GENERAL_THREAD_ID, TopicService
 
@@ -103,7 +101,6 @@ class SurfaceDeps:
 class SendService:
     __slots__ = (
         "_board",
-        "_bot",
         "_photo_source",
         "_registry",
         "_repo",
@@ -120,7 +117,6 @@ class SendService:
         sender: GroupSender,
         registry: dict[int, LabConfig],
         topic_service: TopicService,
-        bot: Bot,
         sink: CandidateLabSink | None = None,
         surfaces: SurfaceDeps | None = None,
     ) -> None:
@@ -128,7 +124,6 @@ class SendService:
         self._sender = sender
         self._registry = registry
         self._topics = topic_service
-        self._bot = bot
         self._sink = sink
         # F2-32: BoardService.open_topic backs mark_came's lazy topic trigger
         # (the "Keldi" press). Optional so unit tests that never exercise it
@@ -162,6 +157,7 @@ class SendService:
         contact_id: int | None = None,
         appointment_date: date | None = None,
         carry_from_send_id: int | None = None,
+        reschedule_of: int | None = None,
     ) -> int:
         """Insert a send and seed its typed snapshot (program + passport_name +
         one empty slot per panel item) so the first intake's STATE is complete
@@ -172,7 +168,13 @@ class SendService:
         primary-and-transition §4.6: with `carry_from_send_id` the panel is
         seeded from that round's FINAL snapshot instead — re-cut for the new
         program, so she is never asked again for what she already gave. The
-        cycle logic stays potential-side; the lab only follows the pointer."""
+        cycle logic stays potential-side; the lab only follows the pointer.
+
+        T33 (queue §9a iii, C7): with `reschedule_of` this send ADOPTS the
+        surfaces of the round it replaces instead of posting its own. The
+        adoption is synchronous — a background `ensure_send_surface` that ran
+        before the ids moved would see «no card» and post a duplicate — and only
+        the repaint is deferred."""
         with bound_contextvars(flow_run_id=str(uuid4())):
             logger.info("lab_send_created_started", lab_id=lab_id, program=program)
             cfg = self._registry.get(lab_id)
@@ -202,15 +204,44 @@ class SendService:
                     total=len(snapshot.slots),
                 )
             await self._repo.set_snapshot(send_id, snapshot)
+            if reschedule_of is not None:
+                await self._adopt_surfaces(reschedule_of, send_id)
             # F2-29: the manager's confirm never waits on the board-card POST —
             # a network blip has no session-level retry (transient_retry
             # excludes SEND methods). The FIRST attempt runs supervised
             # background; the watchman sweep (lab_send_watchman.py) is the
-            # sole retry/escalation path if it never lands.
+            # sole retry/escalation path if it never lands. A rescheduled send
+            # runs the SAME call: its surfaces are already recorded, so the
+            # idempotent loop posts nothing and only the repaint below lands.
             fire_lab_surface(self.ensure_send_surface, send_id=send_id)
             logger.info("lab_send_surface_backgrounded", send_id=send_id)
             logger.info("lab_send_created_completed", send_id=send_id)
             return send_id
+
+    async def _adopt_surfaces(self, old_send_id: int, new_send_id: int) -> None:
+        """Move the closed round's card + topic to its replacement (C7).
+
+        Two stores hold them and both move in one step: the per-room rows of
+        `room_send_surfaces`, and the backwards-read columns on `lab_sends` /
+        the snapshot that every not-yet-migrated consumer still reads. The
+        repaint that follows is what the operator actually sees — ⏳ back in the
+        title, the new date on the card, the arrival pair under it."""
+        await self._repo.adopt_surfaces(old_send_id, new_send_id)
+        if isinstance(self._rooms, LabRoomsRepository):
+            moved = await self._rooms.transfer_surfaces(old_send_id, new_send_id)
+            logger.info(
+                "lab_send_surfaces_transferred",
+                send_id=new_send_id,
+                from_send_id=old_send_id,
+                rooms=moved,
+            )
+        fresh = await self._repo.get(new_send_id)
+        if fresh is None:  # the row we just wrote — a vanished one is a bug
+            logger.error("lab_reschedule_send_gone", send_id=new_send_id)
+            return
+        cfg = self._registry[fresh.lab_id]
+        await self._sync_cards(cfg.primary_room.group_id, fresh)
+        await self._rename_topic(fresh, cfg)
 
     async def ensure_send_surface(
         self,
@@ -349,12 +380,20 @@ class SendService:
 
     async def cancel_send(self, send_id: int, *, reason: LabCancelReason) -> None:
         """1d №6 + F2-35: cancel a send (reschedule re-dispatch / reasoned
-        close) — idempotent + loud. A reschedule DELETES the old board card
-        (a replacement card follows right after — history lives in the topic
-        + DB, never the board); a reasoned close keeps the tombstone edit.
-        Either way the keyboard dies; the room OUTLIVES the close (lab-one
-        §4.1, the mark_no_show pattern) — the closed title gains its glyph and
-        the 5h/48h sweep removes the topic later."""
+        close) — idempotent + loud.
+
+        A RESCHEDULE touches no surface at all (T33, queue §9a iii). The girl is
+        the same girl and the round is the same round — only the date moved — so
+        her card and her topic survive the close and the replacement send adopts
+        them (`create_send(reschedule_of=…)`). Closing the title here and
+        re-opening it a second later would just make the operator watch the
+        round die and come back; deleting the card, which is what F2-35 used to
+        do, threw away the conversation pinned above it.
+
+        A reasoned close is unchanged: the board card gets its tombstone, its
+        keyboard dies, and the room OUTLIVES the close (lab-one §4.1, the
+        mark_no_show pattern) — the title gains ❌ and the 5h/48h sweep removes
+        the topic later."""
         logger.info("lab_send_cancelled_started", send_id=send_id, reason=reason)
         send = await self._repo.get(send_id)
         assert send is not None
@@ -363,49 +402,14 @@ class SendService:
             return
         cfg = self._registry[send.lab_id]
         await self._repo.mark_cancelled(send_id, reason=reason, created_by=0)
-        # lab-one §4.1: her room OUTLIVES the close (the mark_no_show pattern,
-        # verbatim) — the title gains 📅 for a reschedule or ❌ for a reasoned
-        # close, and the 5h/48h sweep removes the topic later. The BOARD CARD's
-        # per-reason behaviour below is UNCHANGED.
+        if reason == "rescheduled":
+            logger.info("lab_send_cancelled_completed", send_id=send_id, reason=reason)
+            return
         closed = await self._repo.get(send_id)
         if closed is not None:
-            await self._rename_topic(closed, cfg, cancel_reason=reason)
+            await self._rename_topic(closed, cfg)
         if send.board_message_id is not None:
-            if reason == "rescheduled":
-                # F2-35: a reschedule posts a REPLACEMENT card right after —
-                # delete the old one instead of tombstoning it. Degrade, never
-                # fail (error-handling.md §5): mark_cancelled is committed and
-                # the caller's replacement create_send must proceed — a
-                # leftover card is cosmetic; the error topic gets the page.
-                try:
-                    await delete_messages_chunked(
-                        self._bot, cfg.primary_room.group_id, [send.board_message_id]
-                    )
-                except (
-                    TelegramForbiddenError,
-                    TelegramNetworkError,
-                    TelegramRetryAfter,
-                    TelegramServerError,
-                ) as exc:
-                    logger.error(
-                        "lab_board_card_delete_failed",
-                        send_id=send_id,
-                        message_id=send.board_message_id,
-                        error=str(exc),
-                    )
-                    # Best-effort tombstone: the stale card must not keep a
-                    # LIVE keyboard pointing at a CANCELLED row (a later press
-                    # would resurrect it via mark_came). card_ops suppresses
-                    # its own edit failures — never re-raises here.
-                    await self._tombstone_board_card(cfg, send, send_id)
-                else:
-                    logger.info(
-                        "lab_board_card_deleted_on_reschedule",
-                        send_id=send_id,
-                        message_id=send.board_message_id,
-                    )
-            else:
-                await self._tombstone_board_card(cfg, send, send_id)
+            await self._tombstone_board_card(cfg, send, send_id)
         logger.info("lab_send_cancelled_completed", send_id=send_id, reason=reason)
 
     async def _tombstone_board_card(
@@ -452,10 +456,11 @@ class SendService:
         cfg: LabConfig,
         *,
         icon: str | None = None,
-        cancel_reason: str | None = None,
     ) -> None:
         """board ↔ topic sync: the personal topic title carries her name, her
-        manager and her state, so every one of those changing repaints it.
+        manager and her state, so every one of those changing repaints it —
+        in EVERY room of the lab, each title in that room's own language (T33).
+        A room whose topic she has none of is skipped.
 
         Rename-only by default — an OMITTED icon_custom_emoji_id keeps the
         program icon ("" would strip it). A program switch (fix-3 §4.14) is the
@@ -464,27 +469,44 @@ class SendService:
         """
         if send.topic_thread_id is None:
             return
-        force_lang(room_language_of(self._registry, send.lab_id))
         snapshot = await self._repo.read_snapshot(send.id)
         manager = await self._repo.manager_pseudonym(send.id)
-        if cancel_reason is None and send.status is LabSendStatus.CANCELLED:
-            # A LATER repaint of an already-closed round (a transfer, a name
-            # fix) must not silently downgrade 📅 to ❌ — the reason is already
-            # persisted by `mark_cancelled`, so read it rather than thread it.
-            cancel_reason = await self._repo.cancel_reason(send.id)
-        title = topic_title(
-            send,
-            passport_name=snapshot.passport_name,
-            manager=manager,
-            collected=snapshot.collected,
-            cancel_reason=cancel_reason,
-        )
+        surfaces = {s.room_id: s for s in await self._rooms.surfaces_for(send.id)}
+        for room in cfg.rooms_in_order:
+            surface = surfaces.get(room.room_id)
+            thread_id = (surface.thread_id if surface else None) or (
+                send.topic_thread_id
+                if room.room_id == cfg.primary_room.room_id
+                else None
+            )
+            if thread_id is None:
+                continue
+            force_lang(room.language)
+            await self._rename_one_topic(
+                send,
+                room.group_id,
+                thread_id,
+                topic_title(
+                    send,
+                    passport_name=snapshot.passport_name,
+                    manager=manager,
+                    collected=snapshot.collected,
+                ),
+                icon,
+            )
+
+    async def _rename_one_topic(
+        self,
+        send: LabSend,
+        group_id: int,
+        thread_id: int,
+        title: str,
+        icon: str | None,
+    ) -> None:
+        """One room's rename, degrading on its own so the twin still lands."""
         try:
             await self._sender.edit_forum_topic(
-                cfg.primary_room.group_id,
-                send.topic_thread_id,
-                name=title,
-                icon_custom_emoji_id=icon,
+                group_id, thread_id, name=title, icon_custom_emoji_id=icon
             )
             logger.info("lab_topic_renamed", send_id=send.id, title=title)
         except TelegramBadRequest as exc:

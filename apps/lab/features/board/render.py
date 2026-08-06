@@ -88,24 +88,25 @@ class ClosedGlyph(StrEnum):
     """How a round ENDED, in one mark (lab-one §4.2).
 
     A closed round keeps its topic for a while now, so the title has to say
-    which ending it was — the four are visually distinct on purpose, and
+    which ending it was — the three are visually distinct on purpose, and
     no-show gets its own 🔴 instead of sharing the manager's ❌.
+
+    T33 retired 📅. A reschedule no longer ENDS anything the operator can see:
+    the replacement round adopts the very same card and topic, so the title goes
+    straight back to ⏳ and there is no closed state to name.
     """
 
-    RESCHEDULED = "📅"
     CANCELLED = "❌"
     NO_SHOW = "🔴"
     COLLECTED = "🟢"
 
 
-def status_glyph(
-    status: LabSendStatus, *, collected: bool, cancel_reason: str | None = None
-) -> str:
+def status_glyph(status: LabSendStatus, *, collected: bool) -> str:
     """The topic-title glyph, keyed on arrival status AND slot completeness
     (item 10): ⏳ announced · 🔵 arrived+incomplete · 🟢 arrived+complete ·
-    🔴 no-show · 📅 rescheduled · ❌ any other close. Total over LabSendStatus —
-    a new member without a branch trips `assert_never` at type-check AND runtime
-    (mirrors verdict-coverage)."""
+    🔴 no-show · ❌ cancelled. Total over LabSendStatus — a new member without a
+    branch trips `assert_never` at type-check AND runtime (mirrors
+    verdict-coverage)."""
     match status:
         case LabSendStatus.ANNOUNCED:
             return "⏳"
@@ -114,11 +115,7 @@ def status_glyph(
         case LabSendStatus.NO_SHOW:
             return ClosedGlyph.NO_SHOW.value
         case LabSendStatus.CANCELLED:
-            return (
-                ClosedGlyph.RESCHEDULED.value
-                if cancel_reason == "rescheduled"
-                else ClosedGlyph.CANCELLED.value
-            )
+            return ClosedGlyph.CANCELLED.value
     assert_never(status)
 
 
@@ -128,17 +125,16 @@ def topic_title(
     passport_name: str | None,
     manager: str | None,
     collected: bool,
-    cancel_reason: str | None = None,
 ) -> str:
-    """Personal-topic title: `⏳/🔵/🟢/🔴/📅/❌ Фамилия И.О. (Manager)`, clamped to
+    """Personal-topic title: `⏳/🔵/🟢/🔴/❌ Фамилия И.О. (Manager)`, clamped to
     the 128-char limit. The glyph reads status + completeness (item 10) and, for
-    a closed round, HOW it closed (lab-one §4.2). No passport name yet → the
+    a closed round, that it closed (lab-one §4.2). No passport name yet → the
     round date; no manager → no parenthetical (design §4.12).
 
     T28: the LANGUAGE is the caller's — every entrypoint calls `force_lang`
     with its room's before rendering, so a leaf that re-pinned one would
     silently overrule the room it is being painted into."""
-    glyph = status_glyph(send.status, collected=collected, cancel_reason=cancel_reason)
+    glyph = status_glyph(send.status, collected=collected)
     name = (
         short_name(passport_name)
         if passport_name

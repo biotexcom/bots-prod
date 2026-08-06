@@ -96,6 +96,10 @@ class LabDispatcher(Protocol):
         # previous round's final snapshot, re-cut for the new program — the lab
         # collects only what is missing, in ANY lab. None = today's empty panel.
         carry_from_send_id: int | None = None,
+        # queue §9a iii (C7): the round this one REPLACES. Its card, its topic
+        # and its pinned header move to this send instead of a second pair being
+        # posted beside them — the girl is the same girl, only the date moved.
+        reschedule_of: int | None = None,
     ) -> int: ...
     async def cancel_send(self, send_id: int, *, reason: LabCancelReason) -> None: ...
     # fix-3 §4.8 (item o): the girl's IDENTITY changed on the potential side —

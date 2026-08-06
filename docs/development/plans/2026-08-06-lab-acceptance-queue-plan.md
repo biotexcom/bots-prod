@@ -2223,10 +2223,43 @@ Commit: `feat(lab-acceptance-queue): T32 the two cards are twins, linked both wa
 
 ### T33 — Reschedule reuses the card + the topic (queue §9a iii, C7)
 
-**Files:** `apps/lab/services/send_service.py` (`cancel_send`, `create_send`) ·
-`apps/lab/adapters/lab_link.py` · `apps/lab/features/board/render.py` (`ClosedGlyph` loses
-`RESCHEDULED`; `status_glyph` stays TOTAL with `assert_never`) ·
-`apps/lab/repositories/lab_rooms_repo.py` (`transfer_surfaces`) · tests.
+**AMENDED at Execute (A-E3-3) — the replacement has to be TOLD which round it replaces.** The
+plan says «`create_send` for the replacement TRANSFERS the surfaces» but not how it learns the old
+send id, and nothing in a fresh `create_send` can derive it. A new keyword `reschedule_of` rides
+the `libs/lab_link` port (its `supersedes_send_id` payload key already carried the same fact into
+the event store, so the caller has it in hand). Two stores move under it: the per-room rows through
+`LabRoomsRepository.transfer_surfaces`, and the BACKWARDS-READ columns through a new
+`LabRepository.adopt_surfaces(old, new)` — ONE transaction, no event, and the old row is emptied in
+the same step so no two live sends ever point at one message id. The adoption is SYNCHRONOUS inside
+`create_send`; a background `ensure_send_surface` that ran before the ids moved would read «no
+card» and post a duplicate.
+
+**AMENDED at Execute (A-E3-4) — retiring 📅 kills the whole `cancel_reason` thread.** With
+`ClosedGlyph.RESCHEDULED` gone, the reason a cancel carried has no reader left: `status_glyph` and
+`topic_title` lose the parameter, `_rename_topic` loses it, and `LabRepository.cancel_reason` — a
+query that existed only to keep 📅 stable across a later repaint — is DELETED. Its guard test
+(«the reason survives a later repaint») is deleted with it, and the four
+`test_reschedule_card_delete_transient_*` cases go too: there is no delete left to be transient.
+
+**AMENDED at Execute (A-E3-5) — the topic rename loops rooms.** `_rename_topic` renamed
+`cfg.primary_room` only, so the twin room's title kept the previous state — the same defect T32
+found in the anchor. It now walks `cfg.rooms_in_order`, reads each room's thread from
+`room_send_surfaces`, renames under that room's `force_lang`, and degrades per room.
+
+**AMENDED at Execute (A-E3-6) — `SendService` loses its raw `Bot`.** The service held one for
+exactly one reason: the reschedule's `delete_messages_chunked` call, outside `GroupSender`'s
+budget. A reschedule deletes nothing now, so the field was dead — and a service holding a raw
+`Bot` it does not use is an invitation to the direct-group-IO regression
+`tests/apps/lab/test_no_direct_group_io.py` exists to prevent. Dropped from the constructor, both
+providers and every test. The watchman provider's inline `BoardService` gained `rooms=` in the same
+edit: without it the sweep's `ensure_topic_anchor` could only ever see the primary room.
+
+**Files:** `apps/lab/services/send_service.py` (`cancel_send`, `create_send`, `_adopt_surfaces`,
+`_rename_topic`) · `apps/lab/adapters/lab_link.py` + `libs/lab_link/__init__.py` (the port keyword)
+· `apps/potential/mcp_producer_tools.py` (the one caller) · `apps/lab/features/board/render.py`
+(`ClosedGlyph` loses `RESCHEDULED`; `status_glyph` stays TOTAL with `assert_never`) ·
+`apps/lab/repositories/lab_repo.py` (`adopt_surfaces`, `cancel_reason` deleted) ·
+`apps/lab/providers/lab.py` · tests.
 
 **Rule:** `cancel_send(reason="rescheduled")` no longer deletes the board card and no longer
 tombstones; `create_send` for the replacement TRANSFERS the surfaces (C7), updates the date,

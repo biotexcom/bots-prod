@@ -1262,6 +1262,9 @@ async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolRe
                 passport_file_id=row.telegram_file_id,
                 passport_name=f"{row.surname} {row.given_name}",
                 appointment_date=new_date,
+                # queue §9a iii: the replacement adopts her card and her topic
+                # instead of the lab posting a second pair beside them.
+                reschedule_of=state.send_id,
             )
         except LabNotLoadedError:
             logger.error(

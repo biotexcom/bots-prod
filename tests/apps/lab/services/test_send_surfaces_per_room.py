@@ -53,7 +53,6 @@ def _service(
         sender=GroupSender(bot, sleeper=_instant),
         registry=registry,
         topic_service=AsyncMock(),
-        bot=bot,
         surfaces=SurfaceDeps(rooms=rooms),
     )
 

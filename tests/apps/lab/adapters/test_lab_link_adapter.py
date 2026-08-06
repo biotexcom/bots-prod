@@ -33,7 +33,28 @@ async def test_adapter_satisfies_port_and_forwards() -> None:
         contact_id=101,
         appointment_date=date(2026, 7, 10),
         carry_from_send_id=None,
+        reschedule_of=None,
     )
+
+
+async def test_the_reschedule_pointer_reaches_the_send_service() -> None:
+    # queue §9a iii: the replacement adopts her surfaces, so the port has to
+    # carry WHICH round it replaces — the lab side cannot guess it.
+    svc = AsyncMock(spec=SendService)
+    svc.create_send.return_value = 9
+    dispatcher: LabDispatcher = SendServiceLabDispatcher(svc)
+
+    await dispatcher.create_send(
+        contact_id=101,
+        lab_id=7,
+        program="donor",
+        passport_file_id="pX",
+        passport_name="KARIMOVA AZIZA",
+        appointment_date=date(2026, 7, 10),
+        reschedule_of=4,
+    )
+
+    assert svc.create_send.await_args.kwargs["reschedule_of"] == 4
 
 
 async def test_the_carry_pointer_reaches_the_send_service() -> None:

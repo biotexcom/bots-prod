@@ -1,10 +1,10 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: cdf996f1d · symbols 227 · documented 155 · undocumented 72 -->
+<!-- generated: 0d98d1d99 · symbols 227 · documented 155 · undocumented 72 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:204`
-`apply_to_snapshot(send_id, mutate) -> LabSnapshot` — Atomic read-modify-write in ONE txn: take the row's `FOR UPDATE` lock, · `apps/lab/repositories/lab_repo.py:495`
+`apply_to_snapshot(send_id, mutate) -> LabSnapshot` — Atomic read-modify-write in ONE txn: take the row's `FOR UPDATE` lock, · `apps/lab/repositories/lab_repo.py:525`
 
 ## board
 `board_keyboard(send_id) -> InlineKeyboardMarkup` — The board card's CURRENT keyboard, rebuilt from the send. · `apps/lab/services/board_service.py:533`
@@ -18,13 +18,12 @@
 
 ## came
 `came() -> str` · `apps/lab/features/board/templates.py:32`
-`came_at(send_id) -> datetime | None` — The CAME event's timestamp (fix-3 §4.10): from her arrival the card · `apps/lab/repositories/lab_repo.py:251`
+`came_at(send_id) -> datetime | None` — The CAME event's timestamp (fix-3 §4.10): from her arrival the card · `apps/lab/repositories/lab_repo.py:281`
 `came_line(date_str) -> str` — She arrived on this day; the panel above is still filling. · `apps/lab/features/board/templates.py:122`
 
 ## cancel
-`cancel_reason(send_id) -> str | None` — The NEWEST `cancelled` event's reason (lab-one §4.2): the closed · `apps/lab/repositories/lab_repo.py:238`
-`cancel_send(send_id, reason) -> None` · `apps/lab/adapters/lab_link.py:59`
-`cancel_send(send_id, reason) -> None` — 1d №6 + F2-35: cancel a send (reschedule re-dispatch / reasoned · `apps/lab/services/send_service.py:350`
+`cancel_send(send_id, reason) -> None` · `apps/lab/adapters/lab_link.py:61`
+`cancel_send(send_id, reason) -> None` — 1d №6 + F2-35: cancel a send (reschedule re-dispatch / reasoned · `apps/lab/services/send_service.py:381`
 
 ## cancelled
 `cancelled_by_manager() -> str` · `apps/lab/features/board/templates.py:40`
@@ -33,13 +32,13 @@
 ## card
 `card() -> str` — The way BACK: from the pinned topic card to her board card (T32). · `apps/lab/features/board/templates.py:60`
 `card_dates_for(repo, send) -> CardDates` — Resolve the header dates for ONE send — the only place that decides · `apps/lab/features/board/card_dates.py:42`
-`card_keyboard(send, place, collected, jump_url, card_url) -> InlineKeyboardMarkup` — The ONE checklist-card keyboard. · `apps/lab/features/board/render.py:221`
+`card_keyboard(send, place, collected, jump_url, card_url) -> InlineKeyboardMarkup` — The ONE checklist-card keyboard. · `apps/lab/features/board/render.py:217`
 `card_state_zone(send, snapshot, dates) -> tuple[str, str, str]` — Zone 2, split into its three renderable pieces: (bar, counter, state). · `apps/lab/features/board/intake_render.py:167`
 `card_url_for(group_id, board_message_id) -> str | None` — The deep link back to a send's BOARD card, or None while it has none. · `apps/lab/features/board/render.py:75`
 
 ## claim
 `claim_buffered(queue_id) -> bool` — Flush-side CAS on a drop journaled by `journal_drop`: re-arm the crash · `apps/lab/services/lab_intake_service.py:716`
-`claim_due(now, limit) -> list[QueueRow]` — Due rows — both 'queued' (parked) and 'processing' (in-flight past its · `apps/lab/repositories/lab_repo.py:592`
+`claim_due(now, limit) -> list[QueueRow]` — Due rows — both 'queued' (parked) and 'processing' (in-flight past its · `apps/lab/repositories/lab_repo.py:622`
 
 ## collected
 `collected_line(date_str) -> str` — The collection finished on this day — the panel is complete. · `apps/lab/features/board/templates.py:127`
@@ -47,19 +46,19 @@
 
 ## confirm
 `confirm_came() -> str` · `apps/lab/features/board/templates.py:44`
-`confirm_keyboard(sid, kind) -> InlineKeyboardMarkup` — The yes/no confirm row (blue) — needs only the send id, no DB read. · `apps/lab/features/board/render.py:167`
+`confirm_keyboard(sid, kind) -> InlineKeyboardMarkup` — The yes/no confirm row (blue) — needs only the send id, no DB read. · `apps/lab/features/board/render.py:163`
 `confirm_not_came() -> str` · `apps/lab/features/board/templates.py:48`
 
 ## create
 `create_board_router() -> Router` · `apps/lab/features/board/handlers.py:192`
 `create_lab_dialog_router() -> Router` · `apps/lab/features/dialog/handlers.py:97`
 `create_rooms_router() -> Router` — The join-request router: one handler, one decision per arrival. · `apps/lab/features/rooms/join.py:22`
-`create_send(contact_id, lab_id, program, passport_file_id, passport_name, appointment_date, carry_from_send_id) -> int` · `apps/lab/adapters/lab_link.py:33`
+`create_send(contact_id, lab_id, program, passport_file_id, passport_name, appointment_date, carry_from_send_id, reschedule_of) -> int` · `apps/lab/adapters/lab_link.py:33`
 `create_send(lab_id, program, passport_file_id, contact_id, appointment_date) -> int` — INSERT a send (status announced) + its `announced` event, atomically. · `apps/lab/repositories/lab_repo.py:87`
-`create_send(lab_id, program, passport_file_id, passport_name, contact_id, appointment_date, carry_from_send_id) -> int` — Insert a send and seed its typed snapshot (program + passport_name + · `apps/lab/services/send_service.py:155`
+`create_send(lab_id, program, passport_file_id, passport_name, contact_id, appointment_date, carry_from_send_id, reschedule_of) -> int` — Insert a send and seed its typed snapshot (program + passport_name + · `apps/lab/services/send_service.py:150`
 
 ## deliver
-`deliver(lab_id, send_id, text_uz, files, reply_to_message_id, sender_id, origin) -> int` · `apps/lab/adapters/lab_link.py:75`
+`deliver(lab_id, send_id, text_uz, files, reply_to_message_id, sender_id, origin) -> int` · `apps/lab/adapters/lab_link.py:77`
 `deliver_message(lab_id, send_id, text_uz, files, reply_to_message_id, sender_id, origin) -> int` — 1d №6b: post a manager message (already name-prefixed by the caller) · `apps/lab/services/board_service.py:107`
 
 ## drain
@@ -72,7 +71,7 @@
 `edit_card_rich_raw(sender, group_id, message_id, rich_message, kb, log_event) -> bool` — The low-level card repaint shared by the send-aware helper and the · `apps/lab/features/board/card_ops.py:153`
 
 ## ensure
-`ensure_send_surface(send_id, resumed, snapshot) -> None` — fix-1 F2-27/F2-28: (re)post the send's surface half — each step · `apps/lab/services/send_service.py:215`
+`ensure_send_surface(send_id, resumed, snapshot) -> None` — fix-1 F2-27/F2-28: (re)post the send's surface half — each step · `apps/lab/services/send_service.py:246`
 `ensure_topic_anchor(send_id) -> None` — Post + pin the topic's anchor card, ONCE (fix-3 §4.16). · `apps/lab/services/board_service.py:326`
 
 ## file
@@ -103,26 +102,26 @@
 
 ## mark
 `mark_came(send_id, created_by) -> None` · `apps/lab/repositories/lab_repo.py:133`
-`mark_came(send_id, operator_id) -> None` · `apps/lab/services/send_service.py:289`
+`mark_came(send_id, operator_id) -> None` · `apps/lab/services/send_service.py:320`
 `mark_cancelled(send_id, reason, created_by) -> None` — 1d №6: status→cancelled + the reasoned audit row, ONE txn (the · `apps/lab/repositories/lab_repo.py:149`
 `mark_collected(send_id, operator_id, dialog_id, composed_ru, composed_uz) -> dict[str, Any]` — The final AI «collected» approval: verify completeness, write the · `apps/lab/services/lab_intake_service.py:541`
-`mark_dead(queue_id) -> None` · `apps/lab/repositories/lab_repo.py:645`
-`mark_done(queue_id) -> None` · `apps/lab/repositories/lab_repo.py:640`
+`mark_dead(queue_id) -> None` · `apps/lab/repositories/lab_repo.py:675`
+`mark_done(queue_id) -> None` · `apps/lab/repositories/lab_repo.py:670`
 `mark_no_show(send_id, created_by) -> None` · `apps/lab/repositories/lab_repo.py:141`
-`mark_no_show(send_id, operator_id) -> None` · `apps/lab/services/send_service.py:326`
-`mark_topic_swept(send_id) -> None` — NULL the thread + append `topic_deleted` (the sweep write-port target). · `apps/lab/repositories/lab_repo.py:351`
+`mark_no_show(send_id, operator_id) -> None` · `apps/lab/services/send_service.py:357`
+`mark_topic_swept(send_id) -> None` — NULL the thread + append `topic_deleted` (the sweep write-port target). · `apps/lab/repositories/lab_repo.py:381`
 
 ## overdue
 `overdue(now) -> list[OverdueTopic]` · `apps/lab/services/topic_sweep_source.py:64`
-`overdue_topics(quiet_cutoff, ceiling_cutoff) -> list[OverdueTopicRow]` — Sweep CANDIDATES: sends with a live topic that are either quiet since · `apps/lab/repositories/lab_repo.py:272`
+`overdue_topics(quiet_cutoff, ceiling_cutoff) -> list[OverdueTopicRow]` — Sweep CANDIDATES: sends with a live topic that are either quiet since · `apps/lab/repositories/lab_repo.py:302`
 
 ## panel
 `panel_block(program) -> str` — Render the program's checklist as plain ⬜ lines (no marks in LAB1). · `apps/lab/features/board/panels.py:238`
 `panel_items(program) -> tuple[PanelItem, ...]` — The ordered panel items for a program (the slot keys + display labels). · `apps/lab/features/board/panels.py:233`
 
 ## pending
-`pending_anchor_sends(cutoff) -> list[PendingSurfaceRow]` — fix-3 §4.16: topics the press BOUND whose anchor card never landed. · `apps/lab/repositories/lab_repo.py:330`
-`pending_surface_sends(cutoff) -> list[PendingSurfaceRow]` — F2-29: sends whose board card never posted (Clarify 4 — post-F2-32 the · `apps/lab/repositories/lab_repo.py:315`
+`pending_anchor_sends(cutoff) -> list[PendingSurfaceRow]` — fix-3 §4.16: topics the press BOUND whose anchor card never landed. · `apps/lab/repositories/lab_repo.py:360`
+`pending_surface_sends(cutoff) -> list[PendingSurfaceRow]` — F2-29: sends whose board card never posted (Clarify 4 — post-F2-32 the · `apps/lab/repositories/lab_repo.py:345`
 
 ## post
 `post_card_photo(sender, group_id, thread_id, photo, send, snapshot, place, jump_url, manager, photo_source, dates, card_url) -> Message` — Post the checklist card — the ONE place a card is created (board create + · `apps/lab/features/board/card_ops.py:62`
@@ -130,17 +129,17 @@
 `post_topic_anchor(send, room, thread_id, snapshot, manager, restored, card_url, primary) -> None` — Post the pinned passport card into ONE room's (already-created) · `apps/lab/services/board_service.py:406`
 
 ## rebuild
-`rebuild_send_program(send_id, program) -> None` — Re-cut a still-empty send's panel for her new program · `apps/lab/adapters/lab_link.py:68`
-`rebuild_send_program(send_id, program) -> None` — primary-and-transition §4.4 (was fix-3 §4.14): her program changed and · `apps/lab/services/send_service.py:525`
+`rebuild_send_program(send_id, program) -> None` — Re-cut a still-empty send's panel for her new program · `apps/lab/adapters/lab_link.py:70`
+`rebuild_send_program(send_id, program) -> None` — primary-and-transition §4.4 (was fix-3 §4.14): her program changed and · `apps/lab/services/send_service.py:547`
 
 ## refresh
 `refresh_board_keyboard(send_id, force_no_topic) -> None` — Repaint the board card's keyboard from current state — the Mavzu button · `apps/lab/services/board_service.py:501`
-`refresh_processing_deadline(queue_id, next_attempt_at) -> bool` — CAS: re-arm the crash deadline of a still-unclaimed attempt-0 · `apps/lab/repositories/lab_repo.py:623`
+`refresh_processing_deadline(queue_id, next_attempt_at) -> bool` — CAS: re-arm the crash deadline of a still-unclaimed attempt-0 · `apps/lab/repositories/lab_repo.py:653`
 
 ## repaint
 `repaint_from_trail(send_id, file_id, file_kind, group_id, thread_id, reply_id, operator_id) -> RepaintOutcome` — #12C: a queued row whose file ALREADY has a trail is a RENDER debt, not · `apps/lab/services/lab_intake_service.py:1181`
-`repaint_identity(send_id) -> None` — Repaint the board card + topic title after a transfer / name fix. · `apps/lab/adapters/lab_link.py:63`
-`repaint_identity(send_id) -> None` — fix-3 §4.8 (item o): her identity changed on the potential side — a · `apps/lab/services/send_service.py:502`
+`repaint_identity(send_id) -> None` — Repaint the board card + topic title after a transfer / name fix. · `apps/lab/adapters/lab_link.py:65`
+`repaint_identity(send_id) -> None` — fix-3 §4.8 (item o): her identity changed on the potential side — a · `apps/lab/services/send_service.py:524`
 
 ## room
 `room_for_chat(chat_id) -> RoomRef | None` — Which of this lab's rooms an update came from, or None. · `apps/lab/config.py:51`
@@ -158,14 +157,14 @@
 
 ## set
 `set_board_message_id(send_id, message_id) -> None` · `apps/lab/repositories/lab_repo.py:126`
-`set_header_message_id(send_id, message_id) -> None` — Surgically set ONE snapshot key (jsonb_set) — never clobbers slots a · `apps/lab/repositories/lab_repo.py:474`
+`set_header_message_id(send_id, message_id) -> None` — Surgically set ONE snapshot key (jsonb_set) — never clobbers slots a · `apps/lab/repositories/lab_repo.py:504`
 `set_program(send_id, program) -> None` — primary-and-transition §4.4: her program changed while the panel was · `apps/lab/repositories/lab_repo.py:184`
-`set_queue_reply(queue_id, reply_message_id) -> None` — Fill the reply anchor once the placeholder message id is known. · `apps/lab/repositories/lab_repo.py:570`
-`set_snapshot(send_id, snapshot) -> None` — Overwrite the typed snapshot (1-statement UPDATE — the create-time seed). · `apps/lab/repositories/lab_repo.py:466`
+`set_queue_reply(queue_id, reply_message_id) -> None` — Fill the reply anchor once the placeholder message id is known. · `apps/lab/repositories/lab_repo.py:600`
+`set_snapshot(send_id, snapshot) -> None` — Overwrite the typed snapshot (1-statement UPDATE — the create-time seed). · `apps/lab/repositories/lab_repo.py:496`
 `set_topic_thread(send_id, thread_id, restored, created_by) -> None` · `apps/lab/repositories/lab_repo.py:169`
 
 ## status
-`status_glyph(status, collected, cancel_reason) -> str` — The topic-title glyph, keyed on arrival status AND slot completeness · `apps/lab/features/board/render.py:101`
+`status_glyph(status, collected) -> str` — The topic-title glyph, keyed on arrival status AND slot completeness · `apps/lab/features/board/render.py:104`
 `status_line(verdict) -> str` — The fixed code-set first line of a per-file reply (hard-UZ on screen). · `apps/lab/features/board/templates.py:91`
 
 ## surfaces
@@ -174,7 +173,7 @@
 
 ## topic
 `topic() -> str` · `apps/lab/features/board/templates.py:56`
-`topic_title(send, passport_name, manager, collected, cancel_reason) -> str` — Personal-topic title: `⏳/🔵/🟢/🔴/📅/❌ Фамилия И.О. (Manager)`, clamped to · `apps/lab/features/board/render.py:125`
+`topic_title(send, passport_name, manager, collected) -> str` — Personal-topic title: `⏳/🔵/🟢/🔴/❌ Фамилия И.О. (Manager)`, clamped to · `apps/lab/features/board/render.py:122`
 
 ## upsert
 `upsert_surface(send_id, room_id, ids) -> None` — Nothing to record. · `apps/lab/repositories/lab_rooms_repo.py:148`
@@ -182,33 +181,34 @@
 
 ## other verbs
 `active() -> list[LabPartner]` · `apps/lab/repositories/lab_partners_repo.py:31`
-`arrived_sibling_names(send_id) -> list[str]` — Passport names of OTHER sends of the SAME lab that are `arrived`. · `apps/lab/repositories/lab_repo.py:402`
+`adopt_surfaces(old_send_id, new_send_id) -> None` — A reschedule hands the card, the topic and the pinned header from the · `apps/lab/repositories/lab_repo.py:238`
+`arrived_sibling_names(send_id) -> list[str]` — Passport names of OTHER sends of the SAME lab that are `arrived`. · `apps/lab/repositories/lab_repo.py:432`
 `back_no() -> str` · `apps/lab/features/board/templates.py:52`
 `bar_counter(filled, total) -> str` — The number under the progress bar — the bar shows the shape, this · `apps/lab/features/board/templates.py:142`
-`bump_attempt(queue_id, next_attempt_at) -> None` · `apps/lab/repositories/lab_repo.py:611`
-`by_thread(thread_id) -> LabSend | None` — Reverse lookup a live send by its bound topic thread (the intake seam). · `apps/lab/repositories/lab_repo.py:459`
+`bump_attempt(queue_id, next_attempt_at) -> None` · `apps/lab/repositories/lab_repo.py:641`
+`by_thread(thread_id) -> LabSend | None` — Reverse lookup a live send by its bound topic thread (the intake seam). · `apps/lab/repositories/lab_repo.py:489`
 `carried_forward_snapshot(previous, program, passport_name) -> LabSnapshot` — A NEW round seeded from a previous round's final snapshot (§4.6). · `apps/lab/models/snapshot.py:143`
 `checklist_groups(snapshot) -> tuple[tuple[str, tuple[tuple[str, bool], ...]], ...]` — The three groups as (title, rows) — the rich card's own shape. · `apps/lab/features/board/intake_render.py:191`
 `classify_freshness(form_date, today) -> Freshness` — ≤14d FRESH · else TOO_OLD (rejected). Undated forms never reach here — · `apps/lab/services/slotting.py:28`
 `closed_at(send_id) -> datetime | None` — The terminal event's timestamp for a NO_SHOW/CANCELLED send (F2-34 · `apps/lab/repositories/lab_repo.py:210`
 `closing_event_at(send_id) -> datetime | None` — The NEWEST closing event's created_at — COLLECTED / CANCELLED / · `apps/lab/repositories/lab_repo.py:221`
 `complete_collection(send_id, group_id, operator_id) -> str | None` — Close the round when the panel is full (lab-one §4.14). · `apps/lab/services/lab_intake_service.py:1687`
-`contact_dob(send_id) -> date | None` — Her passport birthdate, read FRESH at match time (design §2.1). · `apps/lab/repositories/lab_repo.py:381`
+`contact_dob(send_id) -> date | None` — Her passport birthdate, read FRESH at match time (design §2.1). · `apps/lab/repositories/lab_repo.py:411`
 `dead_letter_line() -> str` · `apps/lab/features/board/templates.py:108`
 `deviations(snap) -> list[tuple[str, Parameter]]` — Derived view: every filled slot's parameter whose flag is not normal, · `apps/lab/models/snapshot.py:167`
-`enqueue(send_id, file_id, file_kind, thread_id, category, next_attempt_at, status, source_message_id) -> int` — Insert the file's queue-journal row (fix-2 §4.11б: created FIRST OF ALL, · `apps/lab/repositories/lab_repo.py:531`
+`enqueue(send_id, file_id, file_kind, thread_id, category, next_attempt_at, status, source_message_id) -> int` — Insert the file's queue-journal row (fix-2 §4.11б: created FIRST OF ALL, · `apps/lab/repositories/lab_repo.py:561`
 `expected_line_for_snapshot(snap, now) -> str` — Extract the composer's inputs from a send snapshot: the RU labels of the · `apps/lab/services/expected_line.py:40`
 `fetch_bytes(file_id) -> bytes | None` — The file's raw bytes, straight from Telegram — the same route the · `apps/lab/services/passport_photo_source.py:59`
 `finding_entries(snap) -> list[dict[str, object]]` — Derived view (ф3 §4.4): one finding dict per filled slot flagged · `apps/lab/models/snapshot.py:179`
 `force_lang(language) -> None` — Render in the ROOM's language — the room decides, not the surface. · `apps/lab/features/board/render.py:57`
-`foreign_slotted_contact(content_hash, exclude_contact_id) -> ForeignDuplicate | None` — fix-2b §4.3 anti-fraud authority: has a byte-identical file (same · `apps/lab/repositories/lab_repo.py:424`
+`foreign_slotted_contact(content_hash, exclude_contact_id) -> ForeignDuplicate | None` — fix-2b §4.3 anti-fraud authority: has a byte-identical file (same · `apps/lab/repositories/lab_repo.py:454`
 `get(send_id) -> LabSend | None` · `apps/lab/repositories/lab_repo.py:120`
 `handle_join_request(event, registry, roster) -> None` — Decide one arrival. Never raises into the dispatcher. · `apps/lab/features/rooms/join.py:38`
 `has_event(send_id, event_type) -> bool` · `apps/lab/repositories/lab_repo.py:200`
 `header_line(send, snapshot, dates) -> str` — Zone 1 as PLAIN text — her program glyph and short name, nothing else. · `apps/lab/features/board/intake_render.py:153`
 `intake_file(send_id, file_id, file_kind, group_id, thread_id, operator_id, mime, source_message_id, attempt, queue_row_id, disarm_sibling_belt) -> bool` — Journal-first-of-all → download → capture → operator run → ONE posted · `apps/lab/services/lab_intake_service.py:726`
 `journal_drop(send_id, file_id, file_kind, thread_id, source_message_id) -> int` — Journal a file AT ARRIVAL (owner 2026-07-08, restart-loss fix): the · `apps/lab/services/lab_intake_service.py:684`
-`manager_pseudonym(send_id) -> str | None` — The pseudonym of the manager who owns this send's girl, for the topic · `apps/lab/repositories/lab_repo.py:365`
+`manager_pseudonym(send_id) -> str | None` — The pseudonym of the manager who owns this send's girl, for the topic · `apps/lab/repositories/lab_repo.py:395`
 `match_perception(facts, snapshot, file_kind, passport_dob, arrived_sibling_names, disarm_sibling_belt) -> MatchVerdict` — The whole matcher: one reading + her panel → slots, or an escalation. · `apps/lab/services/slot_matcher.py:477`
 `merge_snapshot_for_program(snap, program) -> LabSnapshot` — Re-cut the panel for a NEW program (fix-3 §4.14), keeping what survives. · `apps/lab/models/snapshot.py:124`
 `mime_of(file_id) -> str | None` — The mime recorded when the file was captured — None when the file has · `apps/lab/services/passport_photo_source.py:53`
@@ -216,13 +216,13 @@
 `not_came() -> str` · `apps/lab/features/board/templates.py:36`
 `open_topic(send_id, operator_id) -> int` — Ensure the personal topic exists (create / rebuild) and return its id. · `apps/lab/services/board_service.py:259`
 `parameter_from_row(raw) -> Parameter` — One printed table row → one stored `Parameter`. · `apps/lab/services/slot_matcher.py:237`
-`passport_files(send_id) -> list[FileRef]` — Files to re-post on rebuild (LAB1: just the passport photo). · `apps/lab/repositories/lab_repo.py:263`
-`program_emoji(program) -> str` — The lab card's program glyph — 🤰 carrying mother · 👶 donor · 👑 both. · `apps/lab/features/board/render.py:151`
+`passport_files(send_id) -> list[FileRef]` — Files to re-post on rebuild (LAB1: just the passport photo). · `apps/lab/repositories/lab_repo.py:293`
+`program_emoji(program) -> str` — The lab card's program glyph — 🤰 carrying mother · 👶 donor · 👑 both. · `apps/lab/features/board/render.py:147`
 `progress_bar(filled, total) -> str` — The collection's shape in 8 cells (fix-3 §4.17): 🟩 filled, ⬜ pending. · `apps/lab/features/board/intake_render.py:65`
 `prune_orphan_files(root, now_ts, max_age_s) -> int` — Delete EVERY file under `root` older than `max_age_s` (all types — the local · `apps/lab/services/lab_orphan_sweep.py:21`
-`read_snapshot(send_id) -> LabSnapshot` — Validate the typed snapshot off the jsonb column (DB = source of truth). · `apps/lab/repositories/lab_repo.py:485`
+`read_snapshot(send_id) -> LabSnapshot` — Validate the typed snapshot off the jsonb column (DB = source of truth). · `apps/lab/repositories/lab_repo.py:515`
 `record(send_id, inp, operator_id, file_kind, dialog_id, blood_type, sibling_belt_disarmed) -> dict[str, Any]` — The tool's write path (CODE authority): atomically read the snapshot · `apps/lab/services/lab_intake_service.py:366`
-`redue(queue_id, next_attempt_at, category) -> None` — Re-arm the existing journal row after a failed run — flips a born- · `apps/lab/repositories/lab_repo.py:578`
+`redue(queue_id, next_attempt_at, category) -> None` — Re-arm the existing journal row after a failed run — flips a born- · `apps/lab/repositories/lab_repo.py:608`
 `registry_from_partners(rows, room_rows) -> LabRegistry` — Join active labs to their rooms (`LabProvider.registry` startup snapshot). · `apps/lab/config.py:78`
 `resolve_mixup_answer(send_id, group_id, thread_id, facts) -> MixupOutcome` — The worker answered the ONE mix-up question (§4.6a). · `apps/lab/services/lab_intake_service.py:1608`
 `resubmit_disarmed(intake, send_id, group_id, thread_id, operator_id, files) -> None` — Re-run the files a «no mix-up» answer cleared, with the sibling belt off · `apps/lab/features/board/intake_batch.py:194`
@@ -268,7 +268,7 @@
 `Slot` · `apps/lab/models/snapshot.py:39`
 `SlotDecision` — One operator-decided slot fill (which panel item, the analysis, its rows). · `apps/lab/services/slotting.py:38`
 `SlottingInput` — One file's routing facts, fed to the code authority. Built by · `apps/lab/services/slotting.py:66`
-`SurfaceDeps` — The optional collaborators that put a send's cards on screen. · `apps/lab/services/send_service.py:87`
+`SurfaceDeps` — The optional collaborators that put a send's cards on screen. · `apps/lab/services/send_service.py:85`
 
 ## errors
 `FileTooLargeForCloudError` — This process cannot fetch the file at all on a cloud session (§4.18). · `apps/lab/services/lab_intake_service.py:140`
@@ -284,7 +284,7 @@
 `LabSendWatchmanService` — Re-attempts every send whose board card never landed; pages the error · `apps/lab/services/lab_send_watchman.py:145`
 `NoRoomSurfaces` — The pre-rooms stand-in: no persisted surfaces, and writes go nowhere. · `apps/lab/repositories/lab_rooms_repo.py:134`
 `PassportPhotoSource` — The board card's photo-look source: a passport file's stored mime and, · `apps/lab/services/passport_photo_source.py:43`
-`SendService` · `apps/lab/services/send_service.py:103`
+`SendService` · `apps/lab/services/send_service.py:101`
 `SendServiceLabDispatcher` · `apps/lab/adapters/lab_link.py:19`
 `SnapshotCollectedSetReader` — Builds a CollectedSet from a send's snapshot + journal + files rows. · `apps/lab/adapters/collected_set.py:33`
 
