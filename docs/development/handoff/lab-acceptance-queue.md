@@ -115,9 +115,20 @@ fixes' tasks fresh from design §4.1–§4.4. Report the total task count to the
   `resolve_mixup_answer` contract.
 - The aiogram 3.30 bump reds the §16 permission field-set drift-locks IF Telegram grew a field
   — that is the lock working; re-verify after the bump, and run `/mock-sync` in the same task.
-- Owner-supplied prerequisites (two service numbers + two my.telegram.org api pairs) were asked
-  at the END of the Design session per his instruction; they are needed live only at phase 5's
-  live-fire task — if unanswered by then, 🔴 at that point.
+- Owner-supplied prerequisites, state as of 2026-08-06 EOD: the DEV service number is SUPPLIED
+  (+380 97 096 99 45, owner in chat); prod number + prod pair are DEFERRED (owner: «сейчас
+  только для дева»). The owner believed «две пары api_id/api_hash уже есть в .env.test» — the
+  file holds ONE pair (`.env.test:42-43`, `TELEGRAM_API_ID=34193717`), and it is the pair the
+  local Bot API container runs on. Platform fact verified at source
+  (core.telegram.org/api/obtaining_api_id): ONE api_id per phone number, no second app. OPEN
+  FORK, asked in chat: which number created 34193717 — (a) another/personal number → the dev
+  userbot gets its OWN pair created on the service number and queue §15's
+  userbot-never-on-the-Bot-API-pair separation HOLDS; (b) the service number itself → no second
+  pair is possible there, so dev either reuses 34193717 for the userbot (needs the owner's
+  explicit word overriding the §15 separation FOR DEV) or gets another number. The dev userbot
+  SESSION is created right after the fork answer (two-step non-interactive login; the owner
+  relays the code that arrives on the number; session file OUTSIDE the repo — volume-secret
+  rule).
 - This work lives on branch `worktree-lab-two-rooms-design`; merge to master is pending the
   owner's word / the main-checkout claim clearing.
 
