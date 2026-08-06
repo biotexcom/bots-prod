@@ -42,7 +42,9 @@ permission set + the bot's 7 admin rights with drift-locks.
   `resolve_used_update_types()`, drift-locked · twin lookup DB-only · speaker role stored at
   write time.
 - Member tags: APPROVED (owner «да тоже делаем…»); tag language follows the ROOM; UZ chief
-  doctor = «bosh shifokor» (the one non-verbatim word — owner may veto, one constant changes).
+  doctor = «bosh shifokor» (the one non-verbatim word — pinned by the session itself). Uzbek
+  wording is NEVER brought to the owner for veto or review — he does not read Uzbek (his
+  standing order, repeated 2026-08-06); correctness is the session's own duty.
 - New design's own calls (§2.2): NO code fallback for old clients (organizational update gate) ·
   the rich-edit probe gates №10 only · no shared rich-builder module (rule of three) · №9's
   three anchor seams · `soft_age_warning` flag stays (render dies) · №2's fold-thread deletion
