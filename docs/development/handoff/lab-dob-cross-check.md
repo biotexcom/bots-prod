@@ -138,10 +138,13 @@ analyses     : 1 entry, 'QONNING UMUMIY TAHLILI', 17 rows
 name-only rule plus the sibling belt. The schema constrains without truncating.
 
 ## NOT DONE / residual (mandatory)
-- **NOT merged into master.** Branch `worktree-lab-dob-design` holds the whole cycle (Design +
-  Plan + these 20 Execute commits). The backlog row says the cycle merges ONCE at the end
-  (owner 2026-08-05), so this is by instruction, not an oversight. Post-work merges; the
-  worktree is removed afterwards.
+- **MERGED early, on the owner's word (2026-08-06).** The phase is on master as merge commit
+  `563ac9178`, and the worktree + branch are gone. This REVERSES the earlier plan of merging at
+  Post-work: the owner asked for the merge so that Post-work could run in a fresh session
+  against master. It changes WHERE the review happens, not whether — Post-work still owns the
+  reviewer fan-out over this diff, and any finding it raises is fixed on master as its own
+  commit instead of on a branch. It was NOT a fast-forward (master had moved on); the three
+  conflicts and how each was resolved are in the merge commit's message.
 - **NOT deployed.** No push, no deploy — the owner's explicit ask is required for either.
 - **No live drop into a dev lab topic.** The DOB gate, the sibling belt, the mix-up question
   and the disarmed re-run are proven against the real Postgres, the real FSM storage and the
@@ -178,8 +181,12 @@ name-only rule plus the sibling belt. The schema constrains without truncating.
   task named.
 
 ## NEXT
-Post-work — invoke `dev-post-work` → review the phase's 20 commits
-(`e29b356ad..156785fad`), then merge + delete the cycle docs and seed the next phase.
+Post-work — invoke `dev-post-work`, **in a fresh session on `master` in `/root/clinic-bot`**
+(the owner's choice 2026-08-06; the worktree is gone). Review the phase's 21 commits — the
+diff is `git diff 60a196a69..563ac9178 -- apps libs tests ai docs/system`, or per-commit
+`git log --oneline e29b356ad..156785fad`. The MERGE step is already done, so Post-work's own
+work is: the reviewer fan-out, fixing what it finds directly on master, then deleting this
+hand-off + the design + the backlog row and seeding the next phase.
 
 ## OUT of scope
 - The doctor conveyor; the two-rooms concept (queue §11) and its «second look».
