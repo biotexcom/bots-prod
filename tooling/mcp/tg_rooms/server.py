@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 import structlog
+from mcp.server.fastmcp import FastMCP
 
 from tooling.mcp.tg_rooms.daemon.protocol import Command, Reply, decode_reply
 from tooling.mcp.tg_rooms.guard import record_prod_call
@@ -256,7 +257,9 @@ async def sync_group_members_core(
         )
         if not reply.ok or reply.result is None:
             raise RuntimeError(reply.error or "list_members failed")
-        present = {int(x) for x in reply.result["members"]}  # type: ignore[union-attr]
+        members = reply.result["members"]
+        assert isinstance(members, list)
+        present = {int(x) for x in members}
         report[str(room["language"])] = {
             "strangers_in_the_room": sorted(present - roster),
             "roster_never_joined": sorted(roster - present),
@@ -296,10 +299,8 @@ async def _links_of(store: RoomsStore, lab_id: int) -> Mapping[str, object]:
 # --- the MCP surface ----------------------------------------------------------
 
 
-def build_server() -> object:  # pragma: no cover — wiring, exercised by hand at T20
+def build_server() -> FastMCP:  # pragma: no cover — wiring, exercised by hand
     """Register the eight tools on a stdio MCP server."""
-    from mcp.server.fastmcp import FastMCP
-
     mcp = FastMCP("tg_rooms")
 
     def _parts(profile_name: ProfileName) -> tuple[Profile, SocketDaemon, RoomsStore]:
@@ -404,4 +405,4 @@ TOOL_CORES: Mapping[str, object] = {
 
 
 if __name__ == "__main__":  # pragma: no cover
-    build_server().run()  # type: ignore[attr-defined]
+    build_server().run()
