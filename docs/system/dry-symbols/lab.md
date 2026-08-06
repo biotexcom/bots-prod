@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 6f4a9d7b5 · symbols 229 · documented 157 · undocumented 72 -->
+<!-- generated: bb1337290 · symbols 231 · documented 159 · undocumented 72 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:204`
@@ -112,6 +112,11 @@
 `mark_no_show(send_id, operator_id) -> None` · `apps/lab/services/send_service.py:357`
 `mark_topic_swept(send_id) -> None` — NULL the thread + append `topic_deleted` (the sweep write-port target). · `apps/lab/repositories/lab_repo.py:381`
 
+## mirror
+`mirror_room_edit(msg, registry, roster, mirror, repo) -> None` — Carry a rewording into the twin room. Same flattening as a fresh line — · `apps/lab/features/rooms/handlers.py:175`
+`mirror_room_message(msg, registry, roster, mirror, repo) -> None` — Carry one human message into the twin room. · `apps/lab/features/rooms/handlers.py:160`
+`mirror_room_reaction(event, registry, mirror) -> None` — Put the same reaction on the twin, or take it off. · `apps/lab/features/rooms/handlers.py:191`
+
 ## overdue
 `overdue(now) -> list[OverdueTopic]` · `apps/lab/services/topic_sweep_source.py:64`
 `overdue_topics(quiet_cutoff, ceiling_cutoff) -> list[OverdueTopicRow]` — Sweep CANDIDATES: sends with a live topic that are either quiet since · `apps/lab/repositories/lab_repo.py:302`
@@ -213,7 +218,6 @@
 `match_perception(facts, snapshot, file_kind, passport_dob, arrived_sibling_names, disarm_sibling_belt) -> MatchVerdict` — The whole matcher: one reading + her panel → slots, or an escalation. · `apps/lab/services/slot_matcher.py:477`
 `merge_snapshot_for_program(snap, program) -> LabSnapshot` — Re-cut the panel for a NEW program (fix-3 §4.14), keeping what survives. · `apps/lab/models/snapshot.py:124`
 `mime_of(file_id) -> str | None` — The mime recorded when the file was captured — None when the file has · `apps/lab/services/passport_photo_source.py:53`
-`mirror_room_message(msg, registry, roster, mirror, repo) -> None` — Carry one human message into the twin room. Never raises at the caller. · `apps/lab/features/rooms/handlers.py:76`
 `no_show_line(date_str) -> str` — She did not come on the day she was due (never the press day). · `apps/lab/features/board/templates.py:132`
 `not_came() -> str` · `apps/lab/features/board/templates.py:36`
 `open_topic(send_id, operator_id) -> int` — Ensure the personal topic exists (create / rebuild) and return its id. · `apps/lab/services/board_service.py:259`

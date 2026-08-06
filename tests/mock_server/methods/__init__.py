@@ -48,6 +48,7 @@ from tests.mock_server.methods.profile import (
     handle_set_my_name,
     handle_set_my_short_description,
 )
+from tests.mock_server.methods.reactions import handle_set_message_reaction
 from tests.mock_server.methods.rich_messages import handle_send_rich_message
 
 __all__ = [
@@ -83,6 +84,7 @@ __all__ = [
     "handle_send_video",
     "handle_send_video_note",
     "handle_set_chat_member_tag",
+    "handle_set_message_reaction",
     "handle_set_my_description",
     "handle_set_my_name",
     "handle_set_my_short_description",

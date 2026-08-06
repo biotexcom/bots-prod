@@ -95,7 +95,12 @@ async def test_setup_webhook_passes_ip_address() -> None:
         app, bot, "https://x/webhook/telegram", "sec", ip="1.2.3.4"
     )
     bot.set_webhook.assert_awaited_once_with(
-        "https://x/webhook/telegram", secret_token="sec", ip_address="1.2.3.4"
+        "https://x/webhook/telegram",
+        secret_token="sec",
+        ip_address="1.2.3.4",
+        # T36/C9: the list travels with EVERY call — the drift-lock in
+        # tests/test_allowed_updates_drift.py owns what goes in it.
+        allowed_updates=None,
     )
 
 
@@ -104,7 +109,10 @@ async def test_setup_webhook_default_ip_is_none() -> None:
     app = FastAPI()
     await main._setup_webhook(app, bot, "https://x/webhook/telegram", "sec")
     bot.set_webhook.assert_awaited_once_with(
-        "https://x/webhook/telegram", secret_token="sec", ip_address=None
+        "https://x/webhook/telegram",
+        secret_token="sec",
+        ip_address=None,
+        allowed_updates=None,
     )
 
 

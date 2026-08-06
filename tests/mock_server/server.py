@@ -50,6 +50,7 @@ from tests.mock_server.methods import (
     handle_send_video,
     handle_send_video_note,
     handle_set_chat_member_tag,
+    handle_set_message_reaction,
     handle_set_my_description,
     handle_set_my_name,
     handle_set_my_short_description,
@@ -208,6 +209,10 @@ class FakeTelegramServer:
             ),
             "setChatMemberTag": lambda d: handle_set_chat_member_tag(d, chat_state),
             "createChatInviteLink": lambda d: handle_create_chat_invite_link(
+                d, chat_state
+            ),
+            # T36: the mirror puts the same reaction on the twin message.
+            "setMessageReaction": lambda d: handle_set_message_reaction(
                 d, chat_state
             ),
             # Bot profile (Phase S8) — set + get pairs share BotProfile state

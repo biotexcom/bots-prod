@@ -41,6 +41,7 @@ if TYPE_CHECKING:
         InputRichMessage,
         MediaUnion,
         Message,
+        ReactionTypeUnion,
         ReplyParameters,
     )
 
@@ -272,6 +273,23 @@ class GroupSender:
                 media=list(media),
                 message_thread_id=self._general_to_none(message_thread_id),
                 reply_parameters=reply_parameters,
+            ),
+        )
+
+    async def set_message_reaction(
+        self, chat_id: int, message_id: int, reaction: Sequence[ReactionTypeUnion]
+    ) -> None:
+        """Set (or, with an EMPTY sequence, clear) a message's reactions — T36.
+
+        Paced like every other group write: a reaction burst in a busy room draws
+        on the same 20/min budget as its messages, and the mirror sets one per
+        mirrored reaction. `kind="edit"` because that is what it is to Telegram's
+        budget — a change to an existing message, not a new one."""
+        await self._submit(
+            chat_id,
+            kind="edit",
+            run=lambda: self._bot.set_message_reaction(
+                chat_id=chat_id, message_id=message_id, reaction=list(reaction)
             ),
         )
 

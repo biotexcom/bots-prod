@@ -255,3 +255,153 @@ async def test_the_pair_emits_a_started_and_a_completed_event() -> None:
 
     names = {e["event"] for e in logs}
     assert {"room_mirror_started", "room_mirror_completed"} <= names
+
+
+async def test_an_edit_is_mirrored_and_the_previous_version_survives() -> None:
+    """The twin says the new words; the feed keeps BOTH — an `edit` row revises
+    the one before it and nothing is erased."""
+    previous = FeedRow(
+        room_id=UZ.room_id,
+        place="girl_topic",
+        message_id=900,
+        author_id=777,
+        author_kind=AuthorKind.HUMAN,
+        lang="uz",
+        text="Assalomu alaykum",
+        id=101,
+    )
+    twin_row = FeedRow(
+        room_id=RU.room_id,
+        place="girl_topic",
+        message_id=500,
+        author_id=777,
+        author_kind=AuthorKind.BOT_MIRROR,
+        lang="ru",
+    )
+    feed = _feed(twin_row)
+    feed.by_message.return_value = previous
+    bot = _bot()
+    sender = GroupSender(bot, sleeper=_instant)
+    mirror = RoomMirror(
+        sender=sender,
+        feed=feed,
+        translator=_translator("Добрый день"),
+        surfaces=_Surfaces({2: 77}),
+    )
+    try:
+        await mirror.mirror_edit(origin=UZ, twin=RU, msg=_msg(text="Xayrli kun"))
+    finally:
+        await sender.stop()
+
+    feed.append_edit.assert_awaited_once_with(previous, "Xayrli kun")
+    kwargs = bot.edit_message_text.await_args.kwargs
+    assert kwargs["message_id"] == 500
+    assert "Добрый день" in kwargs["text"]
+    assert kwargs["parse_mode"] == "HTML"
+
+
+async def test_an_edit_of_a_line_the_mirror_never_saw_is_ignored() -> None:
+    feed = _feed()
+    feed.by_message.return_value = None
+    bot = _bot()
+    sender = GroupSender(bot, sleeper=_instant)
+    mirror = RoomMirror(
+        sender=sender,
+        feed=feed,
+        translator=_translator(),
+        surfaces=_Surfaces({2: 77}),
+    )
+    try:
+        await mirror.mirror_edit(origin=UZ, twin=RU, msg=_msg(text="Xayrli kun"))
+    finally:
+        await sender.stop()
+
+    feed.append_edit.assert_not_awaited()
+    bot.edit_message_text.assert_not_awaited()
+
+
+async def test_a_standard_reaction_is_mirrored() -> None:
+    from libs.rooms.mirror import MirrorReaction
+
+    twin_row = FeedRow(
+        room_id=RU.room_id,
+        place="girl_topic",
+        message_id=500,
+        author_id=1,
+        author_kind=AuthorKind.BOT_MIRROR,
+        lang="ru",
+    )
+    bot = _bot()
+    sender = GroupSender(bot, sleeper=_instant)
+    mirror = RoomMirror(
+        sender=sender,
+        feed=_feed(twin_row),
+        translator=_translator(),
+        surfaces=_Surfaces({2: 77}),
+    )
+    try:
+        await mirror.mirror_reaction(
+            origin=UZ,
+            twin=RU,
+            reaction=MirrorReaction(message_id=900, actor_id=777, emoji=("👍",)),
+        )
+    finally:
+        await sender.stop()
+
+    kwargs = bot.set_message_reaction.await_args.kwargs
+    assert kwargs["message_id"] == 500
+    assert [r.emoji for r in kwargs["reaction"]] == ["👍"]
+
+
+async def test_removing_a_reaction_is_the_same_call_with_nothing_in_it() -> None:
+    from libs.rooms.mirror import MirrorReaction
+
+    twin_row = FeedRow(
+        room_id=RU.room_id,
+        place="girl_topic",
+        message_id=500,
+        author_id=1,
+        author_kind=AuthorKind.BOT_MIRROR,
+        lang="ru",
+    )
+    bot = _bot()
+    sender = GroupSender(bot, sleeper=_instant)
+    mirror = RoomMirror(
+        sender=sender,
+        feed=_feed(twin_row),
+        translator=_translator(),
+        surfaces=_Surfaces({2: 77}),
+    )
+    try:
+        await mirror.mirror_reaction(
+            origin=UZ,
+            twin=RU,
+            reaction=MirrorReaction(message_id=900, actor_id=777),
+        )
+    finally:
+        await sender.stop()
+
+    assert bot.set_message_reaction.await_args.kwargs["reaction"] == []
+
+
+async def test_a_reaction_on_a_line_with_no_twin_is_dropped() -> None:
+    from libs.rooms.mirror import MirrorReaction
+
+    bot = _bot()
+    sender = GroupSender(bot, sleeper=_instant)
+    mirror = RoomMirror(
+        sender=sender,
+        feed=_feed(None),
+        translator=_translator(),
+        surfaces=_Surfaces({2: 77}),
+    )
+    try:
+        await mirror.mirror_reaction(
+            origin=UZ,
+            twin=RU,
+            reaction=MirrorReaction(message_id=900, actor_id=777, emoji=("👍",)),
+        )
+    finally:
+        await sender.stop()
+
+    bot.set_message_reaction.assert_not_awaited()

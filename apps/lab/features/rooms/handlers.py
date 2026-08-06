@@ -13,7 +13,7 @@ from __future__ import annotations
 import structlog
 from aiogram import F, Router
 from aiogram.dispatcher.event.bases import SkipHandler
-from aiogram.types import Message
+from aiogram.types import Message, MessageReactionUpdated, ReactionTypeEmoji
 from dishka.integrations.aiogram import FromDishka, inject
 
 from apps.lab.config import LabConfig, lab_and_room_for_chat
@@ -23,7 +23,7 @@ from apps.lab.config import LabConfig, lab_and_room_for_chat
 # type only the type-checker can see resolves to a NameError inside `@inject`.
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.models.enums import FileKind
-from libs.rooms.mirror import MirrorMessage, RoomMirror
+from libs.rooms.mirror import MirrorMessage, MirrorReaction, RoomMirror
 from libs.rooms.models import RoomPlace, RoomRef
 from libs.rooms.roster import RoomRoster
 from libs.topics.topic_service import GENERAL_THREAD_ID
@@ -70,27 +70,52 @@ def create_room_mirror_router() -> Router:
         # this message; SkipHandler hands it on instead of swallowing it.
         raise SkipHandler
 
+    @router.edited_message()
+    @inject
+    async def on_room_edit(
+        msg: Message,
+        registry: FromDishka[dict[int, LabConfig]],
+        roster: FromDishka[RoomRoster],
+        mirror: FromDishka[RoomMirror],
+        repo: FromDishka[LabRepository],
+    ) -> None:
+        await mirror_room_edit(msg, registry, roster, mirror, repo)
+
+    @router.message_reaction()
+    @inject
+    async def on_room_reaction(
+        event: MessageReactionUpdated,
+        registry: FromDishka[dict[int, LabConfig]],
+        mirror: FromDishka[RoomMirror],
+    ) -> None:
+        await mirror_room_reaction(event, registry, mirror)
+
     return router
 
 
-async def mirror_room_message(
+async def _flatten(
     msg: Message,
     registry: dict[int, LabConfig],
     roster: RoomRoster,
-    mirror: RoomMirror,
     repo: LabRepository,
-) -> None:
-    """Carry one human message into the twin room. Never raises at the caller."""
+) -> tuple[RoomRef, RoomRef, MirrorMessage] | None:
+    """The aiogram→primitives boundary, shared by a fresh line and a rewording.
+
+    None means «not ours to carry», for one of four honest reasons: a chat that
+    is not one of our rooms, a lab whose second room does not exist yet, a
+    speaker the roster does not know, or a girl topic with no live send (plain
+    group chatter, the same judgement the board and the dialog make about it).
+    """
     assert msg.from_user is not None
     resolved = lab_and_room_for_chat(registry, msg.chat.id)
     if resolved is None:
-        return
+        return None
     cfg, room = resolved
     twin = _twin_of(cfg, room)
     if twin is None:
         # A lab with one room has nowhere to mirror to. Not an error — it is
         # every lab's state until its second room is bootstrapped.
-        return
+        return None
     role = await roster.role_of(cfg.lab_id, msg.from_user.id)
     if role is None:
         # The guard refuses an outsider before this ever runs; reaching here
@@ -101,20 +126,18 @@ async def mirror_room_message(
             room_id=room.room_id,
             user_id=msg.from_user.id,
         )
-        return
+        return None
     thread_id = msg.message_thread_id
     in_general = thread_id is None or thread_id == GENERAL_THREAD_ID
     place: RoomPlace = "general" if in_general else "girl_topic"
     send = None if in_general else await repo.by_thread(thread_id or 0)
-    if place == "girl_topic" and send is None:
-        # A girl topic with no live send is plain group chatter — the same
-        # judgement the board and the dialog make about it.
-        return
+    if not in_general and send is None:
+        return None
     file = _file_of(msg)
-    await mirror.mirror_message(
-        origin=room,
-        twin=twin,
-        msg=MirrorMessage(
+    return (
+        room,
+        twin,
+        MirrorMessage(
             message_id=msg.message_id,
             from_id=msg.from_user.id,
             from_name=msg.from_user.full_name,
@@ -130,5 +153,85 @@ async def mirror_room_message(
                 if msg.reply_to_message is not None
                 else None
             ),
+        ),
+    )
+
+
+async def mirror_room_message(
+    msg: Message,
+    registry: dict[int, LabConfig],
+    roster: RoomRoster,
+    mirror: RoomMirror,
+    repo: LabRepository,
+) -> None:
+    """Carry one human message into the twin room."""
+    flat = await _flatten(msg, registry, roster, repo)
+    if flat is None:
+        return
+    room, twin, mirrored = flat
+    await mirror.mirror_message(origin=room, twin=twin, msg=mirrored)
+
+
+async def mirror_room_edit(
+    msg: Message,
+    registry: dict[int, LabConfig],
+    roster: RoomRoster,
+    mirror: RoomMirror,
+    repo: LabRepository,
+) -> None:
+    """Carry a rewording into the twin room. Same flattening as a fresh line —
+    what differs is only what the mirror DOES with it."""
+    flat = await _flatten(msg, registry, roster, repo)
+    if flat is None:
+        return
+    room, twin, mirrored = flat
+    await mirror.mirror_edit(origin=room, twin=twin, msg=mirrored)
+
+
+async def mirror_room_reaction(
+    event: MessageReactionUpdated,
+    registry: dict[int, LabConfig],
+    mirror: RoomMirror,
+) -> None:
+    """Put the same reaction on the twin, or take it off.
+
+    Two things are dropped here, at the aiogram boundary where they are visible:
+    OUR OWN reaction (C4 — the bot setting a reaction on the twin comes back as
+    an update, and mirroring it would set it again, forever), and any emoji the
+    Bot API will not let a bot set (custom or paid). A skipped emoji is INFO, not
+    a failure: the message still carries every standard reaction beside it."""
+    resolved = lab_and_room_for_chat(registry, event.chat.id)
+    if resolved is None:
+        return
+    cfg, room = resolved
+    twin = _twin_of(cfg, room)
+    if twin is None:
+        return
+    if event.user is None or event.user.is_bot or event.actor_chat is not None:
+        # An anonymous admin reacts as `actor_chat` (the chat itself) and our own
+        # mirrored reaction comes back as the bot — neither is a person's act.
+        logger.debug(
+            "room_reaction_echo_dropped",
+            room_id=room.room_id,
+            message_id=event.message_id,
+        )
+        return
+    standard = tuple(
+        r.emoji for r in event.new_reaction if isinstance(r, ReactionTypeEmoji)
+    )
+    if len(standard) != len(event.new_reaction):
+        logger.info(
+            "room_reaction_unmirrored",
+            room_id=room.room_id,
+            message_id=event.message_id,
+            kinds=[r.type for r in event.new_reaction],
+        )
+    await mirror.mirror_reaction(
+        origin=room,
+        twin=twin,
+        reaction=MirrorReaction(
+            message_id=event.message_id,
+            actor_id=event.user.id,
+            emoji=standard,
         ),
     )

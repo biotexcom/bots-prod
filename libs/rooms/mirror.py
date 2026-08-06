@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Protocol
 from uuid import uuid4
 
 import structlog
-from aiogram.types import ReplyParameters
+from aiogram.types import ReactionTypeEmoji, ReplyParameters
 from structlog.contextvars import bound_contextvars
 
 from libs.rooms.feed import FeedRow, RoomFeed
@@ -149,6 +149,80 @@ class RoomMirror:
                 message_id=msg.message_id,
                 twin_message_id=posted_id,
             )
+
+    async def mirror_edit(
+        self, *, origin: RoomRef, twin: RoomRef, msg: MirrorMessage
+    ) -> None:
+        """Somebody reworded a line. The twin says the new words; the feed keeps
+        BOTH — an `edit` row `revises` the one before it and nothing is erased,
+        because the record of what was said at the time is the point of a feed.
+        """
+        previous = await self._feed.by_message(origin.room_id, msg.message_id)
+        if previous is None:
+            # A line the mirror never saw (it predates the feed) — there is no
+            # twin to correct and nothing to revise.
+            logger.debug(
+                "room_edit_unknown_message",
+                room_id=origin.room_id,
+                message_id=msg.message_id,
+            )
+            return
+        await self._feed.append_edit(previous, msg.text or "")
+        twin_row = await self._feed.twin_of(origin.room_id, msg.message_id)
+        if twin_row is None:
+            logger.warning(
+                "room_edit_no_twin",
+                room_id=origin.room_id,
+                message_id=msg.message_id,
+            )
+            return
+        text = await self._twin_text(msg, origin=origin, twin=twin)
+        if text is None:
+            # The words were removed entirely — there is nothing to say in their
+            # place, and blanking the twin would erase the speaker's name too.
+            return
+        await self._sender.edit_message_text(
+            twin.group_id,
+            twin_row.message_id,
+            compose_relayed_speech(msg.speaker_role, msg.from_name, text),
+            parse_mode="HTML",
+        )
+        logger.info(
+            "room_edit_mirrored",
+            room_id=origin.room_id,
+            twin_room_id=twin.room_id,
+            message_id=msg.message_id,
+            twin_message_id=twin_row.message_id,
+        )
+
+    async def mirror_reaction(
+        self, *, origin: RoomRef, twin: RoomRef, reaction: MirrorReaction
+    ) -> None:
+        """Put the same reaction on the twin — or take it off.
+
+        An EMPTY `emoji` IS the removal: Telegram reports a removal as the same
+        update with nothing left in it, and `setMessageReaction` clears with an
+        empty list, so one code path serves both and neither needs a flag."""
+        twin_row = await self._feed.twin_of(origin.room_id, reaction.message_id)
+        if twin_row is None:
+            logger.debug(
+                "room_reaction_no_twin",
+                room_id=origin.room_id,
+                message_id=reaction.message_id,
+            )
+            return
+        await self._sender.set_message_reaction(
+            twin.group_id,
+            twin_row.message_id,
+            [ReactionTypeEmoji(emoji=e) for e in reaction.emoji],
+        )
+        logger.info(
+            "room_reaction_mirrored",
+            room_id=origin.room_id,
+            twin_room_id=twin.room_id,
+            message_id=reaction.message_id,
+            emoji=list(reaction.emoji),
+        )
 
     async def _twin_thread(self, twin: RoomRef, msg: MirrorMessage) -> int | None:
         """Where in the twin room this line belongs.

@@ -175,7 +175,12 @@ def _resolve_webhook_ip(settings: object) -> str | None:
 
 
 async def _set_webhook_forever(
-    bot: Bot, url: str, secret: str, *, ip: str | None = None
+    bot: Bot,
+    url: str,
+    secret: str,
+    *,
+    ip: str | None = None,
+    allowed_updates: list[str] | None = None,
 ) -> None:
     """Register the webhook, retrying with capped backoff until Telegram accepts.
 
@@ -187,13 +192,21 @@ async def _set_webhook_forever(
 
     `ip` pins Telegram to a fixed IPv4 (bypasses DuckDNS resolution); carried on
     every retry so the loop never reverts to the DNS-dependent path.
+    `allowed_updates` is carried for the same reason — a retry that omitted it
+    would silently narrow the set back to Telegram's default and switch off
+    every update type that is not in it (C9).
     """
     delay = 5.0
     attempt = 0
     while True:
         try:
             async with asyncio.timeout(30):
-                await bot.set_webhook(url, secret_token=secret, ip_address=ip)
+                await bot.set_webhook(
+                    url,
+                    secret_token=secret,
+                    ip_address=ip,
+                    allowed_updates=allowed_updates,
+                )
         except asyncio.CancelledError:
             raise
         except (TimeoutError, TelegramAPIError, OSError):
@@ -218,7 +231,13 @@ def _on_webhook_task_done(task: asyncio.Task[None]) -> None:
 
 
 async def _setup_webhook(
-    app: FastAPI, bot: Bot, url: str, secret: str, *, ip: str | None = None
+    app: FastAPI,
+    bot: Bot,
+    url: str,
+    secret: str,
+    *,
+    ip: str | None = None,
+    allowed_updates: list[str] | None = None,
 ) -> None:
     """Set the webhook, but never let a transient failure crash startup.
 
@@ -229,15 +248,32 @@ async def _setup_webhook(
 
     `ip` pins Telegram to a fixed IPv4 (skips DuckDNS resolution); forwarded to
     the inline attempt AND the retry task.
+
+    `allowed_updates` REPLACES Telegram's default set, which omits
+    `message_reaction` and `chat_join_request` entirely — the two rooms need
+    both. It is computed from the dispatcher's OWN registrations
+    (`resolve_used_update_types`) rather than written by hand, so a new handler
+    type is asked for the moment it exists and a retired one stops being asked
+    for; `tests/test_allowed_updates_drift.py` is what keeps that true.
     """
     try:
         async with asyncio.timeout(15):
-            await bot.set_webhook(url, secret_token=secret, ip_address=ip)
-        logger.info("telegram_webhook_set", url=url, attempt=0)
+            await bot.set_webhook(
+                url,
+                secret_token=secret,
+                ip_address=ip,
+                allowed_updates=allowed_updates,
+            )
+        logger.info(
+            "telegram_webhook_set", url=url, attempt=0, updates=allowed_updates
+        )
     except (TimeoutError, TelegramAPIError, OSError):
         logger.warning("telegram_webhook_deferred", url=url)
         task = asyncio.create_task(
-            _set_webhook_forever(bot, url, secret, ip=ip), name="set-webhook-retry"
+            _set_webhook_forever(
+                bot, url, secret, ip=ip, allowed_updates=allowed_updates
+            ),
+            name="set-webhook-retry",
         )
         task.add_done_callback(_on_webhook_task_done)
         app.state.webhook_task = task
@@ -423,7 +459,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         webhook_url = f"https://{settings.domain}/webhook/telegram"
         webhook_ip = _resolve_webhook_ip(settings)
         await _setup_webhook(
-            app, bot, webhook_url, settings.telegram_webhook_secret, ip=webhook_ip
+            app,
+            bot,
+            webhook_url,
+            settings.telegram_webhook_secret,
+            ip=webhook_ip,
+            # C9: computed AFTER feature discovery above, so the list is exactly
+            # what the registered routers actually handle.
+            allowed_updates=sorted(dp.resolve_used_update_types()),
         )
 
         await dp.emit_startup(bot=bot, dispatcher=dp)

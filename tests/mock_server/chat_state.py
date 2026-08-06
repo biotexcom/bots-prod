@@ -149,6 +149,10 @@ class ChatState:
         # T29: who the bot let into a room, who it refused, and what tag each
         # approved person carries — the join flow's whole observable outcome.
         self.membership = MembershipState()
+        # T36: (chat_id, message_id) -> the standard emoji currently on it.
+        # A removal DROPS the key rather than storing an empty list, so
+        # «has no reactions» is one condition and not two.
+        self.reactions: dict[tuple[int, int], list[str]] = {}
         # Use random base to avoid collisions in parallel tests
         self._message_id_counter: int = random.randint(100000, 900000000)
         self._thread_id_counter: int = random.randint(1000, 9000)

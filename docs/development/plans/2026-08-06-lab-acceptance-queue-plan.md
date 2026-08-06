@@ -2386,9 +2386,30 @@ Commit: `feat(lab-acceptance-queue): T35 the mirror — every human word reaches
 
 ### T36 — Edits, reactions, and the explicit `allowed_updates` (C4, C9)
 
-**Files:** `apps/lab/features/rooms/handlers.py` (`edited_message`, `message_reaction`) ·
-`main.py` (`_setup_webhook` gains `allowed_updates`) · NEW `tests/test_allowed_updates_drift.py` ·
-tests.
+**AMENDED at Execute (A-E3-11) — the `setMessageReaction` MOCK ROUTE lands here, not at T39.**
+The parity drift-lock greps production `bot.<method>(` calls, so the moment this task's reaction arm
+exists the lock is RED and every commit after it would be red until T39. The red-then-green proof
+still happened — it is recorded in this task's commit — but the GREEN half has to land in the same
+commit, because «a task is DONE only with the full suite green» outranks the order the plan wrote
+them in. T39 keeps the rest of its list: the two `UpdateBuilder` entries, the feature tests, the
+skill's coverage table and `/mock-sync`.
+
+**AMENDED at Execute (A-E3-12) — the reaction call rides `GroupSender`.** Norms §10: where the
+sender has no method for a new API call, the task ADDS it there rather than reaching for the raw
+`bot`. `GroupSender.set_message_reaction` is `kind="edit"` — that is what a reaction is to
+Telegram's per-chat budget.
+
+**AMENDED at Execute (A-E3-13) — the echo drop is WIDER than C4 asked for.** C4 named the bot's own
+reaction; an ANONYMOUS ADMIN's reaction arrives with `user=None` and `actor_chat` set to the chat
+itself, which is not a person's act either and has no roster identity to carry. Both are dropped at
+the aiogram boundary, where the distinction is visible.
+
+**Files:** `apps/lab/features/rooms/handlers.py` (`edited_message`, `message_reaction`, and the
+`_flatten` helper both message arms now share) · `libs/rooms/mirror.py` (`mirror_edit`,
+`mirror_reaction`) · `libs/telegram/group_sender.py` (`set_message_reaction`) ·
+`main.py` (both `set_webhook` call sites gain `allowed_updates`) · NEW
+`tests/test_allowed_updates_drift.py` · NEW `tests/mock_server/methods/reactions.py` +
+`tests/mock_server/chat_state.py` + `server.py` (A-E3-11) · tests.
 
 **Rules**
 - `set_webhook(..., allowed_updates=sorted(dp.resolve_used_update_types()))` at BOTH call sites

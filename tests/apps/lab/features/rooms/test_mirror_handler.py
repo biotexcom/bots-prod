@@ -14,10 +14,24 @@ from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
-from aiogram.types import Chat, Document, Message, PhotoSize, User
+import structlog
+from aiogram.types import (
+    Chat,
+    Document,
+    Message,
+    MessageReactionUpdated,
+    PhotoSize,
+    ReactionTypeCustomEmoji,
+    ReactionTypeEmoji,
+    User,
+)
 
 from apps.lab.config import LabConfig
-from apps.lab.features.rooms.handlers import mirror_room_message
+from apps.lab.features.rooms.handlers import (
+    mirror_room_edit,
+    mirror_room_message,
+    mirror_room_reaction,
+)
 from apps.lab.models.send import LabSend
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.models.enums import SpeakerRole
@@ -181,3 +195,97 @@ def test_the_mirror_never_sees_a_bot_message() -> None:
     rooms = Path("apps/lab/features/rooms/__init__.py").read_text(encoding="utf-8")
     assert "TopicGroupGuard" in rooms
     assert "router.message.outer_middleware(" in rooms
+
+
+def _reaction(
+    *,
+    emoji: list[object] | None = None,
+    user: User | None = None,
+    actor_chat: Chat | None = None,
+) -> MessageReactionUpdated:
+    return MessageReactionUpdated(
+        chat=Chat(id=_UZ_GROUP, type="supergroup"),
+        message_id=900,
+        date=datetime(2026, 8, 6, tzinfo=UTC),
+        old_reaction=[],
+        new_reaction=emoji or [],
+        user=user or User(id=_SPEAKER, is_bot=False, first_name="S"),
+        actor_chat=actor_chat,
+    )
+
+
+async def test_a_standard_reaction_reaches_the_mirror() -> None:
+    mirror = AsyncMock(spec=RoomMirror)
+
+    await mirror_room_reaction(
+        _reaction(emoji=[ReactionTypeEmoji(emoji="👍")]), _REGISTRY, mirror
+    )
+
+    assert mirror.mirror_reaction.await_args.kwargs["reaction"].emoji == ("👍",)
+
+
+async def test_a_custom_emoji_reaction_is_skipped_not_crashed() -> None:
+    """A bot cannot set a custom or paid emoji. The message still carries every
+    STANDARD reaction beside it, and the skip is INFO, not a failure."""
+    mirror = AsyncMock(spec=RoomMirror)
+
+    with structlog.testing.capture_logs() as logs:
+        await mirror_room_reaction(
+            _reaction(
+                emoji=[
+                    ReactionTypeEmoji(emoji="👍"),
+                    ReactionTypeCustomEmoji(custom_emoji_id="5379"),
+                ]
+            ),
+            _REGISTRY,
+            mirror,
+        )
+
+    assert mirror.mirror_reaction.await_args.kwargs["reaction"].emoji == ("👍",)
+    assert any(e["event"] == "room_reaction_unmirrored" for e in logs)
+
+
+async def test_the_bots_own_reaction_does_not_loop() -> None:
+    """C4: the bot setting a reaction on the twin comes back as an update, and
+    mirroring THAT would set it again — forever."""
+    mirror = AsyncMock(spec=RoomMirror)
+
+    await mirror_room_reaction(
+        _reaction(
+            emoji=[ReactionTypeEmoji(emoji="👍")],
+            user=User(id=1, is_bot=True, first_name="bot"),
+        ),
+        _REGISTRY,
+        mirror,
+    )
+
+    mirror.mirror_reaction.assert_not_awaited()
+
+
+async def test_an_anonymous_admins_reaction_is_dropped_too() -> None:
+    mirror = AsyncMock(spec=RoomMirror)
+
+    await mirror_room_reaction(
+        _reaction(
+            emoji=[ReactionTypeEmoji(emoji="👍")],
+            actor_chat=Chat(id=_UZ_GROUP, type="supergroup"),
+        ),
+        _REGISTRY,
+        mirror,
+    )
+
+    mirror.mirror_reaction.assert_not_awaited()
+
+
+async def test_an_edit_reaches_the_mirrors_edit_arm(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    mirror = AsyncMock(spec=RoomMirror)
+    send = make_lab_send(send_id=5, lab_id=LAB_ID, topic_thread_id=55)
+
+    await mirror_room_edit(
+        _message(text="Xayrli kun"), _REGISTRY, _roster(), mirror, _repo(send)
+    )
+
+    mirror.mirror_message.assert_not_awaited()
+    assert mirror.mirror_edit.await_args.kwargs["msg"].text == "Xayrli kun"
