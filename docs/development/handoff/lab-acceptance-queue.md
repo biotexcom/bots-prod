@@ -73,9 +73,20 @@ permission set + the bot's 7 admin rights with drift-locks.
   `own_batch` cut in the conductor, because the conductor batches a topic's lines into ONE turn.
 
 ## SCOPE of next step
-**Execute** the plan, task by task, in the order the §6 graph fixes. Start with T0 (the
-reconcile — no code), then T1–T14. **STOP at the LIVE GATE** after T14 and hand back to the owner
-for live acceptance; phases 5–7 (T15–T46) are a LATER Execute session and re-run T0 first.
+**Execute — session E1 of THREE** (the owner split it 2026-08-06; the plan is NOT split, its §6a
+carries the boundaries):
+
+| Session | Range | Tasks |
+|---|---|---|
+| **E1 — the next one** | T0 → T14 | 15 |
+| — | **LIVE GATE** — the owner accepts the fixes live, escalations calm | — |
+| E2 | T15 → T31 | 17 |
+| E3 | T32 → T46 | 15 |
+
+E1 starts with T0 (the reconcile — no code), then T1–T14, and **STOPS at the LIVE GATE**. Every
+session re-runs T0 at its head and re-reads this file's `## NOT DONE / residual` first. **One
+Post-work for the whole row, after E3** — the design's «seven phases» are internal stages of ONE
+cycle phase.
 
 **Session-model split (`.claude/rules/agent-models.md`) — read before starting:**
 - T12 and T41 author BRAIN wording that lands in `ai/**` verbatim. The brain-wording row WINS

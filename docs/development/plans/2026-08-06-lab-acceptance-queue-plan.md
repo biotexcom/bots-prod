@@ -9,6 +9,8 @@
 > Executor: `dev-execute` in a fresh session. Subagents are FORBIDDEN for this work.
 > **Task count: 47** (T0 reconcile · T1–T14 the nine fixes · T15–T29 rooms exist ·
 > T30–T39 rooms mirror · T40–T46 narrowing + teardown).
+> **Executed in THREE fresh sessions — E1 = T0–T14 · LIVE GATE · E2 = T15–T31 · E3 = T32–T46**
+> (owner 2026-08-06). The plan itself is NOT split: §0–§6 govern all three. See **§6a**.
 >
 > **Two gates inside this plan, both blocking:**
 > 1. **LIVE GATE** between T14 and T15 (queue §11 (11)): the fixes must be accepted live and the
@@ -450,7 +452,7 @@ day; their rows carry his ruling and his verbatim words.
 | **C12** | Twin lookup — Redis cache or DB? | **DB only** (`room_messages.mirror_of` + index `(room_id, message_id)`). A Redis cache would be a second source of truth for a fact the feed must hold anyway. |
 | **C13** | `place` — enum or text? | TEXT values `general` / `girl_topic`, typed in code as a `Literal` (the `brain_dialogs` precedent). `room_id` is an FK to `rooms.id`, never a parallel text enum. |
 | **C14** | What happens when the second room's topic creation fails? | `ensure_send_surface` is per-room and idempotent by persisted state. A failed room leaves its `room_send_surfaces` row absent; the watchman sweep re-attempts. The mirror SKIPS a room with no surface row and logs `room_mirror_no_twin_surface` at WARNING — it never posts a girl's line into General. |
-| **C15** | The fixes rewrite the seams the concept half names. | **T0 is a mandatory reconcile task** and it RE-RUNS at the T15 boundary (the phase-5 entry step), because T1–T14 land in between. This plan names BEHAVIOUR + symbols, never line numbers, for exactly this reason. |
+| **C15** | The fixes rewrite the seams the concept half names. | **T0 is a mandatory reconcile task** and it runs at the head of EVERY Execute session — E1, E2 and E3 (§6a) — because the tree moves in between. This plan names BEHAVIOUR + symbols, never line numbers, for exactly this reason. |
 | **C16** | Does the potential-side manager card lose anything at teardown? | No. The manager keeps send/reschedule/close/change-program; only the lab CORRESPONDENCE arms die (thread performer=lab, unread badges, «Ответить/Прочитано» for lab). The DOCTOR arms are untouched. |
 | **C17** | Which language does a Claude answer arrive in? | UZ, as today (`output_language="uz"`, `guard_uzbek_latin` at the engine seam). The RU room receives the translated twin (C6). |
 | **C18** | Who resolves a speaker's ROLE for `compose_relayed_speech`? | `RoomRoster.role_of(lab_id, telegram_id)` → `SpeakerRole`, resolved at WRITE time and stored on the feed row (`speaker_role`), so a later role change never rewrites history. |
@@ -537,13 +539,43 @@ cap on any card shard T45 adds) · `tests/mock_server/tests/test_api_parity_drif
 
 ---
 
+## 6a. Execute sessions — THREE parts, ONE file (owner 2026-08-06)
+
+The owner split Execute into three fresh sessions. The PLAN is not split: §0–§6 govern all three
+parts, and duplicating them into three files is how the cancelled plan's part 2 became «not
+followable without part 1». Each session `/clear`s, reads this file, and works its own range.
+
+| Session | Range | Tasks | State at its end |
+|---|---|---|---|
+| **E1** | T0 → T14 | 15 | All nine fixes shipped; stops EXACTLY at the live gate |
+| — | **LIVE GATE** | — | The owner accepts the fixes live; escalation traffic is calm |
+| **E2** | T15 → T31 | 17 | Rooms exist, a send has its card+topic in EVERY room, and the repaint seam already covers N copies |
+| **E3** | T32 → T46 | 15 | The mirror, the narrowed brain, the teardown, the docs, the green gate |
+
+**Why the second cut falls at T31 and not at T30** (the round-16 boundary): T30 creates the card
+and topic in every room, and T31 teaches the seam to repaint all of them. Cutting between them
+would leave dev in a «four copies exist, two get repainted» state that the next session would have
+to repair before it could start. One extra task buys that away.
+
+**Every session's first act is T0's re-grep** (§7 T0 runs at the head of E1, E2 and E3) — the tree
+moves between sessions, and this plan names behaviour and symbols, never line numbers, for exactly
+that reason. E2 and E3 additionally re-read the hand-off's `## NOT DONE / residual` before writing
+code.
+
+**One Post-work for the whole row.** The design's «seven phases» are internal stages of ONE cycle
+phase — one backlog row, one design, one hand-off — so Post-work runs ONCE, after E3, and it is
+what deletes the plan, the hand-off and the backlog row.
+
+---
+
 ## 7. Tasks
 
 ### T0 — Reconcile with the live tree (NO code)
 
 **Why:** this plan is written against `worktree-lab-two-rooms-design` at the base recorded in the
-hand-off. Master moves; and the phase-5 half is written against a tree that T1–T14 will have
-changed. T0 runs TWICE: once before T1, and again as the first step of T15.
+hand-off. Master moves; and the concept half is written against a tree that T1–T14 will have
+changed. **T0 runs THREE times — at the head of E1, E2 and E3** (§6a), each time against the tree
+that session will actually execute against.
 
 **Steps**
 1. `git log --oneline -30 -- apps/lab apps/potential libs/telegram libs/flows` — read what moved.
