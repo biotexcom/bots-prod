@@ -15,6 +15,11 @@ scaffolding that blesses a future violation is worse than none.
 It SHRANK at queue №10 (3 → 2): `handlers.py` held the third entry for the [📋]
 toggle, which repainted only the message the operator pressed. The card is a rich
 message now and the client does the expanding, so that write does not exist.
+
+T31 GENERALISED the seam from one pair to N rooms rather than building a second
+one, so this stays ONE lock: `sync_card_copies` enumerates `room_send_surfaces`
+and repaints every copy in its own room's language. The allowlist did not grow —
+the two entries are still CREATES, and a create has no second copy to repaint.
 """
 
 from __future__ import annotations
@@ -106,3 +111,14 @@ def test_the_allowlist_never_grows() -> None:
 def test_the_seam_itself_still_writes_cards() -> None:
     """The lock is worthless if the seam stops being the thing that writes."""
     assert _card_write_lines(Path(_SEAM))
+
+
+def test_the_allowlist_is_still_shrink_only() -> None:
+    """T31: generalising the seam to N rooms must not have bought an exemption.
+
+    The number is the point, not the names: every widening of what the seam
+    covers is a chance to quietly excuse one more single-copy write, and the two
+    that remain are CREATES — `ensure_send_surface` and `post_topic_anchor`
+    bring a copy into existence, which is not a repaint.
+    """
+    assert len(_SINGLE_COPY_ALLOWLIST) <= 2

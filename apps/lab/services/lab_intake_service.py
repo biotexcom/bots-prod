@@ -51,6 +51,7 @@ from apps.lab.models.enums import FileVerdict, LabEventType
 from apps.lab.models.snapshot import FileTrail, finding_entries
 from apps.lab.models.snapshot import deviations as snapshot_deviations
 from apps.lab.providers.dialog import LabDialogProcessManager
+from apps.lab.repositories.lab_rooms_repo import LabRoomsRepository
 from apps.lab.services.intake_queue_poller import RETRY_TRANSIENT_S, retry_seconds
 from apps.lab.services.slot_matcher import (
     Escalation,
@@ -291,6 +292,7 @@ class LabIntakeService:
         "_redis",
         "_registry",
         "_repo",
+        "_rooms",
         "_sender",
         "_sink",
         "_storage",
@@ -311,6 +313,7 @@ class LabIntakeService:
         operator_pool: LabOperatorPool,
         sink: CandidateLabSink | None = None,
         registry: dict[int, LabConfig] | None = None,
+        rooms: LabRoomsRepository | None = None,
         recorder: DialogRecorder | None = None,
         conductor: TopicTurnConductor | None = None,
         prefetcher: VisionPrefetchService | None = None,
@@ -336,6 +339,9 @@ class LabIntakeService:
         self._sink = sink
         # 1d §9А(в): lab_source = the registry lab name (CODE-supplied).
         self._registry = registry or {}
+        # T31: where this send's cards live in every room. Absent → the
+        # repaint seam falls back to the single pre-rooms pair.
+        self._rooms = rooms
         # Row 27 glance fork: the per-topic conductor a non-analysis file's marker
         # line is submitted to. None → the fork is off (legacy) and every file
         # takes the analysis arm (a WARNING flags the missing wiring).
@@ -2032,6 +2038,9 @@ class LabIntakeService:
                 repo=self._repo,
                 files=self._files,
                 bot=self._bot,
+                # T31: every room's pair, each in its own language.
+                rooms=self._rooms,
+                registry=self._registry,
             ),
             send_id=send_id,
             group_id=group_id,

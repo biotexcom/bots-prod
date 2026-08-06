@@ -91,7 +91,7 @@ async def test_a_send_gets_a_card_in_both_rooms(
     ).ensure_send_surface(5)
 
     assert sorted(_chats(bot)) == sorted([_UZ_GROUP, _RU_GROUP])
-    assert rooms.upsert_surface.await_count == 2
+    assert rooms.upsert_surface.await_count == 2  # type: ignore[attr-defined]
 
 
 async def test_each_room_records_its_own_card(
@@ -110,7 +110,7 @@ async def test_each_room_records_its_own_card(
 
     recorded = {
         c.args[1]: c.kwargs["board_message_id"]
-        for c in rooms.upsert_surface.await_args_list
+        for c in rooms.upsert_surface.await_args_list  # type: ignore[attr-defined]
     }
     assert set(recorded) == {_UZ_ROOM, _RU_ROOM}
     assert sorted(recorded.values()) == [101, 202]

@@ -610,7 +610,19 @@ class SendService:
             logger.warning("lab_board_card_missing_id", send_id=send.id)
             return
         await sync_card_copies(
-            CardSyncDeps(sender=self._sender, repo=self._repo),
+            CardSyncDeps(
+                sender=self._sender,
+                repo=self._repo,
+                # T31: with these the seam repaints EVERY room's pair, each in
+                # its own language; without them it repaints the single
+                # pre-rooms pair, which is what the light unit tests build.
+                rooms=(
+                    self._rooms
+                    if isinstance(self._rooms, LabRoomsRepository)
+                    else None
+                ),
+                registry=self._registry,
+            ),
             send_id=send.id,
             group_id=group_id,
             snapshot=await self._repo.read_snapshot(send.id),

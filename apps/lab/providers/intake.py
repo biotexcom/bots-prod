@@ -24,6 +24,7 @@ from apps.lab.config import LabConfig
 from apps.lab.features.board.templates import LabTransportMode
 from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.lab.repositories.lab_repo import LabRepository
+from apps.lab.repositories.lab_rooms_repo import LabRoomsRepository
 from apps.lab.services.lab_intake_service import LabIntakeService
 from libs.core.config import Settings
 from libs.files.capture import FileCaptureService
@@ -98,6 +99,8 @@ class LabIntakeProvider(Provider):
             operator_pool=operator_pool,
             sink=sink,
             registry=registry,
+            # T31: the repaint seam needs it to reach every room's pair.
+            rooms=LabRoomsRepository(pool),
             recorder=recorder,
             conductor=conductor,
             # lab-one §4.11: the key is already provided APP-scope by
