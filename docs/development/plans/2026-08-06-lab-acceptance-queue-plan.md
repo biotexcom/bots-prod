@@ -1512,6 +1512,16 @@ fake extra field to a copy reds the first test (verify by hand once, do not comm
 (the command table) · `daemon/observer.py` (the deletion observer) · `daemon/main.py`
 (entrypoint). Tests under `tests/tooling/mcp/tg_rooms/`.
 
+**AMENDED at E2 — an EIGHTH file, `daemon/userbot.py`.** The plan names `UserbotPort` and the
+fake that drives the tests, but never the CONCRETE adapter, and without one the daemon cannot
+start — which would make T20's live-fire probe impossible to run at all. `userbot.py` is the only
+module in the tree that imports pyrogram. It restates NO policy: `_member_permissions()` and
+`_bot_privileges()` read T15's drift-locked aiogram constants field-by-field and hand them to
+pyrogram's identically-named models, so the 16/17 switches keep ONE source of truth. Probed live
+at 2.2.24 while writing it: `set_chat_permissions` does take
+`use_independent_chat_permissions`, and pyrogram's `ChatPermissions` / `ChatPrivileges` carry
+every aiogram field name (plus one legacy `can_send_media_messages` we never set).
+
 **Interfaces**
 ```python
 type CommandName = Literal["create_room_pair","set_permissions","promote_bot",
