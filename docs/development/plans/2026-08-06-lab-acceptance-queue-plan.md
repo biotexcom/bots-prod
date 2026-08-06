@@ -2706,3 +2706,76 @@ anyway. No other task is affected.
 
 **Already done: none.** No step this plan calls for has landed since Plan.
 
+
+---
+
+## T0 reconcile — run 2026-08-06 (session E2, head of T15)
+
+**Base:** `1b7d9d92e` on `worktree-lab-two-rooms-design` (E1's fifteen commits landed on top of
+`ca56b476b`). `git log --oneline -20 -- apps/lab apps/potential libs/telegram libs/flows` shows
+`006af93fc` (T13) as the newest touch — E1's own tip. Nothing FOREIGN moved.
+
+**Suite on the base:** `uv run pytest tests/` → **9345 passed, 7 skipped, 1 xfailed, 0 failed**
+in 34.89 s — identical to the count E1's hand-off recorded.
+
+**LIVE GATE — NOT recorded as accepted.** The owner opened this session with «execute the plan E2
+part», which is his word to start; the gate's three waiting items (collapse-after-EDIT on
+message 608, the client-update announcement, the per-device look at 2328/2329) are still open and
+stay open. Recorded here so the fact is not lost: E2 proceeds on his instruction, not on a passed
+gate.
+
+**Symbol re-grep (`apps/` + `libs/`, `--include=*.py`) — every E2 count re-measured:**
+
+| Symbol / claim | Plan says | Measured now | Verdict |
+|---|---|---|---|
+| `force_uz()` calls | 31 | **28** | **DIVERGENCE — D-E2-1** |
+| `board_expanded` production hits | 9 (T13 removes them) | **0** | already done by T13 |
+| `_edit_board_card` | retired at T7 | **2, both PROSE** (`card_sync.py:6`, `send_service.py:549` — comments naming what they REPLACED) | already done by T7 |
+| `TopicGroupGuard(` construction sites | 4 | **4** (lab board `:70` · lab dialog `:53` · doctor board `:43` · doctor dialog `:55`) | match |
+| `no_writing_here` | 2 | **6** (1 guard call + 1 template def + 4 tests) | **DIVERGENCE — D-E2-5** |
+| `flood_wait` | 4 | **7** (lab handler 1 + **doctor handler 2** + template def 1 + tests 3) | **DIVERGENCE — D-E2-5** |
+| `.group_id` readers (`apps/lab` + `libs/lab_link` + `tests/apps/lab`) | 50 | **53** | **DIVERGENCE — D-E2-4** |
+| `LabConfig(` construction sites | 21 | **22** | **DIVERGENCE — D-E2-4** |
+| `is_operator` in `features/board/handlers.py` | 0 | **0** (the only lab hits are `board/__init__.py:120` and `dialog/handlers.py:310`) | match — T26's gate is genuinely absent |
+| `allowed_updates` in `main.py` | 0 | **0** | match (T36, E3) |
+| free migration numbers | `call_bot/027` · `lab/012` · `conduit/012` | highest are `026` / `011` / `011` | match |
+| fresh-DB migration count | 56 → 59 | **56** = 25 call_bot + 6 potential + 11 lab + 11 conduit + 3 doctor (counted by file) | match |
+| `libs/rooms/` · `tooling/mcp/` · `libs/telegram/room_permissions.py` | NEW | absent | match |
+| `pyrotgfork` in `pyproject.toml` | NEW pin | absent | match |
+
+**FIVE divergences, each named to its task.**
+
+- **D-E2-1 (T28) — `force_uz()` is 28, not 31, and the distribution moved.** E1 changed the
+  denominator: T13 deleted `intake_render.card_caption` (2 → 1 there) and `card_ops.py`'s pin went
+  with it, while T7 and T13 added `card_sync.py` (1) and `rich_card.py` (1). Measured now:
+  `features/board/render.py` 5 · `services/send_service.py` 4 · `services/board_service.py` 4 ·
+  `services/lab_intake_service.py` 3 · `features/dialog/handlers.py` 2 ·
+  `features/board/intake_batch.py` 2 · `features/board/handlers.py` 2 ·
+  `services/intake_queue_poller.py` 1 · `features/dialog/runner.py` 1 ·
+  `features/board/rich_card.py` 1 · `features/board/intake_render.py` 1 ·
+  `features/board/card_sync.py` 1 · `features/board/__init__.py` 1. **T28 plans for 28**, and its
+  BLAST-GREP re-measures rather than trusting either number.
+- **D-E2-4 (T24) — the blast radius grew by 3 readers and 1 construction site.** T7's `card_sync.py`
+  and T13's `rich_card.py` read `.group_id`; one new test fixture builds a `LabConfig`. The task's
+  own mandatory BLAST-GREP is the authority; these numbers are only the expectation it checks.
+- **D-E2-5 (T27) — the plan's «delete `no_writing_here` + `flood_wait`» would BREAK THE DOCTOR,
+  which is out of scope.** Both templates have LIVE DOCTOR consumers that T27 never names:
+  `flood_wait` is called by `apps/doctor/features/board/handlers.py:75` (its own topic-open flood
+  arm, logged as `doctor_topic_open_flood_wait` at `:71`), and `no_writing_here` is called by the
+  SHARED guard at `topic_group_guard.py:145` — the very branch T27 turns into a per-surface flag,
+  which the doctor keeps at `True`. **Amendment:** T27 deletes neither template. It deletes the
+  LAB's reach to them — the lab pair passes `general_is_cards_only=False` (so the lab never renders
+  `no_writing_here`) and `apps/lab/features/board/handlers.py`'s `TelegramRetryAfter` catch is
+  removed (so the lab never renders `flood_wait`). The doctor's two call sites and both template
+  methods stay, with their tests. T27's DoD grep is corrected to «no LAB production hit», not
+  «empty».
+- **D-E2-2 (T31, informational) — `board_expanded` is already at 0** and the card-edit seam
+  allowlist already shrank 3 → 2 at T13, so T31's `::test_the_allowlist_is_still_shrink_only`
+  baselines against **2**.
+- **D-E2-3 (T24/T31, informational) — `_edit_board_card` survives only as PROSE** in two comments
+  that describe what the seam replaced. Both are deliberate historical references (E1's
+  retired-behaviour sweep passed them); no task deletes them.
+
+**Already done by E1:** `board_expanded` removal (T13, C27 discharged) · `_edit_board_card`
+retirement (T7) · the card-edit seam and its drift-lock (T7/T8) — T31 GENERALIZES that one seam
+rather than building a second.
