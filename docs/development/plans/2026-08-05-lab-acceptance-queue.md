@@ -19,7 +19,7 @@ The identity confrontation in the potential pipeline always posts the candidate'
 
 **Evidence.** live acceptance 2026-08-04, `brain_dialog_turn_failed` flow_run_id `0350b6ee`/`35891da2`; selfheal repairs **443** (the crash) + **451** (the naked «every surface» promise — no drift-lock)
 
-**Fix shape.** Reuse, not a new fallback: route `brain_reply_send`'s photo sends through `send_file` / `send_as_photo_or_document`; add the drift-lock (source grep: no raw `bot.send_photo`/`send_video` outside `libs/telegram/file_send.py`, shrink-only allowlist); tests both ways (photo id + document id). No Design needed — a fix session against the shipped component.
+**Fix shape.** Reuse, not a new fallback: route `brain_reply_send`'s photo sends through `send_file` / `send_as_photo_or_document`; add the drift-lock (source grep: no raw `bot.send_photo`/`send_video` outside `libs/telegram/file_send.py`, shrink-only allowlist); tests both ways (photo id + document id). REPAIRED 2026-08-06: this row used to say «No Design needed» — that contradicted the mandatory cycle in `CLAUDE.md` (every feature moves through Design → Plan → Execute → Post-work), so the owner reopened the phase at Design and ONE design now covers the whole row (the fixes, the concept and the MCP).
 
 ## 2. The ⚠️ «жду ответа: та же ли девушка» banner must NOT render on the card (owner 2026-08-04, reverses the 1d §D-4.3 card banner)
 
