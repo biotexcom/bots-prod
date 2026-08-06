@@ -1,98 +1,98 @@
-# Ledger — lab-acceptance-queue · DESIGN (2026-08-06, reopened phase)
+# Ledger — lab-acceptance-queue · PLAN (2026-08-06)
 
-Session model **Fable 5** — matches the stage table (`agent-models.md`: Design of a NEW system
-= Fable + ultracode); noted to the owner in chat that no ultracode confirmation was visible.
-Owner reopened the phase at Design (the hand-off's `NEXT: Execute` was stale): ONE design now
-covers the WHOLE backlog row — nine remaining fixes + the two-rooms concept + the tg_rooms MCP.
+Session model **Opus 5 (1M)** — matches the stage table (`agent-models.md`: Plan = Opus 5 +
+xhigh; ultracode adds nothing at Plan because subagents are forbidden for the stage's work).
+Checked against the table at session start; no mismatch to report.
+Plan written: `docs/development/plans/2026-08-06-lab-acceptance-queue-plan.md` — ONE plan for the
+whole backlog row, **47 tasks**, reported to the owner for his split decision.
 
 ## Step ledger
 
-- [x] Step 1 (Triage): DONE — NON-TRIVIAL, full chain. Nine fixes across two apps + a
-  room-mirroring concept + an MTProto userbot/MCP is the opposite of a one-way obvious change.
-  look-back: re-checked whether any single fix alone was trivial — several are, but the owner
-  ordered ONE design for the row, so the triage binds the row, not the fix.
-- [x] Step 2 (Appetite): DONE — one session. The concept half's research/decisions already
-  existed (approved design `653ab36cd`, plan `635e7f0ef`, reconcile `f244feba3`); the budget
-  went to reading everything in full and folding, not to re-research.
-  look-back: the risk was under-budgeting the FIXES half; it held because the queue carries
-  per-fix file:line evidence verified live 2026-08-04/05.
-- [x] Step 3 (Discover): DONE — local, by hand, no research agents (owner's standing
-  no-fan-out discipline for this phase, queue §15 (5a)(iv); every external question was already
-  answered at source). READ IN FULL: the queue (258 lines, §1–§16) · the cancelled design (377
-  lines) · the cancelled plan part 1 §0–§6 + T0/T1–T4 + the appended T0 reconcile · part 2's
-  task map · the prior hand-off. Re-verified at source THIS session (command + file:line):
-  `db/migrate.py:21-30` namespace order call_bot→potential→lab→conduit→doctor (the owner's
-  flagged defect) · `brain_reply_send.py:166,175` raw send sites · pending-identity render
-  pair (`main_card.py:96`, `sub_track_b_menu.py:99`) + `compute_pending_identity`
-  (`fold.py:140,224`) · `soft_age_warning` non-UI consumers (`mcp_producer_tools.py:455`,
-  `advisor_context.py:411`) · ladder + `_LIMIT` (`identity_search.py:186,25`) ·
-  `reason_important` gate (`track_b_analyses_line.py:51-52`) · `_edit_board_card` ×4
-  (`send_service.py:258,283,458,528`) · `_sync_card` (`lab_intake_service.py:2018`) ·
-  `board_service._post:212-226` · 📅 glyph sites · aiogram pin `>=3.29.1`
-  (`pyproject.toml:11`). External-dependency checks: NO new external fact was introduced;
-  every carried fact cites its verified source — PyroTGFork 2.2.24/yanks + Hydrogram staleness
-  + toggleForum users-only + setChatPermissions/member-tags (queue §15–§16, verified at source
-  2026-08-05 with URLs in the queue) · aiogram field sets, `SetChatMemberTag`,
-  `allowed_updates` REPLACE semantics, google-genai surface (cancelled plan §2 ledger,
-  2026-08-06, `635e7f0ef`). The design orders the Plan to re-verify aiogram 3.30 + PyroTGFork
-  LIVE before pinning (the queue's own snapshot rule). Spike: none run — the one load-bearing
-  unproven behaviour (rich-message edit survivability) is DESIGNED as the phase-4 blocking
-  probe per the owner's «verify BEFORE building» ruling (queue §10); it needs a live dev chat,
-  not a design-session read. Reuse: `dry` invoked; probe run
-  (`tooling.dry.probe.reuse_probe`, 15 concepts) and pasted under `## New
-  components/concepts`; `Reuse verdict:` line in §2.3 — compose 11 catalog components + build
-  new (no catalog neighbour: rooms/mirror/userbot/MCP + two feature-local rich builders).
-  look-back: I almost carried «migrations 027/028/029, call_bot» from the plan's C1 — the T0
-  reconcile's D2 had already corrected two of the three paths (conduit/012, lab/012); reading
-  the APPENDED reconcile block, not just the plan body, is what caught it.
-- [x] Step 4 (Define): DONE — design §1 (context · drivers · success criteria · out of scope),
-  MADR shape. look-back: the fix half and concept half share drivers (code owns mechanics,
-  both copies tell one truth) — stating them once exposed that №7 and row 20 are one rule.
-- [x] Step 5 (Clarify): DONE — nothing left to ask: the owner's reopening message pre-answered
-  scope, order, split policy, Uzbek policy, namespace trap, and deferred the two credential
-  questions to the END of the design (asked in the session report, not before). No
-  AskUserQuestion used — every candidate question was already decided in the queue.
-  look-back: checked the queue's own «open for Design» list (§11 fix shape) — all three items
-  (RU-manager room, 48 h ceiling, deleted-reply shape) were settled in the approved design and
-  are carried in §2.3/§4.6.
-- [skip] Step 6 (Brainstorm): SKIPPED — the concept half's options were generated and decided
-  in the APPROVED design (`653ab36cd`, owner «да» 2026-08-06); re-brainstorming would
-  re-litigate approved decisions. The fixes half's WHAT is owner-ruled per fix in the queue;
-  the residual open calls were two-option calls, decided in §2.2 with reasons.
-  look-back: verified each §2.2 call really had ≤2 live options (fallback: none-vs-dual;
-  helpers: shared-vs-local; probe: gate-vs-skip) — none warranted an options workshop.
-- [skip] Step 7 (Decide/matrix): SKIPPED — no decision had ≥3 options AND ≥4 criteria; every
-  call is stated with its dominant reason (dev-design §7 short path).
-  look-back: the translation-engine choice looks matrix-worthy but was decided (and
-  owner-approved) in the cancelled design; carried, not re-scored.
-- [x] Step 8 (Grill): DONE — design §5: 17 risks (pre-mortem framing + red-team + inversion +
-  prerequisite feasibility), each mitigate/accept/defer. New fix-half risks: old clients,
-  edit-survivability gate, bump ripples, №5 brain-coverage widening, sweep-miss (cured by the
-  drift-lock, not the enumeration), fixes→concept seam churn.
-  look-back: inversion caught the subtlest one — trusting the 2026-08-05 library snapshot at
-  Plan; the design now orders a live re-check before the dependency line is written.
-- [x] Step 9 (Write): DONE — `docs/development/plans/2026-08-06-lab-acceptance-queue-design.md`:
-  §1 problem · §2 decisions (2.1 seven phases; 2.2 fix calls; 2.3 carried+corrected concept
-  calls; Reuse verdict) · probe section · §3 numbered 25-row overview mapped to phases · §4
-  detail per phase · §5 grill · §6 self-review · §7 out of scope. The three cancelled files
-  deleted in the same commit (readable at `653ab36cd`/`635e7f0ef`/`f244feba3`).
-  citation-sweep: `2026-08-06-lab-two-rooms-design.md` + `-plan.md` + `-part2-plan.md` +
-  `handoff/lab-two-rooms.md` greped across docs/ .claude/ ai/ apps/ libs/ → hits ONLY in
-  `docs/development/backlog.md` (row rewritten → new design + new hand-off, 0 hits remain),
-  `docs/development/handoff/lab-two-rooms.md` (itself deleted, replaced by
-  `lab-acceptance-queue.md`), and the new design + this ledger, where the names appear
-  deliberately as sha-anchored archive pointers, never as live citations.
-  look-back: kept phases 5–7 aligned to the cancelled plan's S0–S6 on purpose, so the next
-  Plan lifts 33 recorded task bodies instead of re-deriving them.
-- [x] Step 10 (Self-review): DONE — design §6; two inline fixes recorded (№2's fold deletion
-  made conditional on a Plan re-grep; №7's seam made render-agnostic so №10 does not rewrite
-  it). look-back: swept for fix↔concept contradictions specifically — the known ones (seam
-  churn, №7→row 20) are stated in both places they bind.
-- [x] Step 11 (Finish): DONE — this ledger · owner-ordered repair shipped
-  (queue phrase `af907bd2f`, selfheal repair 644) · hand-off recreated as
-  `docs/development/handoff/lab-acceptance-queue.md` (old `lab-two-rooms.md` deleted — same
-  phase, new stem per the design slug) · backlog row re-aimed (NEXT: Plan) · design presented
-  to the owner in the session report with the two deferred questions (service numbers + api
-  pairs) — approval is HIS word; the checklist marks it awaited.
-  look-back: commit order kept honest — work commit first, its hash into the hand-off
-  checklist, hand-off commit second.
+- [x] Step 1 (Read everything, in full): DONE — `CLAUDE.md` + every auto-loaded rule (already in
+  context) · the design (619 lines) · the queue §1–§16 (258 lines) · the CANCELLED plan at its
+  reconcile sha (`git show f244feba3` — part 1, 1298 lines, incl. the appended T0 reconcile;
+  part 2, 493 lines) · the source under change, read not skimmed: `main_card.py`,
+  `sub_track_b_menu.py`, `track_b_analyses_line.py`, `fold.py`, `identity_search.py`,
+  `mcp_producer_tools.py` (the identity arms), `brain_reply_send.py`, `file_send.py`,
+  `card_ops.py`, `intake_render.py`, `render.py`, `send_service.py` (the four tails +
+  `_edit_board_card`), `lab_intake_service.py` (`_sync_card`, `_recreate_card`,
+  `_fork_exception`, `_post_outcome_reply`), `board_service.py::_post`, `brain_dialog.py`
+  (the seam + `reply_marker_params`), `topic_turns.py`, `runner.py`, `topic_group_guard.py`,
+  `test_file_send_guard.py`, `db/migrate.py`, `test_migrate_fresh_db.py`, and the producer
+  brain's screen-B section.
+  look-back: what did I re-check — that the design's §2.2 (6) condition («delete the fold thread
+  IF the re-grep confirms») was actually RUN, not assumed; it was (C23), and it confirms. What I
+  nearly missed: the cancelled plan's APPENDED T0 reconcile changes two migration namespaces
+  away from the plan BODY's text — reading the body alone would have shipped the owner's flagged
+  defect again, so the reconcile was read first (the prior hand-off's own self-review warned of
+  exactly this).
+- [x] Step 2 (Skill checklist + audit trail): DONE — recorded in the plan §1. READ IN FULL:
+  `python-idioms` · `error-handling-patterns` · `structured-logging` · `python-testing-strategies`
+  (the four always-read) + `telegram-features` · `postgres-patterns` · `python-layered-architecture`
+  · `python-design-patterns` · `async-python-patterns` · `redis-patterns` · `docker-patterns` ·
+  `docker-networking-images` · `test-quality` · `mock-telegram-server` · the `dry` skill
+  (SKILL.md + all eleven `cards-*.md` shards). SKIPPED with proof: `fastapi-patterns` (no route
+  added — the only `main.py` edit is `set_webhook`'s argument list) · `python-performance` (no hot
+  path) · every `webapp-*`/`ios-*`/`mobile-*`/`js-*`/`vanilla-js-*`/`telegram-webapp` (no webapp
+  file touched) · `tighten-types`/`try-except` (Execute-time audit skills).
+  look-back: did I call everything the File Map demands — yes, and one skill the map does NOT
+  name (`mock-telegram-server`) turned out MANDATORY via `testing.md`'s parity rule; that gap is
+  proposed to the owner as a file-map row rather than silently patched.
+- [x] Step 3 (Best solution + codebase study + reuse): DONE — plan §2 (External-API ledger) and
+  §3 (catalog check). Deps VERIFIED, each with its source: **aiogram 3.29.1** (installed package
+  — `ChatPermissions` 16 fields, `ChatAdministratorRights` 17, `SetChatMemberTag` present,
+  `InlineKeyboardButton.style` present, `EditMessageText.rich_message` present, and the finding
+  that `InputRichMessage` has NO `blocks` and no `InputRichBlock*` class exists) · **aiogram
+  3.30.0** (installed into a throwaway venv and probed — every rich-block field name, `is_open`
+  as the collapse flag, `has_checkbox`/`is_checked` on the LIST ITEM, `InputRichBlockPhoto.photo:
+  InputMediaPhoto`, `InputRichBlockSectionHeading.size` required, the `SendRichMessage` signature,
+  a real payload built and dumped) · **PyPI live** for aiogram (3.30.0 latest, aiohttp<3.15 kept)
+  and PyroTGFork (2.2.24 latest; 2.1.33.6/2.2.19/2.2.20 yanked) · **core.telegram.org** for
+  `setWebhook`'s REPLACE semantics · **google-genai** (proven against the in-repo consumer
+  `libs/vision/classifier.py`) · **asyncpg/migrations** (namespace order + per-namespace maxima +
+  the 56→59 arithmetic, read from `db/migrate.py` and the migration dirs) · **the mock server**
+  (route list read from `server.py`). Four facts carry the explicit unverifiable-at-Plan flag.
+  Reuse: all eleven card shards read, symbol shards grepped, the probe RE-RUN for the fixes' own
+  new names.
+  look-back: the fact I almost took from the design instead of the package was «both №3 and №10
+  need `send_rich_message`» — the probe shows 3.29.1 already HAS it, and the real blocker is the
+  block model; correcting that is why the ledger's dep line names the venv probe, not memory.
+  Also caught: three dry cards whose claims this plan REVERSES, now owed in the same commits as
+  their component changes.
+- [x] Step 4 (Re-review the design for completeness): DONE — twelve NEW clarify rows (C19–C30)
+  came out of it, four of them real gaps the design left: what the confrontation's buttons DO
+  (C19), who composes «Совпадает» (C20), what stops the brain double-posting (C21), and how «one
+  reply per file» survives a BATCHING conductor (C22). Each is closed in the plan, not deferred.
+  look-back: what outcome did I miss on the first pass — the brain-delta question (C21); I found
+  it only when asking «who else writes this message», which is the completeness question the
+  stage exists for. The design is not wrong, it is silent there, so the plan closes it rather
+  than returning to Design.
+- [x] Step 5 (Write the plan): DONE — `superpowers:writing-plans`' task structure applied under
+  this cycle's overrides (path `docs/development/plans/<date>-<slug>-plan.md`, no executor
+  header, no end-of-plan question). 47 tasks, each with exact files, interfaces with signatures,
+  ordered TDD steps, a DoD with concrete values, and a rollback.
+  look-back: did I do anything twice — yes, deliberately: T15–T46 LIFT the cancelled plan's task
+  bodies with their recorded amendments instead of re-deriving them (the design's own order), and
+  the amendments (three migration namespaces, four guard construction sites, 31 `force_uz` sites,
+  the dev session workdir) are folded INTO the bodies so the executor never reads a stale line.
+- [x] Step 6 (Self-verify the written plan): DONE — the `## Self-verify (gate — Plan)` block is
+  appended with every item PASS or N/A, including all eight named gates. Mechanically re-checked,
+  not asserted: 47 `### T…` headings with no gap and no duplicate; zero `<!--APPEND-->` sentinels
+  left; zero placeholder strings; zero blank lines between bullet items (`markdown-style.md`);
+  the reused-component table counted (18) against the claim; the RED-fixture probes RUN and their
+  outputs pasted.
+  look-back: what did the pass CATCH — two real defects. (1) T31's allowlist assertion referenced
+  «its T13 size», which is undefined if T10's probe kills T13; reworded to «the size it had when
+  this task started». (2) T13 needed `GroupSender.send_rich_message` to satisfy the lab
+  transport lock, and the file was missing from its file list — added, with its dry card. Also
+  added T12's transport/access paragraph (a DM, so the group budget and the lab transport lock
+  do not apply, and the handler inherits the existing router's access layer).
+- [x] Step 7 (Test scope): DONE — `uv run pytest tests/` is the one canonical command, stated in
+  §0.4 and in §6's per-task run norm; every task's DoD requires it green before its commit.
+  look-back: no enumerated subset appears anywhere in the plan (the retired trio was the exact
+  trap `testing.md` §1 warns about).
+- [x] Step 8 (Finish): DONE — this ledger · the plan committed · the hand-off updated to
+  `NEXT: Execute` with the 47-task count, the two gates and the Fable-session note · the backlog
+  row re-aimed · the owner told the task count in chat so the split decision is his.
+  look-back: commit order kept honest — plan first, its sha into the hand-off, hand-off second;
+  the ledger rides the finish commit so the gate can read it.
