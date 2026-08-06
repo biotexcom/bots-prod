@@ -12,6 +12,7 @@ from libs.providers.infra import InfraProvider
 from libs.providers.link_tokens import LinkTokenProvider
 from libs.providers.llm_usage import LlmUsageProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
+from libs.providers.rooms import RoomsProvider
 from libs.providers.storage import BlobStorageProvider
 from libs.providers.topic_turns import TopicTurnsProvider
 from libs.providers.unseen import UnseenProvider
@@ -48,4 +49,7 @@ def get_libs_providers() -> list[Provider]:
         DeliveredRefsProvider(),
         # fix-2 §4.8: the thread's temporary file links (manual per DI §6).
         LinkTokenProvider(),
+        # T24/T25: the room registry, the append-only feed and the four-profession
+        # roster (manual per DI §6 — a libs provider never self-registers).
+        RoomsProvider(),
     ]

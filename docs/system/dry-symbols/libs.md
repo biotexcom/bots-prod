@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 4810fa23a · symbols 758 · documented 467 · undocumented 291 -->
+<!-- generated: a56e130e2 · symbols 763 · documented 472 · undocumented 291 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -243,6 +243,7 @@
 
 ## is
 `is_ad_source(source) -> bool` — True when ``source`` is one of the curated ad origins. · `libs/core/ad_sources.py:17`
+`is_allowed(lab_id, telegram_id) -> bool` — Membership, in one query — this runs on every update into a room. · `libs/rooms/roster.py:94`
 `is_direct_address(msg) -> bool` — A reply to the BOT or the bot's @username / name token in the text. · `libs/telegram/direct_address.py:13`
 `is_obzvon_locked(telegram_id) -> bool` · `libs/repositories/protocols.py:152`
 `is_pdf(mime) -> bool` — Whether this mime is a PDF — the one place the string is spelled. · `libs/files/pdf_preview.py:66`
@@ -396,6 +397,7 @@
 ## role
 `role_doctor() -> str` — A doctor's role label in the thread header. · `libs/templates/thread_speech.py:28`
 `role_lab() -> str` — The lab's role label in the thread header. · `libs/templates/thread_speech.py:23`
+`role_of(lab_id, telegram_id) -> SpeakerRole | None` — This person's role in this lab's rooms, or None if they do not belong. · `libs/rooms/roster.py:85`
 
 ## run
 `run_exclusive(key, coro_factory) -> None` — Spawn a supervised task that AWAITS the topic lock (f7 §4.5 step 4 — · `libs/flows/topic_turns.py:353`
@@ -568,6 +570,7 @@
 `log_claude_error(classified, event, fields) -> None` — ONE choke point for Claude-error logging (design §2.5): always · `libs/templates/claude_banners.py:49`
 `manager_msg_ids_since(chat_id, thread_id, since) -> list[int]` — The thread's MANAGER_MSG message ids newer than `since` (None = all · `libs/flows/delivered_refs.py:167`
 `md_to_telegram_html(text, quote) -> str` — Escape `text`, then convert the **bold** / *italic* / `code` subset, · `libs/telegram/markdown_html.py:57`
+`members(lab_id) -> list[RosterMember]` — Everyone who belongs, for `sync_group_members` to compare against. · `libs/rooms/roster.py:98`
 `mime_of(file_id) -> str | None` — The mime recorded at capture time, or None when the file has no row. · `libs/telegram/file_send.py:143`
 `move_to_trash_on_conn(conn, contact_id, reason, by) -> None` · `libs/repositories/protocols.py:93`
 `mrz_candidate_line(fields) -> str | None` — The RAW MRZ data line a read produced, whatever length it came out at. · `libs/core/passport_dates.py:88`
@@ -739,6 +742,7 @@
 `ReportTemplates` · `libs/templates/report.py:12`
 `RoomRef` — The three facts a caller needs to speak into a room. · `libs/rooms/models.py:38`
 `RoomRow` — One `call_bot.rooms` row. · `libs/rooms/models.py:47`
+`RosterMember` — One person who belongs in a lab's rooms. · `libs/rooms/roster.py:69`
 `RouteRule` — WHICH precedence rule fired — logged so any read is reconstructable. · `libs/vision/route.py:59`
 `SaveContext` — Data passed to preconfirm SAVE handler (archive/return flows). · `libs/flows/text_input_llm.py:60`
 `ScheduledJob` · `libs/scheduler/scheduler.py:24`
@@ -820,6 +824,7 @@
 `RedisSessionStore` · `libs/llm/engine/redis_session_store.py:35`
 `ReportWorkbook` · `libs/reporting/workbook.py:107`
 `RoomFeed` — Reads and appends room history. One table, no caching. · `libs/rooms/feed.py:86`
+`RoomRoster` — Who may be in a lab's rooms, and as what. · `libs/rooms/roster.py:77`
 `RoomsRepository` — Reads and writes rooms. No caching: the registry is read at startup. · `libs/rooms/repo.py:12`
 `Settings` — Application settings loaded from environment variables. · `libs/core/config.py:55`
 `StyledCalendar` · `libs/telegram/calendar.py:108`

@@ -13,6 +13,7 @@ from libs.providers.infra import InfraProvider
 from libs.providers.link_tokens import LinkTokenProvider
 from libs.providers.llm_usage import LlmUsageProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
+from libs.providers.rooms import RoomsProvider
 from libs.providers.storage import BlobStorageProvider
 from libs.providers.topic_turns import TopicTurnsProvider
 from libs.providers.unseen import UnseenProvider
@@ -23,7 +24,7 @@ class TestGetLibsProviders:
     def test_returns_list(self) -> None:
         providers = get_libs_providers()
         assert isinstance(providers, list)
-        assert len(providers) == 14  # +LinkTokenProvider (fix-2 §4.8)
+        assert len(providers) == 15  # +RoomsProvider (T24/T25)
 
     def test_all_are_provider_instances(self) -> None:
         providers = get_libs_providers()
@@ -48,6 +49,7 @@ class TestGetLibsProviders:
             ObserverProposalsProvider,  # f7 — proposal fate repo (manual, DI §6)
             DeliveredRefsProvider,  # f8b — deliveries map (manual, DI §6)
             LinkTokenProvider,  # fix-2 §4.8 — thread file links (manual, DI §6)
+            RoomsProvider,  # T24/T25 — registry, feed, roster (manual, DI §6)
         ]
 
     def test_returns_fresh_instances(self) -> None:

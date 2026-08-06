@@ -8,6 +8,8 @@ later — which is why it lives in `libs/` rather than inside either app.
 - `libs.rooms.models` — the room vocabulary: languages, kinds, `RoomRef`, `RoomRow`
 - `libs.rooms.repo` — the `call_bot.rooms` registry (create · by-chat · active-for)
 - `libs.rooms.feed` — the append-only record of everything said in both rooms
+- `libs.rooms.roster` — the ONE allowed set of a room, across four professions
+- `libs.providers.rooms` — the DI wiring for all three (manual, DI §6)
 
 ### libs.rooms.models
 `libs/rooms/models.py`
@@ -65,3 +67,42 @@ later — which is why it lives in `libs/` rather than inside either app.
   C12 chose the DB precisely so there is one source of truth.
 - **Example:** write the feed row BEFORE posting the twin, so a failed post
   leaves something recoverable rather than a line that was never recorded.
+
+### libs.rooms.roster
+`libs/rooms/roster.py`
+**Card scope:** paths `libs/rooms/roster.py` · verified `HEAD`
+- **Use when:** asking «may this person be here, and as what». A room holds lab
+  operators, managers, the owner, doctors and nurses at once, and each lives in
+  its own table — `is_allowed(lab_id, telegram_id)` and
+  `role_of(lab_id, telegram_id)` answer from all four in ONE `UNION ALL`, because
+  this runs on every update that reaches a room. `members(lab_id)` is the full
+  list `sync_group_members` compares a real chat against.
+- **Extension points:** a new profession is a `UNION ALL` arm plus a rank. The
+  rank ORDER is load-bearing: a person in two tables reads as the more specific
+  clinical role (a doctor who also holds a manager row is a doctor in the room).
+  Callers that STORE the role resolve it at write time (C18) so a later change
+  never rewrites who somebody was when they spoke.
+- **NOT for / do not merge with:** `libs.middleware.feature.topic_group_guard`,
+  which ENFORCES membership but does not decide it;
+  `apps.lab.repositories.lab_partners_repo.is_operator`, which answers a narrower
+  question (is this person THIS lab's operator) and is still the right call for
+  the arrival-pair gate; `libs.repositories.protocols.ManagerAuthChecker`, which
+  is the DM surface's own check.
+- **Example:** the lab board's `_make_is_allowed` delegates here — one query per
+  update instead of an operator lookup plus a manager lookup.
+
+### libs.providers.rooms
+`libs/providers/rooms.py`
+**Card scope:** paths `libs/providers/rooms.py` · verified `HEAD`
+- **Use when:** a handler or service needs `RoomsRepository`, `RoomFeed` or
+  `RoomRoster` — inject the type, never construct it. All three are REQUEST-scoped
+  thin readers over the shared `asyncpg.Pool`, matching every other repository in
+  the tree.
+- **Extension points:** a new room-side reader adds a `@provide` here. The
+  provider is listed BY HAND in `get_libs_providers()` — `libs/providers/` is NOT
+  auto-discovered (DI §6, the trap that cost repair 89), so a new one that is not
+  added to that list resolves nowhere and fails at first use.
+- **NOT for / do not merge with:** `apps.lab.providers.lab`, which owns the LAB's
+  own graph (registry, send/board services) and may hold app types; anything
+  APP-scoped — these three carry no state worth sharing across requests.
+- **Example:** `async def handler(..., roster: FromDishka[RoomRoster])`.

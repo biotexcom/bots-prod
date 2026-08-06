@@ -19,11 +19,9 @@ import structlog
 from aiogram import Router
 
 from apps.lab.config import LabConfig
-from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from libs.core.config import Settings
 from libs.middleware.feature.topic_group_guard import TopicGroupGuard
-from libs.models.enums import ManagerRole
-from libs.repositories.protocols import ManagerAuthChecker
+from libs.rooms.roster import RoomRoster
 from libs.topics.topic_service import GENERAL_THREAD_ID
 
 if TYPE_CHECKING:
@@ -119,21 +117,17 @@ def _make_is_allowed(
     }
 
     async def is_allowed(chat_id: int, user_id: int) -> bool:
-        # 1c §4.9: operator auth = the lab_partner_operators whitelist (the
-        # `laboratory` manager role is retired) + an active-OWNER bypass.
+        # T25: a room holds four professions at once, so membership is the
+        # ROSTER's union — lab operators, managers/owner, doctors and nurses —
+        # resolved in ONE query rather than this feature re-deriving it. The old
+        # «operators whitelist + active-OWNER bypass» is the lab-operator and
+        # owner rows of that same union, so nobody who was admitted before is
+        # refused now.
         lab_id = chat_to_lab.get(chat_id)
         if lab_id is None:
             return False
         async with container() as request_container:
-            repo = await request_container.get(LabPartnersRepository)
-            if await repo.is_operator(user_id, lab_id):
-                return True
-            checker = await request_container.get(ManagerAuthChecker)
-            manager = await checker.get_by_telegram_id(user_id)
-        return (
-            manager is not None
-            and manager.is_active
-            and manager.role is ManagerRole.OWNER
-        )
+            roster = await request_container.get(RoomRoster)
+            return await roster.is_allowed(lab_id, user_id)
 
     return is_allowed
