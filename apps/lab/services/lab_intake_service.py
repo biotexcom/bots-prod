@@ -16,6 +16,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
@@ -72,6 +73,8 @@ from libs.llm.engine.document_reader import (
     DocumentReaderService,
 )
 from libs.models.enums import BloodType, FileCategory, FileSource, Surface
+from libs.rooms.mirror import BotText, RoomMirror
+from libs.rooms.models import RoomLanguage
 from libs.telegram.download import (
     DOWNLOAD_RETRY_ATTEMPTS,
     DOWNLOAD_RETRY_TIMEOUT_S,
@@ -285,6 +288,7 @@ class LabIntakeService:
         "_container",
         "_dialog",
         "_files",
+        "_mirror",
         "_operator_pool",
         "_prefetcher",
         "_reader",
@@ -314,6 +318,7 @@ class LabIntakeService:
         sink: CandidateLabSink | None = None,
         registry: dict[int, LabConfig] | None = None,
         rooms: LabRoomsRepository | None = None,
+        mirror: RoomMirror | None = None,
         recorder: DialogRecorder | None = None,
         conductor: TopicTurnConductor | None = None,
         prefetcher: VisionPrefetchService | None = None,
@@ -342,6 +347,10 @@ class LabIntakeService:
         # T31: where this send's cards live in every room. Absent → the
         # repaint seam falls back to the single pre-rooms pair.
         self._rooms = rooms
+        # T38: the bot's own words have to reach BOTH rooms. Absent → they are
+        # posted into the operator's room only, which is what every unit test
+        # written before the two-rooms concept still expects.
+        self._mirror = mirror
         # Row 27 glance fork: the per-topic conductor a non-analysis file's marker
         # line is submitted to. None → the fork is off (legacy) and every file
         # takes the analysis arm (a WARNING flags the missing wiring).
@@ -793,8 +802,9 @@ class LabIntakeService:
                     await self._post_outcome_reply(
                         group_id,
                         thread_id,
-                        BoardTemplates.file_too_large_for_cloud(),
+                        BoardTemplates.file_too_large_for_cloud,
                         source_message_id=source_message_id,
+                        send_id=send_id,
                     )
                     if queue_id is not None:
                         await self._repo.mark_done(queue_id)
@@ -1060,8 +1070,13 @@ class LabIntakeService:
         mid = await self._post_outcome_reply(
             ctx.group_id,
             ctx.thread_id,
-            file_reply(trail.verdict, trail.seen_description, trail.duplicate_of_name),
+            # A CALLABLE: every room re-renders the bilingual template under its
+            # own language (T38), so nothing is translated and nothing drifts.
+            lambda: file_reply(
+                trail.verdict, trail.seen_description, trail.duplicate_of_name
+            ),
             source_message_id=ctx.source_message_id,
+            send_id=ctx.send_id,
         )
         logger.info(
             "lab_intake_outcome_posted",
@@ -1910,13 +1925,27 @@ class LabIntakeService:
         self,
         group_id: int,
         thread_id: int,
-        text: str,
+        compose: Callable[[], str],
         *,
         source_message_id: int | None,
+        send_id: int | None = None,
     ) -> int:
         """Post the file's single outcome/notice reply (f8c row 24): a native reply
         to the FILE message when its id is known, else a plain post into the thread
-        (legacy NULL rows — accepted degrade, clarify 2). Returns the posted id."""
+        (legacy NULL rows — accepted degrade, clarify 2). Returns the posted id.
+
+        T38: `compose` is a CALLABLE, not a rendered string, because the line has
+        to exist in every room's language and `file_reply` already holds both —
+        re-rendering under each room's `force_lang` is exact and free, where
+        translating a string we already have in two languages would be paying for
+        a worse answer. With `send_id` and a mirror wired the line goes to every
+        room of that send's lab; without them it posts here only, which is what
+        every caller written before the two-rooms concept expects."""
+        both = await self._post_outcome_in_every_room(
+            compose, send_id=send_id, source_message_id=source_message_id
+        )
+        if both is not None:
+            return both
         reply_parameters = (
             ReplyParameters(
                 message_id=source_message_id, allow_sending_without_reply=True
@@ -1927,7 +1956,7 @@ class LabIntakeService:
         msg = await self._sender.send_message(
             chat_id=group_id,
             message_thread_id=thread_id,
-            text=text,
+            text=compose(),
             # F2-50: the status line now carries <b> — every caller's free
             # field (file_reply's seen_description/duplicate_of_name) is
             # escaped at its own boundary; the TWO literal-template callers
@@ -1939,18 +1968,65 @@ class LabIntakeService:
         )
         return msg.message_id
 
+    async def _post_outcome_in_every_room(
+        self,
+        compose: Callable[[], str],
+        *,
+        send_id: int | None,
+        source_message_id: int | None,
+    ) -> int | None:
+        """The T38 arm: the same outcome in every room, each in its own words.
+
+        None means «this caller has no rooms to fan out to» — a call site that
+        did not pass the send, a lab absent from the registry, or a service built
+        without a mirror. The caller then posts the single copy it always did.
+
+        The lab is read off the SEND rather than threaded through every caller:
+        the row has to be fetched anyway for the contact id, and one more
+        parameter on four signatures would be four more chances to pass the
+        wrong one.
+        """
+        if self._mirror is None or send_id is None:
+            return None
+        send = await self._repo.get(send_id)
+        cfg = self._registry.get(send.lab_id) if send is not None else None
+        if cfg is None:
+            return None
+
+        async def _render(language: RoomLanguage) -> str:
+            force_lang(language)
+            return str(compose())
+
+        return await self._mirror.post_both(
+            origin=cfg.primary_room,
+            rooms=cfg.rooms_in_order,
+            text=BotText(
+                place="girl_topic",
+                render=_render,
+                send_id=send_id,
+                contact_id=send.contact_id if send is not None else None,
+                reply_to_message_id=source_message_id,
+            ),
+        )
+
     async def post_notice(
         self,
         group_id: int,
         thread_id: int,
         source_message_id: int | None,
-        text: str,
+        compose: Callable[[], str],
+        *,
+        send_id: int | None = None,
     ) -> int:
         """Poller entrypoint: post a one-off notice (the dead-letter line) as a fresh
         reply to the file. Replaces the retired `edit_reply` — the ladder anchor is
         gone (f8c row 24)."""
         return await self._post_outcome_reply(
-            group_id, thread_id, text, source_message_id=source_message_id
+            group_id,
+            thread_id,
+            compose,
+            source_message_id=source_message_id,
+            send_id=send_id,
         )
 
     async def _on_failure(

@@ -187,7 +187,10 @@ async def _close_retry(
             cfg.primary_room.group_id,
             row.thread_id,
             row.source_message_id,
-            BoardTemplates.dead_letter_line(),
+            # T38: a CALLABLE — the notice is re-rendered under each room's own
+            # language rather than translated (the template already holds both).
+            BoardTemplates.dead_letter_line,
+            send_id=row.send_id,
         )
         return
     seconds = retry_seconds(row.category)

@@ -40,6 +40,9 @@ from libs.llm.engine.normalizer_surface import (
     register_surface,
 )
 from libs.models.enums import Surface
+from libs.rooms.feed import RoomFeed
+from libs.rooms.mirror import RoomMirror
+from libs.rooms.translator import GeminiTranslator
 from libs.telegram.group_sender import GroupSender
 from libs.vision.prefetch import VisionPrefetchService
 
@@ -64,6 +67,7 @@ class LabIntakeProvider(Provider):
         prefetcher: VisionPrefetchService,
         reader: DocumentReaderService,
         dialog: LabDialogProcessManager,
+        translator: GeminiTranslator,
     ) -> LabIntakeService:
         brain_dir = settings.lab_operator_project_path
         if not brain_dir:
@@ -101,6 +105,15 @@ class LabIntakeProvider(Provider):
             registry=registry,
             # T31: the repaint seam needs it to reach every room's pair.
             rooms=LabRoomsRepository(pool),
+            # T38: the bot's own words reach BOTH rooms. Built inline from
+            # APP-scope parts for the same reason the repository above is —
+            # this service is APP-scoped and cannot hold a REQUEST instance.
+            mirror=RoomMirror(
+                sender=sender,
+                feed=RoomFeed(pool),
+                translator=translator,
+                surfaces=LabRoomsRepository(pool),
+            ),
             recorder=recorder,
             conductor=conductor,
             # lab-one §4.11: the key is already provided APP-scope by

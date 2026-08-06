@@ -20,6 +20,7 @@ Three rules the shape enforces:
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 from uuid import uuid4
@@ -29,7 +30,13 @@ from aiogram.types import ReactionTypeEmoji, ReplyParameters
 from structlog.contextvars import bound_contextvars
 
 from libs.rooms.feed import FeedRow, RoomFeed
-from libs.rooms.models import AuthorKind, FeedKind, RoomPlace, RoomRef
+from libs.rooms.models import (
+    AuthorKind,
+    FeedKind,
+    RoomLanguage,
+    RoomPlace,
+    RoomRef,
+)
 from libs.telegram.media_albums import post_file_albums
 from libs.telegram.speech import compose_relayed_speech
 from libs.topics.topic_service import GENERAL_THREAD_ID
@@ -85,6 +92,26 @@ class MirrorMessage:
     text: str | None = None
     files: tuple[tuple[str, FileKind], ...] = ()
     reply_to_message_id: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class BotText:
+    """A line the BOT wrote that every room has to be able to read (C6).
+
+    `render` is the whole code/Claude split, made a CALL-SITE decision: a
+    code-composed string returns its own `_t` half per language and costs
+    nothing; a sentence Claude wrote is handed to the translator. The mirror
+    never needs to know which of the two it was given.
+    """
+
+    place: RoomPlace
+    render: Callable[[RoomLanguage], Awaitable[str]]
+    send_id: int | None = None
+    contact_id: int | None = None
+    # In the ORIGIN room. Each other room quotes the TWIN of it, and posts
+    # un-anchored when there is none.
+    reply_to_message_id: int | None = None
+    parse_mode: str | None = "HTML"
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,6 +176,91 @@ class RoomMirror:
                 message_id=msg.message_id,
                 twin_message_id=posted_id,
             )
+
+    async def post_both(
+        self, *, origin: RoomRef, rooms: Sequence[RoomRef], text: BotText
+    ) -> int:
+        """Say something the BOT composed, in every room, each in its words (C6).
+
+        The origin room goes first and its feed row is `bot_own`; every other
+        room is a `bot_mirror` pointing back at it. Returns the ORIGIN's message
+        id, because that is the one a caller can quote later.
+
+        `text.render` is what makes the code/Claude split a call-site decision:
+        a CODE-composed string returns its own `_t` half per language and costs
+        nothing, while a sentence Claude wrote is handed to the translator. The
+        mirror does not need to know which it got.
+        """
+        posted = await self._post_one(origin, text, anchor=text.reply_to_message_id)
+        origin_id = await self._feed.append(
+            self._bot_row(origin, text, posted, AuthorKind.BOT_OWN)
+        )
+        for room in rooms:
+            if room.room_id == origin.room_id:
+                continue
+            anchor = await self._twin_of_id(origin, text.reply_to_message_id)
+            twin_id = await self._post_one(room, text, anchor=anchor)
+            await self._feed.append(
+                self._bot_row(
+                    room, text, twin_id, AuthorKind.BOT_MIRROR, mirror_of=origin_id
+                )
+            )
+        return posted
+
+    async def _post_one(
+        self, room: RoomRef, text: BotText, *, anchor: int | None
+    ) -> int:
+        """One room's copy of a bot line, in that room's language."""
+        thread_id = await self._thread_in(room, text.place, text.send_id)
+        if thread_id is None:
+            logger.warning(
+                "room_bot_text_no_place", room_id=room.room_id, send_id=text.send_id
+            )
+            return 0
+        msg = await self._sender.send_message(
+            room.group_id,
+            message_thread_id=thread_id,
+            text=await text.render(room.language),
+            parse_mode=text.parse_mode,
+            reply_parameters=(
+                ReplyParameters(message_id=anchor, allow_sending_without_reply=True)
+                if anchor is not None
+                else None
+            ),
+        )
+        return int(msg.message_id)
+
+    async def _twin_of_id(self, origin: RoomRef, message_id: int | None) -> int | None:
+        """The twin of a message id in the origin room, or None.
+
+        A bot line that replies to something with no twin posts UN-ANCHORED
+        rather than not at all — the words matter more than the thread."""
+        if message_id is None:
+            return None
+        row = await self._feed.twin_of(origin.room_id, message_id)
+        return row.message_id if row is not None else None
+
+    def _bot_row(
+        self,
+        room: RoomRef,
+        text: BotText,
+        message_id: int,
+        author_kind: AuthorKind,
+        *,
+        mirror_of: int | None = None,
+    ) -> FeedRow:
+        return FeedRow(
+            room_id=room.room_id,
+            place=text.place,
+            message_id=message_id,
+            author_id=0,  # the bot has no roster identity
+            author_kind=author_kind,
+            lang=room.language,
+            kind=FeedKind.MESSAGE,
+            contact_id=text.contact_id,
+            send_id=text.send_id,
+            mirror_of=mirror_of,
+        )
 
     async def mirror_edit(
         self, *, origin: RoomRef, twin: RoomRef, msg: MirrorMessage
@@ -234,11 +346,17 @@ class RoomMirror:
         not belong. None = the twin has no such place yet (C14): the caller skips
         the line loudly and the watchman's `ensure_send_surface` creates it.
         """
-        if msg.place == "general":
+        return await self._thread_in(twin, msg.place, msg.send_id)
+
+    async def _thread_in(
+        self, room: RoomRef, place: RoomPlace, send_id: int | None
+    ) -> int | None:
+        """The thread one room uses for a given place, or None when it has none."""
+        if place == "general":
             return GENERAL_THREAD_ID
-        if msg.send_id is None:
+        if send_id is None:
             return None
-        surface = await self._surfaces.surface_in(msg.send_id, twin.room_id)
+        surface = await self._surfaces.surface_in(send_id, room.room_id)
         return surface.thread_id if surface is not None else None
 
     async def _twin_text(

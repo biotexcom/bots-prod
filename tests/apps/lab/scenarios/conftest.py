@@ -166,11 +166,11 @@ async def lab_e2e_bot(
         container = make_async_container(
             *_filter_providers(get_libs_providers()),
             *lab_providers,
-            LabSinkProvider(),
-        # T35: LabProvider.room_mirror composes the room feed, and a
-        # libs provider is never auto-discovered (DI §6).
-        RoomsProvider(),
-        LlmUsageProvider(),  # the translator's cost row (DI §6: by hand)  # C-Exec-4: the sink dep of Send/Intake services
+            LabSinkProvider(),  # C-Exec-4: the sink dep of Send/Intake services
+            # T35: LabProvider.room_mirror composes the room feed and the
+            # translator, and a libs provider is never auto-discovered (DI §6).
+            RoomsProvider(),
+            LlmUsageProvider(),
             MirrorProvider(),  # fix-3 §4.8: the sinks' instant-repaint hook
             # Change 17: the sink now posts the thread, so its notifier must be
             # in the graph — it is what makes the lab's answer reach a manager.

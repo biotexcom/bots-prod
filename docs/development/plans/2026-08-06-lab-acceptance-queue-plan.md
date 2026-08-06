@@ -2462,9 +2462,26 @@ Commit: `feat(lab-acceptance-queue): T37 deletions mirror through the userbot`.
 
 ### T38 — Bot-authored room texts exist in BOTH rooms (C6)
 
-**Files:** `apps/lab/services/lab_intake_service.py` (`_post_outcome_reply`, `_post_trail_outcome`)
-· `libs/rooms/mirror.py` (a `post_both` helper) · `apps/lab/features/dialog/*` (Claude's answers) ·
-tests.
+**AMENDED at Execute (A-E3-14) — the outcome reply takes a COMPOSE CALLABLE, not a rendered
+string.** `file_reply` and every notice template is already bilingual, so each room re-renders it
+under its own `force_lang`: exact, free, and unlike a translation it cannot drift. `BotText.render`
+is therefore the whole code/Claude split, made a CALL-SITE decision — a template returns its own
+half, a Claude sentence is handed to the translator, and the mirror never learns which it got.
+`_post_outcome_reply`, `post_notice` and `_post_trail_outcome` pass callables now; the poller's
+dead-letter line does too.
+
+**AMENDED at Execute (A-E3-15) — the lab is read off the SEND, not threaded through.** The fan-out
+needs the lab's rooms, and `intake_file` has only `send_id`. The row is fetched anyway for the
+contact id, so `_post_outcome_in_every_room` reads `send.lab_id` itself; one more parameter on four
+signatures would have been four more chances to pass the wrong one. A service built WITHOUT a
+mirror (every unit test written before this task) still posts its single copy — the operator's own
+room must not go quiet for them.
+
+**Files:** `apps/lab/services/lab_intake_service.py` (`_post_outcome_reply`,
+`_post_outcome_in_every_room`, `post_notice`, `_post_trail_outcome`) ·
+`apps/lab/services/intake_queue_poller.py` · `libs/rooms/mirror.py` (`BotText`, `post_both`,
+the shared `_thread_in`) · `apps/lab/providers/intake.py` · `.claude/skills/dry/cards-libs-rooms.md`
+· tests.
 
 **Rule:** a bot text a human can read in one room is posted into the twin too. A CODE-composed
 string renders its own `_t` half per room (no translation call). A CLAUDE sentence is translated

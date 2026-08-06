@@ -254,7 +254,9 @@ async def test_a_recreated_board_card_rewrites_the_topic_side_link(
         MagicMock(),
     ]
     rooms = AsyncMock(spec=LabRoomsRepository)
-    rooms.surfaces_for.return_value = [SendSurface(5, 1, THREAD_ID, BOARD_MSG, TOPIC_MSG)]
+    rooms.surfaces_for.return_value = [
+        SendSurface(5, 1, THREAD_ID, BOARD_MSG, TOPIC_MSG)
+    ]
     registry = {
         LAB_ID: LabConfig(
             lab_id=LAB_ID, name="Lab", rooms={"uz": two_rooms(GROUP_ID, -1)["uz"]}

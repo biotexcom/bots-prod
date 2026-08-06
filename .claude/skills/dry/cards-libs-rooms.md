@@ -161,6 +161,13 @@ later — which is why it lives in `libs/` rather than inside either app.
   `MirrorMessage` / `MirrorReaction` are frozen records of PRIMITIVES, so no
   aiogram type crosses the seam (`handlers.md` §3) and the engine tests without
   a Telegram object anywhere.
+- **Also:** `post_both(origin=, rooms=, text=BotText(...))` — the BOT's own words
+  in every room (T38, C6). `BotText.render` is what makes the code/Claude split a
+  CALL-SITE decision: a bilingual template re-renders per language and costs
+  nothing, a sentence Claude wrote goes through the translator, and the mirror
+  never learns which it was handed. The origin's feed row is `bot_own`, every
+  other room's is `bot_mirror`; a twin quotes the TWIN of what the original
+  quoted, and posts un-anchored when there is none.
 - **Extension points:** `SendSurfaces` is the PORT that answers «where does this
   send live in that room» — `apps.lab.repositories.lab_rooms_repo.LabRoomsRepository`
   satisfies it structurally, so `libs` never imports `apps`, and the doctor's

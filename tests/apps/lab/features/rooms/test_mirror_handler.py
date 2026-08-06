@@ -156,7 +156,7 @@ async def test_a_lab_with_one_room_has_nowhere_to_mirror_to(
 async def test_a_file_travels_by_the_kind_telegram_gave_it(
     make_lab_send: Callable[..., LabSend],
     field: str,
-    value: object,
+    value: Any,
     kind: str,
 ) -> None:
     mirror = AsyncMock(spec=RoomMirror)
@@ -199,7 +199,7 @@ def test_the_mirror_never_sees_a_bot_message() -> None:
 
 def _reaction(
     *,
-    emoji: list[object] | None = None,
+    emoji: list[ReactionTypeEmoji | ReactionTypeCustomEmoji] | None = None,
     user: User | None = None,
     actor_chat: Chat | None = None,
 ) -> MessageReactionUpdated:

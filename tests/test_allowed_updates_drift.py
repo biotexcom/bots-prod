@@ -13,11 +13,11 @@ nothing anywhere logs an error about it.
 
 from __future__ import annotations
 
-from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
 from aiogram import Router
+from fastapi import FastAPI
 
 from apps.lab.features.rooms.handlers import create_room_mirror_router
 from apps.lab.features.rooms.join import create_rooms_router
@@ -88,24 +88,11 @@ async def test_a_deferred_webhook_still_gets_the_list() -> None:
     """The failure path hands off to the background task — with the list."""
     bot = AsyncMock()
     bot.set_webhook.side_effect = [TimeoutError(), None]
-    app = _App()
+    app = FastAPI()
 
     await _setup_webhook(
         app, bot, "https://x/webhook", "sec", allowed_updates=["message"]
     )
-    assert app.state.webhook_task is not None
     await app.state.webhook_task
 
     assert bot.set_webhook.await_args.kwargs["allowed_updates"] == ["message"]
-
-
-class _State:
-    webhook_task: Any = None
-
-
-class _App:
-    """The two attributes `_setup_webhook` touches — a real FastAPI is not
-    needed to prove the deferred branch carries its arguments."""
-
-    def __init__(self) -> None:
-        self.state = _State()
