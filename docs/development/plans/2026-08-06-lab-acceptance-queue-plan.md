@@ -2910,3 +2910,65 @@ gate.
 **Already done by E1:** `board_expanded` removal (T13, C27 discharged) · `_edit_board_card`
 retirement (T7) · the card-edit seam and its drift-lock (T7/T8) — T31 GENERALIZES that one seam
 rather than building a second.
+
+---
+
+## T0 reconcile — run 2026-08-06 (session E3, head of T32)
+
+**Base:** `a80677832` on `worktree-lab-two-rooms-design` (E2's nineteen commits landed on top of
+`1b7d9d92e`). `git log --oneline -30 -- apps/lab apps/potential libs/telegram libs/flows` shows
+`f4f6a7dd8` (T31) as the newest touch — E2's own tip. **Nothing FOREIGN moved.**
+
+**Suite on the base:** `uv run pytest tests/` → **9653 passed, 7 skipped, 1 xfailed, 0 failed**
+in 36.55 s — identical to the count E2's hand-off recorded.
+
+**LIVE GATE — still NOT recorded as accepted.** The owner opened this session with «execute the
+plan E3 part», which is his word to start, exactly as it was for E2. Its three items (message 608
+in `-1004349282840`, the client-update announcement, messages 2328/2329 in `-1004395148425`) are
+unchanged and still his. Recorded so the fact is not lost: E3 proceeds on his instruction, not on
+a passed gate.
+
+**Symbol re-grep (`apps/` + `libs/`, `--include=*.py`) — every E3 fixture re-measured:**
+
+| Symbol / claim | Plan says | Measured now | Verdict |
+|---|---|---|---|
+| `force_uz()` | 28 at E2's head, retired by T28 | **0** | already done by T28 |
+| `board_expanded` | removed at T13 | **0** | already done |
+| `no_writing_here` | lab reach dies at T27 | **1 production hit, DOCTOR-side** (`topic_group_guard.py:166`, the `general_is_cards_only=True` branch) | already done by T27 |
+| `flood_wait` | lab reach dies at T27 | **2 production hits, both DOCTOR** (`apps/doctor/features/board/handlers.py:71,75`) | already done by T27 |
+| `ClosedGlyph.RESCHEDULED` = `📅` | T33 retires it | present (`render.py:83`, used at `:106`) | match — T33's RED fixture |
+| `status_glyph` totality | `assert_never` | present (`render.py:110`) | match |
+| `card_keyboard(place="topic")` | T32 gives it the 🗂 link | returns an EMPTY keyboard (`render.py:219`) | match — T32's RED fixture |
+| `allowed_updates` in `main.py` | 0 | **0**; `set_webhook` at `:196` (retry loop) and `:235` | match — T36's RED fixture |
+| `LabRoomsRepository.transfer_surfaces` | T33 needs it | **already built at T23** (`lab_rooms_repo.py:97`) | T33 wires it, never writes it |
+| `libs/rooms/` | feed · repo · roster · tags · models exist | **translator.py and mirror.py ABSENT** | match — T34/T35 build them |
+| `apps/lab/features/rooms/` | T35 says NEW | **EXISTS** (`__init__.py` + `join.py`, T29's join router) | **DIVERGENCE — D-E3-1** |
+| mock routes for the rooms half | T39 adds five | **four already routed at T29** (`approveChatJoinRequest`, `declineChatJoinRequest`, `setChatMemberTag`, `createChatInviteLink`); `sendRichMessage` at T9 | **DIVERGENCE — D-E3-2** |
+| `setMessageReaction` in the mock | absent | **absent** | match — T39's real remainder |
+| `RelayDutyCheck` | T41 unwires, T44 deletes | def `claim_guard.py:135` + `_relay_duty_violation:415` + kwarg `:570`; ONE construction site (`apps/lab/providers/dialog.py:57`) | match |
+| `SelfReportCheck` | stays | `claim_guard.py:85`, constructed at `apps/lab/providers/dialog.py:83` | match |
+| `run_turn_with_confirm_lift` | T41 drops it for the lab | `apps/lab/features/dialog/runner.py:47,544` | match |
+| `conductor.submit` in the lab dialog | unconditional | `apps/lab/features/dialog/handlers.py:152`, `urgent=await is_direct_address(msg)` already there | match — T40's RED fixture |
+| `LabOverdueTopicSource` / the sweep | T43 deletes | `topic_sweep_source.py:48` · provider `lab.py:26,156,160` · `main.py:58,328` · `CLOSED_QUIET_HOURS`/`CLOSED_CEILING_HOURS` `:39,40` | match |
+| `BoardTemplates.cancelled_by_manager` | dead today | **1 hit, the definition itself** (`apps/lab/features/board/templates.py:41`) — zero consumers in `apps/`, `libs/` AND `tests/` | match — T44 deletes it |
+| `BoardTemplates.list_show` / `list_hide` | T44 deletes IF T13 did not | **the lab's are GONE**; the only hits are the DOCTOR's own (`apps/doctor/features/board/templates.py:45,50`) | already done by T13 |
+
+**TWO divergences, both scope-shrinking, each named to its task.**
+
+- **D-E3-1 (T35) — `apps/lab/features/rooms/` is NOT new.** T29 created the package for the
+  join-request router, and its `setup()` is already discovered by `auto_discover`. T35 therefore
+  ADDS `handlers.py` to an existing package and EXTENDS its `create_rooms_router()` rather than
+  creating a router and a `setup()` that already exist. Building a second router for the same
+  package would give the feature two entry points where the plan's own shape says one.
+- **D-E3-2 (T39) — four of the five routes T39 owes already exist.** T29 pulled
+  `approveChatJoinRequest` / `declineChatJoinRequest` / `setChatMemberTag` / `createChatInviteLink`
+  forward because its production calls landed there and the parity drift-lock would otherwise have
+  gone red inside T29 (E2 amendment 7). What T39 genuinely still owes: the `setMessageReaction`
+  route, the two `UpdateBuilder` entries (`message_reaction`, and `chat_join_request` if absent),
+  the reaction state on `ChatState`, `tests/mock_server/tests/test_reactions.py`, the skill's
+  coverage table, and `/mock-sync`. Its join-request test still lands — the routes exist, the
+  FEATURE test for them does not.
+
+**Already done by E1/E2:** `force_uz` retirement (T28) · `board_expanded` (T13) · the lab's reach
+to `no_writing_here`/`flood_wait` (T27) · `transfer_surfaces` (T23) · four of T39's five mock
+routes (T29) · the `rooms` feature package (T29).
