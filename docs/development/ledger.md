@@ -1,131 +1,98 @@
-# Ledger — lab-dob-cross-check · POST-WORK (2026-08-06)
+# Ledger — lab-acceptance-queue · DESIGN (2026-08-06, reopened phase)
 
-Session model **Fable 5** — matches the stage table (`agent-models.md`: Post-work = Fable +
-ultracode; the review fan-out is where agents may work). The phase was already MERGED to
-master (`563ac9178`, owner's word 2026-08-06), so every finding was fixed on master as its
-own commit. Subagents used ONLY at step 6 (the one permitted step).
+Session model **Fable 5** — matches the stage table (`agent-models.md`: Design of a NEW system
+= Fable + ultracode); noted to the owner in chat that no ultracode confirmation was visible.
+Owner reopened the phase at Design (the hand-off's `NEXT: Execute` was stale): ONE design now
+covers the WHOLE backlog row — nine remaining fixes + the two-rooms concept + the tg_rooms MCP.
 
 ## Step ledger
 
-- [x] Step 0 (verify-gate): DONE — two consecutive full runs green (RUN A + RUN B, each
-  `9252 passed, 0 failed`); the first attempt's run 1 had 2 failures in
-  `test_instant_topic.py`, proven to be the JOURNALED repair-545 flake (same module-level
-  `_ANCHOR_TASKS` mechanism, module imports `drain_pending_anchor_tasks`; this phase never
-  touched the watchman) — new manifestation journaled as repair 555. Targeted ×3 green on
-  BOTH flaked modules (board_service 14×3, instant_topic 6×3). Anti-reward-hacking test-diff
-  read: the deleted «schema must be None» pins were queue §8's deliberate reversal with a
-  STRONGER replacement (`test_perception_contract.py`, 15 tests); the deleted hypothesis test
-  was only re-wrapped; `SILENT_VERDICTS` pins got stronger. No weakened assertion.
-  look-back: I almost trusted the first red as «the known flake» on the test NAME alone —
-  what earned the verdict was tracing the import to `_ANCHOR_TASKS`; names lie, imports don't.
-- [x] Step 1 (/lint): DONE — ruff on the phase's 31 changed .py files: All checks passed,
-  already formatted; `uv run mypy apps libs main.py`: Success, 661 files. Zero fixes needed.
-  look-back: nothing missed — Execute's per-task gates left nothing for this step.
-- [x] Step 2 (conditional gates): DONE — /db-audit TRIGGERED (two new reads in
-  `lab_repo.py`): no findings — PK lookups + `idx_lab_sends_lab` leading-column match,
-  parameterized, `->>` projection needs no GIN, zero service-layer SQL, zero migrations.
-  /e2e TRIGGERED (intake flow changed): every new behaviour covered at the real-DB
-  service-integration level + the dialog seam; a duplicate e2e journey would re-exercise the
-  same mocked boundaries — 0 new tests, reasoned. /mock-sync NOT triggered (grep: no new
-  `bot.*` calls or update types). /perf NOT triggered (no hot path — Gemini I/O dominates).
-  Doc-template gates TRIGGERED: brain token direction re-verified from the OLD file (no token
-  dropped; new tokens `wrong_dob`/`printed=`/`passport=`/`mixup_answer` all live in code and
-  pinned by `test_lab_operator_brain_drift.py`); spec citations re-grepped (6/6 exist);
-  retired-behaviour sweep 0 hits.
-  look-back: the e2e no-new-tests call is the one I re-checked twice — the harness drives the
-  service directly with the same mocks, so the only uncovered surface is the live room, which
-  is the owner-acceptance residual, not a test gap.
-- [x] Step 3 (dry gate): DONE — `tooling/dry/check.sh` GREEN. jscpd 40 pairs, 0 new →
-  probe cross-check: no new radar pairs (recorded NEITHER hit nor miss). Hatches 0 (+0).
-  delta read: 0 new symbols since last commit, 0 card candidates (the phase sharded at
-  Execute). `### dry` do-or-drop: 3 rows, ages 3–10 days, none over a month. The uncommitted
-  `kpi.json` runs 66→69 (another session's counter, stashed around the merge) committed at
-  step 6's pre-dispatch commit.
-  look-back: my step-6 pre-dispatch commit initially swept 7 stamp-only shard rewrites the
-  gate had staged — caught by reading the commit stat, amended out per the hand-off's own
-  gotcha; the habit is `git show --stat` after EVERY commit, not only before.
-- [x] Step 4 (/test-quality): DONE — five manual mutation probes on the new logic: DOB
-  equality flip KILLED (6 failures) · disarm no-op KILLED (1) · cleared-mark inversion
-  KILLED (5) · marker printed/passport swap KILLED (3) · dropping `_parse_form_date`'s
-  `[:10]` slice SURVIVED — the ISO-datetime test used a MATCHING timestamp,
-  indistinguishable from a parse failure. Fixed by STRENGTHENING the suite
-  (`test_a_mismatching_iso_datetime_still_refuses`, proven red under the mutant, green on
-  intact code; commit `97683d567`). Property tests: the file already carries two `@given`
-  invariants; a date-pair property would restate `==` — none added, reasoned.
-  look-back: the survived mutant taught the lesson of the day — a test that asserts the happy
-  outcome of BOTH branches of a fallback pins nothing; only a diverging input separates them.
-- [x] Step 5 (/audit): DONE — complexity: all flagged functions inside the committed
-  C901/size ratchets (34/34, no growth). vulture 0. bandit: 5×B608 Medium/LOW-confidence,
-  all PRE-EXISTING f7/f8a constant-fragment SQL (`_TOPIC_WHERE`, values parameterized) —
-  recorded, no block. tighten-types: one narrow justified `type: ignore[arg-type]`
-  (dict-value narrowing). try-except: the one new catch is the documented seam contract.
-  pre-mortem: named risks each pinned by a test. pip-audit: no known vulnerabilities.
-  gitleaks over `96cf39db2^..HEAD`: 49 commits, no leaks.
-  look-back: I checked the B608s' provenance with `git blame` before dismissing them —
-  «pre-existing» must be proven, not assumed from line numbers.
-- [x] Step 6 (review-pr fan-out + receiving-code-review): DONE — six reviewers dispatched on
-  the sha range, all `model: sonnet`; mutators (code-simplifier, pr-test-analyzer) in
-  isolated worktrees with own `PG_TEST_NS`; read-only ones in the shared tree; pre-dispatch
-  commit `97683d567`. Harvest: 13 findings fixed, 1 pushed back, 3 deferred+journaled.
-  Fixed on master as `0daa2ba04`: the over-clear defect (2 reviewers independently — the
-  stash carried the whole arrived-sibling read; now `Escalation.sibling` structural, stash
-  narrowed, spec synced, multi-sibling test) · `resolve_mixup_answer` mark-write degrade
-  (narrow asyncpg catch; dropped-pack-tail scenario) · the fate-hook dispatch moved above
-  `pending_of_kind` (the failure-injection test EXPOSED the promised ordering did not hold
-  for the READ — sharper than the reviewer's own claim) · the poller retry now queues behind
-  the shared per-send lock (new `apps/lab/services/send_locks.py`; the old home was
-  un-importable from the poller — `intake_batch` imports the poller) · batch-task failure log
-  carries send+files context · 2 high-confidence comment-drift fixes + 1 precision rewrite ·
-  `MixupOutcome` docstring disclosure · 4 coverage tests (single-token sibling ·
-  cleared-set normalization · record-less marker degrade · dispatch-before-fate-write) ·
-  the simplifier's one accepted change ported. PUSHED BACK: a typed FACTS model — the
-  grammar is drift-locked on both sides (brain pin + service tests); churn on a proven seam.
-  DEFERRED+JOURNALED: repair 553 (resubmit pre-journaling gap — queue-semantics change),
-  repair 554 (stash not send-scoped; invariant lives in `open_topic`), repair 555 (flake
-  evidence). Reviewer worktrees removed at harvest; agent branch deleted after merge check.
-  Zero `agent-*` copies remain.
-  look-back: what the fan-out proved is the writer≠reviewer split — two reviewers found the
-  same defect I had personally read past at step 2 (I read `_remember_cleared_siblings` and
-  saw nothing); and the pta's «untestable» ordering claim became a REAL bug the moment I ran
-  the injection instead of trusting the code comment.
-- [x] Step 7 (final verify): DONE — fresh evidence after ALL fixes: `uv run pytest tests/`
-  → **9261 passed, 0 failed** · `uv run mypy apps libs main.py` → Success, **662** files
-  (send_locks joined) · ruff clean + formatted on every changed file · board_service
-  targeted ×3 green (one full-run flake mid-verify was repair 545 rolling its 1-in-3 dice;
-  re-proven per the hand-off's own rule).
-  look-back: the shard lock went red TWICE because I regenerated symbols BEFORE `ruff
-  format` — the shards record line numbers, so regen must be the LAST writer. Order of
-  mechanical steps is part of the fix, not an afterthought.
-- [x] Step 8 (/commit): DONE — `0daa2ba04` (17 files, every finding's what+why in the body,
-  files by explicit pathspec). Earlier step-4 artifact rode `97683d567`.
-  look-back: one commit for the harvest instead of per-finding commits — the findings
-  interleave across the same four files; the body carries per-finding provenance instead.
-- [x] Step 9 (close the phase): DONE — citation-sweep: 3 files checked
-  (`2026-08-05-lab-dob-cross-check-design.md` · `2026-08-05-lab-dob-cross-check-plan.md` ·
-  `handoff/lab-dob-cross-check.md`) → the ONLY citations lived in the backlog row deleted in
-  this same commit → 0 repointed. Deleted: design + plan + hand-off + backlog row 64 (the
-  design is single-phase — no other row references it). Orphan sweep: every remaining
-  plans/handoff file has a live backlog row — 0 orphans. Worktree-branch sweep:
-  `worktree-agent-a544df912446277da` was fully merged (pointed at `97683d567`) → deleted;
-  the other five branches belong to LIVE parallel worktrees (lab-two-rooms, launchpad,
-  prescription-carrier, selfheal-f6-passports, acceptance-bug-queue) — untouched. No next
-  phase is seeded: no successor is named anywhere, and the next lab phase (two-rooms) is
-  being designed RIGHT NOW by a parallel session — seeding here would collide. No deploy.
-  look-back: the sweep's one judgment call was the five live branches — the rule scopes the
-  sweep to `worktree-agent-*`, and touching a parallel session's checkout would be the exact
-  collision the claim system exists to prevent.
-
-## Selfheal observations journaled this session
-
-**3** — repair 553 (resubmit pre-journaling gap, plan-blindspot) · repair 554 (stash not
-send-scoped, plan-blindspot) · repair 555 (repair-545 flake manifests via
-`test_instant_topic.py` too, gate-friction).
-
-## NOT claimed
-
-- The live room behaviour (does the brain's wrong-dob sentence read well; does the mix-up
-  question read like a colleague's) is still owner acceptance — no mock can prove it.
-- NOT deployed; no push. Both need the owner's explicit ask.
-- The over-clear fix narrows `mixup_cleared_names` to the FLAGGED names. A joined file's
-  flagged sibling still clears through the one answer (the design's own «one question per
-  pack» ruling); only never-flagged bystanders stopped being cleared.
+- [x] Step 1 (Triage): DONE — NON-TRIVIAL, full chain. Nine fixes across two apps + a
+  room-mirroring concept + an MTProto userbot/MCP is the opposite of a one-way obvious change.
+  look-back: re-checked whether any single fix alone was trivial — several are, but the owner
+  ordered ONE design for the row, so the triage binds the row, not the fix.
+- [x] Step 2 (Appetite): DONE — one session. The concept half's research/decisions already
+  existed (approved design `653ab36cd`, plan `635e7f0ef`, reconcile `f244feba3`); the budget
+  went to reading everything in full and folding, not to re-research.
+  look-back: the risk was under-budgeting the FIXES half; it held because the queue carries
+  per-fix file:line evidence verified live 2026-08-04/05.
+- [x] Step 3 (Discover): DONE — local, by hand, no research agents (owner's standing
+  no-fan-out discipline for this phase, queue §15 (5a)(iv); every external question was already
+  answered at source). READ IN FULL: the queue (258 lines, §1–§16) · the cancelled design (377
+  lines) · the cancelled plan part 1 §0–§6 + T0/T1–T4 + the appended T0 reconcile · part 2's
+  task map · the prior hand-off. Re-verified at source THIS session (command + file:line):
+  `db/migrate.py:21-30` namespace order call_bot→potential→lab→conduit→doctor (the owner's
+  flagged defect) · `brain_reply_send.py:166,175` raw send sites · pending-identity render
+  pair (`main_card.py:96`, `sub_track_b_menu.py:99`) + `compute_pending_identity`
+  (`fold.py:140,224`) · `soft_age_warning` non-UI consumers (`mcp_producer_tools.py:455`,
+  `advisor_context.py:411`) · ladder + `_LIMIT` (`identity_search.py:186,25`) ·
+  `reason_important` gate (`track_b_analyses_line.py:51-52`) · `_edit_board_card` ×4
+  (`send_service.py:258,283,458,528`) · `_sync_card` (`lab_intake_service.py:2018`) ·
+  `board_service._post:212-226` · 📅 glyph sites · aiogram pin `>=3.29.1`
+  (`pyproject.toml:11`). External-dependency checks: NO new external fact was introduced;
+  every carried fact cites its verified source — PyroTGFork 2.2.24/yanks + Hydrogram staleness
+  + toggleForum users-only + setChatPermissions/member-tags (queue §15–§16, verified at source
+  2026-08-05 with URLs in the queue) · aiogram field sets, `SetChatMemberTag`,
+  `allowed_updates` REPLACE semantics, google-genai surface (cancelled plan §2 ledger,
+  2026-08-06, `635e7f0ef`). The design orders the Plan to re-verify aiogram 3.30 + PyroTGFork
+  LIVE before pinning (the queue's own snapshot rule). Spike: none run — the one load-bearing
+  unproven behaviour (rich-message edit survivability) is DESIGNED as the phase-4 blocking
+  probe per the owner's «verify BEFORE building» ruling (queue §10); it needs a live dev chat,
+  not a design-session read. Reuse: `dry` invoked; probe run
+  (`tooling.dry.probe.reuse_probe`, 15 concepts) and pasted under `## New
+  components/concepts`; `Reuse verdict:` line in §2.3 — compose 11 catalog components + build
+  new (no catalog neighbour: rooms/mirror/userbot/MCP + two feature-local rich builders).
+  look-back: I almost carried «migrations 027/028/029, call_bot» from the plan's C1 — the T0
+  reconcile's D2 had already corrected two of the three paths (conduit/012, lab/012); reading
+  the APPENDED reconcile block, not just the plan body, is what caught it.
+- [x] Step 4 (Define): DONE — design §1 (context · drivers · success criteria · out of scope),
+  MADR shape. look-back: the fix half and concept half share drivers (code owns mechanics,
+  both copies tell one truth) — stating them once exposed that №7 and row 20 are one rule.
+- [x] Step 5 (Clarify): DONE — nothing left to ask: the owner's reopening message pre-answered
+  scope, order, split policy, Uzbek policy, namespace trap, and deferred the two credential
+  questions to the END of the design (asked in the session report, not before). No
+  AskUserQuestion used — every candidate question was already decided in the queue.
+  look-back: checked the queue's own «open for Design» list (§11 fix shape) — all three items
+  (RU-manager room, 48 h ceiling, deleted-reply shape) were settled in the approved design and
+  are carried in §2.3/§4.6.
+- [skip] Step 6 (Brainstorm): SKIPPED — the concept half's options were generated and decided
+  in the APPROVED design (`653ab36cd`, owner «да» 2026-08-06); re-brainstorming would
+  re-litigate approved decisions. The fixes half's WHAT is owner-ruled per fix in the queue;
+  the residual open calls were two-option calls, decided in §2.2 with reasons.
+  look-back: verified each §2.2 call really had ≤2 live options (fallback: none-vs-dual;
+  helpers: shared-vs-local; probe: gate-vs-skip) — none warranted an options workshop.
+- [skip] Step 7 (Decide/matrix): SKIPPED — no decision had ≥3 options AND ≥4 criteria; every
+  call is stated with its dominant reason (dev-design §7 short path).
+  look-back: the translation-engine choice looks matrix-worthy but was decided (and
+  owner-approved) in the cancelled design; carried, not re-scored.
+- [x] Step 8 (Grill): DONE — design §5: 17 risks (pre-mortem framing + red-team + inversion +
+  prerequisite feasibility), each mitigate/accept/defer. New fix-half risks: old clients,
+  edit-survivability gate, bump ripples, №5 brain-coverage widening, sweep-miss (cured by the
+  drift-lock, not the enumeration), fixes→concept seam churn.
+  look-back: inversion caught the subtlest one — trusting the 2026-08-05 library snapshot at
+  Plan; the design now orders a live re-check before the dependency line is written.
+- [x] Step 9 (Write): DONE — `docs/development/plans/2026-08-06-lab-acceptance-queue-design.md`:
+  §1 problem · §2 decisions (2.1 seven phases; 2.2 fix calls; 2.3 carried+corrected concept
+  calls; Reuse verdict) · probe section · §3 numbered 25-row overview mapped to phases · §4
+  detail per phase · §5 grill · §6 self-review · §7 out of scope. The three cancelled files
+  deleted in the same commit (readable at `653ab36cd`/`635e7f0ef`/`f244feba3`).
+  citation-sweep: `2026-08-06-lab-two-rooms-design.md` + `-plan.md` + `-part2-plan.md` +
+  `handoff/lab-two-rooms.md` greped across docs/ .claude/ ai/ apps/ libs/ → hits ONLY in
+  `docs/development/backlog.md` (row rewritten → new design + new hand-off, 0 hits remain),
+  `docs/development/handoff/lab-two-rooms.md` (itself deleted, replaced by
+  `lab-acceptance-queue.md`), and the new design + this ledger, where the names appear
+  deliberately as sha-anchored archive pointers, never as live citations.
+  look-back: kept phases 5–7 aligned to the cancelled plan's S0–S6 on purpose, so the next
+  Plan lifts 33 recorded task bodies instead of re-deriving them.
+- [x] Step 10 (Self-review): DONE — design §6; two inline fixes recorded (№2's fold deletion
+  made conditional on a Plan re-grep; №7's seam made render-agnostic so №10 does not rewrite
+  it). look-back: swept for fix↔concept contradictions specifically — the known ones (seam
+  churn, №7→row 20) are stated in both places they bind.
+- [x] Step 11 (Finish): DONE — this ledger · owner-ordered repair shipped
+  (queue phrase `af907bd2f`, selfheal repair 644) · hand-off recreated as
+  `docs/development/handoff/lab-acceptance-queue.md` (old `lab-two-rooms.md` deleted — same
+  phase, new stem per the design slug) · backlog row re-aimed (NEXT: Plan) · design presented
+  to the owner in the session report with the two deferred questions (service numbers + api
+  pairs) — approval is HIS word; the checklist marks it awaited.
+  look-back: commit order kept honest — work commit first, its hash into the hand-off
+  checklist, hand-off commit second.
