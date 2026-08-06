@@ -8,8 +8,9 @@ spec) + its decisions source `docs/development/plans/2026-08-05-lab-acceptance-q
 **Plan:** — not written yet.
 
 ## Checklist
-- [x] Design · commit `653ab36cd` — ⚠️ WRITTEN, NOT yet owner-approved (autonomous session;
-  approval requested in that session's chat report)
+- [x] Design · commit `653ab36cd` — APPROVED by the owner 2026-08-06 («да» in chat, same
+  session; covers the design incl. §2.1 Gemini translation and §2.3 room-by-link — member tags
+  §16 (6) remain their own open yes/no, see NOT DONE)
 - [ ] Plan · commit ``
 - [ ] Execute · commit ``
 - [ ] Post-work · commit ``
@@ -32,8 +33,10 @@ bot admin rights with drift-locks).
   `RoomTranslator` · rooms TABLE + FK from the feed · roster does not pin a role to a room ·
   the userbot deletes the twin itself · per-environment daemon (dev on LAB, prod on prod;
   session secrets never ride ssh) · ONE cycle phase, staged S0–S6.
-- 🟡 pending the owner's word (veto points, asked in the Design session's report): the design
-  as a whole · Gemini-vs-other for translation · role-not-pinned-to-room · member tags §16 (6).
+- Owner approval LANDED 2026-08-06 («да»): the design as a whole, incl. Gemini translation
+  (§2.1) and role-not-pinned-to-room (§2.3). Still open: member tags §16 (6) — a bare «да» to
+  the design was NOT stretched to cover that build-or-skip sub-question
+  (`feedback_launch_word_is_single_use` discipline); Plan carries it as a conditional task.
 
 ## SCOPE of next step
 Plan the S0–S6 stages into TDD tasks over design §3's numbered changes 1–16 — migrations
@@ -76,8 +79,8 @@ daemon + `tooling/mcp/tg_rooms/`, permission constants + drift-locks, mock-serve
   pairs + prod secret placement (design grill №11) — surface as 🔴 then, not before.
 
 ## NOT DONE / residual (mandatory)
-- Owner approval of the design — NOT obtained (autonomous session; requested via the chat
-  report). Plan must not finalize architecture the owner vetoes.
+- Member tags (§16 (6)) — the owner's own yes/no NOT yet given; the design builds them only on
+  his yes. Plan tasks them CONDITIONALLY; ask in one line at the next live touchpoint.
 - Spec drafting via harden templates (spec-template/user-template/brain-template) — NOT done:
   paper-only session, no behaviour changed; design §4 carries the draft content; templates are
   applied at Execute per the knowledge-sync gate.
@@ -104,8 +107,8 @@ daemon + `tooling/mcp/tg_rooms/`, permission constants + drift-locks, mock-serve
 
 ## NEXT
 Plan — invoke `dev-plan` → `docs/development/plans/2026-08-06-lab-two-rooms-plan.md`.
-GATED on: (1) the owner's approval of the design (🟡 in the Design session's report), and — for
-Execute, not for writing the Plan — (2) fixes №1–№10 closed with calm live traffic.
+The design is owner-approved (2026-08-06) — Plan may run any time. Execute (not Plan) stays
+gated on fixes №1–№10 closed with calm live traffic.
 
 ## OUT of scope
 Fixes №1–№10 (their own execution track) · the doctor branch (untouched, owner's word) · deploy
