@@ -121,6 +121,8 @@ has a card is extended or composed per its card — never re-invented.
 - [cards-libs-telegram.md](cards-libs-telegram.md) — `libs/telegram` components:
   flood-aware group sender, album/DM composers, card geometry, direct-address
   predicate, transient-retry session middleware.
+- [cards-libs-telegram-rooms.md](cards-libs-telegram-rooms.md) — the room
+  permission policy: the 16 member switches and the bot's 7 admin rights.
 
 Find a component by concept: `grep -il "<concept>" .claude/skills/dry/cards-*.md`.
 A new zone gets its own `cards-<zone>.md` beside this file — the card parser

@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 209109e23 · symbols 737 · documented 449 · undocumented 288 -->
+<!-- generated: ab80c25c6 · symbols 740 · documented 449 · undocumented 291 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -878,6 +878,8 @@
 `RETRYABLE_API_METHODS = frozenset({'editMessageText', 'editMessageCaption', 'editMes…` · `libs/telegram/transient_retry.py:49`
 `RETRY_ATTEMPTS = 3` · `libs/telegram/transient_retry.py:66`
 `REVIEW_SEMAPHORE = asyncio.Semaphore(2)` · `libs/llm/gemini/client.py:23`
+`ROOM_BOT_ADMIN_RIGHTS = ChatAdministratorRights(is_anonymous=False, can_manage_chat=…` · `libs/telegram/room_permissions.py:50`
+`ROOM_MEMBER_PERMISSIONS = ChatPermissions(can_send_messages=True, can_send_audios=True…` · `libs/telegram/room_permissions.py:24`
 `SAFETY_TTL_SECONDS = 7 * 24 * 3600` · `libs/files/link_tokens.py:28`
 `SAME_MESSAGE_EDIT_SPACING_S = 1.1` · `libs/telegram/group_sender.py:53`
 `SELF_PREFIX = '[[SELF:'` · `libs/flows/brain_markers.py:58`
@@ -902,6 +904,7 @@
 `TURN_HEARTBEAT_KEY = 'observer:last_turn_done'` · `libs/flows/topic_turns.py:53`
 `UNDELETABLE_SERVICE_TYPES = frozenset({ContentType.FORUM_TOPIC_CREATED, ContentType.GROU…` · `libs/telegram/service_messages.py:60`
 `UNREADABLE = 'unreadable'` · `libs/llm/engine/document_reader.py:47`
+`USE_INDEPENDENT_CHAT_PERMISSIONS = True` · `libs/telegram/room_permissions.py:22`
 `VOICE_TRANSCRIPT_PREFIX = '[voice transcript]'` · `libs/vision/transcribe.py:30`
 `VOICE_TRANSCRIPT_UNAVAILABLE = '[voice transcript unavailable]'` · `libs/vision/transcribe.py:31`
 `WAIT_INITIAL_S = 0.5` · `libs/telegram/transient_retry.py:67`
