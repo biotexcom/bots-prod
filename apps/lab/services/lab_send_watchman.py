@@ -124,9 +124,22 @@ def fire_topic_anchor(
 
 
 async def drain_pending_anchor_tasks() -> None:
-    """E2E teardown (testing.md §21)."""
-    if _ANCHOR_TASKS:
-        await asyncio.gather(*_ANCHOR_TASKS, return_exceptions=True)
+    """E2E teardown (testing.md §21) — await this loop's pending anchor tasks.
+
+    Only tasks belonging to the RUNNING loop can be awaited, and this set is
+    module-level, so it outlives any single loop: a test that opens a topic and
+    never drains leaves its anchor task pending, its loop closes, and the next
+    drain used to die on «attached to a different loop». That made the split
+    across xdist workers decide whether the suite was green — four
+    `test_board_service` cases failed together the moment T8 added a file
+    (2026-08-06). A leftover from a dead loop is dropped, never awaited: its loop
+    is gone, so there is nothing left to wait for.
+    """
+    loop = asyncio.get_running_loop()
+    mine = [t for t in _ANCHOR_TASKS if t.get_loop() is loop]
+    _ANCHOR_TASKS.intersection_update(mine)
+    if mine:
+        await asyncio.gather(*mine, return_exceptions=True)
 
 
 class LabSendWatchmanService:

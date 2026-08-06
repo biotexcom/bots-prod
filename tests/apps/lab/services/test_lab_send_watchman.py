@@ -3,6 +3,7 @@ stuck-row escalation (real PG, mirrors test_doctor_dispatch.py's sweep suite).""
 
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 from unittest.mock import AsyncMock
 
@@ -11,7 +12,11 @@ import pytest
 from structlog.testing import capture_logs
 
 from apps.lab.repositories.lab_repo import LabRepository
-from apps.lab.services.lab_send_watchman import LabSendWatchmanService
+from apps.lab.services import lab_send_watchman
+from apps.lab.services.lab_send_watchman import (
+    LabSendWatchmanService,
+    drain_pending_anchor_tasks,
+)
 from libs.core.timezone import now_tashkent
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
@@ -183,3 +188,30 @@ async def test_anchor_sweep_isolates_a_failing_row(
     ev = next(e for e in logs if e["event"] == "lab_topic_anchor_sweep_item_failed")
     assert ev["error"] == "anchor boom"
     assert ev["log_level"] == "error"
+
+
+async def test_a_leftover_task_from_a_dead_loop_never_breaks_the_next_drain() -> None:
+    """`drain_pending_anchor_tasks` is TEARDOWN, so it must survive the mess it
+    is cleaning up.
+
+    `_ANCHOR_TASKS` is module-level and therefore shared by every test on an
+    xdist worker. A test that opens a topic and does NOT drain leaves its anchor
+    task pending; its loop then closes, and the NEXT test that drains used to die
+    with «The future belongs to a different loop» — an order-dependent flake that
+    surfaced whenever a new test file reshuffled the xdist split (observed live
+    2026-08-06 during T8, on four `test_board_service` cases at once).
+    """
+    dead = asyncio.new_event_loop()
+
+    async def _never() -> None:  # pragma: no cover — never scheduled
+        await asyncio.sleep(3600)
+
+    stale = dead.create_task(_never())
+    lab_send_watchman._ANCHOR_TASKS.add(stale)
+    try:
+        await drain_pending_anchor_tasks()  # must not raise
+        assert stale not in lab_send_watchman._ANCHOR_TASKS  # and it is dropped
+    finally:
+        lab_send_watchman._ANCHOR_TASKS.discard(stale)
+        stale.cancel()
+        dead.close()

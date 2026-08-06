@@ -357,6 +357,11 @@ class BoardService:
         1:1 from state and opens COLLAPSED (item 5); the [📋] toggle expands. The
         caller has already read `snapshot`/`manager` (passed in to avoid a redundant
         fetch) and owns the `set_topic_thread` bind (so topic_created fires once)."""
+        # SINGLE-COPY BY DESIGN — a CREATE, not a repaint. The rule this does not
+        # break: «any change to a girl repaints BOTH lab cards at once». There is
+        # no second copy to repaint here — this call is what brings the topic copy
+        # into existence, and the board copy is already current. Recorded in
+        # tests/apps/lab/test_card_edit_seam_drift.py's shrink-only allowlist.
         msg = await post_card_photo(
             self._sender,
             group_id=cfg.group_id,

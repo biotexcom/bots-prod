@@ -212,6 +212,12 @@ class SendService:
         force_uz()
         board_message_id = send.board_message_id
         if board_message_id is None:
+            # SINGLE-COPY BY DESIGN — a CREATE, not a repaint. The rule this does
+            # not break: «any change to a girl repaints BOTH lab cards at once».
+            # This call is what brings the board copy into existence; the topic
+            # copy is created by `post_topic_anchor` when the topic opens.
+            # Recorded in tests/apps/lab/test_card_edit_seam_drift.py's
+            # shrink-only allowlist.
             msg = await post_card_photo(
                 self._sender,
                 group_id=cfg.group_id,
@@ -368,6 +374,12 @@ class SendService:
         cancelled = send.model_copy(update={"status": LabSendStatus.CANCELLED})
         snapshot = await self._repo.read_snapshot(send_id)
         manager = await self._repo.manager_pseudonym(send_id)
+        # SINGLE-COPY BY DESIGN. The rule this does not break: «any change to a
+        # girl repaints BOTH lab cards at once». This writes the BOARD card's
+        # tombstone and strips its keyboard so a cancelled row cannot be
+        # resurrected; the topic copy's fate belongs to the topic (the sweep
+        # removes it). Recorded in
+        # tests/apps/lab/test_card_edit_seam_drift.py's shrink-only allowlist.
         await edit_card_caption_raw(
             self._sender,
             cfg.group_id,

@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 5ae783f89 · symbols 208 · documented 132 · undocumented 76 -->
+<!-- generated: d60627a40 · symbols 208 · documented 132 · undocumented 76 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:204`
@@ -19,7 +19,7 @@
 ## cancel
 `cancel_reason(send_id) -> str | None` — The NEWEST `cancelled` event's reason (lab-one §4.2): the closed · `apps/lab/repositories/lab_repo.py:238`
 `cancel_send(send_id, reason) -> None` · `apps/lab/adapters/lab_link.py:58`
-`cancel_send(send_id, reason) -> None` — 1d №6 + F2-35: cancel a send (reschedule re-dispatch / reasoned · `apps/lab/services/send_service.py:294`
+`cancel_send(send_id, reason) -> None` — 1d №6 + F2-35: cancel a send (reschedule re-dispatch / reasoned · `apps/lab/services/send_service.py:300`
 
 ## cancelled
 `cancelled_by_manager() -> str` · `apps/lab/features/board/templates.py:47`
@@ -56,7 +56,7 @@
 `deliver_message(lab_id, send_id, text_uz, files, reply_to_message_id, sender_id, origin) -> int` — 1d №6b: post a manager message (already name-prefixed by the caller) · `apps/lab/services/board_service.py:98`
 
 ## drain
-`drain_pending_anchor_tasks() -> None` — E2E teardown (testing.md §21). · `apps/lab/services/lab_send_watchman.py:126`
+`drain_pending_anchor_tasks() -> None` — E2E teardown (testing.md §21) — await this loop's pending anchor tasks. · `apps/lab/services/lab_send_watchman.py:126`
 `drain_pending_batch_intake() -> None` — Await the flush tasks (E2E teardown — testing.md §21). · `apps/lab/features/board/intake_batch.py:240`
 `drain_pending_surface_tasks() -> None` — E2E teardown (testing.md §21). · `apps/lab/services/lab_send_watchman.py:91`
 
@@ -81,7 +81,7 @@
 `is_operator(telegram_id, lab_id) -> bool` · `apps/lab/repositories/lab_partners_repo.py:42`
 
 ## jump
-`jump_link(group_id, thread_id) -> str` · `apps/lab/services/board_service.py:385`
+`jump_link(group_id, thread_id) -> str` · `apps/lab/services/board_service.py:390`
 `jump_url_for(group_id, send) -> str | None` — The deep link into a send's personal topic, or None if it has none. · `apps/lab/features/board/render.py:52`
 
 ## list
@@ -90,13 +90,13 @@
 
 ## mark
 `mark_came(send_id, created_by) -> None` · `apps/lab/repositories/lab_repo.py:133`
-`mark_came(send_id, operator_id) -> None` · `apps/lab/services/send_service.py:233`
+`mark_came(send_id, operator_id) -> None` · `apps/lab/services/send_service.py:239`
 `mark_cancelled(send_id, reason, created_by) -> None` — 1d №6: status→cancelled + the reasoned audit row, ONE txn (the · `apps/lab/repositories/lab_repo.py:149`
 `mark_collected(send_id, operator_id, dialog_id, composed_ru, composed_uz) -> dict[str, Any]` — The final AI «collected» approval: verify completeness, write the · `apps/lab/services/lab_intake_service.py:535`
 `mark_dead(queue_id) -> None` · `apps/lab/repositories/lab_repo.py:656`
 `mark_done(queue_id) -> None` · `apps/lab/repositories/lab_repo.py:651`
 `mark_no_show(send_id, created_by) -> None` · `apps/lab/repositories/lab_repo.py:141`
-`mark_no_show(send_id, operator_id) -> None` · `apps/lab/services/send_service.py:270`
+`mark_no_show(send_id, operator_id) -> None` · `apps/lab/services/send_service.py:276`
 `mark_topic_swept(send_id) -> None` — NULL the thread + append `topic_deleted` (the sweep write-port target). · `apps/lab/repositories/lab_repo.py:351`
 
 ## overdue
@@ -119,21 +119,21 @@
 
 ## rebuild
 `rebuild_send_program(send_id, program) -> None` — Re-cut a still-empty send's panel for her new program · `apps/lab/adapters/lab_link.py:67`
-`rebuild_send_program(send_id, program) -> None` — primary-and-transition §4.4 (was fix-3 §4.14): her program changed and · `apps/lab/services/send_service.py:461`
+`rebuild_send_program(send_id, program) -> None` — primary-and-transition §4.4 (was fix-3 §4.14): her program changed and · `apps/lab/services/send_service.py:473`
 
 ## refresh
-`refresh_board_keyboard(send_id, force_no_topic) -> None` — Repaint the board card's keyboard from current state — the Mavzu button · `apps/lab/services/board_service.py:420`
+`refresh_board_keyboard(send_id, force_no_topic) -> None` — Repaint the board card's keyboard from current state — the Mavzu button · `apps/lab/services/board_service.py:425`
 `refresh_processing_deadline(queue_id, next_attempt_at) -> bool` — CAS: re-arm the crash deadline of a still-unclaimed attempt-0 · `apps/lab/repositories/lab_repo.py:634`
 
 ## repaint
 `repaint_from_trail(send_id, file_id, file_kind, group_id, thread_id, reply_id, operator_id) -> RepaintOutcome` — #12C: a queued row whose file ALREADY has a trail is a RENDER debt, not · `apps/lab/services/lab_intake_service.py:1175`
 `repaint_identity(send_id) -> None` — Repaint the board card + topic title after a transfer / name fix. · `apps/lab/adapters/lab_link.py:62`
-`repaint_identity(send_id) -> None` — fix-3 §4.8 (item o): her identity changed on the potential side — a · `apps/lab/services/send_service.py:438`
+`repaint_identity(send_id) -> None` — fix-3 §4.8 (item o): her identity changed on the potential side — a · `apps/lab/services/send_service.py:450`
 
 ## run
 `run_intake_poller_once(app) -> None` — One pass of the intake retry poller (registered in scheduled_jobs.py). · `apps/lab/services/intake_queue_poller.py:270`
 `run_orphan_sweep_once(root) -> None` · `apps/lab/services/lab_orphan_sweep.py:60`
-`run_sweep_once() -> int` — Re-attempt every board-card-less send past the in-flight window; · `apps/lab/services/lab_send_watchman.py:184`
+`run_sweep_once() -> int` — Re-attempt every board-card-less send past the in-flight window; · `apps/lab/services/lab_send_watchman.py:197`
 
 ## send
 `send_id_from_key(key) -> int` — Inverse of the `send:{id}` topic key — used by the sweep writeback. · `apps/lab/services/topic_sweep_source.py:43`
@@ -153,8 +153,8 @@
 `status_line(verdict) -> str` — The fixed code-set first line of a per-file reply (hard-UZ on screen). · `apps/lab/features/board/templates.py:75`
 
 ## toggle
-`toggle_list(send_id, show) -> tuple[str, InlineKeyboardMarkup]` — Recompute the board card caption + keyboard. `show=True/False` is an · `apps/lab/services/board_service.py:480`
-`toggle_topic_card(send_id, show) -> tuple[str, InlineKeyboardMarkup]` — Recompute the pinned TOPIC card caption + keyboard (its own toggle · `apps/lab/services/board_service.py:453`
+`toggle_list(send_id, show) -> tuple[str, InlineKeyboardMarkup]` — Recompute the board card caption + keyboard. `show=True/False` is an · `apps/lab/services/board_service.py:485`
+`toggle_topic_card(send_id, show) -> tuple[str, InlineKeyboardMarkup]` — Recompute the pinned TOPIC card caption + keyboard (its own toggle · `apps/lab/services/board_service.py:458`
 
 ## topic
 `topic() -> str` · `apps/lab/features/board/templates.py:63`
@@ -207,7 +207,7 @@
 `resubmit_disarmed(intake, send_id, group_id, thread_id, operator_id, files) -> None` — Re-run the files a «no mix-up» answer cleared, with the sibling belt off · `apps/lab/features/board/intake_batch.py:194`
 `retry_seconds(category) -> int` — The single source of truth for the re-due interval per retry category — · `apps/lab/services/intake_queue_poller.py:44`
 `seen_description(facts) -> str` — What the eye saw, in one line: `doc_type · name · analyses`. · `apps/lab/services/slot_matcher.py:267`
-`strip_board_keyboard(send_id) -> None` — lab-one §4.3: a CLOSED round whose topic was swept keeps no buttons · `apps/lab/services/board_service.py:400`
+`strip_board_keyboard(send_id) -> None` — lab-one §4.3: a CLOSED round whose topic was swept keeps no buttons · `apps/lab/services/board_service.py:405`
 `submit_file(intake, sender, send_id, group_id, thread_id, file_id, file_kind, mime, source_message_id, operator_id) -> None` — Journal the drop (durable BEFORE any buffering — restart-safe), then · `apps/lab/features/board/intake_batch.py:108`
 `sync_card_copies(deps, send_id, group_id, snapshot) -> None` — Repaint EVERY copy of a send's checklist card from one snapshot. · `apps/lab/features/board/card_sync.py:88`
 `touch_activity(send_id) -> None` · `apps/lab/repositories/lab_repo.py:195`
@@ -255,7 +255,7 @@
 `LabOverdueTopicSource` · `apps/lab/services/topic_sweep_source.py:48`
 `LabPartnersRepository` · `apps/lab/repositories/lab_partners_repo.py:25`
 `LabRepository` · `apps/lab/repositories/lab_repo.py:81`
-`LabSendWatchmanService` — Re-attempts every send whose board card never landed; pages the error · `apps/lab/services/lab_send_watchman.py:132`
+`LabSendWatchmanService` — Re-attempts every send whose board card never landed; pages the error · `apps/lab/services/lab_send_watchman.py:145`
 `PassportPhotoSource` — The board card's photo-look source: a passport file's stored mime and, · `apps/lab/services/passport_photo_source.py:43`
 `SendService` · `apps/lab/services/send_service.py:85`
 `SendServiceLabDispatcher` · `apps/lab/adapters/lab_link.py:19`

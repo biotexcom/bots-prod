@@ -243,6 +243,10 @@ async def test_create_passes_program_icon(
 
     svc = _service(registry, repo, bot, topics)
     await svc.open_topic(5, operator_id=1)
+    # `open_topic` fires a supervised anchor task; leaving it pending strands it
+    # in the module-level set once this loop closes (see the drain's own guard
+    # test in test_lab_send_watchman.py).
+    await drain_pending_anchor_tasks()
     kwargs = topics.ensure_personal_topic.await_args.kwargs
     assert kwargs["icon_custom_emoji_id"] == "5377675010259297233"  # 👶
 

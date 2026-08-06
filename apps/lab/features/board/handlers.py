@@ -255,6 +255,12 @@ async def _edit_card(
     message = callback.message
     if not isinstance(message, Message):
         return
+    # SINGLE-COPY BY DESIGN. The rule this does NOT break: «any change to a girl
+    # repaints BOTH lab cards at once — the manager must never press anything to
+    # see the truth». A list toggle changes no fact about her; it changes how the
+    # message the operator PRESSED is drawn, and the twin's own expand state is
+    # its own. Recorded, with every other single-copy site, in
+    # tests/apps/lab/test_card_edit_seam_drift.py's shrink-only allowlist.
     await edit_card_caption_raw(
         sender, message.chat.id, message.message_id, caption, kb
     )
