@@ -41,6 +41,7 @@ from libs.lab_link import CandidateLabSink
 from libs.llm.engine.claude_process_manager import StreamEvent
 from libs.models.enums import Surface
 from libs.telegram.group_sender import GroupSender
+from tests.apps.lab.conftest import one_room
 from tests.mock_server.helpers import topic_storage_key
 
 pytestmark = [
@@ -76,7 +77,7 @@ class _Deps(Provider):
             LAB_ID: LabConfig(
                 lab_id=LAB_ID,
                 name="Zilola",
-                group_id=GROUP_ID,
+                rooms=one_room(GROUP_ID),
             )
         }
 

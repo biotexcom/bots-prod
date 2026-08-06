@@ -25,7 +25,7 @@ from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.send_service import SendService
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
-from tests.apps.lab.conftest import rich_text
+from tests.apps.lab.conftest import one_room, rich_text
 from tests.apps.lab.services.conftest import _instant
 
 LAB_ID = 7
@@ -37,7 +37,7 @@ def _registry() -> dict[int, LabConfig]:
         LAB_ID: LabConfig(
             lab_id=LAB_ID,
             name="Lab",
-            group_id=GROUP_ID,
+            rooms=one_room(GROUP_ID),
         )
     }
 

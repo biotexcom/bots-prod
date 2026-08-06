@@ -23,6 +23,7 @@ from apps.lab.services.topic_sweep_source import (
 from libs.flows.delivered_refs import DeliveredRefsRepo
 from libs.flows.observer_proposals import ObserverProposalsRepo
 from libs.topics.topic_service import OverdueTopic
+from tests.apps.lab.conftest import one_room
 
 KNOWN_LAB = 7
 GROUP_ID = -1001234567890
@@ -34,7 +35,7 @@ def _registry() -> dict[int, LabConfig]:
         KNOWN_LAB: LabConfig(
             lab_id=KNOWN_LAB,
             name="Lab",
-            group_id=GROUP_ID,
+            rooms=one_room(GROUP_ID),
         )
     }
 

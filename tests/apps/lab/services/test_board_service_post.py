@@ -19,6 +19,7 @@ from apps.lab.services.board_service import BoardService
 from libs.flows.delivered_refs import DeliveredRefsRepo
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
+from tests.apps.lab.conftest import one_room
 from tests.apps.lab.services.conftest import _instant
 
 LAB_ID = 7
@@ -27,7 +28,7 @@ THREAD_ID = 555
 
 
 def _cfg() -> dict[int, LabConfig]:
-    return {LAB_ID: LabConfig(lab_id=LAB_ID, name="Lab", group_id=GROUP_ID)}
+    return {LAB_ID: LabConfig(lab_id=LAB_ID, name="Lab", rooms=one_room(GROUP_ID))}
 
 
 def _service() -> tuple[BoardService, AsyncMock]:

@@ -12,6 +12,7 @@ an active-OWNER manager check.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from itertools import chain
 from typing import TYPE_CHECKING
 
 import structlog
@@ -59,7 +60,9 @@ async def setup(container: AsyncContainer) -> Router:
 
     router = create_board_router()  # name="lab_board"
 
-    group_filter = LabGroupFilter(frozenset(c.group_id for c in registry.values()))
+    group_filter = LabGroupFilter(
+        frozenset(chain.from_iterable(c.group_ids for c in registry.values()))
+    )
     router.message.filter(group_filter)
     router.callback_query.filter(group_filter)
 
@@ -67,13 +70,16 @@ async def setup(container: AsyncContainer) -> Router:
     for cfg in registry.values():
         # item 13 + fix-3 §4.19: the board lives in General (thread 1); the
         # guard deletes EVERY human message there — General is cards-only.
-        guard = TopicGroupGuard(
-            is_allowed,
-            group_id=cfg.group_id,
-            board_topic_id=GENERAL_THREAD_ID,
-        )
-        router.message.outer_middleware(guard)
-        router.callback_query.outer_middleware(guard)
+        # ONE guard per ROOM: a lab listens in two chats now, and each guard
+        # only acts on the chat it was built for.
+        for room in cfg.rooms_in_order:
+            guard = TopicGroupGuard(
+                is_allowed,
+                group_id=room.group_id,
+                board_topic_id=GENERAL_THREAD_ID,
+            )
+            router.message.outer_middleware(guard)
+            router.callback_query.outer_middleware(guard)
 
     await _bootstrap_boards(container, registry)
     return router
@@ -97,17 +103,20 @@ async def _bootstrap_boards(
     force_uz()
     title = BoardTemplates.board_topic_title()
     for cfg in registry.values():
-        try:
-            await topics.bootstrap_board(group_id=cfg.group_id, board_name=title)
-            logger.info("lab_board_bootstrapped", group_id=cfg.group_id)
-        except Exception:
-            logger.exception("lab_board_bootstrap_failed", group_id=cfg.group_id)
+        for room in cfg.rooms_in_order:
+            try:
+                await topics.bootstrap_board(group_id=room.group_id, board_name=title)
+                logger.info("lab_board_bootstrapped", group_id=room.group_id)
+            except Exception:
+                logger.exception("lab_board_bootstrap_failed", group_id=room.group_id)
 
 
 def _make_is_allowed(
     container: AsyncContainer, registry: dict[int, LabConfig]
 ) -> Callable[[int, int], Awaitable[bool]]:
-    chat_to_lab = {c.group_id: c.lab_id for c in registry.values()}
+    chat_to_lab = {
+        room.group_id: c.lab_id for c in registry.values() for room in c.rooms_in_order
+    }
 
     async def is_allowed(chat_id: int, user_id: int) -> bool:
         # 1c §4.9: operator auth = the lab_partner_operators whitelist (the

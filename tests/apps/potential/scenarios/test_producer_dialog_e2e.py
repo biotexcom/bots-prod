@@ -65,6 +65,18 @@ async def _seed_lab(pool: asyncpg.Pool) -> int:
         RETURNING id
         """
     )
+    # T24: a lab reaches the registry only once it has a room row.
+    await pool.execute(
+        "DELETE FROM call_bot.rooms WHERE owner_kind = 'lab' AND owner_id = $1",
+        lab_id,
+    )
+    await pool.execute(
+        """
+        INSERT INTO call_bot.rooms (owner_kind, owner_id, language, group_id)
+        VALUES ('lab', $1, 'uz', -1001234567)
+        """,
+        lab_id,
+    )
     return lab_id
 
 

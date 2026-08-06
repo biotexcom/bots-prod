@@ -22,7 +22,7 @@ from aiogram.fsm.storage.base import BaseStorage, StorageKey
 from dishka import AsyncContainer
 from pydantic import ValidationError
 
-from apps.lab.config import LabConfig
+from apps.lab.config import LabConfig, lab_and_room_for_chat
 from apps.lab.features.board.intake_batch import resubmit_disarmed
 from apps.lab.features.board.render import force_uz
 from apps.lab.models.snapshot import LabSnapshot
@@ -69,6 +69,7 @@ from libs.llm.engine.claude_process_manager import MODEL_OPUS
 from libs.llm.hooks.claim_guard import OpenQuestion
 from libs.llm.mcp.registry import ToolContext
 from libs.models.enums import Surface
+from libs.rooms.models import RoomRef
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import GENERAL_THREAD_ID
 
@@ -78,8 +79,11 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 
-def _cfg_for_chat(registry: dict[int, LabConfig], chat_id: int) -> LabConfig | None:
-    return next((c for c in registry.values() if c.group_id == chat_id), None)
+def _cfg_and_room_for_chat(
+    registry: dict[int, LabConfig], chat_id: int
+) -> tuple[LabConfig, RoomRef] | None:
+    """The lab AND the room a turn arrived in — a lab now has two chats."""
+    return lab_and_room_for_chat(registry, chat_id)
 
 
 def _first_turn_prompt(*, place: str, input_block: str, expected: str = "") -> str:
@@ -162,6 +166,7 @@ async def _enter_dialog(
 def _deps(  # noqa: PLR0913 — one seam bundle per engine turn (f7 +2 observer args)
     cfg: LabConfig,
     *,
+    room: RoomRef,
     dialog_key: int,
     bot: Bot,
     manager: LabDialogProcessManager,
@@ -179,7 +184,7 @@ def _deps(  # noqa: PLR0913 — one seam bundle per engine turn (f7 +2 observer 
         bot=bot,
         manager=manager,
         state=state,
-        target=DialogTarget(chat_id=cfg.group_id, thread_id=thread_id),
+        target=DialogTarget(chat_id=room.group_id, thread_id=thread_id),
         dialog_key=dialog_key,
         output_language="uz",
         capture_meta=DialogMeta(
@@ -400,8 +405,8 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
             bot = await request.get(Bot)
             storage = await request.get(BaseStorage)
             queue = await request.get(TopicTurnQueue)
-            cfg = _cfg_for_chat(registry, key.chat_id)
-            if cfg is None:
+            lab_room = _cfg_and_room_for_chat(registry, key.chat_id)
+            if lab_room is None:
                 # DROPPED commits (deletes) the lines — must page the error
                 # topic, never vanish silently (post-work finding; the enqueue
                 # gate accepted these lines under a config that has since gone).
@@ -412,6 +417,7 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                     lines=[ln.text for ln in lines],
                 )
                 return TurnOutcome.DROPPED
+            cfg, room = lab_room
             thread_id = key.thread_id
             send: LabSend | None = None
             if thread_id is None or thread_id == GENERAL_THREAD_ID:
@@ -509,6 +515,7 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
             sender = await request.get(GroupSender)
             deps = _deps(
                 cfg,
+                room=room,
                 dialog_key=dialog_key,
                 bot=bot,
                 manager=manager,

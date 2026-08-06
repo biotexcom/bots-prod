@@ -33,6 +33,7 @@ from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.send_service import SendService
 from libs.core.i18n import _lang_var
 from libs.telegram.group_sender import GroupSender
+from tests.apps.lab.conftest import one_room
 from tests.apps.lab.services.conftest import _instant
 from tests.mock_server import MockTelegramBot
 
@@ -65,7 +66,7 @@ class MockHolder:
             7: LabConfig(
                 lab_id=7,
                 name="Lab",
-                group_id=GROUP_ID,
+                rooms=one_room(GROUP_ID),
             )
         }
 

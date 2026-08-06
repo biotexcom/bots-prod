@@ -22,6 +22,7 @@ from libs.flows.delivered_refs import DeliveredKind, DeliveredRefsRepo
 from libs.lab_link import LabChannelClosedError
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
+from tests.apps.lab.conftest import one_room
 from tests.apps.lab.services.conftest import _instant
 
 
@@ -41,7 +42,7 @@ def _cfg() -> dict[int, LabConfig]:
         LAB_ID: LabConfig(
             lab_id=LAB_ID,
             name="Lab",
-            group_id=GROUP_ID,
+            rooms=one_room(GROUP_ID),
         )
     }
 

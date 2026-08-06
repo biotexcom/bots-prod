@@ -16,12 +16,13 @@ from aiogram.exceptions import TelegramBadRequest
 from apps.lab.config import LabConfig
 from apps.lab.features.board import _bootstrap_boards
 from libs.topics.topic_service import TopicService
+from tests.apps.lab.conftest import one_room
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
 
 
 def _cfg(lab_id: int, group_id: int) -> LabConfig:
-    return LabConfig(lab_id=lab_id, name=f"Lab{lab_id}", group_id=group_id)
+    return LabConfig(lab_id=lab_id, name=f"Lab{lab_id}", rooms=one_room(group_id))
 
 
 async def test_failing_group_is_isolated_and_the_rest_bootstrap() -> None:

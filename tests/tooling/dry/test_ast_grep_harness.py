@@ -4,7 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-import yaml  # type: ignore[import-untyped]  # PyYAML 6.0.3, unstubbed (proven at Plan)
+import yaml  # stubbed since T24 added types-pyyaml for the deployment-unit tests
 
 _ROOT = Path(__file__).resolve().parents[3]
 _AG = _ROOT / "tooling/dry/ast-grep"

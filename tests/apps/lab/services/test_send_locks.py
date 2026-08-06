@@ -17,6 +17,7 @@ from apps.lab.services import send_locks
 from apps.lab.services.intake_queue_poller import _finish_retry
 from apps.lab.services.send_locks import send_lock
 from libs.core.timezone import now_tashkent
+from tests.apps.lab.conftest import one_room
 
 
 def test_lock_dict_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -46,7 +47,7 @@ async def test_the_poller_retry_queues_behind_a_held_send_lock() -> None:
     )
     intake = AsyncMock()
     intake.intake_file.return_value = True
-    cfg = LabConfig(lab_id=7, name="L", group_id=-100)
+    cfg = LabConfig(lab_id=7, name="L", rooms=one_room(-100))
 
     lock = send_lock(row.send_id)
     await lock.acquire()

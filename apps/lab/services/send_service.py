@@ -220,7 +220,7 @@ class SendService:
             # shrink-only allowlist.
             msg = await post_card_photo(
                 self._sender,
-                group_id=cfg.group_id,
+                group_id=cfg.primary_room.group_id,
                 thread_id=GENERAL_THREAD_ID,  # item 13: the board lives in General
                 photo=send.passport_file_id,
                 send=send,
@@ -259,7 +259,7 @@ class SendService:
                 send = await self._repo.get(send_id)  # open_topic set the thread
                 assert send is not None
         cfg = self._registry[send.lab_id]
-        await self._sync_cards(cfg.group_id, send)
+        await self._sync_cards(cfg.primary_room.group_id, send)
         await self._rename_topic(send, cfg)
         if self._sink is not None and send.contact_id is not None:
             await self._report_milestone(
@@ -284,7 +284,7 @@ class SendService:
         # be said there. The title just gains the 🔴 tail; the 5h/48h sweep
         # (LabOverdueTopicSource) is what eventually removes the topic.
         await self._rename_topic(send, cfg)
-        await self._sync_cards(cfg.group_id, send)
+        await self._sync_cards(cfg.primary_room.group_id, send)
         if self._sink is not None and send.contact_id is not None:
             await self._report_milestone(
                 send_id,
@@ -328,7 +328,7 @@ class SendService:
                 # leftover card is cosmetic; the error topic gets the page.
                 try:
                     await delete_messages_chunked(
-                        self._bot, cfg.group_id, [send.board_message_id]
+                        self._bot, cfg.primary_room.group_id, [send.board_message_id]
                     )
                 except (
                     TelegramForbiddenError,
@@ -382,7 +382,7 @@ class SendService:
         # tests/apps/lab/test_card_edit_seam_drift.py's shrink-only allowlist.
         await edit_card_rich_raw(
             self._sender,
-            cfg.group_id,
+            cfg.primary_room.group_id,
             send.board_message_id,
             build_rich_card(
                 cancelled,
@@ -430,7 +430,7 @@ class SendService:
         )
         try:
             await self._sender.edit_forum_topic(
-                cfg.group_id,
+                cfg.primary_room.group_id,
                 send.topic_thread_id,
                 name=title,
                 icon_custom_emoji_id=icon,
@@ -467,7 +467,7 @@ class SendService:
             logger.warning("lab_repaint_identity_lab_missing", send_id=send_id)
             return
         logger.info("lab_repaint_identity_started", send_id=send_id)
-        await self._sync_cards(cfg.group_id, send)
+        await self._sync_cards(cfg.primary_room.group_id, send)
         await self._rename_topic(send, cfg)
         logger.info("lab_repaint_identity_completed", send_id=send_id)
 
@@ -537,7 +537,7 @@ class SendService:
         if fresh is None:  # deleted between the two reads — nothing to repaint
             logger.warning("lab_rebuild_program_gone", send_id=send_id)
             return
-        await self._sync_cards(cfg.group_id, fresh)
+        await self._sync_cards(cfg.primary_room.group_id, fresh)
         await self._rename_topic(fresh, cfg, icon=PROGRAM_TOPIC_ICON.get(program))
         logger.info("lab_rebuild_program_completed", send_id=send_id, program=program)
 

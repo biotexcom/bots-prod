@@ -27,6 +27,8 @@ from libs.files.repo import FilesRepository
 from libs.flows.delivered_refs import DeliveredRefsRepo
 from libs.flows.observer_protocols import ProposalStateReader
 from libs.lab_link import CandidateLabSink, CollectedSetReader, LabDispatcher
+from libs.rooms.models import OwnerKind
+from libs.rooms.repo import RoomsRepository
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
 
@@ -39,7 +41,10 @@ class LabProvider(Provider):
         # table → empty registry → the lab router matches no chats (exactly
         # the old unbound `.env` behaviour).
         rows = await LabPartnersRepository(pool).active()
-        yield registry_from_partners(rows)
+        # A lab is a PAIR of rooms since T24: the registry joins call_bot.rooms,
+        # and a lab with no room rows is absent rather than roomless.
+        room_rows = await RoomsRepository(pool).active_for(OwnerKind.LAB)
+        yield registry_from_partners(rows, room_rows)
 
     @provide(scope=Scope.REQUEST)
     def lab_partners_repo(self, pool: asyncpg.Pool) -> LabPartnersRepository:

@@ -34,9 +34,8 @@ from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import AsyncContainer
 from dishka.integrations.aiogram import FromDishka, inject
 
-from apps.lab.config import LabConfig
+from apps.lab.config import LabConfig, lab_for_chat
 from apps.lab.features.board.render import force_uz
-from apps.lab.features.dialog.runner import _cfg_for_chat
 from apps.lab.providers.confirm_deps import LabConfirmDeps
 from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
@@ -100,7 +99,7 @@ def create_lab_dialog_router() -> Router:
         # lookup for composition moves to the runner.
         assert msg.from_user is not None
         assert msg.bot is not None
-        cfg = _cfg_for_chat(registry, msg.chat.id)
+        cfg = lab_for_chat(registry, msg.chat.id)
         if cfg is None:
             return
         thread_id = msg.message_thread_id
@@ -204,8 +203,9 @@ async def _run_lab_confirm(
     # confirm's keyboard through the flood-aware gateway instead; the dialog
     # stays on screen. The recording runs behind the lock and the operator never
     # learns about it (failures page the error topic).
-    if await _strip_confirm_keyboard(deps.sender, cfg.group_id, cb.message.message_id):
-        logger.info("observer_confirm_keyboard_stripped", group_id=cfg.group_id)
+    group_id = cfg.primary_room.group_id
+    if await _strip_confirm_keyboard(deps.sender, group_id, cb.message.message_id):
+        logger.info("observer_confirm_keyboard_stripped", group_id=group_id)
     key = TopicKey(chat_id=cb.message.chat.id, thread_id=thread_id)
 
     async def _confirm_body() -> None:
@@ -243,7 +243,7 @@ async def _run_lab_confirm(
             # touches a fated row (post-work 2026-07-25).
             assert cb.message is not None
             await _strip_confirm_keyboard(
-                deps.sender, cfg.group_id, cb.message.message_id
+                deps.sender, cfg.primary_room.group_id, cb.message.message_id
             )
 
     deps.conductor.run_exclusive(key, _confirm_body)
@@ -288,7 +288,7 @@ async def _confirm_gate(
     assert cb.bot is not None
     assert cb.message is not None
     assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
-    cfg = _cfg_for_chat(registry, cb.message.chat.id)
+    cfg = lab_for_chat(registry, cb.message.chat.id)
     if cfg is None:
         logger.info("lab_confirm_dropped_no_config", chat_id=cb.message.chat.id)
         return None
@@ -344,7 +344,7 @@ async def _confirm_gate(
         # pre-fix restore bug (post-work 2026-07-25): such a row never carried a
         # confirm; strip the bogus keyboard and drop the press.
         sender = await container.get(GroupSender)
-        await _strip_confirm_keyboard(sender, cfg.group_id, pressed_msg_id)
+        await _strip_confirm_keyboard(sender, cfg.primary_room.group_id, pressed_msg_id)
         logger.info(
             "observer_confirm_stale_row",
             lab_id=cfg.lab_id,

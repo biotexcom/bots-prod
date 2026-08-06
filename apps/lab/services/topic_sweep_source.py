@@ -76,13 +76,13 @@ class LabOverdueTopicSource:
                 continue
             items.append(
                 OverdueTopic(
-                    group_id=cfg.group_id,
+                    group_id=cfg.primary_room.group_id,
                     thread_id=row.topic_thread_id,
                     key=f"send:{row.id}",
                     is_deletable=await self._is_deletable(
                         now,
                         send_id=row.id,
-                        group_id=cfg.group_id,
+                        group_id=cfg.primary_room.group_id,
                         thread_id=row.topic_thread_id,
                         last_activity_at=row.last_activity_at,
                     ),

@@ -14,8 +14,9 @@ from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
 from libs.repositories.protocols import ManagerAuthChecker
+from tests.apps.lab.conftest import one_room
 
-_LAB = LabConfig(lab_id=7, name="Lab", group_id=-100123)
+_LAB = LabConfig(lab_id=7, name="Lab", rooms=one_room(-100123))
 
 
 def _manager(role: ManagerRole, *, is_active: bool = True) -> Manager:
@@ -54,7 +55,7 @@ async def _gate(*, is_operator: bool, manager: Manager | None) -> bool:
     container = make_async_container(_GateDeps(partners, checker))
     try:
         is_allowed = _make_is_allowed(container, {7: _LAB})
-        return await is_allowed(_LAB.group_id, 555)
+        return await is_allowed(_LAB.primary_room.group_id, 555)
     finally:
         await container.close()
 

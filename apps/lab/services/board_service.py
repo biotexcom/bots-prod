@@ -161,7 +161,7 @@ class BoardService:
             await self._ensure_channel_open(send_id)
             await self._repo.mark_topic_swept(send_id)
             await self._topics.forget_thread(
-                group_id=cfg.group_id, key=f"send:{send_id}"
+                group_id=cfg.primary_room.group_id, key=f"send:{send_id}"
             )
             thread_id = await self.open_topic(send_id, operator_id=0)
             # the rebuilt topic lost the anchor message — no native reply
@@ -173,7 +173,7 @@ class BoardService:
         for (file_id, kind), file_mid in zip(files, file_msg_ids, strict=True):
             await record_delivered_ref(
                 self._delivered,
-                chat_id=cfg.group_id,
+                chat_id=cfg.primary_room.group_id,
                 message_id=file_mid,
                 thread_id=ref_thread_id,
                 kind=DeliveredKind.FILE,
@@ -192,7 +192,7 @@ class BoardService:
             manager_ref["origin"] = origin.dump()
         await record_delivered_ref(
             self._delivered,
-            chat_id=cfg.group_id,
+            chat_id=cfg.primary_room.group_id,
             message_id=msg_id,
             thread_id=ref_thread_id,
             kind=DeliveredKind.MANAGER_MSG,
@@ -227,14 +227,14 @@ class BoardService:
         (a lone file still posts as one message, mixed kinds split into
         successive albums), so this method keeps only the anchoring decision."""
         file_msg_ids = await post_file_albums(
-            self._sender, cfg.group_id, thread_id, files
+            self._sender, cfg.primary_room.group_id, thread_id, files
         )
         # An explicit `reply_to` is the CALLER's own fact (a question being
         # answered) and outranks the pack's head; with neither, the text anchors
         # to nothing exactly as a text-only delivery always did.
         anchor = reply_to if reply_to is not None else next(iter(file_msg_ids), None)
         msg = await self._sender.send_message(
-            cfg.group_id,
+            cfg.primary_room.group_id,
             message_thread_id=thread_id,
             text=text_uz,
             # F2-45: every `deliver` caller composes relayed speech (bold name),
@@ -269,7 +269,7 @@ class BoardService:
             force_uz()
             manager = await self._repo.manager_pseudonym(send_id)
             thread_id = await self._topics.ensure_personal_topic(
-                group_id=cfg.group_id,
+                group_id=cfg.primary_room.group_id,
                 key=f"send:{send_id}",
                 name=topic_title(
                     send,
@@ -364,7 +364,7 @@ class BoardService:
         # tests/apps/lab/test_card_edit_seam_drift.py's shrink-only allowlist.
         msg = await post_card_photo(
             self._sender,
-            group_id=cfg.group_id,
+            group_id=cfg.primary_room.group_id,
             thread_id=thread_id,
             photo=send.passport_file_id,
             send=send,
@@ -376,7 +376,7 @@ class BoardService:
             dates=await card_dates_for(self._repo, send),
         )
         await self._sender.pin_chat_message(
-            cfg.group_id, msg.message_id, disable_notification=True
+            cfg.primary_room.group_id, msg.message_id, disable_notification=True
         )
         await self._repo.set_header_message_id(send.id, msg.message_id)
         logger.info(
@@ -419,7 +419,7 @@ class BoardService:
             logger.warning("lab_board_card_missing_id", send_id=send_id)
             return
         await self._sender.edit_message_reply_markup(
-            cfg.group_id, send.board_message_id, None
+            cfg.primary_room.group_id, send.board_message_id, None
         )
 
     async def refresh_board_keyboard(
@@ -439,9 +439,11 @@ class BoardService:
             return
         force_uz()
         snapshot = await self._repo.read_snapshot(send_id)
-        jump_url = None if force_no_topic else jump_url_for(cfg.group_id, send)
+        jump_url = (
+            None if force_no_topic else jump_url_for(cfg.primary_room.group_id, send)
+        )
         await self._sender.edit_message_reply_markup(
-            cfg.group_id,
+            cfg.primary_room.group_id,
             send.board_message_id,
             card_keyboard(
                 send,
@@ -470,5 +472,5 @@ class BoardService:
             send,
             place="board",
             collected=snapshot.collected,
-            jump_url=jump_url_for(cfg.group_id, send),
+            jump_url=jump_url_for(cfg.primary_room.group_id, send),
         )

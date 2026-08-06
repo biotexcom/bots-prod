@@ -54,6 +54,7 @@ from libs.llm.hooks.claim_guard import OpenQuestion
 from libs.telegram.group_sender import GroupSender
 from libs.templates.flows import FlowPrompts
 from libs.templates.observer import ObserverTemplates
+from tests.apps.lab.conftest import one_room
 from tests.apps.lab.services.conftest import _instant
 from tests.mock_server.helpers import topic_storage_key
 
@@ -64,7 +65,7 @@ _KEY = TopicKey(chat_id=GROUP_ID, thread_id=THREAD)
 
 
 def _registry() -> dict[int, LabConfig]:
-    return {LAB_ID: LabConfig(lab_id=LAB_ID, name="Zilola", group_id=GROUP_ID)}
+    return {LAB_ID: LabConfig(lab_id=LAB_ID, name="Zilola", rooms=one_room(GROUP_ID))}
 
 
 def _proposals_stub() -> AsyncMock:

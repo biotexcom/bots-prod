@@ -38,6 +38,7 @@ from libs.telegram.group_sender import GroupSender
 from libs.vision.errors import InfraErrorCause
 from libs.vision.prompt import DocType
 from libs.vision.reader import FileRef
+from tests.apps.lab.conftest import one_room
 
 pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),
@@ -51,7 +52,7 @@ async def _instant(_seconds: float) -> None:
 LAB_ID = 7
 GROUP_ID = -100
 THREAD_ID = 5
-REGISTRY = {LAB_ID: LabConfig(lab_id=LAB_ID, name="L", group_id=GROUP_ID)}
+REGISTRY = {LAB_ID: LabConfig(lab_id=LAB_ID, name="L", rooms=one_room(GROUP_ID))}
 
 
 # Printed names the DONOR panel knows, one per read (see `_StubEye.read`).

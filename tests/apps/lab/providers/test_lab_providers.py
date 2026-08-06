@@ -181,15 +181,30 @@ async def test_container_resolves_lab_services(settings: Settings) -> None:
             }
         ]
 
+        # T24: a lab is absent from the registry until it has a room row.
+        room_rows = [
+            {
+                "id": 10,
+                "owner_kind": "lab",
+                "owner_id": 7,
+                "language": "uz",
+                "group_id": -100123,
+                "invite_link": None,
+                "is_active": True,
+            }
+        ]
+
         def _fetch(query: str, *_a: object, **_k: object) -> list[dict[str, object]]:
             # ф4: SendService now transitively pulls the doctor registry (sink →
             # dispatch → registry) — feed lab rows only to the lab_partners query.
-            return lab_rows if "lab_partners" in query else []
+            if "lab_partners" in query:
+                return lab_rows
+            return room_rows if "call_bot.rooms" in query else []
 
         pool.fetch.side_effect = _fetch
         registry = await container.get(dict[int, LabConfig])
         assert set(registry) == {7}
-        assert registry[7].group_id == -100123
+        assert registry[7].primary_room.group_id == -100123
         async with container() as rc:
             assert isinstance(await rc.get(SendService), SendService)
             assert isinstance(await rc.get(BoardService), BoardService)

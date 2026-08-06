@@ -157,6 +157,19 @@ async def test_sweep_deletes_idle_writes_back_skips_fresh_and_noshow(
         LAB_ID,
         GROUP_ID,
     )
+    # T24: the registry needs the lab's ROOM row, not just its partner row.
+    await test_pool.execute(
+        "DELETE FROM call_bot.rooms WHERE owner_kind = 'lab' AND owner_id = $1",
+        LAB_ID,
+    )
+    await test_pool.execute(
+        """
+        INSERT INTO call_bot.rooms (owner_kind, owner_id, language, group_id)
+        VALUES ('lab', $1, 'uz', $2)
+        """,
+        LAB_ID,
+        GROUP_ID,
+    )
     # f7: a pending observer proposal on the idle topic must expire with it.
     proposals = ObserverProposalsRepo(test_pool, brain_version="test")
     pending_pid = await proposals.insert_raise(
@@ -257,6 +270,19 @@ async def test_a_closed_rounds_deletion_kills_the_whole_channel(
         """
         INSERT INTO call_bot.lab_partners (id, name, language, group_id)
         OVERRIDING SYSTEM VALUE VALUES ($1, 'Lab', 'uz', $2)
+        """,
+        LAB_ID,
+        GROUP_ID,
+    )
+    # T24: the registry needs the lab's ROOM row, not just its partner row.
+    await test_pool.execute(
+        "DELETE FROM call_bot.rooms WHERE owner_kind = 'lab' AND owner_id = $1",
+        LAB_ID,
+    )
+    await test_pool.execute(
+        """
+        INSERT INTO call_bot.rooms (owner_kind, owner_id, language, group_id)
+        VALUES ('lab', $1, 'uz', $2)
         """,
         LAB_ID,
         GROUP_ID,

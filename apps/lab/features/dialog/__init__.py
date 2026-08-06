@@ -10,6 +10,7 @@ attached here exactly like the board router. Included AFTER the board router
 
 from __future__ import annotations
 
+from itertools import chain
 from typing import TYPE_CHECKING
 
 from aiogram import Router
@@ -44,19 +45,22 @@ async def setup(
 
     router = create_lab_dialog_router()  # name="lab_dialog"
 
-    group_filter = LabGroupFilter(frozenset(c.group_id for c in registry.values()))
+    group_filter = LabGroupFilter(
+        frozenset(chain.from_iterable(c.group_ids for c in registry.values()))
+    )
     router.message.filter(group_filter)
     router.callback_query.filter(group_filter)
 
     is_allowed = _make_is_allowed(container, registry)
     for cfg in registry.values():
-        guard = TopicGroupGuard(
-            is_allowed,
-            group_id=cfg.group_id,
-            board_topic_id=GENERAL_THREAD_ID,
-        )
-        router.message.outer_middleware(guard)
-        router.callback_query.outer_middleware(guard)
+        for room in cfg.rooms_in_order:
+            guard = TopicGroupGuard(
+                is_allowed,
+                group_id=room.group_id,
+                board_topic_id=GENERAL_THREAD_ID,
+            )
+            router.message.outer_middleware(guard)
+            router.callback_query.outer_middleware(guard)
 
     if content_mw is not None:
         # Gemini F4: the shared idempotent helper — the potential producer

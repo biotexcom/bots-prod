@@ -140,7 +140,7 @@ async def _poll_one_row(
         send_id=row.send_id,
         file_id=row.file_id,
         file_kind=row.file_kind,
-        group_id=cfg.group_id,
+        group_id=cfg.primary_room.group_id,
         thread_id=row.thread_id,
         reply_id=row.reply_message_id,
         operator_id=_SYSTEM_OPERATOR,
@@ -183,7 +183,7 @@ async def _close_retry(
             attempts=row.attempts + 1,
         )
         await intake.post_notice(
-            cfg.group_id,
+            cfg.primary_room.group_id,
             row.thread_id,
             row.source_message_id,
             BoardTemplates.dead_letter_line(),
@@ -248,7 +248,7 @@ async def _finish_retry(
             file_id=row.file_id,
             file_kind=row.file_kind,
             mime=MIME_BY_KIND.get(row.file_kind, "application/octet-stream"),
-            group_id=cfg.group_id,
+            group_id=cfg.primary_room.group_id,
             thread_id=row.thread_id,
             operator_id=_SYSTEM_OPERATOR,
             source_message_id=row.source_message_id,

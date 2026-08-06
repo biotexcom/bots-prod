@@ -28,7 +28,7 @@ from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import AsyncContainer
 from dishka.integrations.aiogram import FromDishka, inject
 
-from apps.lab.config import LabConfig
+from apps.lab.config import LabConfig, lab_for_chat
 from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
 from apps.lab.features.board.intake_batch import submit_file
 from apps.lab.features.board.render import confirm_keyboard, force_uz
@@ -153,9 +153,7 @@ def create_board_router() -> Router:  # noqa: C901
         # LabIntakeService is resolved LAZILY (only post-arrival): it is APP-scoped
         # and fails loud if the operator bundle path is unset, so a pre-arrival drop
         # must not trigger its resolution.
-        cfg = next(
-            (c for c in registry.values() if c.group_id == message.chat.id), None
-        )
+        cfg = lab_for_chat(registry, message.chat.id)
         thread_id = message.message_thread_id
         if cfg is None:
             return

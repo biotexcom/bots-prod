@@ -39,6 +39,7 @@ from libs.flows.observer_proposals import ObserverProposalsRepo
 from libs.lab_link import LabChannelClosedError
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
+from tests.apps.lab.conftest import one_room
 
 pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),
@@ -48,7 +49,7 @@ pytestmark = [
 LAB_ID = 7
 GROUP_ID = -100
 THREAD_ID = 55
-REGISTRY = {LAB_ID: LabConfig(lab_id=LAB_ID, name="L", group_id=GROUP_ID)}
+REGISTRY = {LAB_ID: LabConfig(lab_id=LAB_ID, name="L", rooms=one_room(GROUP_ID))}
 
 
 async def _instant(_seconds: float) -> None:

@@ -98,9 +98,10 @@ def _container(settings: Settings) -> AsyncContainer:
 async def test_setup_bound_lab_has_guard(settings: Settings) -> None:
     container = _container(settings)
     try:
-        # 1c §4.9: DB-backed registry — one lab_partners row via the mocked pool.
+        # 1c §4.9: DB-backed registry — one lab_partners row via the mocked
+        # pool, plus (T24) the room row that binds the lab to a chat.
         pool = await container.get(asyncpg.Pool)
-        pool.fetch.return_value = [
+        lab_rows = [
             {
                 "id": 7,
                 "name": "Lab",
@@ -110,6 +111,24 @@ async def test_setup_bound_lab_has_guard(settings: Settings) -> None:
                 "is_active": True,
             }
         ]
+        room_rows = [
+            {
+                "id": 10,
+                "owner_kind": "lab",
+                "owner_id": 7,
+                "language": "uz",
+                "group_id": -100123,
+                "invite_link": None,
+                "is_active": True,
+            }
+        ]
+
+        def _fetch(query: str, *_a: object, **_k: object) -> list[dict[str, object]]:
+            if "lab_partners" in query:
+                return lab_rows
+            return room_rows if "call_bot.rooms" in query else []
+
+        pool.fetch.side_effect = _fetch
         router = await setup(container)
         assert router.name == "lab_board"
         guards = [

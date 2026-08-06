@@ -16,12 +16,13 @@ from apps.lab.services.intake_queue_poller import (
 )
 from apps.lab.services.lab_intake_service import RepaintOutcome
 from libs.core.timezone import now_tashkent
+from tests.apps.lab.conftest import one_room
 
 pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),
 ]
 
-_REGISTRY = {7: LabConfig(lab_id=7, name="L", group_id=-100)}
+_REGISTRY = {7: LabConfig(lab_id=7, name="L", rooms=one_room(-100))}
 
 
 async def _enqueue(

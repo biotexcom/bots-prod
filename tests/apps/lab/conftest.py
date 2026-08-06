@@ -17,6 +17,7 @@ import pytest
 import pytest_asyncio
 
 from apps.lab.models.send import LabSend
+from libs.rooms.models import RoomLanguage, RoomRef
 
 # Factory defaults (defaults-dict style keeps the factory under the 8-arg cap;
 # the unknown-field check preserves the typo protection named kwargs gave).
@@ -68,6 +69,29 @@ def make_lab_send() -> Callable[..., LabSend]:
 async def db_pool(test_pool: asyncpg.Pool) -> asyncpg.Pool:
     """Alias of the session asyncpg pool, for lab repo/migration tests."""
     return test_pool
+
+
+# --- T24: a lab is a PAIR of rooms -------------------------------------------
+
+
+def one_room(
+    group_id: int, *, language: RoomLanguage = "uz", room_id: int = 1
+) -> dict[RoomLanguage, RoomRef]:
+    """A single-room `LabConfig.rooms` mapping — the pre-two-rooms shape.
+
+    Most lab tests predate the room pair and only care that the lab has ONE chat.
+    They say so through this helper rather than each inventing a mapping, so the
+    day a test needs a real PAIR it is visible at its own call site.
+    """
+    return {language: RoomRef(room_id=room_id, group_id=group_id, language=language)}
+
+
+def two_rooms(uz_group: int, ru_group: int) -> dict[RoomLanguage, RoomRef]:
+    """A real pair — what a lab looks like after the two-rooms concept."""
+    return {
+        "uz": RoomRef(room_id=1, group_id=uz_group, language="uz"),
+        "ru": RoomRef(room_id=2, group_id=ru_group, language="ru"),
+    }
 
 
 async def _delete_lab_data(pool: asyncpg.Pool) -> None:

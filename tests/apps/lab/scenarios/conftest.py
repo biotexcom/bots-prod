@@ -120,6 +120,21 @@ async def lab_e2e_bot(
         LAB_ID,
         GROUP_ID,
     )
+    # T24: a lab is a pair of ROOMS, and a lab with no room rows is absent from
+    # the registry. These scenarios exercise the pre-two-rooms single-chat shape,
+    # so they seed exactly one room pointing at the mock group.
+    await test_pool.execute(
+        "DELETE FROM call_bot.rooms WHERE owner_kind = 'lab' AND owner_id = $1",
+        LAB_ID,
+    )
+    await test_pool.execute(
+        """
+        INSERT INTO call_bot.rooms (owner_kind, owner_id, language, group_id)
+        VALUES ('lab', $1, 'uz', $2)
+        """,
+        LAB_ID,
+        GROUP_ID,
+    )
     # Whitelist the operator (1c §4.9 — no managers row for lab operators).
     await test_pool.execute(
         """

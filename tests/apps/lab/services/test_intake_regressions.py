@@ -20,6 +20,7 @@ from apps.lab.config import LabConfig
 from apps.lab.models.enums import LabProgram
 from apps.lab.services.intake_queue_poller import _poll_due
 from libs.core.timezone import now_tashkent
+from tests.apps.lab.conftest import one_room
 from tests.apps.lab.services.conftest import (
     _stub_eye_not_in_panel,
     _stub_operator_records_trail,
@@ -88,7 +89,7 @@ async def test_fc4_cascade_runs_vision_exactly_once(
         thread_id=9,
         category="transient",
     )
-    registry = {1: LabConfig(lab_id=1, name="L", group_id=-100)}
+    registry = {1: LabConfig(lab_id=1, name="L", rooms=one_room(-100))}
     # write the trail through one real intake run
     await svc.intake_file(
         send_id=send_id,

@@ -25,7 +25,7 @@ from apps.lab.services.lab_send_watchman import drain_pending_surface_tasks
 from apps.lab.services.send_service import SendService
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
-from tests.apps.lab.conftest import rich_groups
+from tests.apps.lab.conftest import one_room, rich_groups
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
 
@@ -38,7 +38,7 @@ async def _instant(_s: float) -> None:
 
 
 def _registry() -> dict[int, LabConfig]:
-    return {LAB_ID: LabConfig(lab_id=LAB_ID, name="Lab", group_id=GROUP_ID)}
+    return {LAB_ID: LabConfig(lab_id=LAB_ID, name="Lab", rooms=one_room(GROUP_ID))}
 
 
 def _service(repo: LabRepository, bot: Bot, topics: TopicService) -> SendService:
