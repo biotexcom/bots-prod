@@ -13,12 +13,16 @@ plan for everything (the owner's order).
   chat, same session; later same-day decisions folded as §2.3 (9) + the queue's §15 (5a) DEV
   OVERRIDE, commit `94dedb48a`)
 - [x] Plan · commit `b566b5252`
-- [~] Execute **E1 — eleven of fourteen tasks shipped** · T0–T9, T11, T12, one commit each.
-  T10 RAN LIVE and passed. T13's production code is written and parked (test migration owed).
-  T14 needs the owner's announcement and two phones.
+- [x] Execute **E1 — ALL FIFTEEN tasks done** (T0–T14), one commit each. T10 ran LIVE and
+  passed; T13 shipped whole (`006af93fc`); T14's mechanical half is done and both shipped
+  renders are posted live in the dev room — what is left of it is the owner's announcement
+  and one look per device.
+- [ ] **LIVE GATE — the owner accepts the fixes live.** E2 does not start before it.
+- [ ] Execute E2 (T15–T31) · commit ``
+- [ ] Execute E3 (T32–T46) · commit ``
 - [ ] Post-work · commit ``
 
-## WHERE E1 STOPPED (read this first)
+## E1 IS COMPLETE — where it landed (read this first)
 
 | Task | State | Commit |
 |---|---|---|
@@ -35,16 +39,16 @@ plan for everything (the owner's order).
 | T10 rich-edit LIVE probe | **RAN LIVE — PASSED on everything measurable** (see below) | — |
 | T11 №5 search shows everyone, cap 10 | DONE | `fa71f3196` |
 | T12 №3 the rich confrontation + brain delta | DONE (found a real predicate bug — below) | `2fc9b70d3` |
-| T13 №10 the rich card | **production code DONE + mypy-clean, TEST migration not** — parked in `docs/development/wip/` | — |
-| T14 client-update acceptance | step 1 DONE (the audience, from the PROD DB); steps 2–3 need the owner | — |
+| T13 №10 the rich card | **DONE — whole**, production + tests + specs + the manager skill | `006af93fc` |
+| T14 client-update acceptance | step 1 DONE (the audience, from the PROD DB) · step 3's probe POSTED LIVE · steps 2 + the per-device look are the owner's | — |
 
-Base `ca56b476b` → HEAD `2fc9b70d3`. Suite at every commit and at HEAD:
-**9354 passed, 7 skipped, 1 xfailed, 0 failed**; `uv run mypy apps libs main.py` Success,
-667 files; `mypy tests/` 24 (under the 27 ceiling); ruff clean on every touched tree.
+Base `ca56b476b` → HEAD `006af93fc`. Suite at HEAD: **9345 passed, 7 skipped, 1 xfailed,
+0 failed** (`uv run pytest tests/`); `uv run mypy apps libs main.py` Success, **668 files**;
+`mypy tests/` **24** (ceiling 27, unmoved); `uv run ruff check` clean on every touched tree.
+The count fell 9354 → 9345 because T13 RETIRED tests, deliberately — see its section below.
 
-**The next session cannot advance E1 without the owner.** T10 is a live probe on a dev chat,
-T14 needs real phones and his announcement, and T13 is dropped outright if T10 says the
-formatting does not survive. Everything offline in E1 is done.
+**Nothing offline is left in E1.** What remains is the owner's: the LIVE GATE, and T14's
+announcement + one look per device.
 
 ## WHAT this phase is
 ONE phase for the whole backlog row. Phases 1–4 (plan T1–T14): the nine remaining live-acceptance
@@ -272,27 +276,61 @@ open it and confirm the three groups are still folded. If they are not, №10 di
 by his own rule and T13 is dropped; T7's seam is render-agnostic on purpose, so
 nothing else moves.
 
-## T14 — step 1 DONE: who will actually see a rich message
+## T13 — №10 shipped: the card is a rich message
 
-From the PRODUCTION DB, not from memory. **Eight people**, all managers — the
-owner (Albert) plus seven trainees: Aynura · Nigora · Ruxshana · Sabina ·
-Sevinch · Zaynab · Мадина. **No lab operators**: `call_bot.lab_partner_operators`
-does not exist on prod, which confirms queue §11 (10) — the lab surface is
-undeployed, so today the rich confrontation (T12) is the only rich message a
-production user could meet, and its audience is exactly those eight.
-Steps 2–3 stay the owner's: announce the client update (≥ the July-2026
-generation — his own desktop showed «сообщение не поддерживается» on 6.7.5 and
-rendered correctly on 7.0.8), then confirm on one manager's phone.
+`006af93fc`. The layout the owner accepted on probes 4497–4506: the passport as the
+FIRST block (it renders as the message's top image), the header, the 8-cell bar with
+a BOLD counter beside it, the dated state line, the manager, then three COLLAPSED
+`details` groups — «Tahlillar» / «UZI» / «Anketa», no counts — of NATIVE checkboxes.
+NEW `apps/lab/features/board/rich_card.py` builds the tree and calls `intake_render`'s
+three zone seams rather than re-deriving a string, so the wording and zone order are
+provably unchanged.
+
+**Three things DIED, and each is a deletion the next session must not "restore".**
+1. The `[📋]` toggle, its four callback actions, both handlers, both labels,
+   `BoardService.toggle_list`/`toggle_topic_card`, `LabSnapshot.board_expanded` and
+   `LabRepository.set_board_expanded`. The CLIENT expands a collapsed group now.
+   F2-54 («a repaint must not close a list the operator opened») is answered
+   structurally instead of by persisted state. `board_keyboard` is what survives them.
+2. `intake_render.card_caption` with `checklist_blocks` / `panel_marks` /
+   `CAPTION_BUDGET` / `_utf16_len`, plus `BoardTemplates.collected_short`. A second
+   render of the same card that nothing calls is worse than none — no test could keep
+   it in step with the shipped one. `test_card_caption.py` and
+   `test_caption_budget_property.py` went with it; `test_card_zones.py` and the card
+   half of `test_intake_render.py` were MIGRATED onto `build_rich_card`, not dropped.
+3. The card's HTML boundary. `test_card_parse_mode_boundary.py` now freezes THREE
+   classes (card = no parse_mode · per-file replies = HTML · operator text = plain).
+
+`[📂 Mavzu]` therefore owns the top row alone, and the pinned TOPIC card ends up with
+no keyboard at all. The card-edit seam allowlist SHRANK 3 → 2. Knowledge-sync ran with
+the change rather than waiting for T45: `general-board.md`, `intake.md`,
+`doctor/core.md` and the `lab-general-board` manager skill are synced to shipped code.
+
+## T14 — the audience, and the probe that is already waiting for his eyes
+
+**Step 1 (done, from the PRODUCTION DB, not memory).** **Eight people**, all
+managers — the owner (Albert, `592879756`) plus seven trainees: Aynura `832151611` ·
+Мадина `7522054697` · Sabina `8542208463` · Nigora `8600100901` · Ruxshana
+`8742625139` · Zaynab `8778530878` · Sevinch `8922646511`. **No lab operators:**
+`call_bot.lab_partner_operators` does not exist on prod, and neither does
+`call_bot.lab_sends` — which confirms queue §11 (10), the lab surface is undeployed.
+So today the rich CONFRONTATION (T12) is the only rich message a production user could
+meet, and its audience is exactly those eight; the rich CARD (T13) has no production
+audience at all until the lab deploys.
+
+**Step 3, the half a session can do (done).** `others/t14_acceptance_probe.py` posts
+the REAL shipped builders — `build_rich_card` and `build_identity_confrontation`, not
+probe-shaped lookalikes — into the dev room. Ran 2026-08-06 into
+`-1004395148425`: **card = message 2328, confrontation = message 2329**, both still
+there. The per-device check is now one look, not a rebuild.
+
+**Steps 2 + the per-device result are the owner's and cannot be faked:** announce the
+client update (≥ the July-2026 generation — his own desktop showed «сообщение не
+поддерживается» on 6.7.5 and rendered correctly on 7.0.8), then open messages 2328 and
+2329 on at least one manager's phone and record the result here. Until that line
+exists, phase 4 is NOT accepted and the LIVE GATE stays shut.
 
 ## NOT DONE / residual (mandatory)
-- **T13's TEST migration is the one real piece of code work left**, and it was
-  stopped deliberately rather than rushed: the production half is written and
-  `mypy`-clean (668 files), but ~74 test assertions still pin the retired caption
-  shape, and each needs the judgement «deliberately removed» vs «regression I
-  just introduced». Making 74 of those calls at the end of a long session is how
-  a real regression ships. The work is parked with a resume recipe in
-  **`docs/development/wip/README.md`** — one `git apply` plus one `cp`, then the
-  test buckets it lists file by file. The tree was restored to green first.
 - **The `dev-execute` §6 self-audit RAN over E1's whole diff and found nothing to change.**
   `try-except`: exactly FOUR catches were added to production, all narrow and named — the card
   recreate's `_RECREATE_DEGRADE`+asyncpg tuple, its pin arm, the keyboard strip's
@@ -300,29 +338,39 @@ rendered correctly on 7.0.8), then confirm on one manager's phone.
   args. No bare `except Exception` anywhere. `tighten-types`: ZERO `: Any`, ZERO `# type: ignore`
   and ZERO `cast(` in added production lines; the two `dict[str, Any]` are an MCP tool schema and
   its args, the shape every tool in that file already uses.
-- **RETIRED-BEHAVIOUR SWEEP — four stale doc references found, and they are T45's.** Phrases
-  swept: `_edit_board_card` · `pending_identity`/`PendingIdentity` · `compute_pending_identity` ·
+- **RETIRED-BEHAVIOUR SWEEP — ran twice (once at T12, once at T13).** Phrases swept:
+  `_edit_board_card` · `pending_identity`/`PendingIdentity` · `compute_pending_identity` ·
   `line_anketa_age_unconfirmed` · «жду ответа» · «Ladder ordering» · `_LIMIT = 20` ·
-  `board_expanded`. On ADDED lines every hit is a deliberate historical reference (a docstring
-  saying what a thing REPLACED, or a test asserting the phrase is ABSENT) — no prose describes
-  the old world as current. Under `docs/system/` FOUR genuinely lie now and T45 must fix exactly
-  these, no re-derivation needed:
+  `board_expanded` · `card_caption` · `checklist_blocks` · `CAPTION_BUDGET` · `collected_short` ·
+  `list_show`/`list_hide` · `LIST_SHOW`/`LIST_HIDE` · `toggle_list` · `📋` · `Ro'yxat` ·
+  `expanded=`. On ADDED lines every hit is a deliberate historical reference (a docstring saying
+  what a thing REPLACED, or a test asserting the phrase is ABSENT) — no prose describes the old
+  world as current. **T13's own hits were all FIXED in its commit**, in code comments
+  (`handlers.py`, `panels.py`, `board_service.py` ×3, `send_service.py`,
+  `libs/telegram/board_card.py` ×2) and in the specs. What is left for T45 is the T1/T2/T7 set,
+  no re-derivation needed:
     · `docs/system/apps/lab/general-board.md` — `_edit_board_card` (retired at T7)
     · `docs/system/apps/potential/lab-receive.md` — `pending_identity` ×2 +
       `compute_pending_identity` (all deleted at T1); it ALSO cites
       `test_unseen_and_pending.py`, which is the rename pending below
     · `docs/system/apps/potential/main-card.md` and `card-modes.md` —
       `line_anketa_age_unconfirmed` (deleted at T2)
-  `board_expanded`'s 2 hits in `general-board.md` are still TRUE — T13 retires it, and if T10
-  kills T13 they stay true forever.
-- **No harden-template doc skill was invoked**: the plan parks the knowledge-sync at T45 (E3),
-  and syncing a spec for behaviour whose other half (T13) may still be dropped would have to be
-  redone. The exact list above is the substitute for doing it early.
-- **T10's rich-edit survivability is UNPROVEN** and cannot be proven offline — it needs a live dev
-  chat on the bumped runtime. Until it runs, T13 is conditional. The runtime is now ready
-  (3.30.0 / API 10.2) and the mock serves both halves, so the probe is unblocked on everything
-  except the owner's dev chat.
-- **T14's device acceptance is UNPROVEN** — it needs real phones and the owner's announcement.
+  (`general-board.md`'s `board_expanded` rows were T13's and are already rewritten.)
+- **The harden `spec-template.md` and `user-template.md` WERE invoked at T13** (read in full,
+  self-review gate run) for `docs/system/apps/lab/general-board.md`,
+  `docs/system/apps/lab/intake.md`, `docs/system/apps/doctor/core.md` and
+  `ai/surfaces/qa-assistant/lab/skills/lab-general-board/SKILL.md`. That is a DEPARTURE from the
+  plan, which parks knowledge-sync at T45: T13 deleted a whole render, and leaving four documents
+  describing a card that no longer exists — through a LIVE GATE the owner is meant to accept
+  against — was the worse of the two options. T45 still owns the T1/T2/T7 rows above.
+- **T13's collapse-after-EDIT is still one human glance.** T10 proved the SERVER keeps the
+  tree intact across ten edits and settled that `is_open` is input-only; what no probe can
+  say is how a CLIENT paints it. Message 608 in `-1004349282840` has had ten edits applied
+  and is still there. If its groups are NOT folded, №10 dies by the owner's own rule and
+  `006af93fc` is reverted whole — T7's seam is render-agnostic on purpose, so nothing else
+  moves.
+- **T14's device acceptance is UNPROVEN** — it needs the owner's announcement and one look
+  per device at messages 2328 / 2329 in `-1004395148425`.
 - `tests/apps/potential/services/track_state/test_unseen_and_pending.py` lost its pending half at
   T1 and its NAME is now stale. Left unrenamed on purpose: `docs/system/apps/potential/lab-receive.md`
   cites the path, and T45 owns that doc row — rename both together there.
@@ -333,8 +381,10 @@ rendered correctly on 7.0.8), then confirm on one manager's phone.
   topic 1 · every live MTProto call.
 - **Spec drafting via the harden templates is NOT done** (paper-only session, no behaviour
   changed); plan T45 carries the knowledge-sync duty at Execute.
-- The `tests/` mypy ceiling (27) and the size ratchets were NOT re-measured this session — no
-  code changed, so nothing could move them; T46 re-measures.
+- The `tests/` mypy count is **24** against its ceiling of **27**. The ceiling was deliberately
+  NOT lowered: `testing.md` §28 says re-baselining is a hand edit, and that file is a rule under
+  the door contract — a rule edit for a ratchet nobody is fighting is not this phase's business.
+  T46 re-measures.
 - **The C19 (b) blocking rule is a BEHAVIOUR the plan specifies but nobody has seen live.** Whether
   «the brain does not carry out what she asked» reads as helpful or as stubborn is a live-acceptance
   question, and T12's tests can only prove the STATE line and the brain contract, not the feel.
@@ -365,16 +415,25 @@ rendered correctly on 7.0.8), then confirm on one manager's phone.
   Next session: regenerate the shards as the last step before every commit, unconditionally.
 
 ## NEXT
-**Execute — finish T13, then the LIVE GATE.** Re-run **T0** first (the tree moved by
-fourteen commits), then:
-1. **T13's test migration** — `docs/development/wip/README.md` has the resume recipe and the
-   file-by-file bucket list. The production code is written, `mypy`-clean and parked; what is
-   owed is ~74 assertions plus the plan's own `test_rich_card.py`.
-2. **One owner glance** (see the T10 section): message 608 in the dev test group has ten edits
-   applied — are the three groups still folded? If not, T13 is DROPPED by his rule and the card
-   stays as it is.
-3. **T14 steps 2–3** — his announcement, then one manager's phone. The audience list is above.
-Then the LIVE GATE, then E2 (T15 → T31).
+**The LIVE GATE — the owner's, not a session's.** E1 is finished (T0–T14, fifteen commits,
+base `ca56b476b` → HEAD `006af93fc`). No offline work remains before the gate; a session that
+starts E2 without it is jumping the owner's own split.
+
+Three things are waiting for him, all small:
+1. **Collapse-after-EDIT, one glance.** Message **608** in the dev test group `-1004349282840`
+   has had ten edits applied and is still there — are its three groups still folded? If they
+   are NOT, №10 dies by his own rule: revert `006af93fc` whole and the card stays as it was.
+   Everything else in E1 is independent of that answer (T7's seam is render-agnostic by design).
+2. **T14 step 2** — announce the client update (≥ the July-2026 generation). The audience is the
+   eight people listed above, and it is the whole audience: the lab surface is not on prod.
+3. **T14 step 3, the human half** — open messages **2328** (the T13 card) and **2329** (the T12
+   confrontation) in `-1004395148425` on at least one manager's phone and record the result in
+   this file. Both were posted by the REAL production builders, so a good look accepts the code
+   itself, not a mock-up.
+4. **The fixes themselves, live** — the nine queue items E1 shipped.
+
+Then **E2 (T15 → T31)** in a fresh session: re-run **T0** at its head (the tree moved by fifteen
+commits) and re-read `## NOT DONE / residual` first.
 Model: Opus 5, per the owner's 2026-08-06 call.
 
 ## OUT of scope
