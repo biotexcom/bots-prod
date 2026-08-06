@@ -17,12 +17,112 @@ plan for everything (the owner's order).
   passed; T13 shipped whole (`006af93fc`); T14's mechanical half is done and both shipped
   renders are posted live in the dev room — what is left of it is the owner's announcement
   and one look per device.
-- [ ] **LIVE GATE — the owner accepts the fixes live.** E2 does not start before it.
-- [ ] Execute E2 (T15–T31) · commit ``
+- [ ] **LIVE GATE — the owner accepts the fixes live. STILL OPEN** (E2 ran on his
+  «execute the plan E2 part» instead — see below).
+- [x] Execute E2 **— ALL SEVENTEEN tasks done** (T15–T31), one commit each, plus the T0
+  reconcile at the head and one self-audit at the tail: `ab80c25c6`…`571a6ec91` (19 commits).
 - [ ] Execute E3 (T32–T46) · commit ``
 - [ ] Post-work · commit ``
 
-## E1 IS COMPLETE — where it landed (read this first)
+## E2 IS COMPLETE — where it landed (read this FIRST)
+
+| Task | State | Commit |
+|---|---|---|
+| T0 reconcile (E2 head) | DONE — **five divergences**, all folded into the plan | `ab80c25c6` |
+| T15 room permissions | DONE — 16 + 17 switches, all named | `cdf173f74` |
+| T16 pyrotgfork pin | DONE — PyPI re-checked live; found the pin call is on `messages`, not `channels` | `982f42baf` |
+| T17 userbot daemon | DONE (+ an 8th file the plan never named — below) | `c4b3d53ed` |
+| T18 tg_rooms MCP | DONE (+ four amendments — below) | `aad1b5f59` |
+| T19 deployment units | DONE — journald, not `max-size` (below) | `18e91e9d5` |
+| T20 LIVE-FIRE probes | **RAN — 4 pass, 1 blocked, 1 deferred; TWO REAL DEFECTS found** | `32afede8f` |
+| T21 mig 027 rooms | DONE | `c4756a639` |
+| T22 mig conduit/012 feed | DONE | `5d691429c` |
+| T23 mig lab/012 surfaces | DONE — fresh-DB 59 | `4810fa23a` |
+| T24 registry rework | DONE — the widest blast radius, 53 readers repointed | `a56e130e2` |
+| T25 room roster | DONE — one UNION ALL over four professions | `6bb155677` |
+| T26 arrival operator gate | DONE — all FOUR presses, not two | `388063f30` |
+| T27 General opens | DONE — **the plan's deletion would have broken the doctor** | `eb4133259` |
+| T28 per-room language | DONE — `force_uz` is at ZERO production hits | `df9aaf277` |
+| T29 join + tags | DONE (+ four mock routes pulled forward from T39) | `20d08a52a` |
+| T30 surfaces per room | DONE — **caught a duplicate-card bug for every pre-migration send** | `e99df7ad3` |
+| T31 N-copies seam | DONE — the ONE seam generalised, never a second | `f4f6a7dd8` |
+| self-audit | DONE | `571a6ec91` |
+
+Base `1b7d9d92e` → HEAD `571a6ec91`. Suite at HEAD: **9653 passed, 7 skipped, 1 xfailed,
+0 failed**; `uv run mypy apps libs main.py` Success, **679 files**; `mypy tests/` **24**
+(ceiling 27, unmoved); `uv run ruff check` clean on every touched tree.
+
+**THE LIVE GATE IS STILL OPEN.** The owner said «execute the plan E2 part», which is his word to
+start, not a report that the gate passed. Its three waiting items are unchanged and still his:
+message **608** in `-1004349282840` (are the three groups still folded after ten edits?), the
+client-update announcement, and one look at messages **2328** / **2329** in `-1004395148425`.
+
+## WHAT E2 CHANGED — the four sentences that matter
+
+1. **Rooms exist as data.** Three migrations in three namespaces; the fresh-DB count moved
+   56 → 57 → 58 → 59, one per task, so every commit is green on its own.
+2. **A lab is a PAIR of rooms.** `LabConfig.rooms` replaced `group_id`; a lab with NO room rows
+   is ABSENT from the registry rather than roomless — an unbound bot routes nothing, exactly as
+   an empty registry always behaved. **Consequence for dev: the lab surface stays dark until
+   `call_bot.rooms` has rows for it** (the MCP's `bootstrap_lab` writes them).
+3. **A send's card and topic exist in EVERY room**, idempotent per (send, room), and ONE seam
+   repaints all of them, each in its own language.
+4. **The estate tooling is built and partly proven live**: daemon, MCP, both units, six probes.
+
+## E2's REAL FINDINGS — the ones no offline test could have produced
+
+- **The room silently banned every media kind.** `setChatPermissions` returned success and
+  `getChat` then read photos/videos/documents/audios/voices/round-videos back as **False**.
+  pyrogram writes MTProto's LEGACY umbrella `send_media` from `can_send_media_messages`, which
+  aiogram DROPPED when Bot API split media into six kinds — so it arrived as `None`, and
+  «unknown» writes as «banned», overriding the six granular flags sent beside it. A room that
+  cannot carry a photo is a room the lab surface cannot use at all. Fixed by deriving the
+  umbrella; `tests/tooling/mcp/tg_rooms/test_permission_translation.py` holds it offline now.
+- **`promote_bot` cannot take a bot ID.** `PEER_ID_INVALID`: a fresh MTProto session holds no
+  access hash for a user it has never seen, and a non-member cannot be promoted. It takes a
+  `@username`, adds the bot, then promotes.
+- **General IS pinnable.** `messages.updatePinnedForumTopic` on topic 1 succeeded — the design's
+  «unproven, cosmetic skip if refused» risk is closed. The refusal arm stays as a belt.
+- **A duplicate card for every existing send.** T30's loop keys idempotency on
+  `room_send_surfaces`, and every send created before mig lab/012 has NO such row — the next
+  watchman sweep would have posted a SECOND card into the primary room for each of them. The
+  primary room's `lab_sends.board_message_id` is read as its surface; a test holds it.
+- **T27's instruction would have broken the doctor.** «Delete `no_writing_here` + `flood_wait`»
+  — both have live DOCTOR consumers the plan never named. Neither template was deleted; the LAB's
+  reach to them died instead.
+- **T28 introduced a bug that T30 caught.** The `language` parameter on `build_rich_card` /
+  `sync_card_copies` was given a DEFAULT, which silently overruled the room a copy was being
+  painted into: both of a lab's rooms came out in the same language. It is now
+  None-means-keep-the-caller's, with two tests on it.
+
+## PLAN AMENDMENTS made during E2 (all committed with their task)
+
+1. **T16** — the forum pin is `raw.functions.MESSAGES.UpdatePinnedForumTopic(peer, topic_id,
+   pinned)`. It is NOT on `channels`, where the plan and T20's probe row named it. The smoke test
+   asserts both halves. `ToggleForum.tabs` is REQUIRED in this fork.
+2. **T17** — an EIGHTH file, `daemon/userbot.py`: the plan named the port and the fake but never
+   the concrete adapter, without which T20 could not run at all. It restates no policy — it reads
+   T15's constants field-by-field into pyrogram's identically-named models.
+3. **T18** — four. An eighth daemon verb `list_members` (the Bot API cannot enumerate a
+   supergroup, so the seven-verb table could not serve `sync_group_members`, which the plan itself
+   specifies); the prod remote command is CONFIGURED, not a container name this repo cannot
+   verify; the seeder exclusion was ADDED (`tooling/mcp` joins `tooling/selfheal` —
+   verify-the-verifier); `mcp>=1.28` became an explicit dependency.
+4. **T19** — rotation is journald's. All five prod services log to journald with a tag;
+   `max-size`/`max-file` are `json-file` options journald ignores, so the plan's shape would have
+   made this the ONE service journald never rotates.
+5. **T27** — neither template is deleted (above), and the lab's `TelegramRetryAfter` catch moved
+   to T30, which deletes the handler it lives in. The flag is REQUIRED with no default.
+6. **T28** — 28 sites, not 31, and `force_uz` is GONE rather than justified: the pin became the
+   named `render.OPERATOR_ROOM_LANGUAGE` with a stated lifetime (E3 T35).
+7. **T29** — the four mock routes landed HERE, not at T39. Production calls the Bot API methods
+   by NAME rather than through aiogram's `event.approve()` shortcut, because the shortcut resolves
+   through `bot(method)` and hides the call from the parity drift-lock.
+8. **T30** — `SurfaceDeps` bundles the three optional collaborators; `rooms` would have been the
+   ninth constructor argument, and the house cap says a bundle, never a suppression. The plan
+   never named this shape.
+
+## E1 — where it landed (kept for reference)
 
 | Task | State | Commit |
 |---|---|---|
@@ -107,20 +207,19 @@ permission set + the bot's 7 admin rights with drift-locks.
   `own_batch` cut in the conductor, because the conductor batches a topic's lines into ONE turn.
 
 ## SCOPE of next step
-**Execute — session E1 of THREE** (the owner split it 2026-08-06; the plan is NOT split, its §6a
+**Execute — session E3 of THREE** (the owner split it 2026-08-06; the plan is NOT split, its §6a
 carries the boundaries):
 
 | Session | Range | Tasks |
 |---|---|---|
-| **E1 — the next one** | T0 → T14 | 15 |
-| — | **LIVE GATE** — the owner accepts the fixes live, escalations calm | — |
-| E2 | T15 → T31 | 17 |
-| E3 | T32 → T46 | 15 |
+| E1 — DONE | T0 → T14 | 15 |
+| — | **LIVE GATE** — still OPEN, still the owner's | — |
+| E2 — DONE | T15 → T31 | 17 |
+| **E3 — the next one** | T32 → T46 | 15 |
 
-E1 starts with T0 (the reconcile — no code), then T1–T14, and **STOPS at the LIVE GATE**. Every
-session re-runs T0 at its head and re-reads this file's `## NOT DONE / residual` first. **One
-Post-work for the whole row, after E3** — the design's «seven phases» are internal stages of ONE
-cycle phase.
+E3 starts with **T0 again** (the tree moved by nineteen commits) and re-reads this file's
+`## NOT DONE / residual` before writing code. **One Post-work for the whole row, after E3** — the
+design's «seven phases» are internal stages of ONE cycle phase.
 
 **Session model — the OWNER's call 2026-08-06, in chat: E1/E2/E3 all on Opus 5, Post-work on
 Fable.** That matches `agent-models.md`'s stage table as written.
@@ -331,110 +430,72 @@ client update (≥ the July-2026 generation — his own desktop showed «соо�
 exists, phase 4 is NOT accepted and the LIVE GATE stays shut.
 
 ## NOT DONE / residual (mandatory)
-- **The `dev-execute` §6 self-audit RAN over E1's whole diff and found nothing to change.**
-  `try-except`: exactly FOUR catches were added to production, all narrow and named — the card
-  recreate's `_RECREATE_DEGRADE`+asyncpg tuple, its pin arm, the keyboard strip's
-  `contextlib.suppress(*_STRIP_ERRORS)`, and `confront_identity`'s `except KeyError` on its own
-  args. No bare `except Exception` anywhere. `tighten-types`: ZERO `: Any`, ZERO `# type: ignore`
-  and ZERO `cast(` in added production lines; the two `dict[str, Any]` are an MCP tool schema and
-  its args, the shape every tool in that file already uses.
-- **RETIRED-BEHAVIOUR SWEEP — ran twice (once at T12, once at T13).** Phrases swept:
-  `_edit_board_card` · `pending_identity`/`PendingIdentity` · `compute_pending_identity` ·
-  `line_anketa_age_unconfirmed` · «жду ответа» · «Ladder ordering» · `_LIMIT = 20` ·
-  `board_expanded` · `card_caption` · `checklist_blocks` · `CAPTION_BUDGET` · `collected_short` ·
-  `list_show`/`list_hide` · `LIST_SHOW`/`LIST_HIDE` · `toggle_list` · `📋` · `Ro'yxat` ·
-  `expanded=`. On ADDED lines every hit is a deliberate historical reference (a docstring saying
-  what a thing REPLACED, or a test asserting the phrase is ABSENT) — no prose describes the old
-  world as current. **T13's own hits were all FIXED in its commit**, in code comments
-  (`handlers.py`, `panels.py`, `board_service.py` ×3, `send_service.py`,
-  `libs/telegram/board_card.py` ×2) and in the specs. What is left for T45 is the T1/T2/T7 set,
-  no re-derivation needed:
-    · `docs/system/apps/lab/general-board.md` — `_edit_board_card` (retired at T7)
-    · `docs/system/apps/potential/lab-receive.md` — `pending_identity` ×2 +
-      `compute_pending_identity` (all deleted at T1); it ALSO cites
-      `test_unseen_and_pending.py`, which is the rename pending below
-    · `docs/system/apps/potential/main-card.md` and `card-modes.md` —
-      `line_anketa_age_unconfirmed` (deleted at T2)
-  (`general-board.md`'s `board_expanded` rows were T13's and are already rewritten.)
-- **The harden `spec-template.md` and `user-template.md` WERE invoked at T13** (read in full,
-  self-review gate run) for `docs/system/apps/lab/general-board.md`,
-  `docs/system/apps/lab/intake.md`, `docs/system/apps/doctor/core.md` and
-  `ai/surfaces/qa-assistant/lab/skills/lab-general-board/SKILL.md`. That is a DEPARTURE from the
-  plan, which parks knowledge-sync at T45: T13 deleted a whole render, and leaving four documents
-  describing a card that no longer exists — through a LIVE GATE the owner is meant to accept
-  against — was the worse of the two options. T45 still owns the T1/T2/T7 rows above.
-- **T13's collapse-after-EDIT is still one human glance.** T10 proved the SERVER keeps the
-  tree intact across ten edits and settled that `is_open` is input-only; what no probe can
-  say is how a CLIENT paints it. Message 608 in `-1004349282840` has had ten edits applied
-  and is still there. If its groups are NOT folded, №10 dies by the owner's own rule and
-  `006af93fc` is reverted whole — T7's seam is render-agnostic on purpose, so nothing else
-  moves.
-- **T14's device acceptance is UNPROVEN** — it needs the owner's announcement and one look
-  per device at messages 2328 / 2329 in `-1004395148425`.
-- `tests/apps/potential/services/track_state/test_unseen_and_pending.py` lost its pending half at
-  T1 and its NAME is now stale. Left unrenamed on purpose: `docs/system/apps/potential/lab-receive.md`
-  cites the path, and T45 owns that doc row — rename both together there.
-- **The PROD userbot half is BLOCKED on the owner** (number + api pair). T20's prod rows stay
-  blocked; the DEV rows are runnable today.
-- Three external facts remain UNVERIFIABLE until live access exists: the high-level
-  `on_deleted_messages` supergroup payload (worked around via the raw update) · pin-General on
-  topic 1 · every live MTProto call.
-- **Spec drafting via the harden templates is NOT done** (paper-only session, no behaviour
-  changed); plan T45 carries the knowledge-sync duty at Execute.
-- The `tests/` mypy count is **24** against its ceiling of **27**. The ceiling was deliberately
-  NOT lowered: `testing.md` §28 says re-baselining is a hand edit, and that file is a rule under
-  the door contract — a rule edit for a ratchet nobody is fighting is not this phase's business.
-  T46 re-measures.
-- **The C19 (b) blocking rule is a BEHAVIOUR the plan specifies but nobody has seen live.** Whether
-  «the brain does not carry out what she asked» reads as helpful or as stubborn is a live-acceptance
-  question, and T12's tests can only prove the STATE line and the brain contract, not the feel.
-  Watch it in the first live session after T12.
-- Selfheal observations journaled this session: **1** — repair 680 (`dev-plan`'s File Map has no
-  row routing MOCK-SERVER work to the `mock-telegram-server` skill, while `testing.md`'s
-  Mock-parity rule is MANDATORY; tripped on this same phase twice now). Proposed to the owner in
-  the plan §1, not applied.
 
-## Self-review (E1, mandatory)
-- **MISSED — the plan's own DoDs were wrong twice, and both times a TEST is what told me.**
-  T7's «zero card writes in send_service» contradicted the plan's own T8 table two tasks later,
-  and T4's «the DM branch just calls the photo-look sender» ignored that the port it calls is
-  typed group-only. Habit to carry into E2/E3: before starting a task, read its DoD against the
-  tasks that come AFTER it — a plan written in one pass can contradict itself across 47 tasks,
-  and the §5 self-verify compares sections, not DoD-to-DoD.
-- **DID TWICE:** the `_RECREATE_DEGRADE` gap and the xdist flake both cost a
-  reproduce-then-diagnose round I could have skipped by reading the exception HIERARCHY first
-  (`TelegramNotFound` is a sibling, not a subclass) and by checking whether the leaking test
-  drained. Both were one `uv run python -c` away.
-- **SIMPLER:** keeping `LabIntakeService._sync_card` as a one-line delegate instead of rewriting
-  four call sites is what kept T7's diff readable AND let five existing tests prove the move was
-  behaviour-preserving. The plan said «the four call sites call the seam»; the delegate is the
-  same thing with one copy of the deps bundle instead of four.
-- **TIME leak:** the dry symbol shards drift on every commit that shifts a documented symbol's
-  LINE number, so `uv run python -m tooling.dry.symbols.build_symbols` had to run before almost
-  every commit — five suite re-runs were spent discovering that rather than doing it up front.
-  Next session: regenerate the shards as the last step before every commit, unconditionally.
+**From E2 — read these before writing any E3 code.**
+- **T20 probe 5 is BLOCKED and probe 6 is DEFERRED.** Join-by-link needs a SECOND human account:
+  the dev userbot is the room's creator and cannot request to join its own group. Reaction
+  mirroring has no mirror to exercise until T35 — running it in E2 could only have tested a fake.
+  T20's table in the plan carries both outcomes.
+- **The PROD userbot half is still BLOCKED on the owner** (number + api pair). Everything E2
+  built is dev-runnable today; `ops_prod.py` additionally needs `TG_ROOMS_PROD_REMOTE_CMD`, which
+  is deliberately configuration rather than a container name this repo cannot verify.
+- **The lab surface routes NOTHING until `call_bot.rooms` has rows.** T24 made a roomless lab
+  absent from the registry. Dev needs `bootstrap_lab` run once per lab, or the four test-shaped
+  room INSERTs the scenario conftests do. This is intended (queue §11 (10): the lab is
+  undeployed) but it WILL look like «the lab broke» to anyone who starts the bot without it.
+- **`lab_sends.board_message_id` / `.topic_thread_id` and `snapshot.header_message_id` are now
+  BACKWARDS-READ.** T30 writes the primary room's ids to them so every not-yet-migrated consumer
+  keeps working; **E3's teardown owns moving those readers onto `room_send_surfaces`**, and the
+  column drop is a LATER phase (`database.md` §19 two-deploy). Do not drop them in E3.
+- **`render.OPERATOR_ROOM_LANGUAGE` is a NAMED transitional constant with a stated end.** Six
+  operator-pipeline sites use it (intake service ×3, burst collector ×2, dead-letter poller ×1);
+  they work from a `send_id` and would each need a DB read to learn their lab. **T35 threads the
+  room through the mirror and should retire it.**
+- **`LabConfig.primary_room` is transitional too.** T30 replaced the call sites that meant «the
+  lab's one group» with real loops, but the property remains for the sites that still resolve a
+  single room. Its docstring says so; E3's teardown should shrink its use to zero.
+- **`_NoRoomSurfaces` / `NoRoomSurfaces` is the pre-rooms stand-in** in
+  `apps/lab/repositories/lab_rooms_repo.py`. It exists so a light unit test need not build a
+  database. Every service that has a real repository is wired with it in the providers.
+- **Selfheal observations journaled this session: 0.** Nothing tripped that was not a plan
+  divergence (which the plan's own amendment channel absorbed).
+- **`mypy tests/` measures 24 against its ceiling of 27**, unchanged from E1. `testing.md` §28's
+  hand re-baseline is still Post-work's (T46 re-measures).
+- **Knowledge-sync did NOT run in E2, deliberately.** Plan T45 owns it for this row; E2 changed
+  no live user-visible behaviour (the lab surface is undeployed), and E1's departure from that was
+  justified by a LIVE GATE the owner was about to look at — which does not apply here. **T45 must
+  not treat E2's specs as already synced:** `docs/system/apps/lab/general-board.md` and
+  `intake.md` still describe a single-group lab with a blue create-on-press 📂 button.
+
+## Self-review (E2, mandatory)
+- **MISSED — I trusted a plan instruction once and it would have broken an out-of-scope surface.**
+  T27 said «delete `no_writing_here` + `flood_wait`». Both have live DOCTOR consumers. I caught it
+  only because T0's re-grep counted CONSUMERS rather than confirming the symbols exist. Habit for
+  E3: for every «delete X» in the plan, grep who CALLS X across all of `apps/`, not just the app
+  the task names.
+- **DID TWICE:** chased the same class of bug in two places — a DEFAULT value that silently
+  overrules a caller. First `build_rich_card(language=...)` (T28 introduced it, T30 caught it),
+  then nearly again with `TopicGroupGuard(general_is_cards_only=...)`, where I made the parameter
+  REQUIRED instead. The second cost nothing because the first had just taught me.
+- **SIMPLER:** generalising T7's ONE seam to N rooms instead of adding a room-aware second one is
+  what kept `test_card_edit_seam_drift` a single lock. Two locks would have needed a rule about
+  which one wins.
+- **TIME leak:** the biggest was T24 — 53 readers and 22 construction sites repointed by hand
+  before I wrote the throwaway rewriter. For T28's 28 sites I wrote the script FIRST and it took a
+  quarter of the time. E3's teardown has the same shape; script it from the start.
 
 ## NEXT
-**The LIVE GATE — the owner's, not a session's.** E1 is finished (T0–T14, fifteen commits,
-base `ca56b476b` → HEAD `006af93fc`). No offline work remains before the gate; a session that
-starts E2 without it is jumping the owner's own split.
-
-Three things are waiting for him, all small:
-1. **Collapse-after-EDIT, one glance.** Message **608** in the dev test group `-1004349282840`
-   has had ten edits applied and is still there — are its three groups still folded? If they
-   are NOT, №10 dies by his own rule: revert `006af93fc` whole and the card stays as it was.
-   Everything else in E1 is independent of that answer (T7's seam is render-agnostic by design).
-2. **T14 step 2** — announce the client update (≥ the July-2026 generation). The audience is the
-   eight people listed above, and it is the whole audience: the lab surface is not on prod.
-3. **T14 step 3, the human half** — open messages **2328** (the T13 card) and **2329** (the T12
-   confrontation) in `-1004395148425` on at least one manager's phone and record the result in
-   this file. Both were posted by the REAL production builders, so a good look accepts the code
-   itself, not a mock-up.
-4. **The fixes themselves, live** — the nine queue items E1 shipped.
-
-Then **E2 (T15 → T31)** in a fresh session: re-run **T0** at its head (the tree moved by fifteen
-commits) and re-read `## NOT DONE / residual` first.
+**Execute E3 (T32 → T46)** in a fresh session. Re-run **T0** at its head — the tree moved by
+NINETEEN commits — and re-read `## NOT DONE / residual` above before writing code.
 Model: Opus 5, per the owner's 2026-08-06 call.
+
+E3 builds the mirror (twin links, reschedule reuse, the translator, the mirror core, edits +
+reactions + `allowed_updates`, deletions, bot-text twins, mock parity), then narrows the brain,
+runs the teardown in the queue's load-bearing C→B order, syncs the docs and closes the green gate.
+
+**Still the owner's, unchanged since E1:** the LIVE GATE's three items — message **608** in
+`-1004349282840`, the client-update announcement, and one look at **2328** / **2329** in
+`-1004395148425`.
 
 ## OUT of scope
 The doctor branch (all of it) · doctor two-rooms adoption · deploy / transport migration ·

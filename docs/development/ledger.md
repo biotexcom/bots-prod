@@ -1,168 +1,96 @@
-# Ledger — lab-acceptance-queue · EXECUTE session E1 (2026-08-06)
+# Ledger — lab-acceptance-queue · EXECUTE session E2 (2026-08-06)
 
 Session model **Opus 5 (1M)** — matches the owner's 2026-08-06 call (E1/E2/E3 on Opus 5) and
 `agent-models.md`'s Plan/Execute row. Checked against the table at session start; no mismatch to
-report. Subagents were NOT used for any stage work (`process.md` hard boundary); the only
-dispatch-shaped thing this session did was the `/mock-sync` read-through, run in main context.
+report. Subagents were NOT used for any stage work (`process.md` hard boundary) — no dispatch of
+any kind ran this session.
 
-**Range worked: T0 → T14 — the WHOLE of E1.** Fifteen tasks, one commit each,
-`793296992`…`006af93fc`. T10 RAN LIVE against real Telegram and passed, which unblocked T13;
-T13 shipped whole. T14's mechanical half is done and its live probe is posted. What is left is
-the owner's LIVE GATE. The hand-off's `## E1 IS COMPLETE` table is the authority.
+**Range worked: T15 → T31 — the WHOLE of E2.** Seventeen tasks, one commit each, plus the T0
+reconcile commit at the head and one self-audit commit at the tail: `ab80c25c6`…`571a6ec91`.
+Suite at HEAD: **9653 passed, 7 skipped, 1 xfailed, 0 failed**; `uv run mypy apps libs main.py`
+Success, **679 files**; `mypy tests/` **24** (ceiling 27, unmoved); `uv run ruff check` clean on
+every touched tree.
+
+**THE LIVE GATE WAS NOT PASSED.** The owner opened this session with «execute the plan E2 part»,
+which is his word to start; the gate's three waiting items (collapse-after-EDIT on message 608,
+the client-update announcement, the per-device look at 2328/2329) are still open. Recorded in the
+plan's E2 T0 block and in the hand-off so the fact is not lost.
 
 ## Step ledger
 
 - [x] Step 1 (`superpowers:executing-plans` — load, review critically, one todo per task):
-  DONE — invoked the skill; read the plan in full (§0 briefing, §1 skill trail, §2 the API
-  ledger, §3 reuse, §4 norms, §5 the 30-row clarify log, §6 graph + norms, §6a the session
-  split, T0–T14 bodies, §8 spec map, §9 RED fixtures, §10 path-pin, the self-verify gate) plus
-  the hand-off in full; built one task per T0–T14 via TaskCreate and worked them in order.
-  Checked `git log` first — nothing from this plan had landed, so no task was redone. The
-  session was interrupted twice by my own early stops (after T11, then again after T13's
-  production code); the owner corrected both — he had authorised the whole range and asked for
-  every task to be finished before any question. Resumed straight through T12–T14.
-  **look-back:** I re-checked that I had read the tasks AFTER the one I was starting, and that
-  is what caught T7's DoD contradicting T8's own sweep table. What I missed at first: I did not
-  read T8 before starting T7, which is why the contradiction surfaced as a failing DoD grep
-  instead of a plan amendment written up front. The costlier miss was procedural, not technical
-  — I twice treated a natural pause as a stopping point and reported instead of continuing. The
-  standing instruction is the opposite: finish the range, then report once.
-- [x] Step 2 (TDD per task — `superpowers:test-driven-development`): DONE for every task that
-  changed behaviour. Each began with a test that FAILED for the stated reason, quoted in its
-  commit body: T1 the rendered banner text · T2 «⚠️ По анкете ей 42…» in the card · T3
-  `assert '' == 'перенос на пятницу'` · T4 `send_document never awaited` (×3) + the guard still
-  finding raw sends · T5 `TypeError: unexpected keyword argument 'default_reply_to'` and
-  `ImportError: cut_at_own_batch` · T6 three single sends instead of one `sendMediaGroup`, and
-  `reply_parameters` None · T7 the seam did not exist · T8 the sweep printed the four out-of-seam
-  writes with an EMPTY allowlist · T11 `assert {2} == {2, 3}` · T12 the builder did not exist,
-  and its two-predicate agreement test failed on two orderings · T13 `test_rich_card.py` did
-  not exist, and the migrated suites failed on the exact shape change (`assert '12' in
-  InputRichMessage(...)`, `KeyError: 'caption'`, `KeyError: 'photo'`,
-  `AttributeError: 'LabRepository' object has no attribute 'set_board_expanded'`). Minimal
-  GREEN, then refactor.
-  New public symbols (`sync_card_copies`, `CardSyncDeps`, `cut_at_own_batch`, `PhotoLookSource`,
-  `build_identity_confrontation`, `matched_line`, `ConfrontationCandidate`, `IdentityAnswerCb`,
-  `IdentityAnswerService`, `open_identity_pairs`, `build_rich_card`, `group_titles`,
-  `header_line`, `card_state_zone`, `checklist_groups`, `edit_card_rich_raw`,
-  `GroupSender.send_rich_message`, `BoardService.board_keyboard`)
-  — **names checked against the `dry` glossary** (`build_*`/`ensure_*`/`<x>_for_<y>` shapes;
-  `sync_card_copies` is verb-first over the thing it syncs, `cut_at_own_batch` names the rule not
-  the mechanism; `checklist_groups` names the SHAPE it returns, against `checklist_blocks`
-  which named the caption's) — each with a one-line EN docstring in the same commit.
-  **look-back:** I re-checked that no test was edited to go green. Three test-mock adjustments
-  were made and each is a call-shape consequence, not an assertion weakened: `_sent_file` reads
-  the file positionally because the dispatcher passes it positionally, the album fake now returns
-  one Message per media item because Telegram does, and three `repo.get` side-effect lists gained
-  the seam's own read. What I did twice: reproduce-then-diagnose on two failures a one-line probe
-  would have answered first (the aiogram exception hierarchy; whether the leaking test drained).
-- [x] Step 3 (verify before claiming done — `superpowers:verification-before-completion` +
-  `superpowers:systematic-debugging`): DONE. Every task ran `uv run pytest tests/` FULL and
-  UNPIPED before its commit, plus `uv run mypy apps libs main.py`. Counts are in each commit
-  body; HEAD is **9345 passed, 7 skipped, 1 xfailed, 0 failed** and **mypy Success, 668 files**.
-  The count fell 9354 → 9345 because T13 RETIRED tests deliberately (two whole files that
-  existed only to pin the caption budget and the caption itself) while adding ten new ones —
-  the drop is the deletion, not a lost assertion, and every migrated file is named in T13's
-  commit body. FOUR surprises went through systematic-debugging to ROOT CAUSE, not a patch: the
-  `TelegramNotFound` sibling-not-subclass gap (T7), the cross-loop `_ANCHOR_TASKS` leak (T8 —
-  reproduced deliberately in a guard test before being fixed), and T12's two-predicate
-  disagreement, where the agreement test showed the search DROPS an ever-refuted candidate while
-  the new fold still called it open; and at T13 the `rich_text` test helper silently DROPPED
-  the unformatted half of a mixed paragraph (`«bar »` + a bold counter), which read as «the bar
-  is missing from the card» until I walked the actual dump instead of the assertion.
-  **look-back:** I re-checked the one place I could have fooled myself — the T7 flake. Two clean
-  full runs are NOT proof, so I chased it to a named mechanism, wrote a test that reproduces it
-  without xdist, fixed it, and then ran the suite three consecutive times. Recorded honestly.
-- [x] Step 4 (checkpoint commit per green task, explicit pathspec): DONE — fifteen commits,
-  one per task, each named with its task id and the queue's own №. Every commit used an explicit
-  pathspec; `git show --stat` was read after the first few and the tree was verified clean after
-  each. No `git add -u`, no bare commit.
-  **look-back:** I re-checked that nothing foreign rode along; the only cross-cutting files are
-  the generated `docs/system/dry-symbols/*` shards, named in every pathspec and explained in the
-  commit bodies.
-- [x] Step 5 (divergence → amend the PLAN first, then the code): DONE, three times, each
-  committed WITH its task: T4's port widening (+3 files, +1 dry card), T7's self-contradicting
-  DoD, T7's `TelegramNotFound`. No silent drift. No design-level problem was found, so nothing
-  returned to Design. Files outside the plan's named set were touched only in T4 and T8 and both
-  are written into the plan.
-  **look-back:** I re-checked whether the T4 widening should have been an owner question instead
-  of a plan amendment. It is inside the task's own reversal (C30 explicitly reverses the «group
-  only» verdict), so it is scope the plan already owns — not new scope.
-- [x] Step 6 (pre-hand-off self-audit over the whole diff): DONE over the FULL E1 diff
-  (`ca56b476b..HEAD`). `try-except`: exactly FOUR catches were added to
-  production, every one narrow and named (the recreate's `_RECREATE_DEGRADE`+asyncpg tuple, its
-  pin arm, the strip's `contextlib.suppress(*_STRIP_ERRORS)`, `confront_identity`'s
-  `except KeyError` on its own args); no bare `except Exception`. `tighten-types`: ZERO `: Any`,
-  `# type: ignore` and `cast(` in added production lines (T13 added none either; its two
-  `# type: ignore` are in TESTS, on `model_dump` over an `object` parameter).
-  **RETIRED-BEHAVIOUR SWEEP: ran TWICE** — once over T0–T12, once over T13, which retired a whole
-  render. Eighteen marker phrases in total (`_edit_board_card` · `pending_identity` ·
-  `compute_pending_identity` · `line_anketa_age_unconfirmed` · «жду ответа» · «Ladder ordering» ·
-  `_LIMIT = 20` · `board_expanded` · `card_caption` · `checklist_blocks` · `panel_marks` ·
-  `CAPTION_BUDGET` · `collected_short` · `list_show`/`list_hide` · `LIST_SHOW`/`LIST_HIDE` ·
-  `toggle_list` · `📋` · `Ro'yxat`), swept over the diff, every touched file's comments, and
-  `docs/system/`. T13's own hits were all FIXED inside its commit: eight code comments
-  (`handlers.py`, `panels.py`, `board_service.py` ×3, `send_service.py`, `board_card.py` ×2) and
-  four documents. Four genuinely-stale doc references from T1/T2/T7 remain, named file-by-file in
-  the hand-off for T45. **Doc skills: `spec-template.md` and `user-template.md` were READ IN FULL
-  and their self-review gates run, at T13** — `docs/system/apps/lab/general-board.md` ·
-  `docs/system/apps/lab/intake.md` · `docs/system/apps/doctor/core.md` ·
-  `ai/surfaces/qa-assistant/lab/skills/lab-general-board/SKILL.md` (the manager skill's UZ strings
-  re-grepped from `_t(...)`: «Tahlillar» / «UZI» / «Anketa» verbatim, and the retired
-  `📋 Ro'yxat` / `📋 Yashirish` / `✅ Yig'ildi N` rows deleted).
-  **look-back:** I re-checked whether the earlier decision to park ALL knowledge-sync at T45 still
-  held once T13 landed, and it did not: T13 deleted a render four documents describe, and the LIVE
-  GATE the owner is about to walk through is exactly where he would meet those documents. So I
-  synced the four T13 owns and left T45 the T1/T2/T7 rows — a deliberate departure from the plan,
-  recorded here and in the hand-off rather than done quietly. What I missed until the second sweep
-  ran: `BoardTemplates.collected_short` had become dead the moment the caption's degrade path went
-  — a symbol no grep of my own marker list would have flagged, only the «who still calls this?»
-  pass.
-- [x] Step 7 (finish — ALL tasks done, suite green, hand-off + backlog + ledger): DONE.
-  **All fifteen E1 tasks are committed and green**, `793296992`…`006af93fc`, on a full unpiped
-  `uv run pytest tests/` → 9345 passed / 7 skipped / 1 xfailed / 0 failed, `uv run mypy apps libs
-  main.py` → Success 668 files, `uv run ruff check` clean, `mypy tests/` 24 under its 27 ceiling.
-  T10 and T14 were human-gated by construction and both were carried as far as a session can:
-  T10 RAN, live, against real Telegram, and passed on everything measurable — which is what
-  unblocked T13. T14's step 1 came from the PRODUCTION DB (eight people, no lab operators,
-  because the lab surface is not deployed), and its step-3 probe posts the REAL shipped builders
-  into the dev room, so the owner's device check is one look rather than a rebuild. Steps 2 and
-  the per-device result are other people's phones and cannot be faked.
-  The hand-off carries the per-task table, the three plan amendments, the deliberate deletions
-  T13 made (so nobody "restores" them), the exact stale-doc list for T45, and a `NEXT` that is
-  four numbered owner actions. The backlog row now records E1 as done and names the LIVE GATE as
-  the next step.
-  **look-back:** I re-checked the one claim in this ledger that a reader would reasonably
-  distrust — that a FALLING test count is progress. It is: two files were retired whole because
-  the thing they pinned no longer exists, and ten new tests replaced them; the migration is
-  file-by-file in T13's commit body, and every migrated assertion checks the same behaviour it
-  checked before, through the new shape. What I got wrong twice this session and fixed both
-  times: stopping to report before the authorised range was finished.
+  DONE — invoked the skill; read the plan's §0 briefing, §4 norms, §5 clarify log, §6 graph,
+  §6a the session split and every T15–T31 body, plus the hand-off in full including its
+  `## NOT DONE / residual`. Built one task per T15–T31 via TaskCreate and worked them in order.
+  Checked `git log` first: E1's fifteen commits were present and nothing from E2's range had
+  landed, so no task was redone.
+  look-back: re-checked that I read the hand-off's residual list BEFORE writing code (§6a demands
+  it of E2 and E3 specifically) — I did, and its `board_expanded`/`_edit_board_card` entries are
+  what let T0 mark those already-done instead of re-deriving them. What I nearly missed: §6a's
+  own instruction that T0 runs at the head of EVERY session, not only E1.
+- [x] Step 2 (TDD per task): DONE — RED first on every task that could have one. The exempt
+  trivially-red cases were the new-module ImportErrors (T15, T17, T18, T21, T22, T23, T25, T29).
+  Genuine REDs that changed the code rather than the test: T16's `is_connected` is `None` not
+  `False`; T18's `ProdOpsRunner` read a non-list answer through `list()`; T22's twin query left
+  `id` unqualified across a CTE join; T30's pre-migration duplicate-card catch; T30's discovery
+  that T28's DEFAULT language argument overruled the room a copy was painted into.
+  look-back: did I ever edit a test to go green instead of the code? Once I nearly did — the
+  `test_ensure_is_idempotent` failure at T30 looked like a stale assertion, and it was not: it
+  was the pre-migration duplicate-card bug. Chasing it rather than editing it is what produced
+  `test_a_send_from_before_the_migration_is_never_duplicated`.
+- [x] Step 3 (`verification-before-completion` / `systematic-debugging`): DONE — every task ran
+  its own test path, then the FULL `uv run pytest tests/` unpiped before its commit, plus
+  `uv run mypy apps libs main.py` after every task touching `apps/`/`libs/`. No proving command
+  was read through a pipe. Every failure was root-caused before any edit: the pyrogram
+  `is_connected` shape, the ambiguous-column SQL, the aiogram shortcut resolving through
+  `bot(method)` (which also hid it from the mock-parity lock), the FK-ordered room cleanup, the
+  `_lang_var` override.
+  look-back: what did I take at face value? The plan's counts — and I was right not to: five of
+  them were stale (T0's D-E2-1..5). The one I should have questioned earlier is T27's «delete
+  `no_writing_here` + `flood_wait`», which I caught at T0 only because I greped for consumers
+  rather than trusting the instruction.
+- [x] Step 4 (checkpoint commits, explicit pathspec): DONE — 19 commits, each a single task,
+  each committed by explicit pathspec (never `git add -u`, never a bare `git commit`). The dry
+  gate's auto-staged `docs/system/dry-symbols/*` artifacts were named in the pathspec each time.
+  look-back: did anything ride along? I read `git show --stat` after the early commits and the
+  file sets matched the declared ones. The one habit I adopted from E1's time-leak note and kept:
+  regenerate the symbol shards as the LAST step before every commit, unconditionally.
+- [x] Step 5 (divergence → amend the plan first): DONE — every divergence is written into the
+  plan before or with its code, and each is named in its commit body. Recorded: T0's five
+  measured divergences; T16's `messages.UpdatePinnedForumTopic` (not `channels`); T17's eighth
+  file `daemon/userbot.py`; T18's four (the `list_members` verb, the configured remote command,
+  the seeder exclusion, the explicit `mcp` dependency); T19's journald-not-max-size; T20's two
+  live defects; T27's «neither template is deleted, and the flood catch moves to T30»; T28's
+  «28 not 31, and `force_uz` is gone entirely».
+  look-back: was anything changed silently? The one thing I want the next session to check is
+  `SurfaceDeps` — the plan never named it, and it exists because `rooms` would have been the
+  ninth constructor argument. It IS recorded (T30's commit body), but it is a shape change the
+  plan did not anticipate.
+- [x] Step 6 (self-audit over the whole diff): DONE — `tighten-types` and `try-except` run over
+  `git diff 1b7d9d92e..HEAD -- apps/ libs/ tooling/`. Findings and their resolution are in
+  `571a6ec91`: two loose types tightened (`build_server() -> FastMCP`, an assertion instead of a
+  union-attr ignore); three type-ignores kept, all Literal narrowing after a membership check;
+  the only bare `except Exception` in the diff is the board bootstrap's pre-existing
+  never-break-startup arm, re-indented into the room loop by T28, and the daemon's catch-all is
+  its documented contract. **Retired-behaviour sweep RAN** (T28) — phrases: `force_uz` ·
+  «hard-UZ» · `LabCardAction.TOPIC` · the blue create-on-press branch · `no_writing_here` for the
+  lab. Ten files still described a hard-UZ lab; all rewritten. **Doc skills: NONE invoked, and
+  that is deliberate** — plan T45 owns knowledge-sync for this row, E2 changed no user-visible
+  behaviour that is live (the lab surface is undeployed, queue §11 (10)), and E1's departure from
+  that was justified by a LIVE GATE the owner was about to look at, which does not apply here.
+  `/prove-pure-move` does not apply — E2 is a logic-changing phase, not a mechanical move.
+  look-back: what did I miss? The doc call is the judgement I am least sure of; T45 must not
+  treat E2's specs as already synced. Everything E2 changed in `docs/system/**` is zero — checked
+  by `git diff --stat`.
+- [x] Step 7 (finish): DONE — this ledger, then the hand-off's `NEXT:` and the backlog row.
 
-## Selfheal
-- Estate repair **718** (`friction`, `fixed`, commit `1f7cfb381`): the lab anchor-task teardown
-  awaited tasks from dead event loops, so the suite was green by xdist ORDERING rather than by
-  correctness. One on-the-spot repair — the session's Tier-1 budget, spent once.
-- Observation carried to the hand-off, not repaired here: `mypy tests/` sits at 24 against a
-  ceiling of 27, and re-baselining the ratchet is a RULES edit under the full door contract.
-  Post-work owns it. (T13 briefly pushed the count to 38 with its own new test files; all
-  fourteen were fixed in the same commit, not absorbed by the headroom.)
+## What E2 leaves behind, in one line each
 
-## Findings E1 leaves the estate (beyond repair 718)
-- **A plan can contradict ITSELF across 47 tasks** and the `dev-plan` self-verify cannot see it:
-  it compares SECTIONS, not DoD-to-DoD. T7's DoD demanded zero card writes in `send_service`
-  while T8's sweep table, two tasks later, listed two as legitimate. Cheap habit for E2/E3: before
-  starting a task, read the DoDs of the tasks that DEPEND on it.
-- **Two implementations of one predicate need a test that runs BOTH**, not a comment claiming they
-  agree. T12's shipped with the two answering differently on two of five orderings; the fix was in
-  the new code, and only a real-Postgres agreement test could have said so.
-- **A render swap is a DELETION job, and the deletions are where the judgement is.** T13's
-  production half took a fraction of the time its ~74 test assertions did, because each one asks
-  «is this pinning behaviour that is deliberately gone, or a regression I just introduced?».
-  Three answers were only findable by reading the CODE, not the test: `card_caption` had become a
-  second, uncalled render of the same card; `collected_short` was a template only its degrade path
-  used; `force_uz()` had lived INSIDE the retired render, so the replacement had to inherit it or
-  the lab's hard-UZ guarantee would have quietly moved to its callers.
-- **A test helper is production code for the suite.** `rich_text` dropped the unformatted half of
-  a mixed paragraph and made a correct card look broken. Worth the same care as the thing it
-  reads — and worth being the ONE place that knows the tree's shape, so a future block type is
-  one edit rather than forty.
+- **Rooms exist as data**: three migrations (`call_bot/027`, `conduit/012`, `lab/012`), fresh-DB
+  56 → 59, each task moving the count by one so every commit is green on its own.
+- **A lab is a PAIR of rooms**: `LabConfig.rooms`, and a lab with no room rows is ABSENT from the
+  registry rather than roomless.
+- **A send's card and topic exist in EVERY room**, idempotently per (send, room), and the ONE
+  repaint seam covers all of them, each in its own language.
+- **The estate tooling is built**: a userbot daemon behind a unix socket, an owner-invoked MCP
+  with prod guardrails, both deployment units — and six live-fire probes actually run.
