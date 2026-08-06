@@ -13,8 +13,37 @@ plan for everything (the owner's order).
   chat, same session; later same-day decisions folded as §2.3 (9) + the queue's §15 (5a) DEV
   OVERRIDE, commit `94dedb48a`)
 - [x] Plan · commit `b566b5252`
-- [ ] Execute · commit ``
+- [~] Execute **E1 — PART DONE** · T0–T9 and T11 shipped, one commit each,
+  `793296992`…`fa71f3196`. **T12 not started; T10 and T14 are owner-gated; T13 is gated by T10.**
 - [ ] Post-work · commit ``
+
+## WHERE E1 STOPPED (read this first)
+
+| Task | State | Commit |
+|---|---|---|
+| T0 reconcile | DONE — no divergence | `793296992` |
+| T1 №2 pending-identity banner | DONE | `8a1326806` |
+| T2 №4 anketa-age line | DONE | `218779f62` |
+| T3 №6 analyses reschedule reason | DONE | `2a3bd785d` |
+| T4 №1 kind-safe brain photo send | DONE (plan amended — see below) | `338edf3bf` |
+| T5 №9abc reply anchor + `own_batch` | DONE | `d57ce778f` |
+| T6 №9d delivery album | DONE | `5ae783f89` |
+| T7 №7/№7a both-copies seam | DONE (plan DoD corrected — see below) | `d60627a40` |
+| T8 card-edit sweep + drift-lock | DONE (+ one estate repair) | `1f7cfb381` |
+| T9 aiogram 3.30 + mock rich parity | DONE | `b05d76220` |
+| **T10 rich-edit LIVE probe** | **NOT RUN — needs the owner + a live dev chat** | — |
+| T11 №5 search shows everyone, cap 10 | DONE | `fa71f3196` |
+| **T12 №3 the rich confrontation** | **NOT STARTED — unblocked, next up** | — |
+| **T13 №10 the rich card** | **BLOCKED by T10's outcome** | — |
+| **T14 client-update acceptance** | **NOT RUN — needs the owner + real phones** | — |
+
+Base `ca56b476b` → HEAD `fa71f3196`. Suite at every commit and at HEAD:
+**9303 passed, 7 skipped, 1 xfailed, 0 failed**; `uv run mypy apps libs main.py` Success,
+662 files; ruff clean on every touched tree.
+
+**The next session resumes at T12.** Its dependencies (T4 kind resolution · T5 the anchor ·
+T9 the block model · T11 the result set) are ALL shipped, so it can start immediately after
+re-running T0.
 
 ## WHAT this phase is
 ONE phase for the whole backlog row. Phases 1–4 (plan T1–T14): the nine remaining live-acceptance
@@ -178,14 +207,60 @@ Fable.** That matches `agent-models.md`'s stage table as written.
 - This work lives on branch `worktree-lab-two-rooms-design`; merge to master is pending the
   owner's word / the main-checkout claim clearing.
 
+## PLAN AMENDMENTS made during E1 (all committed with their task)
+1. **T4** — the DM branch could NOT call `send_as_photo_or_document` as the plan assumed: that
+   function and `FileSendApi` typed the thread as a required `int`, because every consumer until
+   now was a forum topic (the very reason the old allowlist entry read «the DM branch carries no
+   thread id»). Reversing that verdict forces the port to aiogram's own `int | None`, so
+   `libs/telegram/file_send.py`, `libs/telegram/group_sender.py` and `libs/flows/brain_dialog.py`
+   are touched too, plus a FOURTH dry card. Contravariance is what forces the `GroupSender`
+   widening, and it costs no guarantee — `_general_to_none` already maps the General sentinel to
+   None. A NEW `PhotoLookSource` Protocol lives in `file_send.py` so `libs` never imports `apps`.
+2. **T7** — the DoD demanded ZERO `edit_card_caption|post_card_photo` hits in `send_service`,
+   which contradicts the plan's OWN T8 sweep table. Two writes legitimately stay: a CREATE
+   (`ensure_send_surface`) and the cancel TOMBSTONE. Corrected to 4 hits (2 imports + 2 calls).
+3. **T7** — `_RECREATE_DEGRADE` gained `TelegramNotFound` (aiogram makes it a SIBLING of
+   `TelegramBadRequest`, not a subclass). Not mechanical, and load-bearing: T7 hands the recreate
+   to `SendService`'s four tails, where it runs AFTER a committed transition.
+
+## FINDINGS the next session must carry
+- **`mypy tests/` now measures 24, not 27.** T9's `MediaUnion` fix removed three pre-existing
+  errors. `testing.md` §28 asks for a hand re-baseline, but the rule states the number in its own
+  PROSE too, so lowering it is a RULES edit under the full door contract (wording-reader subagent
+  + own commit + journal). Left at 27 deliberately — the guard still blocks growth. **Post-work
+  should re-baseline the guard and the rule's prose together.**
+- **The rich-message response is NOT a mirror of what was sent.** aiogram 3.30's OUTPUT
+  `RichBlockListItem` REQUIRES a `label` the INPUT item does not carry, so echoing the tree fails
+  aiogram's own validation. The mock therefore answers WITHOUT `rich_message` and `ChatState`
+  keeps what was sent. If T12/T13 code ever wants to read the tree back off a send, it cannot —
+  read it from what you built, not from the reply.
+- **One estate repair, journaled as selfheal repair 718 (`friction`, status `fixed`).** Adding a
+  test file reshuffled the xdist split and four `test_board_service` cases failed together with
+  «The future belongs to a different loop»: `lab_send_watchman._ANCHOR_TASKS` is module-level and
+  outlives any loop, and `test_topic_icon_*` opened a topic without draining. The teardown now
+  filters by running loop, the leaking test drains, and a guard test reproduces the corpse. The
+  suite had been green by ORDERING, not by correctness.
+- **T7's re-read is a deliberate behaviour change.** The seam reads the send row itself (as
+  `_sync_card` always did) instead of trusting the caller's object, so three `test_send_service`
+  mocks needed one more `repo.get` entry. Any new caller gets the freshest row for free.
+
 ## NOT DONE / residual (mandatory)
-- **No code was written and no test was run against new code** — Plan is a paper stage. The full
-  suite was NOT re-run this session (nothing changed under `apps/`/`libs/`); the last recorded
-  green is the T0 reconcile's `9261 passed, 7 skipped, 1 xfailed, 0 failed` on base `960338c24`.
-  Execute's first task re-establishes it.
+- **T12 is NOT started.** It is the largest remaining fix-half task (a pure builder with 13
+  probed cases · a callback handler with a new `idans` prefix · the `confront_identity` MCP tool ·
+  the producer STATE's open-question line · the `8-producer.md` brain delta). Stopping before it
+  rather than half-landing it was the call — every task above is committed, tested and green, so
+  the tree is at a clean boundary.
+- **The `dev-execute` §6 pre-hand-off self-audit has NOT run** (`tighten-types`, `try-except`,
+  the retired-behaviour sweep over the whole diff, the harden-template doc finalization). It is
+  a once-per-Execute pass over the FULL diff and E1's diff is not final — run it after T12.
 - **T10's rich-edit survivability is UNPROVEN** and cannot be proven offline — it needs a live dev
-  chat on the bumped runtime. Until it runs, T13 is conditional.
-- **T14's device acceptance is UNPROVEN** — it needs real phones.
+  chat on the bumped runtime. Until it runs, T13 is conditional. The runtime is now ready
+  (3.30.0 / API 10.2) and the mock serves both halves, so the probe is unblocked on everything
+  except the owner's dev chat.
+- **T14's device acceptance is UNPROVEN** — it needs real phones and the owner's announcement.
+- `tests/apps/potential/services/track_state/test_unseen_and_pending.py` lost its pending half at
+  T1 and its NAME is now stale. Left unrenamed on purpose: `docs/system/apps/potential/lab-receive.md`
+  cites the path, and T45 owns that doc row — rename both together there.
 - **The PROD userbot half is BLOCKED on the owner** (number + api pair). T20's prod rows stay
   blocked; the DEV rows are runnable today.
 - Three external facts remain UNVERIFIABLE until live access exists: the high-level
@@ -204,27 +279,33 @@ Fable.** That matches `agent-models.md`'s stage table as written.
   Mock-parity rule is MANDATORY; tripped on this same phase twice now). Proposed to the owner in
   the plan §1, not applied.
 
-## Self-review (mandatory)
-- **MISSED, then caught (twice, and both were real defects).** (1) I nearly took the design's
-  «both №3 and №10 need `send_rich_message`» as the bump's justification; probing the INSTALLED
-  package showed 3.29.1 already has that method, and the real blocker is the absent block model.
-  Habit: when a plan's whole phase hangs on «library X supports Y», import the package and print
-  the field set — a method name is not a capability. (2) The self-verify pass caught that T31's
-  allowlist assertion referenced «its T13 size», which is undefined when T10's probe kills T13.
-- **DID TWICE:** ran the reuse probe twice (once truncated by the duplicate-families tail, once
-  for the head) — the second run was the one that mattered; piping the probe through `head` from
-  the start would have cost one call, not two.
-- **SIMPLER:** the design's instruction to LIFT the cancelled plan's 33 task bodies instead of
-  re-deriving them is what made a 47-task plan affordable in one session. The lift is only safe
-  because the amendments were folded INTO the bodies rather than left as a separate errata list —
-  the exact defect the previous hand-off's own self-review warned about.
-- **TIME leak:** reading ~4 200 lines of global skills is the stage's single biggest fixed cost
-  and it repeats every Plan session. Nothing in this phase can fix it; it is named here as a
-  standing observation, not a repair proposal.
+## Self-review (E1, mandatory)
+- **MISSED — the plan's own DoDs were wrong twice, and both times a TEST is what told me.**
+  T7's «zero card writes in send_service» contradicted the plan's own T8 table two tasks later,
+  and T4's «the DM branch just calls the photo-look sender» ignored that the port it calls is
+  typed group-only. Habit to carry into E2/E3: before starting a task, read its DoD against the
+  tasks that come AFTER it — a plan written in one pass can contradict itself across 47 tasks,
+  and the §5 self-verify compares sections, not DoD-to-DoD.
+- **DID TWICE:** the `_RECREATE_DEGRADE` gap and the xdist flake both cost a
+  reproduce-then-diagnose round I could have skipped by reading the exception HIERARCHY first
+  (`TelegramNotFound` is a sibling, not a subclass) and by checking whether the leaking test
+  drained. Both were one `uv run python -c` away.
+- **SIMPLER:** keeping `LabIntakeService._sync_card` as a one-line delegate instead of rewriting
+  four call sites is what kept T7's diff readable AND let five existing tests prove the move was
+  behaviour-preserving. The plan said «the four call sites call the seam»; the delegate is the
+  same thing with one copy of the deps bundle instead of four.
+- **TIME leak:** the dry symbol shards drift on every commit that shifts a documented symbol's
+  LINE number, so `uv run python -m tooling.dry.symbols.build_symbols` had to run before almost
+  every commit — five suite re-runs were spent discovering that rather than doing it up front.
+  Next session: regenerate the shards as the last step before every commit, unconditionally.
 
 ## NEXT
-Execute — invoke `dev-execute` → work the plan from T0, **stopping at the LIVE GATE after T14**.
-Run T12/T41's sessions on Fable per the model split in SCOPE.
+**Execute — E1 continuation.** Invoke `dev-execute`, re-run **T0** at the head (the tree moved:
+eleven commits), then **T12**. After T12 run the `dev-execute` §6 self-audit over E1's whole
+diff. T10, T13 and T14 need the owner (see the 🔴/🟡 rows the E1 session reported in chat);
+E1 is not closed and the LIVE GATE stays shut until they are done.
+Model: Opus 5, per the owner's 2026-08-06 call — including T12, whose brain-wording row he
+overrode (SCOPE above); step 10's brain-contract test is therefore load-bearing.
 
 ## OUT of scope
 The doctor branch (all of it) · doctor two-rooms adoption · deploy / transport migration ·
