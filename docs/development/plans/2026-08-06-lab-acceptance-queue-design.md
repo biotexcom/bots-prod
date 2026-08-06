@@ -180,7 +180,9 @@ Owner-approved 2026-08-06 («да», `653ab36cd`), restated as THIS design's dec
    русском русская»).** Stamped at join approval from the roster role; tag language follows the
    ROOM: UZ room «laborant / menejer / shifokor / hamshira», RU room «лаборант / менеджер /
    врач / главврач / медсестра»; UZ chief doctor = **«bosh shifokor»** (the one word the owner
-   never said — pinned here, 13 chars; a veto changes one constant + its test).
+   never said — the session pins it itself, 13 chars. The owner does not read Uzbek and Uzbek
+   wording is NEVER brought to him — his standing order, repeated 2026-08-06; correctness of
+   every Uzbek word is the session's own duty).
 
 **Reuse verdict:** compose `libs.telegram.file_send` (`send_file`/`resolve_kind`/
 `send_as_photo_or_document` — fixes №1/№3 and mirrored files) + `libs.telegram.media_albums`
