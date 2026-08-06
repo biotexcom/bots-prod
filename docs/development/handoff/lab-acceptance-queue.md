@@ -125,17 +125,20 @@ fixes' tasks fresh from design §4.1–§4.4. Report the total task count to the
   (core.telegram.org/api/obtaining_api_id): ONE api_id per phone number, no second app. The
   fork was RESOLVED by the owner the same day: the service number OWNS pair 34193717, so on
   DEV the userbot rides that pair (dated override recorded — queue §15 (5a) + design §2.3 (9),
-  commit `94dedb48a`). The dev userbot SESSION is created by two-step non-interactive login
-  (the owner relays the code that arrives on the number); session file OUTSIDE the repo at
-  `/root/.tg_rooms/dev/` (volume-secret rule) — the daemon's unit (plan T5 successor) points
-  there.
+  commit `94dedb48a`). The dev userbot SESSION is CREATED and VERIFIED (2026-08-06, same
+  session): account id `7172139170`, name 'Test main', phone 380970969945; session file
+  `/root/.tg_rooms/dev/tg_rooms_dev.session` (chmod 600, OUTSIDE the repo — volume-secret
+  rule); a fresh-reconnect smoke printed `session reconnect OK`. The daemon's unit (plan T5
+  successor) points at that workdir. Login lesson for PROD's turn: a login code FORWARDED or
+  TYPED inside any Telegram chat is voided instantly by Telegram (two codes died that way);
+  the working shape is the `others/tg-rooms-login/login_dev.py` wait-mode — one connection
+  holds while the owner types the code into the terminal, never into Telegram.
 - This work lives on branch `worktree-lab-two-rooms-design`; merge to master is pending the
   owner's word / the main-checkout claim clearing.
 
 ## NOT DONE / residual (mandatory)
-- **The dev userbot session may still be PENDING** — the login is two-step and interactive
-  (the owner relays the code); check `/root/.tg_rooms/dev/` for `tg_rooms_dev.session` before
-  assuming it exists. Prod number + prod pair remain owner-deferred («для прода не даю, пока»).
+- The dev userbot session is DONE (evidence in GOTCHAS above). Prod number + prod pair remain
+  owner-deferred («для прода не даю, пока») — prod's login reuses the wait-mode script shape.
 - **No code was written; no live probe ran.** The rich-edit survivability probe, the pin-General
   probe, toggleForum and the deletion observe remain live-fire items at their phases (the design
   deliberately defers them — they need live chats / the owner's service numbers).
