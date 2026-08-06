@@ -2628,3 +2628,44 @@ The §6 gate requires a fixture claimed to fail against EXISTING behaviour to be
   pre-existing potential-pipeline boilerplate; none overlaps this plan, so no preparatory
   extraction task is owed.
 
+---
+
+## T0 reconcile — run 2026-08-06 (session E1)
+
+**Base:** `ca56b476b` on `worktree-lab-two-rooms-design`. `git log --oneline -30 -- apps/lab
+apps/potential libs/telegram libs/flows` shows the newest touch is `0daa2ba04` (lab-dob post-work
+reviewer harvest) — the same tip the Plan session measured against. **Nothing moved since Plan.**
+
+**Suite on the base:** `uv run pytest tests/` → **9261 passed, 7 skipped, 1 xfailed, 0 failed**
+in 36.03 s — byte-identical to the count the hand-off recorded.
+
+**Symbol re-grep (`apps/` + `libs/`, `--include=*.py`) — every §9 RED fixture re-measured:**
+
+| Symbol / claim | Plan says | Measured now | Verdict |
+|---|---|---|---|
+| `build_pending_identity_part` | renders at `main_card.py:96,102` + `sub_track_b_menu.py:28,99` | identical | match |
+| `soft_age_warning` render branch | `main_card.py:73-78` | `main_card.py:74-76` (`:76` is the template call) | match (same branch) |
+| `reason_important` ternaries | `track_b_analyses_line.py:51-52` | identical | match |
+| `deps.bot.send_photo` in `brain_reply_send.py` | 1 | **1** | match |
+| `own_batch` in `topic_turns.py` | 0 | **0** | match |
+| albums in `board_service.py` | 0 | **0** | match |
+| `_edit_board_card` | 5 (1 def `:532` + calls `:258,283,458,528`) | **5, same lines** | match |
+| `_sync_card` | def `:2018`, calls `:1135,1226,1324,1723` | identical | match |
+| `board_expanded` production hits | 9 | **9, same lines** | match |
+| `_LIMIT` / ladder in `identity_search.py` | `:25` = 20, ladder `:186` | identical | match |
+| aiogram | 3.29.1 / API 10.1 | **3.29.1 10.1** | match |
+| `force_uz()` calls | 31 | **31** | match |
+| `no_writing_here` | 2 | **2** | match |
+| `flood_wait` | 4 | **4** | match |
+| `test_file_send_guard` allowlist entry for `brain_reply_send.py` | `:35-39` | `:35` | match |
+
+**ONE divergence, and it belongs to T1.** T1's DoD demands
+`grep -rn "pending_identity\|PendingIdentity" apps/ libs/ --include=*.py` → EMPTY, but besides the
+code thread C23 enumerated there is a PROSE hit the plan never named:
+`apps/potential/models/identity.py:3`, a module docstring that lists `PendingIdentity` among the
+flows the identity types describe. It is documentation of a type T1 deletes, so T1 rewrites that
+docstring in the same commit — the `dev-execute` §6 retired-behaviour sweep would demand it
+anyway. No other task is affected.
+
+**Already done: none.** No step this plan calls for has landed since Plan.
+
