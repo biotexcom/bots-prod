@@ -1,7 +1,7 @@
 """Intake rendering (design §3, fix-2 §4.11B): the per-file reply ladder and the
 ONE unified checklist card (board + pinned topic share `build_rich_card`).
 
-Hard-UZ: every entrypoint relies on the caller having set `force_uz()` (the lab
+The caller owns the language: every entrypoint relies on `force_lang()` (the lab
 group renders Uzbek for everyone). The DB snapshot is the source of truth. There
 is NO in-group animation (owner #10.2a) — the reply ladder carries all in-flight
 signal; the card edits only on events (a ✅ lighting up, status change).

@@ -100,6 +100,17 @@ def registry_from_partners(
     }
 
 
+def room_language_of(registry: LabRegistry, lab_id: int | None) -> RoomLanguage:
+    """The language a lab's OWN room renders in; `uz` for an unknown lab.
+
+    The fallback is not a guess about the lab — it is the value every lab surface
+    rendered in before rooms existed, so an unknown id degrades to the old
+    behaviour instead of raising inside a render.
+    """
+    cfg = registry.get(lab_id) if lab_id is not None else None
+    return cfg.primary_room.language if cfg is not None else "uz"
+
+
 def lab_for_chat(registry: LabRegistry, chat_id: int) -> LabConfig | None:
     """Which lab a chat belongs to. One place, so no call site re-derives it."""
     return next(

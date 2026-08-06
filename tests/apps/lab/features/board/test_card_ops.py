@@ -23,7 +23,7 @@ from apps.lab.features.board.card_ops import (
     edit_card_rich_raw,
     post_card_photo,
 )
-from apps.lab.features.board.render import card_keyboard, force_uz
+from apps.lab.features.board.render import card_keyboard, force_lang
 from apps.lab.features.board.rich_card import build_rich_card
 from apps.lab.models.enums import LabProgram
 from apps.lab.models.send import LabSend
@@ -105,7 +105,7 @@ async def test_kb_none_strips_the_keyboard_and_no_parse_mode_is_sent() -> None:
 async def test_post_card_photo_builds_the_card(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
-    force_uz()
+    force_lang("uz")
     send = make_lab_send(send_id=5, program="surrogate", status="announced")
     snap = build_initial_snapshot(LabProgram.SURROGATE, "X")
     bot = AsyncMock(spec=Bot)
@@ -145,7 +145,7 @@ async def test_a_document_stored_passport_yields_a_card_with_no_picture(
     The card posts WITHOUT a top image instead of failing the send — strictly
     better than the «can't use file of type Document as Photo» crash it
     replaced, and the checklist (the point of the card) is untouched."""
-    force_uz()
+    force_lang("uz")
     send = make_lab_send(send_id=5, program="surrogate", status="announced")
     snap = build_initial_snapshot(LabProgram.SURROGATE, "X")
     bot = AsyncMock(spec=Bot)

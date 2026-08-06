@@ -2061,6 +2061,32 @@ Commit: `feat(lab-acceptance-queue): T28 per-room language — the room decides,
 **DoD:** no production `force_uz()` call remains except an explicitly-justified one; the four tests
 green.
 
+**AMENDED at E2 — the count was 28 (D-E2-1), and `force_uz` is GONE ENTIRELY (0 hits).** The
+justified-exception clause is spent differently than the plan expected: instead of leaving a few
+`force_uz()` calls standing, the pin became a NAMED CONSTANT with a stated lifetime,
+`render.OPERATOR_ROOM_LANGUAGE`. Where each of the 28 landed:
+- **Room-resolvable (the majority)** — `force_lang(room.language)` or
+  `force_lang(cfg.primary_room.language)` via the new `config.room_language_of(registry, lab_id)`
+  (one home, `uz` for an unknown lab so a render degrades instead of raising).
+- **Press-resolvable (8 handler sites)** — `_press_language(callback, registry)` /
+  `_press_room_language(registry, cb)`: a lab has TWO chats now, and what a presser sees back
+  must match the room they are standing in, not the lab's own language.
+- **The three LEAF renders** (`topic_title`, `confirm_keyboard`, `card_keyboard`) stopped pinning
+  anything. A leaf that re-pinned would silently overrule the room it is being painted into —
+  which is the exact regression `test_a_leaf_render_never_re_pins_the_language` holds.
+- **The two CARD renders** (`build_rich_card`, `sync_card_copies`) take `language` as a
+  PARAMETER. That is the seam T31 iterates when it repaints every copy in its own language.
+- **Six operator-pipeline sites** (intake service ×3, burst collector ×2, dead-letter poller ×1)
+  use `OPERATOR_ROOM_LANGUAGE`. They work from a `send_id` and would each need a DB read to learn
+  their lab; naming the constant makes it ONE greppable decision with a stated end (E3 T35 threads
+  the room through the mirror) instead of six scattered `"uz"` literals.
+
+The retired-behaviour sweep ran with it: «hard-UZ» prose in `render.py`, `intake_render.py`,
+`send_service.py`, `board_service.py`, `templates.py`, `libs/telegram/board_card.py`,
+`libs/core/i18n.py`, `apps/lab/adapters/lab_link.py`, `apps/potential/services/mirror.py` and
+`redis_potential_session.py` now describes the room-language world. `templates.py`'s RU half is
+no longer «kept only for the spec table» — real people read it.
+
 ---
 
 ### T29 — Join requests, invite links, member tags

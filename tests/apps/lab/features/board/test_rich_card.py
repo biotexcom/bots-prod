@@ -205,7 +205,7 @@ def test_the_card_forces_uz_regardless_of_the_actor(
 ) -> None:
     """The lab group renders Uzbek for EVERYONE. `card_caption` guaranteed this
     itself; the guarantee moved here with the render, and a caller that forgot
-    `force_uz()` must not leak a manager's Russian into the lab's card."""
+    `force_lang("uz")` must not leak a manager's Russian into the lab's card."""
     _lang_var.set("ru")
 
     tree = build_rich_card(

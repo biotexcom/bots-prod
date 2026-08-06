@@ -35,7 +35,7 @@ from typing import TYPE_CHECKING
 
 import structlog
 
-from apps.lab.features.board.render import force_uz
+from apps.lab.features.board.render import OPERATOR_ROOM_LANGUAGE, force_lang
 from apps.lab.services.intake_queue_poller import MIME_BY_KIND
 from apps.lab.services.send_locks import send_lock
 from libs.flows.topic_turns import QUIET_WINDOW_S
@@ -164,7 +164,7 @@ async def _flush_when_quiet(
     # A drop landing from here on starts a NEW pack — it queues behind the lock.
     del _BURSTS[send_id]
     async with send_lock(send_id):
-        force_uz()
+        force_lang(OPERATOR_ROOM_LANGUAGE)
         # Process strictly in arrival order, one at a time. Each file's journal
         # row was born at arrival — CAS-claim it first: if the poller reclaimed
         # it meanwhile (a pack buffered past the crash deadline), the poller owns
@@ -215,7 +215,7 @@ def resubmit_disarmed(
 
     async def _run() -> None:
         async with send_lock(send_id):
-            force_uz()
+            force_lang(OPERATOR_ROOM_LANGUAGE)
             for file_id, file_kind in files:
                 await intake.intake_file(
                     send_id=send_id,

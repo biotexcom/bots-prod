@@ -48,7 +48,8 @@ class PotentialUIState(TypedDict):
     current_screen: Screen | None
     # The owner's UI language, stamped at HER OWN screen writes — the mirror
     # repaints with THIS, never with the ambient context it runs inside
-    # (a lab-group press is hard-UZ; live 2026-08-01 it repainted a Russian
+    # (a lab-room press renders in that room's language; live 2026-08-01 it
+    # repainted a Russian
     # manager's card in Uzbek).
     lang: str
 

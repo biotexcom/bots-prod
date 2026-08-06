@@ -31,13 +31,18 @@ from dishka.integrations.aiogram import FromDishka, inject
 from apps.lab.config import LabConfig, lab_for_chat
 from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
 from apps.lab.features.board.intake_batch import submit_file
-from apps.lab.features.board.render import confirm_keyboard, force_uz
+from apps.lab.features.board.render import (
+    OPERATOR_ROOM_LANGUAGE,
+    confirm_keyboard,
+    force_lang,
+)
 from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.send_service import SendService
 from libs.models.enums import FileKind
+from libs.rooms.models import RoomLanguage
 from libs.telegram.group_sender import GroupSender
 from libs.templates.topic_group import TopicGroupTemplates
 from libs.topics.topic_service import GENERAL_THREAD_ID
@@ -64,6 +69,23 @@ def _extract_file(message: Message) -> tuple[str, FileKind, str] | None:
         mime = message.video.mime_type or "video/mp4"
         return message.video.file_id, "video", mime
     return None
+
+
+def _press_language(
+    callback: CallbackQuery, registry: dict[int, LabConfig]
+) -> RoomLanguage:
+    """The language of the room this press came from (T28).
+
+    A lab has one room per language and the same card sits in both, so what a
+    presser sees back has to match the room they are standing in — not the lab's
+    own language, and certainly not a pinned one.
+    """
+    chat_id = callback.message.chat.id if callback.message else 0
+    cfg = lab_for_chat(registry, chat_id)
+    if cfg is None:
+        return OPERATOR_ROOM_LANGUAGE
+    room = cfg.room_for_chat(chat_id)
+    return room.language if room is not None else cfg.primary_room.language
 
 
 async def _is_operator_press(
@@ -104,7 +126,7 @@ def _register_arrival_pair(router: Router) -> None:
         registry: FromDishka[dict[int, LabConfig]],
         partners: FromDishka[LabPartnersRepository],
     ) -> None:
-        force_uz()
+        force_lang(_press_language(callback, registry))
         if not await _is_operator_press(callback, registry, partners):
             callback_answer.text = TopicGroupTemplates.only_operator_presses()
             return
@@ -121,7 +143,7 @@ def _register_arrival_pair(router: Router) -> None:
         registry: FromDishka[dict[int, LabConfig]],
         partners: FromDishka[LabPartnersRepository],
     ) -> None:
-        force_uz()
+        force_lang(_press_language(callback, registry))
         if not await _is_operator_press(callback, registry, partners):
             callback_answer.text = TopicGroupTemplates.only_operator_presses()
             return
@@ -141,7 +163,7 @@ def _register_arrival_pair(router: Router) -> None:
         registry: FromDishka[dict[int, LabConfig]],
         partners: FromDishka[LabPartnersRepository],
     ) -> None:
-        force_uz()
+        force_lang(_press_language(callback, registry))
         if not await _is_operator_press(callback, registry, partners):
             callback_answer.text = TopicGroupTemplates.only_operator_presses()
             return
@@ -159,7 +181,7 @@ def _register_arrival_pair(router: Router) -> None:
         registry: FromDishka[dict[int, LabConfig]],
         partners: FromDishka[LabPartnersRepository],
     ) -> None:
-        force_uz()
+        force_lang(_press_language(callback, registry))
         if not await _is_operator_press(callback, registry, partners):
             callback_answer.text = TopicGroupTemplates.only_operator_presses()
             return
@@ -193,6 +215,7 @@ def create_board_router() -> Router:
         callback: CallbackQuery,
         callback_answer: CallbackAnswer,
         board: FromDishka[BoardService],
+        registry: FromDishka[dict[int, LabConfig]],
     ) -> None:
         # 🔵 press: (re)create the topic, repaint the board card's Mavzu button to
         # 🟢, and toast. No transient jump-post (fix-2 §4.10 — the button IS the
@@ -200,7 +223,7 @@ def create_board_router() -> Router:
         # absorbs 429s, so TelegramRetryAfter here is defensive.
         data = LabCardCb.unpack(_data(callback))
         assert callback.from_user is not None
-        force_uz()
+        force_lang(_press_language(callback, registry))
         try:
             await board.open_topic(data.sid, operator_id=callback.from_user.id)
         except TelegramRetryAfter as e:
@@ -234,7 +257,7 @@ def create_board_router() -> Router:
         if thread_id is None or thread_id == GENERAL_THREAD_ID:
             return
         send = await repo.by_thread(thread_id)
-        force_uz()
+        force_lang(cfg.primary_room.language)
         if send is None:
             # A girl topic with no live send is plain group chatter.
             return

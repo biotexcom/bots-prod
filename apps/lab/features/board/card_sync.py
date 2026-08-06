@@ -34,8 +34,13 @@ from aiogram.exceptions import (
 
 from apps.lab.features.board.card_dates import card_dates_for
 from apps.lab.features.board.card_ops import edit_card_caption, post_card_photo
-from apps.lab.features.board.render import force_uz, jump_url_for
+from apps.lab.features.board.render import (
+    OPERATOR_ROOM_LANGUAGE,
+    force_lang,
+    jump_url_for,
+)
 from apps.lab.services.passport_photo_source import PassportPhotoSource
+from libs.rooms.models import RoomLanguage
 from libs.topics.topic_service import GENERAL_THREAD_ID
 
 if TYPE_CHECKING:
@@ -91,6 +96,7 @@ async def sync_card_copies(
     send_id: int,
     group_id: int,
     snapshot: LabSnapshot,
+    language: RoomLanguage = OPERATOR_ROOM_LANGUAGE,
 ) -> None:
     """Repaint EVERY copy of a send's checklist card from one snapshot.
 
@@ -108,7 +114,7 @@ async def sync_card_copies(
         raise ValueError(msg)
     manager = await deps.repo.manager_pseudonym(send_id)
     dates = await card_dates_for(deps.repo, send)
-    force_uz()
+    force_lang(language)
     # A card repaint that fails must NOT be silent (code-review F1): the shared
     # helper suppresses only benign edit errors and logs `lab_card_sync_failed`
     # at WARNING (the distinct analytics key for this path).

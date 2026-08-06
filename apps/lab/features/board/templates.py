@@ -1,5 +1,6 @@
-"""Bilingual board strings (RU / UZ via `_t`). The lab group renders hard-UZ;
-the RU half is kept only so the manager-spec "All strings" table has the pair.
+"""Bilingual board strings (RU / UZ via `_t`). Both halves are LIVE since T28 —
+a lab holds a UZ room and a RU room and the same card is painted into each, so
+the RU strings are read by real people, not only by the manager-spec table.
 This file is the SINGLE source the spec table is built from — keep UZ correct.
 """
 

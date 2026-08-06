@@ -4,7 +4,8 @@ surname+initials short name, the title compose/clamp, the topic-jump button flip
 (🟢 URL / 🔵 callback), the `[toggle, topic]` row assembly (DOCTOR-only since
 queue №10 — the lab card lost its toggle), and the two program
 maps (custom-emoji topic icons + the program emoji). Divergences STAY per surface
-(force_uz vs force_ru; status/verdict glyphs; base_caption/board_caption; the lab's
+(the lab's per-room `force_lang` vs the doctor's force_ru; status/verdict glyphs;
+base_caption/board_caption; the lab's
 total enum lookup vs the doctor's unknown→🩺 fallback) — apps IMPORT this core and
 keep their own public function names, so no consumer repoints are needed."""
 

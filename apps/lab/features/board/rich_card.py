@@ -47,8 +47,12 @@ from apps.lab.features.board.intake_render import (
     checklist_groups,
     header_line,
 )
-from apps.lab.features.board.render import force_uz
+from apps.lab.features.board.render import (
+    OPERATOR_ROOM_LANGUAGE,
+    force_lang,
+)
 from apps.lab.features.board.templates import BoardTemplates
+from libs.rooms.models import RoomLanguage
 
 if TYPE_CHECKING:
     from apps.lab.models.send import LabSend
@@ -84,6 +88,7 @@ def build_rich_card(
     manager: str | None,
     dates: CardDates = NO_CARD_DATES,
     photo_file_id: str | None,
+    language: RoomLanguage = OPERATOR_ROOM_LANGUAGE,
 ) -> InputRichMessage:
     """The whole card as blocks. PURE — no I/O, no bot.
 
@@ -92,10 +97,10 @@ def build_rich_card(
     `InputMediaPhoto`), so it arrives as None and the card simply has no top
     image — the same rule bug №1 established.
 
-    Forces UZ first, inherited from the `card_caption` it replaced: the lab
-    group renders Uzbek for EVERYONE, and this is the render that decides the
-    card's language for both copies."""
-    force_uz()
+    T28: the LANGUAGE is a parameter, not a pin. The same card is painted
+    into every room of the lab, and each copy is built under its own room's
+    language — which is exactly what T31 iterates."""
+    force_lang(language)
     blocks: list[InputRichBlockUnion] = []
     if photo_file_id is not None:
         blocks.append(InputRichBlockPhoto(photo=InputMediaPhoto(media=photo_file_id)))

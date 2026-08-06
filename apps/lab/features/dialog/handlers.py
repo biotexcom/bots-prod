@@ -35,7 +35,7 @@ from dishka import AsyncContainer
 from dishka.integrations.aiogram import FromDishka, inject
 
 from apps.lab.config import LabConfig, lab_for_chat
-from apps.lab.features.board.render import force_uz
+from apps.lab.features.board.render import OPERATOR_ROOM_LANGUAGE, force_lang
 from apps.lab.providers.confirm_deps import LabConfirmDeps
 from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
@@ -56,6 +56,7 @@ from libs.lab_link import CandidateLabSink
 from libs.llm.capture.model import DialogOutcome
 from libs.llm.engine.claude_runner import leave_claude_surface
 from libs.models.enums import Surface
+from libs.rooms.models import RoomLanguage
 from libs.telegram.direct_address import is_direct_address
 from libs.telegram.group_sender import GroupSender
 from libs.templates.observer import ObserverTemplates
@@ -63,6 +64,18 @@ from libs.templates.topic_group import TopicGroupTemplates
 from libs.topics.topic_service import GENERAL_THREAD_ID
 
 logger = structlog.get_logger(__name__)
+
+
+def _press_room_language(
+    registry: dict[int, LabConfig], cb: CallbackQuery
+) -> RoomLanguage:
+    """The language of the room this press came from (T28)."""
+    chat_id = cb.message.chat.id if cb.message else 0
+    cfg = lab_for_chat(registry, chat_id)
+    if cfg is None:
+        return OPERATOR_ROOM_LANGUAGE
+    room = cfg.room_for_chat(chat_id)
+    return room.language if room is not None else cfg.primary_room.language
 
 
 async def _retire_live_keyboards(
@@ -117,7 +130,7 @@ def create_lab_dialog_router() -> Router:
         # it resets the 5h quiet clock the sweep computes. The send is already
         # fetched above; no second query.
         await repo.touch_activity(send.id)
-        force_uz()
+        force_lang(cfg.primary_room.language)
         await _retire_live_keyboards(msg, state, sender)
         line = TopicLine(
             message_id=msg.message_id,
@@ -181,10 +194,11 @@ async def _run_lab_confirm(
     assert cb.message is not None
     assert cb.bot is not None
     assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
-    # The lab group renders in Uzbek for everyone — hoisted above the gate so
-    # every string this press shows an OPERATOR is Uzbek, refusals included
-    # (they leaked RU before fix-2, because force_uz sat below their return).
-    force_uz()
+    # T28: the room the press came from decides — hoisted above the gate so
+    # every string this press shows is in that room's language, refusals
+    # included (they leaked RU before fix-2, because the pin sat below their
+    # return).
+    force_lang(_press_room_language(deps.registry, cb))
     data = await state.get_data()
     gate = await _confirm_gate(
         cb, callback_answer, deps.registry, dishka_container, data

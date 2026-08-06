@@ -14,7 +14,11 @@ import pytest
 from aiogram import Bot
 
 from apps.lab.config import LabConfig
-from apps.lab.features.board.render import card_keyboard, force_uz, jump_url_for
+from apps.lab.features.board.render import (
+    card_keyboard,
+    force_lang,
+    jump_url_for,
+)
 from apps.lab.features.board.rich_card import build_rich_card
 from apps.lab.models.enums import LabProgram
 from apps.lab.models.send import LabSend
@@ -140,7 +144,7 @@ async def test_open_topic_posts_collapsed_card(
     await svc.open_topic(5, operator_id=111)
     await drain_pending_anchor_tasks()
 
-    force_uz()
+    force_lang("uz")
     posted = bot.send_rich_message.call_args.kwargs["rich_message"]
     # The passport is stored under a non-photo id here, so it may not ride an
     # `InputRichBlockPhoto` and the card carries no top image (queue №3's rule).

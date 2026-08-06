@@ -285,7 +285,7 @@ class MirrorService:
         )
         # The repaint wears the CARD OWNER's language (stamped at her own
         # screen writes), never the ambient one — this push may run inside a
-        # hard-UZ lab (or hard-RU doctor) handler (live 2026-08-01: «пришла»
+        # room-language lab (or hard-RU doctor) handler (live 2026-08-01: «пришла»
         # in the lab group repainted a Russian manager's card in Uzbek). The
         # fire-and-forget render tasks copy the context at create_task time,
         # so setting it here is enough — and lang_preserved() hands the

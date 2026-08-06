@@ -96,15 +96,16 @@ async def _bootstrap_boards(
     every restart, and it sat above the cards it was explaining. The rename is
     the whole bootstrap now — idempotent, silent. A misconfigured group NEVER
     breaks startup: logged + skipped."""
-    from apps.lab.features.board.render import force_uz
+    from apps.lab.features.board.render import force_lang
     from apps.lab.features.board.templates import BoardTemplates
     from libs.topics.topic_service import TopicService
 
     topics = await container.get(TopicService)
-    force_uz()
-    title = BoardTemplates.board_topic_title()
     for cfg in registry.values():
         for room in cfg.rooms_in_order:
+            # Each room's General is named in ITS OWN language (T28).
+            force_lang(room.language)
+            title = BoardTemplates.board_topic_title()
             try:
                 await topics.bootstrap_board(group_id=room.group_id, board_name=title)
                 logger.info("lab_board_bootstrapped", group_id=room.group_id)

@@ -42,7 +42,8 @@ class SendServiceLabDispatcher:
         carry_from_send_id: int | None = None,
     ) -> int:
         # Every method wraps in lang_preserved(): the lab side renders its
-        # board hard-UZ, and this port is the ONE potential→lab crossing —
+        # board in its ROOM's language, and this port is the ONE potential→lab
+        # crossing —
         # the caller's surface must get its own language back (2026-08-01).
         async with lang_preserved():
             return await self._send_service.create_send(

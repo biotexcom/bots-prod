@@ -84,11 +84,11 @@ async def test_board_lives_in_general(
 ) -> None:
     # item 13: bootstrap renamed General to the board title; new girl cards post
     # into thread 1 (General), not a separate board topic.
-    from apps.lab.features.board.render import force_uz
+    from apps.lab.features.board.render import force_lang
     from apps.lab.features.board.templates import BoardTemplates
     from libs.topics.topic_service import GENERAL_THREAD_ID
 
-    force_uz()
+    force_lang("uz")
     general = lab_e2e_bot.chat_state.get_forum_topic(GROUP_ID, GENERAL_THREAD_ID)
     assert general is not None
     assert general.name == BoardTemplates.board_topic_title()

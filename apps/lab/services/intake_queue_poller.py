@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 import asyncpg
 import structlog
 
-from apps.lab.features.board.render import force_uz
+from apps.lab.features.board.render import OPERATOR_ROOM_LANGUAGE, force_lang
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.services.send_locks import send_lock
 from libs.core.timezone import now_tashkent
@@ -73,7 +73,8 @@ async def _poll_due(
     *,
     now: datetime,
 ) -> None:
-    force_uz()  # the lab group is hard-UZ; dead-letter lines render Uzbek
+    # Dead-letter lines are operator-facing (T28: named, not a bare literal).
+    force_lang(OPERATOR_ROOM_LANGUAGE)
     rows = await repo.claim_due(now=now, limit=POLL_BATCH)
     for row in rows:
         try:

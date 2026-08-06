@@ -92,8 +92,6 @@ async def test_a_chat_outside_the_registry_is_refused_without_a_query() -> None:
 async def test_both_rooms_of_a_lab_resolve_to_the_same_lab() -> None:
     for room in _PAIR.rooms_in_order:
         assert (
-            await _gate(
-                role=SpeakerRole.LAB_OPERATOR, lab=_PAIR, chat_id=room.group_id
-            )
+            await _gate(role=SpeakerRole.LAB_OPERATOR, lab=_PAIR, chat_id=room.group_id)
             is True
         )

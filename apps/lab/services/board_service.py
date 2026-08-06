@@ -6,7 +6,7 @@ first — `SendService.mark_came` (Keldi), the first delivered question
 callback — all of them calling `open_topic` below, the SAME create/rebuild
 method. The DB is the truth: if Telegram/Redis lost the topic (a sweep), the
 next trigger rebuilds it 1:1 from `file_id`. A topic that is already live is
-just touched (no re-post). All renders run hard-UZ.
+just touched (no re-post). Every render runs in its ROOM's language (T28).
 """
 
 from __future__ import annotations
@@ -29,13 +29,13 @@ if TYPE_CHECKING:
     from apps.lab.services.passport_photo_source import PassportPhotoSource
     from libs.lab_link import RelayOrigin
 
-from apps.lab.config import LabConfig
+from apps.lab.config import LabConfig, room_language_of
 from apps.lab.features.board.card_dates import card_dates_for
 from apps.lab.features.board.card_ops import post_card_photo
 from apps.lab.features.board.render import (
     PROGRAM_TOPIC_ICON,
     card_keyboard,
-    force_uz,
+    force_lang,
     jump_url_for,
     topic_title,
 )
@@ -266,7 +266,7 @@ class BoardService:
             assert send is not None
             cfg = self._registry[send.lab_id]
             snapshot = await self._repo.read_snapshot(send_id)
-            force_uz()
+            force_lang(cfg.primary_room.language)
             manager = await self._repo.manager_pseudonym(send_id)
             thread_id = await self._topics.ensure_personal_topic(
                 group_id=cfg.primary_room.group_id,
@@ -333,7 +333,7 @@ class BoardService:
         if cfg is None:
             logger.warning("lab_topic_anchor_lab_missing", send_id=send_id)
             return
-        force_uz()
+        force_lang(cfg.primary_room.language)
         manager = await self._repo.manager_pseudonym(send_id)
         prior = await self._repo.has_event(send_id, LabEventType.TOPIC_RESTORED)
         await self.post_topic_anchor(
@@ -437,7 +437,7 @@ class BoardService:
         if cfg is None or send.board_message_id is None:
             logger.warning("lab_board_card_missing_id", send_id=send_id)
             return
-        force_uz()
+        force_lang(cfg.primary_room.language)
         snapshot = await self._repo.read_snapshot(send_id)
         jump_url = (
             None if force_no_topic else jump_url_for(cfg.primary_room.group_id, send)
@@ -466,7 +466,7 @@ class BoardService:
         send = await self._repo.get(send_id)
         assert send is not None
         snapshot = await self._repo.read_snapshot(send_id)
-        force_uz()
+        force_lang(room_language_of(self._registry, send.lab_id))
         cfg = self._registry[send.lab_id]
         return card_keyboard(
             send,

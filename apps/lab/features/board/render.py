@@ -1,7 +1,9 @@
 """The ONE board-card render — caption + keyboard per state + panel block.
 
-The lab group is hard-UZ: every render entrypoint calls `force_uz()` so labels
-resolve to Uzbek regardless of the actor's Telegram language. Buttons are blue
+The ROOM decides the language (T28): every render entrypoint calls
+`force_lang(<its room's language>)` so labels resolve to that room's language
+regardless of the actor's own Telegram setting. A lab holds one room per
+language and the same card is painted into each. Buttons are blue
 (`styled_button(style="primary")`) — except the Mavzu button, which turns into a
 green (`success`) URL jump-link once the topic exists. Captions mirror design §3.1.
 """
@@ -20,6 +22,7 @@ from apps.lab.models.send import LabSend
 from libs.core.date_format import format_day_month
 from libs.core.i18n import _lang_var
 from libs.core.timezone import TASHKENT
+from libs.rooms.models import RoomLanguage
 from libs.telegram.board_card import (
     PROGRAM_EMOJI,
     PROGRAM_TOPIC_ICON,
@@ -43,9 +46,23 @@ __all__ = [  # names other modules resolve off this render (re-exported from cor
 type CardPlace = Literal["board", "topic"]
 
 
-def force_uz() -> None:
-    """The lab group surface renders in Uzbek for everyone."""
-    _lang_var.set("uz")
+# The language the lab-OPERATOR's own surface renders in, until the mirror
+# threads a room through it (E3 T35). Every use is a place where the room is not
+# yet resolvable — the intake pipeline and the burst collector work from a
+# send_id and would each need a DB read to learn their lab. Named, so it greps as
+# one decision with a stated lifetime rather than twenty scattered "uz" literals.
+OPERATOR_ROOM_LANGUAGE: RoomLanguage = "uz"
+
+
+def force_lang(language: RoomLanguage) -> None:
+    """Render in the ROOM's language — the room decides, not the surface.
+
+    T28. A lab used to have one Uzbek group, so every render pinned `uz` and the
+    question never came up. A lab now has one room per language, and the SAME
+    card is painted into both: the room an update came from (or the room a card
+    is being posted into) is what chooses, and no render reads a global.
+    """
+    _lang_var.set(language)
 
 
 def jump_url_for(group_id: int, send: LabSend) -> str | None:
@@ -104,8 +121,11 @@ def topic_title(
     """Personal-topic title: `⏳/🔵/🟢/🔴/📅/❌ Фамилия И.О. (Manager)`, clamped to
     the 128-char limit. The glyph reads status + completeness (item 10) and, for
     a closed round, HOW it closed (lab-one §4.2). No passport name yet → the
-    round date; no manager → no parenthetical (design §4.12)."""
-    force_uz()
+    round date; no manager → no parenthetical (design §4.12).
+
+    T28: the LANGUAGE is the caller's — every entrypoint calls `force_lang`
+    with its room's before rendering, so a leaf that re-pinned one would
+    silently overrule the room it is being painted into."""
     glyph = status_glyph(send.status, collected=collected, cancel_reason=cancel_reason)
     name = (
         short_name(passport_name)
@@ -135,8 +155,9 @@ def _btn(text: str, act: LabCardAction, sid: int) -> InlineKeyboardButton:
 def confirm_keyboard(
     sid: int, kind: Literal["came", "no_show"]
 ) -> InlineKeyboardMarkup:
-    """The yes/no confirm row (blue) — needs only the send id, no DB read."""
-    force_uz()
+    """The yes/no confirm row (blue) — needs only the send id, no DB read.
+
+    Language: the caller's (T28) — the press came from one specific room."""
     if kind == "came":
         return InlineKeyboardMarkup(
             inline_keyboard=[
@@ -180,8 +201,10 @@ def card_keyboard(
     which leaves that card with no keyboard at all until it is ARRIVED.
 
     `collected` stays in the signature: the two-rooms phase paints from it, and
-    the arrival pair below is the only thing that still varies by status."""
-    force_uz()
+    the arrival pair below is the only thing that still varies by status.
+
+    Language: the caller's (T28) — the same card is painted into both rooms
+    and each copy is rendered under its own `force_lang`."""
     sid = send.id
     if place == "topic":
         return InlineKeyboardMarkup(inline_keyboard=[])

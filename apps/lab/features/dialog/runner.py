@@ -24,7 +24,7 @@ from pydantic import ValidationError
 
 from apps.lab.config import LabConfig, lab_and_room_for_chat
 from apps.lab.features.board.intake_batch import resubmit_disarmed
-from apps.lab.features.board.render import force_uz
+from apps.lab.features.board.render import force_lang
 from apps.lab.models.snapshot import LabSnapshot
 from apps.lab.providers.dialog import LAB_OPEN_QUESTION, LabDialogProcessManager
 from apps.lab.repositories.lab_repo import LabRepository
@@ -447,7 +447,7 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 # fix-6 T2b (owner 2026-07-28): her NAME alone — the lab never
                 # learns her program; the panel is its whole knowledge of her.
                 place = send.snapshot.get("passport_name") or "—"
-            force_uz()
+            force_lang(room.language)
             state = FSMContext(
                 storage=storage,
                 key=StorageKey(

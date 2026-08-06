@@ -40,7 +40,7 @@ from apps.lab.config import LabConfig
 from apps.lab.features.board.card_sync import CardSyncDeps, sync_card_copies
 from apps.lab.features.board.intake_render import file_reply
 from apps.lab.features.board.panels import BLOOD_SLOT_ID
-from apps.lab.features.board.render import force_uz
+from apps.lab.features.board.render import OPERATOR_ROOM_LANGUAGE, force_lang
 from apps.lab.features.board.templates import (
     BRAIN_WORDED_VERDICTS,
     SILENT_VERDICTS,
@@ -748,7 +748,7 @@ class LabIntakeService:
         `_finalize_recorded`) purely to keep this method
         readable — the control flow, every log event and every branch decision
         is unchanged from the single-function version."""
-        force_uz()
+        force_lang(OPERATOR_ROOM_LANGUAGE)
         scratch = _scratch_path(file_id)
         local_file: Path | None = None
         queue_id: int | None = None
@@ -1190,7 +1190,7 @@ class LabIntakeService:
         `reply_id` posts the outcome once and returns its id so the poller persists
         it. Returns whether it repainted + any completion error (H1) + the posted
         message id (None when nothing was posted)."""
-        force_uz()
+        force_lang(OPERATOR_ROOM_LANGUAGE)
         snapshot = await self._repo.read_snapshot(send_id)
         trail = _last_trail(snapshot, file_id)
         if trail is None:
@@ -1695,7 +1695,7 @@ class LabIntakeService:
         posting call at all — a structural guarantee, not a contractual one.
 
         Returns None on success, or the error text (H1 — the caller re-dues)."""
-        force_uz()
+        force_lang(OPERATOR_ROOM_LANGUAGE)
         snapshot = await self._repo.read_snapshot(send_id)
         if snapshot.collected:
             return None  # idempotent: a re-dued row must not re-run the turn

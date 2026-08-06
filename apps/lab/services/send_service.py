@@ -2,7 +2,7 @@
 
 `create_send` is called by the LAB3 producer and the E2E tests (no permanent bot
 command — design §1.2). `mark_came` / `mark_no_show` are driven by the operator's
-board buttons. Renders run in `force_uz()` (hard-UZ group). The DB is the source
+board buttons. Renders run under `force_lang()` (the room decides). The DB is the source
 of truth; this service keeps the Telegram board card in sync with it.
 """
 
@@ -26,7 +26,7 @@ from aiogram.exceptions import (
 from redis.exceptions import RedisError
 from structlog.contextvars import bound_contextvars
 
-from apps.lab.config import LabConfig
+from apps.lab.config import LabConfig, room_language_of
 from apps.lab.features.board.card_dates import card_dates_for
 from apps.lab.features.board.card_ops import (
     edit_card_rich_raw,
@@ -35,7 +35,7 @@ from apps.lab.features.board.card_ops import (
 from apps.lab.features.board.card_sync import CardSyncDeps, sync_card_copies
 from apps.lab.features.board.render import (
     PROGRAM_TOPIC_ICON,
-    force_uz,
+    force_lang,
     topic_title,
 )
 from apps.lab.features.board.rich_card import build_rich_card
@@ -209,7 +209,7 @@ class SendService:
         if snapshot is None:
             snapshot = await self._repo.read_snapshot(send_id)
         manager = await self._repo.manager_pseudonym(send_id)
-        force_uz()
+        force_lang(cfg.primary_room.language)
         board_message_id = send.board_message_id
         if board_message_id is None:
             # SINGLE-COPY BY DESIGN — a CREATE, not a repaint. The rule this does
@@ -370,7 +370,7 @@ class SendService:
         parse_mode at all. Routes through card_ops (dry pilot rule) — the
         helper owns the _EDIT_ERRORS suppress+warn."""
         assert send.board_message_id is not None  # gated by the caller
-        force_uz()
+        force_lang(room_language_of(self._registry, send.lab_id))
         cancelled = send.model_copy(update={"status": LabSendStatus.CANCELLED})
         snapshot = await self._repo.read_snapshot(send_id)
         manager = await self._repo.manager_pseudonym(send_id)
@@ -413,7 +413,7 @@ class SendService:
         """
         if send.topic_thread_id is None:
             return
-        force_uz()
+        force_lang(room_language_of(self._registry, send.lab_id))
         snapshot = await self._repo.read_snapshot(send.id)
         manager = await self._repo.manager_pseudonym(send.id)
         if cancel_reason is None and send.status is LabSendStatus.CANCELLED:

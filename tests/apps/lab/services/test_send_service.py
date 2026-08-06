@@ -18,7 +18,11 @@ from aiogram.exceptions import (
 
 from apps.lab.config import LabConfig
 from apps.lab.features.board.panels import panel_items
-from apps.lab.features.board.render import PROGRAM_TOPIC_ICON, force_uz, topic_title
+from apps.lab.features.board.render import (
+    PROGRAM_TOPIC_ICON,
+    force_lang,
+    topic_title,
+)
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabProgram
 from apps.lab.models.send import LabSend
@@ -218,7 +222,7 @@ async def test_create_send_never_creates_a_topic(
     board.post_topic_anchor.assert_not_awaited()
     repo.set_topic_thread.assert_not_awaited()
     # the initial board card carries the blue callback Mavzu (no topic yet)
-    force_uz()
+    force_lang("uz")
     kb = bot.send_rich_message.await_args.kwargs["reply_markup"]
     flat = [b for row in kb.inline_keyboard for b in row]
     mavzu = next(b for b in flat if b.text == BoardTemplates.topic())
@@ -641,7 +645,7 @@ async def test_cancel_send_reasoned_close_shows_by_manager_word(
     repo.mark_cancelled.assert_awaited_once_with(
         5, reason="closed_by_manager", created_by=0
     )
-    force_uz()
+    force_lang("uz")
     caption = rich_text(bot.edit_message_text.call_args.kwargs["rich_message"])
     # fix-3 §4.17: the tombstone is the same three-zone card, so the cancelled
     # word now rides its dated state line.

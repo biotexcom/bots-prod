@@ -103,7 +103,8 @@ def _blood_type_display(blood_type: str | None) -> str | None:
 async def lang_preserved() -> AsyncIterator[None]:
     """Restore the ambient UI language after a cross-surface call.
 
-    A hard-UZ / hard-RU board render (`force_uz` / `force_ru`) sets `_lang_var`
+    A board render (the lab's per-room `force_lang` / the doctor's `force_ru`)
+    sets `_lang_var`
     for its own group and never sets it back — correct INSIDE that surface,
     a leak when the call came from another one (live 2026-08-01: a manager's
     reschedule press repainted his own card in Uzbek). Wrap the crossing, not

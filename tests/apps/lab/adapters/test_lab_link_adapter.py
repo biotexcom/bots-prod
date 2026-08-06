@@ -106,7 +106,7 @@ async def test_adapter_deliver_forwards_to_board() -> None:
 
 async def test_the_lab_side_language_flip_never_leaks_from_create_send() -> None:
     # Live 2026-08-01: a reschedule press came back Uzbek — SendService's board
-    # renders force_uz() and nothing restored the manager's language. The port
+    # renders force_lang("uz") and nothing restored the manager's language. The port
     # adapter is the ONE potential→lab crossing, so it restores the caller's
     # language around every call.
     from libs.core.i18n import _lang_var
