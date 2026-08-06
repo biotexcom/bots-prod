@@ -36,9 +36,12 @@ from typing import TYPE_CHECKING
 import structlog
 
 from apps.lab.features.board.render import force_uz
+from apps.lab.services.intake_queue_poller import MIME_BY_KIND
 from libs.flows.topic_turns import QUIET_WINDOW_S
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from apps.lab.services.lab_intake_service import LabIntakeService
     from libs.models.enums import FileKind
     from libs.telegram.group_sender import GroupSender
@@ -198,6 +201,49 @@ async def _flush_when_quiet(
                 source_message_id=pending.source_message_id,
                 queue_row_id=pending.queue_id,
             )
+
+
+def resubmit_disarmed(
+    intake: LabIntakeService,
+    *,
+    send_id: int,
+    group_id: int,
+    thread_id: int,
+    operator_id: int,
+    files: Sequence[tuple[str, FileKind]],
+) -> None:
+    """Re-run the files a «no mix-up» answer cleared, with the sibling belt off
+    (lab-dob-cross-check §4.6a).
+
+    The SECOND entry into this collector — a human's WORD rather than a new
+    arrival — and deliberately the same one: it inherits the per-send lock (so a
+    pack arriving concurrently queues behind it instead of racing), the
+    supervised task set, and the E2E drain. Returns immediately, so the fate
+    hook never holds the conductor's turn while files download.
+
+    Everything else about the run is ordinary: the name gate, the DOB gate, the
+    rulebook and the slot mapping all run again as CODE. The human's word
+    replaces only the missing second signature."""
+
+    async def _run() -> None:
+        async with _lock(send_id):
+            force_uz()
+            for file_id, file_kind in files:
+                await intake.intake_file(
+                    send_id=send_id,
+                    file_id=file_id,
+                    file_kind=file_kind,
+                    mime=MIME_BY_KIND.get(file_kind, "application/octet-stream"),
+                    group_id=group_id,
+                    thread_id=thread_id,
+                    operator_id=operator_id,
+                    # A re-run is not an arrival — there is no message to anchor
+                    # the outcome to.
+                    source_message_id=None,
+                    disarm_sibling_belt=True,
+                )
+
+    _spawn(_run())
 
 
 async def drain_pending_batch_intake() -> None:

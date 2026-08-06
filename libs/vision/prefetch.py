@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Final
 import structlog
 
 from libs.models.enums import Surface
-from libs.vision.prompt import perception_prompt_for
+from libs.vision.prompt import perception_prompt_for, perception_schema_for
 
 if TYPE_CHECKING:
     from libs.llm.engine.document_reader import DocumentFacts, DocumentReaderService
@@ -154,12 +154,21 @@ class VisionPrefetchService:
                 prompt=perception_prompt_for(mime, surface=surface),
                 file_id=file_id,
                 surface=surface,
-                # NO response_schema: `perception_schema_for` declares ONLY
-                # doc_type, and a Gemini response schema is EXHAUSTIVE — passing
-                # it made every lab read return the type alone, with no patient
-                # name and no analyses, so every file escalated as
-                # «unknown_whose» (live 2026-08-04). doc_type is validated in
-                # code at parse time instead. Backlog task «vision schema».
+                # LAB ONLY, and the asymmetry is load-bearing. A Gemini response
+                # schema is EXHAUSTIVE: the eye may return NOTHING it does not
+                # declare. The lab schema declares every field the lab code
+                # consumes (queue §8, guarded by
+                # tests/libs/vision/test_perception_contract.py), so
+                # constraining that read costs nothing and buys a contract.
+                # Every OTHER surface still gets the doc_type-ONLY shape, and
+                # handing THAT to the manager's passport read would blank
+                # surname / dob / passport_no — the 2026-08-04 lab break
+                # (fe9a3c383 → reverted 2f5398eae) moved one surface across.
+                response_schema=(
+                    perception_schema_for(mime, surface=surface)
+                    if surface is Surface.LAB_OPERATOR
+                    else None
+                ),
             )
         logger.info(
             "vision_prefetch_completed",

@@ -72,3 +72,7 @@ class FileVerdict(StrEnum):
     # no antral-follicle count — the slot is NOT closed; the reply asks the lab to
     # have the sonographer add the count.
     MISSING_FOLLICLE_COUNT = "missing_follicle_count"
+    # lab-dob-cross-check: the printed name MATCHED her but the birthdate printed
+    # on the form is not hers. Its OWN value on purpose — never folded into
+    # REJECTED_FOREIGN, which means «another girl's NAME» (owner via queue §8).
+    REJECTED_WRONG_DOB = "rejected_wrong_dob"

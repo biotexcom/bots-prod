@@ -105,25 +105,44 @@ class PendingGlanceFile:
     file_kind: str
     category: str
     marker: str
+    # lab-dob-cross-check §4.6a: NON-EMPTY marks the mix-up belt's OWN entry.
+    # All four escalation reasons stash, and DISPUTED_MATCH also fires for a
+    # two-slot analysis name, so nothing in the marker string could tell them
+    # apart. It is also the source of the snapshot's `mixup_cleared_names`.
+    sibling_names: tuple[str, ...] = ()
 
-    def dump(self) -> dict[str, str]:
-        """The JSON shape the FSM stash stores (same 4 keys, always str)."""
+    def dump(self) -> dict[str, object]:
+        """The JSON shape the FSM stash stores (the 4 str keys, plus the list)."""
         return {
             "file_id": self.file_id,
             "file_kind": self.file_kind,
             "category": self.category,
             "marker": self.marker,
+            "sibling_names": list(self.sibling_names),
         }
 
     @classmethod
     def parse(cls, raw: object) -> PendingGlanceFile | None:
-        """A malformed/legacy stash entry reads as None — never blocks a raise."""
+        """A malformed/legacy stash entry reads as None — never blocks a raise.
+
+        The four str keys stay STRICT; the fifth is read defensively, so a
+        legacy 4-key entry and a junk value both degrade to «not a belt entry»
+        rather than losing the whole file."""
         if not isinstance(raw, dict):
             return None
         vals = {k: raw.get(k) for k in ("file_id", "file_kind", "category", "marker")}
         if not all(isinstance(v, str) for v in vals.values()):
             return None
-        return cls(**vals)  # type: ignore[arg-type]
+        names = raw.get("sibling_names")
+        # ALL-or-nothing: a half-read list would arm the belt with a PARTIAL
+        # name set, and the same set later becomes the snapshot's cleared mark —
+        # clearing some twins and silently keeping others.
+        siblings = (
+            tuple(names)
+            if isinstance(names, list) and all(isinstance(n, str) for n in names)
+            else ()
+        )
+        return cls(**vals, sibling_names=siblings)  # type: ignore[arg-type]
 
 
 @dataclass(frozen=True, slots=True)
@@ -248,6 +267,11 @@ class FateHookSeams:
     # hook reads it at RAISE time (after the turn's updates landed) so a lab RELAY_OUT
     # carries the glance files it answers. Lab-only; None elsewhere.
     pending_files: Callable[[], Awaitable[list[PendingGlanceFile]]] | None = None
+    # lab-dob-cross-check §4.6a: the worker's own-words answer to the ONE mix-up
+    # question, arriving as a whole-line `[[FACTS: {"kind": "mixup_answer", …}]]`.
+    # The CALLBACK owns its errors (the `strip_keyboard` contract). Lab-only;
+    # None elsewhere, so the doctor surface is byte-identical.
+    mixup_answer: Callable[[dict[str, Any]], Awaitable[None]] | None = None
 
 
 # The default no-op seams (frozen singleton — B008: no call in an arg default).
@@ -717,6 +741,15 @@ def build_strip_keyboard_cb(
     return _strip
 
 
+async def _dispatch_mixup_answer(seams: FateHookSeams, facts: dict[str, Any]) -> None:
+    """lab-dob-cross-check §4.6a: hand a `mixup_answer` FACTS line to its seam.
+
+    A free function rather than two inline lines so `build_reply_fate_hook`
+    stays under the C901 complexity ratchet."""
+    if seams.mixup_answer is not None and facts.get("kind") == "mixup_answer":
+        await seams.mixup_answer(facts)
+
+
 def build_reply_fate_hook(
     *,
     proposals: ProposalRaiseSide,
@@ -751,6 +784,10 @@ def build_reply_fate_hook(
                     parsed = json.loads(posted.facts_raw)
                     if isinstance(parsed, dict):
                         facts = parsed
+            # BEFORE the fate row on purpose: the human's answer must be acted
+            # on even if the analytics insert later fails (the blanket guard
+            # below logs `observer_fate_write_failed` and swallows).
+            await _dispatch_mixup_answer(seams, facts)
             is_decision = kind in _DECISION_HOOK_KINDS
             payload: ObserverPayload
             if is_decision:

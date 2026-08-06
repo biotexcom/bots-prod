@@ -18,6 +18,17 @@ def test_initial_snapshot_one_empty_slot_per_panel_item() -> None:
     assert snap.collected is False
 
 
+def test_mixup_cleared_names_defaults_to_empty_on_a_legacy_snapshot() -> None:
+    """database.md §20: the field is ADDITIVE, so a snapshot written before this
+    phase — every row in the dev DB — must still parse."""
+    legacy = {
+        "program": LabProgram.DONOR.value,
+        "passport_name": "Rahmonova M.",
+        "slots": [],
+    }
+    assert LabSnapshot.model_validate(legacy).mixup_cleared_names == ()
+
+
 def test_deviations_is_derived_view_over_filled_slots() -> None:
     snap = build_initial_snapshot(LabProgram.DONOR, passport_name=None)
     slots = list(snap.slots)

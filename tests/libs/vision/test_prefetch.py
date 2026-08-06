@@ -230,12 +230,16 @@ async def test_the_lab_pack_never_exceeds_its_in_flight_cap() -> None:
     assert peak <= LAB_PREFETCH_CONCURRENCY
     assert reader.read.await_count == 30
 
-async def test_no_lab_read_passes_a_response_schema() -> None:
-    """A Gemini response schema is EXHAUSTIVE: `perception_schema_for` declares
-    only `doc_type`, so passing it made every lab read come back with the type
-    alone — no patient name, no analyses — and the matcher escalated every file
-    as «unknown_whose» (live 2026-08-04). Until the schema declares EVERY field
-    the prompt asks for, no read may carry one."""
+
+async def test_the_lab_prefetch_read_carries_the_full_response_schema() -> None:
+    """queue §8 (2026-08-05): the schema is back on the lab read, and this time
+    it DECLARES every field the code consumes. The 2026-08-04 break was not
+    «schemas are wrong» — it was a schema declaring `doc_type` alone, which,
+    because a Gemini response schema is EXHAUSTIVE, truncated every reading to
+    the type and escalated every file as «unknown_whose». So the assertion here
+    is not «a schema was passed» (the claim that shipped WITH the break, about
+    our call and not about the answer) but «the schema it passed declares the
+    patient name and the analyses»."""
     lab_reader = _service()
     lab = VisionPrefetchService(lab_reader)
     lab.start(
@@ -246,10 +250,19 @@ async def test_no_lab_read_passes_a_response_schema() -> None:
         surface=Surface.LAB_OPERATOR,
     )
     await lab.claim("f1")
-    assert lab_reader.read.await_args.kwargs.get("response_schema") is None
+    schema = lab_reader.read.await_args.kwargs.get("response_schema")
+    assert schema is not None
+    assert {"patient_name", "patient_date_of_birth", "analyses"} <= set(
+        schema.properties or {}
+    )
 
     manager_reader = _service()
     manager = VisionPrefetchService(manager_reader)
     manager.start(file_id="f2", mime="image/jpeg", telegram_id=7, contact_id=1)
     await manager.claim("f2")
+    # The MANAGER arm stays UNCONSTRAINED, and this assertion is the guard
+    # against the obvious "make it symmetric" refactor: `perception_schema_for`
+    # returns a doc_type-ONLY shape for every non-lab surface, so passing it here
+    # would blank surname / dob / passport_no on every passport read — the same
+    # break, one surface across.
     assert manager_reader.read.await_args.kwargs.get("response_schema") is None

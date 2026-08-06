@@ -98,3 +98,23 @@ def test_the_four_escalation_reasons_are_byte_identical_to_the_enum() -> None:
             f"the brain never names the `{reason.value}` case, so it cannot "
             "answer it by principle"
         )
+
+
+def test_the_wrong_dob_case_and_its_marker_grammar_are_taught() -> None:
+    """lab-dob-cross-check §4.6: the code writes `wrong_dob` into the file's
+    marker and the brain must answer THAT case — a STATEMENT, not a question.
+    `wrong_dob` is deliberately NOT an `EscalationReason` member (the four
+    reasons all mean «the code declined to decide», and this one means the
+    opposite), so this pin is what ties the two together."""
+    brain = Path("ai/surfaces/lab-operator/CLAUDE.md").read_text()
+    for token in ("wrong_dob", "printed=", "passport="):
+        assert token in brain, token
+
+
+def test_the_mixup_answer_facts_grammar_is_taught() -> None:
+    """The worker answers the ONE mix-up question in their own words; the brain
+    turns that into a typed line the CODE parses. A drifted key here means the
+    answer is read, understood, and then silently dropped."""
+    brain = Path("ai/surfaces/lab-operator/CLAUDE.md").read_text()
+    for token in ('"kind": "mixup_answer"', '"mixed_up"', '"file"'):
+        assert token in brain, token

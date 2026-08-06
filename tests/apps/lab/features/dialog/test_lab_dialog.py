@@ -1243,3 +1243,65 @@ def test_the_lab_confirm_handler_defers_the_middleware_answer() -> None:
         "    @inject\n"
         "    async def on_lab_confirm(" in src
     )
+
+
+def _line_at(message_id: int) -> TopicLine:
+    return TopicLine(
+        message_id=message_id,
+        from_id=9001,
+        text="Yo'q, almashtirmadim",
+        surface="lab_operator",
+        ts="2026-08-05T12:00:00",
+    )
+
+
+async def test_the_runner_wires_the_mixup_answer_seam() -> None:
+    """lab-dob-cross-check §4.6a: the worker's own-words answer reaches CODE
+    through the shared fate hook, not through a button."""
+    from apps.lab.features.dialog.runner import _lab_observer_seam
+
+    seams: dict[str, Any] = {}
+
+    def _capture(**kwargs: Any) -> Any:
+        seams.update(kwargs)
+        return AsyncMock()
+
+    with patch(
+        "apps.lab.features.dialog.runner.build_reply_fate_hook", side_effect=_capture
+    ):
+        await _lab_observer_seam(
+            AsyncMock(),
+            AsyncMock(spec=FSMContext),
+            TopicKey(chat_id=-100, thread_id=7),
+            {"send_id": 5, "contact_id": 101},
+            (_line_at(1),),
+            frozenset(),
+        )
+
+    assert seams["seams"].mixup_answer is not None
+
+
+async def test_the_seam_stays_unwired_without_a_bound_send() -> None:
+    # Nothing to re-run — the failure must be «no answer round», never a
+    # KeyError inside the hook.
+    from apps.lab.features.dialog.runner import _lab_observer_seam
+
+    seams: dict[str, Any] = {}
+
+    def _capture(**kwargs: Any) -> Any:
+        seams.update(kwargs)
+        return AsyncMock()
+
+    with patch(
+        "apps.lab.features.dialog.runner.build_reply_fate_hook", side_effect=_capture
+    ):
+        await _lab_observer_seam(
+            AsyncMock(),
+            AsyncMock(spec=FSMContext),
+            TopicKey(chat_id=-100, thread_id=7),
+            {},
+            (_line_at(1),),
+            frozenset(),
+        )
+
+    assert seams["seams"].mixup_answer is None

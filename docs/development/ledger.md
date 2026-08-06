@@ -1,125 +1,140 @@
-# Ledger — selfheal-f6-passport-leg · POST-WORK (2026-08-05)
+# Ledger — lab-dob-cross-check · EXECUTE (2026-08-05)
 
-Session model: the environment reports Opus 5 (1M context); `agent-models.md` puts Post-work on
-Fable + ultracode. The mismatch was flagged to the owner in the FIRST line of the session before
-any work (the owner had just run `/model` → Fable; the harness kept the session on Opus) — the
-owner did not order a restart, so the session proceeded as flagged. Ran in worktree
-`.claude/worktrees/selfheal-f6-plan` (branch `worktree-selfheal-f6-plan`) because the main
-checkout is claimed by live session `18d6ce63` (PID 1736863, alive at every check, last at
-step 9).
+Session model **Opus 5 (1M)** — the owner named it explicitly when starting the session.
+`agent-models.md` puts Plan/Execute on Opus 5 + xhigh, which matches; the ONE row that does
+not is the brain-wording row, which sends a stage authoring verbatim brain text to Fable +
+ultracode. T13 is that task. Reported to the owner in the session's report rather than
+self-switched (the rule: the session says so in one line, the owner decides).
+Session ran in worktree `lab-dob-design` on `worktree-lab-dob-design` — the backlog row says
+the whole cycle runs there and merges ONCE at the end (owner 2026-08-05), which supersedes
+the Design hand-off's «merge before Execute» residual. Subagents: ZERO (forbidden for the
+WORK of Execute — `process.md` Hard boundaries).
+
+18 tasks (T0a–T0c + T1–T15), 18 feature commits plus 2 plan-amendment commits.
 
 ## Step ledger
 
-- [x] Step 0: DONE — verify-gate: two consecutive full runs `uv run pytest tests/` → `9128
-  passed, 7 skipped, 1 xfailed` EACH, 0 failures; the one module that flaked during Execute
-  (`tests/apps/lab/services/test_board_service.py`, repair 539) re-run alone ×3 → `14 passed`
-  every time. Anti-reward-hacking: the phase's test diff (`git diff 9f083dabf~1..HEAD --
-  tests/`) is +1904/−2; both deletions are docstring rewording in the shim conftest; the only
-  edits to existing tests ADD (a retry-registry row, shim branches) — no weakened or deleted
-  assertion. look-back: I re-checked the commit count claim (hand-off said 16, inclusive count
-  is 17 + the fa86eceb2 docs commit) and pinned the range explicitly before anything else used it.
-- [x] Step 1: DONE — `/lint`: `uv run ruff check` + `ruff format --check` on all 23 phase files
-  → `All checks passed!` / `72 files already formatted`; `uv run mypy apps libs main.py` →
-  `Success: no issues found in 661 source files`. Zero fixes needed. look-back: I confirmed the
-  phase's own surface (`tooling/`, `tests/`) is outside the canonical mypy scope and did not
-  re-judge it here — the tests-tree ratchet catches it at step 7 (it did).
-- [x] Step 2: DONE — conditional gates: `/db-audit` TRIGGERED (two SELECTs changed in
-  `repair_queue.py`/`checker.py`) → no findings: no migration in the diff, the `{predicate}`
-  splice is a module constant (sanctioned non-user interpolation), `idx_repairs_status` +
-  `idx_artifacts_kind` cover the reads, single-consumer queue unchanged. Doc-artifact gate
-  TRIGGERED (`docs/system/tooling/selfheal.md` edited) → spec-template self-review gate run:
-  every cited symbol re-grepped live (run_home_skill_repairs · _main · PASSPORT_CLASSES ·
-  build_fact_sheet · 42 SUBJECTS · backup/restore/digest/changes_outside ·
-  cluster_parked_findings · caps 4/$8/$70 · _Tally.home_cost_usd · migrations 005+006 ·
-  gitignored backups · AttemptResult.__post_init__) — zero stale citations. `/mock-sync` NOT
-  triggered (no bot.* / aiogram surface in the diff) · `/e2e` NOT triggered (no feature flow) ·
-  `/perf` NOT triggered (weekly tooling, no hot path). look-back: I initially assumed db-audit
-  was app-DB-only and re-read the trigger — "SQL touched" matched, so it ran; stating the three
-  non-triggers explicitly instead of skipping silently.
-- [x] Step 3: DONE — dry gate `tooling/dry/check.sh` → `== dry gate: GREEN ==`: canary hit ·
-  jscpd 40 pairs, 0 new, 0 healed · size ratchets C901 34/34, PLR0912 8/8, PLR0913 55/55,
-  PLR0915 22/22 all OK · symbols ratchet 0 new undocumented. delta read: 0 new symbols, 0 card
-  candidates. Probe cross-check: no new radar pairs — recorded NEITHER hit nor miss per the
-  skill. hatches: 0 (was 0, +0) — no owner-proposal line owed. Do-or-drop: all three `### dry`
-  rows dated 2026-07-27..2026-08-03, none older than a month — nothing to drop. Regen staged
-  only `generated:` sha stamps (8 files × 1 line), rode the step-6 commit. look-back: I re-ran
-  the gate a second time to capture the full log for these numbers rather than quoting from the
-  tail of the first run.
-- [x] Step 4: DONE — `/test-quality`: manual mutation analysis over the changed modules found 2
-  surviving mutants, both closed and KILL-PROVEN (mutant applied → RED, reverted → GREEN,
-  production code byte-identical after): (1) `changes_outside` fence trailing-slash drop →
-  hypothesis property test against an independent `Path.is_relative_to` oracle + a
-  sibling-name-prefix example (`test_home_files.py`); (2) `backup_skill` prune-order mutant
-  `[keep:]` (deletes the attempt's own rollback root, count unchanged) → the prune test now
-  pins the newest snapshot survives. Evidence: mutant runs `2 failed` / `1 failed`, final
-  `15 passed`. Committed as `5ac0852b4`. look-back: I checked the other high-logic predicates
-  (versions degrade paths, the stamp gate, PASSPORT_CLASSES branch, SQL/Python lane parity)
-  against existing tests before deciding only two mutants survived.
-- [x] Step 5: DONE — `/audit`: radon avg A(3.38), no D/E, five C-ranks all inside the green
-  size-ratchet caps → no action; vulture 0; bandit 0 High, 1 Medium (B608 `checker.py:348`) —
-  pre-existing (f5a commit `55e0b82bc`, outside the phase range) and interpolates a typed int →
-  recorded, no fix; 8 Low = by-design subprocess use. Types/try-except/pre-mortem passes on the
-  new modules: narrow reasoned catches, frozen slotted dataclasses, no findings. `uv run
-  pip-audit` (advisory): 4 pre-existing tree CVEs — aiohttp 3.14.1→3.14.2 (PYSEC-2026-3547),
-  cryptography 48.0.1→49/50 (3 PYSECs) — none introduced by the phase (no dependency changes in
-  the diff); routed to the owner findings table, a dep bump is its own change. gitleaks
-  (BLOCKING) on `9f083dabf^..HEAD` → `18 commits scanned … no leaks found`. look-back: I
-  git-log-verified the B608 site predates the phase instead of trusting the range assumption.
-- [x] Step 6: DONE — `/pr-review-toolkit:review-pr`: all 6 reviewers dispatched on the explicit
-  sha list, `model: sonnet`, mutators (code-simplifier, pr-test-analyzer) in isolated
-  worktrees; pr-test-analyzer died on an upstream API error mid-response and was re-dispatched
-  ONCE (an upstream 500 = the review had not happened). Findings processed via
-  `superpowers:receiving-code-review`: APPLIED — simplifier's 3 extractions (ported by hand
-  from its uncommitted worktree, one false "beside" comment corrected in transit), 3
-  comment-analyzer wrong-facts/citations, 8 type-design fixes, 7 silent-failure fixes, 11 new
-  tests (incl. both severity-8 coverage gaps: caps bind behaviorally; a dying fixer session
-  restores its partial edit). PUSHED BACK (2): AuditFinding.__post_init__ (would duplicate the
-  single-producer smart constructor and reshuffle drop-vs-reject semantics), SkillBackup
-  NewTypes (one kwargs-only producer). JOURNALED (2): _Tally home-slice restructure → repair
-  543; all-42-unknown fact-sheet floor → repair 544. NON-ACTIONABLE (1): plan-§ cites inside
-  docs that die at this close. ACCEPTED-AS-NOTED (1): untested thin CLI wrappers (sev 3).
-  Worktrees: both agent copies removed, `git worktree list` shows zero `agent-*`; branch
-  `worktree-agent-ae0b0b7557b79b2c4` (no unique commits) deleted. Spec re-synced to the changed
-  behaviour in the same pass (witness globs incl. hooks, `home_restore_failed`, `unrestored`,
-  `rot_symbol_drift`). Commit `1fed0ceef`. look-back: what I almost missed — the simplifier's
-  new conductor comment repeated the exact spatial claim the comment-analyzer had just refuted;
-  caught because I re-read its diff against the comment findings before porting.
-- [x] Step 7: DONE — final verify: first full run caught the tests-tree mypy ratchet at 28 > 27
-  (ONE error, mine — `test_versions.py` var-annotated) → fixed, then TWO consecutive full runs
-  `uv run pytest tests/` → `9139 passed, 7 skipped, 1 xfailed`, 0 failures EACH; `uv run ruff
-  check tooling/selfheal tests/tooling/selfheal` → `All checks passed!`; `uv run mypy apps libs
-  main.py` → `Success: no issues found in 661 source files`; `mypy tests/` error count = 27 =
-  ceiling. look-back: the ratchet firing was the full-suite discipline paying off — the tooling
-  subset had been green all along; I did not re-baseline the ceiling down since 27 is exact.
-- [x] Step 8: DONE — post-work fixes committed: `5ac0852b4` (steps 1-5: witness property test +
-  prune-order pin + dry regen stamps) and `1fed0ceef` (step 6: six-reviewer findings, 13 files,
-  +539/−95). Nothing left uncommitted (`git status` clean before step 9). look-back: split into
-  two commits at the natural boundary (pre-dispatch checkpoint vs review harvest) so reviewers
-  branched from committed state — the step-6 dispatch rule, not an afterthought.
-- [x] Step 9: DONE — close: citation-sweep: `selfheal-f6-passport-leg` +
-  `2026-08-05-selfheal-f6-passport-leg-plan.md` → 4 hits — backlog row (rewritten this commit),
-  ledger (replaced by this file), `limits.py:30` + `test_limits.py:24` (durable phase-name
-  comments with owner dates, not file references — no repoint needed); test_versions.py already
-  re-cited to the plan's commit sha `2ccad1830` at step 6. DELETED: the plan + the hand-off;
-  backlog rows ф6 + f6-leg replaced by ONE pending row `selfheal-ф6-merge` (the ff-merge into
-  master — blocked by the live foreign claim `18d6ce63`, exact commands in the row). The design
-  SURVIVES (serves ф7-ф9; deleted at ф9's Post-work). Orphan sweep: every file in plans/ +
-  handoff/ is named in a backlog row — zero orphans. Branch sweep: zero `worktree-agent-*`
-  branches; `worktree-selfheal-f6-plan` is UNMERGED by design (the pending row names it);
-  other worktrees belong to locked/live parallel sessions — untouched. NO next-phase hand-off
-  seeded: ф7-ф9 are AUTONOMOUS machine phases (backlog line 97) — no human-cycle session will
-  read one. Knowledge-sync gate: the spec was synced at steps 2+6 (this session changed
-  behaviour only via the step-6 fixes, and those spec deltas shipped in `1fed0ceef`).
-  journaled-observations this session: **2** (repairs 543, 544 — both step-6 deferrals; the
-  step-4/5 findings were all fixed in-session, nothing else tripped). look-back: I checked
-  whether ф7 needed a seeded hand-off before NOT creating one — the backlog's "AUTONOMOUS (no
-  human cycle)" line is the evidence, not an assumption; and the pending merge got a NAMED home
-  (backlog row + the owner report) before the hand-off carrying it was deleted.
+- [x] Step 1 (`superpowers:executing-plans` — load, review critically, todo per task): DONE —
+  invoked the skill; read the plan (1567 lines) and the design (485) IN FULL before touching
+  anything, plus queue §8/§9/§11 (4) as the plan's READ-FIRST list demands. `git log` checked
+  for already-done tasks: none — the branch held only Design/Plan doc commits. One todo per
+  task (18). The skill's worktree / subagent / merge sub-steps skipped per house rules.
+  look-back: the critical review paid twice before a line of code — the plan's T0c step 3
+  would have handed the MANAGER's passport read a one-field exhaustive schema, and its T0a
+  pocket would have been declared but never asked for. Both are recorded as plan amendments
+  below, not silently coded around.
+- [x] Step 2 (TDD per task — RED, GREEN, REFACTOR): DONE — every task wrote its failing test
+  first and the RED was READ, not assumed: `ImportError: cannot import name 'DOB_FIELD'` (T1),
+  `AttributeError: REJECTED_WRONG_DOB` (T2), `ImportError: DobMismatch` (T3), 11 red repo
+  cases (T4), `TypeError: unexpected keyword 'passport_dob'` (T5), the four
+  `FileVerdict − SILENT_VERDICTS` enumerations going `KeyError` exactly as the blast-radius
+  table predicted (T2), and so on. DRY in-flow: no third duplicate written, so no extraction
+  commit was owed. New public symbols each carry a one-line EN docstring, and their names were
+  checked against the `dry` glossary before use (`DOB_FIELD` · `DobMismatch` ·
+  `BRAIN_WORDED_VERDICTS` · `MixupOutcome` · `contact_dob` · `arrived_sibling_names` ·
+  `resubmit_disarmed` · `MIME_BY_KIND` — nouns for facts, one verb for the one action).
+  Repo-wide ratchets (`tests/tooling/dry` + `tests/test_rule_guards_drift.py`) re-run after
+  every symbol-adding task, not saved for the end.
+  look-back: what I would do differently is the dry symbol shards — I regenerated them by hand
+  after the first three tasks before writing a one-line helper. The helper should have been
+  the first thing, since every symbol-adding task needs it.
+- [x] Step 3 (Verify before claiming done): DONE — invoked
+  `superpowers:verification-before-completion` discipline at every task gate: the proving
+  command run FRESH, FULL and UNPIPED, its output read. No `| tail` on a proving command.
+  `superpowers:systematic-debugging` used on each surprise rather than guess-patching — the
+  jsonb double-encode in T4's helper (the pool's JSONB codec re-encodes a Python str bound to
+  a jsonb param, so `->>` returned a quoted name), `LabRepository.__slots__` blocking an
+  instance-attribute stub in T7, and the C901/PLR0913 ratchets tripping in T3/T11/T12.
+  look-back: three times the first red was in my TEST, not the production code. Reading the
+  actual failure text instead of assuming the implementation was wrong is what kept those
+  cheap.
+- [x] Step 4 (Checkpoint commit per green task): DONE — 20 commits, each by explicit pathspec,
+  never `git add -u` / `git commit -a`. `96cf39db2` T0a · `19b7353c8` plan amendment (the
+  pocket must be asked for) · `589d97b7e` T0b · `3915ca06d` plan correction (the prefetch
+  schema arm is LAB-ONLY) · `f235f9540` T0c · `f8f6d56ad` T1 · `ec0563040` T2 · `9d19b2624` T3
+  · `98e55966e` T4 · `997e38136` T5 · `6bde14c80` T6 · `846326ab0` T7 · `3d712a75b` T8 ·
+  `3083ac679` T9 · `35914933f` T10 · `15f85f599` T11 · `bf294e64d` T12 · `9bac8ffb3` T13 ·
+  `d5b3ccd7e` T14 · `156785fad` T15.
+  look-back: one wholesale `ruff format` over whole directories reformatted seven files this
+  phase never touched. Caught by reading `git status` before the commit and reverted with
+  `git checkout --`; the habit is to format only the files the task named.
+- [x] Step 5 (Divergence / scope): DONE — TWO divergences found, and the PLAN was amended
+  first, in its own commit, before any code. (1) `19b7353c8` — T0a declares a free pocket in
+  the schema but T0b never asked the eye to fill it; a declared-and-never-filled pocket is a
+  naked promise and queue §8's «a new laboratory needs no schema change» would be inert.
+  (2) `3915ca06d` — T0c step 3 said to pass the schema in `VisionPrefetchService._read`, which
+  serves the MANAGER's passport prefetch too; unconditional passing would have blanked
+  surname/dob/passport_no on every passport read, which is the 2026-08-04 lab break moved one
+  surface across. Three smaller in-task deviations are stated in their own commit messages
+  rather than hidden: `_with_trail` refactored to take `inp` (it would have hit ruff
+  `max-args`), `_record_events` lifted out of `record`'s `mutate` and
+  `_dispatch_mixup_answer` out of the fate hook (both C901), because no new `# noqa` of a
+  ratcheted family is allowed. No file outside the plan's named set was touched except the two
+  stale doc references the retired-behaviour sweep found.
+  look-back: the T0c defect is the one that mattered. It was invisible from the task's own
+  text and only appeared when I opened `_read` and saw the surface parameter — the lesson is
+  that a plan step naming a function is not the same as having read that function.
+- [x] Step 6 (Pre-hand-off self-audit + docs + retired-behaviour sweep): DONE.
+  `tighten-types`: every value this phase adds was already strict — the audit's only change
+  was to justify the one `cast` (the stash's `file_kind` back to its Literal after a JSON
+  round trip) instead of leaving it as a bare assertion. `try-except`: the phase adds exactly
+  ONE block (the `_mixup_answer` seam in `runner.py`); its `except Exception` is the seam
+  CONTRACT — a failure must never un-post the reply the room can already read — and it logs at
+  ERROR so the fault still reaches the error topic, so it stays as written. NOT a mechanical
+  move phase, so `/prove-pure-move` does not apply.
+  **DOC SKILLS INVOKED** — `harden-skill` → `spec-template.md`, read IN FULL and its
+  self-review gate run, for `docs/system/apps/lab/intake.md` (§2 rules 3a/3b + the
+  DISPUTED_MATCH two-source note, §3 the new parameter + the whole answer round, §11 the
+  verdict-class table + both payload key sets) and for
+  `docs/system/apps/lab/logging-events.md` (eight new event rows with level and keys);
+  `harden-skill` → `brain-template.md`, its self-review gate re-run over the T13 edit to
+  `ai/surfaces/lab-operator/CLAUDE.md`. `user-template.md` does NOT apply — this phase adds no
+  manager-facing surface and no new user-facing string. `.claude/skills/dry/cards-lab.md`
+  updated and re-stamped in the same phase as the component change, per the dry skill.
+  `.claude/rules/timezone.md` gets NO row and the commit message says why (date-vs-date, no
+  clock read).
+  **RETIRED-BEHAVIOUR SWEEP** — phrase list: «NO response_schema» (the 2026-08-04 revert's
+  comment) · «_MIME_BY_KIND» (the private name) · «four cases» / «one of the four» (the brain's
+  old marker framing). Grepped across the diff, `docs/system/` and every touched file: 0 · 2 ·
+  0 hits. The two `_MIME_BY_KIND` hits were STALE PROSE in
+  `docs/system/libs/vision/vision-capture.md` and `docs/system/apps/lab/intake.md` §7 — fixed
+  in `156785fad`. A symbol re-grep alone would NOT have caught them: the name exists, only the
+  prose described the private past.
+  look-back: the sweep earned its place on the first try. What I nearly missed is that the
+  brain's «which of four cases» sentence is itself a retired claim — the fifth case makes it
+  false — and it was caught because the phrase list was written BEFORE grepping, not derived
+  from what the grep happened to find.
+- [x] Step 7 (Finish): DONE — full suite `uv run pytest tests/` **9169 passed**, 7 skipped, 1
+  xfailed · `uv run mypy apps libs main.py` **Success, 661 source files** · `mypy tests/` **27**
+  (the ceiling, unchanged) · ruff clean on `apps` + `libs` · `libs/flows/observer_proposals.py`
+  **991** lines (cap 1000) · `.claude/skills/dry/cards-lab.md` 119 lines (cap 250) · no new
+  `# noqa` of C901 / PLR0912 / PLR0913 / PLR0915 · `grep "tug'ilgan sana" apps/ libs/ ai/`
+  EMPTY · Cyrillic sweep over all 36 changed files: only phase labels (ф2/ф3) and real printed
+  analysis names, both matching the surrounding shipped convention. Hand-off updated to
+  `NEXT: Post-work`, backlog row synced. NOT merged — the owner's word.
+  look-back: the one thing I checked and re-checked is the flaky gate — four
+  `test_board_service.py` tests fail in roughly one full-suite run in three. I proved it is NOT
+  this phase's doing (it reproduces on an untouched tree, never in isolation, and its cause is
+  a module-level task set gathered across event loops) and journaled it as `repair 545` rather
+  than letting a red run pass as «probably fine».
 
-## Merge chain — NOT DONE here, by mechanism
-The Execute commits + both post-work commits live on `worktree-selfheal-f6-plan`, not `master`.
-The ff-merge needs the MAIN checkout; that checkout is claimed by live session `18d6ce63` (PID
-1736863, `ps`-verified alive 2d6h at step 9) and this session is worktree-isolated (its own hook
-refuses git ops aimed there; `ExitWorktree` is a no-op for a `--worktree`-launched session).
-The landing is the `selfheal-ф6-merge` backlog row: two commands + a worktree removal, runnable
-by ANY session in the main checkout once the claim frees.
+## Selfheal observations journaled this session
+
+**1** — `repair 545` (gate-friction): `tests/apps/lab/services/test_board_service.py` fails
+four tests in roughly 1 full-suite run in 3 with `ValueError: The future belongs to a different
+loop`, raised by `asyncio.gather` inside `drain_pending_anchor_tasks`
+(`apps/lab/services/lab_send_watchman.py:129`). Cause: `_ANCHOR_TASKS` is a MODULE-LEVEL
+strong-ref set, so under xdist a task created on one test's event loop survives into a test
+running on another loop and the drain gathers a foreign-loop future. Caught on run 2 of 5
+captured full-suite runs; never reproduces in isolation (3 clean lab-only runs). NOT this
+phase's code — lab-dob-cross-check touches neither the watchman nor board_service.
+
+## NOT claimed
+
+- **T0c's live acceptance is DONE and its output is in the hand-off** — but it read the corpus
+  bytes INLINE (`Part.from_bytes`) rather than through a `gs://` URI, because a corpus file has
+  no GCS object. The model, the prompt, the schema, the config and the parser were all the
+  production ones; the Telegram→topic path was not exercised.
+- The disarmed re-run, the mix-up question and the wrong-dob fork are proven by tests against
+  the real Postgres, the real FSM storage and the real matcher — but NOT by a live drop into a
+  dev lab topic. That is Post-work / owner acceptance.

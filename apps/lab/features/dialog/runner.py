@@ -23,11 +23,13 @@ from dishka import AsyncContainer
 from pydantic import ValidationError
 
 from apps.lab.config import LabConfig
+from apps.lab.features.board.intake_batch import resubmit_disarmed
 from apps.lab.features.board.render import force_uz
 from apps.lab.models.snapshot import LabSnapshot
 from apps.lab.providers.dialog import LAB_OPEN_QUESTION, LabDialogProcessManager
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.expected_line import expected_line_for_snapshot
+from apps.lab.services.lab_intake_service import LabIntakeService
 from libs.core.timezone import now_tashkent
 from libs.flows.brain_dialog import (
     BrainDialogSG,
@@ -311,6 +313,35 @@ async def _lab_observer_seam(
         raw = (await state.get_data()).get("pending_files", [])
         return [f for f in map(PendingGlanceFile.parse, raw) if f is not None]
 
+    thread_id = key.thread_id
+
+    async def _mixup_answer(facts: dict[str, Any]) -> None:
+        # lab-dob-cross-check §4.6a. The seam owns its errors (the
+        # `strip_keyboard` contract): a failure here must never un-post the
+        # reply the room can already read.
+        # Narrowing only: the seam is WIRED below solely when this is not None.
+        topic_thread = thread_id if thread_id is not None else GENERAL_THREAD_ID
+        try:
+            intake = await request.get(LabIntakeService)
+            send_id = int(data["send_id"])
+            outcome = await intake.resolve_mixup_answer(
+                send_id=send_id,
+                group_id=key.chat_id,
+                thread_id=topic_thread,
+                facts=facts,
+            )
+            if outcome.files:
+                resubmit_disarmed(
+                    intake,
+                    send_id=send_id,
+                    group_id=key.chat_id,
+                    thread_id=topic_thread,
+                    operator_id=lines[-1].from_id,
+                    files=outcome.files,
+                )
+        except Exception:
+            logger.exception("lab_mixup_answer_failed", send_id=data.get("send_id"))
+
     fate_hook = build_reply_fate_hook(
         proposals=await request.get(ProposalRaiseSide),
         state=state,
@@ -322,7 +353,17 @@ async def _lab_observer_seam(
             from_message_id=lines[0].message_id,
             to_message_id=lines[-1].message_id,
         ),
-        seams=FateHookSeams(strip_keyboard=strip_cb, pending_files=_pending_files),
+        seams=FateHookSeams(
+            strip_keyboard=strip_cb,
+            pending_files=_pending_files,
+            # A General line never reaches this builder, but a girl topic with
+            # no bound send (or no thread) has nothing to re-run — wiring the
+            # seam only when both are known keeps the failure at «no answer
+            # round» rather than a KeyError inside the hook.
+            mixup_answer=(
+                _mixup_answer if data.get("send_id") and thread_id is not None else None
+            ),
+        ),
     )
     # F2-12: the lab has no speaker map — its known-id set is `seen_message_ids`.
     return ObserverSeam(on_reply_posted=fate_hook, reply_targets=reply_targets)

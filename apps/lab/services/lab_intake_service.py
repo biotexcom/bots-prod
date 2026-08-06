@@ -17,9 +17,9 @@ import dataclasses
 import json
 import tempfile
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal, cast
 from uuid import uuid4
 
 import asyncpg
@@ -43,6 +43,7 @@ from apps.lab.features.board.intake_render import file_reply
 from apps.lab.features.board.panels import BLOOD_SLOT_ID
 from apps.lab.features.board.render import force_uz, jump_url_for
 from apps.lab.features.board.templates import (
+    BRAIN_WORDED_VERDICTS,
     SILENT_VERDICTS,
     BoardTemplates,
     LabTransportMode,
@@ -81,9 +82,10 @@ from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_erro
 from libs.topics.topic_service import GENERAL_THREAD_ID
 from libs.vision.frames import VideoExtractError
 from libs.vision.prefetch import VisionPrefetchService
-from libs.vision.prompt import perception_prompt_for
+from libs.vision.prompt import perception_prompt_for, perception_schema_for
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
 
     from aiogram import Bot
     from dishka import AsyncContainer
@@ -121,6 +123,8 @@ _RECREATE_DEGRADE = (
 # ACCEPTED_STALE: legacy-read only (fix-1 D4) — kept so pre-existing LAB dev
 # trails still count as accepted; NO writer emits it (drift-locked).
 _ACCEPT_VERDICTS = (FileVerdict.ACCEPTED, FileVerdict.ACCEPTED_STALE)
+
+
 def _all_normal(snapshot: LabSnapshot) -> bool:
     """The F2-59 condition, read from ONE place: no deviations and no findings.
 
@@ -200,6 +204,60 @@ class RepaintOutcome:
     # rows), so the poller can persist it against the queue row. None when the
     # outcome was already posted (reply_message_id set) or nothing was repainted.
     posted_message_id: int | None = None
+
+
+def _record_events(
+    snapshot: LabSnapshot,
+    inp: SlottingInput,
+    *,
+    verdict: FileVerdict,
+    dialog_id: int | None,
+    operator_id: int,
+    sibling_belt_disarmed: bool,
+) -> list[LabEventRow]:
+    """The `lab_events` rows one `record()` call writes: one ANALYSIS_SLOTTED per
+    slot this file filled, or one ANALYSIS_REJECTED.
+
+    Lifted out of `record`'s `mutate` so that function stays under the C901
+    complexity ratchet; the branching is unchanged."""
+    payload: dict[str, Any] = {
+        "dialog_id": dialog_id,  # ф2 two-way link
+        "file_id": inp.file_id,
+        "verdict": verdict.value,
+    }
+    if verdict in _ACCEPT_VERDICTS:
+        if sibling_belt_disarmed:
+            # §4.6a: the audit mark that a human's WORD, not a birthdate,
+            # separated the twins.
+            payload["sibling_belt_disarmed"] = True
+        return [
+            (
+                LabEventType.ANALYSIS_SLOTTED,
+                {**payload, "panel_item": slot.panel_item},
+                operator_id,
+            )
+            for slot in snapshot.slots
+            if slot.filled and slot.file_id == inp.file_id
+        ]
+    if inp.duplicate_of is not None:
+        payload["duplicate_of_contact_id"] = inp.duplicate_of.contact_id
+    if inp.dob_mismatch is not None:
+        # The audit record of WHAT was compared — a visible false rejection
+        # (~1% of genuinely-hers dated forms) is answered from these two dates,
+        # not from a second read.
+        payload["printed_dob"] = inp.dob_mismatch.printed.isoformat()
+        payload["passport_dob"] = inp.dob_mismatch.passport.isoformat()
+    return [(LabEventType.ANALYSIS_REJECTED, payload, operator_id)]
+
+
+@dataclass(frozen=True, slots=True)
+class MixupOutcome:
+    """What the worker's answer settled (lab-dob-cross-check §4.6a). `files` is
+    empty on «mixed up» — nothing is counted — and on a refused (unmatched)
+    line."""
+
+    mixed_up: bool
+    files: tuple[tuple[str, FileKind], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -310,6 +368,10 @@ class LabIntakeService:
         # ф3 §4.5: a tool-layer-validated «группа крови» value (None when the
         # operator was unsure) — fires the blood hook when it closes the blood slot.
         blood_type: str | None = None,
+        # lab-dob-cross-check §4.6a: this run followed a human's «no mix-up»
+        # answer. Recorded on an ACCEPTED file's event as the audit mark that a
+        # WORD, not a birthdate, separated the twins.
+        sibling_belt_disarmed: bool = False,
     ) -> dict[str, Any]:
         """The tool's write path (CODE authority): atomically read the snapshot
         under the row lock → apply_slotting → persist (analysis_slotted per filled
@@ -352,31 +414,14 @@ class LabIntakeService:
                 file_kind=file_kind,
             )
             captured["verdict"] = verdict
-            if verdict in _ACCEPT_VERDICTS:
-                events: list[LabEventRow] = [
-                    (
-                        LabEventType.ANALYSIS_SLOTTED,
-                        {
-                            "dialog_id": dialog_id,  # ф2 two-way link
-                            "file_id": inp.file_id,
-                            "panel_item": slot.panel_item,
-                            "verdict": verdict.value,
-                        },
-                        operator_id,
-                    )
-                    for slot in new_snap.slots
-                    if slot.filled and slot.file_id == inp.file_id
-                ]
-            else:
-                payload: dict[str, Any] = {
-                    "dialog_id": dialog_id,  # ф2 two-way link
-                    "file_id": inp.file_id,
-                    "verdict": verdict.value,
-                }
-                if inp.duplicate_of is not None:
-                    payload["duplicate_of_contact_id"] = inp.duplicate_of.contact_id
-                events = [(LabEventType.ANALYSIS_REJECTED, payload, operator_id)]
-            return new_snap, events
+            return new_snap, _record_events(
+                new_snap,
+                inp,
+                verdict=verdict,
+                dialog_id=dialog_id,
+                operator_id=operator_id,
+                sibling_belt_disarmed=sibling_belt_disarmed,
+            )
 
         new_snap = await self._repo.apply_to_snapshot(send_id, mutate)
         verdict = captured["verdict"]
@@ -388,6 +433,14 @@ class LabIntakeService:
             filled=filled,
             total=len(new_snap.slots),
         )
+        if inp.dob_mismatch is not None:
+            logger.info(
+                "lab_dob_mismatch",
+                send_id=send_id,
+                file_id=inp.file_id,
+                printed=inp.dob_mismatch.printed.isoformat(),
+                passport=inp.dob_mismatch.passport.isoformat(),
+            )
         # ф3 §4.5 blood-group hook (post-commit, best-effort): a confidently-read
         # «группа крови» that closed the blood slot THIS call overwrites the card's
         # group. The enum wall used to live in the tool layer; lab-one T15b moved
@@ -677,6 +730,7 @@ class LabIntakeService:
         source_message_id: int | None = None,
         attempt: int = 0,
         queue_row_id: int | None = None,
+        disarm_sibling_belt: bool = False,
     ) -> bool:
         """Journal-first-of-all → download → capture → operator run → ONE posted
         outcome reply → card sync → completeness check. Returns True when the file
@@ -780,7 +834,10 @@ class LabIntakeService:
                 # capture, routed by CODE. ZERO Claude turns on a clean file —
                 # the ONE conversational operator answers EXCEPTIONS only.
                 matched = await self._match_and_record(
-                    ctx, mime=mime, record_id=record.id if record is not None else None
+                    ctx,
+                    mime=mime,
+                    record_id=record.id if record is not None else None,
+                    disarm_sibling_belt=disarm_sibling_belt,
                 )
                 if matched.forked:
                     return True
@@ -964,21 +1021,21 @@ class LabIntakeService:
         return None
 
     async def _post_trail_outcome(
-        self,
-        trail: FileTrail,
-        *,
-        group_id: int,
-        thread_id: int,
-        source_message_id: int | None,
+        self, trail: FileTrail, *, ctx: _FileCtx
     ) -> int | None:
         """Post a file's single outcome reply, or stay silent. Returns the
-        posted message id, or None when the verdict is silent (nothing said).
+        posted message id, or None when nothing was template-posted.
 
         The silence rule lives HERE and nowhere else (lab-one §4.15, owner
         2026-08-03: «чтобы с одного места»): three call paths used to build the
         reply themselves, so a rule written at the call sites would be the same
         defect in three copies. Each caller only honours a `None` return — none
-        of them re-tests the verdict."""
+        of them re-tests the verdict.
+
+        And so does the BRAIN-WORDED rule, for the same reason and pinned by the
+        same source drift-lock: a verdict whose FACT is code's but whose SENTENCE
+        is Claude's (queue §8) forks the fact to the conductor and posts no
+        template line."""
         if trail.verdict in SILENT_VERDICTS:
             # The slot card is the whole confirmation. The trail still records
             # WHICH file and why, which is exactly what this event is for.
@@ -988,11 +1045,14 @@ class LabIntakeService:
                 verdict=trail.verdict.value,
             )
             return None
+        if trail.verdict in BRAIN_WORDED_VERDICTS:
+            await self._fork_wrong_dob(ctx, trail)
+            return None
         mid = await self._post_outcome_reply(
-            group_id,
-            thread_id,
+            ctx.group_id,
+            ctx.thread_id,
             file_reply(trail.verdict, trail.seen_description, trail.duplicate_of_name),
-            source_message_id=source_message_id,
+            source_message_id=ctx.source_message_id,
         )
         logger.info(
             "lab_intake_outcome_posted",
@@ -1001,6 +1061,58 @@ class LabIntakeService:
             message_id=mid,
         )
         return mid
+
+    async def _fork_wrong_dob(self, ctx: _FileCtx, trail: FileTrail) -> None:
+        """Tell the room, in Claude's words, that the file was refused because
+        the birthdate printed on it is not hers (design §4.5).
+
+        A STATEMENT, not a question: nothing is pending, so — unlike
+        `_fork_exception` — nothing is stashed and no answer is awaited."""
+        if self._conductor is None:
+            # Deliberately NOT `_fork_exception`'s park-and-page. That protects
+            # an UNDECIDED file, which would otherwise be LOST. This one is
+            # already RECORDED — only the sentence is missing, and parking it
+            # would re-run a decided file forever.
+            logger.warning(
+                "lab_wrong_dob_no_conductor",
+                send_id=ctx.send_id,
+                file_id=ctx.file_id,
+            )
+            return
+        record = await self._files.by_telegram_file_id(ctx.file_id)
+        # Read FRESH at fork time, so a passport corrected since the match is
+        # the date the room is told about (the self-heal §2.1 buys).
+        passport = await self._repo.contact_dob(ctx.send_id)
+        printed = trail.printed_dob.isoformat() if trail.printed_dob else "?"
+        # `wrong_dob` is a plain literal in the marker grammar, deliberately NOT
+        # an `EscalationReason` member: nothing is pending here, the code
+        # DECIDED. A `None` record degrades to «[file] …», the shipped behaviour.
+        head = file_marker_line(
+            record.id if record is not None else None, FileCategory.ANALYSIS_FORM
+        )
+        marker = (
+            f"{head} [wrong_dob: printed={printed} "
+            f"passport={passport.isoformat() if passport else '?'}] "
+            f"{trail.seen_description}".rstrip()
+        )
+        await self._conductor.submit(
+            TopicKey(chat_id=ctx.group_id, thread_id=ctx.thread_id),
+            TopicLine(
+                message_id=ctx.source_message_id or 0,
+                from_id=ctx.operator_id,
+                text=marker,
+                surface=Surface.LAB_OPERATOR.value,
+                ts=now_tashkent().isoformat(),
+                file_id=ctx.file_id,
+                file_kind=ctx.file_kind,
+            ),
+        )
+        logger.info(
+            "lab_wrong_dob_forked",
+            send_id=ctx.send_id,
+            file_id=ctx.file_id,
+            printed=printed,
+        )
 
     async def _finalize_recorded(
         self, ctx: _FileCtx, trail: FileTrail, snapshot: LabSnapshot
@@ -1011,12 +1123,7 @@ class LabIntakeService:
         check. Returns True when the file needs no retry."""
         outcome_row = ctx.queue_id if ctx.queue_id is not None else ctx.queue_row_id
         try:
-            mid = await self._post_trail_outcome(
-                trail,
-                group_id=ctx.group_id,
-                thread_id=ctx.thread_id,
-                source_message_id=ctx.source_message_id,
-            )
+            mid = await self._post_trail_outcome(trail, ctx=ctx)
             if outcome_row is not None and mid is not None:
                 await self._repo.set_queue_reply(outcome_row, mid)
             await self._sync_card(ctx.send_id, ctx.group_id, snapshot)
@@ -1067,6 +1174,7 @@ class LabIntakeService:
         *,
         send_id: int,
         file_id: str,
+        file_kind: FileKind,
         group_id: int,
         thread_id: int,
         reply_id: int | None,
@@ -1091,9 +1199,23 @@ class LabIntakeService:
                 if reply_id is None:
                     posted_message_id = await self._post_trail_outcome(
                         trail,
-                        group_id=group_id,
-                        thread_id=thread_id,
-                        source_message_id=None,
+                        ctx=_FileCtx(
+                            send_id=send_id,
+                            file_id=file_id,
+                            file_kind=file_kind,
+                            group_id=group_id,
+                            thread_id=thread_id,
+                            operator_id=operator_id,
+                            # TODAY's behaviour, preserved on purpose: this path
+                            # never had the file's message id, so a repainted
+                            # outcome is unanchored. Anchoring it properly is a
+                            # PRE-EXISTING gap (queue §9's rule vs the persisted
+                            # `QueueRow.source_message_id`), journaled to the
+                            # selfheal DB rather than fixed inside this phase.
+                            source_message_id=None,
+                            queue_id=None,
+                            queue_row_id=None,
+                        ),
                     )
                 await self._sync_card(send_id, group_id, snapshot)
             except Exception:
@@ -1133,6 +1255,19 @@ class LabIntakeService:
         if not prior_ids:
             return None
         for entry in reversed(snapshot.trail):
+            if entry.verdict in BRAIN_WORDED_VERDICTS:
+                # The stored outcome can be STALE: her passport DOB may have been
+                # corrected since (the exact self-heal design §2.1 buys), and
+                # copying the old rejection would re-reject a now-valid form
+                # forever. One paid read is the price of correctness here.
+                #
+                # HERE, not in `_reuse_known_file`: the copy-the-verdict logic
+                # there must never SEE a wrong-dob row. Reading the same set in
+                # two places is not the defect the silence drift-lock forbids —
+                # `_post_trail_outcome` asks «should this file SPEAK», this asks
+                # «may this stored outcome be COPIED», exactly the distinction
+                # the shipped code already draws with `_ACCEPT_VERDICTS`.
+                continue
             if entry.file_id in prior_ids:
                 return entry
         return None
@@ -1176,12 +1311,7 @@ class LabIntakeService:
         # would really be «two places and an exception» (lab-one §4.15).
         # `mutate` appended `entry` last, so it IS `new_snap.trail[-1]` — no
         # lookup needed to find the row this call just wrote.
-        mid = await self._post_trail_outcome(
-            new_snap.trail[-1],
-            group_id=ctx.group_id,
-            thread_id=ctx.thread_id,
-            source_message_id=ctx.source_message_id,
-        )
+        mid = await self._post_trail_outcome(new_snap.trail[-1], ctx=ctx)
         outcome_row = ctx.queue_id if ctx.queue_id is not None else ctx.queue_row_id
         if outcome_row is not None and mid is not None:
             await self._repo.set_queue_reply(outcome_row, mid)
@@ -1197,7 +1327,12 @@ class LabIntakeService:
         return True
 
     async def _match_and_record(
-        self, ctx: _FileCtx, *, mime: str, record_id: int | None
+        self,
+        ctx: _FileCtx,
+        *,
+        mime: str,
+        record_id: int | None,
+        disarm_sibling_belt: bool = False,
     ) -> _MatchOutcome:
         """lab-one §4.13, the whole of step 5: read → match → record, or fork.
 
@@ -1218,13 +1353,40 @@ class LabIntakeService:
             # retrying identical bytes would never change it.
             return _MatchOutcome(error=f"vision infra: {facts.infra_error.value}")
         snapshot = await self._repo.read_snapshot(ctx.send_id)
-        verdict = match_perception(facts, snapshot, ctx.file_kind)
+        passport_dob: date | None = None
+        siblings: tuple[str, ...] = ()
+        if ctx.file_kind != "video":
+            # Two indexed point queries. NOT cached and NOT denormalized: the
+            # fresh read is the whole self-heal (design §2.1) — a passport DOB
+            # the manager corrects mid-send must fix the gate at once. A VIDEO
+            # skips both: a clip prints neither a name nor a date.
+            passport_dob = await self._repo.contact_dob(ctx.send_id)
+            siblings = tuple(await self._repo.arrived_sibling_names(ctx.send_id))
+        verdict = match_perception(
+            facts,
+            snapshot,
+            ctx.file_kind,
+            passport_dob=passport_dob,
+            arrived_sibling_names=siblings,
+            disarm_sibling_belt=disarm_sibling_belt,
+        )
         if isinstance(verdict, Escalation):
             logger.info(
                 "lab_slot_escalated",
                 file_id=ctx.file_id,
                 reason=verdict.reason.value,
                 detail=verdict.detail,
+            )
+            # The belt's OWN escalation, told apart from any other
+            # DISPUTED_MATCH (which also fires for a two-slot analysis name) by
+            # the detail substring. A CODE-to-CODE contract inside one module
+            # pair, asserted on BOTH sides by
+            # `test_the_belt_escalation_detail_is_the_one_the_service_keys_on`
+            # so a reword breaks loudly instead of silently disabling the
+            # once-per-pack question.
+            belt = (
+                verdict.reason is EscalationReason.DISPUTED_MATCH
+                and "also matches arrived sibling" in verdict.detail
             )
             if not await self._fork_exception(
                 ctx,
@@ -1234,6 +1396,7 @@ class LabIntakeService:
                 # from the reading the eye already made — so an exception costs
                 # no extra read.
                 seen=seen_description(facts),
+                sibling_names=siblings if belt else (),
             ):
                 # No conductor wired: the file has nowhere to be answered. It
                 # must PARK and page — never be marked handled, which would
@@ -1257,6 +1420,7 @@ class LabIntakeService:
             # printed group and only fires the sink when the blood slot closed
             # on THIS call, so passing it unconditionally is safe.
             blood_type=verdict.blood_group,
+            sibling_belt_disarmed=disarm_sibling_belt,
         )
         return _MatchOutcome()
 
@@ -1276,7 +1440,13 @@ class LabIntakeService:
             prompt=perception_prompt_for(mime, surface=Surface.LAB_OPERATOR),
             file_id=file_id,
             surface=Surface.LAB_OPERATOR,
-            # NO response_schema — see the note in libs/vision/prefetch.py::_read.
+            # Unconditional here: this seam is lab-only by construction. The
+            # per-surface reasoning is in libs/vision/prefetch.py::_read — the
+            # lab schema declares every field this service's matcher reads, so
+            # constraining the answer is a contract, not a truncation. The
+            # Claude fallback eye DELETES the schema (claude_reader.py) and
+            # stays unconstrained by design; do not "fix" that.
+            response_schema=perception_schema_for(mime, surface=Surface.LAB_OPERATOR),
         )
 
     async def _fork_exception(
@@ -1286,6 +1456,7 @@ class LabIntakeService:
         escalation: Escalation,
         record_id: int | None,
         seen: str,
+        sibling_names: Sequence[str] = (),
     ) -> bool:
         """lab-one §4.13: the ONE conversational operator answers this file.
 
@@ -1315,18 +1486,28 @@ class LabIntakeService:
             f"{file_marker_line(record_id, category)} "
             f"[{escalation.reason.value}: {escalation.detail}] {seen}".rstrip()
         )
-        await self._conductor.submit(
-            TopicKey(chat_id=ctx.group_id, thread_id=ctx.thread_id),
-            TopicLine(
-                message_id=ctx.source_message_id or 0,
-                from_id=ctx.operator_id,
-                text=marker,
-                surface=Surface.LAB_OPERATOR.value,
-                ts=now_tashkent().isoformat(),
-                file_id=ctx.file_id,
-                file_kind=ctx.file_kind,
-            ),
+        # §4.6a: ONE mix-up question per PACK, asked on the FIRST form (owner
+        # 2026-08-05). A later sibling-ambiguous file of the same send joins the
+        # stash SILENTLY — the worker is answering one identity question about
+        # the whole pack, not one per form. Scoped to the belt's OWN entries, so
+        # an unreadable file still gets its own reply while the question hangs.
+        deduplicated = bool(sibling_names) and any(
+            entry.sibling_names
+            for entry in await self._read_pending_files(ctx.group_id, ctx.thread_id)
         )
+        if not deduplicated:
+            await self._conductor.submit(
+                TopicKey(chat_id=ctx.group_id, thread_id=ctx.thread_id),
+                TopicLine(
+                    message_id=ctx.source_message_id or 0,
+                    from_id=ctx.operator_id,
+                    text=marker,
+                    surface=Surface.LAB_OPERATOR.value,
+                    ts=now_tashkent().isoformat(),
+                    file_id=ctx.file_id,
+                    file_kind=ctx.file_kind,
+                ),
+            )
         await self._stash_pending_file(
             group_id=ctx.group_id,
             thread_id=ctx.thread_id,
@@ -1335,10 +1516,29 @@ class LabIntakeService:
                 file_kind=ctx.file_kind,
                 category=category.value,
                 marker=marker,
+                sibling_names=tuple(sibling_names),
             ),
         )
+        # BOTH branches mark the row done. Without it on the deduplicated one
+        # the file's journal row stays `processing`, the poller reclaims it at
+        # the crash deadline, finds no trail, re-runs the whole intake — and
+        # asks a SECOND question about a pack already asked about.
         if ctx.queue_id is not None:
             await self._repo.mark_done(ctx.queue_id)
+        if deduplicated:
+            logger.info(
+                "lab_sibling_question_deduplicated",
+                send_id=ctx.send_id,
+                file_id=ctx.file_id,
+            )
+            return True
+        if sibling_names:
+            logger.info(
+                "lab_sibling_belt_armed",
+                send_id=ctx.send_id,
+                file_id=ctx.file_id,
+                sibling=sibling_names[0],
+            )
         logger.info(
             "lab_glance_forked",
             send_id=ctx.send_id,
@@ -1349,13 +1549,11 @@ class LabIntakeService:
         )
         return True
 
-    async def _stash_pending_file(
-        self, *, group_id: int, thread_id: int | None, entry: PendingGlanceFile
-    ) -> None:
-        """Append one entry to the topic FSM's `pending_files` list (Redis-backed,
-        restart-safe). Built exactly as the lab runner builds its FSMContext so the
-        fate hook and the ✅/◀ commit read the same key."""
-        state = FSMContext(
+    def _topic_state(self, group_id: int, thread_id: int | None) -> FSMContext:
+        """The topic's FSM context — the ONE place the key is built, so the
+        writer (`_stash_pending_file`), the reader (`_read_pending_files`) and
+        the lab runner's fate hook can never drift onto different keys."""
+        return FSMContext(
             storage=self._storage,
             key=StorageKey(
                 bot_id=self._bot.id,
@@ -1364,9 +1562,97 @@ class LabIntakeService:
                 thread_id=thread_id,
             ),
         )
+
+    async def _stash_pending_file(
+        self, *, group_id: int, thread_id: int | None, entry: PendingGlanceFile
+    ) -> None:
+        """Append one entry to the topic FSM's `pending_files` list (Redis-backed,
+        restart-safe). Built exactly as the lab runner builds its FSMContext so the
+        fate hook and the ✅/◀ commit read the same key."""
+        state = self._topic_state(group_id, thread_id)
         data = await state.get_data()
         pending = [*data.get("pending_files", []), entry.dump()]
         await state.update_data(pending_files=pending)
+
+    async def _read_pending_files(
+        self, group_id: int, thread_id: int | None
+    ) -> list[PendingGlanceFile]:
+        """The topic's stash, parsed. A malformed entry is dropped, never
+        raised — the stash must not be able to block an intake."""
+        data = await self._topic_state(group_id, thread_id).get_data()
+        parsed = (PendingGlanceFile.parse(raw) for raw in data.get("pending_files", []))
+        return [entry for entry in parsed if entry is not None]
+
+    async def resolve_mixup_answer(
+        self, *, send_id: int, group_id: int, thread_id: int, facts: dict[str, Any]
+    ) -> MixupOutcome:
+        """The worker answered the ONE mix-up question (§4.6a).
+
+        «No mix-up» → every stashed BELT file is handed back for a re-run with
+        the belt disarmed, and the siblings the answer covered are remembered on
+        her send so later files of the pack pass without asking again.
+        «Mixed up» → the whole stashed tail is dropped, nothing is written; the
+        worker files those forms where they belong.
+
+        BOTH branches clear the belt's entries. Leaving them would keep the
+        once-per-pack check permanently true — so a genuinely NEW sibling could
+        never be asked about — and a later RELAY_OUT confirm would carry them as
+        «the glance files it answers»."""
+        entries = await self._read_pending_files(group_id, thread_id)
+        belt = [e for e in entries if e.sibling_names]
+        token = facts.get("file")
+        mixed_up = facts.get("mixed_up")
+        # `isinstance(v, bool)` on purpose: an int 1 is NOT an answer. The token
+        # only VALIDATES that the answer belongs to a hanging question (§5.11's
+        # hallucination bound) — the question is per-PACK, so it never selects
+        # WHICH files re-run.
+        if (
+            not belt
+            or not isinstance(mixed_up, bool)
+            or not any(f"[file {token}]" in e.marker for e in belt)
+        ):
+            logger.warning(
+                "lab_mixup_answer_unmatched",
+                send_id=send_id,
+                file=token,
+                belt_entries=len(belt),
+            )
+            return MixupOutcome(mixed_up=False)
+        keep = [e for e in entries if not e.sibling_names]
+        await self._topic_state(group_id, thread_id).update_data(
+            pending_files=[e.dump() for e in keep]
+        )
+        if not mixed_up:
+            await self._remember_cleared_siblings(send_id, belt)
+        # The stash stores `file_kind` as a plain str (JSON), but the value was
+        # WRITTEN by `_fork_exception` from `ctx.file_kind` — ours, never a
+        # model's — so the cast restores what the round trip erased. A junk
+        # value could only come from a hand-edited FSM entry, and even then it
+        # degrades: `MIME_BY_KIND.get` falls back and the download reads it as
+        # a non-video.
+        files = tuple((e.file_id, cast("FileKind", e.file_kind)) for e in belt)
+        logger.info(
+            "lab_mixup_answer_received",
+            send_id=send_id,
+            mixed_up=mixed_up,
+            files=[f for f, _ in files],
+        )
+        return MixupOutcome(mixed_up=mixed_up, files=() if mixed_up else files)
+
+    async def _remember_cleared_siblings(
+        self, send_id: int, belt: list[PendingGlanceFile]
+    ) -> None:
+        """Union the answered siblings onto the snapshot's ROUND-scoped mark,
+        deduped and order-stable, so later files of the pack pass the belt
+        without a second question."""
+        answered = [name for entry in belt for name in entry.sibling_names]
+
+        def mutate(snap: LabSnapshot) -> tuple[LabSnapshot, list[LabEventRow]]:
+            merged = list(snap.mixup_cleared_names)
+            merged += [n for n in answered if n not in merged]
+            return snap.model_copy(update={"mixup_cleared_names": tuple(merged)}), []
+
+        await self._repo.apply_to_snapshot(send_id, mutate)
 
     async def complete_collection(
         self, send_id: int, *, group_id: int, operator_id: int
@@ -1408,9 +1694,7 @@ class LabIntakeService:
         )
         if not result.get("ok"):
             reason = str(result.get("reason", "unknown"))
-            logger.error(
-                "lab_collect_refused", send_id=send_id, reason=reason
-            )
+            logger.error("lab_collect_refused", send_id=send_id, reason=reason)
             return f"mark_collected refused: {reason}"
         snapshot = await self._repo.read_snapshot(send_id)
         if snapshot.collected:
@@ -1886,5 +2170,3 @@ def _valid_blood_type(raw: str | None, *, send_id: int) -> str | None:
     if raw not in (None, ""):
         logger.warning("lab_blood_type_rejected", send_id=send_id, raw=str(raw))
     return None
-
-

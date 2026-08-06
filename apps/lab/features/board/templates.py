@@ -154,6 +154,15 @@ SILENT_VERDICTS: Final[frozenset[FileVerdict]] = frozenset(
     {FileVerdict.ACCEPTED, FileVerdict.ACCEPTED_STALE}
 )
 
+# queue §8 (owner 2026-08-05): verdicts whose FACT is code's and whose
+# SENTENCE is Claude's. They get NO `_STATUS_LINES` entry — the fixed RU/UZ
+# rejection line the backlog once proposed was WITHDRAWN, emoji included.
+# Read in exactly ONE place, `_post_trail_outcome`, beside the silence rule
+# it sits next to.
+BRAIN_WORDED_VERDICTS: Final[frozenset[FileVerdict]] = frozenset(
+    {FileVerdict.REJECTED_WRONG_DOB}
+)
+
 _STATUS_LINES: dict[FileVerdict, Callable[[], str]] = {
     FileVerdict.REJECTED_FOREIGN: lambda: _t(
         ru="<b>⛔ Другое имя</b>", uz="<b>⛔ Boshqa ism</b>"

@@ -13,7 +13,9 @@ and is visible to everyone. So every rule here is conservative by construction �
 exact-or-substring for slots, a strict per-token distance for names, and an
 escalation wherever the evidence is ambiguous rather than absent.
 
-Pure: no I/O, no logging, no clock. The service layer supplies the facts.
+Pure: no I/O, no logging, no clock. The service layer supplies the facts — and
+that includes the girl's reference BIRTHDATE, which arrives as a parameter
+rather than as a repository lookup, so this module still reads no repo.
 """
 
 from __future__ import annotations
@@ -26,11 +28,13 @@ from typing import TYPE_CHECKING, Any, Final, Literal
 
 from apps.lab.features.board.panels import UZI_VIDEO_SLOT_ID, panel_items
 from apps.lab.models.snapshot import Parameter
-from apps.lab.services.slotting import SlotDecision, SlottingInput
+from apps.lab.services.slotting import DobMismatch, SlotDecision, SlottingInput
 from libs.core.uzbek_latin import latinize_uzbek
 from libs.vision.prompt import DocType
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from apps.lab.models.snapshot import LabSnapshot
     from libs.llm.engine.document_reader import DocumentFacts
     from libs.models.enums import FileKind
@@ -43,6 +47,12 @@ MAX_TOKEN_EDITS: Final[int] = 1
 # surname+given-name pair; one is a coincidence (half the region shares a
 # surname), which is why one match escalates rather than accepts.
 MIN_MATCHED_TOKENS: Final[int] = 2
+
+# The ONE spelling of the printed-birthdate field, imported by the tri-sync
+# guard test. Queue №8 declares it in the eye's strict-core schema; a field
+# asked for but NOT declared comes back empty and the insurance silently does
+# not exist — which is why the guard, not a comment, holds the two together.
+DOB_FIELD: Final[str] = "patient_date_of_birth"
 
 # doc_types that are not an analysis at all — a human sentence answers them.
 _NON_ANALYSIS: Final[frozenset[DocType]] = frozenset(
@@ -58,7 +68,6 @@ _NON_ANALYSIS: Final[frozenset[DocType]] = frozenset(
 _ANALYSIS_DOC_TYPES: Final[frozenset[DocType]] = frozenset(
     (DocType.ANALYSIS_FORM, DocType.CONCLUSION)
 )
-
 
 
 class EscalationReason(StrEnum):
@@ -360,6 +369,91 @@ def _name_escalation(printed_name: str, passport: tuple[str, ...]) -> Escalation
     return None
 
 
+def _ambiguous_sibling(
+    printed_name: str,
+    snapshot: LabSnapshot,
+    arrived_sibling_names: Sequence[str],
+    *,
+    disarm: bool,
+) -> str | None:
+    """The first ARRIVED sibling of the same lab whose name the printed name
+    would ALSO pass for (lab-dob-cross-check §4.6a).
+
+    Re-runs `_name_escalation` — the very gate the file just passed — rather
+    than a parallel comparison, so the belt and the gate are incapable of
+    disagreeing about what «matches» means. The cleared mark rides the snapshot
+    the matcher already holds, so a later file of the same pack costs no extra
+    query. Order is the caller's (`ORDER BY o.id`), so the reported sibling is
+    deterministic."""
+    if disarm:
+        return None
+    cleared = {_normalize(name) for name in snapshot.mixup_cleared_names}
+    passport = _tokens(printed_name)
+    return next(
+        (
+            name
+            for name in arrived_sibling_names
+            if _normalize(name) not in cleared
+            and _name_escalation(name, passport) is None
+        ),
+        None,
+    )
+
+
+def _second_signature(
+    facts: DocumentFacts,
+    snapshot: LabSnapshot,
+    *,
+    printed_name: str,
+    passport_dob: date | None,
+    arrived_sibling_names: Sequence[str],
+    disarm_sibling_belt: bool,
+) -> MatchVerdict | None:
+    """lab-dob-cross-check §4.3/§4.6a — the SECOND signature, or None to carry on.
+
+    Read only once the name gate has PASSED: «the name did match, and the
+    birthdate did not» is the whole meaning of the refusal it can return.
+
+    Two mutually exclusive belts, in this order:
+      * both dates present and DIFFERENT → a `SlottingInput` carrying the
+        mismatch, which the rulebook refuses;
+      * either date missing → the ARRIVED-sibling ambiguity check.
+    Equal dates return None twice over: the file is hers, and the belt is
+    skipped because the date already separated the twins — asking on top of a
+    decision the code just made would be noise."""
+    printed_dob = _parse_form_date(_str(_facts_field(facts, DOB_FIELD)))
+    if printed_dob is not None and passport_dob is not None:
+        if printed_dob == passport_dob:
+            return None
+        # EXACT equality (design §2.3). Linkage tools grade DOB tolerantly
+        # because their job is to FIND the same person; ours is the inverse —
+        # to refuse a DIFFERENT person whose name is already near-identical,
+        # and a tolerant compare would re-open exactly the gap this belt closes.
+        return SlottingInput(
+            file_id="",
+            name_match=True,
+            is_form=True,
+            # No slot is claimed: the rulebook refuses before any claim could
+            # matter, so claiming one would be a fact nobody may act on.
+            in_panel=False,
+            form_date=_parse_form_date(_str(_facts_field(facts, "form_date"))),
+            decisions=[],
+            seen_description=_seen_description(facts, printed_name),
+            dob_mismatch=DobMismatch(printed=printed_dob, passport=passport_dob),
+        )
+
+    sibling = _ambiguous_sibling(
+        printed_name, snapshot, arrived_sibling_names, disarm=disarm_sibling_belt
+    )
+    if sibling is None:
+        return None
+    return Escalation(
+        EscalationReason.DISPUTED_MATCH,
+        f"printed_name={printed_name!r} also matches arrived "
+        f"sibling {sibling!r} (same lab, arrival pressed)",
+    )
+
+
 def _was_read(doc_type: DocType | None, facts: DocumentFacts) -> bool:
     """Did the eye actually SEE this file?
 
@@ -373,7 +467,13 @@ def _was_read(doc_type: DocType | None, facts: DocumentFacts) -> bool:
 
 
 def match_perception(
-    facts: DocumentFacts, snapshot: LabSnapshot, file_kind: FileKind
+    facts: DocumentFacts,
+    snapshot: LabSnapshot,
+    file_kind: FileKind,
+    *,
+    passport_dob: date | None = None,
+    arrived_sibling_names: Sequence[str] = (),
+    disarm_sibling_belt: bool = False,
 ) -> MatchVerdict:
     """The whole matcher: one reading + her panel → slots, or an escalation.
 
@@ -381,6 +481,10 @@ def match_perception(
     file yields no reliable name and no reliable analysis list, so no later
     rule may fire on its empty fields — the same reason `apply_slotting` checks
     its own unreadable flag first.
+
+    `passport_dob` is keyword-only WITH a default so every shipped 3-positional
+    call site stays valid, and it is a PARAMETER rather than a lookup because
+    this module reads no repo — the service supplies the facts.
     """
     doc_type = _doc_type(facts)
     # A VIDEO that was read at all goes down the video arm: it is either her
@@ -400,6 +504,18 @@ def match_perception(
         whose := _name_escalation(printed_name, _tokens(snapshot.passport_name or ""))
     ) is not None:
         return whose
+
+    if (
+        second := _second_signature(
+            facts,
+            snapshot,
+            printed_name=printed_name,
+            passport_dob=passport_dob,
+            arrived_sibling_names=arrived_sibling_names,
+            disarm_sibling_belt=disarm_sibling_belt,
+        )
+    ) is not None:
+        return second
 
     panel = _panel_of(snapshot)
     decisions: list[SlotDecision] = []

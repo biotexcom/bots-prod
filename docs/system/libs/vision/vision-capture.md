@@ -222,7 +222,8 @@ operator turn — `_perceive` claims the prefetched `DocumentFacts` (or reads li
 `match_perception` routes it in code; `_run_operator` is retired.
 `apps/lab/features/board/handlers.py::_extract_file` returns `(file_id, file_kind, mime)`;
 `apps/lab/services/intake_queue_poller.py` re-derives mime from `file_kind` on a retry
-(`_MIME_BY_KIND`). See `../apps/lab/intake.md`.
+(`MIME_BY_KIND` — public since lab-dob-cross-check gave it a second consumer,
+`intake_batch.resubmit_disarmed`). See `../apps/lab/intake.md`.
 
 ## Files
 - `libs/vision/{reader,route,gemini_reader,claude_reader,frames,prompt}.py`

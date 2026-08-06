@@ -452,3 +452,31 @@ def test_e2e_modules_carry_timeout_mark() -> None:
         "E2E/scenario module missing pytest.mark.timeout in its module-level "
         "pytestmark (testing.md §19):\n" + "\n".join(offenders)
     )
+
+
+# --- lab-acceptance-queue §8: EVERY lab read carries the response schema.
+# The schema is EXHAUSTIVE, so the two facts are one fact: the schema must
+# declare every field the code reads (guarded in tests/libs/vision/
+# test_perception_contract.py), AND every lab read must actually PASS it —
+# a site that forgets it gets an unconstrained answer, which is not wrong but
+# is un-guaranteed, so the DOB gate and the slot fill would depend on the eye's
+# mood instead of on a contract. Registry of (module, required marker); a NEW
+# lab read site adds its row in the phase that ships it.
+_LAB_READ_SITES: tuple[tuple[str, str], ...] = (
+    ("libs/vision/prefetch.py", "perception_schema_for("),
+    ("apps/lab/services/lab_intake_service.py", "perception_schema_for("),
+)
+
+
+def test_every_lab_read_site_passes_the_response_schema() -> None:
+    by_rel = {_rel(p): p for p in iter_repo_files(suffix=".py")}
+    offenders = [
+        f"{rel} — missing {marker!r}" + ("" if rel in by_rel else " (file GONE)")
+        for rel, marker in _LAB_READ_SITES
+        if rel not in by_rel or marker not in by_rel[rel].read_text(encoding="utf-8")
+    ]
+    assert offenders == [], (
+        "a lab read site stopped passing the response schema (queue §8 — "
+        "restore it, or update the registry WITH the phase that moved it):\n"
+        + "\n".join(offenders)
+    )
