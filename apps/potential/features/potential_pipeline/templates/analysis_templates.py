@@ -229,26 +229,6 @@ class ReceiveTemplates:
             uz=f"• {d.name}: {d.value} {d.unit} (norma {d.reference}) {arrow}",
         )
 
-    @staticmethod
-    def pending_identity_line() -> str:
-        return _t(
-            ru="⚠️ жду ответа: та же ли девушка",
-            uz="⚠️ javob kutyapman: o'sha qizmi",
-        )
-
-    @staticmethod
-    def pending_identity_full(other_contact_id: int) -> str:
-        return _t(
-            ru=(
-                f"Нашлось совпадение с карточкой №{other_contact_id} — жду "
-                "подтверждения менеджера, та же ли это девушка"
-            ),
-            uz=(
-                f"№{other_contact_id} karta bilan moslik topildi — "
-                "menejerdan o'sha qiz ekanini tasdiqlashini kutyapman"
-            ),
-        )
-
 
 # f9 §4.10: who voiced the ruling, shown in the answer tail.
 _CLINICIAN_LABEL: dict[str, tuple[str, str]] = {

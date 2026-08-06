@@ -11,7 +11,6 @@ from apps.potential.models.doctor_1st_state import Doctor1stState
 from apps.potential.models.doctor_2nd_state import Doctor2ndState
 from apps.potential.models.enums import CardMode
 from apps.potential.models.finale import FinalePreconditions
-from apps.potential.models.pending_identity import PendingIdentity
 from apps.potential.models.track_state import (
     CokeState,
     DifTrackState,
@@ -60,11 +59,11 @@ class PotentialCardData:
     # pre-S6 test factories that don't compute preconditions; handlers and
     # renderers must read `met` and treat False as "no finalize button".
     finale_preconditions: FinalePreconditions = field(default=_NOT_FINALIZABLE)
-    # 1d read-models (§D-4.8/§D-4.3): the 💬 unread-from-lab count and the
-    # ⚠️ «жду ответа: та же ли девушка» flag — threaded from the shared fold.
+    # 1d read-model (§D-4.8): the 💬 unread-from-lab count, threaded from the
+    # shared fold. (The ⚠️ same-girl-question flag was REMOVED with the banner —
+    # queue №2: the reminder lives in the dialog, not on the card.)
     unseen_lab_msgs: int = 0
     unseen_doctor_msgs: int = 0  # f7 §4.10
-    pending_identity: PendingIdentity | None = None
     # fix-3 §4.5: the ONE age/program rule, computed per fetch — renders/handlers
     # derive colors + guards from it on EVERY render.
     age_block: ProgramAgeBlock | None = None

@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: fa86eceb2 · symbols 966 · documented 271 · undocumented 695 -->
+<!-- generated: 793296992 · symbols 961 · documented 269 · undocumented 692 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -13,7 +13,7 @@
 ## analyses
 `analyses_appointment_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:135`
 `analyses_collected(contact_id, send_id, collected_on, deviations, composed_ru, composed_uz) -> None` · `apps/potential/adapters/lab_sink.py:168`
-`analyses_owes_reason(analyses) -> bool` — F2-43: the lab's bare-fact auto-close is NOT the end of the action — · `apps/potential/features/potential_pipeline/render/main_card.py:247`
+`analyses_owes_reason(analyses) -> bool` — F2-43: the lab's bare-fact auto-close is NOT the end of the action — · `apps/potential/features/potential_pipeline/render/main_card.py:229`
 
 ## append
 `append(contact_id, event_type, payload, created_by) -> int` — Append the event, then repaint whoever is looking at her. · `apps/potential/adapters/mirror_writer.py:37`
@@ -138,7 +138,7 @@
 `build_b_winner_line(row, today) -> TrackLine | None` — The girl's ONE track-B line — the SAME line the card renders (F2-24). · `apps/potential/features/potential_pipeline/render/track_b_stage_view.py:50`
 `build_callback_confirm_keyboard(contact_id) -> InlineKeyboardMarkup` — Single `[◀ К списку]` row using the existing BACK_TO_LIST callback. · `apps/potential/features/potential_pipeline/render/callback_confirm.py:99`
 `build_callback_confirm_text(card) -> str` — Header + body for the '↩️ Вернули в обзвон' confirmation card. · `apps/potential/features/potential_pipeline/render/callback_confirm.py:60`
-`build_candidate_row(contact, events, now) -> CandidateRow` — Fold one contact into a fully-computed CandidateRow. · `apps/potential/services/track_state/fold.py:230`
+`build_candidate_row(contact, events, now) -> CandidateRow` — Fold one contact into a fully-computed CandidateRow. · `apps/potential/services/track_state/fold.py:193`
 `build_card_selection_row(data) -> list[InlineKeyboardButton]` · `apps/potential/features/potential_pipeline/render/keyboard_parts.py:49`
 `build_coke_lines(coke, today) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_a_line.py:64`
 `build_coke_track_line(coke, today, prev_close) -> TrackLine | None` · `apps/potential/features/potential_pipeline/render/track_a_line.py:36`
@@ -156,11 +156,10 @@
 `build_list_keyboard(data) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/list_view.py:169`
 `build_list_text(data, today) -> str` · `apps/potential/features/potential_pipeline/render/list_view.py:90`
 `build_main_card_header(card, program_type) -> str` · `apps/potential/features/potential_pipeline/render/header.py:49`
-`build_main_card_keyboard(card, webapp_url) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/main_card.py:398`
-`build_main_card_text(card) -> str` · `apps/potential/features/potential_pipeline/render/main_card.py:66`
+`build_main_card_keyboard(card, webapp_url) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/main_card.py:380`
+`build_main_card_text(card) -> str` · `apps/potential/features/potential_pipeline/render/main_card.py:63`
 `build_negative_event_suggestion(events) -> Suggestion | None` — Find the LATEST negative event and wrap as a Suggestion. · `apps/potential/services/history_suggestion.py:147`
 `build_pagination_row(data, page_callback) -> list[InlineKeyboardButton]` · `apps/potential/features/potential_pipeline/render/keyboard_parts.py:68`
-`build_pending_identity_part(card) -> str` — 1d §D-4.3: the ⚠️ «жду ответа: та же ли девушка» line + accordion — · `apps/potential/features/potential_pipeline/render/main_card.py:102`
 `build_period_lines(period, today) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_a_line.py:123`
 `build_search_keyboard(query, data) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/search_view.py:30`
 `build_sub_coke_keyboard(contact_id, extension_count) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/sub_coke.py:63`
@@ -175,8 +174,8 @@
 `build_sub_period_text(card, state, now) -> str` · `apps/potential/features/potential_pipeline/render/sub_period.py:42`
 `build_sub_track_a_menu_keyboard(card) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/sub_track_a_menu.py:75`
 `build_sub_track_a_menu_text(card, today) -> str` · `apps/potential/features/potential_pipeline/render/sub_track_a_menu.py:40`
-`build_sub_track_b_menu_keyboard(card) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/sub_track_b_menu.py:108`
-`build_sub_track_b_menu_text(card, today) -> str` · `apps/potential/features/potential_pipeline/render/sub_track_b_menu.py:82`
+`build_sub_track_b_menu_keyboard(card) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/sub_track_b_menu.py:104`
+`build_sub_track_b_menu_text(card, today) -> str` · `apps/potential/features/potential_pipeline/render/sub_track_b_menu.py:81`
 `build_sub_treatment_keyboard(contact_id) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/sub_treatment.py:80`
 `build_sub_treatment_text(card, now) -> str` · `apps/potential/features/potential_pipeline/render/sub_treatment.py:46`
 `build_subcard_header(card, program_type) -> str` · `apps/potential/features/potential_pipeline/render/header.py:73`
@@ -252,7 +251,6 @@
 `compute_finality(events) -> FinalState | None` — Return the most recent finalization event, or None if still active. · `apps/potential/services/track_state/finality.py:41`
 `compute_gate_verdict(row, today, entered_state_on) -> GateVerdict` — fresh / idle / overdue / clean for one roster contact. · `apps/potential/services/track_state/gate_verdict.py:44`
 `compute_is_fresh_cycle(events) -> bool` · `apps/potential/services/track_state/fresh_cycle.py:30`
-`compute_pending_identity(events) -> PendingIdentity | None` — The LAST IDENTITY_CHECK_PENDING not yet answered by a NEWER · `apps/potential/services/track_state/fold.py:140`
 `compute_period(events, now) -> PeriodState` — Pure fold for period sub-track only. · `apps/potential/services/track_state/period.py:26`
 `compute_primaries(events) -> PrimariesState` — Fold the cycle's accepted-analysis milestones into the boundary state. · `apps/potential/services/track_state/primaries.py:88`
 `compute_priority_group(row) -> PriorityGroup` · `apps/potential/services/track_state/priority.py:104`
@@ -260,7 +258,7 @@
 `compute_question_state(events) -> QuestionState` — Fold the girl's questions — one per PERFORMER (fix-5), plus the shipped · `apps/potential/services/track_state/question_state.py:337`
 `compute_sort_key(row, today) -> tuple[int, int, float, int]` — Return `(group_order, within_group_key, -pipeline_ts, -id)`. · `apps/potential/services/track_state/sort_key.py:61`
 `compute_sub_counts(rows, category) -> dict[SubFilterKind, int]` · `apps/potential/services/track_state/filter_predicates.py:88`
-`compute_track_b_btn_style(card, track_c, anketa_incomplete) -> ButtonStyle` — S32 color rules: other_active > own_active > anketa > blue. · `apps/potential/features/potential_pipeline/render/main_card.py:269`
+`compute_track_b_btn_style(card, track_c, anketa_incomplete) -> ButtonStyle` — S32 color rules: other_active > own_active > anketa > blue. · `apps/potential/features/potential_pipeline/render/main_card.py:251`
 `compute_track_c(events, now) -> OtherTrackState` · `apps/potential/services/track_state/other.py:67`
 `compute_track_d(events) -> DifTrackState` · `apps/potential/services/track_state/dif.py:32`
 `compute_treatment(events, now) -> TreatmentState` · `apps/potential/services/track_state/compute_treatment.py:28`
@@ -281,7 +279,7 @@
 ## count
 `count_active(telegram_id) -> int` — Total active pipeline contacts for trainee (no filter). · `apps/potential/repositories/contact_potential_repo.py:81`
 `count_active(telegram_id) -> int` · `apps/potential/repositories/protocols.py:123`
-`count_active_actions(card) -> int` — Count active actions among the 5 tracks (period, coke, analyses, DIF, flight). · `apps/potential/features/potential_pipeline/render/main_card.py:200`
+`count_active_actions(card) -> int` — Count active actions among the 5 tracks (period, coke, analyses, DIF, flight). · `apps/potential/features/potential_pipeline/render/main_card.py:182`
 
 ## dif
 `dif_entry_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:254`
@@ -311,7 +309,7 @@
 ## drain
 `drain_pending_archive_confirm_renders() -> None` · `apps/potential/features/potential_pipeline/render/archive_confirm.py:129`
 `drain_pending_callback_confirm_renders() -> None` · `apps/potential/features/potential_pipeline/render/callback_confirm.py:168`
-`drain_pending_card_renders() -> None` · `apps/potential/features/potential_pipeline/render/main_card.py:549`
+`drain_pending_card_renders() -> None` · `apps/potential/features/potential_pipeline/render/main_card.py:531`
 `drain_pending_dispatch_tasks() -> None` — Await the supervised f&f dispatch + forward tasks (E2E teardown §21). · `apps/potential/services/doctor_dispatch.py:190`
 `drain_pending_filter_renders() -> None` · `apps/potential/features/potential_pipeline/render/filter_view.py:239`
 `drain_pending_list_renders() -> None` · `apps/potential/features/potential_pipeline/render/list_view.py:282`
@@ -323,7 +321,7 @@
 `drain_pending_sub_other_renders() -> None` · `apps/potential/features/potential_pipeline/render/sub_other.py:156`
 `drain_pending_sub_period_renders() -> None` · `apps/potential/features/potential_pipeline/render/sub_period.py:158`
 `drain_pending_sub_track_a_menu_renders() -> None` · `apps/potential/features/potential_pipeline/render/sub_track_a_menu.py:151`
-`drain_pending_sub_track_b_menu_renders() -> None` · `apps/potential/features/potential_pipeline/render/sub_track_b_menu.py:204`
+`drain_pending_sub_track_b_menu_renders() -> None` · `apps/potential/features/potential_pipeline/render/sub_track_b_menu.py:200`
 `drain_pending_sub_treatment_renders() -> None` · `apps/potential/features/potential_pipeline/render/sub_treatment.py:154`
 
 ## duty
@@ -363,7 +361,7 @@
 `fire(contact_id, event_type, payload) -> None` — Schedule `on_event` behind the caller — SUPERVISED (named task + · `apps/potential/services/mirror.py:372`
 `fire_and_forget_archive_confirm_render(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/archive_confirm.py:114`
 `fire_and_forget_callback_confirm_render(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/callback_confirm.py:153`
-`fire_and_forget_card_render(bot, telegram_id, card, msg_id, webapp_url) -> None` · `apps/potential/features/potential_pipeline/render/main_card.py:527`
+`fire_and_forget_card_render(bot, telegram_id, card, msg_id, webapp_url) -> None` · `apps/potential/features/potential_pipeline/render/main_card.py:509`
 `fire_and_forget_filter_keyboard(bot, chat_id, message_id, active, counts, data) -> None` · `apps/potential/features/potential_pipeline/render/filter_view.py:185`
 `fire_and_forget_filter_with_list(bot, chat_id, message_id, list_text, active, counts, data, sub_filter, sub_counts) -> None` · `apps/potential/features/potential_pipeline/render/filter_view.py:209`
 `fire_and_forget_list_render(bot, telegram_id, data, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/list_view.py:267`
@@ -375,7 +373,7 @@
 `fire_and_forget_sub_other_render(bot, telegram_id, card, state, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_other.py:134`
 `fire_and_forget_sub_period_render(bot, telegram_id, card, state, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_period.py:136`
 `fire_and_forget_sub_track_a_menu_render(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_track_a_menu.py:131`
-`fire_and_forget_sub_track_b_menu_render(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_track_b_menu.py:184`
+`fire_and_forget_sub_track_b_menu_render(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_track_b_menu.py:180`
 `fire_and_forget_sub_treatment_render(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_treatment.py:134`
 `fire_dispatch(service, contact_id, send_id) -> None` — Supervised fire-and-forget dispatch — strong-ref set + done-callback that · `apps/potential/services/doctor_dispatch.py:149`
 `fire_forward(service, contact_id, verdict_payload) -> None` — ф6 T8: supervised f&f donor-slice forward — mirrors `fire_dispatch`. The · `apps/potential/services/doctor_dispatch.py:174`
@@ -387,7 +385,7 @@
 `flight_reschedule_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:294`
 
 ## fold
-`fold_card_states(events, now, block) -> FoldedStates` — Fold all track states: 4 common tracks + 4 per-stage Track B boxes. · `apps/potential/services/track_state/fold.py:173`
+`fold_card_states(events, now, block) -> FoldedStates` — Fold all track states: 4 common tracks + 4 per-stage Track B boxes. · `apps/potential/services/track_state/fold.py:137`
 `fold_report_contact(contact, events, now) -> CandidateRow` · `apps/potential/services/report/contact_fold.py:15`
 
 ## for
@@ -421,7 +419,7 @@
 `get_for_contact_on_conn(conn, contact_id) -> list[CandidateEvent]` — Same read on the CALLER's connection — for checks inside a transaction. · `apps/potential/repositories/candidate_events_repo.py:278`
 `get_for_contact_on_conn(conn, contact_id) -> list[CandidateEvent]` — Same read on the caller's connection — for checks inside a transaction. · `apps/potential/repositories/protocols.py:73`
 `get_handler_state(tid) -> tuple[int | None, PotentialUIState]` — Read main_msg_id + UI state in one Redis round-trip (S22d §19). · `apps/potential/repositories/redis_potential_session.py:120`
-`get_missing_anketa_fields(contact, has_phones) -> list[str]` — S32: return list of missing required fields (8-field validation). · `apps/potential/features/potential_pipeline/render/main_card.py:172`
+`get_missing_anketa_fields(contact, has_phones) -> list[str]` — S32: return list of missing required fields (8-field validation). · `apps/potential/features/potential_pipeline/render/main_card.py:154`
 `get_page(telegram_id, filter_, offset, limit) -> list[ContactRow]` — One SQL, partial index `idx_contacts_pipeline_active` picks rows. · `apps/potential/repositories/contact_potential_repo.py:35`
 `get_page(telegram_id, filter_, offset, limit) -> list[ContactRow]` · `apps/potential/repositories/protocols.py:109`
 `get_program_type(contact_id) -> str | None` — Current persisted program_type (NULL until the first choice). · `apps/potential/repositories/contact_potential_repo.py:126`
@@ -460,7 +458,7 @@
 
 ## is
 `is_a_active(period, coke) -> bool` · `apps/potential/services/track_state/priority.py:15`
-`is_any_track_active(card) -> bool` · `apps/potential/features/potential_pipeline/render/main_card.py:290`
+`is_any_track_active(card) -> bool` · `apps/potential/features/potential_pipeline/render/main_card.py:272`
 `is_d_active(td) -> bool` · `apps/potential/services/track_state/priority.py:19`
 `is_d_flight(td) -> bool` · `apps/potential/services/track_state/priority.py:25`
 `is_donor_rejected(events) -> bool` — True when the LATEST 🥼🥼 verdict is a rejection (B10 block / B5 · `apps/potential/services/track_state/effective_program.py:87`
@@ -468,7 +466,7 @@
 `is_overdue(folded, now) -> bool` — A girl is overdue if any OPEN stage's due date is past `now`. · `apps/potential/services/report/girl_sort.py:133`
 `is_surrogate_reject_event(ev) -> bool` — Is THIS single event a surrogate rejection? The one home of the rule · `apps/potential/services/track_state/effective_program.py:26`
 `is_surrogate_rejected(events) -> bool` — True when her LATEST 🥼 ruling is a rejection — the standing block the · `apps/potential/services/track_state/effective_program.py:62`
-`is_track_d_active(card) -> bool` · `apps/potential/features/potential_pipeline/render/main_card.py:195`
+`is_track_d_active(card) -> bool` · `apps/potential/features/potential_pipeline/render/main_card.py:177`
 
 ## lab
 `lab_came(contact_id, send_id, came_on) -> None` · `apps/potential/adapters/lab_sink.py:127`
@@ -547,11 +545,6 @@
 ## passport
 `passport_stale_note(read_date) -> str` — vision-speed §4.5: a NOTE the brain relays as its one extra caveat · `apps/potential/mcp_producer_messages.py:65`
 `passport_unavailable(passport_id) -> str` · `apps/potential/mcp_producer_messages.py:144`
-
-## pending
-`pending_doctor_verdict(card) -> PendingDoctor | None` — Which doctor stage still awaits a conclusion, or None. · `apps/potential/services/track_state/pending_verdict.py:17`
-`pending_identity_full(other_contact_id) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:239`
-`pending_identity_line() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:232`
 
 ## period
 `period_cancel_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:118`
@@ -690,7 +683,7 @@
 `render_filter_keyboard_only(bot, chat_id, message_id, active, counts, data) -> None` · `apps/potential/features/potential_pipeline/render/filter_view.py:140`
 `render_filter_with_list(bot, chat_id, message_id, list_text, active, counts, data, sub_filter, sub_counts) -> None` · `apps/potential/features/potential_pipeline/render/filter_view.py:153`
 `render_list(bot, telegram_id, data, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/list_view.py:236`
-`render_main_card(bot, telegram_id, card, msg_id, webapp_url) -> None` — Phase S12 §1 — render with `parse_mode=HTML` for `<blockquote>` support. · `apps/potential/features/potential_pipeline/render/main_card.py:493`
+`render_main_card(bot, telegram_id, card, msg_id, webapp_url) -> None` — Phase S12 §1 — render with `parse_mode=HTML` for `<blockquote>` support. · `apps/potential/features/potential_pipeline/render/main_card.py:475`
 `render_neg_event_line(ev, lang, coke) -> str` · `apps/potential/features/potential_pipeline/render/neg_event_line.py:34`
 `render_search_keyboard_only(bot, chat_id, message_id, query, data) -> None` · `apps/potential/features/potential_pipeline/render/search_view.py:84`
 `render_search_with_list(bot, chat_id, message_id, list_text, query, data) -> None` · `apps/potential/features/potential_pipeline/render/search_view.py:126`
@@ -700,7 +693,7 @@
 `render_sub_other(bot, telegram_id, card, state, msg_id, now) -> None` · `apps/potential/features/potential_pipeline/render/sub_other.py:95`
 `render_sub_period(bot, telegram_id, card, state, msg_id, now) -> None` · `apps/potential/features/potential_pipeline/render/sub_period.py:98`
 `render_sub_track_a_menu(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_track_a_menu.py:99`
-`render_sub_track_b_menu(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_track_b_menu.py:152`
+`render_sub_track_b_menu(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_track_b_menu.py:148`
 `render_sub_treatment(bot, telegram_id, card, msg_id, now) -> None` · `apps/potential/features/potential_pipeline/render/sub_treatment.py:98`
 
 ## repost
@@ -803,8 +796,8 @@
 `unknown_program(program, programs) -> str` · `apps/potential/mcp_producer_messages.py:76`
 
 ## verdict
-`verdict_label_for(verdict, has_treatment, has_retake) -> VerdictLabel | None` — Map a folded verdict + its plan to the label — ONE pure function, so the · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:322`
-`verdict_label_line(label) -> str` — `**Подходит**` — bold, own line, bilingual (F2-59, owner 2026-07-27). · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:312`
+`verdict_label_for(verdict, has_treatment, has_retake) -> VerdictLabel | None` — Map a folded verdict + its plan to the label — ONE pure function, so the · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:302`
+`verdict_label_line(label) -> str` — `**Подходит**` — bold, own line, bilingual (F2-59, owner 2026-07-27). · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:292`
 `verdict_ok_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:151`
 `verdict_opener(state, plan, stage) -> str` — F2-59: the BOLD outcome label that opens THIS doctor's accordion. · `apps/potential/features/potential_pipeline/render/track_line.py:145`
 `verdict_rejected_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:174`
@@ -874,6 +867,7 @@
 `notify(contact_id, performer) -> None` — Post (or re-post) this performer's round to the girl's manager. · `apps/potential/services/thread_notify.py:81`
 `now_bucket(item, folded) -> FunnelColumn | NowBucket | None` — Classify a girl into EXACTLY ONE current-state bucket for the `now` · `apps/potential/services/report/girl_sort.py:92`
 `on_event(contact_id, event_type, payload) -> None` — Post-commit hook — NEVER raises. · `apps/potential/services/mirror.py:134`
+`pending_doctor_verdict(card) -> PendingDoctor | None` — Which doctor stage still awaits a conclusion, or None. · `apps/potential/services/track_state/pending_verdict.py:17`
 `pre_entry_decision(ruling) -> tuple[int, int | None]` — f9 §4.6 step 1: append the pre-entry ruling. · `apps/potential/adapters/doctor_sink.py:163`
 `programs_sheet_title() -> str` · `apps/potential/services/report/templates/summary.py:85`
 `recompute(telegram_id) -> bool` — Fold the roster, refresh the cache, return the new flag. · `apps/potential/services/obzvon_gate_service.py:79`
@@ -907,7 +901,7 @@
 `truncation_hint() -> str` — Shown when treatment description has been truncated for display. · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:120`
 `try_rerender_potential_card(telegram_id, contact_id, card_fetcher, session, bot, webapp_url) -> None` · `apps/potential/services/webapp_card_rerender.py:27`
 `unlink(tid) -> None` — Full cleanup for deactivation procedure (architecture §18). · `apps/potential/repositories/redis_potential_session.py:188`
-`unread_partner_message_events(events, event_type, direction, section) -> list[CandidateEvent]` — The generalized unseen fold (§D-4.8 + f7 Clarify 1): one pass collects · `apps/potential/services/track_state/fold.py:102`
+`unread_partner_message_events(events, event_type, direction, section) -> list[CandidateEvent]` — The generalized unseen fold (§D-4.8 + f7 Clarify 1): one pass collects · `apps/potential/services/track_state/fold.py:99`
 `with_riding_question(host, question) -> TrackLine` — История А (change 16): an OPEN admission question asked while the doctor's · `apps/potential/features/potential_pipeline/render/track_line.py:105`
 
 ## types
@@ -974,7 +968,7 @@
 `FinalizedNav` — What ONE committed finalization's screen tail needs to know. · `apps/potential/features/potential_pipeline/handlers/navigate_to_list.py:42`
 `FlightRescheduler` · `apps/potential/services/protocols.py:475`
 `FlownMarker` · `apps/potential/services/protocols.py:449`
-`FoldedStates` — The shared track states folded from one event list, once. · `apps/potential/services/track_state/fold.py:70`
+`FoldedStates` — The shared track states folded from one event list, once. · `apps/potential/services/track_state/fold.py:68`
 `FunnelColumn` · `apps/potential/services/report/enums.py:23`
 `GateResult` — One roster fold outcome (named fields, not a positional tuple). · `apps/potential/services/obzvon_gate_service.py:42`
 `HeaderTemplates` · `apps/potential/services/report/templates/headers.py:14`
@@ -1000,7 +994,6 @@
 `OtherSaver` · `apps/potential/services/protocols.py:273`
 `OtherTrackState` · `apps/potential/models/track_state.py:61`
 `PassportRecord` · `apps/potential/repositories/passport_repo.py:27`
-`PendingIdentity` · `apps/potential/models/pending_identity.py:16`
 `PeriodCancelTemplates` · `apps/potential/features/potential_pipeline/templates/period_templates.py:139`
 `PeriodCanceller` · `apps/potential/services/protocols.py:118`
 `PeriodKind` · `apps/potential/models/period_enums.py:4`
@@ -1015,7 +1008,7 @@
 `PlanStep` — One executable plan step, doctor-attributed, with live started/done marks. · `apps/potential/services/track_state/verdict_plan.py:46`
 `PotFilterAction` — Filter-menu meta actions (Phase S7). · `apps/potential/models/enums.py:135`
 `PotSearchAction` · `apps/potential/models/enums.py:148`
-`PotentialCardData` · `apps/potential/models/card_data.py:43`
+`PotentialCardData` · `apps/potential/models/card_data.py:42`
 `PotentialUIState` · `apps/potential/repositories/redis_potential_session.py:42`
 `PrimariesState` — The cycle's primaries picture. `started` is the boundary both phases read. · `apps/potential/services/track_state/primaries.py:30`
 `PriorityGroup` — List grouping order (NEW first, IDLE last). · `apps/potential/models/enums.py:210`
@@ -1068,7 +1061,7 @@
 `TreatmentCompleter` · `apps/potential/services/protocols.py:174`
 `TreatmentProlonger` · `apps/potential/services/protocols.py:222`
 `TreatmentState` · `apps/potential/models/treatment_state.py:11`
-`VerdictLabel` — The nine outcomes the doctor accordion names in full (owner 2026-07-27, · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:261`
+`VerdictLabel` — The nine outcomes the doctor accordion names in full (owner 2026-07-27, · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:241`
 `VerdictPlanState` — Both doctors' latest plans folded into one attributed, mark-aware picture. · `apps/potential/services/track_state/verdict_plan.py:61`
 
 ## errors

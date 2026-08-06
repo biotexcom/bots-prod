@@ -25,7 +25,6 @@ from apps.potential.features.potential_pipeline.render.header import (
 )
 from apps.potential.features.potential_pipeline.render.main_card import (
     analyses_owes_reason,
-    build_pending_identity_part,
 )
 from apps.potential.features.potential_pipeline.render.program_line import (
     compute_effective_program,
@@ -96,9 +95,6 @@ def build_sub_track_b_menu_text(
             parts.append(f"{tl.text}\n{accordion}")
         else:
             parts.append(tl.text)
-    pending = build_pending_identity_part(card)
-    if pending:
-        parts.append(pending)
     body = "\n".join(parts)
     if body:
         return f"{header}\n\n{body}"

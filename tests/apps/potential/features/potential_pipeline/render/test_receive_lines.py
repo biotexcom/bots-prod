@@ -1,11 +1,12 @@
 """Receive renders (1d §D-4.3): 🔵 came/waiting, 🟢 deviations accordion /
-clean-panel line, 🔴 lab no-show + bare-fact accordion, idle 🔴, the pending
-identity line, and the removed ACTIVE accordion gate (C8)."""
+clean-panel line, 🔴 lab no-show + bare-fact accordion, idle 🔴, the RETIRED
+pending-identity banner (queue №2 — it must never render again), and the
+removed ACTIVE accordion gate (C8)."""
 
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -25,22 +26,23 @@ from apps.potential.features.potential_pipeline.templates.analysis_templates imp
     ReceiveTemplates,
 )
 from apps.potential.models.analyses_state import AnalysesState, Deviation
+from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.card_data import PotentialCardData
 from apps.potential.models.enums import (
     CardMode,
+    EventType,
     PriorityGroup,
     TrackBStageKind,
     TrackStateKind,
 )
 from apps.potential.models.list_page import CandidateRow
-from apps.potential.models.pending_identity import PendingIdentity
 from apps.potential.models.track_state import (
     CokeState,
     DifTrackState,
     OtherTrackState,
     PeriodState,
 )
-from apps.potential.models.treatment_state import TreatmentState
+from apps.potential.services.track_state.fold import fold_card_states
 from libs.core.i18n import _lang_var
 from libs.models.contact import Contact
 
@@ -120,11 +122,27 @@ def uz() -> Iterator[None]:
         _lang_var.reset(t)
 
 
-def _card(
+def _ev(
+    event_type: EventType,
+    payload: dict[str, object],
     *,
-    analyses: AnalysesState | None = None,
-    pending_identity: PendingIdentity | None = None,
-) -> PotentialCardData:
+    ev_id: int,
+) -> CandidateEvent:
+    return CandidateEvent(
+        id=ev_id,
+        contact_id=42,
+        event_type=event_type,
+        payload=payload,
+        created_at=datetime(2026, 7, 5, tzinfo=UTC),
+        created_by=1,
+    )
+
+
+def _card_from_events(events: list[CandidateEvent]) -> PotentialCardData:
+    """Build the card the way `TraineeCardService.fetch_card` does — events go
+    through the shared fold, so a render test sees exactly what production
+    renders. Keep the field list in step with `card_service.py`."""
+    f = fold_card_states(events, now=_TODAY)
     return PotentialCardData(
         contact=Contact(
             id=42,
@@ -133,15 +151,21 @@ def _card(
             updated_at=datetime(2026, 4, 1),
         ),
         phones=[],
-        events=[],
-        period=PeriodState(),
-        coke=CokeState(),
-        analyses=analyses or AnalysesState(),
-        treatment=TreatmentState(),
-        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
-        final=None,
-        mode=CardMode.NORMAL,
-        pending_identity=pending_identity,
+        events=events,
+        period=f.period,
+        coke=f.coke,
+        analyses=f.analyses,
+        treatment=f.treatment,
+        doctor_1st=f.doctor_1st,
+        doctor_2nd=f.doctor_2nd,
+        track_c=f.track_c,
+        track_d=f.track_d,
+        final=f.final,
+        mode=f.mode,
+        unseen_lab_msgs=f.unseen_lab_msgs,
+        unseen_doctor_msgs=f.unseen_doctor_msgs,
+        verdict_plan=f.verdict_plan,
+        question=f.question,
     )
 
 
@@ -297,22 +321,28 @@ def test_idle_reasoned_no_show_stays_cross() -> None:
     assert line.startswith("💤 ❌ 🧪")
 
 
-# ---- pending identity line ---------------------------------------------------
+# ---- pending identity: the banner is GONE from both surfaces -----------------
 
 
-def test_pending_identity_line_on_card_and_submenu() -> None:
-    pending = PendingIdentity(other_contact_id=7, matched_on=("phone",))
-    card = _card(pending_identity=pending)
+def test_no_pending_identity_banner_on_card_or_submenu() -> None:
+    """№2 (queue §2, owner «это не надо ни в списке ни в карточке — он зайдёт
+    ещё раз…»): an unanswered same-girl question never reaches the card body or
+    the track-B submenu. The event and `identity_search`'s `pending` flag stay
+    alive — the reminder lives in the DIALOG now, not on the card."""
+    card = _card_from_events(
+        [
+            _ev(
+                EventType.IDENTITY_CHECK_PENDING,
+                {"other_contact_id": 777, "matched_on": ["phone"]},
+                ev_id=1,
+            )
+        ]
+    )
     body = _build_card_body(card, today=_TODAY)
-    assert ReceiveTemplates.pending_identity_line() in body
     submenu = build_sub_track_b_menu_text(card, today=_TODAY)
-    assert ReceiveTemplates.pending_identity_line() in submenu
-    assert "7" in submenu  # the other card № in the accordion
-
-
-def test_no_pending_identity_no_line() -> None:
-    body = _build_card_body(_card(), today=_TODAY)
-    assert ReceiveTemplates.pending_identity_line() not in body
+    for surface in (body, submenu):
+        assert "жду ответа" not in surface
+        assert "777" not in surface
 
 
 # ---- UZ branches (templates.md §11) ------------------------------------------
@@ -324,6 +354,4 @@ def test_uz_branch(uz: None) -> None:
     assert "kun" in ReceiveTemplates.waiting_results(3)
     assert ReceiveTemplates.lab_no_show_fact() != ""
     assert ReceiveTemplates.no_deviations() != ""
-    assert ReceiveTemplates.pending_identity_line() != ""
-    assert ReceiveTemplates.pending_identity_full(7) != ""
     assert "norma" in ReceiveTemplates.deviation_line(_DEVIATION)

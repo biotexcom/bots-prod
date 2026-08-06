@@ -25,9 +25,6 @@ from apps.potential.features.potential_pipeline.render.header import (
 from apps.potential.features.potential_pipeline.render.program_line import (
     compute_effective_program,
 )
-from apps.potential.features.potential_pipeline.templates.analysis_templates import (
-    ReceiveTemplates,
-)
 from apps.potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
@@ -93,22 +90,7 @@ def _build_card_body(card: PotentialCardData, *, today: date | None = None) -> s
             parts.append(f"{tl.text}\n{accordion}")
         else:
             parts.append(tl.text)
-    pending = build_pending_identity_part(card)
-    if pending:
-        parts.append(pending)
     return "\n".join(parts)
-
-
-def build_pending_identity_part(card: PotentialCardData) -> str:
-    """1d §D-4.3: the ⚠️ «жду ответа: та же ли девушка» line + accordion —
-    shown on the card body AND the track-B submenu (NOT the list)."""
-    if card.pending_identity is None:
-        return ""
-    full = ReceiveTemplates.pending_identity_full(
-        card.pending_identity.other_contact_id
-    )
-    accordion = format_full_text_block(full_ru=full, full_uz=full)
-    return f"{ReceiveTemplates.pending_identity_line()}\n{accordion}"
 
 
 def _btn(text: str, action: CardAction) -> InlineKeyboardButton:

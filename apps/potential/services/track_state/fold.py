@@ -25,9 +25,7 @@ from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.doctor_1st_state import Doctor1stState
 from apps.potential.models.doctor_2nd_state import Doctor2ndState
 from apps.potential.models.enums import CardMode, EventType, PriorityGroup
-from apps.potential.models.identity import KEY_ORDER
 from apps.potential.models.list_page import CandidateRow, ContactRow
-from apps.potential.models.pending_identity import PendingIdentity
 from apps.potential.models.track_state import (
     CokeState,
     DifTrackState,
@@ -86,12 +84,11 @@ class FoldedStates:
     doctor_1st: Doctor1stState
     doctor_2nd: Doctor2ndState
     treatment: TreatmentState
-    # 1d read-models (§D-4.8/§D-4.3) — pure folds, restart-proof: the 💬
-    # unread-from-lab count and the ⚠️ same-girl-question-pending flag.
+    # 1d read-model (§D-4.8) — a pure fold, restart-proof: the 💬
+    # unread-from-lab count.
     unseen_lab_msgs: int = 0
     # f7 §4.10: the doctor-section sibling (DOCTOR_MESSAGE direction='doctor').
     unseen_doctor_msgs: int = 0
-    pending_identity: PendingIdentity | None = None
     # ф6 §4.1: the live doctor-plan picture — the ONE source for every plan hint
     # (card + list + advisor STATE), started/done-aware, both doctors attributed.
     verdict_plan: VerdictPlanState = field(default_factory=VerdictPlanState)
@@ -135,39 +132,6 @@ def unread_partner_message_events(
         and ev.id > seen_up_to
         and ev.id not in item_seen
     ]
-
-
-def compute_pending_identity(
-    events: list[CandidateEvent],
-) -> PendingIdentity | None:
-    """The LAST IDENTITY_CHECK_PENDING not yet answered by a NEWER
-    CONTACT_LINK_SUSPECTED or IDENTITY_REFUTED for the same pair (§D-4.3 —
-    confirmed True or False, or a «нет, другая» refusal, all clear the
-    question)."""
-    pending: tuple[int, PendingIdentity] | None = None
-    for ev in events:
-        if ev.event_type == EventType.IDENTITY_CHECK_PENDING:
-            try:
-                other = int(ev.payload["other_contact_id"])
-            except (KeyError, TypeError, ValueError):
-                continue
-            # Canonical + valid-only (mirrors identity_search): a bogus/mis-ordered
-            # key from a corrupt payload can never reach the confrontation render.
-            raw_keys = ev.payload.get("matched_on") or []
-            matched = tuple(k for k in KEY_ORDER if k in raw_keys)
-            pending = (
-                ev.id,
-                PendingIdentity(other_contact_id=other, matched_on=matched),
-            )
-        elif (
-            ev.event_type
-            in (EventType.CONTACT_LINK_SUSPECTED, EventType.IDENTITY_REFUTED)
-            and pending is not None
-            and ev.id > pending[0]
-            and ev.payload.get("other_contact_id") == pending[1].other_contact_id
-        ):
-            pending = None
-    return pending[1] if pending is not None else None
 
 
 def fold_card_states(
@@ -221,7 +185,6 @@ def fold_card_states(
             conversation.for_performer(ConversationPerformer.DOCTOR_1ST).unseen_count
             + conversation.for_performer(ConversationPerformer.DOCTOR_2ND).unseen_count
         ),
-        pending_identity=compute_pending_identity(events),
         verdict_plan=compute_verdict_plan(events),
         question=compute_question_state(events),
     )

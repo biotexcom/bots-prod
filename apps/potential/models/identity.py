@@ -1,7 +1,7 @@
 """Identity-match key — the closed set of evidence a "same person?" match can
 rest on. Shared by the search service (which PRODUCES it) and the models it
-flows into (`IdentityCandidate`, `PendingIdentity`), so one type describes the
-concept everywhere and a bogus key is unrepresentable.
+flows into (`IdentityCandidate`), so one type describes the concept everywhere
+and a bogus key is unrepresentable.
 """
 
 from __future__ import annotations

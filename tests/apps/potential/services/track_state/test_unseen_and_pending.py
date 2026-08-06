@@ -1,5 +1,10 @@
-"""💬 unseen counter + pending-identity read-models (1d §D-4.8/§D-4.3) —
-pure folds over candidate_events; restart-proof by construction (no Redis)."""
+"""💬 unseen-counter read-model (1d §D-4.8) — a pure fold over
+candidate_events; restart-proof by construction (no Redis).
+
+The pending-identity half this file was named after is RETIRED (queue №2): its
+fold, its model and its card banner were deleted, and the open-question reminder
+now lives in the producer dialog. The file keeps its name until T45 renames it
+together with the `lab-receive.md` row that cites it."""
 
 from __future__ import annotations
 
@@ -8,10 +13,8 @@ from datetime import UTC, date, datetime
 from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.enums import EventType
 from apps.potential.models.list_page import ContactRow
-from apps.potential.models.pending_identity import PendingIdentity
 from apps.potential.services.track_state.fold import (
     build_candidate_row,
-    compute_pending_identity,
     unread_partner_message_events,
 )
 
@@ -90,74 +93,6 @@ def test_seen_marker_clears_up_to_id() -> None:
 
 def test_unseen_zero_when_no_messages() -> None:
     assert _unseen_lab([]) == 0
-
-
-def test_pending_identity_set_and_cleared_by_refuted_pair() -> None:
-    pending = _ev(
-        EventType.IDENTITY_CHECK_PENDING,
-        {"other_contact_id": 7, "matched_on": ["phone"]},
-        ev_id=1,
-    )
-    assert compute_pending_identity([pending]) == PendingIdentity(
-        other_contact_id=7, matched_on=("phone",)
-    )
-    refuted = _ev(
-        EventType.CONTACT_LINK_SUSPECTED,
-        {"other_contact_id": 7, "confirmed": False},
-        ev_id=2,
-    )
-    assert compute_pending_identity([pending, refuted]) is None
-
-
-def test_pending_identity_cleared_by_confirmed_pair() -> None:
-    evs = [
-        _ev(
-            EventType.IDENTITY_CHECK_PENDING,
-            {"other_contact_id": 7, "matched_on": ["passport_no"]},
-            ev_id=1,
-        ),
-        _ev(
-            EventType.CONTACT_LINK_SUSPECTED,
-            {"other_contact_id": 7, "confirmed": True},
-            ev_id=2,
-        ),
-    ]
-    assert compute_pending_identity(evs) is None
-
-
-def test_pending_identity_other_pair_does_not_clear() -> None:
-    evs = [
-        _ev(
-            EventType.IDENTITY_CHECK_PENDING,
-            {"other_contact_id": 7, "matched_on": ["dob"]},
-            ev_id=1,
-        ),
-        _ev(
-            EventType.CONTACT_LINK_SUSPECTED,
-            {"other_contact_id": 8, "confirmed": True},  # a DIFFERENT pair
-            ev_id=2,
-        ),
-    ]
-    assert compute_pending_identity(evs) == PendingIdentity(
-        other_contact_id=7, matched_on=("dob",)
-    )
-
-
-def test_pending_identity_earlier_link_does_not_clear() -> None:
-    # Only a link AFTER the pending event answers it.
-    evs = [
-        _ev(
-            EventType.CONTACT_LINK_SUSPECTED,
-            {"other_contact_id": 7, "confirmed": False},
-            ev_id=1,
-        ),
-        _ev(
-            EventType.IDENTITY_CHECK_PENDING,
-            {"other_contact_id": 7, "matched_on": ["phone"]},
-            ev_id=2,
-        ),
-    ]
-    assert compute_pending_identity(evs) is not None
 
 
 def test_candidate_row_carries_unseen() -> None:
