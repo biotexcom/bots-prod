@@ -110,6 +110,25 @@ async def submit_lab_dialog_line(
     cfg = lab_for_chat(registry, msg.chat.id)
     if cfg is None:
         return
+    # Owner, 2026-08-07: «они не будут к боту обращаться, они только писать
+    # могут как диалог с узбекской — в этом вся логика». Claude lives in the
+    # lab's OWN room and nowhere else. The other room is a copy people who do
+    # not read Uzbek can write into: their words reach the operator through the
+    # mirror, and the operator is the one who talks to Claude.
+    #
+    # Stated HERE on purpose. The same outcome already happened by accident —
+    # `by_thread` reads `lab_sends.topic_thread_id`, which holds the PRIMARY
+    # room's thread, so a secondary-room line found no send and was dropped as
+    # «plain group chatter». That is the right behaviour reached by the wrong
+    # road: it was invisible, it said nothing true in the log, and it would
+    # have silently changed the day those columns move onto the surface rows.
+    if msg.chat.id != cfg.primary_room.group_id:
+        logger.info(
+            "lab_dialog_line_not_in_primary_room",
+            chat_id=msg.chat.id,
+            message_id=msg.message_id,
+        )
+        return
     thread_id = msg.message_thread_id
     # fix-3 §4.19 (item t): only a GIRL's topic feeds the dialog — General
     # is board-only and its messages are deleted by the guard before they

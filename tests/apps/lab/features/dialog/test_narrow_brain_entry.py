@@ -15,6 +15,7 @@ from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
+import structlog
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Chat, Message, User
 
@@ -151,3 +152,39 @@ async def test_a_line_that_did_not_enter_still_kept_the_room_alive(
     )
 
     repo.touch_activity.assert_awaited_once_with(5)  # type: ignore[attr-defined]
+
+
+async def test_claude_lives_in_the_labs_own_room_and_nowhere_else() -> None:
+    """Owner 2026-08-07: «они не будут к боту обращаться, они только писать
+    могут как диалог с узбекской — в этом вся логика».
+
+    The second room is a copy people who do not read Uzbek can write into. Their
+    words reach the operator through the mirror; the OPERATOR is the one who
+    talks to Claude. So a line there never enters the conductor — not even one
+    that addresses the bot by name.
+
+    The same outcome already happened by accident (the send lookup reads the
+    primary room's thread column and found nothing). This asserts the DECISION,
+    so it survives those columns moving onto the per-room surface rows.
+    """
+    conductor = AsyncMock()
+    repo = AsyncMock(spec=LabRepository)
+    state = AsyncMock(spec=FSMContext)
+    state.get_data.return_value = {}
+    msg = _message(
+        "@labbot qachon tayyor?",
+        chat=Chat(id=RU_GROUP, type="supergroup"),
+        message_thread_id=77,
+    )
+
+    with structlog.testing.capture_logs() as logs:
+        await submit_lab_dialog_line(
+            msg, state, _REGISTRY, repo, conductor, AsyncMock()
+        )
+
+    conductor.submit.assert_not_awaited()
+    # …and it says so: the old road logged «plain group chatter», which was not
+    # true and would have hidden the day somebody started relying on it.
+    assert any(e["event"] == "lab_dialog_line_not_in_primary_room" for e in logs)
+    # The send is never even looked up — the room decides first.
+    repo.by_thread.assert_not_awaited()
