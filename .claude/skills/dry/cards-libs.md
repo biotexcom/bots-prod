@@ -96,7 +96,7 @@
 
 ### libs.files.pdf_preview
 `libs/files/pdf_preview.py`
-**Card scope:** paths `libs/files/pdf_preview.py` · verified `HEAD`
+**Card scope:** paths `libs/files/pdf_preview.py` · verified `773e009eb`
 - **Use when:** a PDF must be SHOWN as a picture — `first_page_jpeg(data)` renders
   page 1 at 2× and returns JPEG bytes, `None` when the file cannot be drawn
   (encrypted, corrupt, empty). Owner's rule 2026-07-30: a PASSPORT on a card is

@@ -13,7 +13,7 @@
 
 ### libs.telegram.group_sender
 `libs/telegram/group_sender.py`
-**Card scope:** paths `libs/telegram/group_sender.py` · verified `80f77686`
+**Card scope:** paths `libs/telegram/group_sender.py` · verified `773e009eb`
 - **Use when:** ANY send/edit into a forum group — the ONE flood-aware gateway
   (per-chat FIFO paced at ~20 actions/min, RetryAfter pauses the whole queue,
   no-op edit suppression, same-message edit coalescing). Never call
@@ -35,6 +35,9 @@
   `send_document`/`send_video`/`send_media_group`, and the two file sends also
   take `reply_markup` so a single-file confirm carries its button, F2-53),
   `pin_chat_message`;
+  `set_message_reaction` (T36 — a reaction is a paced group action like any
+  other, so the mirror never puts one on the wire itself; an EMPTY sequence IS
+  the removal, which is how Telegram reports one);
   `message_thread_id` accepts the General pseudo-id and translates it to the
   wire-correct `None` (`_general_to_none`, F-2A-1).
 - **NOT for / do not merge with:** demote VETOED — owner 2026-07-08: the doctor
@@ -64,7 +67,7 @@
 
 ### libs.telegram.file_send
 `libs/telegram/file_send.py`
-**Card scope:** paths `libs/telegram/file_send.py` · verified `HEAD`
+**Card scope:** paths `libs/telegram/file_send.py` · verified `773e009eb`
 - **Use when:** posting ONE stored/relayed file into a group OR a DM (queue №1
   2026-08-06 widened `thread_id` to `int | None`, matching aiogram, so the
   brain's DM replies dispatch here too) — `send_file(api,

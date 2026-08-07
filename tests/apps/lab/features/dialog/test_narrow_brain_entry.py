@@ -105,9 +105,7 @@ async def test_a_reply_to_a_bot_message_enters_the_conductor(
     conductor = AsyncMock(spec=TopicTurnConductor)
     send = make_lab_send(send_id=5, lab_id=LAB_ID, topic_thread_id=THREAD_ID)
 
-    await _run(
-        _message(reply_to_message=_quoted(from_bot=True)), conductor, send
-    )
+    await _run(_message(reply_to_message=_quoted(from_bot=True)), conductor, send)
 
     conductor.submit.assert_awaited_once()
     assert conductor.submit.await_args.kwargs["urgent"] is True
@@ -121,9 +119,7 @@ async def test_a_reply_to_another_human_does_not_enter(
     conductor = AsyncMock(spec=TopicTurnConductor)
     send = make_lab_send(send_id=5, lab_id=LAB_ID, topic_thread_id=THREAD_ID)
 
-    await _run(
-        _message(reply_to_message=_quoted(from_bot=False)), conductor, send
-    )
+    await _run(_message(reply_to_message=_quoted(from_bot=False)), conductor, send)
 
     conductor.submit.assert_not_awaited()
 

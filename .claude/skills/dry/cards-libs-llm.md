@@ -58,7 +58,7 @@
 
 ### libs.llm.hooks.claim_guard
 `libs/llm/hooks/claim_guard.py`
-**Card scope:** paths `libs/llm/hooks/claim_guard.py` · verified `2d55b100`
+**Card scope:** paths `libs/llm/hooks/claim_guard.py` · verified `773e009eb`
 - **Use when:** a brain's final text can CLAIM a silent action that a tool call
   must have performed (the doctor observer's `[[SILENT: proposal posted]]` ↔
   `propose_relay` — the f8b relay silent-drop). Build a `ClaimGuard([ToolClaim(
@@ -80,7 +80,16 @@
   field logs `claim_guard_no_final_text` (guard disarmed loudly, never silently).
 - **NOT for / do not merge with:** the collapse form (the brain calls a
   DIFFERENT tool and folds the relay into it — no said-vs-done contradiction,
-  polygon material); generic `[[SILENT: <reason>]]` passes (no claim — the lab
-  operator has nothing to guard today, so it is NOT wired); `libs.flows.
-  brain_dialog` marker parsing (post-turn rendering, not in-turn enforcement).
+  polygon material); `libs.flows.brain_dialog` marker parsing (post-turn
+  rendering, not in-turn enforcement).
+- **The OTHER half — `SelfReportCheck`** (kw-only, `self_check=`): the brain's own
+  `[[SELF: …]]` report vs what its reply actually did. A `travels_out` id is
+  discharged ONE of two ways, never both (`__post_init__` refuses the pair):
+  `relay_tools` names the CALL that raises it (the doctor), or `relay_by_reply`
+  says the REPLY itself IS the outgoing message (the lab since T41 — there is no
+  confirm screen and no button left, so the brain discharges by SAYING something
+  instead of passing silently; `_is_silent_pass` reads both shapes of silence, an
+  explicit `[[SILENT:]]` line and an empty body once every marker is stripped).
+  `selftalk_retry_reason` exists only for a surface whose output is not
+  latin-scripted — asking the lab for it would red every correct Uzbek reply.
 - **Example** (doctor operator provider): `hooks=doctor_claim_guard().hooks()`.

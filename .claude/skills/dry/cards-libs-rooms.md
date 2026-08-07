@@ -16,7 +16,7 @@ later — which is why it lives in `libs/` rather than inside either app.
 
 ### libs.rooms.models
 `libs/rooms/models.py`
-**Card scope:** paths `libs/rooms/models.py` · verified `HEAD`
+**Card scope:** paths `libs/rooms/models.py` · verified `773e009eb`
 - **Use when:** anything names a room concept. `RoomLanguage` (`"ru"|"uz"`),
   `RoomPlace` (`"general"|"girl_topic"`), `CardCopy` (`"board"|"topic"`),
   `OwnerKind`/`FeedKind`/`AuthorKind` as `StrEnum`, and the two frozen carriers:
@@ -33,7 +33,7 @@ later — which is why it lives in `libs/` rather than inside either app.
 
 ### libs.rooms.repo
 `libs/rooms/repo.py`
-**Card scope:** paths `libs/rooms/repo.py` · verified `HEAD`
+**Card scope:** paths `libs/rooms/repo.py` · verified `773e009eb`
 - **Use when:** you need to know which rooms exist, or to record a new one.
   `active_for(owner_kind, owner_id=None)` returns a stable language order —
   passing no owner deliberately returns EVERY room of that kind, which is what a
@@ -53,7 +53,7 @@ later — which is why it lives in `libs/` rather than inside either app.
 
 ### libs.rooms.feed
 `libs/rooms/feed.py`
-**Card scope:** paths `libs/rooms/feed.py` · verified `HEAD`
+**Card scope:** paths `libs/rooms/feed.py` · verified `773e009eb`
 - **Use when:** a line is said, edited, reacted to or deleted in a room. `append`
   is the ONLY insert; `append_edit(previous, text)` writes a NEW row carrying
   `revises`, so the earlier wording survives (queue §11 (7)); `mark_deleted` is
@@ -73,7 +73,7 @@ later — which is why it lives in `libs/` rather than inside either app.
 
 ### libs.rooms.roster
 `libs/rooms/roster.py`
-**Card scope:** paths `libs/rooms/roster.py` · verified `HEAD`
+**Card scope:** paths `libs/rooms/roster.py` · verified `773e009eb`
 - **Use when:** asking «may this person be here, and as what». A room holds lab
   operators, managers, the owner, doctors and nurses at once, and each lives in
   its own table — `is_allowed(lab_id, telegram_id)` and
@@ -96,7 +96,7 @@ later — which is why it lives in `libs/` rather than inside either app.
 
 ### libs.providers.rooms
 `libs/providers/rooms.py`
-**Card scope:** paths `libs/providers/rooms.py` · verified `HEAD`
+**Card scope:** paths `libs/providers/rooms.py` · verified `773e009eb`
 - **Use when:** a handler or service needs `RoomsRepository`, `RoomFeed` or
   `RoomRoster` — inject the type, never construct it. All three are REQUEST-scoped
   thin readers over the shared `asyncpg.Pool`, matching every other repository in
@@ -112,7 +112,7 @@ later — which is why it lives in `libs/` rather than inside either app.
 
 ### libs.rooms.tags
 `libs/rooms/tags.py`
-**Card scope:** paths `libs/rooms/tags.py` · verified `HEAD`
+**Card scope:** paths `libs/rooms/tags.py` · verified `773e009eb`
 - **Use when:** stamping the little word beside a name in a room.
   `tag_for(role, language)` is the whole surface: the SAME doctor gets the Uzbek word in
   the Uzbek room and the Russian one in the Russian room, because a tag says the
@@ -131,7 +131,7 @@ later — which is why it lives in `libs/` rather than inside either app.
 
 ### libs.rooms.translator
 `libs/rooms/translator.py`
-**Card scope:** paths `libs/rooms/translator.py` · verified `HEAD`
+**Card scope:** paths `libs/rooms/translator.py` · verified `773e009eb`
 - **Use when:** a line written in one room's language has to appear in the
   other's. `RoomTranslator` is the PORT (one method: `translate(text, source=,
   target=, contact_id=)`), `GeminiTranslator` the only implementation, and
@@ -155,7 +155,7 @@ later — which is why it lives in `libs/` rather than inside either app.
 
 ### libs.rooms.mirror
 `libs/rooms/mirror.py`
-**Card scope:** paths `libs/rooms/mirror.py` · verified `HEAD`
+**Card scope:** paths `libs/rooms/mirror.py` · verified `773e009eb`
 - **Use when:** something said in one room has to appear in the other.
   `RoomMirror.mirror_message(origin=, twin=, msg=)` is the whole surface;
   `MirrorMessage` / `MirrorReaction` are frozen records of PRIMITIVES, so no

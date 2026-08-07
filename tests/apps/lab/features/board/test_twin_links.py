@@ -269,9 +269,7 @@ async def test_a_recreated_board_card_rewrites_the_topic_side_link(
         registry=registry,
     )
     try:
-        await sync_card_copies(
-            deps, send_id=5, group_id=GROUP_ID, snapshot=_snapshot()
-        )
+        await sync_card_copies(deps, send_id=5, group_id=GROUP_ID, snapshot=_snapshot())
     finally:
         await deps.sender.stop()
 

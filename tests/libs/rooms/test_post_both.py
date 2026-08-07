@@ -150,15 +150,12 @@ async def test_a_claude_answer_is_translated_for_the_twin_room() -> None:
         return str(out)
 
     try:
-        await mirror.post_both(
-            origin=UZ, rooms=ROOMS, text=_text(render=_claude)
-        )
+        await mirror.post_both(origin=UZ, rooms=ROOMS, text=_text(render=_claude))
     finally:
         await sender.stop()
 
     said = {
-        c.kwargs["chat_id"]: c.kwargs["text"]
-        for c in bot.send_message.await_args_list
+        c.kwargs["chat_id"]: c.kwargs["text"] for c in bot.send_message.await_args_list
     }
     assert said == {UZ.group_id: "Tayyor", RU.group_id: "Готово"}
 

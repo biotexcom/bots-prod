@@ -114,9 +114,7 @@ class LabProvider(Provider):
     ) -> SurfaceDeps:
         # T30: the three collaborators that put a send's cards on screen, bundled
         # so `send_service` below stays inside the house argument cap.
-        return SurfaceDeps(
-            board=board_service, photo_source=photo_source, rooms=rooms
-        )
+        return SurfaceDeps(board=board_service, photo_source=photo_source, rooms=rooms)
 
     @provide(scope=Scope.REQUEST)
     def send_service(
@@ -203,9 +201,7 @@ class LabProvider(Provider):
             registry=registry,
             topic_service=topic_service,
             sink=sink,
-            surfaces=SurfaceDeps(
-                board=board, photo_source=photo_source, rooms=rooms
-            ),
+            surfaces=SurfaceDeps(board=board, photo_source=photo_source, rooms=rooms),
         )
         return LabSendWatchmanService(
             repo,

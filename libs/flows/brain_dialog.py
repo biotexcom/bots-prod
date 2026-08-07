@@ -297,9 +297,7 @@ def _reply_keyboard(
             # T41: a surface can decline the button entirely — the lab's answers
             # post directly, so its «confirm» is just the message it says.
             return (
-                group_confirm_keyboard()
-                if deps.observer_seam.confirm_screen
-                else None
+                group_confirm_keyboard() if deps.observer_seam.confirm_screen else None
             )
         return build_confirm_keyboard()
     return None if deps.observer_seam is not None else _cancel_keyboard()

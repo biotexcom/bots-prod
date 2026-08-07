@@ -81,9 +81,7 @@ async def test_a_girl_topic_line_carries_her_send_and_her_room(
     mirror = AsyncMock(spec=RoomMirror)
     send = make_lab_send(send_id=5, lab_id=LAB_ID, contact_id=42, topic_thread_id=55)
 
-    await mirror_room_message(
-        _message(), _REGISTRY, _roster(), mirror, _repo(send)
-    )
+    await mirror_room_message(_message(), _REGISTRY, _roster(), mirror, _repo(send))
 
     kwargs = mirror.mirror_message.await_args.kwargs
     assert kwargs["origin"].group_id == _UZ_GROUP
@@ -123,9 +121,7 @@ async def test_a_speaker_who_is_not_on_the_roster_is_not_copied() -> None:
     them."""
     mirror = AsyncMock(spec=RoomMirror)
 
-    await mirror_room_message(
-        _message(), _REGISTRY, _roster(None), mirror, _repo(None)
-    )
+    await mirror_room_message(_message(), _REGISTRY, _roster(None), mirror, _repo(None))
 
     mirror.mirror_message.assert_not_awaited()
 

@@ -52,7 +52,7 @@
   `conductor.register_runner(Surface.DOCTOR_OPERATOR, build_doctor_batch_runner(container))`
 ### libs.flows.observer_proposals
 `libs/flows/observer_proposals.py`
-**Card scope:** paths `libs/flows/observer_proposals.py` · verified `56935109`
+**Card scope:** paths `libs/flows/observer_proposals.py` · verified `773e009eb`
 - **Use when:** a group brain surface raises a PROPOSAL (decision / clarify /
   relay) and its fate must persist for analytics + the brain-improvement loop —
   `ObserverProposalsRepo` (insert-before-post `insert_raise`, first-terminal-wins
@@ -73,7 +73,8 @@
   `write_confirmed_fate` is the shared CONFIRMED/EDITED_CONFIRMED write
   (post-work dedup — doctor fate, lab commit and RelayExecutor all ride it);
   `record_relay_event_id` makes the RelayExecutor resume idempotent;
-  `FateHookSeams` bundles the hook's injectable side-effects. Owner revision
+  `FateHookSeams` MOVED OUT at the 1000-line cap — it and its two dispatchers
+  live in `libs.flows.fate_seams` now (T41). Owner revision
   2026-07-18: the press-error stash (`set_press_error`/`last_press_error`) is
   RETIRED — press failures page the error topic. fix-2 (F2-53 §8): group
   screens are NEVER deleted — a passed ✅ STRIPS the pressed keyboard (the
@@ -231,7 +232,7 @@
 
 ### libs.flows.fate_seams
 `libs/flows/fate_seams.py`
-**Card scope:** paths `libs/flows/fate_seams.py` · verified `HEAD`
+**Card scope:** paths `libs/flows/fate_seams.py` · verified `773e009eb`
 - **Use when:** a group runner needs the shared fate hook to call back into ITS
   surface. `FateHookSeams` is the bundle every runner fills in — decision
   presser, strip-keyboard, the lab's `pending_files` and `mixup_answer`, and

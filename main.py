@@ -263,9 +263,7 @@ async def _setup_webhook(
                 ip_address=ip,
                 allowed_updates=allowed_updates,
             )
-        logger.info(
-            "telegram_webhook_set", url=url, attempt=0, updates=allowed_updates
-        )
+        logger.info("telegram_webhook_set", url=url, attempt=0, updates=allowed_updates)
     except (TimeoutError, TelegramAPIError, OSError):
         logger.warning("telegram_webhook_deferred", url=url)
         task = asyncio.create_task(

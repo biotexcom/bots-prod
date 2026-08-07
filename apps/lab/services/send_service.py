@@ -640,9 +640,7 @@ class SendService:
                 # its own language; without them it repaints the single
                 # pre-rooms pair, which is what the light unit tests build.
                 rooms=(
-                    self._rooms
-                    if isinstance(self._rooms, LabRoomsRepository)
-                    else None
+                    self._rooms if isinstance(self._rooms, LabRoomsRepository) else None
                 ),
                 registry=self._registry,
             ),

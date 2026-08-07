@@ -274,5 +274,3 @@ async def test_honest_reply_with_zero_calls_passes() -> None:
         _CTX,
     )
     assert out == {}
-
-

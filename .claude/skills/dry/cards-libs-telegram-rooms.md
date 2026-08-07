@@ -8,7 +8,7 @@ arrived — same parent-prefix shape as `cards-libs-flows-confirm.md`.
 
 ### libs.telegram.room_permissions
 `libs/telegram/room_permissions.py`
-**Card scope:** paths `libs/telegram/room_permissions.py` · verified `HEAD`
+**Card scope:** paths `libs/telegram/room_permissions.py` · verified `773e009eb`
 - **Use when:** anything writes a room's permission state to Telegram —
   `setChatPermissions` on a freshly created room, a re-sync after a manual change
   in the app, or a test asserting what a room grants. Import

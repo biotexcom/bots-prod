@@ -425,9 +425,7 @@ def _content_text(response: object) -> str:
         blocks = response.get("content", [])
     if not isinstance(blocks, list):
         return ""
-    return "\n".join(
-        str(b.get("text", "")) for b in blocks if isinstance(b, dict)
-    )
+    return "\n".join(str(b.get("text", "")) for b in blocks if isinstance(b, dict))
 
 
 def _candidate_ids(response: object) -> frozenset[int]:
@@ -468,9 +466,7 @@ def _coverage_violation(
         return None
     shown = ", ".join(f"#{i}" for i in missing)
     return _Violation(
-        retry_reason=check.retry_reason.format(
-            count=len(found), ids=shown
-        ),
+        retry_reason=check.retry_reason.format(count=len(found), ids=shown),
         alert_event=check.alert_event,
         claim_label=f"identity candidates {shown} left uncovered",
     )

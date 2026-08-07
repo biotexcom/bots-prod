@@ -15,7 +15,6 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock
 
-import pytest
 from aiogram import Router
 from fastapi import FastAPI
 
@@ -23,7 +22,9 @@ from apps.lab.features.rooms.handlers import create_room_mirror_router
 from apps.lab.features.rooms.join import create_rooms_router
 from main import _set_webhook_forever, _setup_webhook
 
-pytestmark = [pytest.mark.asyncio]
+# No module-level `asyncio` mark: half these tests are SYNC (they read a router
+# tree, not a coroutine), and `asyncio_mode = "auto"` already collects the async
+# half. The mark warned on every sync test in the module.
 
 _ROOMS_UPDATES = frozenset(
     {"message", "edited_message", "message_reaction", "chat_join_request"}

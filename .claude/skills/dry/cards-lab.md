@@ -12,12 +12,13 @@
 
 ### apps.lab.features.board.card_ops
 `apps/lab/features/board/card_ops.py`
-**Card scope:** paths `apps/lab/features/board/card_ops.py` · verified `c60434a7`
+**Card scope:** paths `apps/lab/features/board/card_ops.py` · verified `773e009eb`
 - **Use when:** posting or repainting a lab checklist card (board or topic) —
   the ONE card post/edit site; every caption edit in `apps/lab` MUST route here
   (ast-grep rule `use-card-ops-edit-card-caption`).
 - **Extension points:** the `bool` RETURN of `edit_card_caption` /
-  `edit_card_caption_raw` — `False` = the card is gone (fix-4 F2-62), which the
+  `edit_card_rich_raw` (`edit_card_caption_raw` until queue №10 — there is no
+  caption left to edit) — `False` = the card is gone (fix-4 F2-62), which the
   caller turns into `lab_card_copy_lost` + a re-post instead of a silent skip;
   `log_event` (per-caller warn event name);
   `edit_card_rich_raw(sender, group_id, message_id, rich_message, kb)` for
@@ -40,7 +41,7 @@
 
 ### apps.lab.features.board.card_sync
 `apps/lab/features/board/card_sync.py`
-**Card scope:** paths `apps/lab/features/board/card_sync.py` · verified `HEAD`
+**Card scope:** paths `apps/lab/features/board/card_sync.py` · verified `773e009eb`
 - **Use when:** ANY change to a girl has to show up on her card — one call,
   `sync_card_copies(deps, send_id=…, group_id=…, snapshot=…)`, repaints EVERY
   copy (pinned topic + board) from one snapshot, each through `card_ops`, each
@@ -65,7 +66,7 @@
 
 ### apps.lab.features.board.rich_card
 `apps/lab/features/board/rich_card.py`
-**Card scope:** paths `apps/lab/features/board/rich_card.py` · verified `HEAD`
+**Card scope:** paths `apps/lab/features/board/rich_card.py` · verified `773e009eb`
 - **Use when:** something needs the checklist card's BODY —
   `build_rich_card(send, snapshot, *, manager, dates=…, photo_file_id=…,
   language=…)` returns the
@@ -92,7 +93,7 @@
 
 ### apps.lab.services.board_service
 `apps/lab/services/board_service.py`
-**Card scope:** paths `apps/lab/services/board_service.py` · verified `2bedf626`
+**Card scope:** paths `apps/lab/services/board_service.py` · verified `773e009eb`
 - **Use when:** a lab send needs its pinned passport-card anchor posted into a
   personal topic — `post_topic_anchor(send, room, thread_id, snapshot, manager,
   *, restored, card_url=None, primary=True)` is THE reuse surface, called from
@@ -186,7 +187,7 @@
 
 ### apps.lab.repositories.lab_rooms_repo
 `apps/lab/repositories/lab_rooms_repo.py`
-**Card scope:** paths `apps/lab/repositories/lab_rooms_repo.py` · verified `HEAD`
+**Card scope:** paths `apps/lab/repositories/lab_rooms_repo.py` · verified `773e009eb`
 - **Use when:** anything needs a send's card/topic ids. A lab holds a PAIR of
   rooms, so a send has surfaces in each: `surfaces_for(send_id)` is what the
   repaint seam enumerates, `surface_in(send_id, room_id)` is the single-room

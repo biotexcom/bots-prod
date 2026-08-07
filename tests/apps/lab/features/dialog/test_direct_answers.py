@@ -60,9 +60,7 @@ def test_a_reply_wears_no_button_when_the_seam_declines_the_screen() -> None:
     from libs.flows.brain_dialog import BrainTurnDeps, _reply_keyboard
 
     deps = AsyncMock(spec=BrainTurnDeps)
-    deps.observer_seam = ObserverSeam(
-        on_reply_posted=AsyncMock(), confirm_screen=False
-    )
+    deps.observer_seam = ObserverSeam(on_reply_posted=AsyncMock(), confirm_screen=False)
 
     assert _reply_keyboard(deps, is_confirm=True) is None
     assert _reply_keyboard(deps, is_confirm=False) is None

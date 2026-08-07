@@ -109,7 +109,7 @@
 
 ### apps.potential.features.potential_pipeline.render.identity_confrontation
 `apps/potential/features/potential_pipeline/render/identity_confrontation.py`
-**Card scope:** paths `apps/potential/features/potential_pipeline/render/identity_confrontation.py` · verified `HEAD`
+**Card scope:** paths `apps/potential/features/potential_pipeline/render/identity_confrontation.py` · verified `773e009eb`
 - **Use when:** a passport read found girls who may be the same person and the
   manager has to answer — `build_identity_confrontation(passport_name=…,
   candidates=…)` returns the rich message AND its keyboard: the read name as the only bold

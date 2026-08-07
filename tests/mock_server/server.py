@@ -212,9 +212,7 @@ class FakeTelegramServer:
                 d, chat_state
             ),
             # T36: the mirror puts the same reaction on the twin message.
-            "setMessageReaction": lambda d: handle_set_message_reaction(
-                d, chat_state
-            ),
+            "setMessageReaction": lambda d: handle_set_message_reaction(d, chat_state),
             # Bot profile (Phase S8) — set + get pairs share BotProfile state
             "setMyName": lambda d: handle_set_my_name(d, bot_profile),
             "setMyDescription": lambda d: handle_set_my_description(d, bot_profile),
@@ -448,9 +446,7 @@ def _rich_message_error(method: str, data: dict[str, Any]) -> "ValidationError |
     return None
 
 
-def _per_method_error(
-    method: str, data: dict[str, Any]
-) -> "ValidationError | None":
+def _per_method_error(method: str, data: dict[str, Any]) -> "ValidationError | None":
     """The per-method checks that do not fit the generic text/caption/markup
     chain: media-kind agreement, and the rich-message rules above. Kept OUT of
     `_validate_send` because that function sits at its complexity cap, and the
