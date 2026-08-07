@@ -215,14 +215,18 @@ passport row carries a DOB, so `contact_passports.dob` (the age gate) and
   phones (`array_agg`) with the matched one, the latest passport
   `telegram_file_id` (incl. a trashed girl's via `passports.original_contact_id`,
   mig `conduit/005`), the owning manager's pseudonym + owned-since month;
-  ≤ 20 rows, self excluded. **fix-3:** the model no longer passes a phone — the
+  ≤ 10 rows, self excluded — the cap is Telegram's 10-photo album bound (queue §5, T11), so ONE confrontation message always fits every candidate that has a photo, and a cut result logs `truncated=True` rather than reading as «covered everything». **fix-3:** the model no longer passes a phone — the
   code threads the card's own numbers (`ANY($::text[])`); `matched_phone` is the
-  actual stored number that hit. A passport-№ hit drops phone-only rows; pairs
+  actual stored number that hit. **The §D-4.12 LADDER is dead (queue §5, T11):** everyone the search found is returned, phone-only rows beside a passport-№ hit included. Dropping them in code called them «noise» and meant a manager never saw a girl the search had actually found. Pairs
   the manager refuted are suppressed via `identity_refuted` (both directions —
   the old `contact_link_suspected.confirmed=false` key is dead; `suppressed_refuted`
   logged); an unanswered pair returns with `pending: true` (the brain reminds,
   never re-confronts). The returned passport file ids are whitelisted into
-  `ToolSignals.photo_file_ids` for `[[PHOTO:]]`.
+  `ToolSignals.photo_file_ids`.
+- `confront_identity` (queue §3, T12) — **the CODE builds the confrontation, not the brain.** One rich message: «Прочитал паспорт: **ИМЯ**» (the name is the only bold node), the count in WORDS on its own paragraph, then one collapsed `details` per candidate carrying her photo, then blue number buttons five per row and «✖️ Совпадений нет» always on its own last row. Nothing follows the last candidate — no how-to-answer line, no summary. `render/identity_confrontation.py` is pure; `templates/identity_confrontation.py` holds the wordings; `handlers/identity_answer.py` + `services/identity_answer_service.py` + `providers/identity_answer.py` take the press (`IdentityAnswerCb`, prefix `idans`).
+  **The wording rule is mechanical, which is why it is code:** what the SHOWN photo proves is NAMED as a bare field («номер паспорта»); what no photo can show is PRINTED as its raw value with no label (a phone is digits, never «телефон:»); with no photo a date prints as a date. The passport NUMBER is never printed. Her own name never appears among the matches — she reads it in the summary.
+  **The buttons ARE her answer.** A number writes the SAME `CONTACT_LINK_SUSPECTED` (partial, confirmed) the brain's `link_by_passport` writes, so nothing downstream can tell the channels apart; «✖️ Совпадений нет» refutes every OPEN pair in one transaction, read from the EVENTS rather than the pressed message, so a restarted bot answers the same set. The words channel is untouched.
+  **The open question BLOCKS the next turn.** `confront_identity` marks every listed candidate PENDING at POST time and the producer's STATE grows one line while any is unanswered — the FACT only, no sentence and no emoji (queue §11 (4)). The STATE reads `open_identity_pairs` and the search reads its SQL `pending` column; both now drop a pair that was EVER refuted, because a pair with no message on her screen must not be reported as open.
 - `reschedule_send` / `close_send` / `deliver_to_topic`: every writer refuses
   pre-✅ via `ToolContext.confirmed` (`_not_confirmed`, 1d Task 2 — the harness
   passes `confirmed=True` only on the CONFIRMED turn). **fix-3:**

@@ -1,9 +1,11 @@
 # LAB1 — General board (system reference)
 
 Living technical twin of `ai/surfaces/qa-assistant/lab/skills/lab-general-board/SKILL.md`. The lab side of the medical
-conduit: a private Telegram forum group where a board card tracks every woman sent
-to analyses. The DB is the source of truth; the Telegram topic is a disposable
-rendering rebuilt 1:1 from `file_id` on demand.
+conduit: a laboratory owns a PAIR of private Telegram forum groups — one per
+language — and a board card tracks every woman sent to analyses in EACH of them.
+The DB is the source of truth; the Telegram topic is a rendering rebuilt 1:1 from
+`file_id` on demand. Since the two-rooms concept the topic is no longer
+disposable: nothing deletes it on a timer, because it IS the conversation.
 
 ## Project layout
 
@@ -14,7 +16,8 @@ reused as-is.
 | Screen / concern | File |
 |---|---|
 | Board card buttons + pre-arrival file reply | `lab/features/board/handlers.py` |
-| Card render (caption + keyboard per state) | `lab/features/board/render.py` |
+| Card keyboard + glyphs + the two jump links | `lab/features/board/render.py` |
+| Card body as a rich message (queue №10) | `lab/features/board/rich_card.py` |
 | Program checklists (28-line surrogate, etc.) | `lab/features/board/panels.py` |
 | Bilingual strings (`_t(ru, uz)`) | `lab/features/board/templates.py` |
 | Callback data (`labc` prefix) | `lab/features/board/callbacks.py` |
@@ -22,14 +25,16 @@ reused as-is.
 | Router build + guard wiring | `lab/features/board/__init__.py::setup` |
 | Post card + status transitions | `lab/services/send_service.py` |
 | Topic open / rebuild / jump-link / list toggle | `lab/services/board_service.py` |
-| Sweep source (asyncpg adapter) | `lab/services/topic_sweep_source.py` |
+| Rooms registry / feed / roster / mirror / translator | `libs/rooms/` (spec: `system/libs/rooms.md`) |
+| Per-(send, room) surface ids | `lab/repositories/lab_rooms_repo.py` |
+| Room membership + the message mirror | `lab/features/rooms/` |
 | Background surface post + retry watchman (F2-29) | `lab/services/lab_send_watchman.py` |
 | `lab_sends` / `lab_events` access | `lab/repositories/lab_repo.py` |
 | Program/status/event enums + `LabSend` | `lab/models/` |
 | Registry from `.env` | `lab/config.py` |
 | Dishka providers | `lab/providers/lab.py` |
 | Migrations (10 files) | `db/migrations/lab/` |
-| Sweep job + startup pass | `scheduled_jobs.py`, `main.py` |
+| Card twins repainted in every room | `lab/features/board/card_sync.py` |
 
 ## Storage (migration namespace `lab`)
 
@@ -43,9 +48,14 @@ Tables live in the `call_bot` schema; tracked under namespace `lab` in
 `created_at`, `last_activity_at`, plus the 1c dispatch link (mig 003):
 `contact_id` (FK → `contacts`), `appointment_date`. Indexes:
 `lab_id`, `status`, `contact_id` (003), `topic_thread_id` (008), the partial
-sweep index `(status, last_activity_at) WHERE topic_thread_id IS NOT NULL`,
-and the partial watchman index `(created_at) WHERE board_message_id IS NULL`
-(010, F2-29).
+index `(status, last_activity_at) WHERE topic_thread_id IS NOT NULL` (kept — the
+sweep that read it is gone, the index is not worth a migration to drop), and the
+partial watchman index `(created_at) WHERE board_message_id IS NULL` (010, F2-29).
+
+`board_message_id`, `topic_thread_id` and `snapshot.header_message_id` are
+BACKWARDS-READ since mig lab/012: they hold the PRIMARY room's ids, and the real
+per-room ids live in `call_bot.room_send_surfaces` (`lab_rooms_repo.py`). The
+columns are dropped in a later phase (`database.md` §19, two deploys).
 
 `call_bot.lab_events` — append-only:
 `id`, `send_id` (FK → `lab_sends`, ON DELETE CASCADE), `event_type`, `payload`
@@ -192,62 +202,88 @@ a confirm row; `cxl` restores it; `arr_ok` → `mark_came`, `nsh_ok` → `mark_n
   reads **status + slot completeness** (fix-2a item 10, `render.status_glyph`):
   ⏳ announced · 🔵 arrived+incomplete · 🟢 arrived+complete — and, since lab-one
   §4.2, a DISTINCT mark per ending rather than one shared ❌ (`ClosedGlyph`,
-  `render.py`): 🔴 no-show · 📅 rescheduled (a cancel whose reason is
-  `rescheduled`) · ❌ any other cancel · 🟢 collected. A closed round now keeps its
+  `render.py`): 🔴 no-show · ❌ cancelled · 🟢 collected. **📅 is RETIRED**: a
+  reschedule keeps her card and her topic and puts ⏳ straight back, so «closed,
+  and it was a reschedule» is a state nothing can be in. `status_glyph` lost its
+  `cancel_reason` parameter with it, and `LabRepository.cancel_reason` — a query
+  that existed only to keep 📅 stable across a later repaint — is deleted. A closed round now keeps its
   topic for hours, so the title has to say WHICH ending it was — reading a list of
   surviving rooms is only possible if the endings look different. `status_glyph` is
   TOTAL over `LabSendStatus` (`assert_never` at type-check and runtime), so a new
   status cannot silently inherit someone else's glyph.
-  Format `⏳/🔵/🟢/🔴/📅/❌ Фамилия И.О. (Manager)`, clamped to 128 chars, NO file counter.
-- **A closing event NO LONGER deletes the topic (lab-one §4.1/§4.2).** `mark_no_show`
-  and the cancel path used to delete the room the instant the round closed, which cut
-  the manager↔lab conversation mid-sentence — the lab often has the last word AFTER
-  «Kelmadi». Both now only CLOSE: the board card and the topic title take a closed
-  glyph (`ClosedGlyph`) and the room keeps living until the sweep's closed-round rule
-  below decides it is finished. Deletion happens in exactly one place now — the sweep.
-- **12h-idle sweep** (fix-2a item 16): `scheduled_jobs._run_lab_topic_sweep_once`
-  runs every 15 min (`CronTrigger(minute="*/15", timezone=TASHKENT)`) plus a one-shot
-  startup catch-up pass in `main.py`. It resolves `TopicService` + `LabRepository` +
-  `LabOverdueTopicSource` + `BoardService`, then calls `topic_service.sweep(source,
-  now=…, on_deleted=…)`. The `on_deleted` write-port NULLs `topic_thread_id` +
-  appends `topic_deleted` (so the next sweep cannot re-find the topic) AND calls
-  `board.refresh_board_keyboard` to repaint the card's Mavzu button 🟢 → 🔵 (fix-2
-  §4.10 — a swept topic's green link never dangles). A topic idle 12h with no
-  activity self-heals to the lazy rebuild-on-press.
-- **Deletable predicate — two rules, picked per row by whether the round is CLOSED**
-  (`apps/lab/services/topic_sweep_source.py::LabOverdueTopicSource._is_deletable`,
-  lab-one §4.1):
-  - **OPEN round** — the shipped blanket 12h-idle rule, unchanged (`_IDLE_HOURS`): a
-    topic idle past it self-heals to the lazy rebuild-on-press.
-  - **CLOSED round** — her room survives the close so the last words can still be
-    said, and dies when EITHER (a) it has been quiet for `CLOSED_QUIET_HOURS = 5`
-    **and** the exchange is finished, or (b) `CLOSED_CEILING_HOURS = 48` have passed
-    since the CLOSING instant, unconditionally (hygiene).
-  - **The two clocks read different instants, deliberately (Clarify C12):** the quiet
-    clock reads `max(closed_at, last_activity_at)` — a message at t+47h resets it —
-    while the ceiling reads `closed_at` alone, so no amount of chatter can keep a
-    closed room alive forever. The ceiling is therefore evaluated BEFORE the
-    freshest-activity re-read, or a late message would postpone it.
-  - **«Exchange finished»** (`_exchange_closed`) = no relay is still open AND the
-    manager has not spoken since the lab's last confirmed answer. It reads the
-    thread-keyed libs rows (`DeliveredRefsRepo` / `ProposalStateReader`), never the
-    potential-side fold (design D2) — the room's own state decides its own life.
-  - **Race belt + its residual (G2, stated on purpose):** the per-row reads take time,
-    so `_fresh_activity` re-reads the clock as late as possible before the quiet
-    verdict. This NARROWS the window to one sweep iteration, it does not close it — a
-    file landing in the same sub-second still loses its channel. Its BYTES survive
-    (intake journals first) and the poller dead-letters loudly, so nothing is lost
-    silently. Closing it fully would need a lab-specific branch inside the shared
-    `TopicService.sweep`, which is not worth the coupling.
-  - **One query, two cutoffs.** `LabRepository.overdue_topics(quiet_cutoff,
-    ceiling_cutoff)` returns a SUPERSET for both arms: the ceiling arm needs rows whose
-    activity is RECENT, so it cannot be expressed by the quiet cutoff alone. A
-    single-cutoff query silently made the 48h ceiling unreachable — caught before
-    coding, and why the plan was amended first.
-- **Reliability**: only the bot deletes; a delete failure (kicked / lost rights)
-  keeps the mark and retries next sweep; "thread not found" is treated as
+  Format `⏳/🔵/🟢/🔴/❌ Фамилия И.О. (Manager)`, clamped to 128 chars, NO file
+  counter. The rename runs in EVERY room, each title under that room's own
+  `force_lang` (`send_service.py::_rename_topic` → `_rename_one_topic`, one
+  room per call so a failure in one never stops the other).
+- **A closing event does NOT delete the topic (lab-one §4.1/§4.2), and now
+  nothing else does either.** `mark_no_show` and the reasoned-close path only
+  CLOSE: the board card and the topic title take a closed glyph (`ClosedGlyph`)
+  and the room keeps living.
+- **The 12h/5h/48h sweep is GONE (queue §9a ii).** `topic_sweep_source.py`, the
+  `lab-topic-sweep` job, its `main.py` startup catch-up pass, the DI provider and
+  `LabRepository.overdue_topics` are all deleted, and so is the
+  `lab_topic_sweep_started`/`_completed` event pair. Her topics ACCUMULATE. The
+  sweep made sense while a topic was a scratch surface nobody read twice; it is
+  the conversation now — the whole reason the pair of rooms exists — so deleting
+  it on a timer deleted the thing the feature is for. A room somebody may still
+  need to read is not rubbish.
+  This removed a CALLER, not a mechanism: `libs/topics/topic_service.py::sweep`,
+  `DoctorOverdueTopicSource` and the doctor's own `doctor-topic-sweep` job are
+  untouched (`tests/apps/lab/test_sweep_is_gone.py` pins both halves).
+- **A topic can still go missing — by HAND.** `LabRepository.mark_topic_swept`
+  survives for exactly that: `board_service.deliver_message` catches
+  «thread not found», aligns DB truth, drops the Redis cache and rebuilds 1:1
+  through the same F2-32 lazy path (`lab_deliver_thread_gone`).
+- **Reliability**: only the bot deletes; "thread not found" is treated as
   already-gone; a stale `file_id` on rebuild posts a placeholder, never crashes
   (all in MED0 `TopicService`).
+
+## Two rooms (the concept, T24–T33)
+
+A laboratory owns a PAIR of rooms — one per language — and every surface below
+exists in EACH of them.
+
+- **A lab is its rooms.** `LabConfig.rooms` is a `{language: RoomRef}` map built
+  at startup by `providers/lab.py::registry` from `call_bot.lab_partners` joined
+  to `call_bot.rooms`. A lab with NO room rows is ABSENT from the registry rather
+  than roomless, so an unbound bot routes nothing — exactly what an empty
+  registry always did. `rooms_in_order` (sorted by language) is what «post into
+  each room» iterates; `primary_room` is the lab's OWN language and is still what
+  the not-yet-migrated single-surface call sites resolve.
+- **A send's surfaces are per (send, room)**
+  (`repositories/lab_rooms_repo.py::LabRoomsRepository`, mig lab/012):
+  `thread_id`, `board_message_id`, `header_message_id`. `ensure_send_surface`
+  loops the rooms and posts each room's board card, idempotent on the persisted
+  row; `open_topic` creates her topic in each (its Redis key is
+  `send:{id}:room:{room_id}` — one key across two chats would hand the second
+  room a thread id that does not exist there); `ensure_topic_anchor` pins the
+  card in each, idempotent per (send, room).
+- **ONE seam repaints EVERY copy** (`features/board/card_sync.py::sync_card_copies`):
+  up to four cards today, each under its room's `force_lang`, each through
+  `card_ops`, each room independent so a lost copy in one is re-posted without
+  touching the other. A card-editing call site OUTSIDE the seam is a drift-lock
+  violation (`tests/apps/lab/test_card_edit_seam_drift.py`, shrink-only
+  allowlist). Within a room the BOARD copy is painted first and the TOPIC copy
+  second, because the topic card's 🗂 link carries the board card's message id.
+- **The two cards are twins, linked both ways** (queue §12 (7)): the board card
+  carries RU «📂 Топик» / UZ «📂 Mavzu» → her topic, the topic card carries
+  RU «🗂 Карточка» / UZ «🗂 Kartochka» → her board card. Both are green
+  (`style="success"`) URL buttons — a callback would offer to create what already
+  exists. `render.py::card_url_for` is `jump_url_for`'s twin; both compute
+  `t.me/c/<internal>/<id>` through the one `jump_link`.
+- **A reschedule REUSES her card and her topic** (queue §9a iii).
+  `cancel_send(reason="rescheduled")` marks the row cancelled and touches NO
+  surface — no delete, no tombstone, no closed title. `create_send(reschedule_of=…)`
+  then adopts them: `LabRepository.adopt_surfaces` moves the backwards-read
+  columns and `LabRoomsRepository.transfer_surfaces` the per-room rows, each in
+  ONE transaction that leaves the old send owning nothing (two live sends pointing
+  at one message id is what makes a repaint hit the wrong card). The adoption is
+  SYNCHRONOUS inside `create_send`; only the repaint is backgrounded. Any OTHER
+  cancel reason keeps today's tombstone.
+- **The room decides the language** (T28). Every render entrypoint calls
+  `render.py::force_lang(<its room's language>)`; no leaf re-pins one.
+  `render.OPERATOR_ROOM_LANGUAGE` is a NAMED transitional constant for the six
+  operator-pipeline sites that still work from a `send_id` alone.
 
 ## Board ↔ topic sync
 
@@ -397,66 +433,55 @@ see `system/apps/doctor/observer.md`) + ОЖИДАЕТСЯ + INPUT (raw lines wi
 inline reply quotes). Observer semantics (f7): `observer=True` deps (an unsure
 raise gets `[✏️][◀]`), the posted reply writes a fate row (surface `lab`).
 
-**lab-one §4.6 — the relay-duty belt.** A question the manager asked and the lab
-answered must COME BACK to him; the live failure was a naked «Tasdiqlaysizmi?» with
-an empty `travels_out` sitting on the only open question. `RelayDutyCheck`
-(`libs/llm/hooks/claim_guard.py`, wired in `providers/dialog.py`) fires in
-`build_lab_batch_runner` after the reply parses and BEFORE the outcome commits, and
-only when an open question exists AND the reply's own `[[SELF:]] rests_on` names it —
-a deliberately narrow trigger whose worst case is one wasted redo, never a blocked
-room. Three mechanical rules: a silent pass / empty `travels_out` → REDO; a confirm
-with no `[[REPLY:#id]]` anchor → REDO; a `[[FACTS:]]` kind that is not
-`relay_out`→`manager` → REDO. ONE redo (the reason is appended to a re-run of the same
-batch, session hot — nothing was posted, so the lab never sees the rejected draft);
-a second violation passes LOUDLY (`lab_relay_duty_unbacked` → error topic) rather than
-holding the room hostage. The WORDING half — does the card name the question and quote
-the answer — is NOT mechanizable and lives as judge grades in the brain case bank (C41):
-walls check facts, judges check words. Turn budget `max_turns` 6 (D9: compose up to 2 +
-2 belt redos + margin 2).
-**f8c LAB PARITY (Task 11):** the girl-less General thread is NO LONGER proposal-free
-— `_lab_observer_seam` now builds the fate-hook seam for the General slot too, so a
-girl-less operator confirm raises a `RELAY_OUT` proposal (recipient `manager` or
-`doctor`) exactly as a girl topic does, carrying `pending_files` for a file glanced on
-the thread. The C26 «General passes no hook» rule is retired. The buttons
-are the LAB OPERATOR's only (f8a §4.1 R5): `_confirm_gate` step 1 gates ✅, a
-non-operator press → `lab_press_refused_not_operator` + a no-access toast,
-buttons survive (the never-called `_require_lab_operator` twin was deleted in
-fix-2, grep empty). `_confirm_gate` resolves the pressed row by its OWN
-message id (`pending_by_msg_id`); a superseded press with a newer pending row →
-outdated toast + strip (`observer_outdated_press`). A General-thread ✅
-(`thread_id=None`) is ignored with `lab_confirm_general_ignored`: fix-3 §4.19
-retired the relay press path (`_run_general_relay`, `_general_relay_body`,
-`_resolve_relay_target` and the three relay dataclasses are deleted) together
-with the questions that used to arrive there. The GIRL-topic confirm is pure-code committed
-on ✅ under the topic lock (`run_exclusive` — commit-what-is-on-screen): f8a §4.3
-SINK-FIRST — `[[FACTS: {"text_ru": …}]]` writes to the sink as `lab_message`
-(girl topics only) BEFORE any group edit, so the manager's badge lights first;
-then `libs/flows/observer_proposals.py::write_confirmed_fate` closes the row
-(`confirmed`/`edited_confirmed`) and the handler
-DELETES the confirm screen + every earlier bot draft. NO final Uzbek body is
-reposted and NO sent-stamp is appended (retired) — the sink event is the record,
-the operator's own human messages stay. ◀ writes `cancelled`.
+**T41/T42 — the confirm screen and the relay-duty belt are GONE.** An operator
+pressing ✅ on his own words was a button between the room and the manager that
+added nothing: the words were already on screen, written by the person who wrote
+them. `ObserverSeam.confirm_screen=False` (set in `runner.py::_lab_observer_seam`)
+makes `libs/flows/brain_dialog.py::_reply_keyboard` return no keyboard even for a
+`[[CONFIRM]]` reply, the lab runner no longer calls
+`libs/flows/group_confirm.py::run_turn_with_confirm_lift` (the DOCTOR still does),
+and `_run_lab_confirm` / `_confirm_gate` / `_commit_lab_verdict` /
+`LabConfirmDeps` are deleted. `[[CONFIRM]]` left the lab-operator brain with them,
+and the two drift-locks that pinned it shrank in the same change
+(`tests/libs/llm/test_brain_marker_drift.py`, `test_lab_providers.py`).
 
-**fix-2 (ledger 7) — every press ANSWERS.** `on_lab_confirm` carries
-`@flags.callback_answer(pre=False)` and takes `callback_answer`, so the press is
-the query's FIRST `answerCallbackQuery`; under the global
-`CallbackAnswerMiddleware(pre=True)` it was the second and the operator saw
-nothing at all. A COMMIT answers with the brain's `[[TOAST:]]` via
-`libs/flows/press_toast.py::flash_press_toast` (fallback
-`FlowPrompts.brain_doing()`), on all three outcomes — the girl-topic verdict,
-the resolved General relay, and the empty-`confirm_body` early return. A REFUSAL
-answers with its own words through `press_toast.py::answer_once` (no-access ·
-`observer_outdated_press` · `relay_no_recipient`), which also calls
-`callback_answer.disable()` — without it the middleware's unwrapped `finally`
-would answer a second time and raise. `force_uz()` is hoisted above the gate so
-every string the press shows an operator is Uzbek. The handler's five
-`FromDishka` deps ride ONE key, `apps/lab/providers/confirm_deps.py::LabConfirmDeps`
-(the arg cap; suppressing the lint is ratchet-blocked). Files keep the intake path
-(the board router wins first-match; the dialog handles TEXT only). fix-3 §4.19: a
-file in the General thread is deleted by the guard — `intake_general_file` and its
-supervised spawner are gone, and the board handler keeps only a defensive early
-return. Files are eaten in the girl's topic, where the sorter lives. Router
-priority: `lab_board=0`, `lab_dialog=1`.
+What the press USED to do that nothing else did is the sink write that lights the
+manager's card badge. It moved to the moment the answer is POSTED:
+`FateHookSeams.answer_posted` (`libs/flows/fate_seams.py`), wired in
+`_lab_observer_seam::_answer_posted` and dispatched by the shared fate hook BEFORE
+any repo touch, so the manager learns of the answer even when the analytics path
+fails. `lab_dialog_completed` moved there too.
+
+The relay-duty belt is deleted outright (T42 unwired it, T44's sweep found no
+consumer): `RelayDutyCheck`, `_relay_duty_violation`, `LAB_OPEN_QUESTION` and
+`OpenQuestion` are gone, and `tests/apps/lab/test_relay_is_gone.py` keeps them
+gone. Its whole premise was «the answer never leaves this room, so raise the
+confirm instead» — with the two rooms, the manager READS the Russian room, and an
+answer leaves by being said.
+
+What SURVIVES is `SelfReportCheck`, the surface's one seatbelt, now discharging
+`travels_out` by REPLY rather than by a button: `relay_by_reply=True`
+(`apps/lab/providers/dialog.py`), and `claim_guard.py::_is_silent_pass` reads both
+shapes of silence — an explicit `[[SILENT:]]` line, and an empty body once every
+marker is stripped. Reading `is_confirm` there would have blocked every correct
+reply the moment the marker left the brain. Turn budget `max_turns` 6, unchanged.
+
+**T40 — only a line ADDRESSED to the bot wakes Claude.**
+`handlers.py::submit_lab_dialog_line` (the handler body, extracted so the decision
+is testable without a container) submits to the conductor only when
+`libs.telegram.direct_address.is_direct_address` is true — a reply to OUR bot, or
+his `@username` / name in the text. That is the SAME predicate the doctor surface
+flushes on, so «addressed» has one definition in the tree. Everything else is
+logged `lab_dialog_line_not_addressed` and dropped; it is NOT lost, because the
+mirror ran first and never consumes. The quiet clock is touched either way.
+Every line that does enter is `urgent=True` — the debounce now applies only to
+the lines this handler drops before they are queued.
+
+**Files keep the intake path** (the board router wins first-match; the dialog
+handles TEXT only). fix-3 §4.19: a file in the General thread is deleted by the
+guard. Router priority: `lab_rooms=0`, `lab_board=1`, `lab_dialog=2` — the mirror
+router runs FIRST and hands the message on with `SkipHandler`, which is what keeps
+the board's file intake and the dialog's brain entry alive.
 
 ## Logging
 

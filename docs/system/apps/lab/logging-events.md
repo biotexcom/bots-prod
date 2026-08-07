@@ -104,12 +104,13 @@ apply.
 | `lab_mixup_answer_failed` | ERROR | `send_id` — the answer seam itself raised. Pages the error topic; the reply the room can already read is never un-posted |
 | `lab_collect_summary_raised` | ERROR | (§4.14) `send_id` — the summary turn raised; the round does NOT close (F2-59 requires the texts), and the error reaches the topic |
 | `lab_intake_completion_raised` | ERROR | (§4.14) `send_id` — the completion check itself raised AFTER the file was recorded; logged loud rather than parked (a recorded file is never re-queued, #11) |
-| `lab_relay_duty_unbacked` | ERROR | (§4.6) the relay-duty belt's SECOND violation on one batch — the answer still does not leave the room after one redo, so the turn passes LOUDLY to the error topic rather than blocking the room. The first violation is a silent in-batch redo (`claim_guard_retry`, `libs/llm/hooks/claim_guard.py`) |
 | `claim_guard_candidates_unparsed` | WARNING | `head` (first 80 chars) — `search_identity`'s reply looked payload-shaped but did not parse: envelope DRIFT, not «nothing found»; without this line the §4.21 coverage belt would go dark silently (post-work) |
 | `lab_size_preflight_bypassed` | WARNING | `file_id` — Telegram's `getFile` omitted `file_size` on a CLOUD session, so §4.18's too-large refusal could not run; the download proceeds and this line is the only trace if it then hangs (post-work) |
 | `lab_transport_mode` | INFO | (§4.18) emitted at board boot — which Telegram transport this process is on (local Bot API vs cloud), so a size rejection in the log can be read against the transport that caused it |
 
-**Two names the lab-one PLAN listed that were never emitted** (recorded so nobody hunts for them): `lab_topic_tail_deleted` — the closed-round deletion runs through the SHARED sweep, which logs `topic_sweep_run` with a `deleted` count (`libs/topics/topic_service.py`); and `lab_relay_duty_retry` — the first relay violation reuses the shared belt event `claim_guard_retry` rather than minting a lab-specific one.
+**Two names the lab-one PLAN listed that were never emitted** (recorded so nobody hunts for them): `lab_topic_tail_deleted` and `lab_relay_duty_retry`. Both are moot now — the sweep they belonged to is retired (below) and the relay-duty belt is deleted (next paragraph).
+
+**Retired in T42/T44 — the relay-duty belt.** `lab_relay_duty_unbacked` is GONE with `RelayDutyCheck` itself. Its premise was «the answer never leaves this room, so raise the confirm instead»; with the pair of rooms the manager READS the Russian room, and an answer leaves by being said. What survives is `SelfReportCheck`, whose `travels_out` duty is now discharged by REPLY (`relay_by_reply`) — it still emits the shared `claim_guard_retry`.
 
 Retired in fix-2/f8c: `lab_final_check_error` (H1 now routes through `lab_intake_error`), `lab_header_post_failed` / `lab_header_anim_failed` (the text N/M header + walking-dots animator are gone — the pinned unified card replaces them, §4.11B). Retired in lab-one: `lab_intake_no_trail` and the `no_trail_fallback` outcome (unreachable by construction, §4.13), `lab_glance_evaluated` (the glance no longer routes).
 
@@ -165,13 +166,43 @@ hunts for them; a ✅ press landing on General today logs only
 | `group_service_delete_task_failed` | ERROR | `task`, exc_info — the supervised fire-and-forget delete died on an exception outside its absorbed set (network/server class); pages via the done-callback (post-work 2026-07-25, error-handling.md §7) |
 | `group_service_delete_forbidden` | ERROR (first) / DEBUG (repeat) | `chat_id`, `error` — `can_delete_messages` was revoked; pages ONCE per chat per process (F2-01 pattern), silent after |
 
-## Topic sweep (`scheduled_jobs.py`)
+## Topic sweep — RETIRED (T43, queue §9a ii)
+
+`lab_topic_sweep_started` / `lab_topic_sweep_completed` /
+`lab_topic_sweep_startup_failed` are GONE with the job that emitted them: her
+topics accumulate now, because the topic IS the conversation the two rooms exist
+to keep. An event name for a flow that no longer runs is a dead analytics key,
+and the park-wide pairing guard would only ever see half of it. The DOCTOR's
+sweep keeps its own pair.
+
+## The two rooms (T34–T38, T40–T42)
 
 | Event | Level | Keys |
 |---|---|---|
-| `lab_topic_sweep_started` | INFO | — |
-| `lab_topic_sweep_completed` | INFO | `deleted` |
-| `lab_topic_sweep_startup_failed` | ERROR | (in `main.py`) the one-shot startup catch-up pass failed — logged, startup continues |
+| `room_mirror_started` | INFO | `room_id`, `twin_room_id`, `message_id`, `place` |
+| `room_mirror_completed` | INFO | `room_id`, `twin_room_id`, `message_id`, `twin_message_id` |
+| `room_mirror_untranslated` | ERROR | `room_id`, `twin_room_id`, `message_id` — the twin got the ORIGINAL words; a translation nobody could produce must never become a message nobody receives |
+| `room_mirror_no_twin_surface` | WARNING | `twin_room_id`, `send_id`, `message_id` — her topic does not exist in the twin room yet (C14); the line is skipped rather than posted into General |
+| `room_mirror_speaker_unknown` | WARNING | `room_id`, `user_id` — the roster changed mid-flight; words we would not have accepted are not copied |
+| `room_edit_mirrored` | INFO | `room_id`, `twin_room_id`, `message_id`, `twin_message_id` |
+| `room_edit_unknown_message` | DEBUG | `room_id`, `message_id` — a line predating the feed; nothing to revise |
+| `room_edit_no_twin` | WARNING | `room_id`, `message_id` |
+| `room_reaction_mirrored` | INFO | `room_id`, `twin_room_id`, `message_id`, `emoji` |
+| `room_reaction_no_twin` | DEBUG | `room_id`, `message_id` |
+| `room_reaction_unmirrored` | INFO | `room_id`, `message_id`, `kinds` — a custom or paid emoji a bot cannot set; every STANDARD one still lands |
+| `room_reaction_echo_dropped` | DEBUG | `room_id`, `message_id` — our own reaction, or an anonymous admin's (C4) |
+| `room_bot_text_no_place` | WARNING | `room_id`, `send_id` — `post_both` had nowhere to put a bot line in this room |
+| `room_translate_failed` | WARNING | `source`, `target`, `contact_id`, `code`/`error` — the engine failed, or answered empty |
+| `room_join_request_started` / `room_join_approved` / `room_join_declined` | INFO | `room_id`, `user_id` (+ `role`, `tag` on approve) |
+| `room_deletion_mirror_started` / `_completed` | INFO | `group_id` (+ `count` / `deleted`) — the daemon's observer |
+| `room_deletion_twin_failed` | ERROR | `group_id`, `message_id` — best-effort by design; the MARK stands |
+| `room_deletion_unknown_room` / `_unknown_message` | DEBUG | `group_id` (+ `message_id`) |
+| `observer_answer_posted_seam_failed` | ERROR | — the sink seam raised; the reply the room can already read is never un-recorded |
+| `lab_dialog_line_not_addressed` | INFO | `send_id`, `thread_id`, `message_id` — T40: the line was mirrored, not sent to Claude |
+| `lab_send_surfaces_transferred` | INFO | `send_id`, `from_send_id`, `rooms` — a reschedule adopted her card and topic |
+| `lab_topic_anchor_no_thread` | DEBUG | `send_id`, `room_id` — this room's topic does not exist yet |
+| `lab_card_copy_lost` / `_recreated` / `_recreate_failed` | ERROR / INFO / ERROR | `send_id`, `copy`, `room_id` (F2-62, per room) |
+| `read_file_second_look_refused` | INFO | `telegram_id`, `surface` — T41: one fresh vision call per file |
 
 ## Orphan sweep (LAB2c — `lab/services/lab_orphan_sweep.py`, every 30 min via `scheduled_jobs.py`; skipped when no local server)
 
@@ -190,13 +221,13 @@ hunts for them; a ✅ press landing on General today logs only
 
 ## Inherited — topic engine (`libs/topics/topic_service.py`, `module=lab` in this surface)
 
+`topic_sweep_run` / `topic_sweep_item_failed` are NOT in this table: the engine still emits them, but the lab stopped calling `TopicService.sweep` at T43, so they are unreachable on this surface. The doctor surface still emits both.
+
 | Event | Level | Keys |
 |---|---|---|
 | `topic_created` | INFO | `group_id`, `key`, `thread_id` |
 | `topic_deleted` | INFO | `group_id`, `thread_id`, `already_gone` |
 | `topic_restored` | INFO | `group_id`, `thread_id`, `files` |
-| `topic_sweep_run` | INFO | `deleted`, `now` |
-| `topic_sweep_item_failed` | ERROR | `group_id`, `key` — one overdue topic's delete/cache-clear/write-back raised; isolated and retried next sweep |
 | `topic_create_race_lost` | WARNING | `group_id`, `key` — a concurrent `📂` create won the lock; this caller created after the poll window |
 | `topic_restore_file_unavailable` | WARNING | `group_id`, `thread_id`, `file_kind`, `error` — a stale `file_id` on rebuild → placeholder posted |
 | `topic_delete_failed` | ERROR | `group_id`, `thread_id`, `error` — kicked / lost rights; mark kept, retried next sweep |

@@ -1,6 +1,6 @@
 ---
 name: lab-general-board
-description: Use when the lab operator (or the owner) asks about the analyses board — the card that appears for every woman sent to the lab, its progress bar and counter, the day written in the state line, the "came" / "did not come" confirm, a cancelled visit, the checklist toggle, opening her personal topic, what happens on a no-show, the 12-hour topic cleanup, and who is allowed to press the buttons.
+description: Use when the lab operator (or the owner) asks about the analyses board — the card that appears for every woman sent to the lab, its progress bar and counter, the day written in the state line, the "came" / "did not come" confirm, a cancelled visit, opening her personal topic, jumping back to her card, what happens on a no-show, why a rescheduled visit keeps the same card, why topics are never deleted any more, why the same conversation appears in two groups in two languages, and who is allowed to press the buttons.
 ---
 
 # Analyses board (lab side)
@@ -10,7 +10,9 @@ description: Use when the lab operator (or the owner) asks about the analyses bo
 > NO code, NO variable names, NO database columns, NO programming terms.
 > Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
-The lab is a private Telegram group with topics. One permanent main topic — 🧪 Analyses (label in §"All strings") — is the **board**: a card appears there for every woman the clinic sends for analyses. The operator confirms whether she came, and opens a personal topic for her when needed. Nothing else lives in that main topic: any message a person writes there is deleted at once, with a short reminder to write in the woman's own topic instead. A manager's question always arrives in HER topic — and that topic exists only after she has been sent to the lab. Everything on the board is in Uzbek; the buttons are blue.
+The lab has TWO private Telegram groups with topics — one in Uzbek, one in Russian — and they are the same room said twice. Everything written in one appears in the other, translated, under the same name, in the same place. The lab staff work in the Uzbek one; the managers and doctors read the Russian one. Nobody has to choose which group to write in, and nobody has to ask what was said in the other.
+
+In each group one permanent main topic — 🧪 Analyses (label in §"All strings") — is the **board**: a card appears there for every woman the clinic sends for analyses, and it appears in BOTH groups, each in that group's language. The operator confirms whether she came, and every woman also gets her own personal topic — again in both groups. Her topic is where people talk about her; the main topic is where the cards live. All the buttons are blue, except the two green links that jump between her card and her topic.
 
 ---
 
@@ -111,17 +113,18 @@ Inside an open group every analysis is a line with a **real checkbox** — ticke
 
 - ◀ No restores the original action row (📂 Topic + ✅ Came + ❌ Did not come). Nothing is saved.
 - ✅ Yes, came → the card becomes the **Came** card (§1). If a personal topic was already open for her, its title updates to show she arrived.
-- ❌ Yes, did not come → the card becomes the final **❌ Did not come** card. If a personal topic was open, it is **deleted immediately**.
+- ❌ Yes, did not come → the card becomes the final **❌ Did not come** card. Her personal topic is left alone — its title takes the ❌ mark and everything written in it stays readable.
+- Whichever way it ends, BOTH groups are repainted: the operator presses once, in his own language, and the Russian card changes at the same moment.
 
 ---
 
 ## 4. The 📂 Topic button — her personal topic
 
-📂 Topic opens the woman's own topic inside the lab group. Her topic is created the **moment she is sent** — the 📂 Topic button is a live green jump-link straight away, so a tap opens her topic instantly (no waiting). Her passport photo is pinned at the top, on a card identical to the board one — same lines, same three folded groups — and with **no buttons at all**: she is already inside her topic, so there is nowhere left to jump. If the topic could not be created for some reason, the button falls back to a blue press-to-open — the first press creates it as before.
+📂 Topic opens the woman's own topic inside the lab group. Her topic is created the **moment she is sent** — the 📂 Topic button is a live green jump-link straight away, so a tap opens her topic instantly (no waiting). Her passport photo is pinned at the top, on a card identical to the board one — same lines, same three folded groups — carrying one green link, 🗂 Card, which jumps BACK to her card on the board where the arrival buttons are. The two links are a pair: 📂 Topic goes down into her room, 🗂 Card comes back up. If the topic could not be created for some reason, the button falls back to a blue press-to-open — the first press creates it as before.
 
-If the topic was cleaned up earlier (see §6) and the operator presses 📂 Topic again, the bot **rebuilds it from scratch** — the same passport photo is re-posted — so nothing is ever lost. Pressing 📂 Topic twice quickly, or two operators pressing at the same time, still results in a single topic.
+Nothing removes her topic any more (see §6). If somebody deletes it by hand, the next message about her **rebuilds it from scratch** — the same passport photo is re-posted — so nothing is ever lost. Pressing 📂 Topic twice quickly, or two operators pressing at the same time, still results in a single topic.
 
-If a file is dropped into a personal topic **before** the woman has been marked as ✅ Came, the bot replies with the 🔴 "she has not arrived yet" message (§"All strings"). Once she has arrived, files dropped into her topic are read and filed into her checklist — the file replies and statuses have their own description outside this document.
+A file dropped into a personal topic is always read, whether or not she has been marked ✅ Came yet. There is no 🔴 refusal any more: a file that arrives early used to be rejected and lost, so now the bot takes it and asks the lab, in words, whether she has arrived. Files are filed into her checklist — the file replies and statuses have their own description outside this document.
 
 ---
 
@@ -130,29 +133,34 @@ If a file is dropped into a personal topic **before** the woman has been marked 
 When the operator confirms ❌ Yes, did not come:
 
 - the card turns into the final ❌ Did not come card;
-- if a personal topic existed, it is deleted right away;
+- her personal topic stays exactly where it is — nothing is deleted;
 - the card keeps **no buttons at all** — a final card (no-show or cancelled) is never pressed again.
 
 A no-show card is never revived. If the woman comes another day, the clinic sends her again and a fresh card appears. A ❌ Cancelled card (the clinic called the visit off) closes the same way: final, no bar, no buttons.
 
----
-
-## 6. Automatic topic cleanup (12 hours)
-
-Personal topics are temporary. A topic that has had no activity for **12 hours** is deleted automatically to keep the group tidy. Because the board always rebuilds a topic from the passport on demand, a deleted topic is never a problem — the next 📂 Topic press brings it back exactly as before. A no-show topic is deleted at once (see §5), not after 12 hours.
-
-The operator does not need to do anything for cleanup — it runs on its own.
+**A moved visit is the one exception.** When a manager moves her to another day, nothing closes and nothing new appears: the SAME card and the SAME topic stay, the state line shows the new day, and the ✅ Came / ❌ Did not come buttons come back. It is the same woman and the same round — only the day moved — so everything already written about her stays where the operator left it.
 
 ---
 
-## 7. Who can use the board
+## 6. Topics are never deleted
 
-Only the **lab operator** for this lab (and the owner) can press buttons or send anything in the group. Everyone else is read-only:
+Her personal topic stays for good. It used to be cleaned up automatically after a few quiet hours, and that was a mistake worth naming: the topic is not scratch paper, it IS the conversation — the questions, the answers, the forms. A room somebody may still need to read is not rubbish.
 
-- A non-operator who presses a board button gets a small 🔴 "no access" popup (§"All strings") and nothing happens.
-- The board topic is for bot cards only: any text typed there is deleted, with a short hint that disappears by itself — for the operator the 👇 "use the buttons" hint, for an outsider the 🔴 "no access" hint.
+So nothing disappears on a timer any more. A closed round keeps its topic, with a mark in the title saying how it ended, and the operator can scroll back to it whenever the clinic asks what happened.
 
-All active managers are added to the group as silent observers; they can read but never type or press.
+If somebody DELETES a topic by hand, it is not lost either: the next message about her rebuilds it from her passport, exactly as before.
+
+---
+
+## 7. Who can be in the rooms
+
+Four kinds of people belong to a lab's pair of rooms: this lab's **operators**, the **managers** and the owner, the **doctors** and the **nurses**. Anyone on that list can write in either room and read everything; nobody else can do either.
+
+- Somebody who is not on the list and presses a board button gets a small 🔴 "no access" popup (§"All strings") and nothing happens. A message they write is removed the same way.
+- The main topic is a shared workplace, not a noticeboard: the operator, the managers and the doctors all talk there, and what is written in one group appears in the other, translated.
+- The two arrival buttons are the **operator's press alone**. Everybody else sees them on the card and gets the 🔴 "only the laborant presses this" popup (§"All strings") — only the person standing in the laboratory knows whether she walked in.
+
+Everyone joins by a link the bot approves: the link itself lets nobody in. When somebody follows it, the bot checks whether they belong to this lab's people and either lets them in — with their role written beside their name — or refuses. That is why the link can be passed around freely.
 
 ---
 
@@ -169,7 +177,8 @@ Every on-screen word lives here once. Body sections above refer to them by emoji
 | Yes, came | `✅ Да, пришла` | `✅ Ha, keldi` |
 | Yes, did not come | `❌ Да, не пришла` | `❌ Ha, kelmadi` |
 | No (back out of confirm) | `◀ Нет` | `◀ Yo'q` |
-| Topic | `📂 Топик` | `📂 Mavzu` |
+| Topic (green link on her card → her topic) | `📂 Топик` | `📂 Mavzu` |
+| Card (green link in her topic → her card) | `🗂 Карточка` | `🗂 Kartochka` |
 
 ### Checklist group titles
 
@@ -195,12 +204,12 @@ Every on-screen word lives here once. Body sections above refer to them by emoji
 | Meaning | RU | UZ |
 |---|---|---|
 | Board topic name | `🧪 Анализы` | `🧪 Tahlillar` |
-| She has not arrived yet | `🔴 Девушка ещё не пришла` | `🔴 Qiz hali kelmadi` |
 
 ### Access hints (shared group guard)
 
 | Meaning | RU | UZ |
 |---|---|---|
 | No access | `🔴 У вас нет доступа` | `🔴 Sizda ruxsat yo'q` |
-| Use the buttons | `Пользуйтесь кнопками 👇` | `Tugmalardan foydalaning 👇` |
+| Only the laborant presses this | `🔴 Эту кнопку нажимает только лаборант` | `🔴 Bu tugmani faqat laborant bosadi` |
+| Topic opened (toast after 📂) | `Топик открыт` | `Mavzu ochildi` |
 | File unavailable (rebuild) | `⚠️ файл недоступен / fayl mavjud emas` | `⚠️ файл недоступен / fayl mavjud emas` |

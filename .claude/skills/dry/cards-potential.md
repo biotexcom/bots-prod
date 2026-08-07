@@ -6,6 +6,7 @@
 - `apps.potential.common.action_payload` — the ONE `ACTION_EXTENDED` payload builder
 - `apps.potential.services.track_state.primaries` — the cycle's ONE program-authority boundary
 - `apps.potential.services.duty_routing` — which doctor OWNS a round
+- `apps.potential.features.potential_pipeline.render.identity_confrontation` — «is this the same girl?», as ONE rich message
 
 ### apps.potential.common.action_payload
 `apps/potential/common/action_payload.py`
@@ -105,3 +106,28 @@
   returns None — never route a girl blind.
 - **Example** (from `doctor_dispatch._dispatch_one_locked`):
   `expected_duty = ctxt.ordered_duty or duty_for_program(str(program))`
+
+### apps.potential.features.potential_pipeline.render.identity_confrontation
+`apps/potential/features/potential_pipeline/render/identity_confrontation.py`
+**Card scope:** paths `apps/potential/features/potential_pipeline/render/identity_confrontation.py` · verified `HEAD`
+- **Use when:** a passport read found girls who may be the same person and the
+  manager has to answer — `build_identity_confrontation(passport_name=…,
+  candidates=…)` returns the rich message AND its keyboard: the read name as the only bold
+  node, the count in WORDS, one collapsed `details` per candidate carrying her
+  photo, blue number buttons five per row, and the ✖️ «no match» button always
+  last on its own row. Nothing follows the last candidate.
+- **Extension points:** `ConfrontationCandidate` is the input record (pure
+  primitives + an optional `photo_file_id`); `matched_line(candidate)` is the
+  C20 wording rule on its own, reusable wherever a match has to be NAMED — what
+  the shown photo proves is a bare field name, what no photo can show is printed
+  as its raw value with no label.
+- **NOT for / do not merge with:** `services/identity_search.py` (WHO matched —
+  this renders the answer, it never searches); `handlers/identity_answer.py` +
+  `services/identity_answer_service.py` (what the press WRITES). The module is
+  PURE — no repo, no bot, no I/O — which is what lets the thirteen owner cases
+  be one parametrized matrix.
+- **Trap:** the caller resolves the photo KIND first; `photo_file_id` must be
+  None unless `resolve_kind(...)` said "photo", because a document-stored
+  passport crashes `InputRichBlockPhoto` on send.
+- **Guard:** `tests/apps/potential/features/potential_pipeline/render/test_identity_confrontation.py`
+  (the thirteen cases, the C20 rules, the single bold node, nothing-follows).

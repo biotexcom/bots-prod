@@ -105,7 +105,7 @@
 | `producer_tool_send_lab_not_loaded` | ERROR | `potential.mcp_producer_tools` | `manager_id`, `contact_id`, `lab_id` — the lab passed the live-table seatbelt but is absent from the boot registry snapshot (restart pending; the DISTINCT `LabNotLoadedError`, raised before any insert); refused cleanly |
 | `producer_link_passport_file_row_missing` | WARNING | `potential.mcp_producer_tools` | `manager_id`, `contact_id`, `telegram_file_id` — the C20 capture left no `files` row for this photo; passport saved without file linkage (capture bug signal) |
 | `producer_tool_send_event_write_failed` | ERROR | `potential.mcp_producer_tools` | `manager_id`, `contact_id`, `send_id`, `lab_id` — the send row is committed but the SENT_TO_LAB event write failed; success returned (retry would duplicate), reconcile by hand |
-| `identity_search_completed` | INFO | `potential.services.identity_search` | `passport_no`, `dob`, `phones` (the code-supplied LIST — fix-3), `found`, `truncated` (LIMIT 20 cap) |
+| `identity_search_completed` | INFO | `potential.services.identity_search` | `passport_no`, `dob`, `phones` (the code-supplied LIST — fix-3), `found`, `truncated` (LIMIT 10 cap since queue §5 — the album bound) |
 | `producer_tool_send_to_lab_completed` | INFO | `potential.mcp_producer_tools` | + `passport_id` (fix-3: the tool resolves the latest passport itself) |
 | `producer_tool_set_switch_program_completed` | INFO | same | `program`, `decided_by`, `prev_program`, `updated` (fix-3 §4.5F) |
 | `producer_tool_program_switched_write_failed` | ERROR | same | `manager_id`, `contact_id`, `send_id` — the implicit send-switch PROGRAM_SWITCHED write failed; send committed, success returned (fix-3) |

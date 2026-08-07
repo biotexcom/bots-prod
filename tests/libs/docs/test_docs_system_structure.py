@@ -98,6 +98,10 @@ def test_libs_mirror_files_present() -> None:
         "middleware/dispatcher/logging-events.md",
         "middleware/feature/group-guard.md",
         "models/laboratory-role.md",
+        # T45: the two-rooms machinery — registry, feed, roster, tags,
+        # translator, mirror. Shared by apps/lab today and apps/doctor later,
+        # which is why it is a libs twin rather than an app one.
+        "rooms.md",
         "topics/topic-service.md",
         "vision/vision-capture.md",
     ):
@@ -191,7 +195,9 @@ def test_flat_manager_specs_deleted() -> None:
 
 def test_tooling_specs_present_and_substantive() -> None:
     tooling = _DOCS / "system" / "tooling"
-    for stem in ("selfheal",):
+    # T45: the owner-invoked room-estate tool joins the machine-facing branch —
+    # it is neither an app feature nor a libs mirror, so only this floor sees it.
+    for stem in ("selfheal", "tg-rooms-mcp"):
         spec = tooling / f"{stem}.md"
         assert spec.is_file(), f"missing docs/system/tooling/{stem}.md"
         lines = [

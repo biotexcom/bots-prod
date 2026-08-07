@@ -74,10 +74,20 @@ which the intake service tells apart by the escalation detail substring
   each call (no SDK resume) and stay as READING context — that is what lets a sentence
   about an exception be specific.
   Since fix-6 post-Execute the lab DIALOG surface wears the SELF-REPORT belt —
-  its first seatbelt (`apps/lab/providers/dialog.py` wires
-  `SelfReportCheck(relay_by_confirm=True)`; duty text `ai/common/rules/
+  its ONLY seatbelt (`apps/lab/providers/dialog.py` wires
+  `SelfReportCheck(relay_by_reply=True)`; duty text `ai/common/rules/
   self-report.md`; mechanics documented once in
-  `docs/system/apps/doctor/observer.md` §Relay claim seatbelt).
+  `docs/system/apps/doctor/observer.md` §Relay claim seatbelt). **T42 renamed the
+  discharge mode**: the REPLY is the outgoing message on this surface now, so
+  `travels_out` is discharged by SAYING something — anything that is not a silent
+  pass — instead of by a `[[CONFIRM]]` marker the brain no longer emits. Reading
+  `is_confirm` there would have blocked every correct reply. The relay-duty belt
+  that used to stand beside it is DELETED (T42 unwired, T44 swept).
+  **T41 — the SECOND LOOK is one call per file.** `read_file` refuses a second
+  read of the same `file_id` in one turn (`ToolSignals.read_file_ids`), and the
+  refusal is a SENTENCE to the model («the reading you have is the reading there
+  is — ask the room instead»), not a silent no-op that would only teach it to try
+  again. The cap is per FILE, so a turn carrying two documents reads both.
 - **VISION — `DocumentReaderService` behind a `VisionReader` port (conduit-1a):**
   `read_file` resolves the file from `ctx.file_id` (a `files`-row lookup, NOT a
   scratch path in the prompt) and reads it via a per-read route (fix-2b §4.2:

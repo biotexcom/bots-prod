@@ -3,6 +3,7 @@
 ## Contents
 - `apps.lab.features.board.card_ops` — the ONE lab checklist-card post/edit site
 - `apps.lab.features.board.card_sync` — the ONE seam that repaints EVERY card copy
+- `apps.lab.features.board.rich_card` — the checklist card's BODY, as a rich message
 - `apps.lab.services.board_service` — pinned passport-card topic anchor
 - `apps.lab.features.board.card_dates` — the date a card's header shows
 - `apps.lab.models.snapshot::merge_snapshot_for_program` — the ONE panel re-cutter
@@ -61,6 +62,33 @@
 - **Guard:** `tests/apps/lab/features/board/test_card_sync.py` (both copies, the
   expand-state split, per-copy recreate, degrade-never-raise) +
   `tests/apps/lab/test_card_edit_seam_drift.py` (nothing repaints outside it).
+
+### apps.lab.features.board.rich_card
+`apps/lab/features/board/rich_card.py`
+**Card scope:** paths `apps/lab/features/board/rich_card.py` · verified `HEAD`
+- **Use when:** something needs the checklist card's BODY —
+  `build_rich_card(send, snapshot, *, manager, dates=…, photo_file_id=…,
+  language=…)` returns the
+  `InputRichMessage` both copies are painted from (passport photo FIRST, header,
+  the 8-cell bar with a BOLD counter, the dated state line, the manager, then
+  three COLLAPSED `InputRichBlockDetails` whose rows are NATIVE checkboxes). The
+  layout is the one the owner accepted on live probes 4497–4506; it is CODE, not
+  a judgement call.
+- **Extension points:** the three zone seams it calls — `intake_render.
+  header_line` · `card_state_zone` · `checklist_groups` — are where wording
+  changes belong, so the body and any other renderer of the same zones can never
+  drift apart. `group_titles()` exposes the three details titles for a caller
+  that needs to match them.
+- **NOT for / do not merge with:** `render.card_keyboard` (the buttons beside
+  this body — a separate argument to the same send); `card_ops` (the write
+  primitive that puts this tree on the wire); `intake_render` itself (the zones,
+  not the tree). A caption builder is NOT what you want: `card_caption` and its
+  1024-unit budget died with queue №10.
+- **Trap:** `is_open=False` is INPUT-ONLY — Telegram accepts it and never echoes
+  it back (proven live at T10), which is why every repaint re-sends the whole
+  tree instead of us storing a collapse preference.
+- **Guard:** `tests/apps/lab/features/board/test_rich_card.py` (block order, the
+  bold counter, collapsed groups, an omitted empty group, checkbox state).
 
 ### apps.lab.services.board_service
 `apps/lab/services/board_service.py`

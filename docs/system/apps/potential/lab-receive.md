@@ -74,10 +74,14 @@ Reschedule/close/question are conducted via the `reschedule_send` /
 ## Pending identity
 `record_identity_answer(answer="pending")` (the manager's "wait / I'll check"
 answer to the identity confrontation — NOT confirm-gated, fix-3) writes
-`identity_check_pending`; `compute_pending_identity` keeps the ⏳
-identity-check-pending line visible on the main card
-(build_pending_identity_part) until a newer `contact_link_suspected` (with
-`confirmed`) OR `identity_refuted` for the same pair lands. The "no — a
+`identity_check_pending`. **The ⏳ CARD line it used to raise is DELETED**
+(queue §2, T1: «он зайдёт ещё раз» — the manager returns to the girl anyway),
+together with `compute_pending_identity`, `build_pending_identity_part` and the
+`PotentialCardData` field. The event itself is load-bearing and stays: it is
+what `identity_search` reports as `pending: true`, and what T12's blocking
+producer STATE line reads (`system/producer-dialog.md` § `confront_identity`).
+A pair stops being pending on a newer `contact_link_suspected` (with
+`confirmed`) OR an `identity_refuted` for the same pair. The "no — a
 different person" answer is `record_identity_answer(answer="refuted")`
 → `identity_refuted` (clears the line + suppresses the pair).
 
