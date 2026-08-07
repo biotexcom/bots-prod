@@ -9,7 +9,8 @@ is written properly. The first draft appended a clause to rule 8. What shipped i
 a separate rule 9 built on Anthropic's own shipped countermeasure for this exact
 failure — details under «What the research changed».
 
-**Bank case:** C43 in `docs/development/conveyor-5-brain-case-bank.md` — the
+**Bank case:** C43 — recorded in the case bank the owner deleted 2026-08-07
+(git history of `docs/development/conveyor-5-brain-case-bank.md` is the only copy) — the
 evidence, the class and the judge grades live there; this file is the text and
 its reasoning.
 

@@ -177,8 +177,7 @@ def build_normalizer_config(
         pool=claude_pool,  # == DEFAULT_POOL (behaviour preserved)
         memory_namespace="norm",  # one memory per manager-person
         model=MODEL_OPUS,  # owner 2026-07-27: Opus 5 everywhere (supersedes
-        # fix-2b §4.1 Sonnet default); the Конвейер-5 bake-off is the final
-        # pre-prod check of this choice
+        # fix-2b §4.1 Sonnet default)
         common=common,  # shared fragments (1c: conductor + dialog-output)
         disallowed_tools=DENY_ALL_FS,
         # vision-speed §4.10: only the ANALYSES dialog raises its ceiling and
