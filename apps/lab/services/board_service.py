@@ -12,11 +12,17 @@ just touched (no re-post). Every render runs in its ROOM's language (T28).
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 from uuid import uuid4
 
 import structlog
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNetworkError,
+    TelegramNotFound,
+    TelegramServerError,
+)
 from aiogram.types import InlineKeyboardMarkup, ReplyParameters
 from structlog.contextvars import bound_contextvars
 
@@ -37,6 +43,7 @@ from apps.lab.features.board.render import (
     PROGRAM_TOPIC_ICON,
     card_keyboard,
     card_url_for,
+    confirm_keyboard,
     force_lang,
     jump_url_for,
     topic_title,
@@ -64,6 +71,17 @@ from libs.topics.topic_service import (
 )
 
 logger = structlog.get_logger(__name__)
+
+# A keyboard repaint in a twin room may fail for reasons the PRESS is not
+# responsible for — the card was deleted there, the bot lost rights, the
+# network blipped. None of them may fail the decision itself.
+_KEYBOARD_DEGRADE = (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNetworkError,
+    TelegramNotFound,
+    TelegramServerError,
+)
 
 # fix-3 Post-work (reviewer finding 3): per-send anchor locks. MODULE-level on
 # purpose — request-scoped service instances must still share one lock per
@@ -533,6 +551,68 @@ class BoardService:
             raise LabChannelClosedError(
                 f"send {send_id}: the round is closed and its channel is gone"
             )
+
+    async def mirror_arrival_keyboard(
+        self,
+        send_id: int,
+        *,
+        origin_group_id: int,
+        confirm: Literal["came", "no_show"] | None,
+    ) -> None:
+        """Put the same keyboard on this send's card in every OTHER room.
+
+        Owner, 2026-08-07: «должен на обеих менять, они идентичны». The two rooms
+        are the same room said twice, and that includes what the card looks like
+        MID-decision — a manager watching the Russian card must see it go into
+        the confirm and come back out, not sit on stale buttons until somebody
+        finishes deciding.
+
+        `confirm=None` restores the normal action row (the ◀ back-out).
+        The ORIGIN room is skipped: the handler already edited the pressed
+        message directly, which is instant and cannot miss.
+
+        Each room renders in its OWN language, and each is independent —
+        a refusal in one rooms never stops the others, and none of them may
+        fail the press: the decision itself is unaffected by a keyboard that
+        could not be repainted.
+        """
+        send = await self._repo.get(send_id)
+        if send is None:
+            return
+        cfg = self._registry.get(send.lab_id)
+        if cfg is None:
+            return
+        snapshot = await self._repo.read_snapshot(send_id)
+        surfaces = {s.room_id: s for s in await self._rooms.surfaces_for(send_id)}
+        for room in cfg.rooms_in_order:
+            surface = surfaces.get(room.room_id)
+            if room.group_id == origin_group_id or surface is None:
+                continue
+            board_id = surface.board_message_id
+            if board_id is None:
+                continue
+            force_lang(room.language)
+            kb = (
+                confirm_keyboard(send_id, confirm)
+                if confirm is not None
+                else card_keyboard(
+                    send,
+                    place="board",
+                    collected=snapshot.collected,
+                    jump_url=jump_url_for(room.group_id, send),
+                )
+            )
+            try:
+                await self._sender.edit_message_reply_markup(
+                    room.group_id, board_id, kb
+                )
+            except _KEYBOARD_DEGRADE as exc:
+                logger.warning(
+                    "lab_arrival_keyboard_mirror_failed",
+                    send_id=send_id,
+                    room_id=room.room_id,
+                    error=str(exc),
+                )
 
     async def board_keyboard(self, send_id: int) -> InlineKeyboardMarkup:
         """The board card's CURRENT keyboard, rebuilt from the send.

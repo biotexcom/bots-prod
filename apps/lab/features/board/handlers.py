@@ -11,6 +11,8 @@ need no explicit `callback.answer()`.
 
 from __future__ import annotations
 
+from typing import Literal
+
 import structlog
 from aiogram import F, Router, flags
 from aiogram.exceptions import (
@@ -126,6 +128,7 @@ def _register_arrival_pair(router: Router) -> None:
         sender: FromDishka[GroupSender],
         registry: FromDishka[dict[int, LabConfig]],
         partners: FromDishka[LabPartnersRepository],
+        board: FromDishka[BoardService],
     ) -> None:
         force_lang(_press_language(callback, registry))
         if not await _is_operator_press(callback, registry, partners):
@@ -133,6 +136,7 @@ def _register_arrival_pair(router: Router) -> None:
             return
         data = LabCardCb.unpack(_data(callback))
         await _edit_markup(sender, callback, confirm_keyboard(data.sid, "came"))
+        await _mirror_keyboard(board, callback, data.sid, confirm="came")
 
     @router.callback_query(LabCardCb.filter(F.act == LabCardAction.NO_SHOW))
     @flags.callback_answer(pre=False)
@@ -143,6 +147,7 @@ def _register_arrival_pair(router: Router) -> None:
         sender: FromDishka[GroupSender],
         registry: FromDishka[dict[int, LabConfig]],
         partners: FromDishka[LabPartnersRepository],
+        board: FromDishka[BoardService],
     ) -> None:
         force_lang(_press_language(callback, registry))
         if not await _is_operator_press(callback, registry, partners):
@@ -150,6 +155,7 @@ def _register_arrival_pair(router: Router) -> None:
             return
         data = LabCardCb.unpack(_data(callback))
         await _edit_markup(sender, callback, confirm_keyboard(data.sid, "no_show"))
+        await _mirror_keyboard(board, callback, data.sid, confirm="no_show")
 
 
 def _register_arrival_confirms(router: Router) -> None:
@@ -224,6 +230,7 @@ def create_board_router() -> Router:
         # untouched.
         data = LabCardCb.unpack(_data(callback))
         await _edit_markup(sender, callback, await board.board_keyboard(data.sid))
+        await _mirror_keyboard(board, callback, data.sid, confirm=None)
 
     @router.message(F.photo | F.document | F.video)
     @inject
@@ -295,6 +302,27 @@ def create_board_router() -> Router:
 def _data(callback: CallbackQuery) -> str:
     assert callback.data is not None
     return callback.data
+
+
+async def _mirror_keyboard(
+    board: BoardService,
+    callback: CallbackQuery,
+    send_id: int,
+    *,
+    confirm: Literal["came", "no_show"] | None,
+) -> None:
+    """The same keyboard on the card in every OTHER room (owner 2026-08-07).
+
+    The two rooms are the same room said twice, and that includes what the card
+    looks like MID-decision: a manager watching the Russian card must see it go
+    into the confirm and come back out, not sit on stale buttons until somebody
+    else finishes deciding. The pressed message is edited directly above — that
+    is instant and cannot miss — so this covers only the rooms nobody pressed in.
+    """
+    chat_id = callback.message.chat.id if callback.message else 0
+    await board.mirror_arrival_keyboard(
+        send_id, origin_group_id=chat_id, confirm=confirm
+    )
 
 
 async def _edit_markup(

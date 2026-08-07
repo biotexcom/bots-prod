@@ -1,13 +1,13 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 4fe0f9837 · symbols 223 · documented 158 · undocumented 65 -->
+<!-- generated: 2856352e4 · symbols 224 · documented 159 · undocumented 65 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:204`
 `apply_to_snapshot(send_id, mutate) -> LabSnapshot` — Atomic read-modify-write in ONE txn: take the row's `FOR UPDATE` lock, · `apps/lab/repositories/lab_repo.py:469`
 
 ## board
-`board_keyboard(send_id) -> InlineKeyboardMarkup` — The board card's CURRENT keyboard, rebuilt from the send. · `apps/lab/services/board_service.py:537`
+`board_keyboard(send_id) -> InlineKeyboardMarkup` — The board card's CURRENT keyboard, rebuilt from the send. · `apps/lab/services/board_service.py:617`
 `board_topic_title() -> str` · `apps/lab/features/board/templates.py:71`
 
 ## build
@@ -46,7 +46,7 @@
 `confirm_not_came() -> str` · `apps/lab/features/board/templates.py:44`
 
 ## create
-`create_board_router() -> Router` · `apps/lab/features/board/handlers.py:209`
+`create_board_router() -> Router` · `apps/lab/features/board/handlers.py:215`
 `create_lab_dialog_router() -> Router` · `apps/lab/features/dialog/handlers.py:76`
 `create_room_mirror_router() -> Router` — The mirror router — one message handler, and it never consumes. · `apps/lab/features/rooms/handlers.py:55`
 `create_rooms_router() -> Router` — The join-request router: one handler, one decision per arrival. · `apps/lab/features/rooms/join.py:22`
@@ -56,7 +56,7 @@
 
 ## deliver
 `deliver(lab_id, send_id, text_uz, files, reply_to_message_id, sender_id, origin) -> int` · `apps/lab/adapters/lab_link.py:77`
-`deliver_message(lab_id, send_id, text_uz, files, reply_to_message_id, sender_id, origin) -> int` — 1d №6b: post a manager message (already name-prefixed by the caller) · `apps/lab/services/board_service.py:114`
+`deliver_message(lab_id, send_id, text_uz, files, reply_to_message_id, sender_id, origin) -> int` — 1d №6b: post a manager message (already name-prefixed by the caller) · `apps/lab/services/board_service.py:132`
 
 ## drain
 `drain_pending_anchor_tasks() -> None` — E2E teardown (testing.md §21) — await this loop's pending anchor tasks. · `apps/lab/services/lab_send_watchman.py:126`
@@ -69,7 +69,7 @@
 
 ## ensure
 `ensure_send_surface(send_id, resumed, snapshot) -> None` — fix-1 F2-27/F2-28: (re)post the send's surface half — each step · `apps/lab/services/send_service.py:244`
-`ensure_topic_anchor(send_id) -> None` — Post + pin the topic's anchor card, ONCE (fix-3 §4.16). · `apps/lab/services/board_service.py:383`
+`ensure_topic_anchor(send_id) -> None` — Post + pin the topic's anchor card, ONCE (fix-3 §4.16). · `apps/lab/services/board_service.py:401`
 
 ## file
 `file_reply(verdict, seen_description, duplicate_of_name) -> str` — Per-file reply = the code-set status line + the operator's UZ 'what I · `apps/lab/features/board/intake_render.py:32`
@@ -90,7 +90,7 @@
 `is_operator(telegram_id, lab_id) -> bool` · `apps/lab/repositories/lab_partners_repo.py:42`
 
 ## jump
-`jump_link(group_id, thread_id) -> str` · `apps/lab/services/board_service.py:522`
+`jump_link(group_id, thread_id) -> str` · `apps/lab/services/board_service.py:540`
 `jump_url_for(group_id, send) -> str | None` — The deep link into a send's personal topic, or None if it has none. · `apps/lab/features/board/render.py:68`
 
 ## lab
@@ -109,6 +109,7 @@
 `mark_topic_swept(send_id) -> None` — NULL the thread + append `topic_deleted` (the sweep write-port target). · `apps/lab/repositories/lab_repo.py:325`
 
 ## mirror
+`mirror_arrival_keyboard(send_id, origin_group_id, confirm) -> None` — Put the same keyboard on this send's card in every OTHER room. · `apps/lab/services/board_service.py:555`
 `mirror_room_edit(msg, registry, roster, mirror, repo) -> None` — Carry a rewording into the twin room. Same flattening as a fresh line — · `apps/lab/features/rooms/handlers.py:175`
 `mirror_room_message(msg, registry, roster, mirror, repo) -> None` — Carry one human message into the twin room. · `apps/lab/features/rooms/handlers.py:160`
 `mirror_room_reaction(event, registry, mirror) -> None` — Put the same reaction on the twin, or take it off. · `apps/lab/features/rooms/handlers.py:191`
@@ -124,7 +125,7 @@
 ## post
 `post_card_photo(sender, group_id, thread_id, photo, send, snapshot, place, jump_url, manager, photo_source, dates, card_url) -> Message` — Post the checklist card — the ONE place a card is created (board create + · `apps/lab/features/board/card_ops.py:62`
 `post_notice(group_id, thread_id, source_message_id, compose, send_id) -> int` — Poller entrypoint: post a one-off notice (the dead-letter line) as a fresh · `apps/lab/services/lab_intake_service.py:2012`
-`post_topic_anchor(send, room, thread_id, snapshot, manager, restored, card_url, primary) -> None` — Post the pinned passport card into ONE room's (already-created) · `apps/lab/services/board_service.py:463`
+`post_topic_anchor(send, room, thread_id, snapshot, manager, restored, card_url, primary) -> None` — Post the pinned passport card into ONE room's (already-created) · `apps/lab/services/board_service.py:481`
 
 ## rebuild
 `rebuild_send_program(send_id, program) -> None` — Re-cut a still-empty send's panel for her new program · `apps/lab/adapters/lab_link.py:70`
@@ -212,7 +213,7 @@
 `mime_of(file_id) -> str | None` — The mime recorded when the file was captured — None when the file has · `apps/lab/services/passport_photo_source.py:53`
 `no_show_line(date_str) -> str` — She did not come on the day she was due (never the press day). · `apps/lab/features/board/templates.py:137`
 `not_came() -> str` · `apps/lab/features/board/templates.py:36`
-`open_topic(send_id, operator_id) -> int` — Ensure the personal topic exists (create / rebuild) and return its id. · `apps/lab/services/board_service.py:316`
+`open_topic(send_id, operator_id) -> int` — Ensure the personal topic exists (create / rebuild) and return its id. · `apps/lab/services/board_service.py:334`
 `parameter_from_row(raw) -> Parameter` — One printed table row → one stored `Parameter`. · `apps/lab/services/slot_matcher.py:237`
 `passport_files(send_id) -> list[FileRef]` — Files to re-post on rebuild (LAB1: just the passport photo). · `apps/lab/repositories/lab_repo.py:280`
 `program_emoji(program) -> str` — The lab card's program glyph — 🤰 carrying mother · 👶 donor · 👑 both. · `apps/lab/features/board/render.py:147`
@@ -271,7 +272,7 @@
 `FileTooLargeForCloudError` — This process cannot fetch the file at all on a cloud session (§4.18). · `apps/lab/services/lab_intake_service.py:143`
 
 ## services
-`BoardService` · `apps/lab/services/board_service.py:74`
+`BoardService` · `apps/lab/services/board_service.py:92`
 `LabGroupFilter` · `apps/lab/features/board/filters.py:13`
 `LabIntakeService` · `apps/lab/services/lab_intake_service.py:283`
 `LabPartnersRepository` · `apps/lab/repositories/lab_partners_repo.py:25`

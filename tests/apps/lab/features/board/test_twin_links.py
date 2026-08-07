@@ -276,3 +276,106 @@ async def test_a_recreated_board_card_rewrites_the_topic_side_link(
     topic_edit = bot.edit_message_text.await_args_list[-1]
     assert topic_edit.kwargs["message_id"] == TOPIC_MSG
     assert _urls(topic_edit.kwargs["reply_markup"]) == [card_url_for(GROUP_ID, 4321)]
+
+
+async def test_the_confirm_row_appears_on_the_card_in_every_room(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    """Owner 2026-08-07: «должен на обеих менять, они идентичны».
+
+    The two rooms are the same room said twice, and that includes what the card
+    looks like MID-decision. A manager watching the Russian card must see it go
+    into the confirm and come back out, not sit on stale arrival buttons until
+    somebody else finishes deciding.
+    """
+    bot = AsyncMock(spec=Bot)
+    repo = _repo(_send(make_lab_send))
+    repo.read_snapshot.return_value = _snapshot(header=None)
+    rooms = AsyncMock(spec=LabRoomsRepository)
+    rooms.surfaces_for.return_value = [
+        SendSurface(5, 1, THREAD_ID, 900, None),
+        SendSurface(5, 2, 77, 901, None),
+    ]
+    uz_group, ru_group = -1_001_000_000_001, -1_001_000_000_002
+    sender = GroupSender(bot, sleeper=_instant)
+    svc = BoardService(
+        repo=repo,
+        topic_service=AsyncMock(spec=TopicService),
+        sender=sender,
+        registry={
+            LAB_ID: LabConfig(
+                lab_id=LAB_ID, name="Lab", rooms=two_rooms(uz_group, ru_group)
+            )
+        },
+        delivered=AsyncMock(),
+        rooms=rooms,
+    )
+    try:
+        # The press landed in the UZ room; the handler edited that message
+        # itself, so only the RU card is this method's business.
+        await svc.mirror_arrival_keyboard(
+            5, origin_group_id=uz_group, confirm="came"
+        )
+    finally:
+        await sender.stop()
+
+    calls = bot.edit_message_reply_markup.await_args_list
+    assert [c.kwargs["chat_id"] for c in calls] == [ru_group]
+    assert calls[0].kwargs["message_id"] == 901
+    labels = [
+        b.text for row in calls[0].kwargs["reply_markup"].inline_keyboard for b in row
+    ]
+    # …and in the RUSSIAN room's own words.
+    assert labels == ["✅ Да, пришла", "◀ Нет"]
+
+
+async def test_backing_out_of_the_confirm_restores_every_room(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    """◀ Нет puts the action row back — in the twin too, or the Russian card is
+    left frozen on a decision nobody made."""
+    bot = AsyncMock(spec=Bot)
+    # ANNOUNCED — the only state whose card carries the arrival pair, so it is
+    # the only one whose back-out has something to restore.
+    repo = _repo(
+        make_lab_send(
+            send_id=5,
+            lab_id=LAB_ID,
+            status="announced",
+            program="surrogate",
+            board_message_id=BOARD_MSG,
+            topic_thread_id=THREAD_ID,
+        )
+    )
+    repo.read_snapshot.return_value = _snapshot(header=None)
+    rooms = AsyncMock(spec=LabRoomsRepository)
+    rooms.surfaces_for.return_value = [
+        SendSurface(5, 1, THREAD_ID, 900, None),
+        SendSurface(5, 2, 77, 901, None),
+    ]
+    uz_group, ru_group = -1_001_000_000_001, -1_001_000_000_002
+    sender = GroupSender(bot, sleeper=_instant)
+    svc = BoardService(
+        repo=repo,
+        topic_service=AsyncMock(spec=TopicService),
+        sender=sender,
+        registry={
+            LAB_ID: LabConfig(
+                lab_id=LAB_ID, name="Lab", rooms=two_rooms(uz_group, ru_group)
+            )
+        },
+        delivered=AsyncMock(),
+        rooms=rooms,
+    )
+    try:
+        await svc.mirror_arrival_keyboard(5, origin_group_id=uz_group, confirm=None)
+    finally:
+        await sender.stop()
+
+    calls = bot.edit_message_reply_markup.await_args_list
+    assert [c.kwargs["chat_id"] for c in calls] == [ru_group]
+    labels = [
+        b.text for row in calls[0].kwargs["reply_markup"].inline_keyboard for b in row
+    ]
+    assert "✅ Пришла" in labels and "❌ Не пришла" in labels
+    assert "✅ Да, пришла" not in labels  # the confirm row is gone, not kept
