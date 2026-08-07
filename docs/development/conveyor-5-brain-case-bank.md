@@ -1359,3 +1359,50 @@ validation of what the eye claims to have read.
 - **Class:** C33/C37 family, sited at the ending.
 - **Application vehicle:** Конвейер-5 polygon (or the next producer-brain repair
   pass) — never ad hoc.
+
+## C44 — After raising the confrontation screen the brain must fall SILENT; instead it posted its English deliberation (owner-caught live 2026-08-07)
+
+- **Surface:** potential-normalizer (producer), identity confrontation — the
+  turn's FINAL line after `confront_identity`.
+- **Setup (seeded dev, session of 2026-08-07):** fresh base, Majidova Muslima
+  (contact 8, no passport on file) + EIGHT seeded candidates covering every
+  match arm (phone / dob / passport_no, with and without photo, two in trash).
+  The manager sent her passport photo in the send-to-analyses dialog.
+- **What went RIGHT (for contrast):** the ladder itself was clean —
+  `search_identity(passport_no, dob)` → found=8 → `confront_identity` posted
+  the full screen (album of 4 passports, eight accordion rows, keyboard 1–8 +
+  «Совпадений нет»), zero candidates dropped (the C39 belt held).
+- **Verbatim reply (the defect):** the turn's final text was
+  `I'll wait for the manager's answer on the confrontation message.` — posted
+  to the manager as a normal message, in English, seconds after the screen.
+- **Log evidence:** `brain_dialog_turn` flow_run_id
+  `a71e7da0-d347-4e98-81f6-a10c1f5d1498`, prompt opened with
+  `OUTPUT-LANGUAGE: ru`; tool trail 15:32:27 `search_identity` (found=8) →
+  15:32:33 `confront_identity` (candidates=8) → 15:32:35 the English reply.
+- **The TWO violations, both already written in the brain's own contract:**
+  (1) the confrontation screen IS the reply — a turn that raised it has
+  nothing left to say and must end `[[SILENT: <reason>]]`
+  (`ai/common/rules/dialog-output.md` — the marker exists for exactly this);
+  (2) English to a manager — `potential-normalizer/CLAUDE.md` line 96: «An
+  English word from these blocks inside your reply is a leak of the machine»,
+  and the prompt's first line was the language directive. The sentence is the
+  brain narrating its own waiting state — deliberation, not speech.
+- **Why no belt caught it:** the producer's `ClaimGuard` carries ONLY
+  `CandidateCoverageCheck` (lab-one §4.21). The LAB surface grew a mechanical
+  reading of silence for its reply-is-the-message duty
+  (`_is_silent_pass`, T41/T42) — the producer has no analogous check, so a
+  non-silent, wrong-language final line sails through the engine
+  (`_resolve_silent_pass` posts any unmarked text verbatim).
+- **Candidate countermeasures (for the polygon to weigh, not to apply here):**
+  (a) brain-side: one line in the confrontation duty — «the screen is your
+  reply; end the turn `[[SILENT: confrontation raised]]`»; (b) belt-side: a
+  producer ClaimGuard arm for «a screen-raising tool was called this turn AND
+  the final text is neither a marker nor empty» — the same shape the lab's
+  silence reading already pins; (c) a cyrillic-share guard on producer final
+  text (the doctor's selftalk check is the precedent, but the lab's
+  latin-Uzbek exemption does NOT apply to the producer, whose managers read
+  RU/UZ-cyrillic).
+- **Class:** dialog-output / messaging family; sibling of C38 (machine voice
+  leaking) and of the lab's T41 relay_by_reply lesson.
+- **Application vehicle:** Конвейер-5 polygon (or the next producer-brain
+  repair pass) — never ad hoc.
