@@ -38,10 +38,6 @@ class BoardTemplates:
         return _t(ru="❌ Не пришла", uz="❌ Kelmadi")
 
     @staticmethod
-    def cancelled_by_manager() -> str:
-        return _t(ru="❌ Отменено", uz="❌ Bekor qilindi")
-
-    @staticmethod
     def confirm_came() -> str:
         return _t(ru="✅ Да, пришла", uz="✅ Ha, keldi")
 

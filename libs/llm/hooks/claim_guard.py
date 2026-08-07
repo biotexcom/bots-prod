@@ -35,7 +35,6 @@ from __future__ import annotations
 
 import json
 import re
-from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -121,40 +120,6 @@ class SelfReportCheck:
                 "SelfReportCheck: relay_tools and relay_by_reply are "
                 "mutually exclusive — a surface discharges travels_out ONE way"
             )
-
-
-@dataclass(frozen=True, slots=True)
-class OpenQuestion:
-    """The unanswered manager message(s) standing in this room right now.
-
-    `message_ids` are the topic message ids the questions were delivered as —
-    the same ids the brain reports in `[[SELF:]] rests_on`, which is what makes
-    "this reply answers the open question" a comparison rather than a judgment.
-    """
-
-    message_ids: frozenset[int]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class RelayDutyCheck:
-    """A question is OPEN and this reply answers it — the answer must ride a
-    relay card, anchored, of kind relay_out→manager (lab-one §4.6).
-
-    Only the MECHANICAL half is checked here: that the answer leaves the room
-    at all, that it names which question it answers, and that it is addressed
-    to the manager. Whether the WORDING is a good answer is not mechanizable
-    and stays with the brain's judge grades (design §4.6).
-
-    The trigger is deliberately narrow — it fires only when the ContextVar
-    carries an open question AND the reply's own `[[SELF:]] rests_on` names one
-    of its ids. Worst case is one wasted redo, never a blocked room.
-    """
-
-    open_question_var: ContextVar[OpenQuestion | None]
-    silent_retry_reason: str
-    anchor_retry_reason: str
-    kind_retry_reason: str
-    alert_event: str
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -431,59 +396,6 @@ def _invented_excuse(
     )
 
 
-def _relay_duty_violation(check: RelayDutyCheck | None, text: str) -> _Violation | None:
-    """lab-one §4.6: an answer to an OPEN manager question must leave the room.
-
-    Three mechanical rules, in order — each one only reachable once the reply
-    has admitted (in its own `[[SELF:]]` report) that it rests on the open
-    question:
-    1. it must not be a silent pass, and it must carry the question's words out;
-    2. it must anchor to the message it answers;
-    3. it must be addressed to the manager, as a relay.
-    """
-    if check is None:
-        return None
-    question = check.open_question_var.get()
-    if question is None or not question.message_ids:
-        return None
-    parsed = parse_reply_markers(text)
-    if parsed.self_report is None:
-        # The self-report belt owns that failure and reports it better.
-        return None
-    try:
-        report = json.loads(parsed.self_report)
-    except (TypeError, ValueError, json.JSONDecodeError):
-        return None
-    if not isinstance(report, dict):
-        return None
-    rests_on, _ = _ids(report.get("rests_on", []))
-    answered = question.message_ids & set(rests_on)
-    if not answered:
-        # This reply is not about the open question — nothing is owed.
-        return None
-    shown = ", ".join(f"#{i}" for i in sorted(answered))
-    travels_out, _ = _ids(report.get("travels_out", []))
-    if text.strip().startswith(SILENT_PREFIX) or not travels_out:
-        return _Violation(
-            retry_reason=check.silent_retry_reason.format(ids=shown),
-            alert_event=check.alert_event,
-            claim_label=f"open question {shown} answered without a relay",
-        )
-    if parsed.reply_to_id is None or parsed.reply_to_id not in question.message_ids:
-        return _Violation(
-            retry_reason=check.anchor_retry_reason.format(ids=shown),
-            alert_event=check.alert_event,
-            claim_label=f"open question {shown} answered without an anchor",
-        )
-    if not _is_relay_to_manager(parsed.facts):
-        return _Violation(
-            retry_reason=check.kind_retry_reason.format(ids=shown),
-            alert_event=check.alert_event,
-            claim_label=f"open question {shown} answered off-channel",
-        )
-    return None
-
-
 def _is_relay_to_manager(facts_raw: str | None) -> bool:
     """`[[FACTS:]]` says this is a relay_out addressed to the manager."""
     if facts_raw is None:
@@ -574,7 +486,6 @@ class ClaimGuard:
         "_covered",
         "_excuses",
         "_found",
-        "_relay_duty",
         "_self_check",
         "_surface",
     )
@@ -586,7 +497,6 @@ class ClaimGuard:
         surface: str,
         excuse_claims: Sequence[ExcuseClaim] = (),
         self_check: SelfReportCheck | None = None,
-        relay_duty: RelayDutyCheck | None = None,
         candidate_coverage: CandidateCoverageCheck | None = None,
     ) -> None:
         self._claims = tuple(claims)
@@ -595,16 +505,6 @@ class ClaimGuard:
         # owner 2026-07-28: None = the surface has no self-report duty (its
         # replies carry no room ids), so nothing is demanded of it.
         self._self_check = self_check
-        # lab-one §4.6: None = this surface has no relay duty (only the lab's
-        # room can hold an unanswered manager question).
-        if relay_duty is not None and self_check is None:
-            # The relay belt READS the [[SELF:]] line and treats a malformed
-            # one as «no violation» — without SelfReportCheck enforcing that
-            # line, the belt is silently dark (post-work silent-failure
-            # review). Fail at wiring time, not at the first missed relay.
-            msg = "relay_duty requires self_check — the belt reads [[SELF:]]"
-            raise ValueError(msg)
-        self._relay_duty = relay_duty
         # lab-one §4.21: None = this surface runs no identity search.
         self._coverage = candidate_coverage
         self._called: dict[str, set[str]] = {}
@@ -705,7 +605,6 @@ class ClaimGuard:
             _violated_claim(self._claims, text, calls)
             or _invented_excuse(self._excuses, text, calls)
             or _self_report_violation(self._self_check, text, calls)
-            or _relay_duty_violation(self._relay_duty, text)
             or _coverage_violation(
                 self._coverage,
                 frozenset(self._found.get(session, set())),

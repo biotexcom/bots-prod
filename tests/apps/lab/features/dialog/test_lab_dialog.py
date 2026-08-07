@@ -24,7 +24,7 @@ from apps.lab.config import LabConfig
 from apps.lab.features.dialog.handlers import create_lab_dialog_router
 from apps.lab.features.dialog.runner import build_lab_batch_runner
 from apps.lab.models.send import LabSend
-from apps.lab.providers.dialog import LAB_OPEN_QUESTION, LabDialogProcessManager
+from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.flows.brain_dialog import BrainDialogSG
@@ -48,7 +48,6 @@ from libs.flows.topic_turns import (
     TurnOutcome,
 )
 from libs.lab_link import CandidateLabSink
-from libs.llm.hooks.claim_guard import OpenQuestion
 from libs.telegram.group_sender import GroupSender
 from tests.apps.lab.conftest import one_room
 from tests.apps.lab.services.conftest import _instant
@@ -349,25 +348,6 @@ async def test_first_batch_composes_role_place_and_raw_input(
     deps = rtt.await_args.args[0]
     assert deps.dialog_key == 5  # C4: girl topic → send_id
     assert deps.output_language == "uz"
-
-
-async def test_open_question_reaches_the_context_var_before_the_turn(
-    mocks: _Mocks, make_lab_send: Callable[..., LabSend]
-) -> None:
-    # lab-one §4.6: the Stop hook's relay-duty belt (claim_guard.RelayDutyCheck)
-    # reads LAB_OPEN_QUESTION, never the runner directly — if `_open_question_for`
-    # is not computed and stamped BEFORE the turn runs, the whole belt goes
-    # silently inert. The manager is fully mocked everywhere else in this file,
-    # so a dropped/broken `.set()` call would be invisible to every other test.
-    mocks.repo.by_thread.return_value = make_lab_send(
-        send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=THREAD
-    )
-    mocks.proposals.latest_confirmed_relay_at.return_value = None
-    mocks.delivered.manager_msg_ids_since.return_value = [555]
-
-    await _run_batch(mocks, MemoryStorage(), (_line(600, "Tayyor"),))
-
-    assert LAB_OPEN_QUESTION.get() == OpenQuestion(frozenset({555}))
 
 
 async def test_compose_prompt_tags_every_line_with_message_id(

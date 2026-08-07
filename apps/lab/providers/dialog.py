@@ -9,8 +9,6 @@ paths incl. `dialog-output.md`. Auto-discovered — zero edits elsewhere.
 
 from __future__ import annotations
 
-from contextvars import ContextVar
-
 from dishka import Provider, Scope, provide
 from redis.asyncio import Redis
 
@@ -22,7 +20,6 @@ from libs.llm.engine.normalizer_surface import build_lab_operator_config
 from libs.llm.engine.redis_session_store import RedisSessionStore
 from libs.llm.hooks.claim_guard import (
     ClaimGuard,
-    OpenQuestion,
     SelfReportCheck,
 )
 from libs.models.enums import Surface
@@ -31,15 +28,6 @@ from libs.models.enums import Surface
 class LabDialogProcessManager(ClaudeProcessManager):
     """Distinct Dishka key for the composer (DI §15 — one subclass per
     surface manager; the intake operator manager stays untouched)."""
-
-
-# lab-one §4.6: the runner stamps the room's unanswered manager question here
-# immediately before the turn, and the Stop hook below reads it back. Proven at
-# Execute (T10 step 0 probe): a ContextVar set by the caller IS visible inside
-# the hook callback, so the check runs INSIDE the turn and can still redo it.
-LAB_OPEN_QUESTION: ContextVar[OpenQuestion | None] = ContextVar(
-    "LAB_OPEN_QUESTION", default=None
-)
 
 
 def lab_self_report_guard() -> ClaimGuard:
@@ -51,11 +39,11 @@ def lab_self_report_guard() -> ClaimGuard:
     relay tool), so a `travels_out` id is discharged by SAYING something —
     anything that is not a silent pass — rather than by a call or a button.
 
-    T42 unwired `RelayDutyCheck` here (queue §13, step C — the check itself is
-    untouched and its doctor-side siblings are live; T44 deletes it if the sweep
-    finds no consumer). Its whole premise was «the answer never leaves this
-    room, so raise the confirm instead»: with the two rooms, the manager READS
-    the room, and the answer leaves it by being said.
+    The relay-duty belt that used to stand beside this one is GONE (T42 unwired
+    it, T44's sweep found no consumer and deleted it). Its whole premise was
+    «the answer never leaves this room, so raise the confirm instead»: with the
+    two rooms, the manager READS the room, and the answer leaves it by being
+    said. `tests/apps/lab/test_relay_is_gone.py` is what keeps it gone.
     """
     return ClaimGuard(
         (),
