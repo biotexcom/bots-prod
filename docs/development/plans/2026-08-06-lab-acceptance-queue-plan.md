@@ -2708,6 +2708,26 @@ Read each template IN FULL and run its self-review gate.
 | `ai/surfaces/qa-assistant/lab/skills/lab-general-board/SKILL.md` | `user-template.md` | what a lab worker / manager / doctor SEES |
 | `.claude/skills/dry/` (`cards-lab.md`, `cards-libs.md` + a NEW `cards-libs-rooms.md` if a shard passes 250 lines) | the `dry` skill's card format | one card per NEW component (§3's «BUILT NEW» list) + the three card UPDATES §3 names, if T4/T5/T7 did not already ship them |
 
+**A-E3-25 (T45, executed).** The retired-behaviour sweep found TWO files the table does not
+list, and both are now synced: `docs/system/libs/flows/topic-turns.md` (its F2-53 §4 paragraph
+said «BOTH group runners» wrap the turn in `run_turn_with_confirm_lift` — the lab stopped at
+T41) and `docs/system/apps/lab/logging-events.md`'s inherited topic-engine table (the two
+`topic_sweep_*` rows became unreachable on this surface at T43). The manager skill also lost two
+strings its table listed that the tree no longer reaches — `use_buttons` (the lab's General is
+open since T27, so the hint has no branch left) and «🔴 Девушка ещё не пришла» (gone with the
+pre-arrival file refusal, lab-one §4.5) — and gained the two it does reach,
+`only_operator_presses` and `topic_opened`.
+
+**A-E3-26 (T46, executed).** Two of the six steps found work the plan did not anticipate.
+`/lint`'s format half named twelve of this phase's files (the tree carries 43 unformatted files
+in total; only this phase's twelve were touched), and regenerating after it was required because
+the line shifts staled the dry symbol shards. Step 6's «update the cards' verified stamps» turned
+out to mean sixteen cards carrying the literal `HEAD` — a moving target that can never read as
+stale — plus five whose components this phase changed; re-reading those five produced three
+CORRECTIONS, not just stamps (the claim_guard card denied the lab wires a self-check, the
+group_sender card was missing `set_message_reaction`, the observer_proposals card still claimed
+`FateHookSeams`).
+
 Commit: `docs(lab-acceptance-queue): T45 sync the specs, the user skill and the dry cards`.
 
 ---
