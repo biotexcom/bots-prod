@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: dfb90c1f7 · symbols 980 · documented 289 · undocumented 691 -->
+<!-- generated: 660494010 · symbols 978 · documented 287 · undocumented 691 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -206,10 +206,6 @@
 `cancel_waiting_period(contact_id, telegram_id, previous_event_id, original_lang, normalized_by_llm, cancel_date, full_ru, full_uz) -> int` · `apps/potential/services/period_service.py:149`
 `cancel_waiting_period(contact_id, telegram_id, previous_event_id, original_lang, normalized_by_llm, cancel_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:120`
 
-## close
-`close_pending_verdict(which) -> str` — The bilingual close-refusal shown while a doctor verdict is pending. · `apps/potential/mcp_producer_messages.py:168`
-`close_thread(contact_id, performer) -> None` — lab-one §4.3: the channel behind this thread is gone — strip the · `apps/potential/services/thread_notify.py:109`
-
 ## coke
 `coke_extend_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:83`
 `coke_finish_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:79`
@@ -383,7 +379,7 @@
 `fire_and_forget_sub_treatment_render(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_treatment.py:134`
 `fire_dispatch(service, contact_id, send_id) -> None` — Supervised fire-and-forget dispatch — strong-ref set + done-callback that · `apps/potential/services/doctor_dispatch.py:149`
 `fire_forward(service, contact_id, verdict_payload) -> None` — ф6 T8: supervised f&f donor-slice forward — mirrors `fire_dispatch`. The · `apps/potential/services/doctor_dispatch.py:174`
-`fire_thread_notify(notifier, contact_id, performer) -> None` — Supervised fire-and-forget, debounced — the `fire_forward` shape. · `apps/potential/services/thread_notify.py:154`
+`fire_thread_notify(notifier, contact_id, performer) -> None` — Supervised fire-and-forget, debounced — the `fire_forward` shape. · `apps/potential/services/thread_notify.py:106`
 
 ## flight
 `flight_entry_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:286`
@@ -476,7 +472,6 @@
 
 ## lab
 `lab_came(contact_id, send_id, came_on) -> None` · `apps/potential/adapters/lab_sink.py:127`
-`lab_channel_closed(contact_id, send_id) -> None` — lab-one §4.3: her lab topic was swept, so the manager's [Ответить] · `apps/potential/adapters/lab_sink.py:306`
 `lab_message(contact_id, send_id, text_uz, text_ru, file_ids, reply_to_message_id, created_by) -> None` · `apps/potential/adapters/lab_sink.py:264`
 `lab_no_show(contact_id, send_id, on_date) -> None` · `apps/potential/adapters/lab_sink.py:135`
 `lab_no_show_fact() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:198`
@@ -687,7 +682,7 @@
 `record_verdict_treatment(contact_id, telegram_id, previous_analysis_event_id, original_lang, normalized_by_llm, treatment_end_date, full_ru, full_uz) -> tuple[int, int]` · `apps/potential/services/protocols.py:192`
 
 ## register
-`register() -> None` · `apps/potential/mcp_producer_tools.py:2411`
+`register() -> None` · `apps/potential/mcp_producer_tools.py:2412`
 `register() -> None` · `apps/potential/mcp_tools.py:181`
 
 ## render
@@ -844,6 +839,7 @@
 `case_brain_facts(contact_id) -> CaseBrainFacts` — The girl's DOCTOR-scope history + her donor age-gate line, as text. · `apps/potential/adapters/doctor_history.py:37`
 `category_label_for_header(category_value) -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:74`
 `clear_thread_msg_id(tid, contact_id, performer) -> None` — Forget one performer's thread — the message is gone from screen. · `apps/potential/repositories/redis_potential_session.py:176`
+`close_pending_verdict(which) -> str` — The bilingual close-refusal shown while a doctor verdict is pending. · `apps/potential/mcp_producer_messages.py:168`
 `column_headers() -> list[str]` · `apps/potential/services/report/templates/headers.py:20`
 `conduit_gates_for_card(card) -> ConduitGates` — The card-scoped wire: fold-derived states + the one events-derived flag. · `apps/potential/services/program_age_block.py:301`
 `conv_col() -> str` · `apps/potential/services/report/templates/summary.py:101`
@@ -883,7 +879,7 @@
 `min_open_action_days(row, today) -> int` — Smallest days-to-event across all ACTIVE tracks (negative = overdue). · `apps/potential/services/track_state/gate_verdict.py:24`
 `mirror_skip(manager_id) -> Iterator[None]` — Suppress the mirror's DM push for ONE manager while her own press runs. · `apps/potential/services/mirror.py:87`
 `neighbour_icon(row) -> str | None` · `apps/potential/features/potential_pipeline/render/keyboard_parts.py:43`
-`notify(contact_id, performer) -> None` — Post (or re-post) this performer's round to the girl's manager. · `apps/potential/services/thread_notify.py:81`
+`notify(contact_id, performer) -> None` — Post (or re-post) this performer's round to the girl's manager. · `apps/potential/services/thread_notify.py:74`
 `now_bucket(item, folded) -> FunnelColumn | NowBucket | None` — Classify a girl into EXACTLY ONE current-state bucket for the `now` · `apps/potential/services/report/girl_sort.py:92`
 `on_event(contact_id, event_type, payload) -> None` — Post-commit hook — NEVER raises. · `apps/potential/services/mirror.py:134`
 `open_identity_pairs(events) -> tuple[int, ...]` — Which other-card ids still have an UNANSWERED «та же девушка?» question. · `apps/potential/services/identity_search.py:147`
@@ -1138,7 +1134,7 @@
 `RedisPotentialSession` · `apps/potential/repositories/redis_potential_session.py:66`
 `ReportContactsRepository` · `apps/potential/repositories/report_repo.py:29`
 `ReturnToQueueService` · `apps/potential/services/callback_service.py:70`
-`ThreadNotifier` — Re-draw one performer's thread under the girl's card, for her manager. · `apps/potential/services/thread_notify.py:54`
+`ThreadNotifier` — Re-draw one performer's thread under the girl's card, for her manager. · `apps/potential/services/thread_notify.py:47`
 `TraineeCardService` · `apps/potential/services/card_service.py:30`
 
 ## constants
@@ -1149,7 +1145,7 @@
 `DASH = '—'` · `apps/potential/services/report/templates/detail.py:19`
 `DEAD_END_POPUP = {0: ListTemplates.popup_already_first_page, -1: ListTemplate…` · `apps/potential/features/potential_pipeline/render/keyboard_parts.py:21`
 `DEFAULT_FILE_KIND = 'document'` · `apps/potential/services/track_state/conversation_state.py:42`
-`DELIVERY_TOOLS = frozenset({'ask_lab', 'deliver_to_topic', 'ask_doctor', 'del…` · `apps/potential/mcp_producer_tools.py:2406`
+`DELIVERY_TOOLS = frozenset({'ask_lab', 'deliver_to_topic', 'ask_doctor', 'del…` · `apps/potential/mcp_producer_tools.py:2407`
 `DOC_TYPES = frozenset(get_args(PassportDocType.__value__))` · `apps/potential/repositories/passport_repo.py:19`
 `DONOR_AGE_MAX_INCLUSIVE = 31` · `apps/potential/common/constants.py:8`
 `DUTY_TO_DOCTOR = {'surrogate_verdict': 'doctor_1st', 'donor_verdict': 'doctor…` · `apps/potential/services/track_state/verdict_plan.py:39`
@@ -1159,8 +1155,8 @@
 `PAGE_SIZE = 5` · `apps/potential/common/constants.py:5`
 `PASSPORT_FRESH_DAYS = 60` · `apps/potential/common/constants.py:14`
 `POPUP_MAX_LEN = 200` · `apps/potential/common/constants.py:22`
-`PRESS_PRECEDENCE = {'link_by_passport': 0, 'set_switch_program': 1, 'send_to_la…` · `apps/potential/mcp_producer_tools.py:2390`
-`PRODUCER_TOOL_RUNNERS = {'link_by_passport': _run_link_by_passport, 'send_to_lab': _…` · `apps/potential/mcp_producer_tools.py:2375`
+`PRESS_PRECEDENCE = {'link_by_passport': 0, 'set_switch_program': 1, 'send_to_la…` · `apps/potential/mcp_producer_tools.py:2391`
+`PRODUCER_TOOL_RUNNERS = {'link_by_passport': _run_link_by_passport, 'send_to_lab': _…` · `apps/potential/mcp_producer_tools.py:2376`
 `SCREEN_CARD = 'card'` · `apps/potential/repositories/redis_potential_session.py:36`
 `SCREEN_DIALOG = 'dialog'` · `apps/potential/repositories/redis_potential_session.py:39`
 `SCREEN_LIST = 'list'` · `apps/potential/repositories/redis_potential_session.py:35`

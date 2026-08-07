@@ -41,11 +41,13 @@
 
 ### apps.lab.features.board.card_sync
 `apps/lab/features/board/card_sync.py`
-**Card scope:** paths `apps/lab/features/board/card_sync.py` · verified `773e009eb`
+**Card scope:** paths `apps/lab/features/board/card_sync.py` · verified `660494010`
 - **Use when:** ANY change to a girl has to show up on her card — one call,
   `sync_card_copies(deps, send_id=…, group_id=…, snapshot=…)`, repaints EVERY
   copy (pinned topic + board) from one snapshot, each through `card_ops`, each
-  with its own keyboard, and re-posts any copy that has gone missing (F2-62).
+  with its own keyboard, re-posts any copy that has gone missing (F2-62), and
+  degrades per ROOM on a Telegram transient — one room's blip never blocks
+  the next room's repaint.
   The owner's rule it enforces: «the manager must never press anything to see
   the truth» (queue §7, live 2026-08-05).
 - **Extension points:** `CardSyncDeps(sender, repo, files=None, bot=None)` — the
@@ -93,7 +95,7 @@
 
 ### apps.lab.services.board_service
 `apps/lab/services/board_service.py`
-**Card scope:** paths `apps/lab/services/board_service.py` · verified `773e009eb`
+**Card scope:** paths `apps/lab/services/board_service.py` · verified `660494010`
 - **Use when:** a lab send needs its pinned passport-card anchor posted into a
   personal topic — `post_topic_anchor(send, room, thread_id, snapshot, manager,
   *, restored, card_url=None, primary=True)` is THE reuse surface, called from

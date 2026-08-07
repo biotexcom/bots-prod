@@ -52,7 +52,7 @@
   `conductor.register_runner(Surface.DOCTOR_OPERATOR, build_doctor_batch_runner(container))`
 ### libs.flows.observer_proposals
 `libs/flows/observer_proposals.py`
-**Card scope:** paths `libs/flows/observer_proposals.py` · verified `773e009eb`
+**Card scope:** paths `libs/flows/observer_proposals.py` · verified `660494010`
 - **Use when:** a group brain surface raises a PROPOSAL (decision / clarify /
   relay) and its fate must persist for analytics + the brain-improvement loop —
   `ObserverProposalsRepo` (insert-before-post `insert_raise`, first-terminal-wins
@@ -232,7 +232,7 @@
 
 ### libs.flows.fate_seams
 `libs/flows/fate_seams.py`
-**Card scope:** paths `libs/flows/fate_seams.py` · verified `773e009eb`
+**Card scope:** paths `libs/flows/fate_seams.py` · verified `660494010`
 - **Use when:** a group runner needs the shared fate hook to call back into ITS
   surface. `FateHookSeams` is the bundle every runner fills in — decision
   presser, strip-keyboard, the lab's `pending_files` and `mixup_answer`, and

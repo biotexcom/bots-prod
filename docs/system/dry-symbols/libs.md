@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: dfb90c1f7 · symbols 786 · documented 493 · undocumented 293 -->
+<!-- generated: 660494010 · symbols 786 · documented 493 · undocumented 293 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -19,7 +19,7 @@
 `append(row) -> int` — Record one line and return its feed id. · `libs/rooms/feed.py:94`
 `append(tool, args) -> None` — Park one `{tool, args}` action for the coming press. · `libs/llm/mcp/registry.py:116`
 `append_dialog_msgs(state, msg_ids) -> None` — Track BOT messages for the eventual collapse; the LAST bot message is · `libs/flows/brain_dialog.py:326`
-`append_edit(previous, new_text) -> int` — Record a rewording as a NEW row; the previous one stays untouched. · `libs/rooms/feed.py:201`
+`append_edit(previous, new_text) -> int` — Record a rewording as a NEW row; the previous one stays untouched. · `libs/rooms/feed.py:208`
 
 ## brain
 `brain_could_not_process() -> str` — Brain-dialog generic failure banner (engine last-resort + unknown). · `libs/templates/flows.py:95`
@@ -278,7 +278,7 @@
 
 ## mark
 `mark_archived_on_conn(conn, contact_id) -> None` · `libs/repositories/protocols.py:87`
-`mark_deleted(room_id, message_id) -> FeedRow | None` — Stamp the deletion. The text is NEVER touched. · `libs/rooms/feed.py:162`
+`mark_deleted(room_id, message_id) -> FeedRow | None` — Stamp the deletion. The text is NEVER touched. · `libs/rooms/feed.py:169`
 `mark_in_program_on_conn(conn, contact_id) -> None` · `libs/repositories/protocols.py:76`
 `mark_superseded(old_id, new_id) -> None` — A newer raise of the same (topic, kind) replaces the pending one. · `libs/flows/observer_proposals.py:435`
 `mark_superseded(old_id, new_id) -> None` — A newer raise of the same topic+kind supersedes the pending one. · `libs/flows/observer_protocols.py:55`
@@ -288,10 +288,10 @@
 `merge_context_once(extra) -> None` — Merge `extra` into the dialog context exactly once (TOAST discipline). · `libs/llm/capture/recorder.py:109`
 
 ## mirror
-`mirror_bot_post(origin, rooms, text, origin_message_id) -> int` — The same fan-out for a bot line the CALLER has already posted. · `libs/rooms/mirror.py:205`
-`mirror_edit(origin, twin, msg) -> None` — Somebody reworded a line. The twin says the new words; the feed keeps · `libs/rooms/mirror.py:338`
-`mirror_message(origin, twin, msg) -> None` — Record the line, then say it in the other room. · `libs/rooms/mirror.py:151`
-`mirror_reaction(origin, twin, reaction) -> None` — Put the same reaction on the twin — or take it off. · `libs/rooms/mirror.py:383`
+`mirror_bot_post(origin, rooms, text, origin_message_id) -> int | None` — The same fan-out for a bot line the CALLER has already posted. · `libs/rooms/mirror.py:211`
+`mirror_edit(origin, twin, msg) -> None` — Somebody reworded a line. The twin says the new words; the feed keeps · `libs/rooms/mirror.py:358`
+`mirror_message(origin, twin, msg) -> None` — Record the line, then say it in the other room. · `libs/rooms/mirror.py:153`
+`mirror_reaction(origin, twin, reaction) -> None` — Put the same reaction on the twin — or take it off. · `libs/rooms/mirror.py:403`
 
 ## no
 `no_access() -> str` · `libs/templates/manager_access.py:12`
@@ -303,8 +303,8 @@
 `now_tashkent() -> datetime` — Current time in Asia/Tashkent (UTC+5, no DST). · `libs/core/timezone.py:21`
 
 ## on
-`on_stop(input_data, tool_use_id, context) -> SyncHookJSONOutput` — Stop: block ONCE on a claim without its tool call; page on repeat. · `libs/llm/hooks/claim_guard.py:579`
-`on_tool_use(input_data, tool_use_id, context) -> SyncHookJSONOutput` — PostToolUse: record the turn's tool calls, keyed by session. · `libs/llm/hooks/claim_guard.py:518`
+`on_stop(input_data, tool_use_id, context) -> SyncHookJSONOutput` — Stop: block ONCE on a claim without its tool call; page on repeat. · `libs/llm/hooks/claim_guard.py:589`
+`on_tool_use(input_data, tool_use_id, context) -> SyncHookJSONOutput` — PostToolUse: record the turn's tool calls, keyed by session. · `libs/llm/hooks/claim_guard.py:528`
 
 ## open
 `open(meta, register) -> DialogHandle` — Find-or-create the dialog + start its consumer; reuse a same-flow handle. · `libs/llm/capture/recorder.py:143`
@@ -333,7 +333,7 @@
 `perception_schema_for(mime, surface) -> types.Schema` — The response schema constraining the eye's JSON (lab-one §4.23). · `libs/vision/prompt.py:257`
 
 ## post
-`post_both(origin, rooms, text) -> int` — Say something the BOT composed, in every room, each in its words (C6). · `libs/rooms/mirror.py:186`
+`post_both(origin, rooms, text) -> int | None` — Say something the BOT composed, in every room, each in its words (C6). · `libs/rooms/mirror.py:188`
 `post_file_albums(sender, chat_id, thread_id, files) -> list[int]` — Post the pairs directly under the current message: a single file → one · `libs/telegram/media_albums.py:63`
 `post_group_confirm(bot, sender, chat_id, thread_id, body_md, files, keyboard, reply_parameters) -> list[int]` — Post one group confirm in the owner's shapes; the keyboard carrier is · `libs/flows/group_confirm.py:54`
 
@@ -575,7 +575,7 @@
 `guard_uzbek_latin(text, log_fields) -> str` — Latinize an Uzbek line on its way to storage or to a person, and SAY so. · `libs/core/uzbek_latin.py:141`
 `health() -> dict[str, str]` · `libs/api/routes/health.py:8`
 `heartbeat_at() -> datetime | None` — The last committed-turn time, or None (never a turn / key aged out). · `libs/flows/topic_turns.py:231`
-`hooks() -> dict[HookEvent, list[HookMatcher]]` — The value for `ClaudeProcessManager(hooks=...)`. · `libs/llm/hooks/claim_guard.py:511`
+`hooks() -> dict[HookEvent, list[HookMatcher]]` — The value for `ClaudeProcessManager(hooks=...)`. · `libs/llm/hooks/claim_guard.py:521`
 `input_media_for(kind, file_id, caption) -> MediaUnion` — One album item by its snapshot kind (photo/video/document 3-way) — one · `libs/telegram/media_albums.py:40`
 `jump_link(group_id, thread_id) -> str` — Deep link into a private-supergroup topic (members only). · `libs/telegram/board_card.py:44`
 `kill_conversation(conversation_key) -> None` — Kill every token of one conversation — what [Прочитано] does. · `libs/files/link_tokens.py:98`
@@ -612,13 +612,13 @@
 `rebuild_from_files(group_id, thread_id, files) -> None` — Re-post each file by `file_id`. A stale id → a · `libs/topics/topic_service.py:264`
 `recompute(telegram_id) -> bool` · `libs/repositories/protocols.py:154`
 `remove_contact_from_all_batches(redis, contact_id) -> int` — Strip `contact_id` from every trainee's persisted batch. · `libs/repositories/batch_cleanup.py:43`
-`render_translated(text, source) -> Callable[[RoomLanguage], Awaitable[str]]` — A `BotText.render` for words that exist in ONE language only. · `libs/rooms/mirror.py:241`
+`render_translated(text, source) -> Callable[[RoomLanguage], Awaitable[str]]` — A `BotText.render` for words that exist in ONE language only. · `libs/rooms/mirror.py:260`
 `report_window(kind) -> tuple[date, date]` — Inclusive (start, end) for a fixed window, in Tashkent business time. · `libs/reporting/report_window.py:30`
 `restore_pending_confirm_keyboards(proposals, sender, chat_id, thread_id, log_extra) -> int` — F2-53 §4 second half: the re-judged turn changed nothing (SILENT / a · `libs/flows/group_confirm.py:313`
 `return_to_queue_fields_on_conn(conn, contact_id, status, available_from) -> None` · `libs/repositories/protocols.py:113`
 `reupload_once(limit) -> int` · `libs/files/reconcile.py:70`
 `route_vision_read(mime, category, surface) -> VisionRoute` · `libs/vision/route.py:79`
-`rows_for_room(room_id, after_id, limit) -> list[FeedRow]` — One room's lines in order — keyset paged, never OFFSET. · `libs/rooms/feed.py:184`
+`rows_for_room(room_id, after_id, limit) -> list[FeedRow]` — One room's lines in order — keyset paged, never OFFSET. · `libs/rooms/feed.py:191`
 `scan_pending() -> list[TopicKey]` — Every topic key with a non-empty queue (startup recovery). · `libs/flows/topic_turns.py:267`
 `schedule_delete(bot, chat_id, message_ids, delay) -> None` — Schedule message deletion after delay. Fire-and-forget safe. · `libs/telegram/schedule_delete.py:32`
 `scrub_marker_fragments(text, log_extra) -> str` — Engine-wide safety net (ф5а carried finding 1): after the well-formed · `libs/flows/brain_markers.py:181`
@@ -665,7 +665,7 @@
 `BrainTurnDeps` · `libs/flows/brain_dialog.py:155`
 `CalendarAct` · `libs/telegram/calendar.py:32`
 `CallBotConfig` — Call-bot domain settings (env prefix: CALL__). · `libs/core/config.py:18`
-`CandidateCoverageCheck` — `search_identity` returned N candidates — every one must be COVERED by · `libs/llm/hooks/claim_guard.py:125`
+`CandidateCoverageCheck` — `search_identity` returned N candidates — every one must be COVERED by · `libs/llm/hooks/claim_guard.py:135`
 `CaptureResult` — `capture_and_classify`'s labelled return (post-work type-design review #4) · `libs/files/capture.py:40`
 `Channel` · `libs/ad_intake/channel.py:13`
 `City` — Uzbekistan regions stored in contacts. DB stores Russian values. · `libs/models/enums.py:112`
@@ -727,7 +727,7 @@
 `ManagerSeat` — A round-robin candidate: who, what name, last ad-lead assignment. · `libs/ad_intake/models.py:10`
 `MediaAttachment` — One in-memory file handed DIRECTLY to the model as a streaming-input · `libs/llm/engine/claude_process_manager.py:95`
 `MirrorMessage` — One human message, flattened to primitives (`handlers.md` §3). · `libs/rooms/mirror.py:73`
-`MirrorReaction` — One reaction, flattened. An EMPTY `emoji` is a removal, which is exactly · `libs/rooms/mirror.py:123`
+`MirrorReaction` — One reaction, flattened. An EMPTY `emoji` is a removal, which is exactly · `libs/rooms/mirror.py:125`
 `MrzChecksPayload` — The `mrz_checks` block of the tool payload (fix-3 Post-work: a typo in · `libs/llm/mcp/tools/read_file.py:56`
 `MrzVerdict` · `libs/core/mrz.py:17`
 `ObserverProposalKind` — What the observer proposed — the fate table's analytics key. · `libs/flows/observer_proposals.py:59`
@@ -819,7 +819,7 @@
 `BehaviourLogMiddleware` — Central raw capture: button_pressed / message_received / popup_shown. · `libs/middleware/dispatcher/behaviour_log.py:44`
 `BrainDialogsRepo` — asyncpg writes for brain_dialogs (+turns); raises — the recorder swallows. · `libs/llm/capture/repo.py:29`
 `CachedManagerLookup` — Resolve a manager by telegram_id with a 60s positive+negative cache. · `libs/telegram/manager_lookup.py:22`
-`ClaimGuard` — Builds the SDK hook pair enforcing claim ↔ tool-call consistency. · `libs/llm/hooks/claim_guard.py:475`
+`ClaimGuard` — Builds the SDK hook pair enforcing claim ↔ tool-call consistency. · `libs/llm/hooks/claim_guard.py:485`
 `ClaudeProcessManager` · `libs/llm/engine/claude_process_manager.py:228`
 `ClaudeVisionReader` · `libs/vision/claude_reader.py:83`
 `ContentFilterMiddleware` — Block message-events whose content type is not allowed for the current FSM state. · `libs/middleware/dialog/content_filter.py:38`
@@ -849,7 +849,7 @@
 `RedisSessionStore` · `libs/llm/engine/redis_session_store.py:35`
 `ReportWorkbook` · `libs/reporting/workbook.py:107`
 `RoomFeed` — Reads and appends room history. One table, no caching. · `libs/rooms/feed.py:86`
-`RoomMirror` — Carries messages, edits and reactions from one room into its twin. · `libs/rooms/mirror.py:133`
+`RoomMirror` — Carries messages, edits and reactions from one room into its twin. · `libs/rooms/mirror.py:135`
 `RoomRoster` — Who may be in a lab's rooms, and as what. · `libs/rooms/roster.py:77`
 `RoomsRepository` — Reads and writes rooms. No caching: the registry is read at startup. · `libs/rooms/repo.py:12`
 `Settings` — Application settings loaded from environment variables. · `libs/core/config.py:55`
@@ -858,7 +858,7 @@
 `TelegramErrorMiddleware` — Global middleware: Telegram API errors + unhandled exception logging. · `libs/middleware/dispatcher/error_handler.py:19`
 `TelegramTransientRetryMiddleware` — Session-level transient retry for idempotent Telegram calls. · `libs/telegram/transient_retry.py:81`
 `ThrottleMiddleware` — Block duplicate callback_query from same user+data within TTL. · `libs/middleware/dispatcher/throttle.py:19`
-`TopicGroupGuard` · `libs/middleware/feature/topic_group_guard.py:45`
+`TopicGroupGuard` · `libs/middleware/feature/topic_group_guard.py:63`
 `TopicService` · `libs/topics/topic_service.py:149`
 `TopicTurnConductor` — Process-local debounce timers + per-topic FIFO workers over the queue. · `libs/flows/topic_turns.py:299`
 `TopicTurnQueue` — Redis ops for the topic engine — the durable, restart-safe line buffer · `libs/flows/topic_turns.py:217`

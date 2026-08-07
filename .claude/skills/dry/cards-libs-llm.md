@@ -58,7 +58,7 @@
 
 ### libs.llm.hooks.claim_guard
 `libs/llm/hooks/claim_guard.py`
-**Card scope:** paths `libs/llm/hooks/claim_guard.py` · verified `773e009eb`
+**Card scope:** paths `libs/llm/hooks/claim_guard.py` · verified `660494010`
 - **Use when:** a brain's final text can CLAIM a silent action that a tool call
   must have performed (the doctor observer's `[[SILENT: proposal posted]]` ↔
   `propose_relay` — the f8b relay silent-drop). Build a `ClaimGuard([ToolClaim(
@@ -84,7 +84,8 @@
   rendering, not in-turn enforcement).
 - **The OTHER half — `SelfReportCheck`** (kw-only, `self_check=`): the brain's own
   `[[SELF: …]]` report vs what its reply actually did. A `travels_out` id is
-  discharged ONE of two ways, never both (`__post_init__` refuses the pair):
+  discharged ONE of two ways — `__post_init__` refuses both-set AND
+  neither-set (a surface must pick its discharge):
   `relay_tools` names the CALL that raises it (the doctor), or `relay_by_reply`
   says the REPLY itself IS the outgoing message (the lab since T41 — there is no
   confirm screen and no button left, so the brain discharges by SAYING something

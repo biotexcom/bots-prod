@@ -53,13 +53,15 @@ later — which is why it lives in `libs/` rather than inside either app.
 
 ### libs.rooms.feed
 `libs/rooms/feed.py`
-**Card scope:** paths `libs/rooms/feed.py` · verified `773e009eb`
+**Card scope:** paths `libs/rooms/feed.py` · verified `660494010`
 - **Use when:** a line is said, edited, reacted to or deleted in a room. `append`
   is the ONLY insert; `append_edit(previous, text)` writes a NEW row carrying
   `revises`, so the earlier wording survives (queue §11 (7)); `mark_deleted` is
   the single permitted UPDATE and stamps a time WITHOUT touching the text.
   `twin_of` resolves the copy in the other room in BOTH directions in one query
-  (a mirrored line points at its origin; the origin has no back-pointer).
+  (a mirrored line points at its origin; the origin has no back-pointer),
+  anchoring on the newest NON-edit row — an edit row shares the original's
+  key but not its twin pointers.
   `rows_for_room` is keyset-paged — the whole conversation rebuilds from here.
 - **Extension points:** `FeedKind` / `AuthorKind` in `libs.rooms.models` — a new
   kind of recorded event adds a member there, not a column here. Files are
@@ -155,7 +157,7 @@ later — which is why it lives in `libs/` rather than inside either app.
 
 ### libs.rooms.mirror
 `libs/rooms/mirror.py`
-**Card scope:** paths `libs/rooms/mirror.py` · verified `773e009eb`
+**Card scope:** paths `libs/rooms/mirror.py` · verified `660494010`
 - **Use when:** something said in one room has to appear in the other.
   `RoomMirror.mirror_message(origin=, twin=, msg=)` is the whole surface;
   `MirrorMessage` / `MirrorReaction` are frozen records of PRIMITIVES, so no
@@ -167,7 +169,10 @@ later — which is why it lives in `libs/` rather than inside either app.
   nothing, a sentence Claude wrote goes through the translator, and the mirror
   never learns which it was handed. The origin's feed row is `bot_own`, every
   other room's is `bot_mirror`; a twin quotes the TWIN of what the original
-  quoted, and posts un-anchored when there is none.
+  quoted, and posts un-anchored when there is none. `mirror_bot_post` is the
+  same fan-out minus the origin's own post (for the caller that must keep its
+  Q↔A anchor ids); `BotText.files` carries a pack (one album, words reply to
+  it); a room with NO place gets `None` back and NO feed row — never a fake id.
 - **Extension points:** `SendSurfaces` is the PORT that answers «where does this
   send live in that room» — `apps.lab.repositories.lab_rooms_repo.LabRoomsRepository`
   satisfies it structurally, so `libs` never imports `apps`, and the doctor's
