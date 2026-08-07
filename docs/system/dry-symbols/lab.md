@@ -1,13 +1,13 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: c75d96fcb · symbols 225 · documented 160 · undocumented 65 -->
+<!-- generated: 86c0f8041 · symbols 223 · documented 158 · undocumented 65 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:204`
 `apply_to_snapshot(send_id, mutate) -> LabSnapshot` — Atomic read-modify-write in ONE txn: take the row's `FOR UPDATE` lock, · `apps/lab/repositories/lab_repo.py:469`
 
 ## board
-`board_keyboard(send_id) -> InlineKeyboardMarkup` — The board card's CURRENT keyboard, rebuilt from the send. · `apps/lab/services/board_service.py:534`
+`board_keyboard(send_id) -> InlineKeyboardMarkup` — The board card's CURRENT keyboard, rebuilt from the send. · `apps/lab/services/board_service.py:481`
 `board_topic_title() -> str` · `apps/lab/features/board/templates.py:71`
 
 ## build
@@ -130,10 +130,6 @@
 `rebuild_send_program(send_id, program) -> None` — Re-cut a still-empty send's panel for her new program · `apps/lab/adapters/lab_link.py:70`
 `rebuild_send_program(send_id, program) -> None` — primary-and-transition §4.4 (was fix-3 §4.14): her program changed and · `apps/lab/services/send_service.py:549`
 
-## refresh
-`refresh_board_keyboard(send_id, force_no_topic) -> None` — Repaint the board card's keyboard from current state — the Mavzu button · `apps/lab/services/board_service.py:502`
-`refresh_processing_deadline(queue_id, next_attempt_at) -> bool` — CAS: re-arm the crash deadline of a still-unclaimed attempt-0 · `apps/lab/repositories/lab_repo.py:597`
-
 ## repaint
 `repaint_from_trail(send_id, file_id, file_kind, group_id, thread_id, reply_id, operator_id) -> RepaintOutcome` — #12C: a queued row whose file ALREADY has a trail is a RENDER debt, not · `apps/lab/services/lab_intake_service.py:1196`
 `repaint_identity(send_id) -> None` — Repaint the board card + topic title after a transfer / name fix. · `apps/lab/adapters/lab_link.py:65`
@@ -225,13 +221,13 @@
 `read_snapshot(send_id) -> LabSnapshot` — Validate the typed snapshot off the jsonb column (DB = source of truth). · `apps/lab/repositories/lab_repo.py:459`
 `record(send_id, inp, operator_id, file_kind, dialog_id, blood_type, sibling_belt_disarmed) -> dict[str, Any]` — The tool's write path (CODE authority): atomically read the snapshot · `apps/lab/services/lab_intake_service.py:375`
 `redue(queue_id, next_attempt_at, category) -> None` — Re-arm the existing journal row after a failed run — flips a born- · `apps/lab/repositories/lab_repo.py:552`
+`refresh_processing_deadline(queue_id, next_attempt_at) -> bool` — CAS: re-arm the crash deadline of a still-unclaimed attempt-0 · `apps/lab/repositories/lab_repo.py:597`
 `registry_from_partners(rows, room_rows) -> LabRegistry` — Join active labs to their rooms (`LabProvider.registry` startup snapshot). · `apps/lab/config.py:78`
 `resolve_mixup_answer(send_id, group_id, thread_id, facts) -> MixupOutcome` — The worker answered the ONE mix-up question (§4.6a). · `apps/lab/services/lab_intake_service.py:1623`
 `resubmit_disarmed(intake, send_id, group_id, thread_id, operator_id, files) -> None` — Re-run the files a «no mix-up» answer cleared, with the sibling belt off · `apps/lab/features/board/intake_batch.py:194`
 `retry_seconds(category) -> int` — The single source of truth for the re-due interval per retry category — · `apps/lab/services/intake_queue_poller.py:44`
 `round_already_closed() -> str` — The arrival press hit a round that has already ended (2026-08-07). · `apps/lab/features/board/templates.py:61`
 `seen_description(facts) -> str` — What the eye saw, in one line: `doc_type · name · analyses`. · `apps/lab/services/slot_matcher.py:267`
-`strip_board_keyboard(send_id) -> None` — lab-one §4.3: a CLOSED round whose topic was swept keeps no buttons · `apps/lab/services/board_service.py:481`
 `surface_in(send_id, room_id) -> SendSurface | None` — One send's surfaces in one room, or None before it has any. · `apps/lab/repositories/lab_rooms_repo.py:48`
 `sync_card_copies(deps, send_id, group_id, snapshot, language) -> None` — Repaint EVERY copy of a send's checklist card from one snapshot. · `apps/lab/features/board/card_sync.py:170`
 `touch_activity(send_id) -> None` · `apps/lab/repositories/lab_repo.py:182`

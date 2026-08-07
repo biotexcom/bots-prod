@@ -124,35 +124,24 @@ async def test_topic_create_then_rebuild(
     # 📂 is now a live green jump-link.
     assert "topic_created" in await _event_types(test_pool, sid)
 
-    # simulate a sweep: delete the topic + NULL the DB thread + clear the cache
-    # + repaint the board card exactly as scheduled_jobs does. T30: the card
-    # loses its 📂 row entirely rather than flipping to a blue callback — a
-    # press that CREATED a topic would create a second one beside the room's.
+    # A topic can still go MISSING — by hand now, not on a timer: T43 deleted
+    # the sweep, and 2026-08-07 deleted `refresh_board_keyboard`, the
+    # board-card repaint that only the sweep ever called. So the simulation is
+    # the hand-deletion the recovery path actually faces: the topic goes, the DB
+    # thread is NULLed and the cache is cleared, and NOTHING repaints the card.
     container = lab_e2e_bot._lab_container  # type: ignore[attr-defined]
     async with container() as rc:
         repo = await rc.get(LabRepository)
         topics = await rc.get(TopicService)
-        board = await rc.get(BoardService)
         send = await repo.get(sid)
         assert send is not None and send.topic_thread_id is not None
         await topics.delete_topic(group_id=GROUP_ID, thread_id=send.topic_thread_id)
         await topics.forget_thread(group_id=GROUP_ID, key=f"send:{sid}")
         await repo.mark_topic_swept(sid)
-        await board.refresh_board_keyboard(sid)
 
-    # T30: nothing is left to press — the swept card carries no 📂 at all.
-    swept = lab_e2e_bot.chat_state.find_message_with_button(
-        lab_e2e_bot.chat_id, "✅ Keldi"
-    )
-    if swept is not None and swept.reply_markup is not None:
-        labels = [
-            b["text"] for row in swept.reply_markup["inline_keyboard"] for b in row
-        ]
-        assert "📂 Mavzu" not in labels
-
-    # The REBUILD path itself is unchanged and still self-heals — it is now
-    # driven by `ensure_send_surface` (the watchman's retry) rather than by a
-    # human press.
+    # The REBUILD path is what self-heals, and it is unchanged — driven by
+    # `ensure_send_surface` (the watchman's retry) and by the next message about
+    # her, never by a human press on the board.
     async with container() as rc:
         board = await rc.get(BoardService)
         await board.open_topic(sid, operator_id=OPERATOR_ID)

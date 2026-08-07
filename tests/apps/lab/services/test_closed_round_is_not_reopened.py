@@ -17,7 +17,6 @@ from unittest.mock import AsyncMock
 
 import pytest
 import structlog
-
 from aiogram import Bot
 
 from apps.lab.config import LabConfig

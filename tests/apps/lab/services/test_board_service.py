@@ -283,59 +283,6 @@ async def test_create_passes_program_icon(
     assert kwargs["icon_custom_emoji_id"] == "5377675010259297233"  # 👶
 
 
-async def test_refresh_board_keyboard_blue_after_sweep(
-    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
-) -> None:
-    # After a sweep NULLs topic_thread_id, the repaint flips the Mavzu button to
-    # the 🔵 callback (no green URL to a deleted topic).
-
-    repo = AsyncMock(spec=LabRepository)
-    repo.came_at.return_value = None
-    repo.get.return_value = make_lab_send(
-        send_id=5,
-        lab_id=LAB_ID,
-        status="arrived",
-        board_message_id=42,
-        topic_thread_id=None,
-    )
-    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.DONOR, None)
-    repo.has_event.return_value = False
-    bot = AsyncMock(spec=Bot)
-    svc = _service(registry, repo, bot, AsyncMock())
-    await svc.refresh_board_keyboard(5)
-    kb = bot.edit_message_reply_markup.await_args.kwargs["reply_markup"]
-    # T30: no topic to jump to means no Mavzu row at all — never a blue button
-    # that would create a second topic beside the one the watchman restores.
-    assert kb.inline_keyboard == []
-
-
-async def test_refresh_board_keyboard_force_no_topic_flips_blue_before_null(
-    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
-) -> None:
-    # F4: the sweep repaints 🔵 BEFORE it NULLs the thread. force_no_topic renders the
-    # 🔵 (recreate) button even while topic_thread_id is STILL set, so a repaint failure
-    # self-heals on the next sweep instead of leaving a dangling green link.
-
-    repo = AsyncMock(spec=LabRepository)
-    repo.came_at.return_value = None
-    repo.get.return_value = make_lab_send(
-        send_id=5,
-        lab_id=LAB_ID,
-        status="arrived",
-        board_message_id=42,
-        topic_thread_id=88,  # thread STILL set — not yet swept
-    )
-    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.DONOR, None)
-    repo.has_event.return_value = False
-    bot = AsyncMock(spec=Bot)
-    svc = _service(registry, repo, bot, AsyncMock())
-    await svc.refresh_board_keyboard(5, force_no_topic=True)
-    kb = bot.edit_message_reply_markup.await_args.kwargs["reply_markup"]
-    # F4 still holds, with T30's shape: the sweep repaints the card WITHOUT a
-    # link before it NULLs the thread, so no 🟢 ever points at a doomed topic.
-    assert kb.inline_keyboard == []
-
-
 async def test_board_keyboard_rebuilds_the_action_row_from_the_send(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:

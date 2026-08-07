@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: c75d96fcb · symbols 785 · documented 491 · undocumented 294 -->
+<!-- generated: 86c0f8041 · symbols 784 · documented 491 · undocumented 293 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -180,7 +180,7 @@
 `file_marker_line(record_id, category) -> str` — The English glance marker for a captured bare file: `[file f{id}] · `libs/files/markers.py:18`
 `file_photo() -> str` — Word-link label for a photo. · `libs/templates/thread_speech.py:43`
 `file_record_from_row(row) -> FileRecord` · `libs/files/model.py:29`
-`file_unavailable() -> str` · `libs/templates/topic_group.py:43`
+`file_unavailable() -> str` · `libs/templates/topic_group.py:45`
 `file_video() -> str` — Word-link label for a video — it wears its own icon. · `libs/templates/thread_speech.py:48`
 
 ## find
@@ -294,8 +294,8 @@
 
 ## no
 `no_access() -> str` · `libs/templates/manager_access.py:12`
-`no_access() -> str` · `libs/templates/topic_group.py:12`
-`no_writing_here() -> str` — lab-one §4.7 (owner wording): General carries board cards only. · `libs/templates/topic_group.py:20`
+`no_access() -> str` · `libs/templates/topic_group.py:18`
+`no_writing_here() -> str` — lab-one §4.7 (owner wording): General carries board cards only. · `libs/templates/topic_group.py:22`
 
 ## now
 `now_kyiv() -> datetime` — Current time in Europe/Kyiv (UTC+2 winter / UTC+3 summer). Unitalk API only. · `libs/core/timezone.py:16`
@@ -511,7 +511,7 @@
 ## topic
 `topic_jump_button(label, jump_url, callback_data) -> InlineKeyboardButton` — The topic-jump button: 🟢 URL straight into the live topic when known, else · `libs/telegram/board_card.py:70`
 `topic_key_from_queue_name(name) -> TopicKey` — Decode `queue_key_for`'s format (the pair of the encoder above). · `libs/flows/topic_turns.py:209`
-`topic_opened() -> str` · `libs/templates/topic_group.py:49`
+`topic_opened() -> str` · `libs/templates/topic_group.py:51`
 
 ## track
 `track(message_id) -> None` — Add a message ID to the bulk tracked list. · `libs/telegram/message_tracker.py:27`
@@ -525,10 +525,6 @@
 `translate(text, source, target, contact_id) -> str | None` — Delegate — one call, one llm_usage row, None on failure. · `libs/rooms/translator.py:152`
 `translate(text, source, target, contact_id) -> str | None` — The line in `target`, or None when the engine could not produce it. · `libs/rooms/translator.py:51`
 `translate_line(client, text, source, target, model, recorder, contact_id) -> str | None` — One line into one language. None = the engine failed; the caller posts · `libs/rooms/translator.py:77`
-
-## use
-`use_buttons() -> str` · `libs/templates/topic_group.py:16`
-`use_menu_buttons() -> str` · `libs/templates/content_filter.py:17`
 
 ## verify
 `verify_mrz(mrz) -> MrzVerdict | None` — Dispatch by shape: 2×44 → TD3, 3×30 → TD1, else None (shape unknown, · `libs/core/mrz.py:83`
@@ -571,7 +567,7 @@
 `fire_and_forget_stream(coro, tid, name) -> None` · `libs/llm/engine/claude_runner.py:64`
 `first_page_jpeg(data) -> bytes | None` — The PDF's first page as JPEG bytes, or None when it cannot be drawn. · `libs/files/pdf_preview.py:38`
 `flash_press_toast(cb, callback_answer, data) -> None` — Answer a ✅ press NOW with the brain's pre-composed `[[TOAST:]]` text. · `libs/flows/press_toast.py:43`
-`flood_wait(seconds) -> str` · `libs/templates/topic_group.py:54`
+`flood_wait(seconds) -> str` · `libs/templates/topic_group.py:56`
 `flush_pending_on_startup() -> None` — Re-run every topic that still has buffered lines after a restart (D2). · `libs/flows/topic_turns.py:368`
 `forget_thread(group_id, key) -> None` — Clear the Redis thread cache for a key (after a delete / sweep). · `libs/topics/topic_service.py:335`
 `gs_uris_chunk(after_id, limit) -> list[tuple[int, str]]` — Keyset page of (id, gs_uri) for the orphan sweep's DB set. · `libs/files/repo.py:131`
@@ -595,7 +591,7 @@
 `move_to_trash_on_conn(conn, contact_id, reason, by) -> None` · `libs/repositories/protocols.py:93`
 `mrz_candidate_line(fields) -> str | None` — The RAW MRZ data line a read produced, whatever length it came out at. · `libs/core/passport_dates.py:88`
 `normalize_phone(raw) -> str` — Strip spaces, dashes and the leading ``+`` → digit-only storage/lookup form. · `libs/core/phone.py:42`
-`only_operator_presses() -> str` — queue §12 (4)/(5): the arrival pair is the LABORANT's press alone. · `libs/templates/topic_group.py:30`
+`only_operator_presses() -> str` — queue §12 (4)/(5): the arrival pair is the LABORANT's press alone. · `libs/templates/topic_group.py:32`
 `outdated_toast() -> str` — Any press on a SUPERSEDED message (f8a §4.4) — owner's exact wording · `libs/templates/observer.py:23`
 `overdue(now) -> list[OverdueTopic]` · `libs/topics/topic_service.py:139`
 `owner_tab_unavailable_popup() -> str` · `libs/templates/main_keyboard.py:111`
@@ -645,6 +641,7 @@
 `unuploaded(older_than_minutes, limit) -> list[FileRecord]` — Rows whose GCS upload failed (gs_uri IS NULL) and are old enough · `libs/files/repo.py:112`
 `upload_bytes_as_photo(bot, chat_id, data, filename) -> str | None` — Turn raw image bytes into a PHOTO file_id, leaving no trace. · `libs/telegram/file_send.py:310`
 `usage_to_cost(usage, model) -> CostBreakdown` — cost = (prompt-cached)*in + cached*cache + (candidates+thoughts)*out, · `libs/llm/gemini/cost.py:27`
+`use_menu_buttons() -> str` · `libs/templates/content_filter.py:17`
 `validate_window(start, end) -> None` — Guard a free-text (Claude-parsed) window. Raises ValueError on a · `libs/reporting/report_window.py:52`
 `with_dots(text, tick) -> str` — Walking-dots suffix: `.` → `..` → `...` cycling with the tick counter. · `libs/templates/waiting_phrases.py:52`
 `working_hours_elapsed(since, now) -> timedelta` — The wall time between `since` and `now` that fell inside the daily · `libs/flows/topic_turns.py:65`
@@ -789,7 +786,7 @@
 `ToolContext` — Per-request identity handed to a tool at call time. Carries everything a · `libs/llm/mcp/registry.py:127`
 `ToolResult` — The MCP content dict a tool returns. `content` is the SDK text-block list; · `libs/llm/mcp/registry.py:30`
 `ToolSignals` — Mutable side-channel carrying CODE-set delivery-truth signals from a tool · `libs/llm/mcp/registry.py:53`
-`TopicGroupTemplates` · `libs/templates/topic_group.py:10`
+`TopicGroupTemplates` · `libs/templates/topic_group.py:16`
 `TopicKey` — A group topic: (chat, thread). The General thread has no id → slot 0. · `libs/flows/topic_turns.py:113`
 `TopicLine` — One buffered human line, JSON-round-tripped through the Redis LIST. · `libs/flows/topic_turns.py:125`
 `TriggerSpan` — The INPUT-line message-id span a raise was triggered by (f8b §4.7) — · `libs/flows/observer_proposals.py:158`

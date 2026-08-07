@@ -478,59 +478,6 @@ class BoardService:
                 f"send {send_id}: the round is closed and its channel is gone"
             )
 
-    async def strip_board_keyboard(self, send_id: int) -> None:
-        """lab-one §4.3: a CLOSED round whose topic was swept keeps no buttons
-        at all — no 🔵 recreate button, and since queue №10 there is nothing
-        else on that card either. Markup-only edit; the card body (the
-        tombstone or the collected card) is untouched.
-
-        Distinct from `refresh_board_keyboard(force_no_topic=True)`, which
-        repaints the OPEN round's Mavzu button blue so the lazy rebuild path
-        (F2-32) stays reachable — for a closed round there is nothing to
-        rebuild (§4.4)."""
-        send = await self._repo.get(send_id)
-        if send is None:
-            return
-        cfg = self._registry.get(send.lab_id)
-        if cfg is None or send.board_message_id is None:
-            logger.warning("lab_board_card_missing_id", send_id=send_id)
-            return
-        await self._sender.edit_message_reply_markup(
-            cfg.primary_room.group_id, send.board_message_id, None
-        )
-
-    async def refresh_board_keyboard(
-        self, send_id: int, *, force_no_topic: bool = False
-    ) -> None:
-        """Repaint the board card's keyboard from current state — the Mavzu button
-        flips 🟢↔🔵 as the topic is (re)created or swept (design §4.10). Markup-only
-        edit (the caption is unchanged). `force_no_topic=True` forces the 🔵 (recreate)
-        state even while `topic_thread_id` is still set — the sweep repaints BEFORE it
-        NULLs the thread so a repaint failure self-heals on the next sweep (F4)."""
-        send = await self._repo.get(send_id)
-        if send is None:
-            return
-        cfg = self._registry.get(send.lab_id)
-        if cfg is None or send.board_message_id is None:
-            logger.warning("lab_board_card_missing_id", send_id=send_id)
-            return
-        force_lang(cfg.primary_room.language)
-        snapshot = await self._repo.read_snapshot(send_id)
-        jump_url = (
-            None if force_no_topic else jump_url_for(cfg.primary_room.group_id, send)
-        )
-        await self._sender.edit_message_reply_markup(
-            cfg.primary_room.group_id,
-            send.board_message_id,
-            card_keyboard(
-                send,
-                place="board",
-                collected=snapshot.collected,
-                jump_url=jump_url,
-            ),
-        )
-        logger.info("lab_board_keyboard_repainted", send_id=send_id)
-
     async def board_keyboard(self, send_id: int) -> InlineKeyboardMarkup:
         """The board card's CURRENT keyboard, rebuilt from the send.
 

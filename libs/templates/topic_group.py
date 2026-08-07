@@ -1,6 +1,12 @@
 """Bilingual texts for the topic-group surfaces — `TopicGroupGuard` and the
-`TopicService` rebuild (design §3.12). RU/UZ pairs are the canonical source; the
-lab surface is UZ."""
+`TopicService` rebuild (design §3.12). RU/UZ pairs are the canonical source.
+
+`use_buttons` («Пользуйтесь кнопками 👇») was deleted 2026-08-07 at zero
+consumers: it was the guard's hint to a MEMBER who wrote where writing was not
+allowed, and T27 opened General in the lab's rooms, so that branch has no
+caller left. NOT to be confused with `ContentFilterTemplates.use_menu_buttons`
+(«👆 Используйте кнопки меню»), a different string on a different surface that
+is alive and serving `apps/ad_telegram`."""
 
 from dataclasses import dataclass
 
@@ -12,10 +18,6 @@ class TopicGroupTemplates:
     @staticmethod
     def no_access() -> str:
         return _t(ru="🔴 У вас нет доступа", uz="🔴 Sizda ruxsat yo'q")
-
-    @staticmethod
-    def use_buttons() -> str:
-        return _t(ru="Пользуйтесь кнопками 👇", uz="Tugmalardan foydalaning 👇")
 
     @staticmethod
     def no_writing_here() -> str:
