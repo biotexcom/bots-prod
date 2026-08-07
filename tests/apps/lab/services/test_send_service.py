@@ -78,6 +78,9 @@ async def test_create_send_posts_board_photo(
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.create_send.return_value = 5
     # The just-INSERTED row: no board card yet, and it carries the passport
     # file_id create_send was called with (ensure_send_surface reads the ROW —
@@ -121,6 +124,9 @@ async def test_board_card_post_rides_the_sender(
     # retried transparently, never raised into create_send.
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.create_send.return_value = 5
     # The just-INSERTED row: no board card yet, and it carries the passport
     # file_id create_send was called with (ensure_send_surface reads the ROW —
@@ -159,6 +165,9 @@ async def test_create_send_returns_before_the_surface_post_lands(
     # network blip/hang during send_photo must not block create_send.
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.create_send.return_value = 5
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="announced", board_message_id=None
@@ -195,6 +204,9 @@ async def test_create_send_never_creates_a_topic(
     # (Keldi / first delivered question / the blue Mavzu button).
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.create_send.return_value = 5
     repo.get.return_value = make_lab_send(
         send_id=5,
@@ -235,6 +247,9 @@ async def test_mark_came_creates_the_topic_when_none_exists(
     # F2-32 trigger #1 ("Keldi"): arrival lazily opens the topic if none exists.
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -259,6 +274,9 @@ async def test_mark_came_skips_open_topic_when_one_already_exists(
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -283,6 +301,9 @@ async def test_create_send_logs_started_and_completed(
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.create_send.return_value = 5
     repo.get.return_value = make_lab_send(send_id=5, lab_id=LAB_ID, status="announced")
     bot = AsyncMock(spec=Bot)
@@ -304,6 +325,9 @@ async def test_mark_came_edits_board_card(
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -331,6 +355,9 @@ async def test_mark_came_syncs_existing_topic(
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     send = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -362,6 +389,9 @@ async def test_mark_came_topic_rename_graceful_when_topic_swept(
     # transition already landed, so a lost title repaint must NOT propagate.
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -388,6 +418,9 @@ async def test_mark_no_show_keeps_the_topic_and_renames_it_red(
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -417,6 +450,9 @@ async def test_mark_no_show_no_topic_no_delete(
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -447,6 +483,9 @@ async def test_mark_no_show_card_never_shows_a_recreate_button(
     # keyboard contract it actually guards is unchanged.
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -514,6 +553,9 @@ async def test_create_send_forwards_contact_link_fields(
     # 1c §4.10 / mig lab/003: the producer's dispatch carries the contact link.
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.create_send.return_value = 6
     repo.get.return_value = make_lab_send(send_id=6, lab_id=LAB_ID)
     bot = AsyncMock(spec=Bot)
@@ -540,6 +582,9 @@ async def test_create_send_unchanged_call_still_works(
     # Existing callers pass no new args — params must default.
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.create_send.return_value = 7
     repo.get.return_value = make_lab_send(send_id=7, lab_id=LAB_ID)
     bot = AsyncMock(spec=Bot)
@@ -563,6 +608,9 @@ async def test_cancel_send_idempotent_when_already_cancelled(
     # re-run the DB transition, topic delete, or board repaint.
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="cancelled", board_message_id=42
     )
@@ -586,6 +634,9 @@ async def test_cancel_send_reschedule_leaves_every_surface_standing(
     # would be throwing away what the next line is about to adopt.
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -614,13 +665,20 @@ async def test_cancel_send_reasoned_close_shows_by_manager_word(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
     # Any non-"rescheduled" reason (a terminal close) flips the board to
-    # «cancelled by manager» via the tombstone edit — a reschedule leaves the
-    # card untouched for its replacement round (T33).
+    # «cancelled by manager» via the tombstone — a reschedule leaves the card
+    # untouched for its replacement round (T33). Since 2026-08-07 the tombstone
+    # rides the every-copy seam, which paints from the row read back AFTER
+    # `mark_cancelled`, so `get` answers the way production does.
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
-    repo.get.return_value = make_lab_send(
-        send_id=5, lab_id=LAB_ID, status="announced", board_message_id=42
-    )
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
+    _row = {"send_id": 5, "lab_id": LAB_ID, "board_message_id": 42}
+    repo.get.side_effect = [
+        make_lab_send(**_row, status="announced"),
+        *(make_lab_send(**_row, status="cancelled") for _ in range(2)),
+    ]
     repo.closed_at.return_value = None
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, "X")
     repo.manager_pseudonym.return_value = None
@@ -672,6 +730,9 @@ async def test_mark_came_calls_sink(
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", contact_id=101
     )
@@ -690,6 +751,9 @@ async def test_mark_no_show_calls_sink(
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="no_show", contact_id=101
     )
@@ -711,6 +775,9 @@ async def test_null_contact_skips_sink(
     # A pre-1c send has no linked girl — nothing to report back.
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", contact_id=None
     )
@@ -731,6 +798,9 @@ async def test_sink_failure_never_breaks_lab_ui(
     # a sink outage pages the topic but leaves the operator flow intact.
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", contact_id=101
     )
@@ -756,6 +826,9 @@ async def test_send_service_without_sink_still_works(
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", contact_id=101
     )
@@ -781,6 +854,9 @@ async def test_mark_came_topic_open_failure_degrades_and_still_repaints(
     # contract, carried forward to the lazy trigger).
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -813,6 +889,9 @@ async def test_mark_came_repaints_the_whole_checklist(
     there is no persisted state left for a transition to lose."""
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -848,6 +927,9 @@ async def test_mark_came_refetch_feeds_the_topic_rename(
     fresh = stale.model_copy(update={"topic_thread_id": 77})
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     # Three reads since T7: the initial fetch, the post-open refetch, and the
     # card seam's own — it repaints from the FRESHEST row rather than trusting
     # whatever object the caller happened to be holding.
@@ -872,6 +954,9 @@ async def test_repaint_identity_redraws_the_card_and_renames_the_topic(
     repaints both where they stand — no state transition involved."""
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -930,6 +1015,9 @@ async def test_rebuild_send_program_recuts_the_panel_card_and_topic(
     her, without a re-dispatch."""
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.get.side_effect = [
         make_lab_send(
             send_id=5,
@@ -988,6 +1076,9 @@ async def test_rebuild_send_program_refuses_a_panel_that_already_holds_a_fill(
     # divergence is LOUD (grill G2: a switch raced a concurrent accept).
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", program="donor"
     )
@@ -1014,6 +1105,9 @@ async def test_rebuild_send_program_recuts_an_arrived_send_with_an_empty_panel(
     # lab but nothing is collected yet, so the panel still follows her switch.
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.get.side_effect = [
         make_lab_send(
             send_id=5,
@@ -1070,6 +1164,9 @@ async def test_rebuild_send_program_still_refuses_a_cancelled_send(
     # snapshot is ever touched, and stays INFO (no divergence to page).
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="cancelled", program="donor"
     )
@@ -1094,6 +1191,9 @@ async def test_rebuild_send_program_on_a_vanished_send_is_quiet(
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.get.return_value = None
     bot = AsyncMock(spec=Bot)
     svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
@@ -1108,6 +1208,9 @@ async def test_repaint_identity_on_a_vanished_send_is_quiet(
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.get.return_value = None
     bot = AsyncMock(spec=Bot)
     svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
@@ -1135,6 +1238,9 @@ async def test_a_carried_send_starts_from_the_previous_panel(
     # arrives 34/37 ticked — the lab collects only the diff, in ANY lab.
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.create_send.return_value = 9
     repo.read_snapshot.return_value = _full_panel(LabProgram.SURROGATE)
     repo.get.return_value = make_lab_send(
@@ -1171,6 +1277,9 @@ async def test_a_carried_send_drops_the_previous_rounds_collected_marks(
     # lab would re-report a round that is already closed.
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.create_send.return_value = 9
     previous = _full_panel(LabProgram.SURROGATE).model_copy(
         update={
@@ -1222,6 +1331,9 @@ async def test_a_send_without_a_carry_is_born_empty(
     # Today's path, byte-identical: a first round reads no previous snapshot.
     repo = AsyncMock(spec=LabRepository)
     repo.came_at.return_value = None
+    # The round is OPEN — `mark_came`/`mark_no_show` refuse a press on a
+    # closed one (test_closed_round_is_not_reopened.py owns that half).
+    repo.closing_event_at.return_value = None
     repo.create_send.return_value = 9
     repo.get.return_value = make_lab_send(
         send_id=9, lab_id=LAB_ID, status="announced", board_message_id=None

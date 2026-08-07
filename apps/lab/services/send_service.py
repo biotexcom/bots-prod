@@ -29,7 +29,6 @@ from structlog.contextvars import bound_contextvars
 from apps.lab.config import LabConfig, room_language_of
 from apps.lab.features.board.card_dates import card_dates_for
 from apps.lab.features.board.card_ops import (
-    edit_card_rich_raw,
     post_card_photo,
 )
 from apps.lab.features.board.card_sync import CardSyncDeps, sync_card_copies
@@ -38,7 +37,6 @@ from apps.lab.features.board.render import (
     force_lang,
     topic_title,
 )
-from apps.lab.features.board.rich_card import build_rich_card
 from apps.lab.models.enums import LabProgram, LabSendStatus
 from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import (
@@ -317,8 +315,30 @@ class SendService:
                 resumed=resumed,
             )
 
-    async def mark_came(self, send_id: int, *, operator_id: int) -> None:
+    async def _round_is_closed(self, send_id: int, *, press: str) -> bool:
+        """Has this round already ended? Then no press may re-open it.
+
+        `LabRepository._transition` is an unconditional status UPDATE, so until
+        2026-08-07 an arrival press flipped a CANCELLED / NO_SHOW / COLLECTED
+        round straight back to ARRIVED and appended a CAME event. The stale card
+        that made it reachable is fixed separately — but a card is a SCREEN, and
+        a screen can always be out of date (an unfocused client, a scrolled-back
+        message, a cached keyboard), so the transition needs its own floor.
+
+        Reads `closing_event_at`, the SAME closing-event fact `BoardService.
+        _ensure_channel_open` refuses a topic rebuild on, so the two cannot
+        disagree about whether a round has ended."""
+        if await self._repo.closing_event_at(send_id) is None:
+            return False
+        logger.info("lab_press_on_closed_round", send_id=send_id, press=press)
+        return True
+
+    async def mark_came(self, send_id: int, *, operator_id: int) -> bool:
+        """Mark her arrived. Returns whether the press was APPLIED — False means
+        the round had already ended and nothing was written."""
         logger.info("lab_came_started", send_id=send_id)
+        if await self._round_is_closed(send_id, press="came"):
+            return False
         await self._repo.mark_came(send_id, created_by=operator_id)
         send = await self._repo.get(send_id)
         assert send is not None
@@ -353,9 +373,14 @@ class SendService:
                 ),
             )
         logger.info("lab_came_completed", send_id=send_id)
+        return True
 
-    async def mark_no_show(self, send_id: int, *, operator_id: int) -> None:
+    async def mark_no_show(self, send_id: int, *, operator_id: int) -> bool:
+        """Mark her a no-show. Returns whether the press was APPLIED — False
+        means the round had already ended and nothing was written."""
         logger.info("lab_no_show_started", send_id=send_id)
+        if await self._round_is_closed(send_id, press="no_show"):
+            return False
         before = await self._repo.get(send_id)
         assert before is not None
         cfg = self._registry[before.lab_id]
@@ -378,6 +403,7 @@ class SendService:
                 ),
             )
         logger.info("lab_no_show_completed", send_id=send_id)
+        return True
 
     async def cancel_send(self, send_id: int, *, reason: LabCancelReason) -> None:
         """1d №6 + F2-35: cancel a send (reschedule re-dispatch / reasoned
@@ -391,10 +417,19 @@ class SendService:
         round die and come back; deleting the card, which is what F2-35 used to
         do, threw away the conversation pinned above it.
 
-        A reasoned close is unchanged: the board card gets its tombstone, its
-        keyboard dies, and the room OUTLIVES the close (lab-one §4.1, the
-        mark_no_show pattern) — the title gains ❌ and the 5h/48h sweep removes
-        the topic later."""
+        A reasoned close: EVERY copy of the card becomes a tombstone — «❌ Bekor
+        qilindi» + the close date, and `card_keyboard` returns no rows for a
+        terminal status, so no copy anywhere is left pressable. The room OUTLIVES
+        the close (lab-one §4.1, the mark_no_show pattern) and the title gains ❌.
+
+        It repaints through `_sync_cards`, exactly like `mark_no_show` — the
+        other terminal state — does. Until 2026-08-07 this path wrote ONE direct
+        edit into `cfg.primary_room` instead, justified in a comment by «the
+        topic copy's fate belongs to the topic (the sweep removes it)»: the sweep
+        T43 deleted, in the same phase that gave a lab a SECOND room. The twin
+        room therefore kept a live arrival keyboard on a cancelled round, and
+        `_transition` has no closed-round precondition to stop a press there.
+        Guard: `tests/apps/lab/services/test_cancel_in_both_rooms.py`."""
         logger.info("lab_send_cancelled_started", send_id=send_id, reason=reason)
         send = await self._repo.get(send_id)
         assert send is not None
@@ -409,47 +444,13 @@ class SendService:
         closed = await self._repo.get(send_id)
         if closed is not None:
             await self._rename_topic(closed, cfg)
-        if send.board_message_id is not None:
-            await self._tombstone_board_card(cfg, send, send_id)
+            # The seam sets each room's OWN language as it paints it; this is the
+            # floor under a lab that has no room rows yet (a send predating mig
+            # lab/012), where the seam repaints the single pre-rooms pair and
+            # would otherwise leave whatever language the ambient context held.
+            force_lang(room_language_of(self._registry, closed.lab_id))
+            await self._sync_cards(cfg.primary_room.group_id, closed)
         logger.info("lab_send_cancelled_completed", send_id=send_id, reason=reason)
-
-    async def _tombstone_board_card(
-        self, cfg: LabConfig, send: LabSend, send_id: int
-    ) -> None:
-        """Cancelled-card tombstone: the SAME three-zone card (fix-3 §4.17), now
-        stating «❌ Bekor qilindi» + the close date, with the keyboard stripped —
-        a live keyboard on a cancelled row could resurrect it via mark_came.
-
-        The caller fetched `send` BEFORE `mark_cancelled` landed, so the status
-        is re-stamped here. queue №10: the card is a rich message, so a free
-        field is a text NODE — there is no markup to escape it into and no
-        parse_mode at all. Routes through card_ops (dry pilot rule) — the
-        helper owns the _EDIT_ERRORS suppress+warn."""
-        assert send.board_message_id is not None  # gated by the caller
-        force_lang(room_language_of(self._registry, send.lab_id))
-        cancelled = send.model_copy(update={"status": LabSendStatus.CANCELLED})
-        snapshot = await self._repo.read_snapshot(send_id)
-        manager = await self._repo.manager_pseudonym(send_id)
-        # SINGLE-COPY BY DESIGN. The rule this does not break: «any change to a
-        # girl repaints BOTH lab cards at once». This writes the BOARD card's
-        # tombstone and strips its keyboard so a cancelled row cannot be
-        # resurrected; the topic copy's fate belongs to the topic (the sweep
-        # removes it). Recorded in
-        # tests/apps/lab/test_card_edit_seam_drift.py's shrink-only allowlist.
-        await edit_card_rich_raw(
-            self._sender,
-            cfg.primary_room.group_id,
-            send.board_message_id,
-            build_rich_card(
-                cancelled,
-                snapshot,
-                manager=manager,
-                dates=await card_dates_for(self._repo, cancelled),
-                # A tombstone needs no picture — the round is over.
-                photo_file_id=None,
-            ),
-            None,
-        )
 
     async def _rename_topic(
         self,

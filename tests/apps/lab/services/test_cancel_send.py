@@ -5,6 +5,13 @@ T33 took the RESCHEDULE arm out of this file. A reschedule no longer touches any
 surface at all: the replacement round adopts her card and her topic, so there is
 no delete, no tombstone and no closed title to assert. That half lives in
 `test_reschedule_reuse.py`; what stays here is the reasoned close.
+
+2026-08-07: the tombstone stopped being a single direct edit and now rides
+`_sync_cards`, the same seam every other terminal state uses, so the card is
+painted from the row READ BACK after `mark_cancelled` rather than from a locally
+re-stamped copy. Every repo mock here therefore has to answer `get` the way
+production does — cancelled once the transition has landed. The every-room half
+of that change lives in `test_cancel_in_both_rooms.py`.
 """
 
 from __future__ import annotations
@@ -41,6 +48,18 @@ def _registry() -> dict[int, LabConfig]:
     }
 
 
+def _reads_then_cancelled(
+    make_lab_send: Callable[..., LabSend], *, board_message_id: int
+) -> list[LabSend]:
+    """What `repo.get` answers across one cancel: the pre-flight row, then the
+    post-transition row twice (the rename reads it, then the card seam does)."""
+    kwargs = {"send_id": 5, "lab_id": LAB_ID, "board_message_id": board_message_id}
+    return [
+        make_lab_send(**kwargs, status="announced"),
+        *(make_lab_send(**kwargs, status="cancelled") for _ in range(2)),
+    ]
+
+
 def _service(repo: LabRepository, bot: Bot, topics: TopicService) -> SendService:
     return SendService(
         repo=repo,
@@ -60,9 +79,7 @@ async def test_cancel_send_closed_by_manager_marks_and_repaints(
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.manager_pseudonym.return_value = None
     repo.came_at.return_value = None
-    repo.get.return_value = make_lab_send(
-        send_id=5, lab_id=LAB_ID, status="announced", board_message_id=100
-    )
+    repo.get.side_effect = _reads_then_cancelled(make_lab_send, board_message_id=100)
     repo.closed_at.return_value = None
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
@@ -78,7 +95,12 @@ async def test_cancel_send_closed_by_manager_marks_and_repaints(
     assert kwargs["message_id"] == 100
     # queue №10: the tombstone is a block tree, so the word is read out of it.
     assert "Bekor qilindi" in rich_text(kwargs["rich_message"])
-    assert kwargs["reply_markup"] is None  # keyboard removed
+    # No pressable button survives. Through the seam that is an EMPTY keyboard
+    # rather than the old `None` — `card_keyboard` returns no rows for a terminal
+    # status, which is exactly what mark_no_show, the other terminal state, has
+    # always sent. Both clear the buttons; the assertion is on what the operator
+    # sees, not on which of the two shapes carried it.
+    assert not kwargs["reply_markup"].inline_keyboard
     # queue №10 took the card off the HTML boundary: a rich message has no
     # parse_mode at all, and a `<b>` in it would render as three characters.
     assert kwargs.get("parse_mode") is None
@@ -92,9 +114,7 @@ async def test_cancel_send_close_reason_caption(
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.manager_pseudonym.return_value = None
     repo.came_at.return_value = None
-    repo.get.return_value = make_lab_send(
-        send_id=5, lab_id=LAB_ID, status="announced", board_message_id=100
-    )
+    repo.get.side_effect = _reads_then_cancelled(make_lab_send, board_message_id=100)
     repo.closed_at.return_value = None
     bot = AsyncMock(spec=Bot)
     svc = _service(repo, bot, AsyncMock(spec=TopicService))
@@ -133,11 +153,17 @@ async def test_cancel_keeps_the_live_topic_and_tails_it(
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.manager_pseudonym.return_value = None
     repo.came_at.return_value = None
-    # get() is called twice: the pre-flight read, then the post-transition
-    # read the rename paints from — so the second sees the flipped status.
+    # get() is called three times: the pre-flight read, the post-transition read
+    # the rename paints from, and the seam's own re-read — each after the
+    # transition sees the flipped status.
     repo.get.side_effect = [
         make_lab_send(send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=42),
-        make_lab_send(send_id=5, lab_id=LAB_ID, status="cancelled", topic_thread_id=42),
+        *(
+            make_lab_send(
+                send_id=5, lab_id=LAB_ID, status="cancelled", topic_thread_id=42
+            )
+            for _ in range(2)
+        ),
     ]
     repo.closed_at.return_value = None
     bot = AsyncMock(spec=Bot)
@@ -159,9 +185,7 @@ async def test_closed_by_manager_still_tombstones_the_card(
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.manager_pseudonym.return_value = None
     repo.came_at.return_value = None
-    repo.get.return_value = make_lab_send(
-        send_id=5, lab_id=LAB_ID, status="announced", board_message_id=42
-    )
+    repo.get.side_effect = _reads_then_cancelled(make_lab_send, board_message_id=42)
     repo.closed_at.return_value = None
     bot = AsyncMock(spec=Bot)
     svc = _service(repo, bot, AsyncMock(spec=TopicService))
@@ -184,7 +208,8 @@ async def test_tombstone_fallback_close_date_is_tashkent(
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.manager_pseudonym.return_value = None
     repo.came_at.return_value = None
-    repo.get.return_value = send
+    cancelled = send.model_copy(update={"status": "cancelled"})
+    repo.get.side_effect = [send, cancelled, cancelled]
     repo.closed_at.return_value = None
     bot = AsyncMock(spec=Bot)
     svc = _service(repo, bot, AsyncMock(spec=TopicService))

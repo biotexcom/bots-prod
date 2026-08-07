@@ -35,6 +35,7 @@ from apps.lab.features.board.render import (
     confirm_keyboard,
     force_lang,
 )
+from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
@@ -108,11 +109,12 @@ async def _is_operator_press(
 
 
 def _register_arrival_pair(router: Router) -> None:
-    """The four presses that decide whether a girl arrived (queue §12 (4)/(5)).
+    """The two presses that OPEN the arrival question (queue §12 (4)/(5)).
 
     Lifted out of `create_board_router` when the operator gate pushed it past
-    the statement cap — these four share one gate and one refusal string, so
-    they read better together than scattered among the card's other actions.
+    the statement cap. Neither writes anything — each only swaps the card's
+    keyboard for its confirm row; the commit half is
+    `_register_arrival_confirms` below.
     """
 
     @router.callback_query(LabCardCb.filter(F.act == LabCardAction.ARRIVE))
@@ -149,9 +151,19 @@ def _register_arrival_pair(router: Router) -> None:
         data = LabCardCb.unpack(_data(callback))
         await _edit_markup(sender, callback, confirm_keyboard(data.sid, "no_show"))
 
-    # The CONFIRM twins are gated too: the keyboard they answer is already on the
-    # card, so a non-operator who did not press ARRIVE can still reach `arr_ok`
-    # by pressing the confirm somebody else's press put there.
+
+def _register_arrival_confirms(router: Router) -> None:
+    """The two presses that COMMIT the decision.
+
+    Their own registrar since 2026-08-07: the four handlers together crossed the
+    branch cap once each confirm gained a refusal path. The split follows the
+    real seam — the pair above only swaps a keyboard, these two write.
+
+    Gated like the openers: the keyboard they answer is already on the card, so a
+    non-operator who did not press ARRIVE can still reach `arr_ok` by pressing
+    the confirm somebody else's press put there.
+    """
+
     @router.callback_query(LabCardCb.filter(F.act == LabCardAction.ARRIVE_OK))
     @flags.callback_answer(pre=False)
     @inject
@@ -168,7 +180,11 @@ def _register_arrival_pair(router: Router) -> None:
             return
         data = LabCardCb.unpack(_data(callback))
         assert callback.from_user is not None
-        await send_svc.mark_came(data.sid, operator_id=callback.from_user.id)
+        # A card is a SCREEN and a screen can be out of date, so a press on a
+        # round that already ended is refused — and SAID, because a button that
+        # does nothing silently reads as a broken bot.
+        if not await send_svc.mark_came(data.sid, operator_id=callback.from_user.id):
+            callback_answer.text = BoardTemplates.round_already_closed()
 
     @router.callback_query(LabCardCb.filter(F.act == LabCardAction.NO_SHOW_OK))
     @flags.callback_answer(pre=False)
@@ -186,13 +202,15 @@ def _register_arrival_pair(router: Router) -> None:
             return
         data = LabCardCb.unpack(_data(callback))
         assert callback.from_user is not None
-        await send_svc.mark_no_show(data.sid, operator_id=callback.from_user.id)
+        if not await send_svc.mark_no_show(data.sid, operator_id=callback.from_user.id):
+            callback_answer.text = BoardTemplates.round_already_closed()
 
 
 def create_board_router() -> Router:
     router = Router(name="lab_board")
 
     _register_arrival_pair(router)
+    _register_arrival_confirms(router)
 
     @router.callback_query(LabCardCb.filter(F.act == LabCardAction.CANCEL))
     @inject

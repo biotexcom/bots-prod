@@ -28,6 +28,16 @@ def test_button_labels_ru_branch() -> None:
     assert BoardTemplates.confirm_came() == "✅ Да, пришла"
 
 
+def test_round_already_closed_both_branches() -> None:
+    """The toast a press on an out-of-date card gets (2026-08-07). It is shown in
+    the language of the ROOM the press came from, so both halves are on screen
+    somewhere and both are asserted."""
+    _lang_var.set("uz")
+    assert BoardTemplates.round_already_closed() == "🔴 Bu tur allaqachon yopilgan"
+    _lang_var.set("ru")
+    assert BoardTemplates.round_already_closed() == "🔴 Раунд уже закрыт"
+
+
 def test_caption_fragments_uz() -> None:
     # fix-3 §4.17 retired the middle-dot state fragments («⏳ Kutyapmiz», «✅
     # Keldi · ⏳ natijani kutyapmiz») with the layout that used them; the

@@ -42,8 +42,11 @@ _SINGLE_COPY_ALLOWLIST: dict[str, str] = {
         "repaint yet, and the board copy is already current"
     ),
     "apps/lab/services/send_service.py": (
-        "ensure_send_surface CREATES the board copy, and cancel_send writes the "
-        "board card's TOMBSTONE (the topic copy's fate belongs to the topic)"
+        "ensure_send_surface CREATES the board copy — there is no second copy to "
+        "repaint yet. The cancel TOMBSTONE used to sit here too, excused by «the "
+        "topic copy's fate belongs to the topic (the sweep removes it)»; T43 "
+        "deleted that sweep and the excuse died with it, so cancel_send now "
+        "repaints every copy through the seam like every other terminal state"
     ),
 }
 

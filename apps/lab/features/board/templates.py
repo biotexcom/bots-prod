@@ -58,6 +58,15 @@ class BoardTemplates:
         """The way BACK: from the pinned topic card to her board card (T32)."""
         return _t(ru="🗂 Карточка", uz="🗂 Kartochka")
 
+    @staticmethod
+    def round_already_closed() -> str:
+        """The arrival press hit a round that has already ended (2026-08-07).
+
+        A toast, not silence: the press came from a card whose keyboard is out of
+        date, and a button that does nothing without saying so reads as a broken
+        bot. Says WHAT happened, not what to do — there is nothing to do."""
+        return _t(ru="🔴 Раунд уже закрыт", uz="🔴 Bu tur allaqachon yopilgan")
+
     # ---- caption fragments ----------------------------------------------
     @staticmethod
     def board_topic_title() -> str:
