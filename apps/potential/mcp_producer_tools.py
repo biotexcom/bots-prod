@@ -1954,7 +1954,8 @@ async def _deliver_into_lab_topic(
             sender_id=ctx.telegram_id,
         )
     except LabChannelClosedError:
-        # lab-one §4.4: her round closed and the sweep took the topic. The lab
+        # lab-one §4.4: her round closed (its topic may well still exist —
+        # closing no longer sweeps it, T43). The lab
         # side raises BEFORE it would rebuild, so nothing was posted and no
         # event is written — this refusal is the whole effect.
         return _refuse(

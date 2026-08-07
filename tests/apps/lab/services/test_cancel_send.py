@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import UTC, datetime
+from itertools import chain, repeat
 from unittest.mock import AsyncMock
 
 import structlog
@@ -50,14 +51,18 @@ def _registry() -> dict[int, LabConfig]:
 
 def _reads_then_cancelled(
     make_lab_send: Callable[..., LabSend], *, board_message_id: int
-) -> list[LabSend]:
-    """What `repo.get` answers across one cancel: the pre-flight row, then the
-    post-transition row twice (the rename reads it, then the card seam does)."""
+) -> chain[LabSend]:
+    """What `repo.get` answers across one cancel: the pre-flight row once, then
+    the post-transition row for EVERY later read. Deliberately not an exact
+    count (post-work review): the real contract is only that reads AFTER the
+    transition see the flipped status — an exact list broke five tests on any
+    harmless extra read, with a StopAsyncIteration instead of a meaningful
+    failure."""
     kwargs = {"send_id": 5, "lab_id": LAB_ID, "board_message_id": board_message_id}
-    return [
-        make_lab_send(**kwargs, status="announced"),
-        *(make_lab_send(**kwargs, status="cancelled") for _ in range(2)),
-    ]
+    return chain(
+        [make_lab_send(**kwargs, status="announced")],
+        repeat(make_lab_send(**kwargs, status="cancelled")),
+    )
 
 
 def _service(repo: LabRepository, bot: Bot, topics: TopicService) -> SendService:
@@ -147,24 +152,22 @@ async def test_cancel_send_idempotent(
 async def test_cancel_keeps_the_live_topic_and_tails_it(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
-    """lab-one §4.1: a close no longer kills the room on the spot — the title
-    gains the closing glyph and the 5h/48h sweep removes it later."""
+    """lab-one §4.1 + T43: a close never kills the room — the title gains the
+    closing glyph and the topic simply accumulates (the sweep is gone)."""
     repo = AsyncMock(spec=LabRepository)
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.manager_pseudonym.return_value = None
     repo.came_at.return_value = None
-    # get() is called three times: the pre-flight read, the post-transition read
-    # the rename paints from, and the seam's own re-read — each after the
-    # transition sees the flipped status.
-    repo.get.side_effect = [
-        make_lab_send(send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=42),
-        *(
+    # The pre-flight read sees the live row; every read after the transition
+    # (the rename's, the seam's) sees the flipped status.
+    repo.get.side_effect = chain(
+        [make_lab_send(send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=42)],
+        repeat(
             make_lab_send(
                 send_id=5, lab_id=LAB_ID, status="cancelled", topic_thread_id=42
             )
-            for _ in range(2)
         ),
-    ]
+    )
     repo.closed_at.return_value = None
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
@@ -209,7 +212,7 @@ async def test_tombstone_fallback_close_date_is_tashkent(
     repo.manager_pseudonym.return_value = None
     repo.came_at.return_value = None
     cancelled = send.model_copy(update={"status": "cancelled"})
-    repo.get.side_effect = [send, cancelled, cancelled]
+    repo.get.side_effect = chain([send], repeat(cancelled))
     repo.closed_at.return_value = None
     bot = AsyncMock(spec=Bot)
     svc = _service(repo, bot, AsyncMock(spec=TopicService))

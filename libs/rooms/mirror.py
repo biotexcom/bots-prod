@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
 from uuid import uuid4
 
 import structlog
@@ -111,7 +111,9 @@ class BotText:
     # In the ORIGIN room. Each other room quotes the TWIN of it, and posts
     # un-anchored when there is none.
     reply_to_message_id: int | None = None
-    parse_mode: str | None = "HTML"
+    # The closed Telegram set — a typo («Html») must fail the type-check, not
+    # the eventual API call (post-work type review).
+    parse_mode: Literal["HTML", "MarkdownV2", "Markdown"] | None = "HTML"
     # 2026-08-07: a bot line can carry a PACK. The same `file_id` rides into
     # every room (no re-upload), as ONE album, with the words replying to it —
     # queue №9's shape, which the human mirror beside this already uses. A
@@ -185,12 +187,16 @@ class RoomMirror:
 
     async def post_both(
         self, *, origin: RoomRef, rooms: Sequence[RoomRef], text: BotText
-    ) -> int:
+    ) -> int | None:
         """Say something the BOT composed, in every room, each in its words (C6).
 
         The origin room goes first and its feed row is `bot_own`; every other
         room is a `bot_mirror` pointing back at it. Returns the ORIGIN's message
-        id, because that is the one a caller can quote later.
+        id, because that is the one a caller can quote later — or None when the
+        origin room had no place for the line, so a caller that persists the id
+        as «posted» (the outcome reply's `set_queue_reply`) correctly retries
+        later instead of marking a message nobody saw as done (post-work
+        review, lab-acceptance-queue: the old `0` sentinel read as a real id).
 
         `text.render` is what makes the code/Claude split a call-site decision:
         a CODE-composed string returns its own `_t` half per language and costs
@@ -208,8 +214,8 @@ class RoomMirror:
         origin: RoomRef,
         rooms: Sequence[RoomRef],
         text: BotText,
-        origin_message_id: int,
-    ) -> int:
+        origin_message_id: int | None,
+    ) -> int | None:
         """The same fan-out for a bot line the CALLER has already posted.
 
         `post_both` is this plus the origin's own post. The split exists because
@@ -220,17 +226,30 @@ class RoomMirror:
         to gain the fan-out would have cost the anchors; this way it gains the
         fan-out and keeps them.
 
+        A room with NO place for the line gets no feed row either — the feed
+        records what was said, and a row with a made-up message id collides with
+        every other failed post on `(room_id, 0)` in `by_message`/`twin_of`
+        (post-work review; the human mirror always skipped loudly, this path now
+        matches it). The other rooms still get their copy: one room's missing
+        surface must not silence the rest.
+
         Returns `origin_message_id` unchanged, so both entry points answer with
         the id a later reply quotes.
         """
-        origin_id = await self._feed.append(
-            self._bot_row(origin, text, origin_message_id, AuthorKind.BOT_OWN)
+        origin_id = (
+            await self._feed.append(
+                self._bot_row(origin, text, origin_message_id, AuthorKind.BOT_OWN)
+            )
+            if origin_message_id is not None
+            else None
         )
         for room in rooms:
             if room.room_id == origin.room_id:
                 continue
             anchor = await self._twin_of_id(origin, text.reply_to_message_id)
             twin_id = await self._post_one(room, text, anchor=anchor)
+            if twin_id is None:
+                continue  # `room_bot_text_no_place` already said it, loudly
             await self._feed.append(
                 self._bot_row(
                     room, text, twin_id, AuthorKind.BOT_MIRROR, mirror_of=origin_id
@@ -264,20 +283,21 @@ class RoomMirror:
 
     async def _post_one(
         self, room: RoomRef, text: BotText, *, anchor: int | None
-    ) -> int:
+    ) -> int | None:
         """One room's copy of a bot line, in that room's language.
 
         A PACK rides one album and the words reply to it (queue №9), the same
         shape the human mirror uses beside this — an explicit `anchor` is the
         caller's own fact and outranks the pack's head. The returned id is the
         WORDS', because that is what a later reply quotes; a caption-less pack
-        answers with its first file instead."""
+        answers with its first file instead. None = NOTHING was posted (no place
+        in this room, or an empty render with no files) — never a made-up id."""
         thread_id = await self._thread_in(room, text.place, text.send_id)
         if thread_id is None:
             logger.warning(
                 "room_bot_text_no_place", room_id=room.room_id, send_id=text.send_id
             )
-            return 0
+            return None
         file_ids = (
             await post_file_albums(self._sender, room.group_id, thread_id, text.files)
             if text.files
@@ -285,7 +305,7 @@ class RoomMirror:
         )
         body = await text.render(room.language)
         if not body:
-            return next(iter(file_ids), 0)
+            return next(iter(file_ids), None)
         anchor = anchor if anchor is not None else next(iter(file_ids), None)
         msg = await self._sender.send_message(
             room.group_id,

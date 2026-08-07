@@ -28,6 +28,7 @@ from aiogram.types import (
 
 from apps.lab.config import LabConfig
 from apps.lab.features.rooms.handlers import (
+    mirror_or_degrade,
     mirror_room_edit,
     mirror_room_message,
     mirror_room_reaction,
@@ -177,6 +178,24 @@ def test_the_handler_hands_the_message_on_instead_of_swallowing_it() -> None:
     every line in the room and silently switch both of them off."""
     source = Path("apps/lab/features/rooms/handlers.py").read_text(encoding="utf-8")
     assert "raise SkipHandler" in source
+
+
+async def test_a_mirror_failure_never_eats_the_update(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    """Post-work silent-failure review: an exception escaping the mirror stops
+    aiogram's router walk BEFORE `raise SkipHandler`, so ONE mirror transient
+    would silently switch off the board's file intake and the dialog's brain
+    entry for that message — with no Telegram retry. The degrade boundary
+    swallows it LOUDLY instead."""
+    mirror = AsyncMock(spec=RoomMirror)
+    mirror.mirror_message.side_effect = RuntimeError("feed insert lost the pool")
+    send = make_lab_send(send_id=5, lab_id=LAB_ID, contact_id=42, topic_thread_id=55)
+
+    with structlog.testing.capture_logs() as logs:
+        await mirror_or_degrade(_message(), _REGISTRY, _roster(), mirror, _repo(send))
+
+    assert any(e["event"] == "room_mirror_update_degraded" for e in logs)
 
 
 def test_the_mirror_never_sees_a_bot_message() -> None:

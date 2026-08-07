@@ -29,12 +29,25 @@ logger = structlog.get_logger(__name__)
 _TASKS: set[asyncio.Task[None]] = set()
 
 
+def _reap(task: asyncio.Task[None]) -> None:
+    """Drop the strong ref AND say if the task died (post-work review: the one
+    task spawned here is the heartbeat, whose whole job is telling a silent
+    death from a quiet day — a reaper that discards without looking would let
+    the watchman itself die silently). The `group_sender_worker_died` shape."""
+    _TASKS.discard(task)
+    if task.cancelled():
+        return
+    exc = task.exception()
+    if exc is not None:
+        logger.error("room_daemon_task_died", task=task.get_name(), exc_info=exc)
+
+
 def spawn(coro: Awaitable[None], *, name: str) -> None:
     """Fire a supervised background task (async-safety rule §7)."""
     task = asyncio.ensure_future(coro)
     task.set_name(name)
     _TASKS.add(task)
-    task.add_done_callback(_TASKS.discard)
+    task.add_done_callback(_reap)
 
 
 async def serve(

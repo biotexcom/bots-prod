@@ -1,5 +1,5 @@
 """Bilingual texts for the topic-group surfaces — `TopicGroupGuard` and the
-`TopicService` rebuild (design §3.12). RU/UZ pairs are the canonical source.
+`TopicService` rebuild. RU/UZ pairs are the canonical source.
 
 `use_buttons` («Пользуйтесь кнопками 👇») was deleted 2026-08-07 at zero
 consumers: it was the guard's hint to a MEMBER who wrote where writing was not

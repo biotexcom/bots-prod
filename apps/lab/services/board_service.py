@@ -4,7 +4,8 @@ F2-32: the personal topic is created LAZILY, by whichever of 3 triggers fires
 first — `SendService.mark_came` (Keldi), the first delivered question
 (`deliver_message`'s `open_topic` call), or the board's blue `📂 Mavzu`
 callback — all of them calling `open_topic` below, the SAME create/rebuild
-method. The DB is the truth: if Telegram/Redis lost the topic (a sweep), the
+method. The DB is the truth: if Telegram/Redis lost the topic (a hand-delete,
+the thread-gone recovery), the
 next trigger rebuilds it 1:1 from `file_id`. A topic that is already live is
 just touched (no re-post). Every render runs in its ROOM's language (T28).
 """
@@ -33,6 +34,7 @@ from libs.rooms.mirror import BotText, RoomMirror
 if TYPE_CHECKING:
     from apps.lab.models.send import LabSend
     from apps.lab.models.snapshot import LabSnapshot
+    from apps.lab.repositories.lab_rooms_repo import SendSurface
     from apps.lab.services.passport_photo_source import PassportPhotoSource
     from libs.lab_link import RelayOrigin
 
@@ -87,6 +89,15 @@ _KEYBOARD_DEGRADE = (
 # purpose — request-scoped service instances must still share one lock per
 # send. Entries drop the moment nobody holds them (bounded by in-flight sends).
 _ANCHOR_LOCKS: dict[int, asyncio.Lock] = {}
+
+
+def _surface_or_primary(
+    surface_value: int | None, primary_value: int | None, *, primary: bool
+) -> int | None:
+    """A room's own surface value, falling back to the PRIMARY room's
+    backwards-read column (mig lab/012) — never for a non-primary room, since
+    that column holds a different chat's message ids."""
+    return surface_value or (primary_value if primary else None)
 
 
 class BoardService:
@@ -204,7 +215,8 @@ class BoardService:
             msg_id, file_msg_ids = await self._post(cfg, thread_id, text_uz, files)
         ref_thread_id = thread_id
         # lab-one §4.1: a manager's message into her topic is the room being
-        # alive — it resets the 5h quiet clock the sweep computes.
+        # alive — it touches `last_activity_at` (the 5h sweep that read it is
+        # gone — T43; the watchman's staleness clocks still do).
         await self._repo.touch_activity(send_id)
         for (file_id, kind), file_mid in zip(files, file_msg_ids, strict=True):
             await record_delivered_ref(
@@ -438,45 +450,72 @@ class BoardService:
         prior = await self._repo.has_event(send_id, LabEventType.TOPIC_RESTORED)
         surfaces = {s.room_id: s for s in await self._rooms.surfaces_for(send_id)}
         for room in cfg.rooms_in_order:
-            surface = surfaces.get(room.room_id)
-            primary = room.room_id == cfg.primary_room.room_id
-            # The primary room's ids also live on the snapshot / `lab_sends`
-            # (backwards-read, mig lab/012), so a send that predates the surface
-            # rows is still recognised as already anchored.
-            header = (surface.header_message_id if surface else None) or (
-                snapshot.header_message_id if primary else None
-            )
-            if header is not None:
-                logger.debug(
-                    "lab_topic_anchor_present", send_id=send_id, room_id=room.room_id
-                )
-                continue
-            thread_id = (surface.thread_id if surface else None) or (
-                send.topic_thread_id if primary else None
-            )
-            if thread_id is None:
-                # This room's topic does not exist yet — `open_topic` creates it
-                # and fires this again.
-                logger.debug(
-                    "lab_topic_anchor_no_thread",
-                    send_id=send_id,
-                    room_id=room.room_id,
-                )
-                continue
-            force_lang(room.language)
-            board_id = (surface.board_message_id if surface else None) or (
-                send.board_message_id if primary else None
-            )
-            await self.post_topic_anchor(
+            await self._anchor_room(
                 send,
+                cfg,
                 room,
-                thread_id,
                 snapshot,
                 manager,
-                restored=prior,
-                card_url=card_url_for(room.group_id, board_id),
-                primary=primary,
+                prior=prior,
+                surface=surfaces.get(room.room_id),
             )
+
+    async def _anchor_room(
+        self,
+        send: LabSend,
+        cfg: LabConfig,
+        room: RoomRef,
+        snapshot: LabSnapshot,
+        manager: str | None,
+        *,
+        prior: bool,
+        surface: SendSurface | None,
+    ) -> None:
+        """Anchor ONE room's topic, or skip it — see `_ensure_topic_anchor_locked`.
+
+        The primary room's ids also live on the snapshot / `lab_sends`
+        (backwards-read, mig lab/012), so a send that predates the surface
+        rows is still recognised as already anchored.
+        """
+        primary = room.room_id == cfg.primary_room.room_id
+        header = _surface_or_primary(
+            surface.header_message_id if surface else None,
+            snapshot.header_message_id,
+            primary=primary,
+        )
+        if header is not None:
+            logger.debug(
+                "lab_topic_anchor_present", send_id=send.id, room_id=room.room_id
+            )
+            return
+        thread_id = _surface_or_primary(
+            surface.thread_id if surface else None,
+            send.topic_thread_id,
+            primary=primary,
+        )
+        if thread_id is None:
+            # This room's topic does not exist yet — `open_topic` creates it
+            # and fires this again.
+            logger.debug(
+                "lab_topic_anchor_no_thread", send_id=send.id, room_id=room.room_id
+            )
+            return
+        force_lang(room.language)
+        board_id = _surface_or_primary(
+            surface.board_message_id if surface else None,
+            send.board_message_id,
+            primary=primary,
+        )
+        await self.post_topic_anchor(
+            send,
+            room,
+            thread_id,
+            snapshot,
+            manager,
+            restored=prior,
+            card_url=card_url_for(room.group_id, board_id),
+            primary=primary,
+        )
 
     async def post_topic_anchor(
         self,
@@ -545,7 +584,8 @@ class BoardService:
 
         The open-round lazy rebuild (F2-32) is untouched — this only fires when
         the round already has a closing event, i.e. the channel ENDED. Reads
-        the same closing-event fact the sweep decides on, so the two can never
+        the same closing-event fact `SendService._round_is_closed` refuses a
+        stale press on, so the two can never
         disagree."""
         if await self._repo.closing_event_at(send_id) is not None:
             raise LabChannelClosedError(

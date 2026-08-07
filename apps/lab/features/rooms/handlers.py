@@ -10,6 +10,9 @@ invisible to the other room.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
 import structlog
 from aiogram import F, Router
 from aiogram.dispatcher.event.bases import SkipHandler
@@ -22,11 +25,14 @@ from apps.lab.config import LabConfig, lab_and_room_for_chat
 # call time, and `from __future__ import annotations` makes them strings — a
 # type only the type-checker can see resolves to a NameError inside `@inject`.
 from apps.lab.repositories.lab_repo import LabRepository
-from libs.models.enums import FileKind
+from libs.models.enums import FileKind, SpeakerRole
 from libs.rooms.mirror import MirrorMessage, MirrorReaction, RoomMirror
 from libs.rooms.models import RoomPlace, RoomRef
 from libs.rooms.roster import RoomRoster
 from libs.topics.topic_service import GENERAL_THREAD_ID
+
+if TYPE_CHECKING:
+    from apps.lab.models.send import LabSend
 
 logger = structlog.get_logger(__name__)
 
@@ -65,7 +71,7 @@ def create_room_mirror_router() -> Router:
         mirror: FromDishka[RoomMirror],
         repo: FromDishka[LabRepository],
     ) -> None:
-        await mirror_room_message(msg, registry, roster, mirror, repo)
+        await mirror_or_degrade(msg, registry, roster, mirror, repo)
         # The board's file intake and the dialog's brain entry are still owed
         # this message; SkipHandler hands it on instead of swallowing it.
         raise SkipHandler
@@ -93,19 +99,30 @@ def create_room_mirror_router() -> Router:
     return router
 
 
-async def _flatten(
+@dataclass(frozen=True, slots=True)
+class _MirrorContext:
+    """Where this message's twin lives, and how to attribute it there —
+    everything `_flatten` needs that is NOT read straight off `msg` itself."""
+
+    room: RoomRef
+    twin: RoomRef
+    role: SpeakerRole
+    place: RoomPlace
+    thread_id: int | None
+    send: LabSend | None
+
+
+async def _resolve_context(
     msg: Message,
     registry: dict[int, LabConfig],
     roster: RoomRoster,
     repo: LabRepository,
-) -> tuple[RoomRef, RoomRef, MirrorMessage] | None:
-    """The aiogram→primitives boundary, shared by a fresh line and a rewording.
-
-    None means «not ours to carry», for one of four honest reasons: a chat that
-    is not one of our rooms, a lab whose second room does not exist yet, a
-    speaker the roster does not know, or a girl topic with no live send (plain
-    group chatter, the same judgement the board and the dialog make about it).
-    """
+) -> _MirrorContext | None:
+    """None means «not ours to carry», for one of four honest reasons: a chat
+    that is not one of our rooms, a lab whose second room does not exist yet,
+    a speaker the roster does not know, or a girl topic with no live send
+    (plain group chatter, the same judgement the board and the dialog make
+    about it)."""
     assert msg.from_user is not None
     resolved = lab_and_room_for_chat(registry, msg.chat.id)
     if resolved is None:
@@ -128,24 +145,39 @@ async def _flatten(
         )
         return None
     thread_id = msg.message_thread_id
-    in_general = thread_id is None or thread_id == GENERAL_THREAD_ID
-    place: RoomPlace = "general" if in_general else "girl_topic"
-    send = None if in_general else await repo.by_thread(thread_id or 0)
-    if not in_general and send is None:
+    if thread_id is None or thread_id == GENERAL_THREAD_ID:
+        return _MirrorContext(room, twin, role, "general", thread_id, None)
+    send = await repo.by_thread(thread_id)
+    if send is None:
+        # A girl topic with no live send is plain group chatter.
+        return None
+    return _MirrorContext(room, twin, role, "girl_topic", thread_id, send)
+
+
+async def _flatten(
+    msg: Message,
+    registry: dict[int, LabConfig],
+    roster: RoomRoster,
+    repo: LabRepository,
+) -> tuple[RoomRef, RoomRef, MirrorMessage] | None:
+    """The aiogram→primitives boundary, shared by a fresh line and a rewording."""
+    assert msg.from_user is not None
+    ctx = await _resolve_context(msg, registry, roster, repo)
+    if ctx is None:
         return None
     file = _file_of(msg)
     return (
-        room,
-        twin,
+        ctx.room,
+        ctx.twin,
         MirrorMessage(
             message_id=msg.message_id,
             from_id=msg.from_user.id,
             from_name=msg.from_user.full_name,
-            speaker_role=role,
-            place=place,
-            thread_id=thread_id,
-            send_id=send.id if send is not None else None,
-            contact_id=send.contact_id if send is not None else None,
+            speaker_role=ctx.role,
+            place=ctx.place,
+            thread_id=ctx.thread_id,
+            send_id=ctx.send.id if ctx.send is not None else None,
+            contact_id=ctx.send.contact_id if ctx.send is not None else None,
             text=msg.text or msg.caption,
             files=(file,) if file is not None else (),
             reply_to_message_id=(
@@ -155,6 +187,33 @@ async def _flatten(
             ),
         ),
     )
+
+
+async def mirror_or_degrade(
+    msg: Message,
+    registry: dict[int, LabConfig],
+    roster: RoomRoster,
+    mirror: RoomMirror,
+    repo: LabRepository,
+) -> None:
+    """Mirror the line, and NEVER let a mirror failure eat the update.
+
+    Deliberately broader than error-handling.md §5's transient set: the rooms
+    router runs FIRST, and an exception escaping its handler — Telegram, DB or
+    a plain bug — stops aiogram's router walk BEFORE `raise SkipHandler`,
+    silently switching off the board's file intake AND the dialog's brain entry
+    for this message with no retry (the webhook answers 200 either way). A
+    missed mirror is recoverable from the feed; a swallowed update is not.
+    Loud (error topic) via `logger.exception`, never re-raised (post-work
+    silent-failure review, lab-acceptance-queue)."""
+    try:
+        await mirror_room_message(msg, registry, roster, mirror, repo)
+    except Exception:
+        logger.exception(
+            "room_mirror_update_degraded",
+            chat_id=msg.chat.id,
+            message_id=msg.message_id,
+        )
 
 
 async def mirror_room_message(

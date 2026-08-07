@@ -100,7 +100,12 @@ async def test_a_file_outcome_reply_reaches_every_room() -> None:
 
     kwargs = mirror.post_both.await_args.kwargs
     assert kwargs["origin"].group_id == UZ_GROUP
-    assert {r.group_id for r in kwargs["rooms"]} == {UZ_GROUP, RU_GROUP}
+    # Post-work review: the pair WITH its languages — a room/language swap at
+    # this call site must fail here, not only in the engine tests.
+    assert {(r.group_id, r.language) for r in kwargs["rooms"]} == {
+        (UZ_GROUP, "uz"),
+        (RU_GROUP, "ru"),
+    }
     text = kwargs["text"]
     assert (text.place, text.send_id, text.contact_id) == ("girl_topic", SEND_ID, 42)
     assert text.reply_to_message_id == 900

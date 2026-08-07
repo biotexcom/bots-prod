@@ -44,6 +44,7 @@ from tests.mock_server import MockTelegramBot
 from tests.mock_server.e2e_harness import _filter_providers
 
 GROUP_ID = -1001234567890
+RU_GROUP_ID = -1001234567891
 BOARD_TOPIC_ID = 2
 OPERATOR_ID = 70_077
 LAB_ID = 7
@@ -100,14 +101,12 @@ class _LabInfra(Provider):
         return AsyncMock(spec=DoctorDispatchService)
 
 
-@pytest_asyncio.fixture(loop_scope="session")
-async def lab_e2e_bot(
-    test_pool: asyncpg.Pool, cleanup_pg: None, cleanup_lab: None
-) -> AsyncIterator[MockTelegramBot]:
-    del cleanup_pg, cleanup_lab
+async def _seed_lab_rows(test_pool: asyncpg.Pool, *, rooms: dict[str, int]) -> None:
+    """Seed the DB-backed registry rows the scenario container reads at boot.
 
-    # 1c §4.9: the registry is DB-backed — seed the lab_partners row this
-    # scenario container reads at startup (identity left the `.env` block).
+    1c §4.9: the lab_partners row binds the mock group; T24: a lab is its ROOM
+    rows — `rooms` maps language → group id, so one fixture boots the
+    pre-two-rooms single-chat shape and another the real PAIR."""
     await test_pool.execute(
         "DELETE FROM call_bot.lab_partner_operators WHERE lab_id = $1", LAB_ID
     )
@@ -122,21 +121,20 @@ async def lab_e2e_bot(
         LAB_ID,
         GROUP_ID,
     )
-    # T24: a lab is a pair of ROOMS, and a lab with no room rows is absent from
-    # the registry. These scenarios exercise the pre-two-rooms single-chat shape,
-    # so they seed exactly one room pointing at the mock group.
     await test_pool.execute(
         "DELETE FROM call_bot.rooms WHERE owner_kind = 'lab' AND owner_id = $1",
         LAB_ID,
     )
-    await test_pool.execute(
-        """
-        INSERT INTO call_bot.rooms (owner_kind, owner_id, language, group_id)
-        VALUES ('lab', $1, 'uz', $2)
-        """,
-        LAB_ID,
-        GROUP_ID,
-    )
+    for language, group_id in rooms.items():
+        await test_pool.execute(
+            """
+            INSERT INTO call_bot.rooms (owner_kind, owner_id, language, group_id)
+            VALUES ('lab', $1, $2, $3)
+            """,
+            LAB_ID,
+            language,
+            group_id,
+        )
     # Whitelist the operator (1c §4.9 — no managers row for lab operators).
     await test_pool.execute(
         """
@@ -147,6 +145,33 @@ async def lab_e2e_bot(
         OPERATOR_ID,
     )
 
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def lab_e2e_bot(
+    test_pool: asyncpg.Pool, cleanup_pg: None, cleanup_lab: None
+) -> AsyncIterator[MockTelegramBot]:
+    del cleanup_pg, cleanup_lab
+    # Most scenarios exercise the pre-two-rooms single-chat shape — one room.
+    await _seed_lab_rows(test_pool, rooms={"uz": GROUP_ID})
+    async for bot in _booted_lab_bot(test_pool):
+        yield bot
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def lab_e2e_bot_two_rooms(
+    test_pool: asyncpg.Pool, cleanup_pg: None, cleanup_lab: None
+) -> AsyncIterator[MockTelegramBot]:
+    """The REAL pair (post-work review): every green board scenario above runs
+    one-room, so nothing dispatcher-level proved the twin room gets its copy."""
+    del cleanup_pg, cleanup_lab
+    await _seed_lab_rows(test_pool, rooms={"uz": GROUP_ID, "ru": RU_GROUP_ID})
+    async for bot in _booted_lab_bot(test_pool):
+        yield bot
+
+
+async def _booted_lab_bot(
+    test_pool: asyncpg.Pool,
+) -> AsyncIterator[MockTelegramBot]:
     get_settings.cache_clear()
     settings = get_settings()
     redis: FakeRedis = FakeRedis(server=FakeServer(), decode_responses=True)

@@ -142,12 +142,19 @@ class RoomFeed:
 
         A mirrored line points at its origin through `mirror_of`; the origin has
         no such pointer, so the lookup has to try both ways. One query does it.
+
+        The anchor row is the newest NON-edit row of the pair: an `edit` row
+        shares the original's `(room_id, message_id)` but carries neither the
+        twin's `mirror_of` target nor its own — resolving through it (the old
+        `ORDER BY id DESC` alone) meant every edited message lost its twin for
+        all later edits, reactions and quote anchors (post-work review,
+        lab-acceptance-queue).
         """
         record = await self._pool.fetchrow(
             f"""
             WITH origin AS (
                 SELECT id, mirror_of FROM call_bot.room_messages
-                WHERE room_id = $1 AND message_id = $2
+                WHERE room_id = $1 AND message_id = $2 AND kind <> 'edit'
                 ORDER BY id DESC LIMIT 1
             )
             SELECT {_M_COLUMNS} FROM call_bot.room_messages m, origin

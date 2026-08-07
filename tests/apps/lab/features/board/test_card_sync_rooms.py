@@ -11,6 +11,7 @@ from collections.abc import Callable
 from unittest.mock import AsyncMock
 
 import pytest
+import structlog
 
 from apps.lab.config import LabConfig
 from apps.lab.features.board.card_sync import CardSyncDeps, sync_card_copies
@@ -155,6 +156,39 @@ async def test_a_lost_copy_is_recreated_and_the_others_still_repaint(
     # …and the lost one was re-posted into ITS room, not the primary's.
     posted = [c.kwargs["chat_id"] for c in bot.send_rich_message.await_args_list]
     assert posted == [_RU_GROUP]
+
+
+async def test_a_network_blip_in_one_room_never_blocks_the_next_rooms_repaint(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    """Post-work silent-failure review: `card_ops._EDIT_ERRORS` deliberately
+    excludes network/server transients, so without a per-room boundary in
+    `sync_card_copies` a blip on the FIRST room aborted every room after it —
+    the stale-live-keyboard disease `86c0f8041` fixed, returning through a
+    transient instead of a missing code path."""
+    from aiogram.exceptions import TelegramNetworkError
+
+    bot = AsyncMock()
+    blip = TelegramNetworkError(method=AsyncMock(), message="connection reset")
+
+    def _edit(**kwargs: object) -> object:
+        if kwargs.get("chat_id") == _UZ_GROUP:
+            raise blip
+        return AsyncMock()
+
+    bot.edit_message_text.side_effect = _edit
+    deps, _rooms = _deps(bot, _repo(make_lab_send), registry, _BOTH_ROOMS)
+
+    with structlog.testing.capture_logs() as logs:
+        await sync_card_copies(
+            deps, send_id=5, group_id=_UZ_GROUP, snapshot=_snapshot()
+        )
+
+    # The RU room's pair still repainted despite the UZ room's transient…
+    ru_edits = [e for e in _edits(bot) if e[0] == _RU_GROUP]
+    assert len(ru_edits) == 2
+    # …and the failure was said out loud, never swallowed.
+    assert any(e["event"] == "lab_card_copy_repaint_failed" for e in logs)
 
 
 async def test_a_send_with_no_surface_rows_still_repaints_its_pair(

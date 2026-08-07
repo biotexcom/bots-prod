@@ -87,7 +87,12 @@ async def test_a_delivered_question_lands_in_every_room(
     mirror.mirror_bot_post.assert_awaited_once()
     kwargs = mirror.mirror_bot_post.await_args.kwargs
     assert kwargs["origin"].group_id == UZ_GROUP
-    assert {r.group_id for r in kwargs["rooms"]} == {UZ_GROUP, RU_GROUP}
+    # Post-work review: the pair WITH its languages — a room/language swap at
+    # this call site must fail here, not only in the engine tests.
+    assert {(r.group_id, r.language) for r in kwargs["rooms"]} == {
+        (UZ_GROUP, "uz"),
+        (RU_GROUP, "ru"),
+    }
     assert kwargs["text"].files == (("f1", "photo"),)
     assert kwargs["text"].send_id == 5
     assert isinstance(kwargs["origin_message_id"], int)

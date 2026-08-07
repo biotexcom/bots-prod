@@ -48,7 +48,9 @@ if TYPE_CHECKING:
     from apps.lab.models.send import LabSend
     from apps.lab.models.snapshot import LabSnapshot
     from apps.lab.repositories.lab_repo import LabRepository
+    from apps.lab.repositories.lab_rooms_repo import SendSurface
     from libs.files.repo import FilesRepository
+    from libs.rooms.models import RoomRef
     from libs.telegram.group_sender import GroupSender
 
 logger = structlog.get_logger(__name__)
@@ -87,6 +89,35 @@ class _RoomCards:
     is_primary: bool = True
 
 
+def _room_cards_for(
+    room: RoomRef,
+    surface: SendSurface,
+    send: LabSend,
+    snapshot: LabSnapshot,
+    *,
+    primary: bool,
+) -> _RoomCards:
+    """One room's card pair, in that room's language.
+
+    The PRIMARY room's ids also live on `lab_sends`/the snapshot (backwards-read,
+    mig lab/012); prefer the surface row and fall back, so a send that predates
+    the row is still repainted.
+    """
+    return _RoomCards(
+        group_id=room.group_id,
+        language=room.language,
+        board_message_id=(
+            surface.board_message_id or (send.board_message_id if primary else None)
+        ),
+        header_message_id=(
+            surface.header_message_id
+            or (snapshot.header_message_id if primary else None)
+        ),
+        room_id=room.room_id,
+        is_primary=primary,
+    )
+
+
 async def _rooms_to_repaint(
     deps: CardSyncDeps,
     send: LabSend,
@@ -100,51 +131,27 @@ async def _rooms_to_repaint(
     repository, or when a send simply has no surface rows yet — a send created
     before mig lab/012 is exactly that, and it must keep being repainted.
     """
+    fallback = [
+        _RoomCards(
+            group_id=group_id,
+            language=language,
+            board_message_id=send.board_message_id,
+            header_message_id=snapshot.header_message_id,
+        )
+    ]
     if deps.rooms is None or deps.registry is None:
-        return [
-            _RoomCards(
-                group_id=group_id,
-                language=language,
-                board_message_id=send.board_message_id,
-                header_message_id=snapshot.header_message_id,
-            )
-        ]
+        return fallback
     cfg = deps.registry.get(send.lab_id)
     surfaces = {s.room_id: s for s in await deps.rooms.surfaces_for(send.id)}
     if cfg is None or not surfaces:
-        return [
-            _RoomCards(
-                group_id=group_id,
-                language=language,
-                board_message_id=send.board_message_id,
-                header_message_id=snapshot.header_message_id,
-            )
-        ]
+        return fallback
     out: list[_RoomCards] = []
     for room in cfg.rooms_in_order:
         surface = surfaces.get(room.room_id)
         if surface is None:
             continue
         primary = room.room_id == cfg.primary_room.room_id
-        out.append(
-            _RoomCards(
-                group_id=room.group_id,
-                language=room.language,
-                # The PRIMARY room's ids also live on `lab_sends`/the snapshot
-                # (backwards-read, mig lab/012); prefer the surface row and fall
-                # back, so a send that predates the row is still repainted.
-                board_message_id=(
-                    surface.board_message_id
-                    or (send.board_message_id if primary else None)
-                ),
-                header_message_id=(
-                    surface.header_message_id
-                    or (snapshot.header_message_id if primary else None)
-                ),
-                room_id=room.room_id,
-                is_primary=primary,
-            )
-        )
+        out.append(_room_cards_for(room, surface, send, snapshot, primary=primary))
     return out
 
 
@@ -198,7 +205,22 @@ async def sync_card_copies(
     if language is not None:
         force_lang(language)
     for room in await _rooms_to_repaint(deps, send, snapshot, group_id, language):
-        await _repaint_one_room(deps, send, snapshot, room, manager, dates)
+        try:
+            await _repaint_one_room(deps, send, snapshot, room, manager, dates)
+        except (TelegramNetworkError, TelegramServerError):
+            # error-handling.md §5, per ROOM: the seam runs AFTER a committed
+            # transition, and one room's transient must not abort the rooms
+            # after it — that is the stale-live-keyboard disease `86c0f8041`
+            # fixed, returning through a network blip instead of a missing
+            # code path. `card_ops._EDIT_ERRORS` deliberately excludes these
+            # two (its fire-and-forget callers want them to propagate), so the
+            # committed-transition caller draws its own wider line here.
+            # `GroupSender` already absorbs flood-waits on this path.
+            logger.exception(
+                "lab_card_copy_repaint_failed",
+                send_id=send.id,
+                group_id=room.group_id,
+            )
 
 
 async def _repaint_one_room(
@@ -305,6 +327,33 @@ async def _recreate_copy(
         return None
 
 
+async def _thread_id_for(
+    deps: CardSyncDeps, send: LabSend, room: _RoomCards, *, is_topic: bool
+) -> int | None:
+    """Where THIS room's copy belongs: the girl's topic for a topic copy,
+    General for a board copy.
+
+    A twin room's topic has its OWN thread id — the send's `topic_thread_id`
+    is the PRIMARY room's and points at a thread that does not exist in a twin
+    room's chat, so a non-primary topic copy resolves its own via the surface
+    row instead."""
+    if not is_topic:
+        return GENERAL_THREAD_ID
+    if room.is_primary or deps.rooms is None:
+        return send.topic_thread_id
+    assert room.room_id is not None
+    surface = await deps.rooms.surface_in(send.id, room.room_id)
+    return surface.thread_id if surface is not None else None
+
+
+def _photo_source_for(deps: CardSyncDeps) -> PassportPhotoSource | None:
+    """fix-3 §4.4: a caller that holds both halves keeps the photo look on the
+    re-created twin too; one that does not simply posts the stored id."""
+    if deps.files is None or deps.bot is None:
+        return None
+    return PassportPhotoSource(files=deps.files, bot=deps.bot)
+
+
 async def _recreate_card(
     deps: CardSyncDeps,
     send: LabSend,
@@ -326,13 +375,7 @@ async def _recreate_card(
     extract a shared helper."""
     is_topic = copy == "topic"
     group_id = room.group_id
-    thread_id = send.topic_thread_id if is_topic else GENERAL_THREAD_ID
-    if is_topic and not room.is_primary and deps.rooms is not None:
-        # A twin room's topic has its OWN thread id; the send's is the primary
-        # room's and points at a thread that does not exist in this chat.
-        assert room.room_id is not None
-        surface = await deps.rooms.surface_in(send.id, room.room_id)
-        thread_id = surface.thread_id if surface is not None else None
+    thread_id = await _thread_id_for(deps, send, room, is_topic=is_topic)
     _card_lost(
         send.id,
         copy,
@@ -353,13 +396,7 @@ async def _recreate_card(
         jump_url=None if is_topic else jump_url_for(group_id, send),
         card_url=card_url if is_topic else None,
         manager=manager,
-        # fix-3 §4.4: a caller that holds both halves keeps the photo look on the
-        # re-created twin too; one that does not simply posts the stored id.
-        photo_source=(
-            PassportPhotoSource(files=deps.files, bot=deps.bot)
-            if deps.files is not None and deps.bot is not None
-            else None
-        ),
+        photo_source=_photo_source_for(deps),
         dates=await card_dates_for(deps.repo, send),
     )
     # Bind FIRST: a pin failure must not orphan the fresh post — with the id

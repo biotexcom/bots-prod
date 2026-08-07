@@ -21,15 +21,8 @@ from typing import TYPE_CHECKING
 
 import asyncpg
 import structlog
-from aiogram.exceptions import (
-    TelegramBadRequest,
-    TelegramForbiddenError,
-    TelegramNetworkError,
-    TelegramServerError,
-)
 
 from apps.potential.features.potential_pipeline.handlers.track_b.thread import (
-    conversation_key,
     post_thread_fresh,
     schedule_thread_repost,
 )
@@ -105,47 +98,6 @@ class ThreadNotifier:
             performer=performer,
             domain=self._domain,
         )
-
-    async def close_thread(
-        self, *, contact_id: int, performer: ConversationPerformer
-    ) -> None:
-        """lab-one §4.3: the channel behind this thread is gone — strip the
-        on-screen thread message's keyboard and kill its link tokens, so
-        [Ответить] cannot post into a room that no longer exists.
-
-        The thread MESSAGE and the girl's history stay: only the affordance
-        dies. Silent when she has no manager or nothing is on screen; a
-        Telegram failure degrades (the transient-complete set) because this
-        runs inside a sink whose caller must never break the lab UI.
-        """
-        manager_id = await self._manager_of(contact_id)
-        if manager_id is None:
-            return
-        tid = int(manager_id)
-        await self._links.kill_conversation(
-            conversation_key(tid, contact_id, performer.value)
-        )
-        msg_id = await self._session.get_thread_msg_id(tid, contact_id, performer.value)
-        if msg_id is None:
-            return
-        try:
-            await self._bot.edit_message_reply_markup(
-                chat_id=tid, message_id=msg_id, reply_markup=None
-            )
-        except (
-            TelegramBadRequest,
-            TelegramForbiddenError,
-            TelegramNetworkError,
-            TelegramServerError,
-        ) as exc:
-            # Degrade, never fail: the topic is already deleted and the girl's
-            # history is intact — a stale keyboard is cosmetic.
-            logger.warning(
-                "thread_close_markup_failed",
-                contact_id=contact_id,
-                performer=performer.value,
-                error=str(exc),
-            )
 
 
 _NOTIFY_TASKS: set[asyncio.Task[None]] = set()

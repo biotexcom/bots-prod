@@ -226,6 +226,24 @@ def test_relay_tools_and_relay_by_reply_are_mutually_exclusive() -> None:
         )
 
 
+def test_a_surface_that_picks_no_discharge_is_refused_at_wiring_time() -> None:
+    # The quieter half of the same misconfiguration (post-work type review):
+    # with NEITHER set, `travels_out` is unconditionally unsatisfiable — one
+    # retry, then a permanent alert loop, with a retry text asking for
+    # something the code can never recognise as done.
+    import pytest
+
+    with pytest.raises(ValueError, match="must pick its discharge"):
+        SelfReportCheck(
+            missing_retry_reason="x",
+            shape_retry_reason="{entries}",
+            anchor_retry_reason="{mid}",
+            synthesis_retry_reason="{ids}",
+            relay_retry_reason="{ids}",
+            alert_event="e",
+        )
+
+
 async def test_the_paged_alert_uses_the_checks_own_event_name() -> None:
     # The escape hatch itself: on the repeat pass the page must carry the
     # check's OWN alert event at ERROR — a typo'd name would page under the

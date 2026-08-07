@@ -78,8 +78,9 @@ class LabNotLoadedError(LookupError):
 
 
 class LabChannelClosedError(LookupError):
-    """Her round is CLOSED and its topic has been swept — a delivery must not
-    rebuild it (lab-one §4.4). A NEW dispatch opens a fresh channel."""
+    """Her round is CLOSED — a delivery must not reopen or rebuild its channel
+    (lab-one §4.4), whether or not the topic still physically exists (topics
+    accumulate since T43). A NEW dispatch opens a fresh channel."""
 
 
 class LabDispatcher(Protocol):
@@ -182,10 +183,6 @@ class CandidateLabSink(Protocol):
         reply_to_message_id: int | None = None,
         created_by: int = 0,
     ) -> None: ...
-    # lab-one §4.3: her lab channel is GONE — the swept topic took the whole
-    # conversation with it, so the manager's side must stop offering to write
-    # into it. The thread HISTORY on her card stays; only the affordance dies.
-    async def lab_channel_closed(self, *, contact_id: int, send_id: int) -> None: ...
 
 
 # --- ф4 read port: the doctor conduit reads a collected lab set ---------------

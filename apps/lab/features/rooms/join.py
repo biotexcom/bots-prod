@@ -40,7 +40,9 @@ async def handle_join_request(
     registry: dict[int, LabConfig],
     roster: RoomRoster,
 ) -> None:
-    """Decide one arrival. Never raises into the dispatcher."""
+    """Decide one arrival. An unexpected failure propagates to
+    `TelegramErrorMiddleware` (the sanctioned bugs-page-loudly path) — the
+    request is then left pending and the person can simply knock again."""
     chat_id = event.chat.id
     user_id = event.from_user.id
     resolved = lab_and_room_for_chat(registry, chat_id)
@@ -65,9 +67,7 @@ async def handle_join_request(
     role = await roster.role_of(cfg.lab_id, user_id)
     if role is None:
         await event.bot.decline_chat_join_request(chat_id, user_id)
-        await logger.ainfo(
-            "room_join_declined", room_id=room.room_id, user_id=user_id
-        )
+        await logger.ainfo("room_join_declined", room_id=room.room_id, user_id=user_id)
         return
 
     await event.bot.approve_chat_join_request(chat_id, user_id)

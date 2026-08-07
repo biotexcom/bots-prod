@@ -16,10 +16,14 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+import structlog
+
 from libs.rooms.models import RoomLanguage, RoomRef, RoomRow
 
 if TYPE_CHECKING:
     from apps.lab.repositories.lab_partners_repo import LabPartner
+
+logger = structlog.get_logger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,12 +65,20 @@ class LabConfig:
 
     @property
     def primary_room(self) -> RoomRef:
-        """The room in the lab's OWN language.
+        """The room in the lab's OWN language — the operator's room.
 
-        TRANSITIONAL (T24 → T30). Every call site that used to mean «the lab's
-        one group» says this instead, which is byte-identical while a lab has one
-        room and honest about which one it picks when it has two. T30 replaces
-        each of them with a loop over `rooms_in_order`, and this property goes.
+        NOT transitional (post-work correction: the old docstring promised T30
+        would retire this into `rooms_in_order` loops, then ~25 call sites kept
+        using it and new ones kept arriving — the promise was a lie the tree
+        had outgrown). It is the legitimate name for a real concept: the room
+        where the operator works, Claude lives (owner 2026-08-07: «они не будут
+        к боту обращаться» — the other room is a readable copy), and the
+        backwards-read `lab_sends` columns point. Fan-out call sites still loop
+        `rooms_in_order`; SINGLE-room semantics say this.
+
+        `registry_from_partners` refuses (loudly) a lab whose own language has
+        no room, so in production the fallback indexing never serves — it exists
+        for hand-built test configs only.
         """
         room = self.rooms.get(self.language)
         return room if room is not None else self.rooms_in_order[0]
@@ -82,22 +94,37 @@ def registry_from_partners(
 
     A lab with no rooms is ABSENT rather than roomless: the alternative is a
     config whose every accessor answers "nowhere", and a router that matches a
-    chat it cannot render into.
+    chat it cannot render into. A lab whose OWN language has no room is ABSENT
+    too, and LOUDLY (post-work type review): that is a mis-joined pair of DB
+    rows (`lab_partners.language` vs its `rooms`), and serving it would make
+    `primary_room` — the operator's room, where Claude lives — silently point
+    at whatever room sorts first. Absent = the lab routes nothing until the
+    rows are fixed, which is also what a not-yet-bootstrapped lab does.
     """
     by_lab: dict[int, dict[RoomLanguage, RoomRef]] = {}
     for room in room_rows:
         if room.owner_id is not None:
             by_lab.setdefault(room.owner_id, {})[room.language] = room.ref
-    return {
-        row.id: LabConfig(
+    out: LabRegistry = {}
+    for row in rows:
+        rooms = by_lab.get(row.id)
+        if not rooms:
+            continue
+        if row.language not in rooms:
+            logger.error(
+                "lab_config_language_room_missing",
+                lab_id=row.id,
+                language=row.language,
+                room_languages=sorted(rooms),
+            )
+            continue
+        out[row.id] = LabConfig(
             lab_id=row.id,
             name=row.name,
-            rooms=by_lab[row.id],
+            rooms=rooms,
             language=row.language,  # type: ignore[arg-type]
         )
-        for row in rows
-        if by_lab.get(row.id)
-    }
+    return out
 
 
 def room_language_of(registry: LabRegistry, lab_id: int | None) -> RoomLanguage:

@@ -197,6 +197,81 @@ async def test_confirm_came_calls_mark_came(
     holder.send_svc.mark_came.assert_awaited_once_with(5, operator_id=OPERATOR)
 
 
+async def test_the_arrival_press_mirrors_the_confirm_row_into_every_room(
+    dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
+) -> None:
+    """Post-work review (RED-probed): deleting the `_mirror_keyboard` call kept
+    all 917 lab tests green — nothing asserted the handler actually carries the
+    confirm row into the OTHER room (`77ca09535`'s whole point)."""
+    _send, kb = _board_kb(make_lab_send)
+    async with MockTelegramBot(
+        dp,
+        user_id=OPERATOR,
+        chat_id=GROUP_ID,
+        chat_type="supergroup",
+        message_thread_id=BOARD_TOPIC_ID,
+    ) as bot:
+        await _seed_card(bot, kb)
+        await bot.click_button_by_text("✅ Keldi")
+    holder.board.mirror_arrival_keyboard.assert_awaited_once_with(
+        5, origin_group_id=GROUP_ID, confirm="came"
+    )
+
+
+async def test_the_back_out_restores_every_rooms_keyboard(
+    dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
+) -> None:
+    """The RESTORE half of the same mirror (post-work review): ◀ Yo'q must put
+    the action row back in the twin room too, or a backed-out confirm stays
+    pressable there forever."""
+    _lang_var.set("uz")
+    send, action_kb = _board_kb(make_lab_send)
+    from apps.lab.features.board.render import confirm_keyboard
+
+    holder.board.board_keyboard.return_value = action_kb
+    async with MockTelegramBot(
+        dp,
+        user_id=OPERATOR,
+        chat_id=GROUP_ID,
+        chat_type="supergroup",
+        message_thread_id=BOARD_TOPIC_ID,
+    ) as bot:
+        await _seed_card(bot, confirm_keyboard(send.id, "came"))
+        await bot.click_button_by_text("◀ Yo'q")
+    holder.board.mirror_arrival_keyboard.assert_awaited_once_with(
+        5, origin_group_id=GROUP_ID, confirm=None
+    )
+
+
+async def test_a_confirm_press_on_a_closed_round_says_so(
+    dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
+) -> None:
+    """Post-work review (RED-probed): deleting the refusal branch kept every
+    test green — the glue between `mark_came`'s False and the operator-visible
+    popup was unpinned. A button that does nothing silently reads as a broken
+    bot (`86c0f8041`)."""
+    _lang_var.set("uz")
+    send = make_lab_send(send_id=5, lab_id=7, status="announced")
+    from apps.lab.features.board.render import confirm_keyboard
+    from apps.lab.features.board.templates import BoardTemplates
+
+    holder.send_svc.mark_came.return_value = False
+    async with MockTelegramBot(
+        dp,
+        user_id=OPERATOR,
+        chat_id=GROUP_ID,
+        chat_type="supergroup",
+        message_thread_id=BOARD_TOPIC_ID,
+    ) as bot:
+        await _seed_card(bot, confirm_keyboard(send.id, "came"))
+        await bot.click_button_by_text("✅ Ha, keldi")
+        answers = bot.get_callback_answers()
+    _lang_var.set("uz")
+    assert answers and answers[-1].data.get("text") == (
+        BoardTemplates.round_already_closed()
+    )
+
+
 async def test_cancel_restores_action_row_without_db_write(
     dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
 ) -> None:

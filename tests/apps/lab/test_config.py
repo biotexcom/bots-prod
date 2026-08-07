@@ -51,6 +51,23 @@ def test_a_lab_without_rooms_is_absent_from_the_registry() -> None:
     assert registry_from_partners([_partner(1)], []) == {}
 
 
+def test_a_mis_joined_lab_is_absent_and_loud() -> None:
+    """Post-work type review: a lab whose OWN language has no room is a
+    mis-joined pair of DB rows — serving it would make `primary_room` (the
+    operator's room, where Claude lives) silently point at whatever room sorts
+    first. Absent + an ERROR page beats a wrong chat."""
+    import structlog
+
+    with structlog.testing.capture_logs() as logs:
+        registry = registry_from_partners(
+            [_partner(1)],  # language="uz"
+            [_room(1, "ru", _RU, room_id=11)],  # …but only a RU room exists
+        )
+
+    assert registry == {}
+    assert any(e["event"] == "lab_config_language_room_missing" for e in logs)
+
+
 def test_registry_builds_a_two_room_lab() -> None:
     registry = registry_from_partners(
         [_partner(1)],

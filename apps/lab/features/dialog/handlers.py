@@ -17,6 +17,8 @@ Media in topics keep the intake path (C-Exec-7 — board router wins first).
 from __future__ import annotations
 
 import contextlib
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import structlog
 from aiogram import F, Router
@@ -41,6 +43,9 @@ from libs.rooms.models import RoomLanguage
 from libs.telegram.direct_address import is_direct_address
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import GENERAL_THREAD_ID
+
+if TYPE_CHECKING:
+    from apps.lab.models.send import LabSend
 
 logger = structlog.get_logger(__name__)
 
@@ -91,25 +96,27 @@ def create_lab_dialog_router() -> Router:
     return router
 
 
-async def submit_lab_dialog_line(
+@dataclass(frozen=True, slots=True)
+class _DialogTarget:
+    """Which lab and which live send a line's girl-topic resolved to — bundled
+    so `submit_lab_dialog_line` need not re-derive `cfg`/`thread_id` after the
+    accept check."""
+
+    cfg: LabConfig
+    send: LabSend
+    thread_id: int
+
+
+async def _resolve_dialog_target(
     msg: Message,
-    state: FSMContext,
     registry: dict[int, LabConfig],
     repo: LabRepository,
-    conductor: TopicTurnConductor,
-    sender: GroupSender,
-) -> None:
-    """Decide whether one line is Claude's to answer, and enqueue it if so.
-
-    Enqueue-only (§4.18-A6): the cfg + girl-topic accept check decides only
-    whether to TAKE the line; the send snapshot for composition is the runner's.
-    A module-level function so the decision can be exercised without a container
-    — the handler above is one line of delegation."""
-    assert msg.from_user is not None
-    assert msg.bot is not None
+) -> _DialogTarget | None:
+    """Which live send this line belongs to, or None for one of three honest
+    reasons a line is not the dialog's to take (see below, at each check)."""
     cfg = lab_for_chat(registry, msg.chat.id)
     if cfg is None:
-        return
+        return None
     # Owner, 2026-08-07: «они не будут к боту обращаться, они только писать
     # могут как диалог с узбекской — в этом вся логика». Claude lives in the
     # lab's OWN room and nowhere else. The other room is a copy people who do
@@ -128,22 +135,45 @@ async def submit_lab_dialog_line(
             chat_id=msg.chat.id,
             message_id=msg.message_id,
         )
-        return
+        return None
     thread_id = msg.message_thread_id
     # fix-3 §4.19 (item t): only a GIRL's topic feeds the dialog — General
     # is board-only and its messages are deleted by the guard before they
     # reach here (this is the belt, not the braces). F-2A-1: real General
     # messages arrive with message_thread_id=None.
     if thread_id is None or thread_id == GENERAL_THREAD_ID:
-        return
+        return None
     send = await repo.by_thread(thread_id)
     if send is None:
         # A girl topic with no live send is plain group chatter.
+        return None
+    return _DialogTarget(cfg=cfg, send=send, thread_id=thread_id)
+
+
+async def submit_lab_dialog_line(
+    msg: Message,
+    state: FSMContext,
+    registry: dict[int, LabConfig],
+    repo: LabRepository,
+    conductor: TopicTurnConductor,
+    sender: GroupSender,
+) -> None:
+    """Decide whether one line is Claude's to answer, and enqueue it if so.
+
+    Enqueue-only (§4.18-A6): the cfg + girl-topic accept check decides only
+    whether to TAKE the line; the send snapshot for composition is the runner's.
+    A module-level function so the decision can be exercised without a container
+    — the handler above is one line of delegation."""
+    assert msg.from_user is not None
+    assert msg.bot is not None
+    target = await _resolve_dialog_target(msg, registry, repo)
+    if target is None:
         return
     # lab-one §4.1: the lab writing in her topic is the room being alive —
-    # it resets the 5h quiet clock the sweep computes. The send is already
-    # fetched above; no second query.
-    await repo.touch_activity(send.id)
+    # it touches `last_activity_at` (the sweep that read it is gone — T43;
+    # the watchman's staleness clocks still do). The send is already
+    # fetched by the accept check above; no second query.
+    await repo.touch_activity(target.send.id)
     # T40: her topic is a room where people TALK TO EACH OTHER now, not a
     # console. A line only wakes Claude when it is ADDRESSED to him — a reply
     # to something HE said, or his @username / name in the text. That is
@@ -158,12 +188,12 @@ async def submit_lab_dialog_line(
     if not addressed:
         logger.info(
             "lab_dialog_line_not_addressed",
-            send_id=send.id,
-            thread_id=thread_id,
+            send_id=target.send.id,
+            thread_id=target.thread_id,
             message_id=msg.message_id,
         )
         return
-    force_lang(cfg.primary_room.language)
+    force_lang(target.cfg.primary_room.language)
     await _retire_live_keyboards(msg, state, sender)
     line = TopicLine(
         message_id=msg.message_id,
@@ -183,7 +213,7 @@ async def submit_lab_dialog_line(
         ),
     )
     await conductor.submit(
-        TopicKey(chat_id=msg.chat.id, thread_id=thread_id),
+        TopicKey(chat_id=msg.chat.id, thread_id=target.thread_id),
         line,
         # Every line that gets this far is addressed to him, so every one of
         # them flushes the batch — the debounce exists for the lines this

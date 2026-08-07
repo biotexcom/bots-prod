@@ -306,7 +306,7 @@ class LabRepository:
 
         The anchor's id lives in the snapshot jsonb (`header_message_id`), so
         the predicate reads it there; a terminal send is skipped — nobody pins
-        a card into a topic that is already being swept."""
+        a card into a topic that is already closed."""
         rows = await self._pool.fetch(
             "SELECT id, lab_id, created_at FROM call_bot.lab_sends "
             "WHERE topic_thread_id IS NOT NULL "
@@ -323,7 +323,9 @@ class LabRepository:
         ]
 
     async def mark_topic_swept(self, send_id: int) -> None:
-        """NULL the thread + append `topic_deleted` (the sweep write-port target)."""
+        """NULL the thread + append `topic_deleted` — called only from the
+        thread-gone recovery path now (the sweep that owned this write is
+        gone — T43)."""
         async with self._pool.acquire() as conn, conn.transaction():
             await conn.execute(
                 "UPDATE call_bot.lab_sends SET topic_thread_id=NULL WHERE id=$1",

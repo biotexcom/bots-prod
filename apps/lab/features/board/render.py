@@ -255,6 +255,6 @@ def card_keyboard(
         )
     if send.status is LabSendStatus.ARRIVED:
         return InlineKeyboardMarkup(inline_keyboard=_mavzu_row(jump_url))
-    # NO_SHOW / CANCELLED (terminal): the topic is deleted for good — no
+    # NO_SHOW / CANCELLED (terminal): the round never reopens — no
     # recreate button, ever (F2-40). A new send gets its own topic.
     return InlineKeyboardMarkup(inline_keyboard=[])

@@ -42,6 +42,24 @@ def _chat_id(event: TelegramObject) -> int | None:
     return None
 
 
+def _general_delete_hint(
+    *, in_general: bool, cards_only: bool, allowed: bool
+) -> str | None:
+    """None means «not a General-policy deletion» — `_on_message` still runs the
+    plain access gate afterward. Two reasons to delete are not the same reason:
+    on a cards-only surface EVERY human line goes, member or not. On an open
+    surface (the lab's rooms since T27) only a STRANGER's does — a member is
+    talking to their colleagues, which is what a room is for, and the cards
+    live above them."""
+    if not (in_general and (cards_only or not allowed)):
+        return None
+    return (
+        TopicGroupTemplates.no_writing_here()
+        if allowed
+        else TopicGroupTemplates.no_access()
+    )
+
+
 class TopicGroupGuard(BaseMiddleware):
     __slots__ = (
         "_board_topic_id",
@@ -156,18 +174,13 @@ class TopicGroupGuard(BaseMiddleware):
         in_general = msg.message_thread_id == self._board_topic_id or (
             self._board_topic_id == 1 and msg.message_thread_id is None
         )
-        if in_general and (self._general_is_cards_only or not allowed):
-            # Two reasons to delete, and they are not the same reason. On a
-            # cards-only surface EVERY human line goes, member or not. On an
-            # open surface (the lab's rooms since T27) only a STRANGER's does —
-            # a member is talking to their colleagues, which is what a room is
-            # for, and the cards live above them.
-            hint = (
-                TopicGroupTemplates.no_writing_here()
-                if allowed
-                else TopicGroupTemplates.no_access()
-            )
-            await self._delete_with_hint(msg, hint)
+        general_hint = _general_delete_hint(
+            in_general=in_general,
+            cards_only=self._general_is_cards_only,
+            allowed=allowed,
+        )
+        if general_hint is not None:
+            await self._delete_with_hint(msg, general_hint)
             logger.info(
                 "general_message_deleted",
                 chat_id=chat_id,

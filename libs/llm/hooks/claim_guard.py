@@ -120,6 +120,16 @@ class SelfReportCheck:
                 "SelfReportCheck: relay_tools and relay_by_reply are "
                 "mutually exclusive — a surface discharges travels_out ONE way"
             )
+        if not self.relay_tools and not self.relay_by_reply:
+            # NEITHER set is the quieter half of the same misconfiguration
+            # (post-work type review): `travels_out` would then be
+            # unconditionally unsatisfiable — every relay claim blocks once,
+            # then pages forever, with a retry text telling the brain to do
+            # something the code can never recognise as done.
+            raise ValueError(
+                "SelfReportCheck: a surface must pick its discharge — "
+                "relay_tools (a tool call) or relay_by_reply (the reply itself)"
+            )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

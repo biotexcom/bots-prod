@@ -97,6 +97,50 @@ async def test_a_line_with_no_twin_resolves_to_none(
     assert await feed.twin_of(uz, 210) is None
 
 
+async def test_twin_lookup_survives_edits_on_either_side(
+    feed: RoomFeed, rooms: tuple[int, int]
+) -> None:
+    """Post-work regression (lab-acceptance-queue): an `edit` row shares the
+    original's (room_id, message_id), so a twin lookup that anchors on the
+    NEWEST row blindly resolves through the edit row — whose `mirror_of` is not
+    the twin's join target — and every edited message silently loses its twin
+    for all later edits, reactions and quote anchors. The lookup must anchor on
+    the newest NON-edit row instead, in both directions and at any edit depth."""
+    uz, ru = rooms
+    origin_id = await feed.append(_line(uz, 220, text="tahlil tayyor"))
+    mirror_id = await feed.append(
+        FeedRow(
+            room_id=ru,
+            place="girl_topic",
+            message_id=920,
+            author_id=8542208463,
+            author_kind=AuthorKind.BOT_MIRROR,
+            lang="ru",
+            text="анализ готов",
+            mirror_of=origin_id,
+        )
+    )
+
+    # First AND second edit on the ORIGIN side — the broken lookup died here.
+    original = await feed.by_message(uz, 220)
+    assert original is not None
+    await feed.append_edit(original, "tahlil tayyor — 14:00")
+    twin = await feed.twin_of(uz, 220)
+    assert twin is not None and twin.id == mirror_id
+    edited = await feed.by_message(uz, 220)
+    assert edited is not None
+    await feed.append_edit(edited, "tahlil tayyor — 15:00")
+    twin = await feed.twin_of(uz, 220)
+    assert twin is not None and twin.id == mirror_id
+
+    # An edit on the MIRRORED side must not break the reverse lookup either.
+    mirrored = await feed.by_message(ru, 920)
+    assert mirrored is not None
+    await feed.append_edit(mirrored, "анализ готов — 15:00")
+    back = await feed.twin_of(ru, 920)
+    assert back is not None and back.id == origin_id
+
+
 async def test_an_edit_row_preserves_the_previous_version(
     feed: RoomFeed, rooms: tuple[int, int]
 ) -> None:

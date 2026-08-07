@@ -4,11 +4,11 @@
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import asyncpg
 import pytest
-from aiogram.exceptions import TelegramBadRequest
 from structlog.testing import capture_logs
 
 from apps.potential.adapters.lab_sink import EventCandidateLabSink
@@ -16,7 +16,6 @@ from apps.potential.models.enums import EventType
 from apps.potential.repositories.candidate_events_repo import (
     CandidateEventsRepository,
 )
-from apps.potential.services.thread_notify import ThreadNotifier
 from db.migrate import run_migrations
 from tests.conftest import create_test_contact_pg
 
@@ -213,7 +212,6 @@ async def test_analyses_collected_fires_doctor_dispatch(
     cleanup_pg: None,
 ) -> None:
     # ф4: a wired sink fires the supervised f&f conveyor dispatch after «собрано».
-    from unittest.mock import AsyncMock
 
     from apps.potential.services.doctor_dispatch import (
         DoctorDispatchService,
@@ -375,59 +373,18 @@ async def test_the_first_accept_repaints_the_open_card_once(
     assert mirror.fire.call_count == 1
 
 
-async def test_lab_channel_closed_strips_the_thread_and_kills_its_links(
-    test_pool: asyncpg.Pool,
-    cleanup_pg: None,
-) -> None:
-    """lab-one §4.3: her lab topic was swept, so [Ответить] must stop offering
-    to write into it. The girl's history is untouched — no event is written."""
-    cid = await _seed_contact(test_pool)
-    await test_pool.execute(
-        "UPDATE call_bot.contacts SET assigned_to = $2 WHERE id = $1", cid, 777
-    )
-    bot = AsyncMock()
-    session = AsyncMock()
-    session.get_thread_msg_id.return_value = 4242
-    links = AsyncMock()
-    notifier = ThreadNotifier(
-        test_pool, bot=bot, session=session, links=links, domain="d"
-    )
-    sink = EventCandidateLabSink(test_pool, threads=notifier)
-
-    await sink.lab_channel_closed(contact_id=cid, send_id=9)
-
-    bot.edit_message_reply_markup.assert_awaited_once_with(
-        chat_id=777, message_id=4242, reply_markup=None
-    )
-    links.kill_conversation.assert_awaited_once_with(f"777:{cid}:lab")
-    assert await CandidateEventsRepository(test_pool).get_for_contact(cid) == []
-
-
-async def test_lab_channel_closed_degrades_when_telegram_refuses(
-    test_pool: asyncpg.Pool,
-    cleanup_pg: None,
-) -> None:
-    cid = await _seed_contact(test_pool)
-    await test_pool.execute(
-        "UPDATE call_bot.contacts SET assigned_to = $2 WHERE id = $1", cid, 778
-    )
-    bot = AsyncMock()
-    bot.edit_message_reply_markup.side_effect = TelegramBadRequest(
-        method=MagicMock(), message="message to edit not found"
-    )
-    session = AsyncMock()
-    session.get_thread_msg_id.return_value = 4242
-    notifier = ThreadNotifier(
-        test_pool, bot=bot, session=session, links=AsyncMock(), domain="d"
-    )
-    sink = EventCandidateLabSink(test_pool, threads=notifier)
-
-    await sink.lab_channel_closed(contact_id=cid, send_id=9)  # must not raise
-
-
-async def test_lab_channel_closed_without_a_notifier_is_a_noop(
-    test_pool: asyncpg.Pool,
-    cleanup_pg: None,
-) -> None:
-    cid = await _seed_contact(test_pool)
-    await EventCandidateLabSink(test_pool).lab_channel_closed(contact_id=cid, send_id=9)
+def test_the_channel_closed_belt_is_gone() -> None:
+    """T42/T43 orphaned `lab_channel_closed` (the sink method) and
+    `ThreadNotifier.close_thread`: their only caller was the topic sweep, and
+    with the sweep gone a closed round's topic simply STAYS — there is no
+    «room that no longer exists» to strip [Ответить] for. Deleted at Post-work
+    (the same class as `4fe0f9837`'s T43-orphan sweep); `LabChannelClosedError`
+    — the closed-round REFUSAL — is a different, living mechanism."""
+    for path in (
+        "apps/potential/adapters/lab_sink.py",
+        "apps/potential/services/thread_notify.py",
+        "libs/lab_link/__init__.py",
+    ):
+        body = Path(path).read_text(encoding="utf-8")
+        assert "lab_channel_closed" not in body, path
+        assert "close_thread" not in body, path

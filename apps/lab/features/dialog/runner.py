@@ -314,6 +314,12 @@ async def _answer_into_other_rooms(
         return
 
     async def _render(language: RoomLanguage) -> str:
+        if language == "ru" and not text_ru:
+            # The accepted degrade must still be VISIBLE (logging.md §5): a
+            # developer asked «why did the Russian room get Uzbek text» needs
+            # an event to grep, and the brain contract (its FACTS line carries
+            # `text_ru` on every relay) says this should never fire.
+            logger.error("lab_answer_text_ru_missing", send_id=send_id)
         return text_ru if language == "ru" and text_ru else body
 
     try:
