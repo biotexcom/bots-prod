@@ -406,7 +406,7 @@ paths diverge by reason. `reason="rescheduled"` touches NO surface at all — th
 card and the topic survive the close and the replacement send adopts them (the
 §reschedule block above: `create_send(reschedule_of=…)` → `adopt_surfaces` +
 `transfer_surfaces`). Any other reason (a terminal close, no replacement)
-renames the topic ❌ and repaints EVERY room's copy of the card into the
+renames the topic ❌ and repaints EVERY room's copy — per room, so one room's Telegram transient never blocks the next room's repaint (`lab_card_copy_repaint_failed`) — of the card into the
 tombstone (`BoardTemplates.cancelled_by_manager()` — RU «❌ Отменено» / UZ
 «❌ Bekor qilindi») through the `_sync_cards` seam — the same seam
 `mark_no_show` uses — so `card_keyboard` returns no rows anywhere and no copy in
