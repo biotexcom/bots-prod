@@ -53,8 +53,13 @@ BRAIN_MARKERS: dict[str, frozenset[str]] = {
     "ai/surfaces/doctor-operator/CLAUDE.md": frozenset(
         {"[[CONFIRM", "[[FACTS:", "[[REPLY:", "[[SILENT:", "[[TOAST:"}
     ),
+    # T41 SHRANK this row, deliberately: the lab's answers post DIRECTLY now.
+    # There is no confirm screen on this surface and no button to press, so a
+    # brain still ending its messages with `[[CONFIRM]]` would be teaching a
+    # marker whose only consumer was deleted. The DOCTOR's row above keeps it —
+    # a verdict there is a decision somebody signs.
     "ai/surfaces/lab-operator/CLAUDE.md": frozenset(
-        {"[[CONFIRM", "[[FACTS:", "[[REPLY:", "[[SILENT:", "[[TOAST:"}
+        {"[[FACTS:", "[[REPLY:", "[[SILENT:", "[[TOAST:"}
     ),
     "ai/surfaces/potential-normalizer/CLAUDE.md": frozenset({"[[FACTS:"}),
     "ai/surfaces/qa-assistant/CLAUDE.md": frozenset(),

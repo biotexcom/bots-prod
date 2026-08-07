@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: cc17f78da · symbols 232 · documented 160 · undocumented 72 -->
+<!-- generated: a27d72a52 · symbols 232 · documented 160 · undocumented 72 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:204`
@@ -13,7 +13,7 @@
 ## build
 `build_expected_line(empty_slot_labels, last_file_age_s) -> str` — Compose the lab ОЖИДАЕТСЯ line from the still-empty panel slots and the · `apps/lab/services/expected_line.py:19`
 `build_initial_snapshot(program, passport_name) -> LabSnapshot` — One empty `Slot` per panel item — the first-intake STATE. · `apps/lab/models/snapshot.py:113`
-`build_lab_batch_runner(container) -> TopicBatchRunner` — Register-per-surface runner: the conductor calls this with one topic's · `apps/lab/features/dialog/runner.py:394`
+`build_lab_batch_runner(container) -> TopicBatchRunner` — Register-per-surface runner: the conductor calls this with one topic's · `apps/lab/features/dialog/runner.py:447`
 `build_rich_card(send, snapshot, manager, dates, photo_file_id, language) -> InputRichMessage` — The whole card as blocks. PURE — no I/O, no bot. · `apps/lab/features/board/rich_card.py:81`
 
 ## came
@@ -51,7 +51,7 @@
 
 ## create
 `create_board_router() -> Router` · `apps/lab/features/board/handlers.py:192`
-`create_lab_dialog_router() -> Router` · `apps/lab/features/dialog/handlers.py:97`
+`create_lab_dialog_router() -> Router` · `apps/lab/features/dialog/handlers.py:76`
 `create_room_mirror_router() -> Router` — The mirror router — one message handler, and it never consumes. · `apps/lab/features/rooms/handlers.py:55`
 `create_rooms_router() -> Router` — The join-request router: one handler, one decision per arrival. · `apps/lab/features/rooms/join.py:22`
 `create_send(contact_id, lab_id, program, passport_file_id, passport_name, appointment_date, carry_from_send_id, reschedule_of) -> int` · `apps/lab/adapters/lab_link.py:33`
@@ -175,7 +175,7 @@
 
 ## submit
 `submit_file(intake, sender, send_id, group_id, thread_id, file_id, file_kind, mime, source_message_id, operator_id) -> None` — Journal the drop (durable BEFORE any buffering — restart-safe), then · `apps/lab/features/board/intake_batch.py:108`
-`submit_lab_dialog_line(msg, state, registry, repo, conductor, sender) -> None` — Decide whether one line is Claude's to answer, and enqueue it if so. · `apps/lab/features/dialog/handlers.py:132`
+`submit_lab_dialog_line(msg, state, registry, repo, conductor, sender) -> None` — Decide whether one line is Claude's to answer, and enqueue it if so. · `apps/lab/features/dialog/handlers.py:94`
 
 ## surfaces
 `surfaces_for(send_id) -> list[SendSurface]` — Every room this send has surfaces in, in a stable order. · `apps/lab/repositories/lab_rooms_repo.py:35`

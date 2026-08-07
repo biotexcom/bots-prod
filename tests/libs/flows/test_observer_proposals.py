@@ -18,12 +18,12 @@ import pytest
 from pydantic import ValidationError
 
 from libs.flows.brain_dialog import ReplyPosted
+from libs.flows.fate_seams import FateHookSeams
 from libs.flows.observer_proposals import (
     _DECISION_HOOK_KINDS,
     ClarifyPayload,
     DecisionPayload,
     DesignatedPresser,
-    FateHookSeams,
     ObserverProposalKind,
     ObserverProposalsRepo,
     PendingGlanceFile,

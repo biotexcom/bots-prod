@@ -1,6 +1,7 @@
 # dry cards — libs/flows zone
 
 ## Contents
+- `libs.flows.fate_seams` — the fate hook's per-surface callbacks
 - `libs.flows.topic_turns` — per-topic Redis line queue + debounce/FIFO conductor
 - `libs.flows.observer_proposals` — observer proposal fate persistence + STATE lines
 - `libs.flows.observer_protocols` — narrow DI §14 slices of the fate repo
@@ -227,3 +228,22 @@
   the wire. Do not fold it back.
 - **Example** (`brain_dialog._turn_task_body`):
   `msg_ids = await send_reply(deps, body, keyboard, photo_ids, reply_parameters=reply_params)`
+
+### libs.flows.fate_seams
+`libs/flows/fate_seams.py`
+**Card scope:** paths `libs/flows/fate_seams.py` · verified `HEAD`
+- **Use when:** a group runner needs the shared fate hook to call back into ITS
+  surface. `FateHookSeams` is the bundle every runner fills in — decision
+  presser, strip-keyboard, the lab's `pending_files` and `mixup_answer`, and
+  (T41) `answer_posted`, which lights the manager's badge the moment the reply
+  reaches the room. Every field defaults OFF, so a surface that wires none is
+  byte-identical to one that never heard of the bundle.
+- **Extension points:** a new seam is one optional field plus a `dispatch_*`
+  guard beside the two here. The guard IS the point: a seam owns its errors by
+  contract, and the dispatcher keeps a raising seam from un-recording a reply
+  the room can already read.
+- **NOT for / do not merge with:** `libs.flows.observer_proposals` — EXTRACTED
+  from it at the 1000-line cap; that owns the fate ROWS, this the per-surface
+  callbacks. Nor `brain_dialog.ObserverSeam`, what the ENGINE consumes.
+- **Guard:** `tests/apps/lab/features/dialog/test_direct_answers.py` (both
+  dispatchers, the raising-seam belt included).

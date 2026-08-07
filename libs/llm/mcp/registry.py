@@ -59,6 +59,11 @@ class ToolSignals:
     duplicate text reply. None = nothing delivered → the handler replies as usual."""
 
     delivered_message_id: int | None = None
+    # T41: every file_id `read_file` has already looked at THIS turn. The second
+    # look is ONE fresh vision call per file — a second read of the same bytes
+    # returns the same answer and costs another paid call, so the tool refuses
+    # it. Per-turn by construction: ToolContext builds a fresh ToolSignals.
+    read_file_ids: set[str] = field(default_factory=set)
     # №12 (1d): passport photo ids returned by search_identity THIS turn — the
     # engine persists them into the dialog's FSM whitelist; a [[PHOTO:]] marker
     # may reference ONLY whitelisted ids (a hallucinated id is never posted).

@@ -14,7 +14,9 @@ _SITES: tuple[tuple[str, str], ...] = (
     # so the «is this line addressed to him» decision could be tested without
     # a container. The touch is where the body is.
     ("apps/lab/features/dialog/handlers.py", "submit_lab_dialog_line"),
-    ("apps/lab/features/dialog/handlers.py", "_commit_lab_verdict"),
+    # T41 deleted `_commit_lab_verdict` with the ✅ press: the lab's answers post
+    # DIRECTLY now, so «the lab acting in her room» is the line that came IN
+    # (`submit_lab_dialog_line`, above) — there is no second, later moment.
 )
 
 

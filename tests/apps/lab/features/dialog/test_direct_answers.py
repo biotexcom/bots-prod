@@ -1,0 +1,218 @@
+"""T41: Claude does exactly two things, and his answers land DIRECTLY.
+
+The confirm screen is gone from this surface. An operator pressing ✅ on his own
+words was a button between the room and the manager that added nothing: the
+words were already on screen, written by the person who wrote them. What the
+press used to do — light the manager's card badge — now happens when the answer
+is POSTED, which is the honest moment for it.
+
+The DOCTOR keeps its confirm screen, where a verdict is a decision somebody
+signs. Every assertion here that says «the lab» also says «and not the doctor».
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+from unittest.mock import AsyncMock
+
+import pytest
+import structlog
+
+from libs.flows.brain_dialog import ObserverSeam
+from libs.flows.fate_seams import FateHookSeams
+from libs.llm.mcp.registry import ToolContext, ToolSignals
+from libs.models.enums import Surface
+
+pytestmark = [pytest.mark.asyncio]
+
+_LAB_RUNNER = Path("apps/lab/features/dialog/runner.py")
+_LAB_HANDLERS = Path("apps/lab/features/dialog/handlers.py")
+_DOCTOR_RUNNER = Path("apps/doctor/features/dialog/runner.py")
+
+
+def test_no_confirm_screen_is_ever_posted_on_the_lab_surface() -> None:
+    """Two halves, and both have to hold: the lab's seam declines the button,
+    and the ✅ handler that would have received a press is gone."""
+    from apps.lab.features.dialog import handlers as lab_handlers
+
+    runner = _LAB_RUNNER.read_text(encoding="utf-8")
+    assert "confirm_screen=False" in runner
+    assert "run_turn_with_confirm_lift" not in runner
+
+    handlers = _LAB_HANDLERS.read_text(encoding="utf-8")
+    for gone in ("_run_lab_confirm", "_commit_lab_verdict", "FlowStepAction.CONFIRM"):
+        assert gone not in handlers, gone
+    assert not hasattr(lab_handlers, "_commit_lab_verdict")
+
+
+def test_the_doctor_keeps_its_confirm_screen() -> None:
+    """A verdict is a decision somebody signs — the lift/restore protocol and
+    the button stay exactly where they were."""
+    doctor = _DOCTOR_RUNNER.read_text(encoding="utf-8")
+    assert "run_turn_with_confirm_lift" in doctor
+    assert "confirm_screen=False" not in doctor
+    # And the default is ON, so a surface gets the button unless it says no.
+    assert ObserverSeam(on_reply_posted=AsyncMock()).confirm_screen is True
+
+
+def test_a_reply_wears_no_button_when_the_seam_declines_the_screen() -> None:
+    from libs.flows.brain_dialog import BrainTurnDeps, _reply_keyboard
+
+    deps = AsyncMock(spec=BrainTurnDeps)
+    deps.observer_seam = ObserverSeam(
+        on_reply_posted=AsyncMock(), confirm_screen=False
+    )
+
+    assert _reply_keyboard(deps, is_confirm=True) is None
+    assert _reply_keyboard(deps, is_confirm=False) is None
+
+
+def test_a_group_confirm_still_wears_one_when_the_seam_asks_for_it() -> None:
+    from libs.flows.brain_dialog import BrainTurnDeps, _reply_keyboard
+
+    deps = AsyncMock(spec=BrainTurnDeps)
+    deps.observer_seam = ObserverSeam(on_reply_posted=AsyncMock())
+
+    assert _reply_keyboard(deps, is_confirm=True) is not None
+
+
+async def test_the_posted_answer_is_what_lights_the_managers_badge() -> None:
+    """The sink write the press used to do, moved to the moment the words
+    actually reach the room."""
+    from libs.flows.fate_seams import dispatch_answer_posted
+
+    seen: list[tuple[str, dict[str, Any]]] = []
+
+    async def _posted(body: str, facts: dict[str, Any]) -> None:
+        seen.append((body, facts))
+
+    await dispatch_answer_posted(
+        FateHookSeams(answer_posted=_posted), "Javob tayyor", {"text_ru": "Готово"}
+    )
+
+    assert seen == [("Javob tayyor", {"text_ru": "Готово"})]
+
+
+async def test_a_sink_failure_never_un_posts_the_answer() -> None:
+    """G4, human first: the room can already read the reply. A seam that raises
+    pages and is swallowed — it must not take the fate write down with it."""
+    from libs.flows.fate_seams import dispatch_answer_posted
+
+    async def _boom(body: str, facts: dict[str, Any]) -> None:
+        raise RuntimeError("sink down")
+
+    with structlog.testing.capture_logs() as logs:
+        await dispatch_answer_posted(FateHookSeams(answer_posted=_boom), "x", {})
+
+    assert any(e["event"] == "observer_answer_posted_seam_failed" for e in logs)
+
+
+async def test_the_doctors_hook_has_no_answer_posted_seam() -> None:
+    """Lab-only, so the doctor surface is byte-identical."""
+    assert FateHookSeams().answer_posted is None
+    doctor = _DOCTOR_RUNNER.read_text(encoding="utf-8")
+    assert "answer_posted" not in doctor
+
+
+async def test_the_mixup_answer_still_resolves_through_the_direct_path() -> None:
+    """The lab-dob belt's own contract, unchanged: the worker's own-words answer
+    reaches CODE through the shared fate hook — which is exactly why deleting
+    the button could not break it."""
+    from libs.flows.fate_seams import dispatch_mixup_answer
+
+    seen: list[dict[str, Any]] = []
+
+    async def _mixup(facts: dict[str, Any]) -> None:
+        seen.append(facts)
+
+    facts = {"kind": "mixup_answer", "file": "f1", "mixed_up": False}
+    await dispatch_mixup_answer(FateHookSeams(mixup_answer=_mixup), facts)
+
+    assert seen == [facts]
+
+
+def _ctx(file_id: str | None = "AgAC1") -> ToolContext:
+    return ToolContext(
+        telegram_id=777,
+        bot=AsyncMock(),
+        container=AsyncMock(),
+        surface=Surface.LAB_OPERATOR,
+        file_id=file_id,
+        signals=ToolSignals(),
+    )
+
+
+def test_a_second_look_at_the_same_file_is_refused() -> None:
+    """ONE fresh call per file. A second read of the same bytes returns the same
+    answer at twice the price — C32 proved a systematic misread repeats."""
+    from libs.llm.mcp.tools.read_file import _refuse_second_look
+
+    ctx = _ctx()
+
+    assert _refuse_second_look(ctx) is None  # the first look goes through
+    refusal = _refuse_second_look(ctx)
+
+    assert refusal is not None
+    assert "already read" in refusal["content"][0]["text"]
+
+
+def test_the_cap_is_per_file_not_per_turn() -> None:
+    """A turn that legitimately carries two different documents reads both."""
+    from libs.llm.mcp.tools.read_file import _refuse_second_look
+
+    signals = ToolSignals()
+    first = _ctx("AgAC1")
+    object.__setattr__(first, "signals", signals)
+    second = _ctx("AgAC2")
+    object.__setattr__(second, "signals", signals)
+
+    assert _refuse_second_look(first) is None
+    assert _refuse_second_look(second) is None
+
+
+def test_the_refusal_is_said_to_the_model_not_swallowed() -> None:
+    """A tool that quietly returns nothing teaches the model to try again. The
+    refusal has to be an ANSWER — «the reading you have is the reading there is»."""
+    from libs.llm.mcp.tools.read_file import _ALREADY_READ
+
+    assert "same answer" in _ALREADY_READ
+    assert "Ask the room" in _ALREADY_READ
+
+
+def test_no_hardcoded_refusal_string_or_emoji_remains_in_claudes_lane() -> None:
+    """queue §8 / §11 (4): a verdict whose SENTENCE is Claude's must have NO
+    template behind it — code keeps the VERDICT value for logs, the DB and the
+    drift-locks, and tells Claude the fact. A `_STATUS_LINES` entry for a
+    brain-worded verdict would put a fixed sentence back in his lane."""
+    from apps.lab.features.board.templates import (
+        _STATUS_LINES,
+        BRAIN_WORDED_VERDICTS,
+    )
+
+    assert BRAIN_WORDED_VERDICTS
+    overlap = BRAIN_WORDED_VERDICTS & set(_STATUS_LINES)
+    assert not overlap, (
+        "queue §8: these verdicts are Claude's to word, but code holds a fixed "
+        f"line for them: {sorted(v.value for v in overlap)}"
+    )
+
+
+def test_the_brain_is_told_the_answer_posts_directly() -> None:
+    """The CODE half is only half. The brain must stop ending its outgoing
+    messages with a marker whose button no longer exists."""
+    brain = Path("ai/surfaces/lab-operator/CLAUDE.md").read_text(encoding="utf-8")
+
+    assert "[[CONFIRM]]" not in brain
+    assert "confirm screen" not in brain.lower()
+
+
+def test_the_brain_still_owns_the_two_jobs_and_the_facts_line() -> None:
+    """What T41 removes is the BUTTON, not the contract: the manager still needs
+    the Russian text, and the mix-up answer is still a typed facts line."""
+    brain = Path("ai/surfaces/lab-operator/CLAUDE.md").read_text(encoding="utf-8")
+
+    assert '[[FACTS: {"text_ru"' in brain
+    assert '"kind": "mixup_answer"' in brain
+    assert "[[SILENT:" in brain
+    assert "[[REPLY: #id]]" in brain

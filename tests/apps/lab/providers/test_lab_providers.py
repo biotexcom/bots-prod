@@ -342,7 +342,9 @@ def test_lab_operator_brain_carries_composer_contract() -> None:
     text = Path("ai/surfaces/lab-operator/CLAUDE.md").read_text(encoding="utf-8")
     assert "[[FACTS:" in text
     assert "text_ru" in text
-    assert "[[CONFIRM]]" in text
+    # T41: `[[CONFIRM]]` is GONE from this brain — the lab's answers post
+    # directly and there is no button behind the marker any more.
+    assert "[[CONFIRM]]" not in text
 
 
 async def test_lab_send_watchman_page_state_survives_across_sweeps(

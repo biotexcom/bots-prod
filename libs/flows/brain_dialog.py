@@ -144,6 +144,12 @@ class ObserverSeam:
     # `[[REPLY:]]` — anchoring is mechanics, not composition. None = no known
     # subject (a General line), and then the marker stays the only channel.
     default_reply_to: int | None = None
+    # T41: whether a `[[CONFIRM]]` reply wears a pressable button on this
+    # surface. The DOCTOR keeps it (a verdict is a decision somebody signs); the
+    # LAB does not — an operator confirming his own words to himself was a press
+    # between the room and the manager that added nothing. False means the reply
+    # posts as a plain message and the fate row still records what it was.
+    confirm_screen: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -288,7 +294,13 @@ def _reply_keyboard(
     correspondence (f8b §4.10, row 22)."""
     if is_confirm:
         if deps.observer_seam is not None:
-            return group_confirm_keyboard()
+            # T41: a surface can decline the button entirely — the lab's answers
+            # post directly, so its «confirm» is just the message it says.
+            return (
+                group_confirm_keyboard()
+                if deps.observer_seam.confirm_screen
+                else None
+            )
         return build_confirm_keyboard()
     return None if deps.observer_seam is not None else _cancel_keyboard()
 

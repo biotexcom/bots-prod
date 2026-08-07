@@ -2564,6 +2564,35 @@ Commit: `feat(lab-acceptance-queue): T40 only a reply to the bot (or a direct ad
 on **Opus 5** with E3 (see the header's dated override). Test 7 (no hard-coded refusal string or
 emoji left in Claude's lane) is therefore load-bearing, not decoration.
 
+**AMENDED at Execute (A-E3-18) — the ✅ press was doing something nobody else was: the SINK write.**
+Deleting `_commit_lab_verdict` would have deleted the manager's card badge with it. `FateHookSeams`
+gains `answer_posted`, dispatched by the shared hook BEFORE any repo touch (the `mixup_answer`
+precedent), and the lab wires it to `sink.lab_message`. «Posted» is the honest moment anyway: the
+operator's words already stand in the room, so the manager learning of them cannot wait for a button
+nobody presses. `lab_dialog_completed` moved there too — it used to close the pair at the press.
+
+**AMENDED at Execute (A-E3-19) — the confirm screen is declined by a SEAM FLAG, not by deleting the
+shared path.** `ObserverSeam.confirm_screen: bool = True`; the lab passes False, the DOCTOR is
+byte-identical. `libs/flows/group_confirm.run_turn_with_confirm_lift` STAYS — the doctor drives it,
+and a verdict there is a decision somebody signs.
+
+**AMENDED at Execute (A-E3-20) — `libs/flows/observer_proposals.py` crossed the 1000-line cap.**
+Norms §9 says extraction, never a suppression: `FateHookSeams`, `NO_SEAMS` and the two `dispatch_*`
+guards moved to NEW `libs/flows/fate_seams.py` (968 lines left behind), every importer repointed,
+and the module got its own dry card. The card shard was trimmed to stay under the 250-line house cap.
+
+**AMENDED at Execute (A-E3-21) — the second look is capped per FILE, and the refusal is SAID.**
+`ToolSignals` gains `read_file_ids`; a second `read_file` on the same file in one turn returns a
+sentence to the MODEL («the reading you have is the reading there is — ask the room instead»)
+rather than a silent no-op, which would only teach it to try again. A turn carrying two different
+documents reads both.
+
+**AMENDED at Execute (A-E3-22) — two drift-locks SHRANK with the brain.** `[[CONFIRM]]` left the
+lab-operator brain, so `tests/libs/llm/test_brain_marker_drift.py`'s lab row and
+`test_lab_operator_brain_carries_composer_contract` both had to follow — a brain teaching a marker
+whose only consumer was deleted is the drift those locks exist to catch, pointed the other way.
+Seventeen confirm-press tests were retired with the path they exercised.
+
 **Files:** `apps/lab/features/dialog/runner.py` (drop `run_turn_with_confirm_lift` for the lab) ·
 `apps/lab/features/dialog/handlers.py` (the ✅ commit path dies with the confirm) ·
 `apps/lab/services/lab_intake_service.py` (the second look: ONE fresh vision call per file,

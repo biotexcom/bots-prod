@@ -99,7 +99,6 @@ _CONTAINER_GET_EXCLUDED = re.compile(
 _CONTAINER_GET_PINS: dict[str, int] = {
     "apps/doctor/features/dialog/handlers.py": 5,
     "apps/lab/features/board/handlers.py": 2,
-    "apps/lab/features/dialog/handlers.py": 9,
     "apps/potential/features/potential_pipeline/handlers/track_b/"
     "verdict_treatment_flow.py": 1,
     "apps/potential/features/potential_pipeline/render/flow_screen.py": 1,

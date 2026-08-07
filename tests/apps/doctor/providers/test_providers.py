@@ -34,8 +34,8 @@ from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.link_tokens import LinkTokenProvider
-from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.providers.llm_usage import LlmUsageProvider
+from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.providers.rooms import RoomsProvider
 from libs.providers.topic_turns import TopicTurnsProvider
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker

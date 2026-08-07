@@ -44,9 +44,8 @@ from libs.flows.delivered_refs import (
     reply_line_suffix,
     resolve_delivered_refs,
 )
-from libs.flows.group_confirm import run_turn_with_confirm_lift
+from libs.flows.fate_seams import FateHookSeams
 from libs.flows.observer_proposals import (
-    FateHookSeams,
     PendingGlanceFile,
     ProposalRaiseSide,
     ProposalStateReader,
@@ -64,6 +63,7 @@ from libs.flows.topic_turns import (
     TopicTurnQueue,
     TurnOutcome,
 )
+from libs.lab_link import CandidateLabSink
 from libs.llm.capture.model import DialogMeta
 from libs.llm.engine.claude_process_manager import MODEL_OPUS
 from libs.llm.hooks.claim_guard import OpenQuestion
@@ -320,6 +320,51 @@ async def _lab_observer_seam(
 
     thread_id = key.thread_id
 
+    async def _answer_posted(body: str, facts: dict[str, Any]) -> None:
+        """T41: the answer is on screen — light the manager's card badge.
+
+        This is the sink write the ✅ press used to do. With the press gone,
+        POSTED is the moment: the operator's words already stand in the room, so
+        the manager learning of them cannot wait for a button nobody presses.
+        The seam owns its errors by contract — a sink failure pages the error
+        topic and never un-posts the reply the room can already read (G4,
+        human first)."""
+        contact_id = data.get("contact_id")
+        send_id = data.get("send_id")
+        if contact_id is None or send_id is None:
+            # General chatter, or a topic with no bound send: there is no card
+            # to light and no girl to attribute the words to.
+            return
+        text_ru = str(facts.get("text_ru", "") or "")
+        # The pair `lab_dialog_started` opens (logging.md §13). It used to close
+        # at the ✅ press; with the press gone, the answer reaching the room IS
+        # the completion — and it is the same moment the manager learns of it.
+        logger.info(
+            "lab_dialog_completed",
+            send_id=send_id,
+            contact_id=contact_id,
+            flow_run_id=str(data.get("flow_run_id", "")),
+        )
+        try:
+            sink = await request.get(CandidateLabSink)
+            await sink.lab_message(
+                contact_id=int(contact_id),
+                send_id=int(send_id),
+                text_uz=body,
+                text_ru=text_ru,
+                file_ids=[],
+                reply_to_message_id=(
+                    int(data["reply_target"]) if data.get("reply_target") else None
+                ),
+                created_by=lines[-1].from_id,
+            )
+        except Exception:
+            logger.exception(
+                "lab_dialog_sink_failed",
+                send_id=send_id,
+                contact_id=contact_id,
+            )
+
     async def _mixup_answer(facts: dict[str, Any]) -> None:
         # lab-dob-cross-check §4.6a. The seam owns its errors (the
         # `strip_keyboard` contract): a failure here must never un-post the
@@ -372,6 +417,9 @@ async def _lab_observer_seam(
             mixup_answer=(
                 _mixup_answer if data.get("send_id") and thread_id is not None else None
             ),
+            # T41: no ✅ press to commit at any more — the answer's own posting
+            # is what tells the manager's card.
+            answer_posted=_answer_posted,
         ),
     )
     # F2-12: the lab has no speaker map — its known-id set is `seen_message_ids`.
@@ -388,6 +436,11 @@ async def _lab_observer_seam(
         on_reply_posted=fate_hook,
         reply_targets=reply_targets,
         default_reply_to=default_reply_to,
+        # T41: the lab's answers post DIRECTLY. An operator confirming his own
+        # words to himself was a press between the room and the manager that
+        # added nothing — the doctor keeps its screen, where a verdict is a
+        # decision somebody signs.
+        confirm_screen=False,
     )
 
 
@@ -541,22 +594,19 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                     await request.get(DeliveredRefsRepo), state_reader, key
                 )
             )
-            return await run_turn_with_confirm_lift(
-                state_reader,
-                sender,
-                key.chat_id,
-                key.thread_id,
-                log_extra=log_extra,
-                run=lambda: run_topic_turn(
-                    deps,
-                    prompt=prompt,
-                    tool_context=_tool_context(
-                        bot=bot, container=request, telegram_id=lines[-1].from_id
-                    ),
-                    log_extra=log_extra,
-                    pending_input=pending,
-                    failure_streak=info.failure_streak,
+            # T41: NO confirm lift. The lift/restore protocol exists to pull a
+            # pressable button before re-judging and put it back if nothing
+            # changed — and this surface has no pressable buttons left. The
+            # DOCTOR runner still drives it, unchanged.
+            return await run_topic_turn(
+                deps,
+                prompt=prompt,
+                tool_context=_tool_context(
+                    bot=bot, container=request, telegram_id=lines[-1].from_id
                 ),
+                log_extra=log_extra,
+                pending_input=pending,
+                failure_streak=info.failure_streak,
             )
 
     return run

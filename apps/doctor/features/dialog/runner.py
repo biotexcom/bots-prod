@@ -36,9 +36,9 @@ from libs.flows.brain_dialog import (
     ObserverSeam,
     run_topic_turn,
 )
+from libs.flows.fate_seams import FateHookSeams
 from libs.flows.group_confirm import run_turn_with_confirm_lift
 from libs.flows.observer_proposals import (
-    FateHookSeams,
     ProposalRaiseSide,
     TriggerSpan,
     build_reply_fate_hook,

@@ -106,7 +106,39 @@ def _perception_mime(file_kind: str | None) -> str:
     return "video/mp4" if file_kind == "video" else "image/jpeg"
 
 
+# T41: the second look is ONE fresh call per file. Said to the MODEL, not
+# logged and swallowed — it has to know the answer it already has is the answer.
+_ALREADY_READ = (
+    "This file was already read this turn. The reading you have is the reading "
+    "there is — a second look at the same bytes returns the same answer. Ask the "
+    "room instead."
+)
+
+
+def _refuse_second_look(ctx: ToolContext) -> ToolResult | None:
+    """Refuse a SECOND read of the same file in one turn, or record the first.
+
+    The cap is per-FILE, not per-turn: a turn that legitimately carries two
+    different documents reads both. What it stops is the loop where a model
+    dissatisfied with an answer asks the same question again, which C32 proved
+    returns the same misreading at twice the price."""
+    file_id = ctx.file_id
+    if file_id is None:
+        return None
+    if file_id in ctx.signals.read_file_ids:
+        logger.info(
+            "read_file_second_look_refused",
+            telegram_id=ctx.telegram_id,
+            surface=ctx.surface,
+        )
+        return {"content": [{"type": "text", "text": _ALREADY_READ}]}
+    ctx.signals.read_file_ids.add(file_id)
+    return None
+
+
 async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
+    if (refusal := _refuse_second_look(ctx)) is not None:
+        return refusal
     if ctx.on_stage is not None:
         ctx.on_stage("reading")  # 👀 ladder icon while vision reads (fix-2 §4.11A)
     # Resolve from the APP parent container — NEVER the closed REQUEST

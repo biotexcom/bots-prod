@@ -37,6 +37,16 @@ if TYPE_CHECKING:
     from libs.flows.brain_dialog import OnReplyPosted, ReplyPosted
     from libs.telegram.group_sender import GroupSender
 
+# The seams moved to their own module when this one crossed the 1000-line cap
+# (T41, norms §9: extraction, never a suppression). Imported, not re-exported —
+# every runner points at the new home directly.
+from libs.flows.fate_seams import (
+    NO_SEAMS,
+    FateHookSeams,
+    dispatch_answer_posted,
+    dispatch_mixup_answer,
+)
+
 logger = structlog.get_logger(__name__)
 
 # STATE line labels — brain-facing interface tokens, pinned byte-identical in
@@ -249,33 +259,6 @@ class DesignatedPresser:
     # authority; a qa relay legitimately cites a manager/owner author).
     role: str
     name: str
-
-
-@dataclass(frozen=True, slots=True)
-class FateHookSeams:
-    """The runner's per-raise customization of the shared fate hook (f8a/f8b):
-    the decision presser stamped on a decision raise, the strip-keyboard
-    callback that pulls a SUPERSEDED proposal's buttons the moment the newer
-    raise lands (§4.4), and the lab-only `pending_files` reader. All default
-    off. The evidence-album seam is GONE (fix-2 F2-53 §3: evidence files ride
-    IN the confirm via `group_confirm.post_group_confirm`, not a separate
-    under-proposal album)."""
-
-    decision_presser: DesignatedPresser | None = None
-    strip_keyboard: Callable[[int], Awaitable[None]] | None = None
-    # f8c row 27/29: an async reader of the topic FSM's `pending_files` stash — the
-    # hook reads it at RAISE time (after the turn's updates landed) so a lab RELAY_OUT
-    # carries the glance files it answers. Lab-only; None elsewhere.
-    pending_files: Callable[[], Awaitable[list[PendingGlanceFile]]] | None = None
-    # lab-dob-cross-check §4.6a: the worker's own-words answer to the ONE mix-up
-    # question, arriving as a whole-line `[[FACTS: {"kind": "mixup_answer", …}]]`.
-    # The CALLBACK owns its errors (the `strip_keyboard` contract). Lab-only;
-    # None elsewhere, so the doctor surface is byte-identical.
-    mixup_answer: Callable[[dict[str, Any]], Awaitable[None]] | None = None
-
-
-# The default no-op seams (frozen singleton — B008: no call in an arg default).
-_NO_SEAMS = FateHookSeams()
 
 
 @dataclass(frozen=True, slots=True)
@@ -741,15 +724,6 @@ def build_strip_keyboard_cb(
     return _strip
 
 
-async def _dispatch_mixup_answer(seams: FateHookSeams, facts: dict[str, Any]) -> None:
-    """lab-dob-cross-check §4.6a: hand a `mixup_answer` FACTS line to its seam.
-
-    A free function rather than two inline lines so `build_reply_fate_hook`
-    stays under the C901 complexity ratchet."""
-    if seams.mixup_answer is not None and facts.get("kind") == "mixup_answer":
-        await seams.mixup_answer(facts)
-
-
 def build_reply_fate_hook(
     *,
     proposals: ProposalRaiseSide,
@@ -759,7 +733,7 @@ def build_reply_fate_hook(
     topic: tuple[int, int | None],  # (chat_id, thread_id) — the raise's topic
     model: str,
     trigger_span: TriggerSpan | None,
-    seams: FateHookSeams = _NO_SEAMS,
+    seams: FateHookSeams = NO_SEAMS,
 ) -> OnReplyPosted:
     """The runner-owned `on_reply_posted` impl BOTH group runners share (f7
     Task 4): classify the posted reply → insert the fate row → back-fill its
@@ -789,7 +763,8 @@ def build_reply_fate_hook(
             # human's answer): the answer must be acted on even when the
             # analytics path fails (the blanket guard below logs
             # `observer_fate_write_failed` and swallows).
-            await _dispatch_mixup_answer(seams, facts)
+            await dispatch_mixup_answer(seams, facts)
+            await dispatch_answer_posted(seams, body, facts)
             prev = await proposals.pending_of_kind(chat_id, thread_id, kind)
             is_decision = kind in _DECISION_HOOK_KINDS
             payload: ObserverPayload
