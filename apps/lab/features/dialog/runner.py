@@ -68,7 +68,8 @@ from libs.llm.capture.model import DialogMeta
 from libs.llm.engine.claude_process_manager import MODEL_OPUS
 from libs.llm.mcp.registry import ToolContext
 from libs.models.enums import Surface
-from libs.rooms.models import RoomRef
+from libs.rooms.mirror import BotText, RoomMirror
+from libs.rooms.models import RoomLanguage, RoomRef
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import GENERAL_THREAD_ID
 
@@ -281,6 +282,57 @@ async def _lab_expected_line(
         return ""
 
 
+async def _answer_into_other_rooms(
+    request: AsyncContainer,
+    key: TopicKey,
+    *,
+    send_id: int,
+    body: str,
+    text_ru: str,
+    origin_message_id: int,
+) -> None:
+    """The operator's answer, said in every OTHER room of this lab.
+
+    NOT translated: the brain already produced both halves — `body` is what it
+    posted and `text_ru` is the Russian it put in its own FACTS line — so each
+    room re-renders the half it needs, exactly like the bilingual templates and
+    unlike a translation, which could drift from what the room actually saw.
+    A missing Russian half degrades to the Uzbek text rather than to silence.
+
+    DEGRADE, never fail: the answer already stands in the operator's room.
+    """
+    if origin_message_id == 0:
+        # Nothing was posted (a silent pass) — there is nothing to carry.
+        return
+    registry = await request.get(dict[int, LabConfig])
+    pair = lab_and_room_for_chat(registry, key.chat_id)
+    if pair is None:
+        return
+    cfg, room = pair
+    if len(cfg.rooms_in_order) < 2:
+        # A lab with one room has nowhere to carry it to.
+        return
+
+    async def _render(language: RoomLanguage) -> str:
+        return text_ru if language == "ru" and text_ru else body
+
+    try:
+        mirror = await request.get(RoomMirror)
+        await mirror.mirror_bot_post(
+            origin=room,
+            rooms=cfg.rooms_in_order,
+            text=BotText(
+                place="girl_topic",
+                render=_render,
+                send_id=send_id,
+                reply_to_message_id=None,
+            ),
+            origin_message_id=origin_message_id,
+        )
+    except Exception:
+        logger.exception("lab_answer_fanout_failed", send_id=send_id)
+
+
 async def _lab_observer_seam(
     request: AsyncContainer,
     state: FSMContext,
@@ -303,15 +355,24 @@ async def _lab_observer_seam(
 
     thread_id = key.thread_id
 
-    async def _answer_posted(body: str, facts: dict[str, Any]) -> None:
-        """T41: the answer is on screen — light the manager's card badge.
+    async def _answer_posted(
+        body: str, facts: dict[str, Any], msg_ids: tuple[int, ...]
+    ) -> None:
+        """T41: the answer is on screen — light the manager's card badge, and
+        (2026-08-07) carry the answer into the lab's OTHER room.
 
-        This is the sink write the ✅ press used to do. With the press gone,
+        The sink write is the one the ✅ press used to do. With the press gone,
         POSTED is the moment: the operator's words already stand in the room, so
         the manager learning of them cannot wait for a button nobody presses.
-        The seam owns its errors by contract — a sink failure pages the error
-        topic and never un-posts the reply the room can already read (G4,
-        human first)."""
+
+        The fan-out is the other half of the same fact. The engine posts a reply
+        into the ONE chat the turn ran in, and the guard drops bot-authored
+        messages before the mirror sees them (that is what stops an echo), so
+        without this the Russian room saw the manager's question — and never the
+        answer to it.
+
+        The seam owns its errors by contract — neither half may un-post the
+        reply the room can already read (G4, human first)."""
         contact_id = data.get("contact_id")
         send_id = data.get("send_id")
         if contact_id is None or send_id is None:
@@ -319,6 +380,14 @@ async def _lab_observer_seam(
             # to light and no girl to attribute the words to.
             return
         text_ru = str(facts.get("text_ru", "") or "")
+        await _answer_into_other_rooms(
+            request,
+            key,
+            send_id=int(send_id),
+            body=body,
+            text_ru=text_ru,
+            origin_message_id=next(iter(msg_ids), 0),
+        )
         # The pair `lab_dialog_started` opens (logging.md §13). It used to close
         # at the ✅ press; with the press gone, the answer reaching the room IS
         # the completion — and it is the same moment the manager learns of it.

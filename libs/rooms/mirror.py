@@ -112,6 +112,12 @@ class BotText:
     # un-anchored when there is none.
     reply_to_message_id: int | None = None
     parse_mode: str | None = "HTML"
+    # 2026-08-07: a bot line can carry a PACK. The same `file_id` rides into
+    # every room (no re-upload), as ONE album, with the words replying to it —
+    # queue №9's shape, which the human mirror beside this already uses. A
+    # manager's delivered question is text AND files, so a text-only bot poster
+    # could only ever carry half of it.
+    files: tuple[tuple[str, FileKind], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -192,8 +198,33 @@ class RoomMirror:
         mirror does not need to know which it got.
         """
         posted = await self._post_one(origin, text, anchor=text.reply_to_message_id)
+        return await self.mirror_bot_post(
+            origin=origin, rooms=rooms, text=text, origin_message_id=posted
+        )
+
+    async def mirror_bot_post(
+        self,
+        *,
+        origin: RoomRef,
+        rooms: Sequence[RoomRef],
+        text: BotText,
+        origin_message_id: int,
+    ) -> int:
+        """The same fan-out for a bot line the CALLER has already posted.
+
+        `post_both` is this plus the origin's own post. The split exists because
+        some senders cannot hand their posting over: the delivered manager
+        question (`BoardService.deliver_message`) has to keep posting its own
+        origin copy, since the message ids it gets back are the Q↔A pairing
+        anchors recorded as delivered refs. Making that caller give up its post
+        to gain the fan-out would have cost the anchors; this way it gains the
+        fan-out and keeps them.
+
+        Returns `origin_message_id` unchanged, so both entry points answer with
+        the id a later reply quotes.
+        """
         origin_id = await self._feed.append(
-            self._bot_row(origin, text, posted, AuthorKind.BOT_OWN)
+            self._bot_row(origin, text, origin_message_id, AuthorKind.BOT_OWN)
         )
         for room in rooms:
             if room.room_id == origin.room_id:
@@ -205,22 +236,65 @@ class RoomMirror:
                     room, text, twin_id, AuthorKind.BOT_MIRROR, mirror_of=origin_id
                 )
             )
-        return posted
+        return origin_message_id
+
+    def render_translated(
+        self, text: str, *, source: RoomLanguage
+    ) -> Callable[[RoomLanguage], Awaitable[str]]:
+        """A `BotText.render` for words that exist in ONE language only.
+
+        The code/Claude split lives at the call site (`BotText.render`), which
+        leaves every caller of the Claude half needing the translator — and the
+        translator lives in here. So the mirror hands out the callable instead of
+        making four services inject a port they use for one line each. Degrades
+        to the ORIGINAL text exactly like the human mirror does: a room puzzling
+        over an untranslated line beats a room that never saw it.
+        """
+
+        async def _render(language: RoomLanguage) -> str:
+            if language == source:
+                return text
+            out = await self._translator.translate(
+                text, source=source, target=language
+            )
+            if out is None:
+                logger.error(
+                    "room_mirror_untranslated", source=source, target=language
+                )
+                return text
+            return out
+
+        return _render
 
     async def _post_one(
         self, room: RoomRef, text: BotText, *, anchor: int | None
     ) -> int:
-        """One room's copy of a bot line, in that room's language."""
+        """One room's copy of a bot line, in that room's language.
+
+        A PACK rides one album and the words reply to it (queue №9), the same
+        shape the human mirror uses beside this — an explicit `anchor` is the
+        caller's own fact and outranks the pack's head. The returned id is the
+        WORDS', because that is what a later reply quotes; a caption-less pack
+        answers with its first file instead."""
         thread_id = await self._thread_in(room, text.place, text.send_id)
         if thread_id is None:
             logger.warning(
                 "room_bot_text_no_place", room_id=room.room_id, send_id=text.send_id
             )
             return 0
+        file_ids = (
+            await post_file_albums(self._sender, room.group_id, thread_id, text.files)
+            if text.files
+            else []
+        )
+        body = await text.render(room.language)
+        if not body:
+            return next(iter(file_ids), 0)
+        anchor = anchor if anchor is not None else next(iter(file_ids), None)
         msg = await self._sender.send_message(
             room.group_id,
             message_thread_id=thread_id,
-            text=await text.render(room.language),
+            text=body,
             parse_mode=text.parse_mode,
             reply_parameters=(
                 ReplyParameters(message_id=anchor, allow_sending_without_reply=True)
@@ -260,6 +334,9 @@ class RoomMirror:
             contact_id=text.contact_id,
             send_id=text.send_id,
             mirror_of=mirror_of,
+            # The pack's head, same as the human mirror records — a feed row for
+            # a line that carried files must say so.
+            telegram_file_id=text.files[0][0] if text.files else None,
         )
 
     async def mirror_edit(

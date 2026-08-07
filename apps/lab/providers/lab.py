@@ -151,6 +151,8 @@ class LabProvider(Provider):
         registry: dict[int, LabConfig],
         delivered: DeliveredRefsRepo,
         photo_source: PassportPhotoSource,
+        rooms: LabRoomsRepository,
+        mirror: RoomMirror,
     ) -> BoardService:
         return BoardService(
             repo=repo,
@@ -159,6 +161,11 @@ class LabProvider(Provider):
             registry=registry,
             delivered=delivered,
             photo_source=photo_source,
+            # 2026-08-07: `deliver_message` fans the manager's question out to
+            # every room. `rooms` is what the fan-out resolves her topic in each
+            # room through, so both arrive together or neither does.
+            rooms=rooms,
+            mirror=mirror,
         )
 
     @provide(scope=Scope.APP)

@@ -80,16 +80,24 @@ async def test_the_posted_answer_is_what_lights_the_managers_badge() -> None:
     actually reach the room."""
     from libs.flows.fate_seams import dispatch_answer_posted
 
-    seen: list[tuple[str, dict[str, Any]]] = []
+    seen: list[tuple[str, dict[str, Any], tuple[int, ...]]] = []
 
-    async def _posted(body: str, facts: dict[str, Any]) -> None:
-        seen.append((body, facts))
+    async def _posted(
+        body: str, facts: dict[str, Any], msg_ids: tuple[int, ...]
+    ) -> None:
+        seen.append((body, facts, msg_ids))
 
     await dispatch_answer_posted(
-        FateHookSeams(answer_posted=_posted), "Javob tayyor", {"text_ru": "Готово"}
+        FateHookSeams(answer_posted=_posted),
+        "Javob tayyor",
+        {"text_ru": "Готово"},
+        (777,),
     )
 
-    assert seen == [("Javob tayyor", {"text_ru": "Готово"})]
+    # The POSTED IDS ride along (2026-08-07): the lab's second job on this seam
+    # is carrying the answer into the other room, and a copy has to point back
+    # at the original it copies.
+    assert seen == [("Javob tayyor", {"text_ru": "Готово"}, (777,))]
 
 
 async def test_a_sink_failure_never_un_posts_the_answer() -> None:
@@ -97,7 +105,9 @@ async def test_a_sink_failure_never_un_posts_the_answer() -> None:
     pages and is swallowed — it must not take the fate write down with it."""
     from libs.flows.fate_seams import dispatch_answer_posted
 
-    async def _boom(body: str, facts: dict[str, Any]) -> None:
+    async def _boom(
+        body: str, facts: dict[str, Any], msg_ids: tuple[int, ...]
+    ) -> None:
         raise RuntimeError("sink down")
 
     with structlog.testing.capture_logs() as logs:
@@ -214,3 +224,67 @@ def test_the_brain_still_owns_the_two_jobs_and_the_facts_line() -> None:
     assert '"kind": "mixup_answer"' in brain
     assert "[[SILENT:" in brain
     assert "[[REPLY: #id]]" in brain
+
+
+async def test_the_answer_is_carried_into_the_other_room() -> None:
+    """2026-08-07: the engine posts a reply into the ONE chat the turn ran in,
+    and the guard drops bot-authored messages before the mirror sees them (that
+    is what stops an echo). Without this fan-out the Russian room saw the
+    manager's question and never the answer to it.
+
+    NOT translated: the brain already produced both halves — what it posted, and
+    the Russian it put in its own FACTS line — so each room re-renders the half
+    it needs and nothing can drift from what the room actually saw."""
+    from apps.lab.config import LabConfig
+    from apps.lab.features.dialog.runner import _answer_into_other_rooms
+    from libs.flows.topic_turns import TopicKey
+    from libs.rooms.mirror import RoomMirror
+    from tests.apps.lab.conftest import two_rooms
+
+    uz_group, ru_group = -1_001_000_000_001, -1_001_000_000_002
+    mirror = AsyncMock(spec=RoomMirror)
+    request = AsyncMock()
+    registry = {7: LabConfig(lab_id=7, name="Lab", rooms=two_rooms(uz_group, ru_group))}
+
+    async def _get(what: object) -> object:
+        return mirror if what is RoomMirror else registry
+
+    request.get.side_effect = _get
+
+    await _answer_into_other_rooms(
+        request,
+        TopicKey(chat_id=uz_group, thread_id=42),
+        send_id=5,
+        body="Javob tayyor",
+        text_ru="Готово",
+        origin_message_id=777,
+    )
+
+    mirror.mirror_bot_post.assert_awaited_once()
+    kwargs = mirror.mirror_bot_post.await_args.kwargs
+    assert kwargs["origin"].group_id == uz_group
+    assert {r.group_id for r in kwargs["rooms"]} == {uz_group, ru_group}
+    assert kwargs["origin_message_id"] == 777
+    render = kwargs["text"].render
+    assert await render("uz") == "Javob tayyor"
+    assert await render("ru") == "Готово"
+
+
+async def test_a_silent_pass_carries_nothing() -> None:
+    """Nothing was posted, so there is nothing to copy — and no empty message
+    may appear in the other room saying so."""
+    from apps.lab.features.dialog.runner import _answer_into_other_rooms
+    from libs.flows.topic_turns import TopicKey
+
+    request = AsyncMock()
+
+    await _answer_into_other_rooms(
+        request,
+        TopicKey(chat_id=-1, thread_id=1),
+        send_id=5,
+        body="",
+        text_ru="",
+        origin_message_id=0,
+    )
+
+    request.get.assert_not_awaited()

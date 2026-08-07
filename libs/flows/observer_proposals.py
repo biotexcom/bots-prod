@@ -764,7 +764,7 @@ def build_reply_fate_hook(
             # analytics path fails (the blanket guard below logs
             # `observer_fate_write_failed` and swallows).
             await dispatch_mixup_answer(seams, facts)
-            await dispatch_answer_posted(seams, body, facts)
+            await dispatch_answer_posted(seams, body, facts, posted.msg_ids)
             prev = await proposals.pending_of_kind(chat_id, thread_id, kind)
             is_decision = kind in _DECISION_HOOK_KINDS
             payload: ObserverPayload

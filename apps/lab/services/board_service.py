@@ -22,6 +22,7 @@ from structlog.contextvars import bound_contextvars
 
 from libs.lab_link import LabChannelClosedError
 from libs.models.enums import FileKind
+from libs.rooms.mirror import BotText, RoomMirror
 
 if TYPE_CHECKING:
     from apps.lab.models.send import LabSend
@@ -73,6 +74,7 @@ _ANCHOR_LOCKS: dict[int, asyncio.Lock] = {}
 class BoardService:
     __slots__ = (
         "_delivered",
+        "_mirror",
         "_photo_source",
         "_registry",
         "_repo",
@@ -91,6 +93,7 @@ class BoardService:
         delivered: DeliveredRefsRepo,
         photo_source: PassportPhotoSource | None = None,
         rooms: LabRoomsRepository | None = None,
+        mirror: RoomMirror | None = None,
     ) -> None:
         self._repo = repo
         self._topics = topic_service
@@ -103,6 +106,10 @@ class BoardService:
         self._photo_source = photo_source
         # T30: where her topic lives in each room. Optional for the same reason.
         self._rooms = rooms or NoRoomSurfaces()
+        # 2026-08-07: the delivered question's fan-out into the OTHER rooms.
+        # Optional like the two above — without it the service posts its single
+        # copy, which is what every test written before the two rooms builds.
+        self._mirror = mirror
 
     async def deliver_message(
         self,
@@ -196,6 +203,9 @@ class BoardService:
                 },
                 send_id=send_id,
             )
+        await self._deliver_into_other_rooms(
+            cfg, send_id=send_id, text_uz=text_uz, files=files, origin_message_id=msg_id
+        )
         manager_ref: dict[str, Any] = {"sender_id": sender_id, "event_id": None}
         if origin is not None:
             # f8c R4: a doctor question delivered here carries its origin so the
@@ -218,6 +228,52 @@ class BoardService:
             message_id=msg_id,
         )
         return msg_id
+
+    async def _deliver_into_other_rooms(
+        self,
+        cfg: LabConfig,
+        *,
+        send_id: int,
+        text_uz: str,
+        files: list[tuple[str, FileKind]],
+        origin_message_id: int,
+    ) -> None:
+        """The delivered question in every OTHER room, translated (2026-08-07).
+
+        T38 gave the bot's own words a both-rooms poster and wired the intake
+        outcome replies to it; this line was left behind, so the people the
+        Russian room exists FOR could not see the question they had just asked.
+
+        The origin copy above is NOT given up: the ids it returns are the Q↔A
+        pairing anchors recorded as delivered refs, which is why this rides
+        `mirror_bot_post` (fan out around a post that already happened) rather
+        than `post_both` (which would want to own the posting).
+
+        DEGRADE, never fail: the question already stands in the operator's room
+        and the manager's tool call already returned. A translator blip or a
+        twin-room refusal must not undo that, so it is logged and swallowed —
+        the same contract `_report_milestone` and the card seam carry."""
+        if self._mirror is None:
+            return
+        try:
+            await self._mirror.mirror_bot_post(
+                origin=cfg.primary_room,
+                rooms=cfg.rooms_in_order,
+                text=BotText(
+                    place="girl_topic",
+                    # The words are a HUMAN's, composed once in the operator's
+                    # language — so the other room's copy is translated, unlike
+                    # the bilingual templates that re-render themselves.
+                    render=self._mirror.render_translated(
+                        text_uz, source=cfg.primary_room.language
+                    ),
+                    send_id=send_id,
+                    files=tuple(files),
+                ),
+                origin_message_id=origin_message_id,
+            )
+        except Exception:
+            logger.exception("lab_deliver_fanout_failed", send_id=send_id)
 
     async def _post(
         self,

@@ -47,7 +47,15 @@ class FateHookSeams:
     # this to the sink write that lights the manager's card badge, which used to
     # happen at the ✅ press; with the press gone, «posted» is the moment.
     # Lab-only; None elsewhere.
-    answer_posted: Callable[[str, dict[str, Any]], Awaitable[None]] | None = None
+    #
+    # 2026-08-07: the seam also receives the POSTED MESSAGE IDS. The lab needs
+    # them because its second job here is carrying the answer into the other
+    # room, and a copy has to point back at the original it copies — the ids are
+    # in `ReplyPosted` at the dispatch site anyway, so the seam takes them rather
+    # than making the lab guess.
+    answer_posted: (
+        Callable[[str, dict[str, Any], tuple[int, ...]], Awaitable[None]] | None
+    ) = None
 
 
 # The default no-op seams (frozen singleton — B008: no call in an arg default).
@@ -55,7 +63,10 @@ NO_SEAMS = FateHookSeams()
 
 
 async def dispatch_answer_posted(
-    seams: FateHookSeams, body: str, facts: dict[str, Any]
+    seams: FateHookSeams,
+    body: str,
+    facts: dict[str, Any],
+    msg_ids: tuple[int, ...] = (),
 ) -> None:
     """T41: hand a posted answer to its seam, and never let that seam's failure
     reach the fate write.
@@ -66,7 +77,7 @@ async def dispatch_answer_posted(
     if seams.answer_posted is None:
         return
     try:
-        await seams.answer_posted(body, facts)
+        await seams.answer_posted(body, facts, msg_ids)
     except Exception:
         logger.exception("observer_answer_posted_seam_failed")
 

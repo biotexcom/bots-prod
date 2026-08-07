@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 86c0f8041 · symbols 784 · documented 491 · undocumented 293 -->
+<!-- generated: 4fe0f9837 · symbols 786 · documented 493 · undocumented 293 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -129,8 +129,8 @@
 `discover_routers(package_path, package_name, priority, container, content_mw) -> list[Router]` — Auto-discover routers from feature subpackages. · `libs/core/discovery.py:22`
 
 ## dispatch
-`dispatch_answer_posted(seams, body, facts) -> None` — T41: hand a posted answer to its seam, and never let that seam's failure · `libs/flows/fate_seams.py:57`
-`dispatch_mixup_answer(seams, facts) -> None` — lab-dob-cross-check §4.6a: hand a `mixup_answer` FACTS line to its seam. · `libs/flows/fate_seams.py:74`
+`dispatch_answer_posted(seams, body, facts, msg_ids) -> None` — T41: hand a posted answer to its seam, and never let that seam's failure · `libs/flows/fate_seams.py:65`
+`dispatch_mixup_answer(seams, facts) -> None` — lab-dob-cross-check §4.6a: hand a `mixup_answer` FACTS line to its seam. · `libs/flows/fate_seams.py:85`
 
 ## download
 `download(gs_uri, dest) -> None` — Download the object at `gs_uri` to the local `dest` path. · `libs/storage/blob.py:15`
@@ -288,9 +288,10 @@
 `merge_context_once(extra) -> None` — Merge `extra` into the dialog context exactly once (TOAST discipline). · `libs/llm/capture/recorder.py:109`
 
 ## mirror
-`mirror_edit(origin, twin, msg) -> None` — Somebody reworded a line. The twin says the new words; the feed keeps · `libs/rooms/mirror.py:265`
-`mirror_message(origin, twin, msg) -> None` — Record the line, then say it in the other room. · `libs/rooms/mirror.py:145`
-`mirror_reaction(origin, twin, reaction) -> None` — Put the same reaction on the twin — or take it off. · `libs/rooms/mirror.py:310`
+`mirror_bot_post(origin, rooms, text, origin_message_id) -> int` — The same fan-out for a bot line the CALLER has already posted. · `libs/rooms/mirror.py:205`
+`mirror_edit(origin, twin, msg) -> None` — Somebody reworded a line. The twin says the new words; the feed keeps · `libs/rooms/mirror.py:342`
+`mirror_message(origin, twin, msg) -> None` — Record the line, then say it in the other room. · `libs/rooms/mirror.py:151`
+`mirror_reaction(origin, twin, reaction) -> None` — Put the same reaction on the twin — or take it off. · `libs/rooms/mirror.py:387`
 
 ## no
 `no_access() -> str` · `libs/templates/manager_access.py:12`
@@ -332,7 +333,7 @@
 `perception_schema_for(mime, surface) -> types.Schema` — The response schema constraining the eye's JSON (lab-one §4.23). · `libs/vision/prompt.py:257`
 
 ## post
-`post_both(origin, rooms, text) -> int` — Say something the BOT composed, in every room, each in its words (C6). · `libs/rooms/mirror.py:180`
+`post_both(origin, rooms, text) -> int` — Say something the BOT composed, in every room, each in its words (C6). · `libs/rooms/mirror.py:186`
 `post_file_albums(sender, chat_id, thread_id, files) -> list[int]` — Post the pairs directly under the current message: a single file → one · `libs/telegram/media_albums.py:63`
 `post_group_confirm(bot, sender, chat_id, thread_id, body_md, files, keyboard, reply_parameters) -> list[int]` — Post one group confirm in the owner's shapes; the keyboard carrier is · `libs/flows/group_confirm.py:54`
 
@@ -611,6 +612,7 @@
 `rebuild_from_files(group_id, thread_id, files) -> None` — Re-post each file by `file_id`. A stale id → a · `libs/topics/topic_service.py:264`
 `recompute(telegram_id) -> bool` · `libs/repositories/protocols.py:154`
 `remove_contact_from_all_batches(redis, contact_id) -> int` — Strip `contact_id` from every trainee's persisted batch. · `libs/repositories/batch_cleanup.py:43`
+`render_translated(text, source) -> Callable[[RoomLanguage], Awaitable[str]]` — A `BotText.render` for words that exist in ONE language only. · `libs/rooms/mirror.py:241`
 `report_window(kind) -> tuple[date, date]` — Inclusive (start, end) for a fixed window, in Tashkent business time. · `libs/reporting/report_window.py:30`
 `restore_pending_confirm_keyboards(proposals, sender, chat_id, thread_id, log_extra) -> int` — F2-53 §4 second half: the re-judged turn changed nothing (SILENT / a · `libs/flows/group_confirm.py:313`
 `return_to_queue_fields_on_conn(conn, contact_id, status, available_from) -> None` · `libs/repositories/protocols.py:113`
@@ -725,7 +727,7 @@
 `ManagerSeat` — A round-robin candidate: who, what name, last ad-lead assignment. · `libs/ad_intake/models.py:10`
 `MediaAttachment` — One in-memory file handed DIRECTLY to the model as a streaming-input · `libs/llm/engine/claude_process_manager.py:95`
 `MirrorMessage` — One human message, flattened to primitives (`handlers.md` §3). · `libs/rooms/mirror.py:73`
-`MirrorReaction` — One reaction, flattened. An EMPTY `emoji` is a removal, which is exactly · `libs/rooms/mirror.py:117`
+`MirrorReaction` — One reaction, flattened. An EMPTY `emoji` is a removal, which is exactly · `libs/rooms/mirror.py:123`
 `MrzChecksPayload` — The `mrz_checks` block of the tool payload (fix-3 Post-work: a typo in · `libs/llm/mcp/tools/read_file.py:56`
 `MrzVerdict` · `libs/core/mrz.py:17`
 `ObserverProposalKind` — What the observer proposed — the fate table's analytics key. · `libs/flows/observer_proposals.py:59`
@@ -847,7 +849,7 @@
 `RedisSessionStore` · `libs/llm/engine/redis_session_store.py:35`
 `ReportWorkbook` · `libs/reporting/workbook.py:107`
 `RoomFeed` — Reads and appends room history. One table, no caching. · `libs/rooms/feed.py:86`
-`RoomMirror` — Carries messages, edits and reactions from one room into its twin. · `libs/rooms/mirror.py:127`
+`RoomMirror` — Carries messages, edits and reactions from one room into its twin. · `libs/rooms/mirror.py:133`
 `RoomRoster` — Who may be in a lab's rooms, and as what. · `libs/rooms/roster.py:77`
 `RoomsRepository` — Reads and writes rooms. No caching: the registry is read at startup. · `libs/rooms/repo.py:12`
 `Settings` — Application settings loaded from environment variables. · `libs/core/config.py:55`
@@ -903,7 +905,7 @@
 `MODEL_OPUS = 'opus'` · `libs/llm/engine/claude_process_manager.py:78`
 `MODEL_SONNET = 'sonnet'` · `libs/llm/engine/claude_process_manager.py:77`
 `NEUTRAL_VISION_PROMPT = 'You are a document-reading eye. Transcribe EXACTLY what is …` · `libs/vision/prompt.py:22`
-`NO_SEAMS = FateHookSeams()` · `libs/flows/fate_seams.py:54`
+`NO_SEAMS = FateHookSeams()` · `libs/flows/fate_seams.py:62`
 `OBZVON_LABELS = frozenset({_OBZVON_RU, _OBZVON_UZ})` · `libs/templates/main_keyboard.py:35`
 `PACING_WINDOW_S = 60.0` · `libs/telegram/group_sender.py:52`
 `PASSPORT_FIELDS = ('surname', 'given_name', 'patronymic', 'dob', 'passport_no'…` · `libs/vision/prompt.py:40`
