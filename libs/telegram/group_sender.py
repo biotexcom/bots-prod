@@ -309,7 +309,16 @@ class GroupSender:
         what repaints the lab checklist card (queue №10). The no-op dedup hashes
         whichever one arrived, so a rich repaint coalesces like any other edit."""
         key = (chat_id, message_id)
-        body = text if rich_message is None else rich_message.model_dump_json()
+        # exclude_unset: an aiogram tree carries `Default` sentinels in fields
+        # nobody set (e.g. `InputMediaPhoto.parse_mode` inside a photo block),
+        # and pydantic cannot serialize the sentinel — a photo-carrying card
+        # crashed EVERY repaint on the live stand (fix 6, owner's run
+        # 2026-08-07). Unset fields carry no content worth hashing anyway.
+        body = (
+            text
+            if rich_message is None
+            else rich_message.model_dump_json(exclude_unset=True)
+        )
         await self._submit(
             chat_id,
             kind="edit",
@@ -632,5 +641,9 @@ def _cap_oldest[V](cache: dict[EditKey, V]) -> None:
 
 
 def _content_hash(kind: str, body: str, markup: InlineKeyboardMarkup | None) -> str:
-    markup_repr = markup.model_dump_json() if markup is not None else ""
+    # exclude_unset for the same reason as the rich-tree hash above: a markup
+    # built from aiogram models may carry unserializable `Default` sentinels.
+    markup_repr = (
+        markup.model_dump_json(exclude_unset=True) if markup is not None else ""
+    )
     return f"{kind}\x00{body}\x00{markup_repr}"

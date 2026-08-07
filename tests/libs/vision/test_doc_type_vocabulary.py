@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 CANON = (
-    "analysis_form|conclusion|ultrasound_video|passport|selfie|receipt|"
+    "analysis_form|conclusion|anketa|ultrasound_video|passport|selfie|receipt|"
     "screenshot|document|other|unreadable"
 )
 

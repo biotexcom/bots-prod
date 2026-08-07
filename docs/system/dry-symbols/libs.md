@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 660494010 · symbols 786 · documented 493 · undocumented 293 -->
+<!-- generated: 939c1220b · symbols 786 · documented 493 · undocumented 293 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -104,7 +104,7 @@
 `create_ad_contact_on_conn(conn, name, age, source, assigned_to, has_uz_phone) -> int` · `libs/ad_intake/protocols.py:26`
 `create_ad_contact_on_conn(conn, name, age, source, assigned_to, has_uz_phone) -> int` · `libs/ad_intake/repo.py:127`
 `create_date_picker_router(config) -> Router` — Build the Router with the FSM entry handler ONLY. · `libs/flows/date_picker.py:115`
-`create_forum_topic(chat_id, name, icon_color, icon_custom_emoji_id) -> ForumTopic` · `libs/telegram/group_sender.py:384`
+`create_forum_topic(chat_id, name, icon_color, icon_custom_emoji_id) -> ForumTopic` · `libs/telegram/group_sender.py:393`
 `create_forum_topic(chat_id, name, icon_color, icon_custom_emoji_id) -> ForumTopic` · `libs/topics/topic_service.py:57`
 `create_preconfirm_router(config) -> Router` · `libs/flows/preconfirm.py:156`
 `create_scheduler() -> AsyncIOScheduler` · `libs/scheduler/scheduler.py:39`
@@ -112,7 +112,7 @@
 
 ## delete
 `delete(key) -> None` · `libs/llm/engine/redis_session_store.py:81`
-`delete_forum_topic(chat_id, message_thread_id) -> None` · `libs/telegram/group_sender.py:424`
+`delete_forum_topic(chat_id, message_thread_id) -> None` · `libs/telegram/group_sender.py:433`
 `delete_forum_topic(chat_id, message_thread_id) -> bool | None` · `libs/topics/topic_service.py:66`
 `delete_key(key, generation) -> bool` — Generation-guarded delete. False on 412 PreconditionFailed (the · `libs/storage/blob.py:24`
 `delete_key(key, generation) -> bool` · `libs/storage/gcs.py:59`
@@ -151,13 +151,13 @@
 `dump() -> str` — Serialize to the JSON string stored in the Redis LIST. · `libs/flows/topic_turns.py:145`
 
 ## edit
-`edit_forum_topic(chat_id, message_thread_id, name, icon_custom_emoji_id) -> None` · `libs/telegram/group_sender.py:403`
-`edit_general_forum_topic(chat_id, name) -> None` · `libs/telegram/group_sender.py:441`
+`edit_forum_topic(chat_id, message_thread_id, name, icon_custom_emoji_id) -> None` · `libs/telegram/group_sender.py:412`
+`edit_general_forum_topic(chat_id, name) -> None` · `libs/telegram/group_sender.py:450`
 `edit_general_forum_topic(chat_id, name) -> bool | None` · `libs/topics/topic_service.py:72`
 `edit_keyboard(bot, chat_id, message_id, reply_markup) -> None` — Edit only the keyboard without touching message text. · `libs/telegram/edit_message.py:72`
 `edit_message(bot, chat_id, message_id, text, reply_markup, parse_mode) -> None` — Edit an existing bot message. Log+return on recoverable errors. · `libs/telegram/edit_message.py:24`
-`edit_message_caption(chat_id, message_id, caption, parse_mode, reply_markup) -> None` · `libs/telegram/group_sender.py:328`
-`edit_message_reply_markup(chat_id, message_id, reply_markup) -> None` · `libs/telegram/group_sender.py:352`
+`edit_message_caption(chat_id, message_id, caption, parse_mode, reply_markup) -> None` · `libs/telegram/group_sender.py:337`
+`edit_message_reply_markup(chat_id, message_id, reply_markup) -> None` · `libs/telegram/group_sender.py:361`
 `edit_message_text(chat_id, message_id, text, parse_mode, reply_markup, rich_message) -> None` — Repaint a message's text — or, on Bot API 10.2, its BLOCK TREE. · `libs/telegram/group_sender.py:296`
 
 ## error
@@ -236,7 +236,7 @@
 `has_uz_number(phones) -> bool` — True if any phone in the list is a dialable Uzbek number. · `libs/core/phone.py:120`
 
 ## hide
-`hide_general_forum_topic(chat_id) -> None` · `libs/telegram/group_sender.py:434`
+`hide_general_forum_topic(chat_id) -> None` · `libs/telegram/group_sender.py:443`
 `hide_general_forum_topic(chat_id) -> bool | None` · `libs/topics/topic_service.py:70`
 
 ## insert
@@ -329,8 +329,8 @@
 `pending_of_kind(chat_id, thread_id, kind) -> ProposalRow | None` — The topic's pending proposal of one kind (the supersede subject). · `libs/flows/observer_protocols.py:58`
 
 ## perception
-`perception_prompt_for(mime, surface) -> str` — The perception prompt for a file's mime and the reading SURFACE. · `libs/vision/prompt.py:156`
-`perception_schema_for(mime, surface) -> types.Schema` — The response schema constraining the eye's JSON (lab-one §4.23). · `libs/vision/prompt.py:257`
+`perception_prompt_for(mime, surface) -> str` — The perception prompt for a file's mime and the reading SURFACE. · `libs/vision/prompt.py:167`
+`perception_schema_for(mime, surface) -> types.Schema` — The response schema constraining the eye's JSON (lab-one §4.23). · `libs/vision/prompt.py:273`
 
 ## post
 `post_both(origin, rooms, text) -> int | None` — Say something the BOT composed, in every room, each in its words (C6). · `libs/rooms/mirror.py:188`
@@ -484,7 +484,7 @@
 `state(name) -> State` · `libs/flows/text_input_llm.py:121`
 
 ## stop
-`stop() -> None` — Drain up to DRAIN_TIMEOUT_S, then cancel workers + leftover futures. · `libs/telegram/group_sender.py:449`
+`stop() -> None` — Drain up to DRAIN_TIMEOUT_S, then cancel workers + leftover futures. · `libs/telegram/group_sender.py:458`
 `stop(telegram_id, reason) -> None` · `libs/llm/engine/claude_process_manager.py:351`
 `stop_all() -> None` · `libs/llm/engine/claude_process_manager.py:384`
 `stop_background(telegram_id, reason) -> None` · `libs/llm/engine/claude_process_manager.py:374`
@@ -602,7 +602,7 @@
 `peek(key, limit) -> tuple[TopicLine, ...]` — The first `limit` buffered lines, oldest first — WITHOUT removing them. · `libs/flows/topic_turns.py:243`
 `period_picker_title() -> str` · `libs/templates/report_picker.py:24`
 `pick_least_recently_assigned(seats) -> ManagerSeat | None` — Pick the seat assigned an ad lead least recently. · `libs/ad_intake/round_robin.py:12`
-`pin_chat_message(chat_id, message_id, disable_notification) -> None` · `libs/telegram/group_sender.py:371`
+`pin_chat_message(chat_id, message_id, disable_notification) -> None` · `libs/telegram/group_sender.py:380`
 `press_owner_toast(name) -> str` — Wrong-presser toast on ✅/✏️/◀ (f8a §4.1 R2) — shown ONLY to registry · `libs/templates/observer.py:15`
 `primary_phone(phones) -> str` · `libs/models/contact_phone.py:25`
 `process_selection(query, data) -> tuple[bool, datetime | None]` · `libs/telegram/calendar.py:271`
@@ -892,7 +892,7 @@
 `HALVED_DRAIN_WINDOW_S = 60.0` · `libs/telegram/group_sender.py:57`
 `KEYBOARD_KINDS = _DECISION_HOOK_KINDS | {ObserverProposalKind.RELAY_OUT}` · `libs/flows/observer_proposals.py:673`
 `KYIV = ZoneInfo('Europe/Kyiv')` · `libs/core/timezone.py:12`
-`LAB_PERCEPTION_PROMPT = 'You are a reading eye for a laboratory. Transcribe EXACTLY …` · `libs/vision/prompt.py:117`
+`LAB_PERCEPTION_PROMPT = 'You are a reading eye for a laboratory. Transcribe EXACTLY …` · `libs/vision/prompt.py:118`
 `LAB_PREFETCH_CONCURRENCY = 10` · `libs/vision/prefetch.py:43`
 `LARGE_RETRY_AFTER_S = 10` · `libs/telegram/group_sender.py:56`
 `LOCKED_TABS = frozenset({'potential', 'qa'})` · `libs/templates/main_keyboard.py:42`

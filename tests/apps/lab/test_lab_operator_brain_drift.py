@@ -36,10 +36,18 @@ def test_guess_first_and_tool_tokens_survive() -> None:
     # drop it OR the lab's tool tokens (edit safety net).
     brain = Path("ai/surfaces/lab-operator/CLAUDE.md").read_text()
     assert "Guess the outcome first" in brain
-    # lab-one §4.13: `read-file` is the ONE tool left (plus the relay), and its
-    # token is still a contract with the registry.
-    for tool in ("read-file", "deliver-to-topic"):
-        assert tool in brain, f"the lab brain dropped the `{tool}` tool token"
+    # lab-one §4.13 + owner 2026-08-07: `read-file` is the ONE tool, full stop.
+    # `deliver-to-topic` died with the relay (T42 unwired it; tools="" in
+    # build_lab_operator_config) and the brain must neither advertise it nor
+    # offer to send anything to the manager — the rooms mirror is the whole
+    # transport.
+    assert "read-file" in brain, "the lab brain dropped the `read-file` tool token"
+    assert "deliver-to-topic" not in brain, (
+        "the deleted deliver-to-topic tool crept back into the brain"
+    )
+    assert "never offer to send" in brain, (
+        "the never-offer-to-send prohibition left the brain"
+    )
 
 
 def test_general_relay_interface_tokens_are_pinned() -> None:

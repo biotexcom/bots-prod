@@ -32,7 +32,12 @@ fits none of the types, return type "other" with a short description.
 - **document** (any other paper/PDF that is none of the above) → its title/heading,
   date if any, and a one-line description.
 
-Canonical `doc_type` values (use EXACTLY one): analysis_form · conclusion · ultrasound_video · passport · selfie · receipt · screenshot · document · other · unreadable
+Canonical `doc_type` values (use EXACTLY one): analysis_form · conclusion · anketa · ultrasound_video · passport · selfie · receipt · screenshot · document · other · unreadable
+
+`anketa` is a filled QUESTIONNAIRE about the person — a personal/medical history form with
+question-answer fields, handwritten or typed, NOT a lab result table. For an ultrasound —
+a recording or a written conclusion — also name in `organs` EVERY organ it covers, as named
+in the file (one combined recording lists them all).
 
 ## Rules
 - Take any norm or price **from the document itself** — never from memory.

@@ -95,6 +95,7 @@ class DocType(StrEnum):
 
     ANALYSIS_FORM = "analysis_form"
     CONCLUSION = "conclusion"
+    ANKETA = "anketa"
     ULTRASOUND_VIDEO = "ultrasound_video"
     PASSPORT = "passport"
     SELFIE = "selfie"
@@ -121,8 +122,8 @@ LAB_PERCEPTION_PROMPT = (
     "copied AS PRINTED, in the script it is printed in. Reply with a single "
     "JSON object.\n"
     "Always include: "
-    '{"doc_type": "<analysis_form|conclusion|ultrasound_video|passport|selfie|'
-    'receipt|screenshot|document|other|unreadable>", '
+    '{"doc_type": "<analysis_form|conclusion|anketa|ultrasound_video|passport|'
+    'selfie|receipt|screenshot|document|other|unreadable>", '
     '"patient_name": "<the name printed on the form, exactly>", '
     '"patient_date_of_birth": "<the patient\'s birthdate as printed, or omit>", '
     '"form_date": "<the form\'s own date>"}.\n'
@@ -141,6 +142,16 @@ LAB_PERCEPTION_PROMPT = (
     "`names_pathology` is yes ONLY when the form itself marks a value out of "
     "its own printed reference range, or its written conclusion says so. It is "
     "never your own opinion about a number.\n"
+    "If it is a filled QUESTIONNAIRE about the person — an anketa: a personal/"
+    "medical history form with question-answer fields, handwritten or typed, "
+    "NOT a lab result table: "
+    '{"doc_type": "anketa"} plus the always-include fields; every filled '
+    "question and answer goes into `extra_fields` as printed.\n"
+    "If it is an ultrasound — a recording OR a written conclusion — also "
+    "include: "
+    '{"organs": ["<EVERY organ the recording or conclusion covers, AS '
+    "NAMED in the file — e.g. pelvis, kidneys and bladder, thyroid, "
+    'breast, abdomen>"]} — one combined recording lists them ALL.\n'
     "If it is a passport or ID card: "
     '{"doc_type": "passport", "fields": {"surname": "", "given_name": "", '
     '"patronymic": "", "dob": "", "passport_no": "", "expiry_date": "", '
@@ -228,6 +239,11 @@ def _lab_schema() -> types.Schema:
                     },
                 ),
             ),
+            # Ultrasound per-organ (owner 2026-08-07): every organ a recording or a
+            # conclusion covers — ONE combined video names them all, five
+            # separate videos name one each. The matcher fans them into us_*
+            # slots; absent for every non-ultrasound file.
+            "organs": types.Schema(type=types.Type.ARRAY, items=_text()),
             "conclusion_text": _text(),
             "recommendation_text": _text(),
             "names_pathology": _text(),

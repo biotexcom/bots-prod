@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 660494010 · symbols 226 · documented 161 · undocumented 65 -->
+<!-- generated: 939c1220b · symbols 226 · documented 161 · undocumented 65 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:204`
@@ -116,8 +116,8 @@
 `mirror_room_reaction(event, registry, mirror) -> None` — Put the same reaction on the twin, or take it off. · `apps/lab/features/rooms/handlers.py:250`
 
 ## panel
-`panel_block(program) -> str` — Render the program's checklist as plain ⬜ lines (no marks in LAB1). · `apps/lab/features/board/panels.py:238`
-`panel_items(program) -> tuple[PanelItem, ...]` — The ordered panel items for a program (the slot keys + display labels). · `apps/lab/features/board/panels.py:233`
+`panel_block(program) -> str` — Render the program's checklist as plain ⬜ lines (no marks in LAB1). · `apps/lab/features/board/panels.py:265`
+`panel_items(program) -> tuple[PanelItem, ...]` — The ordered panel items for a program (the slot keys + display labels). · `apps/lab/features/board/panels.py:260`
 
 ## pending
 `pending_anchor_sends(cutoff) -> list[PendingSurfaceRow]` — fix-3 §4.16: topics the press BOUND whose anchor card never landed. · `apps/lab/repositories/lab_repo.py:304`
@@ -209,13 +209,13 @@
 `intake_file(send_id, file_id, file_kind, group_id, thread_id, operator_id, mime, source_message_id, attempt, queue_row_id, disarm_sibling_belt) -> bool` — Journal-first-of-all → download → capture → operator run → ONE posted · `apps/lab/services/lab_intake_service.py:735`
 `journal_drop(send_id, file_id, file_kind, thread_id, source_message_id) -> int` — Journal a file AT ARRIVAL (owner 2026-07-08, restart-loss fix): the · `apps/lab/services/lab_intake_service.py:693`
 `manager_pseudonym(send_id) -> str | None` — The pseudonym of the manager who owns this send's girl, for the topic · `apps/lab/repositories/lab_repo.py:341`
-`match_perception(facts, snapshot, file_kind, passport_dob, arrived_sibling_names, disarm_sibling_belt) -> MatchVerdict` — The whole matcher: one reading + her panel → slots, or an escalation. · `apps/lab/services/slot_matcher.py:477`
+`match_perception(facts, snapshot, file_kind, passport_dob, arrived_sibling_names, disarm_sibling_belt) -> MatchVerdict` — The whole matcher: one reading + her panel → slots, or an escalation. · `apps/lab/services/slot_matcher.py:602`
 `merge_snapshot_for_program(snap, program) -> LabSnapshot` — Re-cut the panel for a NEW program (fix-3 §4.14), keeping what survives. · `apps/lab/models/snapshot.py:124`
 `mime_of(file_id) -> str | None` — The mime recorded when the file was captured — None when the file has · `apps/lab/services/passport_photo_source.py:53`
 `no_show_line(date_str) -> str` — She did not come on the day she was due (never the press day). · `apps/lab/features/board/templates.py:137`
 `not_came() -> str` · `apps/lab/features/board/templates.py:36`
 `open_topic(send_id, operator_id) -> int` — Ensure the personal topic exists (create / rebuild) and return its id. · `apps/lab/services/board_service.py:346`
-`parameter_from_row(raw) -> Parameter` — One printed table row → one stored `Parameter`. · `apps/lab/services/slot_matcher.py:237`
+`parameter_from_row(raw) -> Parameter` — One printed table row → one stored `Parameter`. · `apps/lab/services/slot_matcher.py:241`
 `passport_files(send_id) -> list[FileRef]` — Files to re-post on rebuild (LAB1: just the passport photo). · `apps/lab/repositories/lab_repo.py:280`
 `program_emoji(program) -> str` — The lab card's program glyph — 🤰 carrying mother · 👶 donor · 👑 both. · `apps/lab/features/board/render.py:147`
 `progress_bar(filled, total) -> str` — The collection's shape in 8 cells (fix-3 §4.17): 🟩 filled, ⬜ pending. · `apps/lab/features/board/intake_render.py:65`
@@ -230,7 +230,7 @@
 `retry_seconds(category) -> int` — The single source of truth for the re-due interval per retry category — · `apps/lab/services/intake_queue_poller.py:44`
 `round_already_closed() -> str` — The arrival press hit a round that has already ended (2026-08-07). · `apps/lab/features/board/templates.py:61`
 `scope_router_to_lab_rooms(router, registry, is_allowed, with_callbacks) -> None` — Filter the router to the lab's chats and guard every room on it. · `apps/lab/features/wiring.py:29`
-`seen_description(facts) -> str` — What the eye saw, in one line: `doc_type · name · analyses`. · `apps/lab/services/slot_matcher.py:267`
+`seen_description(facts) -> str` — What the eye saw, in one line: `doc_type · name · analyses`. · `apps/lab/services/slot_matcher.py:271`
 `surface_in(send_id, room_id) -> SendSurface | None` — One send's surfaces in one room, or None before it has any. · `apps/lab/repositories/lab_rooms_repo.py:48`
 `sync_card_copies(deps, send_id, group_id, snapshot, language) -> None` — Repaint EVERY copy of a send's checklist card from one snapshot. · `apps/lab/features/board/card_sync.py:177`
 `touch_activity(send_id) -> None` · `apps/lab/repositories/lab_repo.py:182`
@@ -243,8 +243,8 @@
 `CardSyncDeps` — What repainting a card needs, bundled so either scope can build it. · `apps/lab/features/board/card_sync.py:158`
 `ClosedGlyph` — How a round ENDED, in one mark (lab-one §4.2). · `apps/lab/features/board/render.py:87`
 `DobMismatch` — The form printed a full birthdate and it is NOT hers (lab-dob-cross-check · `apps/lab/services/slotting.py:55`
-`Escalation` — The matcher declined to decide. `detail` is the MACHINE reason the · `apps/lab/services/slot_matcher.py:82`
-`EscalationReason` — Why this file needs the ONE conversational operator (§4.13). · `apps/lab/services/slot_matcher.py:73`
+`Escalation` — The matcher declined to decide. `detail` is the MACHINE reason the · `apps/lab/services/slot_matcher.py:86`
+`EscalationReason` — Why this file needs the ONE conversational operator (§4.13). · `apps/lab/services/slot_matcher.py:77`
 `FileTrail` · `apps/lab/models/snapshot.py:65`
 `FileVerdict` — The per-file outcome the code authority assigns (drives the reply line + · `apps/lab/models/enums.py:53`
 `ForeignDuplicate` · `apps/lab/models/duplicate.py:11`
@@ -293,16 +293,16 @@
 `BLOOD_SLOT_ID = 'blood_group_rh'` · `apps/lab/features/board/panels.py:27`
 `BRAIN_WORDED_VERDICTS = frozenset({FileVerdict.REJECTED_WRONG_DOB})` · `apps/lab/features/board/templates.py:181`
 `CLOUD_FILE_SIZE_LIMIT_BYTES = 19 * 1024 * 1024` · `apps/lab/services/lab_intake_service.py:140`
-`DOB_FIELD = 'patient_date_of_birth'` · `apps/lab/services/slot_matcher.py:55`
+`DOB_FIELD = 'patient_date_of_birth'` · `apps/lab/services/slot_matcher.py:59`
 `MAX_AGE_DAYS = 14` · `apps/lab/services/slotting.py:25`
 `MAX_ATTEMPTS = 5` · `apps/lab/services/intake_queue_poller.py:41`
-`MAX_TOKEN_EDITS = 1` · `apps/lab/services/slot_matcher.py:45`
+`MAX_TOKEN_EDITS = 1` · `apps/lab/services/slot_matcher.py:49`
 `MIME_BY_KIND = {'video': 'video/mp4', 'photo': 'image/jpeg', 'document': 'a…` · `apps/lab/services/intake_queue_poller.py:62`
-`MIN_MATCHED_TOKENS = 2` · `apps/lab/services/slot_matcher.py:49`
+`MIN_MATCHED_TOKENS = 2` · `apps/lab/services/slot_matcher.py:53`
 `NO_CARD_DATES = CardDates()` · `apps/lab/features/board/card_dates.py:39`
 `OPERATOR_ROOM_LANGUAGE = 'uz'` · `apps/lab/features/board/render.py:54`
 `ORPHAN_AGE_S = 3600` · `apps/lab/services/lab_orphan_sweep.py:18`
-`PANEL_ITEMS = {LabProgram.SURROGATE: _SURROGATE, LabProgram.SURROGATE_DONO…` · `apps/lab/features/board/panels.py:226`
+`PANEL_ITEMS = {LabProgram.SURROGATE: _SURROGATE, LabProgram.SURROGATE_DONO…` · `apps/lab/features/board/panels.py:253`
 `POLL_BATCH = 5` · `apps/lab/services/intake_queue_poller.py:50`
 `PROCESSING_DEADLINE_S = 900` · `apps/lab/services/lab_intake_service.py:187`
 `RETRY_CREDIT_S = 3600` · `apps/lab/services/intake_queue_poller.py:40`

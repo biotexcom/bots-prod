@@ -206,6 +206,33 @@ async def test_noop_edit_is_suppressed_locally(
     assert bot.edit_message_text.await_count == 1
 
 
+async def test_a_photo_carrying_rich_edit_never_crashes_the_dedup_hash(
+    sender: GroupSender, bot: AsyncMock
+) -> None:
+    """Live 2026-08-07 (fix 6, owner's run): a rich card WITH a photo block
+    carries aiogram's `Default` sentinel inside `InputMediaPhoto` — a plain
+    `model_dump_json()` on it raises PydanticSerializationError, which killed
+    EVERY card repaint and outcome reply on the stand. The dedup hash must
+    swallow the sentinel (exclude unset fields), and an identical repaint must
+    still coalesce."""
+    from aiogram.types import (
+        InputMediaPhoto,
+        InputRichBlockParagraph,
+        InputRichBlockPhoto,
+        InputRichMessage,
+    )
+
+    tree = InputRichMessage(
+        blocks=[
+            InputRichBlockPhoto(photo=InputMediaPhoto(media="passport-file-id")),
+            InputRichBlockParagraph(text="👤 Majidova Muslima Rajab Qizi"),
+        ]
+    )
+    await sender.edit_message_text(-100, 9, rich_message=tree)  # must not raise
+    await sender.edit_message_text(-100, 9, rich_message=tree)  # identical — deduped
+    assert bot.edit_message_text.await_count == 1
+
+
 async def test_newer_edit_coalesces_the_waiting_one(
     bot: AsyncMock, clock: FakeClock
 ) -> None:

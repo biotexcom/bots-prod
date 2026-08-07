@@ -813,3 +813,89 @@ def test_the_first_matching_sibling_wins_deterministically() -> None:
 
     assert isinstance(verdict, Escalation)
     assert SIBLING in verdict.detail
+
+
+# -- owner 2026-08-07: anketa · per-organ ultrasound · honest empty read ---
+
+
+def test_an_anketa_closes_the_anketa_slot() -> None:
+    # Until the eye learned the word, anketa pages bounced as «not in panel».
+    verdict = match_perception(_facts(doc_type="anketa"), _snapshot(), "photo")
+    assert isinstance(verdict, SlottingInput)
+    assert [d.panel_item for d in verdict.decisions] == ["anketa"]
+    assert verdict.in_panel is True
+    assert verdict.form_date is None  # an anketa has no freshness gate
+
+
+def test_a_nameless_anketa_page_still_passes() -> None:
+    # Page 2+ of a pack prints no name — no evidence against her on it.
+    verdict = match_perception(
+        _facts(doc_type="anketa", patient_name=""), _snapshot(), "photo"
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.in_panel is True
+
+
+def test_a_strangers_anketa_bounces_to_the_brain() -> None:
+    verdict = match_perception(
+        _facts(doc_type="anketa", patient_name="MASHIROVA LYUDMILA"),
+        _snapshot(),
+        "photo",
+    )
+    assert isinstance(verdict, Escalation)
+    assert verdict.reason is EscalationReason.UNKNOWN_WHOSE
+
+
+def test_one_combined_video_fills_every_named_organ_slot() -> None:
+    # Labs differ: five per-organ clips OR one combined sweep — the eye names
+    # every organ either way and each closes its own us_* slot.
+    verdict = match_perception(
+        _facts(
+            doc_type=DocType.ULTRASOUND_VIDEO.value,
+            organs=["малый таз", "почки", "щитовидная железа"],
+        ),
+        _snapshot(),
+        "video",
+    )
+    assert isinstance(verdict, SlottingInput)
+    items = [d.panel_item for d in verdict.decisions]
+    assert items[0] == "uzi_video"
+    assert set(items[1:]) == {"us_pelvis", "us_kidneys_bladder", "us_thyroid"}
+
+
+def test_an_english_organ_name_matches_too() -> None:
+    verdict = match_perception(
+        _facts(doc_type=DocType.ULTRASOUND_VIDEO.value, organs=["thyroid"]),
+        _snapshot(),
+        "video",
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert "us_thyroid" in [d.panel_item for d in verdict.decisions]
+
+
+def test_an_ultrasound_conclusion_fills_its_organ_slot() -> None:
+    verdict = match_perception(
+        _facts(doc_type=DocType.CONCLUSION.value, organs=["молочные железы"]),
+        _snapshot(),
+        "document",
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert "us_breast" in [d.panel_item for d in verdict.decisions]
+
+
+def test_a_zero_row_read_escalates_instead_of_lying() -> None:
+    # Live 2026-08-07: the eye said «analysis_form», read NOTHING out of it,
+    # and the girl's anketa bounced as «not in her list». Nothing was looked
+    # up — «not in panel» was a lie; the brain says a human sentence instead.
+    verdict = match_perception(_facts(analyses=[]), _snapshot(), "photo")
+    assert isinstance(verdict, Escalation)
+    assert verdict.reason is EscalationReason.UNREADABLE
+
+
+def test_a_real_form_with_unknown_analyses_still_rejects_not_in_panel() -> None:
+    # The HONEST half stays: rows WERE read and none is on her list.
+    verdict = match_perception(
+        _facts(analyses=[{"name": "Витамин D"}]), _snapshot(), "document"
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.in_panel is False and verdict.decisions == []

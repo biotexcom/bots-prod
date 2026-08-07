@@ -26,7 +26,11 @@ from datetime import date
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Final, Literal
 
-from apps.lab.features.board.panels import UZI_VIDEO_SLOT_ID, panel_items
+from apps.lab.features.board.panels import (
+    ANKETA_SLOT_ID,
+    UZI_VIDEO_SLOT_ID,
+    panel_items,
+)
 from apps.lab.models.snapshot import Parameter
 from apps.lab.services.slotting import DobMismatch, SlotDecision, SlottingInput
 from libs.core.uzbek_latin import latinize_uzbek
@@ -308,12 +312,65 @@ def _analyses(facts: DocumentFacts) -> list[Any]:
     return raw if isinstance(raw, list) else []
 
 
+def _organs(facts: DocumentFacts) -> list[str]:
+    """Every organ the eye saw in an ultrasound file (owner 2026-08-07: labs
+    differ — five separate per-organ videos OR one combined sweep; the eye
+    names EVERY organ either way, so both shapes land the same)."""
+    raw = _facts_field(facts, "organs")
+    if not isinstance(raw, list):
+        return []
+    return [name for name in (_str(o) for o in raw) if name]
+
+
+def _organ_decisions(
+    facts: DocumentFacts,
+    panel: dict[str, tuple[str, ...]],
+    taken: set[str],
+    *,
+    label: str,
+) -> list[SlotDecision]:
+    """One decision per us_* slot an eye-named organ resolves to.
+
+    No DISPUTED escalation here on purpose: organ words are short and the
+    per-slot stems are disjoint, so a double hit is a same-slot repeat, not an
+    ambiguity — and a combined sweep NAMES several organs, which is the whole
+    point."""
+    out: list[SlotDecision] = []
+    for organ in _organs(facts):
+        for slot_id in _slots_for(organ, panel):
+            if slot_id == UZI_VIDEO_SLOT_ID or slot_id in taken:
+                continue
+            taken.add(slot_id)
+            out.append(
+                SlotDecision(
+                    panel_item=slot_id,
+                    analysis_name=f"{label}: {organ}",
+                    conclusion=_str(_facts_field(facts, "conclusion_text")) or None,
+                    has_finding=_str(_facts_field(facts, "names_pathology")).casefold()
+                    == "yes",
+                )
+            )
+    return out
+
+
 def _video_verdict(facts: DocumentFacts, snapshot: LabSnapshot) -> MatchVerdict:
     """A VIDEO is either her ultrasound recording or it is not — the code gate
     in `apply_slotting` then rejects a non-ultrasound video (a certain
     rejection, D10), so nothing here needs a brain."""
     is_ultrasound = _doc_type(facts) is DocType.ULTRASOUND_VIDEO
     in_panel = any(s.panel_item == UZI_VIDEO_SLOT_ID for s in snapshot.slots)
+    decisions = (
+        [SlotDecision(panel_item=UZI_VIDEO_SLOT_ID, analysis_name="UZI video")]
+        if is_ultrasound and in_panel
+        else []
+    )
+    if is_ultrasound and in_panel:
+        # Owner 2026-08-07: each organ the recording covers ALSO closes its own
+        # us_* slot — five per-organ clips or one combined sweep, same result.
+        taken = {d.panel_item for d in decisions}
+        decisions.extend(
+            _organ_decisions(facts, _panel_of(snapshot), taken, label="UZI video")
+        )
     return SlottingInput(
         file_id="",
         name_match=True,
@@ -323,13 +380,48 @@ def _video_verdict(facts: DocumentFacts, snapshot: LabSnapshot) -> MatchVerdict:
         # Gated on in_panel too, so the two fields cannot disagree (the general
         # arm's `in_panel=bool(decisions)` discipline; today every program
         # carries the F2-56 mandatory video slot, so the gate never bites).
-        decisions=(
-            [SlotDecision(panel_item=UZI_VIDEO_SLOT_ID, analysis_name="UZI video")]
-            if is_ultrasound and in_panel
-            else []
-        ),
+        decisions=decisions,
         seen_description=_seen_description(facts, ""),
         is_ultrasound=is_ultrasound,
+    )
+
+
+def _anketa_arm(facts: DocumentFacts, snapshot: LabSnapshot) -> MatchVerdict:
+    """Owner 2026-08-07: the questionnaire is a PANEL slot, not a foreign
+    document. The name gate still stands when a name IS printed (a stranger's
+    anketa must bounce to the brain, same as a stranger's form) — a nameless
+    continuation page passes: there is no evidence against her on it, and
+    bouncing every page 2+ would spam the room."""
+    printed = _str(_facts_field(facts, "patient_name"))
+    if printed:
+        whose = _name_escalation(printed, _tokens(snapshot.passport_name or ""))
+        if whose is not None:
+            return whose
+    return _anketa_verdict(facts, snapshot, printed)
+
+
+def _anketa_verdict(
+    facts: DocumentFacts, snapshot: LabSnapshot, printed_name: str
+) -> MatchVerdict:
+    """A filled questionnaire closes the `anketa` slot (owner 2026-08-07 —
+    until the eye learned the word, anketa pages bounced as «not in panel»).
+
+    No freshness gate: an anketa is not a lab result, its date is the day the
+    girl filled it. Multi-page packs land as repeats on the same slot — the
+    duplicate arm of `apply_slotting` absorbs them like any re-sent file."""
+    in_panel = any(s.panel_item == ANKETA_SLOT_ID for s in snapshot.slots)
+    return SlottingInput(
+        file_id="",
+        name_match=True,
+        is_form=True,
+        in_panel=in_panel,
+        form_date=None,
+        decisions=(
+            [SlotDecision(panel_item=ANKETA_SLOT_ID, analysis_name="Anketa")]
+            if in_panel
+            else []
+        ),
+        seen_description=_seen_description(facts, printed_name),
     )
 
 
@@ -474,6 +566,39 @@ def _was_read(doc_type: DocType | None, facts: DocumentFacts) -> bool:
     )
 
 
+def _analysis_decisions(
+    facts: DocumentFacts, panel: dict[str, tuple[str, ...]]
+) -> list[SlotDecision] | Escalation:
+    """The analyses table -> slot decisions, or the DISPUTED escalation."""
+    decisions: list[SlotDecision] = []
+    for entry in _analyses(facts):
+        if not isinstance(entry, dict):
+            continue
+        name = _str(entry.get("name"))
+        hits = _slots_for(name, panel)
+        if len(hits) > 1:
+            return Escalation(
+                EscalationReason.DISPUTED_MATCH,
+                f"analysis={name!r} matches {sorted(hits)}",
+            )
+        if hits:
+            decisions.append(
+                SlotDecision(
+                    panel_item=hits[0],
+                    analysis_name=name,
+                    parameters=_rows_of(entry),
+                    conclusion=_str(_facts_field(facts, "conclusion_text")) or None,
+                    recommendation=(
+                        _str(_facts_field(facts, "recommendation_text")) or None
+                    ),
+                    has_finding=_str(_facts_field(facts, "names_pathology")).casefold()
+                    == "yes",
+                    afc_present=_afc_present(facts),
+                )
+            )
+    return decisions
+
+
 def match_perception(
     facts: DocumentFacts,
     snapshot: LabSnapshot,
@@ -504,6 +629,8 @@ def match_perception(
         # A still typed as a video recording is not a recording — treat it as
         # the picture it is and let the analysis rules below decide.
         doc_type = DocType.CONCLUSION
+    if doc_type is DocType.ANKETA:
+        return _anketa_arm(facts, snapshot)
     if (routing := _routing_escalation(doc_type, facts)) is not None:
         return routing
 
@@ -526,32 +653,22 @@ def match_perception(
         return second
 
     panel = _panel_of(snapshot)
-    decisions: list[SlotDecision] = []
-    for entry in _analyses(facts):
-        if not isinstance(entry, dict):
-            continue
-        name = _str(entry.get("name"))
-        hits = _slots_for(name, panel)
-        if len(hits) > 1:
-            return Escalation(
-                EscalationReason.DISPUTED_MATCH,
-                f"analysis={name!r} matches {sorted(hits)}",
-            )
-        if hits:
-            decisions.append(
-                SlotDecision(
-                    panel_item=hits[0],
-                    analysis_name=name,
-                    parameters=_rows_of(entry),
-                    conclusion=_str(_facts_field(facts, "conclusion_text")) or None,
-                    recommendation=(
-                        _str(_facts_field(facts, "recommendation_text")) or None
-                    ),
-                    has_finding=_str(_facts_field(facts, "names_pathology")).casefold()
-                    == "yes",
-                    afc_present=_afc_present(facts),
-                )
-            )
+    assembled = _analysis_decisions(facts, panel)
+    if isinstance(assembled, Escalation):
+        return assembled
+    decisions = assembled
+    # Owner 2026-08-07: an ultrasound CONCLUSION names its organs too — each
+    # closes its own us_* slot beside whatever the analyses table matched.
+    taken = {d.panel_item for d in decisions}
+    decisions.extend(_organ_decisions(facts, panel, taken, label="UZI"))
+    if not decisions and not _analyses(facts) and not _organs(facts):
+        # Owner 2026-08-07 (live): the eye called it an analysis doc but read
+        # ZERO rows out of it. «Not in her list» would be a LIE — there was
+        # nothing to look up. The brain gets it and says a human sentence.
+        return Escalation(
+            EscalationReason.UNREADABLE,
+            f"doc_type={doc_type.value if doc_type else '?'} zero rows read",
+        )
     return SlottingInput(
         file_id="",
         name_match=True,
