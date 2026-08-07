@@ -188,9 +188,14 @@ def test_the_mirror_never_sees_a_bot_message() -> None:
         encoding="utf-8"
     )
     assert "msg.from_user.is_bot" in guard
+    # The guard attachment moved to the shared wiring helper (post-work
+    # extraction, dry clone radar): the rooms setup must still CALL it, and the
+    # helper must still hang the guard on the message observer.
     rooms = Path("apps/lab/features/rooms/__init__.py").read_text(encoding="utf-8")
-    assert "TopicGroupGuard" in rooms
-    assert "router.message.outer_middleware(" in rooms
+    assert "scope_router_to_lab_rooms(" in rooms
+    wiring = Path("apps/lab/features/wiring.py").read_text(encoding="utf-8")
+    assert "TopicGroupGuard" in wiring
+    assert "router.message.outer_middleware(" in wiring
 
 
 def _reaction(

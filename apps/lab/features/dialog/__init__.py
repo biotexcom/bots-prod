@@ -10,14 +10,12 @@ attached here exactly like the board router. Included AFTER the board router
 
 from __future__ import annotations
 
-from itertools import chain
 from typing import TYPE_CHECKING
 
 from aiogram import Router
 
 from apps.lab.config import LabConfig
-from libs.middleware.feature.topic_group_guard import TopicGroupGuard
-from libs.topics.topic_service import GENERAL_THREAD_ID
+from apps.lab.features.wiring import scope_router_to_lab_rooms
 
 if TYPE_CHECKING:
     from dishka import AsyncContainer
@@ -31,7 +29,6 @@ async def setup(
 ) -> Router:
     # Lazy imports mirror the board feature (circular-import discipline).
     from apps.lab.features.board import _make_is_allowed
-    from apps.lab.features.board.filters import LabGroupFilter
     from apps.lab.features.dialog.handlers import create_lab_dialog_router
     from apps.lab.features.dialog.runner import build_lab_batch_runner
     from libs.flows.topic_turns import TopicTurnConductor
@@ -45,25 +42,7 @@ async def setup(
 
     router = create_lab_dialog_router()  # name="lab_dialog"
 
-    group_filter = LabGroupFilter(
-        frozenset(chain.from_iterable(c.group_ids for c in registry.values()))
-    )
-    router.message.filter(group_filter)
-    router.callback_query.filter(group_filter)
-
-    is_allowed = _make_is_allowed(container, registry)
-    for cfg in registry.values():
-        for room in cfg.rooms_in_order:
-            guard = TopicGroupGuard(
-                is_allowed,
-                group_id=room.group_id,
-                board_topic_id=GENERAL_THREAD_ID,
-                # queue §12: a room is a shared workplace — General is where the
-                # operator, the manager and the doctor talk, not a noticeboard.
-                general_is_cards_only=False,
-            )
-            router.message.outer_middleware(guard)
-            router.callback_query.outer_middleware(guard)
+    scope_router_to_lab_rooms(router, registry, _make_is_allowed(container, registry))
 
     if content_mw is not None:
         # Gemini F4: the shared idempotent helper — the potential producer

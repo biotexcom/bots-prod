@@ -257,10 +257,11 @@ async def test_the_self_line_never_reaches_a_human() -> None:
     assert parsed.self_report == '{"rests_on": [712601], "travels_out": []}'
 
 
-# ── the LAB variant: the confirm IS the outgoing message ──────────────────────
-# The lab has no relay tool — «the confirm you show for an outgoing message IS
-# your proposal; there are no other proposal markers on this surface». So a
-# `travels_out` id is discharged by RAISING a confirm, not by calling anything.
+# ── the LAB variant: the REPLY is the outgoing message (A-E3-23) ──────────────
+# The lab has no relay tool — an answer leaves the room by being SAID. So a
+# `travels_out` id is discharged by the reply carrying words (not a silent
+# pass), never by calling anything. `[[CONFIRM]]` left the brain at T41;
+# `relay_by_reply` reads only the two shapes of silence.
 
 _LAB = SelfReportCheck(
     relay_by_reply=True,
@@ -289,15 +290,46 @@ async def test_lab_words_leaving_the_room_via_a_silent_pass_are_sent_back() -> N
     assert out["reason"] == "you said #9202 must leave the room but stayed silent"
 
 
-async def test_lab_words_leaving_the_room_pass_when_a_confirm_is_raised() -> None:
+async def test_lab_words_leaving_the_room_pass_when_the_reply_says_them() -> None:
     out = await _stop(
         _lab_guard(),
         "Yo'q, qayta topshirish shart emas.\n"
         '[[FACTS: {"text_ru": "Нет, пересдавать не нужно."}]]\n'
         '[[SELF: {"rests_on": [9202], "travels_out": [9202]}]]\n'
-        "[[REPLY: #9202]]\n[[CONFIRM]]",
+        "[[REPLY: #9202]]",
     )
     assert out == {}
+
+
+async def test_lab_a_marker_only_reply_with_words_owed_is_sent_back() -> None:
+    # The SECOND shape of silence (T42): no `[[SILENT:]]` line, but nothing
+    # BESIDE the markers either — the engine would post nothing, so the words
+    # the report promises never leave. Distinct from the explicit-SILENT case
+    # above: this is the shape a dropped `not` in `_is_silent_pass` would wave
+    # through (post-work mutation analysis).
+    out = await _stop(
+        _lab_guard(),
+        '[[SELF: {"rests_on": [9202], "travels_out": [9202]}]]\n[[REPLY: #9202]]',
+    )
+    assert out["decision"] == "block"
+    assert out["reason"] == "you said #9202 must leave the room but stayed silent"
+
+
+async def test_lab_a_silent_line_beside_words_still_reads_as_silence() -> None:
+    # A `[[SILENT:]]` line MIXED with a body violates «one reply, one type»
+    # (ф5 §4.18-A5). The engine would drop the line and deliver the body, but
+    # the belt bounces the contradiction instead — one retry buys an
+    # unambiguous reply. Pinned so the `or` between the two silence shapes is
+    # never narrowed to `and` (post-work mutation analysis: that mutant reads
+    # the mixed shape as «words said» and lets the marker-stripped engine path
+    # and the belt drift apart silently).
+    out = await _stop(
+        _lab_guard(),
+        "[[SILENT: xodimlar gaplashmoqda]]\nKeldi, hammasi joyida.\n"
+        '[[SELF: {"rests_on": [9202], "travels_out": [9202]}]]',
+    )
+    assert out["decision"] == "block"
+    assert out["reason"] == "you said #9202 must leave the room but stayed silent"
 
 
 async def test_lab_genuine_chatter_stays_silent_without_complaint() -> None:
@@ -312,13 +344,13 @@ async def test_lab_genuine_chatter_stays_silent_without_complaint() -> None:
 
 
 async def test_lab_never_demands_a_tool_call_it_does_not_have() -> None:
-    # A confirm discharges even though ZERO tools were called — the lab surface
-    # has no relay tool, and demanding one would deadlock every outgoing message.
+    # Saying the words discharges even though ZERO tools were called — the lab
+    # surface has no relay tool, and demanding one would deadlock every
+    # outgoing message.
     guard = _lab_guard()
     out = await _stop(
         guard,
-        'Ertaga soat 14:00 gacha.\n[[SELF: {"rests_on": [], "travels_out": [9210]}]]\n'
-        "[[CONFIRM]]",
+        'Ertaga soat 14:00 gacha.\n[[SELF: {"rests_on": [], "travels_out": [9210]}]]',
     )
     assert out == {}
 

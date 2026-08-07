@@ -12,17 +12,15 @@ an active-OWNER manager check.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from itertools import chain
 from typing import TYPE_CHECKING
 
 import structlog
 from aiogram import Router
 
 from apps.lab.config import LabConfig
+from apps.lab.features.wiring import scope_router_to_lab_rooms
 from libs.core.config import Settings
-from libs.middleware.feature.topic_group_guard import TopicGroupGuard
 from libs.rooms.roster import RoomRoster
-from libs.topics.topic_service import GENERAL_THREAD_ID
 
 if TYPE_CHECKING:
     from dishka import AsyncContainer
@@ -34,7 +32,6 @@ async def setup(container: AsyncContainer) -> Router:
     # Lazy imports: handlers → services → render live under this very package, so
     # importing them at module top would create a circular import (the package
     # __init__ would pull the services that import this package's render).
-    from apps.lab.features.board.filters import LabGroupFilter
     from apps.lab.features.board.handlers import create_board_router
     from apps.lab.features.board.templates import LabTransportMode
 
@@ -58,29 +55,7 @@ async def setup(container: AsyncContainer) -> Router:
 
     router = create_board_router()  # name="lab_board"
 
-    group_filter = LabGroupFilter(
-        frozenset(chain.from_iterable(c.group_ids for c in registry.values()))
-    )
-    router.message.filter(group_filter)
-    router.callback_query.filter(group_filter)
-
-    is_allowed = _make_is_allowed(container, registry)
-    for cfg in registry.values():
-        # item 13 + fix-3 §4.19: the board lives in General (thread 1); the
-        # guard deletes EVERY human message there — General is cards-only.
-        # ONE guard per ROOM: a lab listens in two chats now, and each guard
-        # only acts on the chat it was built for.
-        for room in cfg.rooms_in_order:
-            guard = TopicGroupGuard(
-                is_allowed,
-                group_id=room.group_id,
-                board_topic_id=GENERAL_THREAD_ID,
-                # queue §12: a room is a shared workplace — General is where the
-                # operator, the manager and the doctor talk, not a noticeboard.
-                general_is_cards_only=False,
-            )
-            router.message.outer_middleware(guard)
-            router.callback_query.outer_middleware(guard)
+    scope_router_to_lab_rooms(router, registry, _make_is_allowed(container, registry))
 
     await _bootstrap_boards(container, registry)
     return router

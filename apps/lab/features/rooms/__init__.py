@@ -15,15 +15,13 @@ bot-authored messages before the mirror could echo its own output.
 
 from __future__ import annotations
 
-from itertools import chain
 from typing import TYPE_CHECKING
 
 from aiogram import Router
 
 from apps.lab.config import LabConfig
 from apps.lab.features.rooms.join import create_rooms_router
-from libs.middleware.feature.topic_group_guard import TopicGroupGuard
-from libs.topics.topic_service import GENERAL_THREAD_ID
+from apps.lab.features.wiring import scope_router_to_lab_rooms
 
 if TYPE_CHECKING:
     from dishka import AsyncContainer
@@ -35,7 +33,6 @@ async def setup(container: AsyncContainer) -> Router:
     """Feature entrypoint (`auto_discover`) — join requests + the mirror."""
     # Lazy imports mirror the board/dialog features (circular-import discipline).
     from apps.lab.features.board import _make_is_allowed
-    from apps.lab.features.board.filters import LabGroupFilter
     from apps.lab.features.rooms.handlers import create_room_mirror_router
 
     registry: dict[int, LabConfig] = await container.get(dict[int, LabConfig])
@@ -43,22 +40,9 @@ async def setup(container: AsyncContainer) -> Router:
     router = create_rooms_router()  # name="lab_rooms"
     router.include_router(create_room_mirror_router())
 
-    group_filter = LabGroupFilter(
-        frozenset(chain.from_iterable(c.group_ids for c in registry.values()))
+    # `with_callbacks=False`: the mirror carries no callback handlers — this
+    # keeps the router exactly as wide as it was, message-only.
+    scope_router_to_lab_rooms(
+        router, registry, _make_is_allowed(container, registry), with_callbacks=False
     )
-    router.message.filter(group_filter)
-
-    is_allowed = _make_is_allowed(container, registry)
-    for cfg in registry.values():
-        for room in cfg.rooms_in_order:
-            router.message.outer_middleware(
-                TopicGroupGuard(
-                    is_allowed,
-                    group_id=room.group_id,
-                    board_topic_id=GENERAL_THREAD_ID,
-                    # queue §12: General is where the operator, the manager and
-                    # the doctor talk — not a noticeboard.
-                    general_is_cards_only=False,
-                )
-            )
     return router

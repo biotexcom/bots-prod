@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 2856352e4 · symbols 224 · documented 159 · undocumented 65 -->
+<!-- generated: dfb90c1f7 · symbols 225 · documented 160 · undocumented 65 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:204`
@@ -46,7 +46,7 @@
 `confirm_not_came() -> str` · `apps/lab/features/board/templates.py:44`
 
 ## create
-`create_board_router() -> Router` · `apps/lab/features/board/handlers.py:215`
+`create_board_router() -> Router` · `apps/lab/features/board/handlers.py:243`
 `create_lab_dialog_router() -> Router` · `apps/lab/features/dialog/handlers.py:76`
 `create_room_mirror_router() -> Router` — The mirror router — one message handler, and it never consumes. · `apps/lab/features/rooms/handlers.py:55`
 `create_rooms_router() -> Router` — The join-request router: one handler, one decision per arrival. · `apps/lab/features/rooms/join.py:22`
@@ -228,6 +228,7 @@
 `resubmit_disarmed(intake, send_id, group_id, thread_id, operator_id, files) -> None` — Re-run the files a «no mix-up» answer cleared, with the sibling belt off · `apps/lab/features/board/intake_batch.py:194`
 `retry_seconds(category) -> int` — The single source of truth for the re-due interval per retry category — · `apps/lab/services/intake_queue_poller.py:44`
 `round_already_closed() -> str` — The arrival press hit a round that has already ended (2026-08-07). · `apps/lab/features/board/templates.py:61`
+`scope_router_to_lab_rooms(router, registry, is_allowed, with_callbacks) -> None` — Filter the router to the lab's chats and guard every room on it. · `apps/lab/features/wiring.py:29`
 `seen_description(facts) -> str` — What the eye saw, in one line: `doc_type · name · analyses`. · `apps/lab/services/slot_matcher.py:267`
 `surface_in(send_id, room_id) -> SendSurface | None` — One send's surfaces in one room, or None before it has any. · `apps/lab/repositories/lab_rooms_repo.py:48`
 `sync_card_copies(deps, send_id, group_id, snapshot, language) -> None` — Repaint EVERY copy of a send's checklist card from one snapshot. · `apps/lab/features/board/card_sync.py:170`

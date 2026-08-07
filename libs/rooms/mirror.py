@@ -254,13 +254,9 @@ class RoomMirror:
         async def _render(language: RoomLanguage) -> str:
             if language == source:
                 return text
-            out = await self._translator.translate(
-                text, source=source, target=language
-            )
+            out = await self._translator.translate(text, source=source, target=language)
             if out is None:
-                logger.error(
-                    "room_mirror_untranslated", source=source, target=language
-                )
+                logger.error("room_mirror_untranslated", source=source, target=language)
                 return text
             return out
 

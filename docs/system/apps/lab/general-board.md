@@ -398,19 +398,26 @@ at `business_today()`); `LabIntakeService._report_collected` sends
 (`_report_milestone` catches + logs) — a potential-side failure never breaks
 the lab flow. The manager-side effects: `docs/system/apps/potential/lab-receive.md`.
 
-`cancel_send(send_id, *, reason)` (1d Task 10, board card handling rewritten
-F2-35) — the manager's reschedule/close reaches the lab as a CANCELLED status
-(`LabSendStatus.CANCELLED` + `LabEventType.CANCELLED`): idempotent
-(`lab_send_cancel_noop`), the girl's topic deleted. The board card diverges by
-reason: `reason="rescheduled"` DELETES the old board card outright
-(`delete_messages_chunked` — a replacement send + card follow right after,
-durable history lives in the DB, never a stale board tombstone); a transient
-delete failure degrades (error-handling.md §5): `lab_board_card_delete_failed`
-pages the error topic and a best-effort tombstone strip removes the stale
-card's live keyboard — the cancel itself never fails. Any other reason (a
-terminal close, no replacement) keeps the tombstone edit
-(`BoardTemplates.cancelled_by_manager()` «❌ Bekor qilindi»). The `reason`
-set is the closed `LabCancelReason` Literal (`libs/lab_link`).
+`cancel_send(send_id, *, reason)` (1d Task 10; reschedule half rewritten T33,
+close half rewritten 2026-08-07) — the manager's reschedule/close reaches the
+lab as a CANCELLED status (`LabSendStatus.CANCELLED` + `LabEventType.CANCELLED`),
+idempotent (`lab_send_cancel_noop`). The girl's topic is NEVER deleted; the two
+paths diverge by reason. `reason="rescheduled"` touches NO surface at all — the
+card and the topic survive the close and the replacement send adopts them (the
+§reschedule block above: `create_send(reschedule_of=…)` → `adopt_surfaces` +
+`transfer_surfaces`). Any other reason (a terminal close, no replacement)
+renames the topic ❌ and repaints EVERY room's copy of the card into the
+tombstone (`BoardTemplates.cancelled_by_manager()` — RU «❌ Отменено» / UZ
+«❌ Bekor qilindi») through the `_sync_cards` seam — the same seam
+`mark_no_show` uses — so `card_keyboard` returns no rows anywhere and no copy in
+any room is left pressable (guard:
+`tests/apps/lab/services/test_cancel_in_both_rooms.py`). A card is a SCREEN and
+can be stale, so the transition has its own floor: an arrival / no-show press on
+a round that already ended — cancelled, no-show OR collected — is refused,
+unwritten, with the `BoardTemplates.round_already_closed()` popup
+(`SendService._round_is_closed` reads `LabRepository.closing_event_at`, the same
+closing-event fact `BoardService._ensure_channel_open` refuses topic rebuilds
+on). The `reason` set is the closed `LabCancelReason` Literal (`libs/lab_link`).
 
 `BoardService.deliver_message(*, lab_id=None, send_id: int, text_uz, files, …)`
 posts a manager message into the GIRL'S topic. fix-3 §4.19 narrowed `send_id` to

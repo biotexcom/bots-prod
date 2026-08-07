@@ -117,11 +117,20 @@ def test_uz_branch() -> None:
 def test_the_gate_covers_both_presses_and_both_confirm_twins(action: str) -> None:
     # A confirm press is reachable by anyone once somebody else put the row on
     # the card, so gating only the first press would leave the door open.
+    # The two OPENERS gate through their shared body `_offer_confirm_row`
+    # (post-work extraction, dry clone radar); the two CONFIRMS call the gate
+    # directly — so the block must show 2 helper calls + 2 direct calls, and the
+    # helper itself must contain the gate or the openers' half is vacuous.
     from pathlib import Path
 
     source = Path("apps/lab/features/board/handlers.py").read_text(encoding="utf-8")
+    helper = source.split("async def _offer_confirm_row", 1)[1].split(
+        "def _register_arrival_pair", 1
+    )[0]
+    assert "_is_operator_press" in helper
     block = source.split("def _register_arrival_pair", 1)[1].split(
         "def create_board_router", 1
     )[0]
     assert f"LabCardAction.{action}))" in block
-    assert block.count("_is_operator_press") == 4
+    assert block.count("_offer_confirm_row(") == 2
+    assert block.count("_is_operator_press") == 2

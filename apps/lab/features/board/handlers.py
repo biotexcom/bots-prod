@@ -110,6 +110,30 @@ async def _is_operator_press(
     return await partners.is_operator(callback.from_user.id, cfg.lab_id)
 
 
+async def _offer_confirm_row(
+    callback: CallbackQuery,
+    callback_answer: CallbackAnswer,
+    sender: GroupSender,
+    registry: dict[int, LabConfig],
+    partners: LabPartnersRepository,
+    board: BoardService,
+    *,
+    confirm: Literal["came", "no_show"],
+) -> None:
+    """One arrival press: gate the presser, swap in the confirm row, mirror it.
+
+    The shared body of `on_arrive` / `on_no_show` — identical but for which
+    confirm row they offer (extracted when the every-room mirror of 2026-08-07
+    grew the pair past the dry gate's clone radar)."""
+    force_lang(_press_language(callback, registry))
+    if not await _is_operator_press(callback, registry, partners):
+        callback_answer.text = TopicGroupTemplates.only_operator_presses()
+        return
+    data = LabCardCb.unpack(_data(callback))
+    await _edit_markup(sender, callback, confirm_keyboard(data.sid, confirm))
+    await _mirror_keyboard(board, callback, data.sid, confirm=confirm)
+
+
 def _register_arrival_pair(router: Router) -> None:
     """The two presses that OPEN the arrival question (queue §12 (4)/(5)).
 
@@ -130,13 +154,15 @@ def _register_arrival_pair(router: Router) -> None:
         partners: FromDishka[LabPartnersRepository],
         board: FromDishka[BoardService],
     ) -> None:
-        force_lang(_press_language(callback, registry))
-        if not await _is_operator_press(callback, registry, partners):
-            callback_answer.text = TopicGroupTemplates.only_operator_presses()
-            return
-        data = LabCardCb.unpack(_data(callback))
-        await _edit_markup(sender, callback, confirm_keyboard(data.sid, "came"))
-        await _mirror_keyboard(board, callback, data.sid, confirm="came")
+        await _offer_confirm_row(
+            callback,
+            callback_answer,
+            sender,
+            registry,
+            partners,
+            board,
+            confirm="came",
+        )
 
     @router.callback_query(LabCardCb.filter(F.act == LabCardAction.NO_SHOW))
     @flags.callback_answer(pre=False)
@@ -149,13 +175,15 @@ def _register_arrival_pair(router: Router) -> None:
         partners: FromDishka[LabPartnersRepository],
         board: FromDishka[BoardService],
     ) -> None:
-        force_lang(_press_language(callback, registry))
-        if not await _is_operator_press(callback, registry, partners):
-            callback_answer.text = TopicGroupTemplates.only_operator_presses()
-            return
-        data = LabCardCb.unpack(_data(callback))
-        await _edit_markup(sender, callback, confirm_keyboard(data.sid, "no_show"))
-        await _mirror_keyboard(board, callback, data.sid, confirm="no_show")
+        await _offer_confirm_row(
+            callback,
+            callback_answer,
+            sender,
+            registry,
+            partners,
+            board,
+            confirm="no_show",
+        )
 
 
 def _register_arrival_confirms(router: Router) -> None:

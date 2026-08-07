@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 2856352e4 · symbols 786 · documented 493 · undocumented 293 -->
+<!-- generated: dfb90c1f7 · symbols 786 · documented 493 · undocumented 293 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -289,9 +289,9 @@
 
 ## mirror
 `mirror_bot_post(origin, rooms, text, origin_message_id) -> int` — The same fan-out for a bot line the CALLER has already posted. · `libs/rooms/mirror.py:205`
-`mirror_edit(origin, twin, msg) -> None` — Somebody reworded a line. The twin says the new words; the feed keeps · `libs/rooms/mirror.py:342`
+`mirror_edit(origin, twin, msg) -> None` — Somebody reworded a line. The twin says the new words; the feed keeps · `libs/rooms/mirror.py:338`
 `mirror_message(origin, twin, msg) -> None` — Record the line, then say it in the other room. · `libs/rooms/mirror.py:151`
-`mirror_reaction(origin, twin, reaction) -> None` — Put the same reaction on the twin — or take it off. · `libs/rooms/mirror.py:387`
+`mirror_reaction(origin, twin, reaction) -> None` — Put the same reaction on the twin — or take it off. · `libs/rooms/mirror.py:383`
 
 ## no
 `no_access() -> str` · `libs/templates/manager_access.py:12`
