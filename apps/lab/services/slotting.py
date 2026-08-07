@@ -11,6 +11,7 @@ tested.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
@@ -22,7 +23,12 @@ from apps.lab.models.snapshot import FileTrail, LabSnapshot, Parameter, Slot
 # fix-1 D4 (owner 2026-07-06): «Старше 2 недель не принимаем — 2 недели дают
 # запас на праздники». The 8-60-day «accepted-stale» band is DEAD; its enum
 # members stay legacy-read only.
-MAX_AGE_DAYS = 14
+#
+# The env override exists for the DEV STAND only (owner 2026-08-07: his real
+# test blanks are months old and the live acceptance needs them to pass) — the
+# stand launcher exports it; prod never sets it, tests never set it, so the
+# shipped rule stays 14 everywhere that matters.
+MAX_AGE_DAYS = int(os.environ.get("LAB_MAX_AGE_DAYS_OVERRIDE", "14"))
 
 
 def classify_freshness(form_date: date, today: date) -> Freshness:
