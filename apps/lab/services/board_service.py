@@ -158,10 +158,11 @@ class BoardService:
         except TelegramBadRequest as exc:
             if not is_thread_gone(exc):
                 raise
-            # fix-3 §4.6 (F-Z4a): the 12h sweep / a hand-delete left a stale
-            # thread id — align DB truth, drop the Redis cache, rebuild 1:1 via
-            # the existing `prior` branch, redeliver ONCE. A second thread-gone
-            # propagates to the mcp_tool_crashed choke point.
+            # fix-3 §4.6 (F-Z4a): a hand-delete left a stale thread id —
+            # align DB truth, drop the Redis cache, rebuild 1:1 via the existing
+            # `prior` branch, redeliver ONCE. A second thread-gone propagates to
+            # the mcp_tool_crashed choke point. (The 12h sweep that used to be
+            # the other cause of this is gone — T43.)
             logger.warning(
                 "lab_deliver_thread_gone",
                 lab_id=lab_id,

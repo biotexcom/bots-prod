@@ -363,8 +363,9 @@ class SendService:
         send = await self._repo.get(send_id)
         assert send is not None
         # lab-one §4.1: her room OUTLIVES the close — the last words can still
-        # be said there. The title just gains the 🔴 tail; the 5h/48h sweep
-        # (LabOverdueTopicSource) is what eventually removes the topic.
+        # be said there. The title just gains the 🔴 tail, and since T43 nothing
+        # removes the topic at all: a room somebody may still need to read is
+        # not rubbish (queue §9a ii).
         await self._rename_topic(send, cfg)
         await self._sync_cards(cfg.primary_room.group_id, send)
         if self._sink is not None and send.contact_id is not None:

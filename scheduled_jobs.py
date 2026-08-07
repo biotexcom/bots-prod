@@ -9,7 +9,6 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
-import asyncpg
 import structlog
 from aiogram import Bot
 from apscheduler.triggers.cron import CronTrigger
@@ -19,10 +18,6 @@ from libs.core.timezone import TASHKENT, now_tashkent
 from libs.scheduler.scheduler import ScheduledJob
 
 if TYPE_CHECKING:
-    from apps.lab.providers.dialog import LabDialogProcessManager
-    from apps.lab.repositories.lab_repo import LabRepository
-    from apps.lab.services.board_service import BoardService
-    from libs.lab_link import CandidateLabSink
     from libs.topics.topic_service import OverdueTopic
 
 logger = structlog.get_logger(__name__)
@@ -100,129 +95,6 @@ async def _run_owner_chat_sweep_once(app: FastAPI) -> None:
             except Exception:
                 logger.exception("owner_chat_sweep_owner_failed", tid=tid)
     logger.info("owner_chat_sweep_completed", swept=swept)
-
-
-async def _run_lab_topic_sweep_once(app: FastAPI) -> None:
-    """One pass of the lab personal-topic sweep (LAB1 → lab-one §4.1: an OPEN
-    round dies after 12 h of quiet; a CLOSED round after 5 h of quiet with the
-    exchange finished, or unconditionally at the 48 h ceiling). Deletes every
-    overdue + deletable topic via the libs TopicService and NULLs its DB thread
-    through the `on_deleted` write-port so the next sweep cannot re-find it.
-    Per-topic delete failures are isolated inside TopicService.sweep."""
-    from apps.lab.providers.dialog import LabDialogProcessManager
-    from apps.lab.repositories.lab_repo import LabRepository
-    from apps.lab.services.board_service import BoardService
-    from apps.lab.services.topic_sweep_source import (
-        LabOverdueTopicSource,
-        send_id_from_key,
-    )
-    from libs.flows.observer_proposals import ObserverProposalsRepo
-    from libs.lab_link import CandidateLabSink
-    from libs.topics.topic_service import TopicService
-
-    logger.info("lab_topic_sweep_started")
-    container = app.state.dishka_container
-    deleted = 0
-    async with container() as request:
-        topics = await request.get(TopicService)
-        repo = await request.get(LabRepository)
-        board = await request.get(BoardService)
-        source = await request.get(LabOverdueTopicSource)
-        proposals = await request.get(ObserverProposalsRepo)
-        manager = await request.get(LabDialogProcessManager)
-        sink = await request.get(CandidateLabSink)
-
-        async def on_deleted(item: OverdueTopic) -> None:
-            # f7: a dead topic's undecided proposals expire with it (design
-            # §4.8) — first, so a repaint failure never leaves them pending
-            # forever (the retrying sweep re-runs this idempotently, count 0).
-            expired = await proposals.expire_pending_for_topic(
-                item.group_id, item.thread_id
-            )
-            if expired:
-                logger.info(
-                    "observer_proposal_expired",
-                    count=expired,
-                    group_id=item.group_id,
-                    thread_id=item.thread_id,
-                )
-            # Repaint the board card 🟢 → 🔵 BEFORE NULLing the thread (F4): if the
-            # repaint fails, mark_topic_swept never runs, the topic stays re-findable,
-            # and the next sweep retries (delete_topic is idempotent-True on an
-            # already-gone topic) — so a swept topic's green link never dangles.
-            sid = send_id_from_key(item.key)
-            if await repo.closing_event_at(sid) is None:
-                # OPEN round — the shipped path: the Mavzu button goes blue and
-                # the lazy rebuild-on-press (F2-32) stays reachable.
-                await board.refresh_board_keyboard(sid, force_no_topic=True)
-            else:
-                await _close_lab_channel(
-                    sid,
-                    item,
-                    board=board,
-                    repo=repo,
-                    manager=manager,
-                    sink=sink,
-                )
-            await repo.mark_topic_swept(sid)
-
-        deleted = await topics.sweep(source, now=now_tashkent(), on_deleted=on_deleted)
-    logger.info("lab_topic_sweep_completed", deleted=deleted)
-
-
-async def _close_lab_channel(
-    send_id: int,
-    item: OverdueTopic,
-    *,
-    board: BoardService,
-    repo: LabRepository,
-    manager: LabDialogProcessManager,
-    sink: CandidateLabSink,
-) -> None:
-    """lab-one §4.3: a CLOSED round's topic is gone, so the WHOLE channel goes.
-
-    Three effects, in order: the board card loses every button (no 🔵 recreate
-    is ever painted for a closed round — §4.4 says a new dispatch, not a
-    rebuild); the operator's Claude surface is closed so no stale session
-    resumes; and the manager's side is told, which strips [Ответить] and kills
-    the round's file links.
-
-    The FSM state of the topic is deliberately NOT cleared here: the topic and
-    every ✅ button in it are already deleted, so the state is unreachable, and
-    it expires on the shipped 7-day RedisStorage TTL (`middleware.md` §16).
-    Reaching the dispatcher's storage from a scheduled job would add an
-    app.state dependency for no behavioural gain.
-    """
-    from libs.llm.capture.model import DialogOutcome
-    from libs.llm.engine.claude_runner import leave_claude_surface
-
-    await board.strip_board_keyboard(send_id)
-    await leave_claude_surface(
-        send_id,
-        (manager,),
-        operator_id=0,
-        capture_outcome=DialogOutcome.CANCELLED,
-    )
-    send = await repo.get(send_id)
-    if send is None or send.contact_id is None:
-        return
-    try:
-        await sink.lab_channel_closed(contact_id=send.contact_id, send_id=send_id)
-    except (
-        asyncpg.PostgresError,
-        asyncpg.InterfaceError,
-        ConnectionError,
-        TimeoutError,
-    ):
-        # Best-effort + LOUD, the `_report_accepted` contract: an INFRA failure
-        # must never abort the sweep, and must never be silent either. A BUG
-        # propagates (post-work: the old broad `except Exception` claimed this
-        # contract while absorbing bugs the siblings deliberately surface).
-        logger.exception(
-            "lab_channel_closed_failed",
-            send_id=send_id,
-            thread_id=item.thread_id,
-        )
 
 
 async def _run_doctor_topic_sweep_once(app: FastAPI) -> None:
@@ -408,12 +280,6 @@ def all_jobs(app: FastAPI) -> list[ScheduledJob]:
         ScheduledJob(
             id="owner-chat-sweep",
             func=_run_owner_chat_sweep_once,
-            trigger=CronTrigger(minute="*/15", timezone=TASHKENT),
-            args=(app,),
-        ),
-        ScheduledJob(
-            id="lab-topic-sweep",
-            func=_run_lab_topic_sweep_once,
             trigger=CronTrigger(minute="*/15", timezone=TASHKENT),
             args=(app,),
         ),

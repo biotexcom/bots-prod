@@ -55,7 +55,6 @@ from libs.telegram.telegram_error_handler import setup_telegram_error_handler
 from libs.templates.bot_description import BotDescriptionTemplates as t
 from scheduled_jobs import (
     _run_doctor_dispatch_sweep_once,
-    _run_lab_topic_sweep_once,
     all_jobs,
 )
 
@@ -357,13 +356,10 @@ async def _discover_and_include_features(
 
 
 async def _post_startup_catchup(app: FastAPI, container: AsyncContainer) -> None:
-    # One-shot catch-up: clean lab topics that came due while the bot was down
-    # (the */15 cron handles steady state). Wrapped so a sweep failure logs
-    # but never crashes startup.
-    try:
-        await _run_lab_topic_sweep_once(app)
-    except Exception:
-        logger.exception("lab_topic_sweep_startup_failed")
+    # T43 (queue §9a ii): the lab topic sweep is GONE — her topics accumulate.
+    # A room somebody may still need to read is not rubbish, and the sweep was
+    # deleting the conversation the two rooms exist to keep. The DOCTOR's sweep
+    # and its own catch-up are untouched.
 
     # One-shot catch-up: dispatch collected girls who never reached a doctor
     # while the bot was down / before the registry was seeded (ф4).

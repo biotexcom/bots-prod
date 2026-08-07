@@ -43,10 +43,15 @@ def test_board_service_topic_flow_has_start_and_complete() -> None:
     assert "lab_topic_opened_completed" in src
 
 
-def test_sweep_flow_has_start_and_complete() -> None:
+def test_the_sweep_flow_and_its_events_are_gone() -> None:
+    """T43 (queue §9a ii): topics accumulate. The pair went with the job that
+    emitted it — an event name for a flow that no longer runs is a dead
+    analytics key, and the park-wide pairing guard would only ever see half of
+    it. The DOCTOR's sweep keeps its own pair, asserted below."""
     src = _SCHEDULED.read_text(encoding="utf-8")
-    assert "lab_topic_sweep_started" in src
-    assert "lab_topic_sweep_completed" in src
+    assert "lab_topic_sweep_started" not in src
+    assert "lab_topic_sweep_completed" not in src
+    assert "doctor_topic_sweep_started" in src
 
 
 def test_intake_flow_has_start_and_complete() -> None:
