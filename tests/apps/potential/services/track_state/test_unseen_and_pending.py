@@ -102,7 +102,11 @@ def test_candidate_row_carries_unseen() -> None:
         pipeline_added_at=datetime(2026, 7, 1, tzinfo=UTC),
     )
     row = build_candidate_row(contact, [_lab_msg(1)], now=_NOW)
-    assert row.unseen_lab_msgs == 1
+    # T42: the lab lane counts ZERO — the manager reads that conversation in
+    # her Russian room as it happens, and a badge for messages he has already
+    # seen elsewhere only teaches him to ignore badges. The DOCTOR lane below
+    # is untouched, which is what makes this an unwiring and not a removal.
+    assert row.unseen_lab_msgs == 0
 
 
 # -- f7: the doctor section + per-item seen (Clarify 1) ----------------------

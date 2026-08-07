@@ -208,15 +208,15 @@ async def test_a_surface_without_the_duty_is_untouched() -> None:
     assert await _stop(guard, "anything at all") == {}
 
 
-def test_relay_tools_and_relay_by_confirm_are_mutually_exclusive() -> None:
-    # Both set → `relay_by_confirm` would silently win and the tools be
+def test_relay_tools_and_relay_by_reply_are_mutually_exclusive() -> None:
+    # Both set → `relay_by_reply` would silently win and the tools be
     # ignored; the type refuses the config instead (fix-6 Post-work).
     import pytest
 
     with pytest.raises(ValueError, match="mutually exclusive"):
         SelfReportCheck(
             relay_tools=frozenset({"propose_relay"}),
-            relay_by_confirm=True,
+            relay_by_reply=True,
             missing_retry_reason="x",
             shape_retry_reason="{entries}",
             anchor_retry_reason="{mid}",
@@ -263,7 +263,7 @@ async def test_the_self_line_never_reaches_a_human() -> None:
 # `travels_out` id is discharged by RAISING a confirm, not by calling anything.
 
 _LAB = SelfReportCheck(
-    relay_by_confirm=True,
+    relay_by_reply=True,
     missing_retry_reason="no self line",
     shape_retry_reason="bad ids: {entries}",
     anchor_retry_reason="you said #{mid} alone but did not anchor",

@@ -37,7 +37,9 @@ def test_the_guard_carries_a_live_self_check() -> None:
     check = doctor_claim_guard()._self_check
     assert check is not None
     assert check.relay_tools == frozenset({"propose_relay"})
-    assert check.relay_by_confirm is False
+    # T42 renamed it: the doctor discharges by CALL, so this stays False
+    # whatever the alternative is called.
+    assert check.relay_by_reply is False
     assert check.selftalk_retry_reason  # RU surface — the check exists
     assert check.alert_event == "doctor_self_report_unbacked"
 

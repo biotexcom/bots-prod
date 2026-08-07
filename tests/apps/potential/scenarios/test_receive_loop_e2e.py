@@ -215,7 +215,7 @@ async def test_no_show_then_brain_close_resolves(  # type: ignore[no-untyped-def
     assert "🔴" not in card, card  # the red flag resolved
 
 
-async def test_lab_message_badge_lights_and_clears(  # type: ignore[no-untyped-def]
+async def test_a_lab_message_lands_as_an_event_and_lights_no_badge(  # type: ignore[no-untyped-def]
     e2e_bot,
     seeded_trainee,
     test_pool: asyncpg.Pool,
@@ -237,10 +237,14 @@ async def test_lab_message_badge_lights_and_clears(  # type: ignore[no-untyped-d
     )
     await e2e_bot.click_button(TabSwitch(to="potential").pack())
     list_text = e2e_bot.get_bot_messages()[-1].text or ""
-    assert "💬" in list_text, list_text
+    # T42 (queue §13, step C): NO badge. The manager reads this conversation in
+    # her Russian room as it happens; a 💬 counting messages he has already seen
+    # elsewhere only teaches him to ignore badges. The EVENT still lands, which
+    # is what the read watermark below still operates on.
+    assert "💬" not in list_text, list_text
 
-    # fix-2: the badge clears through the manager's own CONVERSATION_READ —
-    # the brain's `mark_messages_seen` is retired (design §4.10, grill §5.6).
+    # The manager's own CONVERSATION_READ still writes its watermark — the
+    # doctor lane and the history both rely on it being per-performer.
     container = e2e_bot.dispatcher["dishka_container"]
     async with container() as req:
         writer = await req.get(EventWriter)

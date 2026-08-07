@@ -2630,6 +2630,18 @@ the unread counters' lab contribution (`services/track_state/conversation_state.
 `models/list_page.py`, `render/list_view.py`, `render/sub_track_b_menu.py`,
 `render/main_card.py`) · tests.
 
+**AMENDED at Execute (A-E3-23) — T41 broke the seatbelt's premise, and T42 is what closes it.**
+`SelfReportCheck.relay_by_confirm` discharged `travels_out` by reading `[[CONFIRM]]` — the marker
+T41 removed from the brain. Left alone it would have blocked EVERY correct reply. Renamed
+`relay_by_reply`, and the check became «anything that is not a silent pass carries the words out»,
+which is what «the reply IS the outgoing message» means. A new `_is_silent_pass` reads BOTH shapes
+of silence (an explicit `[[SILENT:]]` line, and an empty body once markers are stripped).
+
+**AMENDED at Execute (A-E3-24) — the unread badge is unwired at the FOLD, not at the renders.**
+`unseen_lab_msgs=0` in `fold_card_states`: the field, the renders that read it and the whole
+per-performer conversation fold all stay, so this is genuinely step C. The read WATERMARK still
+writes — the doctor lane and the history both rely on it being per-performer.
+
 **Rule:** UNWIRE the lab's use; DELETE NOTHING here (queue §13's fix shape). The DOCTOR arms stay.
 
 **TDD**

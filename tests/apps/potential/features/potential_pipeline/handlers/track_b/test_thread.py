@@ -241,11 +241,17 @@ async def test_a_failing_repost_pages_instead_of_dying_silently(
 async def test_the_read_button_appends_conversation_read(
     redis: FakeRedis,
 ) -> None:
-    """[Прочитано] closes the round; the badge drops to zero with it."""
+    """[Прочитано] still closes the round.
+
+    T42 unwired the lab BADGE — it reads 0 whether or not a read event exists,
+    because the manager sees that conversation in her Russian room. What is
+    proven here is the half that survives: the read WATERMARK is still written
+    and still per-performer, which is what the doctor lane and the history both
+    rely on."""
     from apps.potential.services.track_state.fold import fold_card_states
 
     events = [_lab_event(1), _lab_event(2)]
-    assert fold_card_states(events, now=date(2026, 7, 29)).unseen_lab_msgs == 2
+    assert fold_card_states(events, now=date(2026, 7, 29)).unseen_lab_msgs == 0
     read = CandidateEvent(
         id=3,
         contact_id=_CID,

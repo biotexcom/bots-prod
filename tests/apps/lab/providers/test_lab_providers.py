@@ -396,7 +396,10 @@ def test_the_lab_guard_carries_a_live_self_check() -> None:
 
     check = lab_self_report_guard()._self_check
     assert check is not None
-    assert check.relay_by_confirm is True
+    # T42: the REPLY is the outgoing message now — `relay_by_confirm` read a
+    # marker the brain no longer emits, so it would have blocked every
+    # correct reply.
+    assert check.relay_by_reply is True
     assert check.relay_tools == frozenset()
     assert not check.selftalk_retry_reason  # Uzbek Latin — no such check
     assert check.alert_event == "lab_self_report_unbacked"

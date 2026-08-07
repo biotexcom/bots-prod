@@ -178,9 +178,13 @@ def fold_card_states(
         doctor_1st=doctor_1st,
         doctor_2nd=doctor_2nd,
         treatment=treatment,
-        unseen_lab_msgs=conversation.for_performer(
-            ConversationPerformer.LAB
-        ).unseen_count,
+        # T42: ZERO, always. The lab conversation lives in her room, where the
+        # manager reads it as it happens; a badge counting messages he has
+        # already seen elsewhere only teaches him to ignore badges. The FIELD
+        # stays (every render still reads it, and the DOCTOR's sibling below is
+        # live) and so does the whole per-performer conversation fold — this is
+        # step C, an unwiring, not a deletion.
+        unseen_lab_msgs=0,
         unseen_doctor_msgs=(
             conversation.for_performer(ConversationPerformer.DOCTOR_1ST).unseen_count
             + conversation.for_performer(ConversationPerformer.DOCTOR_2ND).unseen_count

@@ -118,35 +118,19 @@ async def test_every_performer_has_a_lane(
     bot.send_message.assert_awaited_once()
 
 
-async def test_the_lab_sink_fires_the_notifier() -> None:
-    """The wiring itself — this is what was missing.
+async def test_the_lab_sink_no_longer_draws_the_thread() -> None:
+    """T42 (queue §13, step C): the manager is IN the lab's Russian room now.
+    Redrawing the conversation on his card would be the same words twice, in two
+    places, one of them a copy that cannot be replied to. The EVENT still
+    lands — history, the advisor and the reports all read it — and
+    `fire_thread_notify` itself is untouched, because the DOCTOR still draws its
+    thread that way."""
+    from pathlib import Path
 
-    fix-2 built the thread and shipped it unwired, so the lab's answer reached
-    the manager as a badge number and nothing else. Asserting the notifier is
-    CALLED (not merely that it works when called) is what stops that returning.
-    """
-    from unittest.mock import patch
-
-    from apps.potential.adapters.lab_sink import EventCandidateLabSink
-
-    pool = MagicMock()
-    pool.fetchval = AsyncMock(return_value=1)
-    pool.execute = AsyncMock()
-    notifier = MagicMock(spec=ThreadNotifier)
-    sink = EventCandidateLabSink(pool, threads=notifier)
-
-    with patch("apps.potential.adapters.lab_sink.fire_thread_notify") as fired:
-        await sink.lab_message(
-            contact_id=7,
-            send_id=3,
-            text_uz="Natijalar tayyor",
-            text_ru="Результаты готовы",
-            file_ids=[],
-        )
-
-    fired.assert_called_once()
-    assert fired.call_args.kwargs["contact_id"] == 7
-    assert fired.call_args.kwargs["performer"] is ConversationPerformer.LAB
+    body = Path("apps/potential/adapters/lab_sink.py").read_text(encoding="utf-8")
+    assert "fire_thread_notify" not in body
+    doctor = Path("apps/potential/adapters/doctor_sink.py").read_text(encoding="utf-8")
+    assert "fire_thread_notify" in doctor
 
 
 async def test_the_doctor_sink_fires_the_notifier_only_toward_the_manager() -> None:

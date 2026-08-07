@@ -46,6 +46,7 @@ from libs.flows.brain_markers import (
     SILENT_PREFIX,
     parse_reply_markers,
     split_self_line,
+    split_silent_line,
 )
 
 if TYPE_CHECKING:
@@ -91,11 +92,14 @@ class SelfReportCheck:
     """
 
     # How a `travels_out` id is DISCHARGED. The doctor raises a relay by CALLING
-    # a tool, so his set names it. The lab has no such call — there the confirm
-    # screen IS the outgoing message ("no other proposal markers on this
-    # surface"), so it discharges by raising a confirm instead of a silent pass.
+    # a tool, so his set names it. The lab has no such call — there the REPLY
+    # itself IS the outgoing message (T41: it posts directly, with no confirm
+    # screen and no button), so it discharges by SAYING something instead of
+    # passing silently. Was `relay_by_confirm` until the screen was deleted; the
+    # rename is the whole point, because the old name described a mechanism that
+    # no longer exists and the old CHECK read a marker the brain no longer emits.
     relay_tools: frozenset[str] = frozenset()
-    relay_by_confirm: bool = False
+    relay_by_reply: bool = False
     # Only for a surface whose OUTPUT language is not latin-scripted (the doctor
     # answers in Russian). The lab writes Uzbek in Latin — there this check
     # cannot exist, and asking for it would red every correct reply.
@@ -109,12 +113,12 @@ class SelfReportCheck:
 
     def __post_init__(self) -> None:
         # The two discharge mechanics are ALTERNATIVES, never a pair — a third
-        # surface setting both would silently have `relay_by_confirm` win and
+        # surface setting both would silently have `relay_by_reply` win and
         # its `relay_tools` ignored. The config backstop lives in the type
         # (the `DoctorVerdictRecord.__post_init__` precedent).
-        if self.relay_tools and self.relay_by_confirm:
+        if self.relay_tools and self.relay_by_reply:
             raise ValueError(
-                "SelfReportCheck: relay_tools and relay_by_confirm are "
+                "SelfReportCheck: relay_tools and relay_by_reply are "
                 "mutually exclusive — a surface discharges travels_out ONE way"
             )
 
@@ -301,6 +305,17 @@ def _selftalk_violation(check: SelfReportCheck, text: str) -> _Violation | None:
     )
 
 
+def _is_silent_pass(text: str) -> bool:
+    """Whether this reply says NOTHING to the room (T42).
+
+    Two shapes are the same thing: an explicit `[[SILENT: <reason>]]` line, and
+    a reply whose body is empty once every marker line is stripped. Both leave
+    the room with no words, which is what «the outgoing message never left»
+    means on a surface where the reply IS the outgoing message."""
+    _, reason = split_silent_line(text)
+    return reason is not None or not parse_reply_markers(text).body.strip()
+
+
 def _self_report_violation(
     check: SelfReportCheck | None, text: str, calls: set[str]
 ) -> _Violation | None:
@@ -321,8 +336,12 @@ def _self_report_violation(
     if (anchor := _anchor_violation(check, text, rests_on)) is not None:
         return anchor
     discharged = (
-        parse_reply_markers(text).is_confirm
-        if check.relay_by_confirm
+        # T41/T42: the reply IS the outgoing message on such a surface, so
+        # anything that is not a silent pass carries the words out. Reading
+        # `is_confirm` here would red every correct reply the moment the confirm
+        # marker left the brain.
+        not _is_silent_pass(text)
+        if check.relay_by_reply
         else _satisfied(check.relay_tools, calls)
     )
     if travels_out and not discharged:

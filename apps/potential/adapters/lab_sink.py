@@ -19,7 +19,7 @@ import structlog
 
 from apps.potential.models.enums import EventType
 from apps.potential.services.doctor_dispatch import fire_dispatch
-from apps.potential.services.thread_notify import ThreadNotifier, fire_thread_notify
+from apps.potential.services.thread_notify import ThreadNotifier
 from apps.potential.services.track_state.conversation_state import (
     DEFAULT_FILE_KIND,
     ConversationPerformer,
@@ -296,13 +296,12 @@ class EventCandidateLabSink:
             created_by=created_by,
             send_id=send_id,
         )
-        # Change 17: put it on her manager's screen. Supervised f&f — the lab's
-        # ✅ never waits on the manager's Telegram.
-        fire_thread_notify(
-            self._threads,
-            contact_id=contact_id,
-            performer=ConversationPerformer.LAB,
-        )
+        # T42 (queue §13, step C — UNWIRE, delete nothing): the manager is IN
+        # the lab's Russian room now. Redrawing the conversation on his card
+        # would be the same words twice, in two places, one of them a copy that
+        # cannot be replied to. The EVENT above still lands — history, the
+        # advisor and the reports all read it — and the shared notifier itself is
+        # untouched, because the DOCTOR still draws its thread that way.
 
     async def lab_channel_closed(self, *, contact_id: int, send_id: int) -> None:
         """lab-one §4.3: her lab topic was swept, so the manager's [Ответить]

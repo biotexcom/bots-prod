@@ -23,7 +23,6 @@ from libs.llm.engine.redis_session_store import RedisSessionStore
 from libs.llm.hooks.claim_guard import (
     ClaimGuard,
     OpenQuestion,
-    RelayDutyCheck,
     SelfReportCheck,
 )
 from libs.models.enums import Surface
@@ -47,44 +46,25 @@ def lab_self_report_guard() -> ClaimGuard:
     """The lab room's ONLY seatbelt (owner 2026-07-28) — it had none at all.
 
     C13/F2-49 is the proven disease here: an answer meant for the manager is
-    read as staff chatter and dies as a silent pass. The lab raises an outgoing
-    message by SHOWING THE CONFIRM (there is no relay tool on this surface), so
-    a `travels_out` id is discharged by a confirm, not by a call.
+    read as staff chatter and dies as a silent pass. On this surface the REPLY
+    IS the outgoing message (T41: it posts directly, no confirm screen, no
+    relay tool), so a `travels_out` id is discharged by SAYING something —
+    anything that is not a silent pass — rather than by a call or a button.
+
+    T42 unwired `RelayDutyCheck` here (queue §13, step C — the check itself is
+    untouched and its doctor-side siblings are live; T44 deletes it if the sweep
+    finds no consumer). Its whole premise was «the answer never leaves this
+    room, so raise the confirm instead»: with the two rooms, the manager READS
+    the room, and the answer leaves it by being said.
     """
     return ClaimGuard(
         (),
         surface="lab",
-        relay_duty=RelayDutyCheck(
-            open_question_var=LAB_OPEN_QUESTION,
-            silent_retry_reason=(
-                "The manager's question {ids} is still open, and you reported"
-                " that this reply rests on it — but the answer never leaves this"
-                " room, so she never gets it. Raise the confirm with the"
-                " outgoing answer instead. If you misread and this reply is not"
-                " her answer, correct your [[SELF:]] report."
-            ),
-            anchor_retry_reason=(
-                "You are answering the manager's open question {ids}, but this"
-                " reply carries no [[REPLY: …]] line naming it — she cannot tell"
-                " which question you answered. Anchor it to the message you are"
-                " answering."
-            ),
-            # The literal JSON braces are DOUBLED — this string goes through
-            # `str.format(ids=…)`, where a bare `{"kind"` is a field reference
-            # and raises KeyError at block time (caught at Execute).
-            kind_retry_reason=(
-                "You are answering the manager's open question {ids}, so the"
-                " answer travels to HER: the confirm's [[FACTS:]] must be a"
-                ' relay_out addressed to the manager ({{"kind": "relay_out",'
-                ' "recipient": "manager", …}}).'
-            ),
-            alert_event="lab_relay_duty_unbacked",
-        ),
         self_check=SelfReportCheck(
-            relay_by_confirm=True,
+            relay_by_reply=True,
             missing_retry_reason=(
                 "Your reply has no [[SELF: …]] line. Every reply ends with one,"
-                " as the last marker line before [[CONFIRM]] when there is one:"
+                " as the last marker line:"
                 ' [[SELF: {"rests_on": [<the #ids from THIS INPUT your reply is'
                 ' about>], "travels_out": [<the #ids whose words must leave this'
                 " room>]}]]. Answer from the INPUT, not from what you have"
@@ -98,9 +78,10 @@ def lab_self_report_guard() -> ClaimGuard:
             ),
             relay_retry_reason=(
                 "You reported that the words of {ids} must leave this room, yet"
-                " this reply is a silent pass — so they reach nobody. Show the"
-                " confirm with the outgoing text instead. If you misread and the"
-                " words stay between staff, correct your [[SELF:]] report."
+                " this reply is a silent pass — so they reach nobody. Write the"
+                " outgoing message instead; what you write is what is sent. If"
+                " you misread and the words stay between staff, correct your"
+                " [[SELF:]] report."
             ),
             shape_retry_reason=(
                 "Your [[SELF:]] report carries {entries} where a MESSAGE id is"
