@@ -23,9 +23,64 @@ plan for everything (the owner's order).
 - [x] Execute E3 **— ALL FIFTEEN tasks** (T0 + T32→T46): `cdf996f1d`…`d3da94c9d` (17 commits,
   across a context compaction — part 1 stopped at T40 and handed off, the owner said «да
   заканчивай полностью часть 3», part 2 finished T41→T46).
+- [x] **POST-MERGE FIXES, outside any stage** (2026-08-07, `86c0f8041`…`71eaa965d`, 5 commits)
+  — the owner asked what E3 had left behind, the audit found real defects, and he said fix them.
+  **NOBODY HAS REVIEWED THEM.** See «What landed after the merge» below; they are the part of
+  the range Post-work should read hardest.
 - [ ] Post-work · commit ``
 
-**EXECUTE IS COMPLETE. All 47 plan tasks are shipped.** The next stage is Post-work.
+**EXECUTE IS COMPLETE. All 47 plan tasks are shipped**, merged to `master` (fast-forward,
+81 commits), and then FIVE more commits landed on top outside the cycle. The next stage is
+Post-work.
+
+**THE RANGE POST-WORK OWNS IS `a80677832..71eaa965d`** — E3 plus the post-merge fixes. For a
+review that fans out over the whole plan it is `1b7d9d92e..71eaa965d`. Do NOT stop at
+`d3da94c9d`: that was E3's tip, and the five commits after it are the least-reviewed code in
+the phase.
+
+## What landed AFTER the merge (2026-08-07) — read this hardest
+
+Five commits made outside any cycle stage, on `master`, on the owner's word, with no plan
+behind them and no reviewer after them. Each has tests and the suite is green, but «green»
+here means «the author's own tests pass».
+
+| # | commit | what |
+|---|---|---|
+| 1 | `86c0f8041` | A cancel now tombstones the card in EVERY room, and a closed round refuses every arrival press |
+| 2 | `4fe0f9837` | Deleted what T43 orphaned: `strip_board_keyboard`, `refresh_board_keyboard`, `TopicGroupTemplates.use_buttons` |
+| 3 | `2856352e4` | The delivered QUESTION and the brain's ANSWER now reach both rooms (`BotText.files`, `mirror_bot_post`, `render_translated`) |
+| 4 | `77ca09535` | The confirm row appears on the card in every room, and the back-out restores every room |
+| 5 | `71eaa965d` | Claude lives in the lab's OWN room, stated as a decision instead of an accident |
+
+**What to scrutinise, in the author's own order of doubt:**
+- **`mirror_bot_post` vs `post_both`** (`libs/rooms/mirror.py`). `post_both` was refactored to be
+  `_post_one` + `mirror_bot_post`. The feed rows, the twin anchoring and the `bot_own`/`bot_mirror`
+  split all moved with it. If that refactor is wrong, EVERY bot line in both rooms is wrong.
+- **`BotText.files`** — a bot line can now carry a pack. `_post_one` posts the album, then the
+  words reply to it, and returns the WORDS' id (or the first file's for a caption-less pack).
+  The human mirror has the same shape beside it; check they did not drift.
+- **The cancel now paints from a re-read row.** `cancel_send` gained a third `repo.get` (the seam
+  re-reads). Several existing tests had to move from `return_value` to `side_effect` because of
+  it — verify the production path, not just that the tests were made to pass.
+- **The tombstone kept its photo.** It used to pass `photo_file_id=None`; through the seam it
+  keeps the passport. Justified as «no-show never dropped it either», which is a consistency
+  argument, not an owner ruling. Worth a second opinion.
+- **`_round_is_closed` reads `closing_event_at`, which INCLUDES `collected`.** So an arrival
+  press on a COLLECTED round is now refused too. Deliberate; say so if you disagree.
+- **`FateHookSeams.answer_posted` grew a third parameter** (the posted msg ids). Lab-only, and a
+  test asserts the doctor never wires it — confirm that assertion is real and not vacuous.
+- **`_answer_into_other_rooms` does NOT translate**: it uses the brain's own `text_ru` from the
+  FACTS line. If the brain omits `text_ru`, the Russian room gets the Uzbek text. Accepted
+  degrade — check it is the right one.
+- **The DI change**: the REQUEST-scope `BoardService` now takes `rooms` + `mirror`. Nine test
+  containers already list `RoomsProvider()`; make sure no tenth was missed.
+
+**What the author DELIBERATELY did not do**, so nobody re-opens it by accident:
+- the «one queue per girl» refactor. It exists to route a secondary-room question to the brain,
+  and the owner ruled there is no such question («они не будут к боту обращаться»). Commit 5
+  states that decision in code.
+- lowering the `mypy tests/` ceiling (measured 25, ceiling 27) — the shrink is tree churn.
+- restamping the 25 stale dry cards whose components this phase never touched.
 
 ## Where E3 landed
 
@@ -164,8 +219,10 @@ rights with drift-locks.
 
 ## SCOPE of next step
 **Post-work.** Nothing is left to build. Invoke `dev-post-work` and run its chain over the range
-`a80677832..d3da94c9d` (47 tasks across three Execute sessions; E1 `1b7d9d92e`, E2 `a80677832`,
-E3 `d3da94c9d`). Concretely, Post-work owns:
+**`a80677832..71eaa965d`** — E3's fifteen tasks AND the five post-merge fixes above (47 tasks
+across three Execute sessions; E1 `1b7d9d92e`, E2 `a80677832`, E3 `d3da94c9d`, post-merge
+`71eaa965d`). The owner asked for this explicitly: «хочу чтобы чистая сессия пост-ворк это всё
+проверила — она проверит и эти правки тоже». Concretely, Post-work owns:
 - the reviewer fan-out (bug-hunting review of the whole diff — explicitly NOT an Execute step);
 - `/lint` → `/test-quality` → `/audit`, which Execute's §6 self-audit is meant to have made
   CONFIRM rather than repair;
@@ -220,6 +277,12 @@ E3 `d3da94c9d`). Concretely, Post-work owns:
 
 ## NOT DONE / residual (mandatory)
 
+- **The five post-merge fixes are UNREVIEWED** (the block above). They were written and tested
+  by the same session, outside any stage, with no plan behind them. The suite is green; nobody
+  independent has read the code. This is the single largest open item.
+- **Nothing shipped today was exercised against real Telegram.** Every claim about the two rooms
+  — the cancel reaching both, the question and the answer crossing, the confirm row appearing in
+  the twin — rests on tests with a mocked Bot. Live-fire is still owed.
 - **The LIVE GATE is unpassed** (above) — the owner's, not a session's. Post-work must not treat
   any of the fix half as accepted-in-production because of it.
 - **T20 probe 5 is BLOCKED, probe 6 UNBLOCKED but not run.** Join-by-link needs a SECOND human
@@ -276,9 +339,11 @@ E3 `d3da94c9d`). Concretely, Post-work owns:
   rediscovered this three times before writing it down.
 
 ## NEXT
-**Post-work** — invoke `dev-post-work`. Model: Fable + ultracode (writer ≠ reviewer,
-`agent-models.md`'s stage table). Range `a80677832..d3da94c9d` for E3, or `1b7d9d92e..d3da94c9d`
-for the whole plan if the review fans out over all 47 tasks.
+**Post-work** — invoke `dev-post-work`, in a FRESH `/clear`'d session (the owner's explicit ask:
+he wants a clean session to check all of it, the post-merge fixes included). Model: Fable +
+ultracode (writer ≠ reviewer, `agent-models.md`'s stage table). Range
+**`a80677832..71eaa965d`**, or `1b7d9d92e..71eaa965d` if the review fans out over all 47 tasks.
+Start with «What landed AFTER the merge» above — it is the least-reviewed code in the phase.
 
 **Still the owner's, unchanged since E1:** the LIVE GATE's three items — message **608** in
 `-1004349282840`, the client-update announcement, and one look at **2328** / **2329** in
