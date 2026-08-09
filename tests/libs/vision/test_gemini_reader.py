@@ -350,9 +350,10 @@ async def test_video_economy_knobs_stay_wired_behind_the_flag() -> None:
 
 
 async def test_every_read_carries_the_output_cap() -> None:
-    # Owner 2026-08-10: a degenerate looping answer burned 63k tokens ($0.77)
-    # for one read — the cap kills a runaway fast; a truncated answer fails
-    # parsing into the loud `unreadable` path.
+    # A degenerate looping answer burned 63k tokens ($0.77) for one read — the
+    # cap kills a runaway fast. 20k, NOT 8192: the long blanks (ОАК, cytology,
+    # anketa pages) transcribe past 8k and were truncated into «could not
+    # read» live.
     client = MagicMock()
     client.aio.models.generate_content = AsyncMock(
         return_value=_resp('{"doc_type":"analysis_form","fields":{}}')
@@ -366,7 +367,7 @@ async def test_every_read_carries_the_output_cap() -> None:
         surface=Surface.LAB_OPERATOR,
     )
     config = client.aio.models.generate_content.call_args.kwargs["config"]
-    assert config.max_output_tokens == 8192
+    assert config.max_output_tokens == 20_000
 
 
 def test_lab_crane_is_thirty_wide() -> None:

@@ -111,11 +111,12 @@ def _is_blocked(resp: object) -> bool:
 _VIDEO_ECONOMY: Final[bool] = False
 _VIDEO_FPS: Final[float] = 0.5
 
-# Owner 2026-08-10: a vision read is a transcription — a normal answer is
-# 1-5k tokens and the looped degenerate answer burned 63k ($0.77 for one
-# read). The cap kills a runaway loop fast and cheap; a truncated answer
-# fails parsing → the loud `unreadable` path, exactly like the loop did.
-_MAX_READ_OUTPUT_TOKENS: Final[int] = 8192
+# The runaway-answer cap. 8192 proved TOO LOW the same night it shipped — the
+# long blanks (ОАК table, cytology, a handwritten anketa page) transcribe past
+# 8k and were truncated into «could not read» (three live casualties within an
+# hour). 20k = ~2x the longest real transcription, while a looping degenerate
+# answer still dies 3x cheaper than the 63k glitch that motivated the cap.
+_MAX_READ_OUTPUT_TOKENS: Final[int] = 20_000
 
 
 class GeminiVisionReader:
