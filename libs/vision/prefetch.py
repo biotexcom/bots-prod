@@ -38,9 +38,9 @@ _MAX_ENTRIES: Final[int] = 256
 # NOT the same knob as `GEMINI_VISION_SEMAPHORE` (2), which bounds concurrent
 # HTTP calls for the manager/doctor surfaces and the classifier (Clarify C7).
 # This cap bounds queued task objects; the HTTP width for lab reads is
-# `LAB_GEMINI_VISION_SEMAPHORE` (10, owner 2026-08-09) — the two caps match, so
-# a 30-file pack drains 10-wide end to end.
-LAB_PREFETCH_CONCURRENCY: Final[int] = 10
+# `LAB_GEMINI_VISION_SEMAPHORE` (30, owner 2026-08-10) — the two caps match, so
+# a whole pack drains in ONE read wave.
+LAB_PREFETCH_CONCURRENCY: Final[int] = 30
 _LAB_READ_SEMAPHORE: Final[asyncio.Semaphore] = asyncio.Semaphore(
     LAB_PREFETCH_CONCURRENCY
 )

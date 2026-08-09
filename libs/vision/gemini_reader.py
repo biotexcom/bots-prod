@@ -44,11 +44,13 @@ logger = structlog.get_logger(__name__)
 # surface needs per-env tuning or nesting.
 GEMINI_VISION_SEMAPHORE = asyncio.Semaphore(2)
 
-# Lab intake gets its OWN, wider crane (owner 2026-08-09): a 30-file pack must
-# drain in minutes, and at the shared 2-wide cap it crawled ~30-40 s per file.
-# A separate semaphore (not a widened shared one) keeps the manager/doctor pace
+# Lab intake gets its OWN, wider crane (owner 2026-08-09; widened 10→30 owner
+# 2026-08-10): a girl's whole pack must read in ONE wave — pack wall-time then
+# equals one slowest read (~30-40 s). Vertex runs dynamic shared quota (no
+# fixed RPM to hit) and the client retries pushback natively. A separate
+# semaphore (not a widened shared one) keeps the manager/doctor pace
 # untouched — their surfaces still share the 2-wide cap above.
-LAB_GEMINI_VISION_SEMAPHORE = asyncio.Semaphore(10)
+LAB_GEMINI_VISION_SEMAPHORE = asyncio.Semaphore(30)
 
 
 def vision_semaphore_for(surface: Surface | None) -> asyncio.Semaphore:
@@ -100,10 +102,20 @@ def _is_blocked(resp: object) -> bool:
     return not (getattr(resp, "text", None) or "").strip()
 
 
-# Owner 2026-08-10 (video-speed): the frame-sampling rate for VIDEO reads.
-# 0.5 fps halves the frame stream of the default 1 fps — an ultrasound sweep
-# changes slowly, so every zone still appears in multiple frames.
+# Owner 2026-08-10 (video-speed): the economy mode FAILED its first live A/B
+# the same night — at LOW + 0.5 fps the eye returned an ultrasound with NO
+# organs (nothing to file), and the retry read looped into a 63k-token answer.
+# OFF until an offline A/B over a clip corpus proves it (backlog
+# lab-adhoc-hardening (п)); the knobs stay wired behind this flag. The same
+# night the FULL-quality read of the sibling clip filed all five zones.
+_VIDEO_ECONOMY: Final[bool] = False
 _VIDEO_FPS: Final[float] = 0.5
+
+# Owner 2026-08-10: a vision read is a transcription — a normal answer is
+# 1-5k tokens and the looped degenerate answer burned 63k ($0.77 for one
+# read). The cap kills a runaway loop fast and cheap; a truncated answer
+# fails parsing → the loud `unreadable` path, exactly like the loop did.
+_MAX_READ_OUTPUT_TOKENS: Final[int] = 8192
 
 
 class GeminiVisionReader:
@@ -141,7 +153,7 @@ class GeminiVisionReader:
             logger.warning("vision_gemini_no_gs_uri", tid=telegram_id, surface=surface)
             # NOT infra (§D-4.14): the re-upload job heals a NULL gs_uri.
             return DocumentFacts.unreadable()
-        is_video = ref.mime.startswith("video/")
+        is_video = _VIDEO_ECONOMY and ref.mime.startswith("video/")
         file_part = types.Part.from_uri(file_uri=ref.gs_uri, mime_type=ref.mime)
         if is_video:
             # Owner 2026-08-10 (video-speed): an ultrasound sweep is slow,
@@ -162,6 +174,7 @@ class GeminiVisionReader:
             # vision-speed: extraction is verbatim by definition — a sampled
             # temperature only invents variants of a printed value.
             temperature=0,
+            max_output_tokens=_MAX_READ_OUTPUT_TOKENS,
             # Owner 2026-08-10 (video-speed): LOW tokenizes a video frame at 66
             # tokens instead of 258 — ~3× fewer tokens and a visibly faster
             # read. VIDEO ONLY: document/photo pages carry small print the eye

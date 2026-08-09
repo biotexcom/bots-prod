@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 8ff5b7e99 · symbols 788 · documented 494 · undocumented 294 -->
+<!-- generated: 343adc7da · symbols 788 · documented 494 · undocumented 294 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -343,7 +343,7 @@
 
 ## read
 `read(ref, prompt, telegram_id, contact_id, surface, response_schema) -> DocumentFacts` · `libs/vision/claude_reader.py:90`
-`read(ref, prompt, telegram_id, contact_id, surface, response_schema) -> DocumentFacts` · `libs/vision/gemini_reader.py:119`
+`read(ref, prompt, telegram_id, contact_id, surface, response_schema) -> DocumentFacts` · `libs/vision/gemini_reader.py:131`
 `read(ref, prompt, telegram_id, contact_id, surface, response_schema) -> DocumentFacts` · `libs/vision/reader.py:48`
 `read(telegram_id, prompt, file_id, surface, response_schema) -> DocumentFacts` · `libs/llm/engine/document_reader.py:186`
 
@@ -645,7 +645,7 @@
 `usage_to_cost(usage, model) -> CostBreakdown` — cost = (prompt-cached)*in + cached*cache + (candidates+thoughts)*out, · `libs/llm/gemini/cost.py:27`
 `use_menu_buttons() -> str` · `libs/templates/content_filter.py:17`
 `validate_window(start, end) -> None` — Guard a free-text (Claude-parsed) window. Raises ValueError on a · `libs/reporting/report_window.py:52`
-`vision_semaphore_for(surface) -> asyncio.Semaphore` — The read/classify crane for a surface: lab-operator reads run 10-wide, · `libs/vision/gemini_reader.py:54`
+`vision_semaphore_for(surface) -> asyncio.Semaphore` — The read/classify crane for a surface: lab-operator reads run 10-wide, · `libs/vision/gemini_reader.py:56`
 `with_dots(text, tick) -> str` — Walking-dots suffix: `.` → `..` → `...` cycling with the tick counter. · `libs/templates/waiting_phrases.py:52`
 `working_hours_elapsed(since, now) -> timedelta` — The wall time between `since` and `now` that fell inside the daily · `libs/flows/topic_turns.py:67`
 `write_confirmed_fate(proposals, row, presser_id, actor_role, effect_event_id) -> bool` — The shared CONFIRMED / EDITED_CONFIRMED fate write (post-work dedup — · `libs/flows/observer_proposals.py:895`
@@ -835,7 +835,7 @@
 `GcsReconciler` · `libs/files/reconcile.py:54`
 `GcsStore` · `libs/storage/gcs.py:28`
 `GeminiTranslator` — The DI bundle over `translate_line` (client + model + recorder). · `libs/rooms/translator.py:140`
-`GeminiVisionReader` · `libs/vision/gemini_reader.py:109`
+`GeminiVisionReader` · `libs/vision/gemini_reader.py:121`
 `GroupSender` · `libs/telegram/group_sender.py:81`
 `IntakeService` · `libs/ad_intake/service.py:31`
 `LangMiddleware` — Set i18n language ContextVar from user's Telegram language_code. · `libs/middleware/dispatcher/lang.py:15`
@@ -893,9 +893,9 @@
 `HALVED_DRAIN_WINDOW_S = 60.0` · `libs/telegram/group_sender.py:57`
 `KEYBOARD_KINDS = _DECISION_HOOK_KINDS | {ObserverProposalKind.RELAY_OUT}` · `libs/flows/observer_proposals.py:673`
 `KYIV = ZoneInfo('Europe/Kyiv')` · `libs/core/timezone.py:12`
-`LAB_GEMINI_VISION_SEMAPHORE = asyncio.Semaphore(10)` · `libs/vision/gemini_reader.py:51`
+`LAB_GEMINI_VISION_SEMAPHORE = asyncio.Semaphore(30)` · `libs/vision/gemini_reader.py:53`
 `LAB_PERCEPTION_PROMPT = 'You are a reading eye for a laboratory. Transcribe EXACTLY …` · `libs/vision/prompt.py:118`
-`LAB_PREFETCH_CONCURRENCY = 10` · `libs/vision/prefetch.py:43`
+`LAB_PREFETCH_CONCURRENCY = 30` · `libs/vision/prefetch.py:43`
 `LARGE_RETRY_AFTER_S = 10` · `libs/telegram/group_sender.py:56`
 `LOCKED_TABS = frozenset({'potential', 'qa'})` · `libs/templates/main_keyboard.py:42`
 `MARKER_LINE_RE = re.compile('^\\[\\[[A-Z][A-Z0-9_]*(?::|\\]\\])')` · `libs/flows/brain_markers.py:143`

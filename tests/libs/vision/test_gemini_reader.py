@@ -286,7 +286,7 @@ def test_the_lab_surface_reads_through_its_own_wider_semaphore() -> None:
     )
 
     assert vision_semaphore_for(Surface.LAB_OPERATOR) is LAB_GEMINI_VISION_SEMAPHORE
-    assert LAB_GEMINI_VISION_SEMAPHORE._value == 10  # the cap itself
+    assert LAB_GEMINI_VISION_SEMAPHORE._value == 30  # the cap itself (owner 2026-08-10)
 
 
 def test_every_other_surface_shares_the_flat_two_wide_crane() -> None:
@@ -300,12 +300,10 @@ def test_every_other_surface_shares_the_flat_two_wide_crane() -> None:
     assert vision_semaphore_for(None) is GEMINI_VISION_SEMAPHORE
 
 
-async def test_video_reads_run_low_resolution_at_half_fps() -> None:
-    # Owner 2026-08-10 (video-speed): an ultrasound sweep is a COARSE task (the
-    # doctor watches the clip himself) — LOW frame tokens + 0.5 fps cut the
-    # read ~4-5x without touching document/photo reads.
-    from google.genai import types
-
+async def test_video_economy_is_off_after_the_failed_live_ab() -> None:
+    # Owner 2026-08-10: economy (LOW + 0.5 fps) returned an ultrasound with NO
+    # organs and a looped 63k-token retry the SAME night it shipped — OFF until
+    # an offline A/B proves it. A video read is byte-for-byte the full read.
     client = MagicMock()
     client.aio.models.generate_content = AsyncMock(
         return_value=_resp('{"doc_type":"ultrasound_video","fields":{}}')
@@ -319,10 +317,65 @@ async def test_video_reads_run_low_resolution_at_half_fps() -> None:
         surface=Surface.LAB_OPERATOR,
     )
     kwargs = client.aio.models.generate_content.call_args.kwargs
+    assert kwargs["config"].media_resolution is None
+    assert getattr(kwargs["contents"][0], "video_metadata", None) is None
+
+
+async def test_video_economy_knobs_stay_wired_behind_the_flag() -> None:
+    # The knobs survive for the offline A/B day: flag on → LOW + 0.5 fps.
+    from unittest.mock import patch as _patch
+
+    from google.genai import types
+
+    import libs.vision.gemini_reader as gr
+
+    client = MagicMock()
+    client.aio.models.generate_content = AsyncMock(
+        return_value=_resp('{"doc_type":"ultrasound_video","fields":{}}')
+    )
+    reader = GeminiVisionReader(client=client, model="m", recorder=AsyncMock())
+    with _patch.object(gr, "_VIDEO_ECONOMY", True):
+        await reader.read(
+            ref=FileRef(gs_uri="gs://b/v", mime="video/mp4"),
+            prompt="p",
+            telegram_id=1,
+            contact_id=None,
+            surface=Surface.LAB_OPERATOR,
+        )
+    kwargs = client.aio.models.generate_content.call_args.kwargs
     assert (
         kwargs["config"].media_resolution is types.MediaResolution.MEDIA_RESOLUTION_LOW
     )
     assert kwargs["contents"][0].video_metadata.fps == 0.5
+
+
+async def test_every_read_carries_the_output_cap() -> None:
+    # Owner 2026-08-10: a degenerate looping answer burned 63k tokens ($0.77)
+    # for one read — the cap kills a runaway fast; a truncated answer fails
+    # parsing into the loud `unreadable` path.
+    client = MagicMock()
+    client.aio.models.generate_content = AsyncMock(
+        return_value=_resp('{"doc_type":"analysis_form","fields":{}}')
+    )
+    reader = GeminiVisionReader(client=client, model="m", recorder=AsyncMock())
+    await reader.read(
+        ref=FileRef(gs_uri="gs://b/k", mime="application/pdf"),
+        prompt="p",
+        telegram_id=1,
+        contact_id=None,
+        surface=Surface.LAB_OPERATOR,
+    )
+    config = client.aio.models.generate_content.call_args.kwargs["config"]
+    assert config.max_output_tokens == 8192
+
+
+def test_lab_crane_is_thirty_wide() -> None:
+    # Owner 2026-08-10: one wave per pack — pack wall-time = one slowest read.
+    from libs.vision.gemini_reader import LAB_GEMINI_VISION_SEMAPHORE
+    from libs.vision.prefetch import LAB_PREFETCH_CONCURRENCY
+
+    assert LAB_GEMINI_VISION_SEMAPHORE._value == 30
+    assert LAB_PREFETCH_CONCURRENCY == 30
 
 
 async def test_document_reads_keep_full_resolution() -> None:
