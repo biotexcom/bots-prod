@@ -81,6 +81,15 @@ Open the EXISTING file (do not recreate it):
 - Evidence or it didn't happen: every "done / clean / green / verified" claim names its proof —
   the command + result (`pytest …` → `5559 passed`), a file:line, or a commit sha. Unprovable →
   it goes under NOT DONE as "not verified", never as a tick.
+- **SETTLED != VERIFIED.** LOCKED protects a DECISION, never an unproven FACT — an entry
+  asserting an external-API limit, a keying identity, a symbol/attribute name, or a version
+  carries its source (doc URL / file:line / command+output); uncited, it is tagged "claim —
+  verify at Design" and stays OUT of LOCKED. The same split applies to every CARRIED-OVER item
+  (a residual/NOT DONE line, a GOTCHA, a test-debt note): re-verify it at the moment it is
+  carried forward, or re-write it as a dated claim, never copy it forward unchanged as if still
+  current. Evidence: a false 48h external-API delete cap lived inside a LOCKED block with no
+  cited source and was believed for a whole phase, and a stale carried test-debt item was
+  copied forward unchanged and read as current (retro 2026-07-18 §2).
 - `## Self-review` is MANDATORY in every hand-off (hook-enforced on commit, same gate as NOT
   DONE). Right before the hand-off commit, re-read this stage's own work with fresh eyes and
   answer four questions: what did I MISS · what did I do TWICE · what could be SIMPLER · where
@@ -122,7 +131,9 @@ residual` with the reason — an unexplained miss is a defect, a silent one is c
 4. Every "done/clean/green/verified" claim in the file carries its evidence.
 5. journaled-observation count stated (honest zero allowed, stated).
 6. Backlog row Status = the new NEXT; no reversed/refuted decision text survives in the row or seed.
-The hook (`dev-ledger-gate.sh`) deterministically enforces item 3 only; items 1–2 and 4–6 are
+7. Every LOCKED entry and every CARRIED-OVER item (residual/NOT DONE line, GOTCHA, test-debt
+   note) is either sourced or tagged "claim — verify at Design" (SETTLED != VERIFIED above).
+The hook (`dev-ledger-gate.sh`) deterministically enforces item 3 only; items 1–2 and 4–7 are
 this checklist's discipline — that is the honest ceiling.
 
 ## Not here (other skills own the TIMING)

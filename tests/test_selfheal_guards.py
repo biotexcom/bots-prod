@@ -246,6 +246,55 @@ def test_owner_approval_is_not_a_harden_pipeline_bypass() -> None:
     )
 
 
+def test_hand_off_integrity_says_settled_is_not_verified() -> None:
+    """dev-hand-off's half of retro 2026-07-18 §2 «settled != verified».
+
+    dev-plan §6 GROUND-TRUTH already pins that an uncited fact must not read
+    as proven; a LOCKED hand-off entry (an external-API limit, a keying
+    identity) or a carried-over residual/GOTCHA/test-debt line is the SAME
+    failure shape one file over — a false 48h delete cap sat inside a LOCKED
+    block uncited and was believed for a whole phase, and a stale carried
+    test-debt item was copied forward unchanged and read as current. This
+    guard keeps dev-hand-off's Integrity rules from losing that half again
+    (repair 307).
+    """
+    skill = (
+        _REPO_ROOT / ".claude/skills/dev-hand-off/SKILL.md"
+    ).read_text(encoding="utf-8")
+
+    assert "SETTLED != VERIFIED" in skill, (
+        "dev-hand-off lost the settled != verified rule — a LOCKED fact or a "
+        "carried-over item can again read as proven with no cited source"
+    )
+    assert "LOCKED protects a DECISION, never an unproven FACT" in skill, (
+        "the LOCKED-vs-FACT distinction dropped out of the rule"
+    )
+    assert '"claim — verify at Design"' in skill, (
+        "the uncited-fact tag lost its exact wording — it must stay "
+        'grep-matchable as "claim — verify at Design"'
+    )
+    assert (
+        "CARRIED-OVER item" in skill and "re-verify it at the moment it is" in skill
+    ), (
+        "the carried-over-item half (residual/NOT DONE/GOTCHA/test-debt) is "
+        "missing — a stale item could again be copied forward unchanged"
+    )
+
+    # The Final self-check list must also point at the new rule, or a session
+    # can satisfy items 1-6 and still ship an uncited LOCKED/carried claim.
+    checklist = skill[
+        skill.index("## Final self-check") : skill.index("## Not here")
+    ]
+    assert "7." in checklist and "claim — verify at Design" in checklist, (
+        "the Final self-check list has no item 7 pointing at SETTLED != "
+        "VERIFIED"
+    )
+    assert "items 1–2 and 4–7" in checklist, (
+        "the closing line still stops at item 6 — it must cover the new "
+        "item 7 too"
+    )
+
+
 def _battery_coverage_universe() -> set[str]:
     """Wired(settings.json) UNION delegated(referenced by another hook).
 
