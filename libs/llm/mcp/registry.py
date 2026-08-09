@@ -170,11 +170,6 @@ class ToolContext:
     # same never-a-model-arg contract as case_id above. The lab's place/discard
     # tools refuse loudly when it is None (the seam lost the send).
     lab_send_id: int | None = None
-    # The CODE-supplied topic coordinates of the dialog — set by the lab topic
-    # runner; `discard_file` deletes messages HERE (and their mirror twins),
-    # never at model-named coordinates.
-    chat_id: int | None = None
-    thread_id: int | None = None
     # f9 §4.6-2: the observer-proposal row id whose ✅ is running — CODE-supplied
     # by the press handler, same never-a-model-arg contract. It becomes the
     # ruling's `group_key`, so a press retry dedups instead of double-writing.

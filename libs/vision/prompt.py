@@ -127,9 +127,14 @@ LAB_PERCEPTION_PROMPT = (
     '"patient_name": "<the name printed on the form, exactly>", '
     '"patient_date_of_birth": "<the patient\'s birthdate as printed, or omit>", '
     '"form_date": "<the form\'s own date>"}.\n'
-    "A HANDWRITTEN name you cannot read with certainty is NEVER guessed: leave "
-    "patient_name empty rather than invent a person. A deciphered-but-unsure "
-    "cursive is an empty string, not your best guess.\n"
+    "The patient name is GRADED and GROUNDED, never guessed: also return "
+    '{"patient_name_confidence": "<clear|partial|illegible>", '
+    '"patient_name_evidence": "<the exact characters you see, verbatim>"}. '
+    "clear = printed or plainly legible; partial = handwritten/damaged but "
+    "readable with effort; illegible = do not trust your own reading. A name "
+    "you cannot support with an evidence span is left EMPTY with confidence "
+    "illegible — inventing a plausible name from cursive is the one "
+    "unforgivable answer.\n"
     "Anything printed on the file that no field above covers goes into the "
     'pocket, never dropped: {"extra_text": "<the remaining printed text, '
     'verbatim>", "extra_fields": [{"label": "<as printed>", '
@@ -237,6 +242,18 @@ def _lab_schema() -> types.Schema:
                 type=types.Type.STRING, enum=[m.value for m in DocType]
             ),
             "patient_name": _text(),
+            # Eye honesty on the WEAKEST field (industry: names are the least
+            # trustworthy identity signal; vision models invent plausible names
+            # from cursive — documented failure mode). The name is graded and
+            # grounded: `clear` = printed/legible; `partial` = handwritten or
+            # damaged but readable with effort; `illegible` = do not trust.
+            # `patient_name_evidence` is the verbatim span the eye actually
+            # sees — a name without evidence is a guess, and the matcher
+            # treats non-clear names as absent.
+            "patient_name_confidence": types.Schema(
+                type=types.Type.STRING, enum=["clear", "partial", "illegible"]
+            ),
+            "patient_name_evidence": _text(),
             # lab-dob-cross-check: the cheap second signature that separates two
             # girls whose names sit inside the matcher's one-edit band.
             "patient_date_of_birth": _text(),

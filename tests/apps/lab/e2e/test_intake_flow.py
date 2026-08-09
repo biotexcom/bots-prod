@@ -96,7 +96,13 @@ class _StubEye:
                 if self.mode == "video_accept"
                 else DocType.OTHER.value
             )
-            return DocumentFacts(doc_type=doc_type, structured={}, parse_ok=True)
+            # F2-56 evolved: the clip's named organ routes it to the zone's
+            # video twin — an organ-less recording has no slot to fill.
+            return DocumentFacts(
+                doc_type=doc_type,
+                structured={"organs": ["малый таз"]},
+                parse_ok=True,
+            )
         # `foreign` = a form printed with ANOTHER girl's name: the matcher's
         # name gate escalates it, exactly as a wrong bланк should be handled.
         name = "Boshqa Odam" if self.mode == "foreign" else self.girl_name

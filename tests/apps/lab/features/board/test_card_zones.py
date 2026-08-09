@@ -152,7 +152,8 @@ def test_a_filling_card_shows_how_much_is_in(
         dates=CardDates(came_on=date(2026, 7, 27)),
     )
 
-    assert "🟩🟩🟩⬜⬜⬜⬜⬜" in card
+    # 12 of 39 (the F2-56-evolved surrogate panel) → 2 of 8 squares green.
+    assert "🟩🟩⬜⬜⬜⬜⬜⬜" in card
     assert BoardTemplates.bar_counter(12, _TOTAL) in card
 
 

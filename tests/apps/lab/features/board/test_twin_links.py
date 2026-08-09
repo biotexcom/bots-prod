@@ -313,9 +313,7 @@ async def test_the_confirm_row_appears_on_the_card_in_every_room(
     try:
         # The press landed in the UZ room; the handler edited that message
         # itself, so only the RU card is this method's business.
-        await svc.mirror_arrival_keyboard(
-            5, origin_group_id=uz_group, confirm="came"
-        )
+        await svc.mirror_arrival_keyboard(5, origin_group_id=uz_group, confirm="came")
     finally:
         await sender.stop()
 

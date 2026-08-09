@@ -48,6 +48,8 @@ from libs.flows.topic_turns import (
     TurnOutcome,
 )
 from libs.lab_link import CandidateLabSink
+from libs.models.enums import SpeakerRole
+from libs.rooms.roster import RoomRoster
 from libs.telegram.group_sender import GroupSender
 from tests.apps.lab.conftest import one_room
 from tests.apps.lab.services.conftest import _instant
@@ -89,6 +91,10 @@ class _Mocks:
         self.delivered.get_many.return_value = {}
         self.lab_partners = AsyncMock(spec=LabPartnersRepository)
         self.lab_partners.is_operator.return_value = True
+        # F4 (owner 2026-08-09): the brain listens only to THIS lab's operators —
+        # the handler resolves the speaker's role before enqueueing.
+        self.roster = AsyncMock(spec=RoomRoster)
+        self.roster.role_of.return_value = SpeakerRole.LAB_OPERATOR
 
 
 class _Deps(Provider):
@@ -103,6 +109,10 @@ class _Deps(Provider):
     @provide(scope=Scope.REQUEST)
     def repo(self) -> LabRepository:
         return self._m.repo
+
+    @provide(scope=Scope.REQUEST)
+    def roster(self) -> RoomRoster:
+        return self._m.roster
 
     @provide(scope=Scope.APP)
     def manager(self) -> LabDialogProcessManager:

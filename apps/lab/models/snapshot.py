@@ -60,6 +60,11 @@ class Slot(BaseModel):
     conclusion: str | None = None
     recommendation: str | None = None
     has_finding: bool = False
+    # Owner 2026-08-09: how many FILES this slot holds — grows only on a
+    # DOCUMENT slot's multi-page append (anketa pages); every other slot stays
+    # at 1. Additive with a default, so old persisted snapshots parse (the
+    # database.md §20 principle). The card renders «Anketa N fayl» from it.
+    file_count: int = 1
 
 
 class FileTrail(BaseModel):

@@ -25,7 +25,23 @@ from apps.lab.models.enums import LabProgram
 AFC_SLOT_ID = "us_pelvis_afc"  # donor pelvic УЗИ with antral-follicle count
 ANKETA_SLOT_ID = "anketa"  # регистратура paper questionnaire (multi-page document)
 BLOOD_SLOT_ID = "blood_group_rh"  # group + Rh — feeds contacts.blood_type
-UZI_VIDEO_SLOT_ID = "uzi_video"  # F2-56: ONE mandatory УЗИ video per send
+
+# F2-56 evolved (owner 2026-08-09, live acceptance): the single «Видео УЗИ»
+# slot became a video TWIN per ultrasound zone in the program's own panel —
+# five separate clips fill one each, one combined sweep fills every zone it
+# names. Keys = the zone CONCLUSION slot (the donor AFC pelvic variant maps to
+# the same pelvic video), values = its video slot. The matcher resolves a
+# clip's organ words to the CONCLUSION slot (that is where the organ stems
+# live), then follows this map to the video twin.
+VIDEO_TWIN_BY_US_SLOT: dict[str, str] = {
+    "us_pelvis": "us_video_pelvis",
+    AFC_SLOT_ID: "us_video_pelvis",
+    "us_abdomen": "us_video_abdomen",
+    "us_kidneys_bladder": "us_video_kidneys_bladder",
+    "us_thyroid": "us_video_thyroid",
+    "us_breast": "us_video_breast",
+}
+UZI_VIDEO_SLOT_IDS: frozenset[str] = frozenset(VIDEO_TWIN_BY_US_SLOT.values())
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,7 +95,10 @@ _ALIASES: dict[str, tuple[str, ...]] = {
     "blood_group_rh": ("группа крови", "резус", "qon guruhi", "rezus"),
     "fasting_glucose": ("глюкоза", "сахар крови", "glyukoza", "glucose"),
     "hba1c": ("HbA1c", "гликированный гемоглобин", "гликозилированный гемоглобин"),
-    "homa_ir": ("HOMA", "индекс HOMA", "инсулинорезистентност"),
+    # NO bare «homa» stem: it substring-matches inside «trachomatis» and ate a
+    # chlamydia row live (2026-08-09). Real blanks print «HOMA-IR» or «Индекс
+    # инсулинорезистентности (HOMA-IR)» — both still match below.
+    "homa_ir": ("HOMA-IR", "индекс HOMA", "инсулинорезистентност"),
     "total_bilirubin": ("билирубин", "bilirubin"),
     "alt": ("АЛТ", "аланинаминотрансфераза"),
     "ast": ("АСТ", "аспартатаминотрансфераза"),
@@ -166,9 +185,34 @@ _ALIASES: dict[str, tuple[str, ...]] = {
     ),
     "amh": ("АМГ", "AMH", "антимюллеров", "anti-Mullerian"),
     "infection_smears": ("мазок на инфекции", "мазки на инфекции", "мазок на флору"),
-    AFC_SLOT_ID: ("антральных фолликулов", "подсчёт фолликулов", "antral follikula"),
-    UZI_VIDEO_SLOT_ID: ("видео УЗИ", "UZI videosi"),
+    # The AFC pelvic variant REPLACES us_pelvis on donor programs (they never
+    # coexist in one panel), so it must carry the same pelvic ORGAN stems — a
+    # donor's pelvic clip or organ-titled conclusion has no other slot to
+    # resolve to.
+    AFC_SLOT_ID: (
+        "антральных фолликулов",
+        "подсчёт фолликулов",
+        "antral follikula",
+        "УЗИ малого таза",
+        "УЗИ ОМТ",
+        "органов малого таза",
+        "малый таз",
+        "pelvis",
+        "kichik tos",
+        "матк",
+        "яичник",
+        "придатк",
+        "эндометри",
+        "uterus",
+        "ovar",
+        "bachadon",
+        "tuxumdon",
+    ),
     ANKETA_SLOT_ID: ("анкета", "anketa"),
+    # Video slots carry NO organ stems on purpose: organ words must keep
+    # resolving to exactly ONE slot (the conclusion slot) from a paper title;
+    # the video twin is reached only through VIDEO_TWIN_BY_US_SLOT, and only
+    # for an actual video file.
 }
 
 
@@ -213,7 +257,23 @@ _AFC_PELVIS_ITEM = _us(
     "Kichik tos UZI + antral follikulalar soni",
     "УЗИ малого таза + подсчёт антральных фолликулов",
 )
-_UZI_VIDEO_ITEM = _us(UZI_VIDEO_SLOT_ID, "UZI videosi", "Видео УЗИ")
+_VIDEO_PELVIS = _us(
+    "us_video_pelvis", "Kichik tos UZI videosi", "Видео УЗИ малого таза"
+)
+_VIDEO_ABDOMEN = _us(
+    "us_video_abdomen", "Qorin bo'shlig'i UZI videosi", "Видео УЗИ брюшной полости"
+)
+_VIDEO_KIDNEYS = _us(
+    "us_video_kidneys_bladder",
+    "Buyraklar va siydik pufagi UZI videosi",
+    "Видео УЗИ почек и мочевого пузыря",
+)
+_VIDEO_THYROID = _us(
+    "us_video_thyroid", "Qalqonsimon bez UZI videosi", "Видео УЗИ щитовидной железы"
+)
+_VIDEO_BREAST = _us(
+    "us_video_breast", "Ko'krak bezlari UZI videosi", "Видео УЗИ молочных желёз"
+)
 
 _SURROGATE: tuple[PanelItem, ...] = (
     _a("cbc_esr", "Umumiy qon tahlili + EChT", "Общий анализ крови + СОЭ"),
@@ -257,7 +317,11 @@ _SURROGATE: tuple[PanelItem, ...] = (
     ),
     _us("us_thyroid", "Qalqonsimon bez UZI", "УЗИ щитовидной железы"),
     _us("us_breast", "Ko'krak bezlari UZI", "УЗИ молочных желёз"),
-    _UZI_VIDEO_ITEM,
+    _VIDEO_PELVIS,
+    _VIDEO_ABDOMEN,
+    _VIDEO_KIDNEYS,
+    _VIDEO_THYROID,
+    _VIDEO_BREAST,
     _ANKETA_ITEM,
 )
 
@@ -272,7 +336,8 @@ _DONOR: tuple[PanelItem, ...] = (
     _a("syphilis", "Zaxm (sifilis)", "Сифилис"),
     _a("infection_smears", "Infeksiyalarga surtmalar", "Мазки на инфекции"),
     _us("us_breast", "Ko'krak bezlari UZI", "УЗИ молочных желёз"),
-    _UZI_VIDEO_ITEM,
+    _VIDEO_PELVIS,
+    _VIDEO_BREAST,
     _ANKETA_ITEM,
 )
 

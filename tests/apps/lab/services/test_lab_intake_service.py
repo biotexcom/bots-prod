@@ -3123,3 +3123,110 @@ async def test_no_rejection_is_ever_copied_from_the_trail(
     )
 
     svc._prefetcher.claim.assert_awaited()  # fresh read, no copy
+
+
+# ---- owner 2026-08-09: the hybrid — unresolved rows resolved by the brain --
+
+
+def _stub_eye_with_unmatched_row(svc: Any) -> None:
+    """A biochem-style form: АЛТ matches, «Гликолизированный гемоглобин» (the
+    lab's misspelling) matches nothing by dictionary."""
+    facts = DocumentFacts(
+        doc_type="analysis_form",
+        structured={
+            "patient_name": "X",
+            "analyses": [
+                {
+                    "name": "БИОХИМИЧЕСКИЕ АНАЛИЗЫ",
+                    "rows": [
+                        {"name": "АЛТ", "value": "24", "unit": "U/l"},
+                        {
+                            "name": "Гликолизированный гемоглобин",
+                            "value": "5.9",
+                            "unit": "%",
+                        },
+                    ],
+                }
+            ],
+        },
+        parse_ok=True,
+    )
+    svc._prefetcher.claim = AsyncMock(return_value=facts)
+
+
+def _dialog_answering(text: str) -> Any:
+    async def _gen(*_a: Any, **_kw: Any):
+        yield SimpleNamespace(kind="end", text=text)
+
+    dialog = MagicMock()
+    dialog.send = _gen
+    return dialog
+
+
+async def test_an_unmatched_row_is_placed_by_the_brains_mapping(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    svc, repo, sid = await make_intake_service(LabProgram.SURROGATE)
+    _stub_eye_with_unmatched_row(svc)
+    svc._dialog = _dialog_answering(
+        '[[FACTS: {"kind": "row_mapping", "mappings": '
+        '[{"row": "Гликолизированный гемоглобин", "slot": "hba1c", "note": ""}]}]]'
+    )
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="document",
+        group_id=-100,
+        thread_id=9,
+        operator_id=1,
+    )
+    snap = await repo.read_snapshot(sid)
+    filled = {s.panel_item for s in snap.slots if s.filled}
+    assert "alt" in filled  # the dictionary's own hit
+    assert "hba1c" in filled  # the brain's meaning-hit
+
+
+async def test_a_refused_mapping_forks_a_rows_note_and_files_the_rest(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    svc, repo, sid = await make_intake_service(LabProgram.SURROGATE)
+    svc._conductor = AsyncMock()
+    _stub_eye_with_unmatched_row(svc)
+    svc._dialog = _dialog_answering(
+        '[[FACTS: {"kind": "row_mapping", "mappings": '
+        '[{"row": "Гликолизированный гемоглобин", "slot": null, '
+        '"note": "another test"}]}]]'
+    )
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="document",
+        group_id=-100,
+        thread_id=9,
+        operator_id=1,
+    )
+    snap = await repo.read_snapshot(sid)
+    filled = {s.panel_item for s in snap.slots if s.filled}
+    assert "alt" in filled and "hba1c" not in filled
+    _key, line = svc._conductor.submit.await_args.args
+    assert "reason=rows_unmatched" in line.text
+    assert "another test" in line.text
+
+
+async def test_a_dead_brain_degrades_loudly_and_still_files_the_matched_part(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    svc, repo, sid = await make_intake_service(LabProgram.SURROGATE)
+    _stub_eye_with_unmatched_row(svc)
+    svc._dialog = None  # no dialog manager wired
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="document",
+        group_id=-100,
+        thread_id=9,
+        operator_id=1,
+    )
+    snap = await repo.read_snapshot(sid)
+    filled = {s.panel_item for s in snap.slots if s.filled}
+    assert "alt" in filled  # degraded to the dictionary result, never blocked

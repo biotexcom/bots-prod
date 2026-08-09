@@ -105,9 +105,7 @@ async def test_a_sink_failure_never_un_posts_the_answer() -> None:
     pages and is swallowed — it must not take the fate write down with it."""
     from libs.flows.fate_seams import dispatch_answer_posted
 
-    async def _boom(
-        body: str, facts: dict[str, Any], msg_ids: tuple[int, ...]
-    ) -> None:
+    async def _boom(body: str, facts: dict[str, Any], msg_ids: tuple[int, ...]) -> None:
         raise RuntimeError("sink down")
 
     with structlog.testing.capture_logs() as logs:
@@ -295,6 +293,4 @@ async def test_a_marker_only_reply_never_posts_a_bare_confirm_question() -> None
     # The suppression branch guards the fallback: a declined confirm screen
     # (the lab) goes silent before the bare confirm question is composed.
     assert "brain_dialog_bare_confirm_suppressed" in src
-    assert src.index("return None") < src.index(
-        "return FlowPrompts.confirm_question()"
-    )
+    assert src.index("return None") < src.index("return FlowPrompts.confirm_question()")

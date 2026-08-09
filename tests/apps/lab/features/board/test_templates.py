@@ -1,6 +1,5 @@
 """Bilingual board templates — UZ branch is mandatory (templates.md §11)."""
 
-
 from apps.lab.features.board.templates import (
     BRAIN_WORDED_VERDICTS,
     SILENT_VERDICTS,

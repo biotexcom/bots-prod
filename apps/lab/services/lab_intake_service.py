@@ -39,7 +39,7 @@ from structlog.contextvars import bound_contextvars
 
 from apps.lab.config import LabConfig
 from apps.lab.features.board.card_sync import CardSyncDeps, sync_card_copies
-from apps.lab.features.board.panels import BLOOD_SLOT_ID
+from apps.lab.features.board.panels import BLOOD_SLOT_ID, panel_items
 from apps.lab.features.board.render import OPERATOR_ROOM_LANGUAGE, force_lang
 from apps.lab.features.board.templates import (
     BRAIN_WORDED_VERDICTS,
@@ -61,6 +61,7 @@ from apps.lab.services.slot_matcher import (
 )
 from apps.lab.services.slotting import (
     MAX_AGE_DAYS,
+    SlotDecision,
     SlottingInput,
     apply_slotting,
     is_complete,
@@ -1461,6 +1462,11 @@ class LabIntakeService:
                     error=f"no conductor for escalation {verdict.reason.value}"
                 )
             return _MatchOutcome(forked=True)
+        if verdict.unresolved_rows:
+            # Owner 2026-08-09 (the hybrid): rows the dictionary could not
+            # place go to the BRAIN, which picks a panel item by MEANING —
+            # or refuses humanly. Never silent loss again.
+            verdict = await self._resolve_rows_with_brain(ctx, verdict, snapshot)
         logger.info(
             "lab_slot_matched",
             file_id=ctx.file_id,
@@ -1770,6 +1776,145 @@ class LabIntakeService:
             await self._sync_card(send_id, group_id, snapshot)
             logger.info("lab_collected_confirmed", send_id=send_id)
         return None
+
+    async def _resolve_rows_with_brain(
+        self,
+        ctx: _FileCtx,
+        verdict: SlottingInput,
+        snapshot: LabSnapshot,
+    ) -> SlottingInput:
+        """The hybrid's second layer (owner 2026-08-09): rows the alias
+        dictionary could not place are mapped BY MEANING in one direct brain
+        turn — strictly onto her own panel ids, validated by code. A row the
+        brain refuses (a related-but-DIFFERENT test, «общий Т3» vs «свободный
+        Т3») is not filed; its human sentence rides a `rows_unmatched` fork.
+        The brain failing entirely degrades to today's behaviour — the matched
+        part still files, the loss is at least LOUD."""
+        rows = verdict.unresolved_rows
+        panel = {
+            item.id: item.label_ru
+            for item in panel_items(snapshot.program)
+            if any(s.panel_item == item.id for s in snapshot.slots)
+        }
+        row_lines = "\n".join(f"- {r.name} ({r.why})" for r in rows)
+        panel_lines = "\n".join(f"- {pid}: {label}" for pid, label in panel.items())
+        prompt = (
+            "ROLE: lab-row-mapping\n"
+            f"PLACE: send {ctx.send_id}\n"
+            "These printed analysis rows matched no panel item by dictionary:\n"
+            f"{row_lines}\n"
+            "Her panel (id: name):\n"
+            f"{panel_lines}\n"
+            "Map each row to the ONE panel id that is THE SAME analysis by "
+            "meaning — spelling, language and lab-specific wording may differ. "
+            "A related but DIFFERENT test is NOT a match (total vs free "
+            "hormone, общий vs свободный, IgG vs IgM): use null and say why "
+            "in `note`, one short human clause. Answer with NOTHING but the "
+            "facts line:\n"
+            '[[FACTS: {"kind": "row_mapping", "mappings": [{"row": "…", '
+            '"slot": "<panel id or null>", "note": "…"}]}]]'
+        )
+        mappings = await self._run_row_mapping_turn(ctx.send_id, prompt)
+        if mappings is None:
+            return verdict
+        by_name = {r.name: r for r in rows}
+        taken = {d.panel_item for d in verdict.decisions}
+        added: list[SlotDecision] = []
+        notes: list[str] = []
+        for m in mappings:
+            row = by_name.get(str(m.get("row", "")))
+            slot = m.get("slot")
+            if row is None:
+                continue
+            if isinstance(slot, str) and slot in panel and slot not in taken:
+                taken.add(slot)
+                added.append(
+                    SlotDecision(
+                        panel_item=slot,
+                        analysis_name=row.name,
+                        parameters=row.parameters,
+                    )
+                )
+            else:
+                note = str(m.get("note", "") or "").strip()
+                notes.append(f"{row.name}: {note}" if note else row.name)
+        logger.info(
+            "lab_row_mapping_applied",
+            send_id=ctx.send_id,
+            file_id=ctx.file_id,
+            mapped=[d.panel_item for d in added],
+            unmapped=len(notes),
+        )
+        if notes and self._conductor is not None:
+            record = await self._files.by_telegram_file_id(ctx.file_id)
+            head = file_marker_line(
+                record.id if record is not None else None,
+                FileCategory.ANALYSIS_FORM,
+            )
+            marker = (
+                f"{head} [refused: reason=rows_unmatched rows='{'; '.join(notes)}'] "
+                f"{verdict.seen_description}".rstrip()
+            )
+            await self._conductor.submit(
+                TopicKey(chat_id=ctx.group_id, thread_id=ctx.thread_id),
+                TopicLine(
+                    message_id=ctx.source_message_id or 0,
+                    from_id=ctx.operator_id,
+                    text=marker,
+                    surface=Surface.LAB_OPERATOR.value,
+                    ts=now_tashkent().isoformat(),
+                    file_id=ctx.file_id,
+                    file_kind=ctx.file_kind,
+                ),
+            )
+        if not added:
+            return verdict
+        merged = [*verdict.decisions, *added]
+        return dataclasses.replace(
+            verdict,
+            decisions=merged,
+            in_panel=bool(merged),
+            unresolved_rows=[],
+        )
+
+    async def _run_row_mapping_turn(
+        self, send_id: int, prompt: str
+    ) -> list[dict[str, Any]] | None:
+        """One direct turn on the topic operator; None = degrade (loud)."""
+        if self._dialog is None:
+            logger.warning("lab_row_mapping_no_dialog", send_id=send_id)
+            return None
+        logger.info("lab_row_mapping_started", send_id=send_id)
+        final_text = ""
+        try:
+            async for event in self._dialog.send(
+                send_id, prompt, remember=True, tool_context=None
+            ):
+                if event.kind == "error":
+                    logger.warning(
+                        "lab_row_mapping_failed", send_id=send_id, error=event.text
+                    )
+                    return None
+                if event.kind in {"end", "text"}:
+                    final_text = event.text or final_text
+        except Exception:
+            logger.exception("lab_row_mapping_raised", send_id=send_id)
+            return None
+        facts_raw = parse_reply_markers(final_text).facts
+        if not facts_raw:
+            logger.warning("lab_row_mapping_no_facts", send_id=send_id)
+            return None
+        try:
+            facts = json.loads(facts_raw)
+        except (TypeError, ValueError):
+            logger.warning("lab_row_mapping_unparseable", send_id=send_id)
+            return None
+        mappings = facts.get("mappings")
+        if not isinstance(mappings, list):
+            logger.warning("lab_row_mapping_shapeless", send_id=send_id)
+            return None
+        logger.info("lab_row_mapping_completed", send_id=send_id, count=len(mappings))
+        return [m for m in mappings if isinstance(m, dict)]
 
     async def _compose_collected_summary(
         self, send_id: int, *, operator_id: int

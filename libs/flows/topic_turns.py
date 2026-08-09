@@ -51,6 +51,8 @@ QUEUE_TTL_S = 604_800
 _RETRY_BACKOFF_S: tuple[float, ...] = (60.0, 300.0, 900.0, 1800.0, 3600.0)
 # The Redis heartbeat the watchman reads — refreshed after every committed turn.
 TURN_HEARTBEAT_KEY = "observer:last_turn_done"
+
+
 # The clinic's working window (Tashkent) — the watchman only pages inside it.
 class WorkingDay(NamedTuple):
     """Named hours (post-work review: the bare 2-tuple read as magic numbers)."""
@@ -84,6 +86,7 @@ def working_hours_elapsed(since: datetime, now: datetime) -> timedelta:
         day += timedelta(days=1)
     return total
 
+
 # The REBUILD preamble (§4.18-A4): the previous draft was discarded because newer
 # lines arrived — the brain answers the full picture, not the reply nobody saw.
 # Shared verbatim by every batch runner (doctor + lab) so the two never drift.
@@ -91,6 +94,7 @@ REBUILD_LINE = (
     "REBUILD: your previous reply was NOT delivered — new lines arrived first; "
     "answer on the full picture."
 )
+
 
 class TurnOutcome(StrEnum):
     """What one batch turn did — the runner's verdict to the conductor."""

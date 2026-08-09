@@ -144,9 +144,7 @@ async def _on_disp_ask(
     if data is None:
         return
 
-    await call_state.set_pending_disposition(
-        telegram_id, contact_id, disposition.value
-    )
+    await call_state.set_pending_disposition(telegram_id, contact_id, disposition.value)
     logger.info(
         "disposition_confirm_shown",
         telegram_id=telegram_id,

@@ -39,7 +39,8 @@ from libs.flows.topic_turns import (
 )
 from libs.lab_link import CandidateLabSink
 from libs.llm.engine.claude_process_manager import StreamEvent
-from libs.models.enums import Surface
+from libs.models.enums import SpeakerRole, Surface
+from libs.rooms.roster import RoomRoster
 from libs.telegram.group_sender import GroupSender
 from tests.apps.lab.conftest import one_room
 from tests.mock_server.helpers import topic_storage_key
@@ -64,6 +65,10 @@ class _Mocks:
         self.bot = AsyncMock(spec=Bot)
         self.bot.id = 1
         self.bot.send_message.return_value = MagicMock(message_id=700)
+        # F4 (owner 2026-08-09): the handler resolves the speaker's role —
+        # only THIS lab's operators reach the brain.
+        self.roster = AsyncMock(spec=RoomRoster)
+        self.roster.role_of.return_value = SpeakerRole.LAB_OPERATOR
 
 
 class _Deps(Provider):
@@ -84,6 +89,10 @@ class _Deps(Provider):
     @provide(scope=Scope.REQUEST)
     def repo(self) -> LabRepository:
         return self._m.repo
+
+    @provide(scope=Scope.REQUEST)
+    def roster(self) -> RoomRoster:
+        return self._m.roster
 
     @provide(scope=Scope.APP)
     def manager(self) -> LabDialogProcessManager:

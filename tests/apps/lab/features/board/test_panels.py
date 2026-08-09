@@ -13,23 +13,33 @@ def _ids(program: LabProgram) -> set[str]:
     return {i.id for i in panel_items(program)}
 
 
-def test_surrogate_has_six_distinct_ultrasound_slots() -> None:
+def test_surrogate_has_ten_ultrasound_slots_five_zones_plus_video_twins() -> None:
+    # F2-56 evolved (owner 2026-08-09): the single «Видео УЗИ» slot became a
+    # video twin per ultrasound zone.
     items = panel_items(LabProgram.SURROGATE)
     us = [i for i in items if i.kind == "ultrasound"]
-    assert len(us) == 6
     assert {i.id for i in us} == {
         "us_pelvis",
         "us_abdomen",
         "us_kidneys_bladder",
         "us_thyroid",
         "us_breast",
-        "uzi_video",
+        "us_video_pelvis",
+        "us_video_abdomen",
+        "us_video_kidneys_bladder",
+        "us_video_thyroid",
+        "us_video_breast",
     }
 
 
-def test_donor_has_three_ultrasound_slots() -> None:
+def test_donor_has_two_zones_plus_their_video_twins() -> None:
     us = [i for i in panel_items(LabProgram.DONOR) if i.kind == "ultrasound"]
-    assert {i.id for i in us} == {"us_pelvis_afc", "us_breast", "uzi_video"}
+    assert {i.id for i in us} == {
+        "us_pelvis_afc",
+        "us_breast",
+        "us_video_pelvis",
+        "us_video_breast",
+    }
 
 
 def test_surrogate_donor_pelvic_is_afc_variant() -> None:

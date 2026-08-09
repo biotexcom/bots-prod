@@ -1261,8 +1261,8 @@ async def test_a_carried_send_starts_from_the_previous_panel(
     await drain_pending_surface_tasks()
 
     saved = repo.set_snapshot.await_args.args[1]
-    assert len(saved.slots) == 37
-    assert sum(1 for s in saved.slots if s.filled) == 34
+    assert len(saved.slots) == 41
+    assert sum(1 for s in saved.slots if s.filled) == 38
     assert {s.panel_item for s in saved.slots if not s.filled} == {
         "amh",
         "infection_smears",
@@ -1350,7 +1350,7 @@ async def test_a_send_without_a_carry_is_born_empty(
     await drain_pending_surface_tasks()
 
     saved = repo.set_snapshot.await_args.args[1]
-    assert len(saved.slots) == 35
+    assert len(saved.slots) == 39
     assert not any(s.filled for s in saved.slots)
     # No carry pointer was followed — the carry branch never ran.
     assert not any(e["event"] == "lab_send_carried_forward" for e in logs)

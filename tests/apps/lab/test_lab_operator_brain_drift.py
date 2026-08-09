@@ -10,14 +10,15 @@ from pathlib import Path
 
 
 def test_the_brain_holds_the_two_hands_and_their_discipline() -> None:
-    """The manager's word is a command: the brain files or discards a file ONLY
-    through its two hands, and never claims the deed without the call. The old
-    «cannot file a result» pin died with the hands' arrival — what survives of
-    it is the words-follow-the-tool discipline."""
+    """The manager's word is a command: the brain files a file ONLY through its
+    place hand, never claims the deed without the call, and NOTHING is ever
+    deleted (owner 2026-08-09) — a wrong file is simply not filed."""
     brain = Path("ai/surfaces/lab-operator/CLAUDE.md").read_text()
     assert "place_file" in brain
-    assert "discard_file" in brain
+    assert "discard_file" not in brain  # nothing is ever deleted (owner 2026-08-09)
+    assert "Nothing is ever DELETED" in brain
     assert "without the tool call" in brain
+    assert "silence-on-success" in brain  # the confirm-after-command exception
 
 
 def test_guess_first_and_tool_tokens_survive() -> None:
@@ -63,7 +64,9 @@ def test_fix6_interface_tokens_are_pinned() -> None:
         # — code calls the write path, the words are still the brain's.
         "composed_ru",
         "composed_uz",
-        "uzi_video",
+        # F2-56 evolved (owner 2026-08-09): the single `uzi_video` slot became
+        # per-organ video slots — the brain must still teach the video ask.
+        "video slot",
         "[[REPLY:",
         "[#",
     ):

@@ -188,3 +188,64 @@ async def test_claude_lives_in_the_labs_own_room_and_nowhere_else() -> None:
     assert any(e["event"] == "lab_dialog_line_not_in_primary_room" for e in logs)
     # The send is never even looked up — the room decides first.
     repo.by_thread.assert_not_awaited()
+
+
+# -- owner 2026-08-09: the brain answers ONLY this lab's own operators -------
+
+
+async def _run_with_roster(
+    msg: Message, conductor: AsyncMock, send: LabSend, role: object
+) -> None:
+    from libs.rooms.roster import RoomRoster
+
+    state = AsyncMock(spec=FSMContext)
+    state.get_data.return_value = {}
+    roster = AsyncMock(spec=RoomRoster)
+    roster.role_of.return_value = role
+    await submit_lab_dialog_line(
+        msg, state, _REGISTRY, _repo(send), conductor, AsyncMock(), roster
+    )
+
+
+async def test_an_operators_addressed_line_enters(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    from libs.models.enums import SpeakerRole
+
+    conductor = AsyncMock(spec=TopicTurnConductor)
+    send = make_lab_send(send_id=5, lab_id=LAB_ID, topic_thread_id=THREAD_ID)
+    await _run_with_roster(
+        _message(reply_to_message=_quoted(from_bot=True)),
+        conductor,
+        send,
+        SpeakerRole.LAB_OPERATOR,
+    )
+    conductor.submit.assert_awaited_once()
+
+
+async def test_a_managers_addressed_line_never_wakes_the_brain(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    # Mirrored like any line — but the dialog belongs to the lab's operators.
+    from libs.models.enums import SpeakerRole
+
+    conductor = AsyncMock(spec=TopicTurnConductor)
+    send = make_lab_send(send_id=5, lab_id=LAB_ID, topic_thread_id=THREAD_ID)
+    await _run_with_roster(
+        _message(reply_to_message=_quoted(from_bot=True)),
+        conductor,
+        send,
+        SpeakerRole.MANAGER,
+    )
+    conductor.submit.assert_not_awaited()
+
+
+async def test_a_non_member_never_wakes_the_brain(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    conductor = AsyncMock(spec=TopicTurnConductor)
+    send = make_lab_send(send_id=5, lab_id=LAB_ID, topic_thread_id=THREAD_ID)
+    await _run_with_roster(
+        _message(reply_to_message=_quoted(from_bot=True)), conductor, send, None
+    )
+    conductor.submit.assert_not_awaited()

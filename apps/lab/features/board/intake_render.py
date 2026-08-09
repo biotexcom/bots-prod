@@ -25,7 +25,7 @@ from libs.core.timezone import TASHKENT
 
 if TYPE_CHECKING:
     from apps.lab.models.send import LabSend
-    from apps.lab.models.snapshot import LabSnapshot
+    from apps.lab.models.snapshot import LabSnapshot, Slot
 
 
 # `file_reply` (the per-verdict canned reply) is GONE — owner 2026-08-09: no
@@ -189,7 +189,7 @@ def checklist_groups(
     out: list[tuple[str, tuple[tuple[str, bool], ...]]] = []
     for title, kind, is_document in specs:
         rows = tuple(
-            (displays.get(slot.panel_item, slot.panel_item), slot.filled)
+            (_row_label(displays, slot, is_document=is_document), slot.filled)
             for slot in snapshot.slots
             if items.get(slot.panel_item)
             and items[slot.panel_item].kind == kind
@@ -198,3 +198,13 @@ def checklist_groups(
         if rows:
             out.append((title, rows))
     return tuple(out)
+
+
+def _row_label(displays: dict[str, str], slot: Slot, *, is_document: bool) -> str:
+    """A slot's row text. A multi-page DOCUMENT slot carries its live page
+    count — plain, no parentheses (owner 2026-08-09): «Anketa 2 fayl» /
+    «Анкета 2 файла», growing as pages land. One file → just the name."""
+    label = displays.get(slot.panel_item, slot.panel_item)
+    if is_document and slot.filled and slot.file_count > 1:
+        return f"{label} {BoardTemplates.file_count(slot.file_count)}"
+    return label

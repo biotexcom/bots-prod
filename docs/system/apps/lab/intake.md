@@ -95,12 +95,12 @@ which the intake service tells apart by the escalation detail substring
   natively) OR `ClaudeVisionReader` (the Opus 5 document-reader manager — owner
   2026-07-27 — + the ffmpeg montage) — bulk lab forms / video read Gemini first, the other eye is the
   fallback on `unreadable`. Never judges/slots. For an
-  ultrasound video it reports the **region(s)** shown (pelvis · abdomen · kidneys +
-  bladder · thyroid · breast) or "ultrasound, region unclear" — informational only
-  now (fix-3 F2-51/F2-56): the operator (denied `Read`) always fills the ONE
-  mandatory `uzi_video` slot for a video, never a per-zone `us_*` slot regardless of
-  which region(s) the reader names (LAB2d). Full technical detail:
-  `docs/system/libs/vision/vision-capture.md`.
+  ultrasound video it reports the **organ(s)** shown (pelvis · abdomen · kidneys +
+  bladder · thyroid · breast) or "ultrasound, region unclear" — and since F2-56
+  evolved (owner 2026-08-09) the named organs ARE the routing input: CODE resolves
+  each to the zone's per-organ VIDEO slot (`us_video_*`) plus the zone's conclusion
+  slot (owner 2026-08-07 — a lab that ships only recordings still completes the
+  zone). Full technical detail: `docs/system/libs/vision/vision-capture.md`.
 - **CODE — two pure modules, no I/O.** `lab/services/slot_matcher.py::match_perception`
   (lab-one §4.12) turns ONE reading + her panel into either a `SlottingInput` or an
   `Escalation`; `lab/services/slotting.py::apply_slotting` (UNCHANGED) then owns
@@ -117,8 +117,11 @@ rule escalates on ambiguity rather than guessing. Order is load-bearing —
 `unreadable` first, because an unreadable file has no reliable name and no reliable
 analysis list, so no later rule may fire on its empty fields (the same reason
 `apply_slotting` checks its own unreadable flag first):
-1. **Video** (`file_kind == "video"` with a usable read) → `_video_verdict`: always the
-   ONE mandatory `uzi_video` slot, never a per-zone `us_*` (§9b).
+1. **Video** (`file_kind == "video"` with a usable read) → `_video_verdict`: each
+   eye-named organ resolves (via the organ stems, then `VIDEO_TWIN_BY_US_SLOT`) to
+   its per-organ video slot + its conclusion slot; a real УЗИ clip naming NO
+   recognizable organ yields no decision → the brain-worded not-in-panel reply,
+   never a guessed slot (§9b).
 2. **Routing escalation** — unreadable / unparsed → `UNREADABLE`; a `doc_type` in
    `_NON_ANALYSIS` (passport · selfie · receipt · screenshot · document · other) →
    `NON_ANALYSIS`. A still typed `ULTRASOUND_VIDEO` is re-read as `CONCLUSION` — a
@@ -432,16 +435,20 @@ into `slot_matcher.py`, where it validates the EYE's typed output instead.
 - **Panels** — `lab/features/board/panels.py`: `PanelItem{id, display, kind, label_ru,
   is_document}` (ф3 §4.6: `label_ru` = the RU medical term that rides the sink payload;
   `is_document` marks a paper document — the анкета — that has no freshness dedup);
-  ultrasound split into specific sub-slots (surrogate 6, donor 3 — fix-3 F2-56 added
-  ONE mandatory `uzi_video` slot to every program, beside the per-zone paper-form
-  slots). `id` is the slot key; `display` the UZ label. Module constants
-  `AFC_SLOT_ID`/`ANKETA_SLOT_ID`/`BLOOD_SLOT_ID`/`UZI_VIDEO_SLOT_ID` (ф3 §5.1, F2-56)
-  centralize the special slot ids the seatbelt / анкета / blood hook / mandatory-video
-  gate key on; a drift-lock (`test_panel_special_slots_drift.py`) pins which
-  programs carry each. Counts: surrogate 35, surrogate+donor 37, donor 12 (ф3: анкета
-  added to all; `fluorography` dropped from donor/surrogate+donor; the donor +
-  surrogate+donor pelvic УЗИ is the antral-follicle-count variant `us_pelvis_afc`;
-  fix-3 F2-56 added the mandatory `uzi_video` slot to every program, +1 each).
+  ultrasound split into specific sub-slots, each zone with a VIDEO twin (F2-56
+  evolved, owner 2026-08-09: the single `uzi_video` slot became a `us_video_*`
+  twin per ultrasound zone of the program's own panel — surrogate 5 zones + 5
+  twins, donor 2 + 2). `id` is the slot key; `display` the UZ label. Module
+  constants `AFC_SLOT_ID`/`ANKETA_SLOT_ID`/`BLOOD_SLOT_ID` plus
+  `VIDEO_TWIN_BY_US_SLOT`/`UZI_VIDEO_SLOT_IDS` (ф3 §5.1, F2-56-evolved)
+  centralize the special slot ids the seatbelt / анкета / blood hook / video
+  routing key on; a drift-lock (`test_panel_special_slots_drift.py`) pins which
+  programs carry each (every program carries exactly the twins of its own
+  conclusion zones). Counts: surrogate 39, surrogate+donor 41, donor 13 (ф3:
+  анкета added to all; `fluorography` dropped from donor/surrogate+donor; the
+  donor + surrogate+donor pelvic УЗИ is the antral-follicle-count variant
+  `us_pelvis_afc`, which carries the same pelvic organ stems since us_pelvis is
+  absent from those panels).
 - **Freshness** — `MAX_AGE_DAYS=14` (fix-1 D4, owner: «2 weeks covers holidays»).
   ≤14d ACCEPTED · >14d REJECTED_OLD (undated forms stay accepted). The 8-60-day
   «accepted-stale» band is DEAD; `FileVerdict.ACCEPTED_STALE` + `Freshness` were
@@ -579,14 +586,16 @@ existing handler — no new guard. **Video is now accepted** (the LAB2 refusal
 `send_photo_not_video()` is removed): the video branch in `intake_file` acquires the
 file via `bot.get_file` (on-disk path, local server) and **captures the RAW video**
 (conduit-1a — Gemini reads the `gs://` object natively, no montage at intake), then
-runs the operator/`read_file`/slotting pipeline. **Fix-3 F2-56/F2-51 fixed a live bug
-here:** the per-zone ultrasound sub-slots (surrogate 5, donor 2 — the paper-form
-zones) are filled by their own PAPER FORM only; a video NEVER targets a per-zone slot
-anymore (the old ambiguous "which region?" prompt let the model mis-target one — the
-root cause of 5 lost УЗИ protocols). A video ALWAYS fills the separate mandatory
-`uzi_video` slot (one per program) instead. lab-one §4.13: the instruction that used to
-say so lived in `_build_prompt`, which is deleted with the operator run — the rule is
-now `slot_matcher._video_verdict`, which cannot target anything else.
+runs the operator/`read_file`/slotting pipeline. **F2-56 evolved (owner
+2026-08-09):** a video routes by the EYE-named organs, in CODE — each organ
+resolves through the conclusion-slot stems, then `VIDEO_TWIN_BY_US_SLOT`, to the
+zone's own `us_video_*` slot AND its conclusion slot (owner 2026-08-07: a lab
+that ships only recordings still completes the zone). Five separate clips fill
+one twin each; one combined sweep fills every zone it names. The original F2-56
+failure mode (a model mis-targeting a zone from an ambiguous prompt) stays
+impossible: the routing is `slot_matcher._video_verdict` — a pure dictionary
+walk, no prompt involved; a clip naming no recognizable organ yields NO decision
+and comes back as the brain-worded not-in-panel reply, never a guess.
 
 ### 9a. Frame pipeline — `libs/vision/frames.py` (conduit-1a: the FALLBACK path only)
 
@@ -629,15 +638,15 @@ event, reply `⚠️ Bu UZI videosi emas`.
 skipped (a clip is not a paper form); DOCUMENTS keep it (a PDF conclusion IS a form).
 Since a non-video is never УЗИ-gated, the photo/document path is byte-for-byte
 unchanged whatever the eye answers.
-**Mandatory `uzi_video` slot, not per-zone routing (fix-3 F2-56/F2-51 — supersedes the
-original LAB2d region-routing design).** An accepted УЗИ video ALWAYS fills the ONE
-`UZI_VIDEO_SLOT_ID = "uzi_video"` slot (`panels.py`, present on every program beside
-the per-zone paper-form slots) — it NEVER targets a specific `us_*` region slot,
-regardless of which region(s) the clip shows. lab-one §4.13 made this STRUCTURAL rather
-than instructed: `_video_verdict` hardcodes `_UZI_VIDEO_SLOT`, so no prompt wording is
-involved and no model can target a different slot. The eye may still report the
-region(s) shown or "ultrasound, region unclear" — informational only, never the input
-for picking a slot. The per-zone `us_*` slots
+**Per-organ video twins (F2-56 evolved, owner 2026-08-09 — supersedes both the
+original LAB2d region-routing design AND the single mandatory `uzi_video`
+slot).** An accepted УЗИ video fills the `us_video_*` twin of each zone the EYE
+names, plus that zone's conclusion slot (owner 2026-08-07). The routing stays
+STRUCTURAL, not instructed: `_video_verdict` resolves organ words through the
+conclusion-slot stems and `VIDEO_TWIN_BY_US_SLOT` (`panels.py`) — a pure
+dictionary walk, no prompt wording, no model picking slots. "Ultrasound, region
+unclear" now means NO fill → the brain-worded not-in-panel reply asks the lab
+which organs the clip shows. The per-zone `us_*` slots
 (pelvis/abdomen/kidneys+bladder/thyroid/breast) are filled ONLY by their own paper
 form. This closes the reproduced live bug: 5 real УЗИ protocol files were
 glance-classified `conclusion`, forked to the observer, and never slotted at all.

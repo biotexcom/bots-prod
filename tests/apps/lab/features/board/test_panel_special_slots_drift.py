@@ -9,7 +9,8 @@ from apps.lab.features.board.panels import (
     AFC_SLOT_ID,
     ANKETA_SLOT_ID,
     BLOOD_SLOT_ID,
-    UZI_VIDEO_SLOT_ID,
+    UZI_VIDEO_SLOT_IDS,
+    VIDEO_TWIN_BY_US_SLOT,
     panel_items,
 )
 from apps.lab.models.enums import LabProgram
@@ -38,8 +39,18 @@ def test_blood_slot_on_every_program() -> None:
     }
 
 
-def test_uzi_video_slot_on_every_program() -> None:
-    assert _carriers(UZI_VIDEO_SLOT_ID) == set(LabProgram)
+def test_every_program_carries_a_video_twin_for_each_of_its_us_slots() -> None:
+    """F2-56 evolved (owner 2026-08-09): the single «Видео УЗИ» slot became a
+    video twin per ultrasound zone — each program carries exactly the twins of
+    its own conclusion slots, so a program can never demand a video of a zone
+    it does not examine (nor examine a zone without wanting its recording)."""
+    for program in LabProgram:
+        ids = {i.id for i in panel_items(program)}
+        expected_twins = {
+            twin for us, twin in VIDEO_TWIN_BY_US_SLOT.items() if us in ids
+        }
+        assert expected_twins, f"{program.value} has no ultrasound zones at all"
+        assert ids & UZI_VIDEO_SLOT_IDS == expected_twins, program.value
 
 
 def test_every_panel_item_of_every_program_has_aliases() -> None:

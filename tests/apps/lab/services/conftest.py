@@ -14,7 +14,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
 
-from apps.lab.features.board.panels import panel_items
+from apps.lab.features.board.panels import UZI_VIDEO_SLOT_IDS, panel_items
 from apps.lab.models.enums import LabProgram
 from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.providers.dialog import LabDialogProcessManager
@@ -104,7 +104,25 @@ def _stub_eye(
 
     async def _claim(*_a: object, **_k: object) -> DocumentFacts:
         snap = await repo.read_snapshot(send_id)
-        slots = [s.panel_item for s in snap.slots]
+        if every_slot:
+            # A paper form cannot fill the per-organ VIDEO slots (F2-56
+            # evolved) — pre-fill them as «clips already sent», so the form
+            # completing every remaining slot still triggers the completion
+            # branch these tests exercise.
+            snap = snap.model_copy(
+                update={
+                    "slots": [
+                        s.model_copy(update={"filled": True})
+                        if s.panel_item in UZI_VIDEO_SLOT_IDS
+                        else s
+                        for s in snap.slots
+                    ]
+                }
+            )
+            await repo.set_snapshot(send_id, snap)
+        slots = [
+            s.panel_item for s in snap.slots if s.panel_item not in UZI_VIDEO_SLOT_IDS
+        ]
         return _facts_filling(slots if every_slot else slots[:1], snap.program)
 
     svc._prefetcher.claim = AsyncMock(side_effect=_claim)  # type: ignore[method-assign,union-attr]

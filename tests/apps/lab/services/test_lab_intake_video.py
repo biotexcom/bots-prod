@@ -35,10 +35,13 @@ async def test_video_captured_raw_not_montaged(
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     svc._bot.get_file = AsyncMock(return_value=_file("/data/videos/v1.mp4"))
 
-    # A real УЗИ recording: the matcher fills the video slot mechanically.
+    # A real УЗИ recording: its named organ resolves to the zone's video twin
+    # (F2-56 evolved) and the matcher fills it mechanically.
     svc._prefetcher.claim = AsyncMock(
         return_value=DocumentFacts(
-            doc_type=DocType.ULTRASOUND_VIDEO.value, structured={}, parse_ok=True
+            doc_type=DocType.ULTRASOUND_VIDEO.value,
+            structured={"organs": ["молочные железы"]},
+            parse_ok=True,
         )
     )
     ok = await svc.intake_file(

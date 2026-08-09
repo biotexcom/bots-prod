@@ -38,8 +38,9 @@ from apps.lab.repositories.lab_repo import LabRepository
 from libs.core.timezone import now_tashkent
 from libs.flows.brain_dialog import BrainDialogSG
 from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
-from libs.models.enums import Surface
+from libs.models.enums import SpeakerRole, Surface
 from libs.rooms.models import RoomLanguage
+from libs.rooms.roster import RoomRoster
 from libs.telegram.direct_address import is_direct_address
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import GENERAL_THREAD_ID
@@ -90,8 +91,11 @@ def create_lab_dialog_router() -> Router:
         repo: FromDishka[LabRepository],
         conductor: FromDishka[TopicTurnConductor],
         sender: FromDishka[GroupSender],
+        roster: FromDishka[RoomRoster],
     ) -> None:
-        await submit_lab_dialog_line(msg, state, registry, repo, conductor, sender)
+        await submit_lab_dialog_line(
+            msg, state, registry, repo, conductor, sender, roster
+        )
 
     return router
 
@@ -157,6 +161,7 @@ async def submit_lab_dialog_line(
     repo: LabRepository,
     conductor: TopicTurnConductor,
     sender: GroupSender,
+    roster: RoomRoster | None = None,
 ) -> None:
     """Decide whether one line is Claude's to answer, and enqueue it if so.
 
@@ -193,6 +198,21 @@ async def submit_lab_dialog_line(
             message_id=msg.message_id,
         )
         return
+    # Owner 2026-08-09: the brain answers ONLY this lab's own operators.
+    # A doctor, a clinic manager, the owner — their words are mirrored to the
+    # other room like any line, but they never wake Claude: the lab room's
+    # dialog is the lab's, and mixed-role chatter must not command the filing.
+    if roster is not None:
+        role = await roster.role_of(target.cfg.lab_id, msg.from_user.id)
+        if role is not SpeakerRole.LAB_OPERATOR:
+            logger.info(
+                "lab_dialog_line_not_operator",
+                send_id=target.send.id,
+                role=role.value if role is not None else None,
+                user_id=msg.from_user.id,
+                message_id=msg.message_id,
+            )
+            return
     force_lang(target.cfg.primary_room.language)
     await _retire_live_keyboards(msg, state, sender)
     line = TopicLine(

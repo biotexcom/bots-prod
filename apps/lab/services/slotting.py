@@ -70,6 +70,17 @@ class DobMismatch:
 
 
 @dataclass(frozen=True, slots=True)
+class UnresolvedRow:
+    """One printed row the alias dictionary could not place (the hybrid's
+    hand-off unit): the printed name, its measured rows, and WHY it is
+    unresolved («no_match» / «ambiguous: slot_a, slot_b»)."""
+
+    name: str
+    parameters: list[Parameter]
+    why: str
+
+
+@dataclass(frozen=True, slots=True)
 class SlottingInput:
     """One file's routing facts, fed to the code authority. Built by
     `slot_matcher.match_perception` since lab-one §4.12 (the conversational
@@ -107,6 +118,12 @@ class SlottingInput:
     # right after the name gate: the name MATCHED, which is the whole distinction
     # from REJECTED_FOREIGN.
     dob_mismatch: DobMismatch | None = None
+    # Owner 2026-08-09 (the hybrid): printed rows/analyses the alias dictionary
+    # could NOT place — no slot matched, or two did. They used to be dropped
+    # silently (the chlamydia/HbA1c/CMV losses); the intake now hands them to
+    # the brain, which picks a panel item BY MEANING or says, humanly, why a
+    # row does not belong. `apply_slotting` ignores the field entirely.
+    unresolved_rows: list[UnresolvedRow] = field(default_factory=list)
 
 
 def is_complete(snapshot: LabSnapshot) -> bool:
@@ -153,6 +170,8 @@ def _fill_decisions(
         # ф3 §4.2 анкета multi-page: a DOCUMENT slot has no form_date and its pages
         # legitimately repeat — a different-file_id page is accepted+appended, not
         # date-deduped (the J2 same-file_id idempotency above still no-ops).
+        # Owner 2026-08-09: a doc-slot append COUNTS its pages — the card
+        # renders «Anketa N fayl» live from `file_count`.
         slots[idx] = slot.model_copy(
             update={
                 "filled": True,
@@ -167,6 +186,7 @@ def _fill_decisions(
                 "has_finding": decision.has_finding,
                 "filled_by": operator_id,
                 "filled_at": now,
+                "file_count": (slot.file_count + 1) if (slot.filled and is_doc) else 1,
             }
         )
         filled_any = True

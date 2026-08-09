@@ -28,11 +28,16 @@ from typing import TYPE_CHECKING, Any, Final, Literal
 
 from apps.lab.features.board.panels import (
     ANKETA_SLOT_ID,
-    UZI_VIDEO_SLOT_ID,
+    VIDEO_TWIN_BY_US_SLOT,
     panel_items,
 )
 from apps.lab.models.snapshot import Parameter
-from apps.lab.services.slotting import DobMismatch, SlotDecision, SlottingInput
+from apps.lab.services.slotting import (
+    DobMismatch,
+    SlotDecision,
+    SlottingInput,
+    UnresolvedRow,
+)
 from libs.core.uzbek_latin import latinize_uzbek
 from libs.vision.prompt import DocType
 
@@ -361,7 +366,7 @@ def _organ_decisions(
     out: list[SlotDecision] = []
     for organ in _organs(facts):
         for slot_id in _slots_for(organ, panel):
-            if slot_id == UZI_VIDEO_SLOT_ID or slot_id in taken:
+            if slot_id in taken:
                 continue
             taken.add(slot_id)
             out.append(
@@ -379,30 +384,46 @@ def _organ_decisions(
 def _video_verdict(facts: DocumentFacts, snapshot: LabSnapshot) -> MatchVerdict:
     """A VIDEO is either her ultrasound recording or it is not — the code gate
     in `apply_slotting` then rejects a non-ultrasound video (a certain
-    rejection, D10), so nothing here needs a brain."""
+    rejection, D10), so nothing here needs a brain.
+
+    Owner 2026-08-09 (F2-56 evolved): the single «Видео УЗИ» slot is gone —
+    each ultrasound zone has its own video twin. A clip's organ words resolve
+    to the zone CONCLUSION slot (where the organ stems live); the fill goes to
+    that slot's video twin AND (2026-08-07, kept) the conclusion slot itself,
+    so a lab that ships only recordings still completes the zone. Five
+    separate clips fill one twin each; one combined sweep fills every zone it
+    names. A real ultrasound clip naming NO recognizable organ yields no
+    decision — `in_panel=False` sends it down the brain-worded not-in-panel
+    reply instead of a silent guess."""
     is_ultrasound = _doc_type(facts) is DocType.ULTRASOUND_VIDEO
-    in_panel = any(s.panel_item == UZI_VIDEO_SLOT_ID for s in snapshot.slots)
-    decisions = (
-        [SlotDecision(panel_item=UZI_VIDEO_SLOT_ID, analysis_name="UZI video")]
-        if is_ultrasound and in_panel
-        else []
-    )
-    if is_ultrasound and in_panel:
-        # Owner 2026-08-07: each organ the recording covers ALSO closes its own
-        # us_* slot — five per-organ clips or one combined sweep, same result.
-        taken = {d.panel_item for d in decisions}
-        decisions.extend(
-            _organ_decisions(facts, _panel_of(snapshot), taken, label="UZI video")
-        )
+    present = {s.panel_item for s in snapshot.slots}
+    decisions: list[SlotDecision] = []
+    if is_ultrasound:
+        panel = _panel_of(snapshot)
+        taken: set[str] = set()
+        has_finding = _str(_facts_field(facts, "names_pathology")).casefold() == "yes"
+        conclusion = _str(_facts_field(facts, "conclusion_text")) or None
+        for organ in _organs(facts):
+            for slot_id in _slots_for(organ, panel):
+                twin = VIDEO_TWIN_BY_US_SLOT.get(slot_id)
+                for target in (twin, slot_id):
+                    if target is None or target not in present or target in taken:
+                        continue
+                    taken.add(target)
+                    decisions.append(
+                        SlotDecision(
+                            panel_item=target,
+                            analysis_name=f"UZI video: {organ}",
+                            conclusion=conclusion,
+                            has_finding=has_finding,
+                        )
+                    )
     return SlottingInput(
         file_id="",
         name_match=True,
         is_form=True,
-        in_panel=in_panel,
+        in_panel=bool(decisions),
         form_date=None,
-        # Gated on in_panel too, so the two fields cannot disagree (the general
-        # arm's `in_panel=bool(decisions)` discipline; today every program
-        # carries the F2-56 mandatory video slot, so the gate never bites).
         decisions=decisions,
         seen_description=_seen_description(facts, ""),
         is_ultrasound=is_ultrasound,
@@ -424,7 +445,7 @@ def _anketa_arm(
     Majidova's hand). The same sheet carries her birthdate; when the printed
     birthdate IS hers, the page is hers and the name guess is never even
     graded. The DOB field is exact-equality, same as `_second_signature`."""
-    printed = _str(_facts_field(facts, "patient_name"))
+    printed = _trusted_name(facts)
     if printed:
         printed_dob = _parse_form_date(_str(_facts_field(facts, DOB_FIELD)))
         dob_is_hers = (
@@ -462,6 +483,22 @@ def _anketa_verdict(
         ),
         seen_description=_seen_description(facts, printed_name),
     )
+
+
+def _trusted_name(facts: DocumentFacts) -> str:
+    """The printed name, ONLY when the eye vouches for it (owner 2026-08-09,
+    the identity ladder): a name graded `partial`/`illegible` — handwriting the
+    eye deciphered with effort or could not read — is NO identity signal and is
+    treated as absent, so it can neither bounce her own page as a stranger's
+    («Ашурбекова» from her cursive, live 2026-08-09) nor vouch for a foreign
+    one. An ABSENT grade (legacy readings, printed forms) counts as clear.
+    The hard signals (printed birthdate, passport digits) keep their own gates
+    — this ladder only demotes the WEAKEST field, exactly as record-linkage
+    practice orders the two."""
+    confidence = _str(_facts_field(facts, "patient_name_confidence")).casefold()
+    if confidence in ("partial", "illegible"):
+        return ""
+    return _str(_facts_field(facts, "patient_name"))
 
 
 def _doc_type(facts: DocumentFacts) -> DocType | None:
@@ -607,8 +644,8 @@ def _was_read(doc_type: DocType | None, facts: DocumentFacts) -> bool:
 
 def _analysis_decisions(
     facts: DocumentFacts, panel: dict[str, tuple[str, ...]]
-) -> list[SlotDecision] | Escalation:
-    """The analyses table -> slot decisions, or the DISPUTED escalation.
+) -> tuple[list[SlotDecision], list[UnresolvedRow]] | Escalation:
+    """The analyses table -> (slot decisions, unresolved rows), or DISPUTED.
 
     Owner 2026-08-09 (live acceptance): when an analysis NAME matches no slot,
     look INSIDE it — a composite form («Биохимические анализы», «ПЦР») carries
@@ -617,6 +654,7 @@ def _analysis_decisions(
     matching is the universal arm; the name arm stays first because a matched
     name carries the whole row table into ONE slot."""
     decisions: list[SlotDecision] = []
+    unresolved: list[UnresolvedRow] = []
     for entry in _analyses(facts):
         if not isinstance(entry, dict):
             continue
@@ -643,37 +681,49 @@ def _analysis_decisions(
                 )
             )
             continue
-        decisions.extend(_row_level_decisions(facts, entry, panel))
-    return decisions
+        row_decisions, row_unresolved = _row_level_decisions(facts, entry, panel)
+        decisions.extend(row_decisions)
+        unresolved.extend(row_unresolved)
+    return decisions, unresolved
 
 
 def _row_level_decisions(
     facts: DocumentFacts, entry: dict[str, Any], panel: dict[str, tuple[str, ...]]
-) -> list[SlotDecision]:
+) -> tuple[list[SlotDecision], list[UnresolvedRow]]:
     """The composite-form arm: rows matched one by one, grouped per slot.
 
-    Deliberately forgiving where the name arm is strict: an ambiguous row
-    (matching two slots) is SKIPPED, never escalated — rows are noisier than
-    titles, and one skipped row costs one parameter, not the whole form."""
+    Owner 2026-08-09 (the hybrid): a row the dictionary cannot place — no slot
+    matched, or two did — is no longer dropped silently. It rides out as an
+    `UnresolvedRow` for the BRAIN to place by meaning (or to refuse humanly);
+    the chlamydia/HbA1c/CMV losses were exactly this silence."""
     per_slot: dict[str, list[Parameter]] = {}
-    for row in _rows_of(entry):
+    unresolved: list[UnresolvedRow] = []
+    rows = _rows_of(entry)
+    for row in rows:
         row_hits = _slots_for(row.name, panel)
-        if len(row_hits) != 1:
-            continue
-        per_slot.setdefault(row_hits[0], []).append(row)
+        if len(row_hits) == 1:
+            per_slot.setdefault(row_hits[0], []).append(row)
+        elif row.name:
+            why = "no_match" if not row_hits else f"ambiguous: {sorted(row_hits)}"
+            unresolved.append(UnresolvedRow(name=row.name, parameters=[row], why=why))
+    entry_name = _str(entry.get("name"))
+    if not per_slot and not unresolved and entry_name and not rows:
+        # A rowless entry whose TITLE matched nothing — the title itself is
+        # the unresolved unit (e.g. a conclusion named by an unknown organ).
+        unresolved.append(UnresolvedRow(name=entry_name, parameters=[], why="no_match"))
     return [
         SlotDecision(
             panel_item=slot_id,
-            analysis_name=rows[0].name,
-            parameters=rows,
+            analysis_name=rows_for_slot[0].name,
+            parameters=rows_for_slot,
             conclusion=_str(_facts_field(facts, "conclusion_text")) or None,
             recommendation=_str(_facts_field(facts, "recommendation_text")) or None,
             has_finding=_str(_facts_field(facts, "names_pathology")).casefold()
             == "yes",
             afc_present=_afc_present(facts),
         )
-        for slot_id, rows in per_slot.items()
-    ]
+        for slot_id, rows_for_slot in per_slot.items()
+    ], unresolved
 
 
 def match_perception(
@@ -711,7 +761,7 @@ def match_perception(
     if (routing := _routing_escalation(doc_type, facts)) is not None:
         return routing
 
-    printed_name = _str(_facts_field(facts, "patient_name"))
+    printed_name = _trusted_name(facts)
     if (
         whose := _name_escalation(printed_name, _tokens(snapshot.passport_name or ""))
     ) is not None:
@@ -733,7 +783,7 @@ def match_perception(
     assembled = _analysis_decisions(facts, panel)
     if isinstance(assembled, Escalation):
         return assembled
-    decisions = assembled
+    decisions, unresolved_rows = assembled
     # Owner 2026-08-07: an ultrasound CONCLUSION names its organs too — each
     # closes its own us_* slot beside whatever the analyses table matched.
     taken = {d.panel_item for d in decisions}
@@ -757,4 +807,5 @@ def match_perception(
         decisions=decisions,
         seen_description=_seen_description(facts, printed_name),
         blood_group=_str(_facts_field(facts, "blood_group")) or None,
+        unresolved_rows=unresolved_rows,
     )

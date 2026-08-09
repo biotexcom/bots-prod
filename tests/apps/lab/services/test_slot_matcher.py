@@ -96,13 +96,30 @@ def test_an_unknown_doc_type_token_escalates_rather_than_guesses() -> None:
 # -- videos ----------------------------------------------------------------
 
 
-def test_an_ultrasound_video_fills_the_video_slot_mechanically() -> None:
+def test_an_ultrasound_video_fills_its_organ_video_twin() -> None:
+    # F2-56 evolved (owner 2026-08-09): no generic «Видео УЗИ» slot — the clip's
+    # organ resolves to the zone's video twin AND its conclusion slot (2026-08-07).
+    verdict = match_perception(
+        _facts(doc_type=DocType.ULTRASOUND_VIDEO.value, organs=["малый таз"]),
+        _snapshot(),
+        "video",
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.is_ultrasound is True
+    assert [d.panel_item for d in verdict.decisions] == [
+        "us_video_pelvis",
+        "us_pelvis",
+    ]
+
+
+def test_an_ultrasound_video_naming_no_organ_is_not_guessed_into_a_slot() -> None:
     verdict = match_perception(
         _facts(doc_type=DocType.ULTRASOUND_VIDEO.value), _snapshot(), "video"
     )
     assert isinstance(verdict, SlottingInput)
     assert verdict.is_ultrasound is True
-    assert [d.panel_item for d in verdict.decisions] == ["uzi_video"]
+    assert verdict.decisions == []
+    assert verdict.in_panel is False  # → the brain-worded not-in-panel reply
 
 
 def test_a_video_typed_anything_else_is_not_an_ultrasound() -> None:
@@ -858,9 +875,15 @@ def test_one_combined_video_fills_every_named_organ_slot() -> None:
         "video",
     )
     assert isinstance(verdict, SlottingInput)
-    items = [d.panel_item for d in verdict.decisions]
-    assert items[0] == "uzi_video"
-    assert set(items[1:]) == {"us_pelvis", "us_kidneys_bladder", "us_thyroid"}
+    items = {d.panel_item for d in verdict.decisions}
+    assert items == {
+        "us_video_pelvis",
+        "us_pelvis",
+        "us_video_kidneys_bladder",
+        "us_kidneys_bladder",
+        "us_video_thyroid",
+        "us_thyroid",
+    }
 
 
 def test_an_english_organ_name_matches_too() -> None:
@@ -1000,3 +1023,86 @@ def test_an_anketa_with_a_stranger_name_and_no_dob_still_bounces() -> None:
         "document",
     )
     assert isinstance(verdict, Escalation)
+
+
+# -- owner 2026-08-09 (second round): the identity ladder --------------------
+
+
+def test_a_partial_confidence_handwriting_name_never_bounces_her_anketa() -> None:
+    # The eye deciphered her cursive as a stranger but GRADED it partial —
+    # a non-clear name is no identity signal, the page lands as hers.
+    verdict = match_perception(
+        _facts(
+            doc_type=DocType.ANKETA.value,
+            patient_name="Ашурбекова О.",
+            patient_name_confidence="partial",
+        ),
+        _snapshot(),
+        "document",
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert [d.panel_item for d in verdict.decisions] == ["anketa"]
+
+
+def test_a_clear_stranger_name_still_bounces_the_anketa() -> None:
+    # The ladder demotes only UNSURE names — a clearly printed stranger's name
+    # is still the foreign gate's business.
+    verdict = match_perception(
+        _facts(
+            doc_type=DocType.ANKETA.value,
+            patient_name="Ашурбекова Олима",
+            patient_name_confidence="clear",
+        ),
+        _snapshot(),
+        "document",
+    )
+    assert isinstance(verdict, Escalation)
+
+
+def test_an_absent_confidence_grade_counts_as_clear() -> None:
+    # Legacy readings (no grade field) keep today's behaviour: the printed
+    # stranger name escalates.
+    verdict = match_perception(
+        _facts(doc_type=DocType.ANKETA.value, patient_name="Ашурбекова Олима"),
+        _snapshot(),
+        "document",
+    )
+    assert isinstance(verdict, Escalation)
+
+
+def test_anketa_pages_count_up_and_the_row_label_shows_it() -> None:
+    # Owner 2026-08-09: the anketa row carries a live page counter — plain,
+    # no parentheses («Анкета 2 файла» / «Anketa 2 fayl»).
+    from datetime import UTC, datetime
+    from datetime import date as _date
+
+    from apps.lab.features.board.intake_render import checklist_groups
+    from apps.lab.services.slotting import SlotDecision, apply_slotting
+    from libs.core.i18n import _lang_var
+
+    snap = _snapshot()
+    now = datetime(2026, 8, 9, tzinfo=UTC)
+    for i, fid in enumerate(("page1", "page2", "page3")):
+        inp = SlottingInput(
+            file_id=fid,
+            name_match=True,
+            is_form=True,
+            in_panel=True,
+            form_date=None,
+            decisions=[SlotDecision(panel_item="anketa", analysis_name="Anketa")],
+            seen_description="anketa",
+        )
+        snap, verdict = apply_slotting(
+            snap, inp, today=_date(2026, 8, 9), operator_id=1, now=now
+        )
+        assert verdict.value == "accepted", (i, verdict)
+    anketa = next(s for s in snap.slots if s.panel_item == "anketa")
+    assert anketa.file_count == 3
+    token = _lang_var.set("uz")
+    try:
+        groups = checklist_groups(snap)
+    finally:
+        _lang_var.reset(token)
+    anketa_rows = groups[-1][1]
+    assert anketa_rows[0][0].endswith("3 fayl")
+    assert "(" not in anketa_rows[0][0]  # plain, no parentheses

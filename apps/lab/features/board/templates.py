@@ -138,6 +138,12 @@ class BoardTemplates:
         return _t(ru=f"❌ Отменено {date_str}", uz=f"❌ Bekor qilindi {date_str}")
 
     @staticmethod
+    def file_count(count: int) -> str:
+        """The anketa row's live page counter — plain, no parentheses (owner
+        2026-08-09): «Анкета 2 файла» / «Anketa 2 fayl», growing per page."""
+        return _t(ru=f"{count} файла", uz=f"{count} fayl")
+
+    @staticmethod
     def bar_counter(filled: int, total: int) -> str:
         """The number under the progress bar — the bar shows the shape, this
         line carries the truth (8 cells cannot express 34 slots exactly)."""
