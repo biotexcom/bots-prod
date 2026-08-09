@@ -41,14 +41,11 @@ read -r BASE EXTS _ <<<"${ARGUMENTS:-}"
 EXTS="${EXTS:-py}"
 SP="$(mktemp -d)"; WT="$SP/wt"
 git worktree add -q --detach "$WT" "$BASE"
-# Build a `find` name-filter from the comma-separated extension list (quoted, so
-# the shell never glob-expands "*.py" against the CWD before find sees it).
+# Build a git pathspec list from the comma-separated extension list (quoted, so
+# the shell never glob-expands "*.py" against the CWD before git sees it).
 IFS=',' read -ra EXTARR <<<"$EXTS"
-NAMEARGS=()
-for e in "${EXTARR[@]}"; do
-  [ ${#NAMEARGS[@]} -gt 0 ] && NAMEARGS+=(-o)
-  NAMEARGS+=(-name "*.$e")
-done
+PATHSPECS=()
+for e in "${EXTARR[@]}"; do PATHSPECS+=("*.$e"); done
 # Strip Python import lines ONLY in pure-`py` mode (the move's expected path
 # rewrites). For any other ext set, every non-blank line is significant.
 filter_imports() {
@@ -56,10 +53,18 @@ filter_imports() {
 }
 # NB: pass the root via $ROOT, NOT a positional $1 — Claude Code substitutes the
 # slash-command placeholders $1..$9 into this script BEFORE bash runs, so a literal
-# `$1` here would be overwritten by the first command arg (e.g. become `find "md"`)
+# `$1` here would be overwritten by the first command arg (e.g. become `git -C "md"`)
 # and silently scan a nonexistent dir → false IDENTICAL. $ROOT is never substituted.
-extract() { find "$ROOT" \( "${NAMEARGS[@]}" \) -not -path '*/.venv/*' -not -path '*/__pycache__/*' -not -path '*/.git/*' -print0 \
-  | xargs -0 grep -hE '.' 2>/dev/null \
+# git ls-files / git grep, NOT `find` — `find` walks the whole filesystem tree,
+# including untracked/gitignored paths (e.g. `others/` scratch) that exist at head
+# but were never present in the pristine baseline worktree, producing phantom line
+# deltas that read as a violated pure move (proven twice: md, then py — 208232 vs
+# 222519 falling to 208232 vs 208232 once scoped to tracked files). `git grep`
+# (default, no `--untracked`) enumerates and matches TRACKED files ONLY — at BOTH
+# refs ($WT the baseline worktree, $PWD the head worktree) and in BOTH modes (the
+# default py mode and the md mode) — so an untracked scratch file never enters
+# either side's diff.
+extract() { git -C "$ROOT" grep -hE '.' -- "${PATHSPECS[@]}" 2>/dev/null \
   | filter_imports \
   | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' | grep -vE '^$' | LC_ALL=C sort; }
 ROOT="$WT"; extract > "$SP/base.txt"
