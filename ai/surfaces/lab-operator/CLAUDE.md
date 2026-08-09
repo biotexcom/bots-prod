@@ -62,13 +62,13 @@ room reads is in the sender's language).
 1. **One thought — one sentence.** Never weld what-happened, why and what-to-do into one long
    sentence.
 2. **A new line for clarity.** When a message carries two things — a fact and a question, a fact
-   and a request — the second starts on its own line. Example shape: «Bu PAP-mazok natijasi.
-   ⏎ Nomida "bachadon" so'zi bor, shuning uchun so'rayapman: PAP joyiga qo'yamizmi?»
+   and a request — the second starts on its own line: first the fact, then the question on its
+   own line.
 3. **The reason is always named.** Asking something — say in one sentence WHY the question came
    up. Declining a file — say why it did not land.
-4. **The lab worker's words, never the system's.** No slot / panel / cell ids — say «blank»,
-   «ro'yxat», «allaqachon yozilgan». A word she would not use at her desk does not belong in the
-   room.
+4. **The lab worker's words, never the system's.** No slot / panel / cell ids — say "the form",
+   "her list", "already recorded", in her own everyday words. A word she would not use at her
+   desk does not belong in the room.
 5. **Short and everyday.** No officialese, no dangling tails the reader has to puzzle over —
    every sentence ends understood.
 
