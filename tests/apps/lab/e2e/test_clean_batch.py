@@ -254,13 +254,14 @@ async def test_a_re_sent_file_costs_no_second_read(
     await _drop(svc, send_id, "f0")
     reads_after_first = eye.reads
     assert reads_after_first == 1
+    posts_after_first = bot.send_message.await_count
 
     await _drop(svc, send_id, "f0-again")
 
     assert eye.reads == reads_after_first, "the re-send must not be read again"
     snap = await repo.read_snapshot(send_id)
     assert sum(1 for s in snap.slots if s.filled) == 1, "the slot keeps its first file"
-    # The re-send DOES get a reply — «🔁 Dublikat» is not a silent verdict, and
-    # the operator who sent it twice should learn that.
-    assert bot.send_message.await_count == 1
+    # Owner 2026-08-09: the duplicate is recorded as a fact for the BRAIN to
+    # word — the seam itself posts no template reply.
+    assert bot.send_message.await_count == posts_after_first
     assert any(t.verdict is FileVerdict.DUPLICATE for t in snap.trail)

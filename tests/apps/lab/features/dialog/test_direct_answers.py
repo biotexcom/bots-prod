@@ -189,21 +189,14 @@ def test_the_refusal_is_said_to_the_model_not_swallowed() -> None:
 
 
 def test_no_hardcoded_refusal_string_or_emoji_remains_in_claudes_lane() -> None:
-    """queue §8 / §11 (4): a verdict whose SENTENCE is Claude's must have NO
-    template behind it — code keeps the VERDICT value for logs, the DB and the
-    drift-locks, and tells Claude the fact. A `_STATUS_LINES` entry for a
-    brain-worded verdict would put a fixed sentence back in his lane."""
-    from apps.lab.features.board.templates import (
-        _STATUS_LINES,
-        BRAIN_WORDED_VERDICTS,
-    )
+    """queue §8 / §11 (4), widened by the owner 2026-08-09: EVERY refusal's
+    sentence is Claude's — the whole `_STATUS_LINES` table is gone, so no
+    fixed line can sit in his lane at all."""
+    import apps.lab.features.board.templates as tmpl
+    from apps.lab.features.board.templates import BRAIN_WORDED_VERDICTS
 
     assert BRAIN_WORDED_VERDICTS
-    overlap = BRAIN_WORDED_VERDICTS & set(_STATUS_LINES)
-    assert not overlap, (
-        "queue §8: these verdicts are Claude's to word, but code holds a fixed "
-        f"line for them: {sorted(v.value for v in overlap)}"
-    )
+    assert not hasattr(tmpl, "_STATUS_LINES")
 
 
 def test_the_brain_is_told_the_answer_posts_directly() -> None:
@@ -288,3 +281,20 @@ async def test_a_silent_pass_carries_nothing() -> None:
     )
 
     request.get.assert_not_awaited()
+
+
+async def test_a_marker_only_reply_never_posts_a_bare_confirm_question() -> None:
+    """The lab declined the confirm screen (T41) — a marker-only reply must go
+    SILENT, never post «Tasdiqlaysizmi?» with nothing to press (seen live
+    2026-08-07: the bare carrier confused the room)."""
+    import inspect
+
+    import libs.flows.brain_dialog as bd
+
+    src = inspect.getsource(bd._empty_body_fallback)
+    # The suppression branch guards the fallback: a declined confirm screen
+    # (the lab) goes silent before the bare confirm question is composed.
+    assert "brain_dialog_bare_confirm_suppressed" in src
+    assert src.index("return None") < src.index(
+        "return FlowPrompts.confirm_question()"
+    )

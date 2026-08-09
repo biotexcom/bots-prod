@@ -39,7 +39,6 @@ from structlog.contextvars import bound_contextvars
 
 from apps.lab.config import LabConfig
 from apps.lab.features.board.card_sync import CardSyncDeps, sync_card_copies
-from apps.lab.features.board.intake_render import file_reply
 from apps.lab.features.board.panels import BLOOD_SLOT_ID
 from apps.lab.features.board.render import OPERATOR_ROOM_LANGUAGE, force_lang
 from apps.lab.features.board.templates import (
@@ -60,7 +59,12 @@ from apps.lab.services.slot_matcher import (
     match_perception,
     seen_description,
 )
-from apps.lab.services.slotting import SlottingInput, apply_slotting, is_complete
+from apps.lab.services.slotting import (
+    MAX_AGE_DAYS,
+    SlottingInput,
+    apply_slotting,
+    is_complete,
+)
 from libs.core.timezone import business_today, now_tashkent
 from libs.core.uzbek_latin import guard_uzbek_latin
 from libs.files.markers import file_marker_line
@@ -1067,58 +1071,48 @@ class LabIntakeService:
             )
             return None
         if trail.verdict in BRAIN_WORDED_VERDICTS:
-            await self._fork_wrong_dob(ctx, trail)
+            await self._fork_refusal(ctx, trail)
             return None
-        mid = await self._post_outcome_reply(
-            ctx.group_id,
-            ctx.thread_id,
-            # A CALLABLE: every room re-renders the bilingual template under its
-            # own language (T38), so nothing is translated and nothing drifts.
-            lambda: file_reply(
-                trail.verdict, trail.seen_description, trail.duplicate_of_name
-            ),
-            source_message_id=ctx.source_message_id,
-            send_id=ctx.send_id,
-        )
+        # QUEUED — legacy-read only (no writer since lab-one §4.16): a dev
+        # trail row repainted by the poller stays silent instead of forking.
         logger.info(
-            "lab_intake_outcome_posted",
+            "lab_intake_outcome_legacy_silent",
             file_id=trail.file_id,
             verdict=trail.verdict.value,
-            message_id=mid,
         )
-        return mid
+        return None
 
-    async def _fork_wrong_dob(self, ctx: _FileCtx, trail: FileTrail) -> None:
-        """Tell the room, in Claude's words, that the file was refused because
-        the birthdate printed on it is not hers (design §4.5).
+    async def _fork_refusal(self, ctx: _FileCtx, trail: FileTrail) -> None:
+        """Hand a refused file's FACTS to the brain so IT tells the room, in
+        its own words (owner 2026-08-09: no canned refusal replies — the
+        sentence is always Claude's, only the fact is code's).
 
         A STATEMENT, not a question: nothing is pending, so — unlike
-        `_fork_exception` — nothing is stashed and no answer is awaited."""
+        `_fork_exception` — nothing is stashed and no answer is awaited (the
+        brain may still ASK when its principles call for it, e.g. an unclear
+        file — that is its judgment, not this seam's)."""
         if self._conductor is None:
             # Deliberately NOT `_fork_exception`'s park-and-page. That protects
             # an UNDECIDED file, which would otherwise be LOST. This one is
             # already RECORDED — only the sentence is missing, and parking it
             # would re-run a decided file forever.
             logger.warning(
-                "lab_wrong_dob_no_conductor",
+                "lab_refusal_no_conductor",
                 send_id=ctx.send_id,
                 file_id=ctx.file_id,
+                verdict=trail.verdict.value,
             )
             return
         record = await self._files.by_telegram_file_id(ctx.file_id)
-        # Read FRESH at fork time, so a passport corrected since the match is
-        # the date the room is told about (the self-heal §2.1 buys).
-        passport = await self._repo.contact_dob(ctx.send_id)
-        printed = trail.printed_dob.isoformat() if trail.printed_dob else "?"
-        passport_str = passport.isoformat() if passport else "?"
-        # `wrong_dob` is a plain literal in the marker grammar, deliberately NOT
+        # `refused:` is a plain literal in the marker grammar, deliberately NOT
         # an `EscalationReason` member: nothing is pending here, the code
         # DECIDED. A `None` record degrades to «[file] …», the shipped behaviour.
         head = file_marker_line(
             record.id if record is not None else None, FileCategory.ANALYSIS_FORM
         )
+        detail = await self._refusal_detail(ctx, trail)
         marker = (
-            f"{head} [wrong_dob: printed={printed} passport={passport_str}] "
+            f"{head} [refused: reason={trail.verdict.value}{detail}] "
             f"{trail.seen_description}".rstrip()
         )
         await self._conductor.submit(
@@ -1134,11 +1128,29 @@ class LabIntakeService:
             ),
         )
         logger.info(
-            "lab_wrong_dob_forked",
+            "lab_refusal_forked",
             send_id=ctx.send_id,
             file_id=ctx.file_id,
-            printed=printed,
+            verdict=trail.verdict.value,
         )
+
+    async def _refusal_detail(self, ctx: _FileCtx, trail: FileTrail) -> str:
+        """The per-verdict extra facts the brain needs to word the refusal."""
+        if trail.verdict is FileVerdict.REJECTED_WRONG_DOB:
+            # Read FRESH at fork time, so a passport corrected since the match
+            # is the date the room is told about (the self-heal §2.1 buys).
+            passport = await self._repo.contact_dob(ctx.send_id)
+            printed = trail.printed_dob.isoformat() if trail.printed_dob else "?"
+            passport_str = passport.isoformat() if passport else "?"
+            return f" printed={printed} passport={passport_str}"
+        if (
+            trail.verdict is FileVerdict.REJECTED_DUPLICATE_FOREIGN
+            and trail.duplicate_of_name
+        ):
+            return f" other_girl={trail.duplicate_of_name}"
+        if trail.verdict is FileVerdict.REJECTED_OLD and trail.form_date:
+            return f" form_date={trail.form_date.isoformat()} limit_days={MAX_AGE_DAYS}"
+        return ""
 
     async def _finalize_recorded(
         self, ctx: _FileCtx, trail: FileTrail, snapshot: LabSnapshot
@@ -1947,7 +1959,7 @@ class LabIntakeService:
         (legacy NULL rows — accepted degrade, clarify 2). Returns the posted id.
 
         T38: `compose` is a CALLABLE, not a rendered string, because the line has
-        to exist in every room's language and `file_reply` already holds both —
+        to exist in every room's language and the bilingual templates hold both —
         re-rendering under each room's `force_lang` is exact and free, where
         translating a string we already have in two languages would be paying for
         a worse answer. With `send_id` and a mirror wired the line goes to every
@@ -1969,12 +1981,11 @@ class LabIntakeService:
             chat_id=group_id,
             message_thread_id=thread_id,
             text=compose(),
-            # F2-50: the status line now carries <b> — every caller's free
-            # field (file_reply's seen_description/duplicate_of_name) is
-            # escaped at its own boundary; the TWO literal-template callers
-            # left after lab-one §4.16 (the poller's dead-letter line and
-            # §4.18's file-too-large line) carry no HTML-special characters
-            # (verified).
+            # F2-50: HTML mode for the <b> the notice templates carry. The
+            # only callers left (owner 2026-08-09 — per-verdict refusals now
+            # speak through the brain) are the poller's dead-letter line and
+            # §4.18's file-too-large line, which carry no HTML-special
+            # characters (verified).
             parse_mode="HTML",
             reply_parameters=reply_parameters,
         )

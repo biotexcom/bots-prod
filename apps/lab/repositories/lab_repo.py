@@ -451,6 +451,22 @@ class LabRepository:
         )
         return row is not None
 
+    async def journal_file_discarded(
+        self, send_id: int, file_id: str, *, created_by: int
+    ) -> None:
+        """The audit row behind the brain's discard hand: the manager said the
+        file was uploaded by accident and its messages were removed."""
+        await self._pool.execute(
+            """
+            INSERT INTO call_bot.lab_events (send_id, event_type, payload, created_by)
+            VALUES ($1, $2, jsonb_build_object('file_id', $3::text), $4)
+            """,
+            send_id,
+            LabEventType.FILE_DISCARDED.value,
+            file_id,
+            created_by,
+        )
+
     async def by_thread(self, thread_id: int) -> LabSend | None:
         """Reverse lookup a live send by its bound topic thread (the intake seam)."""
         row = await self._pool.fetchrow(

@@ -4,7 +4,6 @@ the RU strings are read by real people, not only by the manager-spec table.
 This file is the SINGLE source the spec table is built from — keep UZ correct.
 """
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Final
@@ -92,12 +91,6 @@ class BoardTemplates:
         """The rich card's anketa group heading."""
         return _t(ru="Анкета", uz="Anketa")
 
-    # ---- intake: per-file status lines (design §3) ----------------------
-    @staticmethod
-    def status_line(verdict: FileVerdict) -> str:
-        """The fixed code-set first line of a per-file reply (hard-UZ on screen)."""
-        return _STATUS_LINES[verdict]()
-
     # ---- intake: per-file one-shot notices (f8c row 24 — no ladder) ------
     @staticmethod
     def file_too_large_for_cloud() -> str:
@@ -170,55 +163,32 @@ SILENT_VERDICTS: Final[frozenset[FileVerdict]] = frozenset(
     {FileVerdict.ACCEPTED, FileVerdict.ACCEPTED_STALE}
 )
 
-# queue §8 (owner 2026-08-05): verdicts whose FACT is code's and whose
-# SENTENCE is Claude's. They get NO `_STATUS_LINES` entry — the fixed RU/UZ
-# rejection line the backlog once proposed was WITHDRAWN, emoji included.
+# Owner 2026-08-09 (live acceptance): «заглушек больше нет вообще» — EVERY
+# refusal's FACT is code's and its SENTENCE is Claude's, in the brain's own
+# words under its principles. The fixed template lines («⛔ Ro'yxatda yo'q»…)
+# are DELETED, not kept as fallbacks: a canned refusal reply is a rejected
+# change. QUEUED is the one non-member: legacy-read only (no writer since
+# lab-one §4.16), a dev trail row repaint stays silent instead of forking.
 # Read in TWO places in `lab_intake_service.py`, answering different
 # questions: `_post_trail_outcome` («should this file SPEAK») and
 # `_find_reusable_trail` («may this stored outcome be COPIED») — the comment
 # at the second site says why that is not the defect the silence drift-lock
 # forbids.
 BRAIN_WORDED_VERDICTS: Final[frozenset[FileVerdict]] = frozenset(
-    {FileVerdict.REJECTED_WRONG_DOB}
+    {
+        FileVerdict.REJECTED_WRONG_DOB,
+        FileVerdict.REJECTED_FOREIGN,
+        FileVerdict.REJECTED_OLD,
+        FileVerdict.NOT_IN_PANEL,
+        FileVerdict.DUPLICATE,
+        FileVerdict.NOT_A_FORM,
+        FileVerdict.UNREADABLE,
+        FileVerdict.NOT_AN_ULTRASOUND,
+        FileVerdict.REJECTED_DUPLICATE_FOREIGN,
+        FileVerdict.MISSING_FOLLICLE_COUNT,
+    }
 )
 
-_STATUS_LINES: dict[FileVerdict, Callable[[], str]] = {
-    FileVerdict.REJECTED_FOREIGN: lambda: _t(
-        ru="<b>⛔ Другое имя</b>", uz="<b>⛔ Boshqa ism</b>"
-    ),
-    FileVerdict.REJECTED_OLD: lambda: _t(
-        ru="<b>⛔ Старше 2 недель</b>", uz="<b>⛔ 2 haftadan eski</b>"
-    ),
-    FileVerdict.NOT_IN_PANEL: lambda: _t(
-        ru="<b>⛔ Нет в списке</b>", uz="<b>⛔ Ro'yxatda yo'q</b>"
-    ),
-    FileVerdict.DUPLICATE: lambda: _t(ru="<b>🔁 Дубликат</b>", uz="<b>🔁 Dublikat</b>"),
-    FileVerdict.NOT_A_FORM: lambda: _t(
-        ru="<b>⚠️ Не результат анализа</b>", uz="<b>⚠️ Tahlil natijasi emas</b>"
-    ),
-    FileVerdict.UNREADABLE: lambda: _t(
-        ru="<b>⚠️ Не удалось прочитать</b>", uz="<b>⚠️ O'qib bo'lmadi</b>"
-    ),
-    # LEGACY-READ, no writer since lab-one §4.16: a park is silent now, so
-    # nothing composes this line any more. Kept because `status_line` is a bare
-    # dict lookup and a dev trail row stamped `queued` before the change would
-    # KeyError a poller repaint. Delete it only together with those rows.
-    FileVerdict.QUEUED: lambda: _t(
-        ru="<b>⏳ Ожидает обработки</b>", uz="<b>⏳ Tanishishni kutmoqda</b>"
-    ),
-    FileVerdict.NOT_AN_ULTRASOUND: lambda: _t(
-        ru="<b>⚠️ Это не видео УЗИ</b>", uz="<b>⚠️ Bu UZI videosi emas</b>"
-    ),
-    # fix-2b §4.3: the anti-fraud reject — this file's bytes are already slotted
-    # for another girl (the reply appends ": {her name}" via file_reply).
-    FileVerdict.REJECTED_DUPLICATE_FOREIGN: lambda: _t(
-        ru="<b>⛔ Файл другой девушки</b>", uz="<b>⛔ Boshqa qizning fayli</b>"
-    ),
-    # ф3 §4.2 donor AFC seatbelt: slot stays open — ask the lab to add the count.
-    # F2-50 Clarify 11: only the SUMMARY clause bolds — the UZ "ask" clause
-    # after the dash stays plain (RU has no ask clause, so its whole line bolds).
-    FileVerdict.MISSING_FOLLICLE_COUNT: lambda: _t(
-        ru="<b>⚠️ Нет подсчёта фолликулов</b>",
-        uz="<b>⚠️ Follikulalar soni yo'q</b> — uzistdan qo'shishni so'rang",
-    ),
-}
+# The per-verdict template table is GONE (owner 2026-08-09: no canned refusal
+# replies) — every refusal above speaks through the brain instead. QUEUED is
+# silent legacy; ACCEPTED/ACCEPTED_STALE are silent by design.

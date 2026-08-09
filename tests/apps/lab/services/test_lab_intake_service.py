@@ -690,13 +690,14 @@ async def test_completion_error_on_poller_retry_returns_false(
     assert ok is False  # → poller bumps + re-attempts, never mark_done
 
 
-async def test_poller_retry_persists_posted_outcome_reply(
+async def test_poller_retry_forks_the_refusal_and_persists_no_reply_id(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # f8c clarify 3: a poller retry that RECORDS the file posts the single outcome
-    # reply and persists its id against the poller's row (queue_row_id path) — so a
-    # later poll sees reply_message_id set and never re-posts a duplicate outcome.
+    # Owner 2026-08-09: a refusal is worded by the brain — the fork returns no
+    # message id, so the poller's row keeps reply_message_id NULL (a repaint may
+    # legitimately restate the fact once, the wrong-dob precedent).
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    svc._conductor = AsyncMock()
     qid = await repo.enqueue(
         send_id=sid,
         file_id="f1",
@@ -706,9 +707,6 @@ async def test_poller_retry_persists_posted_outcome_reply(
         next_attempt_at=now_tashkent(),
         status="queued",
     )
-    # lab-one §4.15: an ACCEPTED file says nothing, so the reply-shape
-    # assertions below need a CERTAIN rejection — a real analysis that
-    # is not on her list.
     _stub_eye_not_in_panel(svc)
     resolved = await svc.intake_file(
         send_id=sid,
@@ -718,11 +716,12 @@ async def test_poller_retry_persists_posted_outcome_reply(
         thread_id=9,
         operator_id=5,
         attempt=1,
-        queue_row_id=qid,  # the poller hands its row id so the outcome is persisted
+        queue_row_id=qid,
     )
     assert resolved is True
+    svc._conductor.submit.assert_awaited_once()
     (row,) = await repo.claim_due(now=now_tashkent() + timedelta(hours=3))
-    assert row.id == qid and row.reply_message_id == 555  # persisted, no longer NULL
+    assert row.id == qid and row.reply_message_id is None
 
 
 async def test_intake_file_parks_on_unexpected_error(
@@ -836,14 +835,13 @@ async def test_network_blips_resolve_without_redue(
     assert await repo.claim_due(now=now_tashkent() + timedelta(seconds=901)) == []
 
 
-async def test_ladder_reply_anchored_on_source_message(
+async def test_a_refusal_fork_is_anchored_on_the_source_message(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # The outcome reply is anchored ON the file message, so it sits under it.
+    # Owner 2026-08-09: a refusal is worded by the BRAIN — the fork carries the
+    # file message id so the brain's reply can anchor on the file.
     svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
-    # lab-one §4.15: an ACCEPTED file says nothing, so the reply-shape
-    # assertions below need a CERTAIN rejection — a real analysis that
-    # is not on her list.
+    svc._conductor = AsyncMock()
     _stub_eye_not_in_panel(svc)
     await svc.intake_file(
         send_id=sid,
@@ -854,8 +852,10 @@ async def test_ladder_reply_anchored_on_source_message(
         operator_id=5,
         source_message_id=333,
     )
-    rp = svc._bot.send_message.await_args.kwargs["reply_parameters"]
-    assert rp.message_id == 333 and rp.allow_sending_without_reply is True
+    svc._bot.send_message.assert_not_awaited()  # no template reply
+    _key, line = svc._conductor.submit.await_args.args
+    assert line.message_id == 333
+    assert "[refused: reason=not_in_panel]" in line.text
 
 
 async def test_success_marks_the_journal_row_done(
@@ -1054,17 +1054,17 @@ async def test_record_rejects_foreign_duplicate_and_writes_payload(
     assert payload["duplicate_of_contact_id"] == girl_a.id
 
 
-async def test_repaint_renders_the_other_girls_name_to_telegram(
+async def test_repaint_forks_the_other_girls_name_to_the_brain(
     make_intake_service: Callable[..., Awaitable[Any]],
     db_pool: asyncpg.Pool,
     cleanup_pg: None,
 ) -> None:
-    # The NAME is the whole point of §4.3 — an unattributable ⛔ is useless to
-    # the operator. Nothing pinned that `trail.duplicate_of_name` survives the
-    # trail → `file_reply` → Telegram hop: dropping the third argument at both
-    # call sites left the lab suite fully green. The poller REPAINT path is the
-    # one that silently rots (the live render is exercised by the flow tests).
+    # The NAME is the whole point of §4.3 — an unattributable refusal is
+    # useless to the operator. Owner 2026-08-09: the sentence is the brain's,
+    # so the name must survive the trail → fork MARKER hop instead of the old
+    # template line. The poller REPAINT path is the one that silently rots.
     svc, repo, _sid = await make_intake_service(LabProgram.DONOR)
+    svc._conductor = AsyncMock()
     send_b, _girl_a = await _seed_foreign_duplicate(svc, repo, db_pool)
     item = (await repo.read_snapshot(send_b)).slots[0].panel_item
     await svc.record(
@@ -1082,7 +1082,7 @@ async def test_repaint_renders_the_other_girls_name_to_telegram(
         ),
         operator_id=9,
     )
-    svc._bot.send_message.reset_mock()
+    svc._conductor.submit.reset_mock()
     outcome = await svc.repaint_from_trail(
         send_id=send_b,
         file_id="TG_NEW",
@@ -1093,13 +1093,9 @@ async def test_repaint_renders_the_other_girls_name_to_telegram(
         operator_id=0,
     )
     assert outcome.repainted is True
-    painted = " ".join(
-        str(call.kwargs.get("text", "")) + " " + " ".join(map(str, call.args))
-        for call in svc._bot.send_message.await_args_list
-    )
-    assert "Karimova Aziza" in painted, (
-        "the repaint must name the other girl — an anonymous ⛔ is unattributable"
-    )
+    _key, line = svc._conductor.submit.await_args.args
+    assert "reason=rejected_duplicate_foreign" in line.text
+    assert "other_girl=Karimova Aziza" in line.text
 
 
 async def test_record_guard_skips_loudly_without_contact(
@@ -1445,15 +1441,21 @@ async def _seed_trail(
         )
 
 
-async def test_known_file_reuse_posts_duplicate_without_operator(
+async def test_known_file_reuse_forks_duplicate_without_operator(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
     # Row 26: the girl re-sends bytes she already sent (accepted). No paid vision;
-    # one 🔁 DUPLICATE reply with her stored description; a trail row for the new id.
+    # a DUPLICATE fork with her stored description; a trail row for the new id.
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    svc._conductor = AsyncMock()
     await _seed_trail(repo, sid, verdict=FileVerdict.ACCEPTED, tg="OLD", slotted=True)
-    # probe → no row → capture runs → re-read returns the captured hash-H record
-    svc._files.by_telegram_file_id.side_effect = [None, _captured_record("NEW")]
+    # probe → no row → capture runs → re-read returns the captured hash-H record;
+    # the refusal FORK re-reads the row once more for its marker head.
+    svc._files.by_telegram_file_id.side_effect = [
+        None,
+        _captured_record("NEW"),
+        _captured_record("NEW"),
+    ]
     svc._files.telegram_ids_by_hash.return_value = ["OLD"]
 
     resolved = await svc.intake_file(
@@ -1468,28 +1470,29 @@ async def test_known_file_reuse_posts_duplicate_without_operator(
     assert resolved is True
     svc._prefetcher.claim.assert_not_awaited()  # zero vision
     svc._capture.capture_and_classify.assert_awaited_once()  # total capture still ran
-    post = svc._bot.send_message.await_args
-    assert "🔁" in post.kwargs["text"]  # Дубликат line
-    # F2-50: the reply is now HTML — the stored description is escaped
-    # (html.escape's default quote=True turns "'" into "&#x27;", a numeric
-    # entity Telegram's HTML parse mode renders back to "'").
-    assert "AMH ko&#x27;rdim" in post.kwargs["text"]  # stored description copied
-    assert post.kwargs["reply_parameters"].message_id == 333
+    svc._bot.send_message.assert_not_awaited()  # no template — the brain speaks
+    _key, line = svc._conductor.submit.await_args.args
+    assert "[refused: reason=duplicate]" in line.text
+    assert "AMH ko'rdim" in line.text  # stored description copied into the fork
+    assert line.message_id == 333
     snap = await repo.read_snapshot(sid)
     assert snap.trail[-1].file_id == "NEW"
     assert snap.trail[-1].verdict is FileVerdict.DUPLICATE
     assert not await repo.claim_due(now=now_tashkent() + timedelta(days=1))  # done
 
 
-async def test_known_file_reuse_copies_a_rejection_verdict(
+async def test_a_rejected_originals_resend_is_re_read_not_copied(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # Twin (clarify 6): the found verdict was a REJECTION → the re-send copies THAT
-    # line (not DUPLICATE), so a rejected file re-sent is rejected the same way.
+    # Owner 2026-08-09: every rejection is brain-worded now, and the reuse belt
+    # never copies a brain-worded outcome (the wrong-dob staleness precedent —
+    # the facts may have changed since, e.g. the freshness window or the panel).
+    # A rejected original re-sent runs the MATCHER afresh.
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     await _seed_trail(repo, sid, verdict=FileVerdict.REJECTED_OLD, tg="OLD")
     svc._files.by_telegram_file_id.side_effect = [None, _captured_record("NEW")]
     svc._files.telegram_ids_by_hash.return_value = ["OLD"]
+    _stub_operator_records_trail(svc, repo, sid, file_id="f1")
 
     await svc.intake_file(
         send_id=sid,
@@ -1500,11 +1503,7 @@ async def test_known_file_reuse_copies_a_rejection_verdict(
         operator_id=1,
         source_message_id=333,
     )
-    svc._prefetcher.claim.assert_not_awaited()
-    snap = await repo.read_snapshot(sid)
-    assert snap.trail[-1].verdict is FileVerdict.REJECTED_OLD  # copied, not DUPLICATE
-    post = svc._bot.send_message.await_args
-    assert "⛔" in post.kwargs["text"]  # the rejection line, not 🔁
+    svc._prefetcher.claim.assert_awaited()  # reuse refused → fresh read
 
 
 async def test_a_stale_accept_without_a_journal_row_re_reads_instead_of_duplicate(
@@ -1728,16 +1727,14 @@ async def test_repaint_skips_repost_when_outcome_already_persisted(
     svc._bot.send_message.assert_not_awaited()  # no duplicate outcome reply
 
 
-async def test_legacy_null_source_message_id_posts_without_anchor(
+async def test_legacy_null_source_message_id_forks_with_zero_anchor(
     make_intake_service: Callable[..., Awaitable[Any]], db_pool: asyncpg.Pool
 ) -> None:
-    # Coverage review #4 (mutation-probed): a pre-mig-lab/009 row has no
-    # source_message_id — the outcome reply degrades to a PLAIN post
-    # (reply_parameters=None); replying to message id 0 would 400 on Telegram.
+    # Coverage review #4, re-shaped for the brain-worded refusals (owner
+    # 2026-08-09): a pre-mig-lab/009 row has no source_message_id — the fork
+    # degrades its anchor to 0 (the wrong-dob precedent) and still submits.
     svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
-    # lab-one §4.15: an ACCEPTED file says nothing, so the reply-shape
-    # assertions below need a CERTAIN rejection — a real analysis that
-    # is not on her list.
+    svc._conductor = AsyncMock()
     _stub_eye_not_in_panel(svc)
 
     await svc.intake_file(
@@ -1749,9 +1746,9 @@ async def test_legacy_null_source_message_id_posts_without_anchor(
         operator_id=9,
         source_message_id=None,
     )
-    posts = svc._bot.send_message.await_args_list
-    assert len(posts) == 1
-    assert posts[0].kwargs["reply_parameters"] is None  # plain post, no anchor
+    svc._bot.send_message.assert_not_awaited()
+    _key, line = svc._conductor.submit.await_args.args
+    assert line.message_id == 0
 
 
 async def test_poller_retry_landing_on_the_glance_fork(
@@ -2044,22 +2041,15 @@ def _seam_ctx() -> Any:
     )
 
 
-@pytest.mark.parametrize(
-    "verdict",
-    [
-        v
-        for v in FileVerdict
-        if v not in SILENT_VERDICTS and v not in BRAIN_WORDED_VERDICTS
-    ],
-)
-async def test_the_seam_speaks_for_every_postable_verdict(
+@pytest.mark.parametrize("verdict", sorted(BRAIN_WORDED_VERDICTS, key=str))
+async def test_the_seam_forks_every_refusal_to_the_brain(
     make_intake_service: Callable[..., Awaitable[Any]], verdict: FileVerdict
 ) -> None:
-    """A BRAIN-WORDED verdict is spoken by Claude, so it has no template line —
-    the KeyError is pinned by
-    `test_templates.py::test_a_brain_worded_verdict_has_no_template_line`, and
-    what the seam does with it instead is pinned by its own T9 tests."""
+    """Owner 2026-08-09: every refusal's sentence is Claude's — the seam forks
+    a `[refused: reason=…]` marker and posts NO template line for ANY of them.
+    QUEUED (legacy, no writer) stays silent — pinned separately below."""
     svc, _repo, _sid = await make_intake_service(LabProgram.DONOR)
+    svc._conductor = AsyncMock()
     trail = FileTrail(
         file_id="f1",
         verdict=verdict,
@@ -2071,8 +2061,33 @@ async def test_the_seam_speaks_for_every_postable_verdict(
 
     mid = await svc._post_trail_outcome(trail, ctx=_seam_ctx())
 
-    assert mid is not None
-    svc._bot.send_message.assert_awaited_once()
+    assert mid is None
+    svc._bot.send_message.assert_not_awaited()
+    _key, line = svc._conductor.submit.await_args.args
+    assert f"[refused: reason={verdict.value}" in line.text
+
+
+async def test_the_legacy_queued_stamp_stays_silent(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    svc, _repo, _sid = await make_intake_service(LabProgram.DONOR)
+    svc._conductor = AsyncMock()
+    trail = FileTrail(
+        file_id="f1",
+        verdict=FileVerdict.QUEUED,
+        form_date=None,
+        seen_description="x",
+        panel_items=[],
+        processed_at=now_tashkent(),
+    )
+
+    with structlog.testing.capture_logs() as logs:
+        mid = await svc._post_trail_outcome(trail, ctx=_seam_ctx())
+
+    assert mid is None
+    svc._bot.send_message.assert_not_awaited()
+    svc._conductor.submit.assert_not_awaited()
+    assert any(e["event"] == "lab_intake_outcome_legacy_silent" for e in logs)
 
 
 @pytest.mark.parametrize("verdict", sorted(SILENT_VERDICTS, key=str))
@@ -2098,13 +2113,14 @@ async def test_the_seam_stays_silent_for_the_silent_set(
     assert any(e["event"] == "lab_intake_outcome_silent" for e in logs)
 
 
-async def test_a_byte_identical_resend_still_posts_its_duplicate_line(
+async def test_a_byte_identical_resend_forks_its_duplicate_to_the_brain(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    """The third caller was routed through the seam ON PURPOSE even though its
-    verdict is already DUPLICATE — otherwise «one place» would be «two places
-    and an exception». This proves the routing did not change its behaviour."""
+    """The third caller is routed through the seam ON PURPOSE even though its
+    verdict is already DUPLICATE — «one place», and that place now forks to
+    the brain instead of posting the old 🔁 template (owner 2026-08-09)."""
     svc, _repo, _sid = await make_intake_service(LabProgram.DONOR)
+    svc._conductor = AsyncMock()
     trail = FileTrail(
         file_id="f1",
         verdict=FileVerdict.DUPLICATE,
@@ -2116,8 +2132,10 @@ async def test_a_byte_identical_resend_still_posts_its_duplicate_line(
 
     mid = await svc._post_trail_outcome(trail, ctx=_seam_ctx())
 
-    assert mid is not None
-    assert "🔁" in svc._bot.send_message.await_args.kwargs["text"]
+    assert mid is None
+    svc._bot.send_message.assert_not_awaited()
+    _key, line = svc._conductor.submit.await_args.args
+    assert "[refused: reason=duplicate]" in line.text
 
 
 async def test_the_fork_marker_carries_the_reason_AND_what_the_eye_saw(
@@ -2628,7 +2646,8 @@ def test_the_belt_escalation_detail_is_the_one_the_service_keys_on() -> None:
 
 _WRONG_DOB_MARKER = re.compile(
     r"^\[file f\d+\] analysis_form "
-    r"\[wrong_dob: printed=\d{4}-\d{2}-\d{2} passport=\d{4}-\d{2}-\d{2}\]"
+    r"\[refused: reason=rejected_wrong_dob"
+    r" printed=\d{4}-\d{2}-\d{2} passport=\d{4}-\d{2}-\d{2}\]"
 )
 
 
@@ -2706,7 +2725,7 @@ async def test_a_wrong_dob_fork_with_no_files_row_degrades_the_marker_head(
 
     _key, line = svc._conductor.submit.await_args.args
     assert line.text.startswith("[file] ")
-    assert "[wrong_dob: printed=1990-01-02" in line.text
+    assert "[refused: reason=rejected_wrong_dob printed=1990-01-02" in line.text
 
 
 async def test_the_wrong_dob_fork_reads_the_passport_date_fresh_at_fork_time(
@@ -2745,7 +2764,7 @@ async def test_no_conductor_wired_logs_a_warning_and_leaves_the_file_recorded(
         resolved = await _drop(svc, sid, "f1")
 
     assert resolved is not False
-    assert any(e["event"] == "lab_wrong_dob_no_conductor" for e in logs)
+    assert any(e["event"] == "lab_refusal_no_conductor" for e in logs)
     snap = await repo.read_snapshot(sid)
     assert snap.trail[-1].verdict is FileVerdict.REJECTED_WRONG_DOB
     rows = await repo._pool.fetch(
@@ -3082,14 +3101,17 @@ async def test_a_wrong_dob_trail_is_never_reused_for_a_byte_identical_resend(
     svc._prefetcher.claim.assert_awaited_once()
 
 
-async def test_an_ordinary_rejection_is_still_reused(
+async def test_no_rejection_is_ever_copied_from_the_trail(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # The exclusion is NARROW: only a brain-worded verdict can go stale this way.
+    # Owner 2026-08-09: the whole rejection family is brain-worded, and the
+    # belt copies none of them — the facts behind ANY refusal may have changed
+    # (panel, freshness, the matcher's own cures). Fresh read instead.
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     await _seed_trail(repo, sid, verdict=FileVerdict.NOT_IN_PANEL, tg="OLD")
     svc._files.by_telegram_file_id.side_effect = [None, _captured_record("NEW")]
     svc._files.telegram_ids_by_hash.return_value = ["OLD"]
+    _stub_operator_records_trail(svc, repo, sid, file_id="f1")
 
     await svc.intake_file(
         send_id=sid,
@@ -3100,4 +3122,4 @@ async def test_an_ordinary_rejection_is_still_reused(
         operator_id=1,
     )
 
-    svc._prefetcher.claim.assert_not_awaited()
+    svc._prefetcher.claim.assert_awaited()  # fresh read, no copy

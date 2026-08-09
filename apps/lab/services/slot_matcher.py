@@ -193,6 +193,29 @@ def _panel_of(snapshot: LabSnapshot) -> dict[str, tuple[str, ...]]:
     }
 
 
+def slots_for_words(words: str, snapshot: LabSnapshot) -> list[str]:
+    """PUBLIC: the panel slots a manager's spoken words resolve to.
+
+    The `place_file` hand (the manager answered «это анкета» / «УЗИ малого
+    таза») maps the words through the SAME alias vocabulary the matcher uses,
+    plus the panel display labels — so whatever a human calls a slot in either
+    room's language lands on the same id the eye's reading would."""
+    panel = _panel_of(snapshot)
+    hits = _slots_for(words, panel)
+    if hits:
+        return hits
+    normalized = _normalize(words)
+    return [
+        item.id
+        for item in panel_items(snapshot.program)
+        if item.id in panel
+        and (
+            _normalize(item.display) == normalized
+            or _normalize(item.label_ru) == normalized
+        )
+    ]
+
+
 def _slots_for(analysis_name: str, panel: dict[str, tuple[str, ...]]) -> list[str]:
     """Every slot whose alias set claims this printed analysis name.
 
@@ -386,17 +409,33 @@ def _video_verdict(facts: DocumentFacts, snapshot: LabSnapshot) -> MatchVerdict:
     )
 
 
-def _anketa_arm(facts: DocumentFacts, snapshot: LabSnapshot) -> MatchVerdict:
+def _anketa_arm(
+    facts: DocumentFacts, snapshot: LabSnapshot, passport_dob: date | None = None
+) -> MatchVerdict:
     """Owner 2026-08-07: the questionnaire is a PANEL slot, not a foreign
     document. The name gate still stands when a name IS printed (a stranger's
     anketa must bounce to the brain, same as a stranger's form) — a nameless
     continuation page passes: there is no evidence against her on it, and
-    bouncing every page 2+ would spam the room."""
+    bouncing every page 2+ would spam the room.
+
+    Owner 2026-08-09 (live acceptance): DIGITS beat handwriting. An anketa's
+    name line is handwritten cursive, and the eye's deciphering of it invented
+    strangers twice on HER own pages («Ашурбекова», «Маширова» — both were
+    Majidova's hand). The same sheet carries her birthdate; when the printed
+    birthdate IS hers, the page is hers and the name guess is never even
+    graded. The DOB field is exact-equality, same as `_second_signature`."""
     printed = _str(_facts_field(facts, "patient_name"))
     if printed:
-        whose = _name_escalation(printed, _tokens(snapshot.passport_name or ""))
-        if whose is not None:
-            return whose
+        printed_dob = _parse_form_date(_str(_facts_field(facts, DOB_FIELD)))
+        dob_is_hers = (
+            printed_dob is not None
+            and passport_dob is not None
+            and printed_dob == passport_dob
+        )
+        if not dob_is_hers:
+            whose = _name_escalation(printed, _tokens(snapshot.passport_name or ""))
+            if whose is not None:
+                return whose
     return _anketa_verdict(facts, snapshot, printed)
 
 
@@ -569,7 +608,14 @@ def _was_read(doc_type: DocType | None, facts: DocumentFacts) -> bool:
 def _analysis_decisions(
     facts: DocumentFacts, panel: dict[str, tuple[str, ...]]
 ) -> list[SlotDecision] | Escalation:
-    """The analyses table -> slot decisions, or the DISPUTED escalation."""
+    """The analyses table -> slot decisions, or the DISPUTED escalation.
+
+    Owner 2026-08-09 (live acceptance): when an analysis NAME matches no slot,
+    look INSIDE it — a composite form («Биохимические анализы», «ПЦР») carries
+    its panel items as ROWS (АЛТ, АСТ, gonococcus…), and every lab titles such
+    bundles its own way while the rows keep standard medical names. Row-level
+    matching is the universal arm; the name arm stays first because a matched
+    name carries the whole row table into ONE slot."""
     decisions: list[SlotDecision] = []
     for entry in _analyses(facts):
         if not isinstance(entry, dict):
@@ -596,7 +642,38 @@ def _analysis_decisions(
                     afc_present=_afc_present(facts),
                 )
             )
+            continue
+        decisions.extend(_row_level_decisions(facts, entry, panel))
     return decisions
+
+
+def _row_level_decisions(
+    facts: DocumentFacts, entry: dict[str, Any], panel: dict[str, tuple[str, ...]]
+) -> list[SlotDecision]:
+    """The composite-form arm: rows matched one by one, grouped per slot.
+
+    Deliberately forgiving where the name arm is strict: an ambiguous row
+    (matching two slots) is SKIPPED, never escalated — rows are noisier than
+    titles, and one skipped row costs one parameter, not the whole form."""
+    per_slot: dict[str, list[Parameter]] = {}
+    for row in _rows_of(entry):
+        row_hits = _slots_for(row.name, panel)
+        if len(row_hits) != 1:
+            continue
+        per_slot.setdefault(row_hits[0], []).append(row)
+    return [
+        SlotDecision(
+            panel_item=slot_id,
+            analysis_name=rows[0].name,
+            parameters=rows,
+            conclusion=_str(_facts_field(facts, "conclusion_text")) or None,
+            recommendation=_str(_facts_field(facts, "recommendation_text")) or None,
+            has_finding=_str(_facts_field(facts, "names_pathology")).casefold()
+            == "yes",
+            afc_present=_afc_present(facts),
+        )
+        for slot_id, rows in per_slot.items()
+    ]
 
 
 def match_perception(
@@ -630,7 +707,7 @@ def match_perception(
         # the picture it is and let the analysis rules below decide.
         doc_type = DocType.CONCLUSION
     if doc_type is DocType.ANKETA:
-        return _anketa_arm(facts, snapshot)
+        return _anketa_arm(facts, snapshot, passport_dob)
     if (routing := _routing_escalation(doc_type, facts)) is not None:
         return routing
 

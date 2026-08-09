@@ -899,3 +899,104 @@ def test_a_real_form_with_unknown_analyses_still_rejects_not_in_panel() -> None:
     )
     assert isinstance(verdict, SlottingInput)
     assert verdict.in_panel is False and verdict.decisions == []
+
+
+# -- owner 2026-08-09 (live acceptance): the three universal cures ----------
+
+
+def test_a_composite_form_lands_by_its_rows_when_the_title_matches_nothing() -> None:
+    # «Биохимические анализы» is no panel item, but its ROWS are: АЛТ, АСТ,
+    # общий билирубин each close their own slot (the row-level arm).
+    verdict = match_perception(
+        _facts(
+            analyses=[
+                {
+                    "name": "БИОХИМИЧЕСКИЕ АНАЛИЗЫ",
+                    "rows": [
+                        {"name": "АЛТ", "value": "12", "unit": "U/l"},
+                        {"name": "АСТ", "value": "15", "unit": "U/l"},
+                        {"name": "Общий билирубин", "value": "9", "unit": "µmol/l"},
+                    ],
+                }
+            ],
+        ),
+        _snapshot(),
+        "document",
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.in_panel
+    assert {d.panel_item for d in verdict.decisions} == {
+        "alt",
+        "ast",
+        "total_bilirubin",
+    }
+    alt = next(d for d in verdict.decisions if d.panel_item == "alt")
+    assert [p.name for p in alt.parameters] == ["АЛТ"]
+
+
+def test_a_matched_title_still_wins_over_the_row_arm() -> None:
+    # The name arm is first: a form titled with a panel item carries its whole
+    # row table into that ONE slot — rows are not re-scattered.
+    verdict = match_perception(
+        _facts(
+            analyses=[
+                {
+                    "name": "Коагулограмма",
+                    "rows": [{"name": "АЛТ", "value": "12", "unit": "U/l"}],
+                }
+            ],
+        ),
+        _snapshot(),
+        "document",
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert [d.panel_item for d in verdict.decisions] == ["coagulogram"]
+
+
+def test_a_uterus_conclusion_lands_in_the_pelvic_slot() -> None:
+    # «УЗИ матки» — the organ dictionary maps uterus-family words to us_pelvis.
+    verdict = match_perception(
+        _facts(
+            doc_type=DocType.CONCLUSION.value,
+            organs=["матка"],
+            conclusion_text="б/о",
+        ),
+        _snapshot(),
+        "document",
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert [d.panel_item for d in verdict.decisions] == ["us_pelvis"]
+
+
+def test_an_anketa_with_her_birthdate_beats_a_handwriting_name_guess() -> None:
+    # The eye deciphered her cursive as a stranger («Ашурбекова») — but the
+    # sheet's printed birthdate IS hers, so the page is hers: no escalation.
+    from datetime import date as _date
+
+    verdict = match_perception(
+        _facts(
+            doc_type=DocType.ANKETA.value,
+            patient_name="Ашурбекова О.",
+            patient_date_of_birth="2002-10-12",
+        ),
+        _snapshot(),
+        "document",
+        passport_dob=_date(2002, 10, 12),
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.name_match
+    assert [d.panel_item for d in verdict.decisions] == ["anketa"]
+
+
+def test_an_anketa_with_a_stranger_name_and_no_dob_still_bounces() -> None:
+    # No digits to save it → the name gate stands (a genuinely foreign anketa
+    # must still reach the brain).
+    verdict = match_perception(
+        _facts(
+            doc_type=DocType.ANKETA.value,
+            patient_name="Ашурбекова О.",
+        ),
+        _snapshot(),
+        "document",
+    )
+    assert isinstance(verdict, Escalation)

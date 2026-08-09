@@ -12,6 +12,9 @@ from __future__ import annotations
 from dishka import Provider, Scope, provide
 from redis.asyncio import Redis
 
+# Module-top import triggers the self-registration of the lab hands
+# (place_file / discard_file) — the read_file-in-intake precedent.
+import apps.lab.mcp_tools  # noqa: F401
 from libs.core.config import Settings
 from libs.llm.capture.recorder import DialogRecorder
 from libs.llm.engine.claude_pool import LabOperatorPool

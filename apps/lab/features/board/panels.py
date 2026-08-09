@@ -95,6 +95,11 @@ _ALIASES: dict[str, tuple[str, ...]] = {
     "pcr_trichomonas": ("трихомонад", "Trichomonas", "trixomonada"),
     "pcr_mycoplasma": ("микоплазм", "Mycoplasma", "mikoplazma"),
     "pcr_chlamydia": ("хламид", "Chlamydia", "xlamidiya"),
+    # Ultrasound stems carry the ORGAN vocabulary too (owner 2026-08-09, live
+    # acceptance): a conclusion titled by organ — «УЗИ матки», «Bachadon UTT» —
+    # must land in its slot without chasing each lab's wording. Organs are a
+    # short CLOSED medical set, so a dictionary IS the universal fix here
+    # (unlike analysis names, which get the row-level arm instead).
     "us_pelvis": (
         "УЗИ малого таза",
         "УЗИ ОМТ",
@@ -102,6 +107,14 @@ _ALIASES: dict[str, tuple[str, ...]] = {
         "малый таз",
         "pelvis",
         "kichik tos",
+        "матк",  # матка / матки
+        "яичник",
+        "придатк",
+        "эндометри",
+        "uterus",
+        "ovar",  # ovary / ovaries / ovarian
+        "bachadon",
+        "tuxumdon",
     ),
     "us_abdomen": (
         "УЗИ брюшной",
@@ -110,6 +123,17 @@ _ALIASES: dict[str, tuple[str, ...]] = {
         "abdom",
         "УЗИ ОБП",
         "qorin",
+        "печен",  # печень / печени
+        "желчн",
+        "поджелудочн",
+        "селезёнк",
+        "селезенк",
+        "liver",
+        "gallbladder",
+        "pancreas",
+        "spleen",
+        "jigar",
+        "o't pufagi",
     ),
     "us_kidneys_bladder": (
         "УЗИ почек",
@@ -117,8 +141,18 @@ _ALIASES: dict[str, tuple[str, ...]] = {
         "почк",
         "kidney",
         "buyraklar",
+        "мочевой пузырь",
+        "bladder",
+        "buyrak",
+        "siydik pufagi",
     ),
-    "us_thyroid": ("щитовидной железы", "щитовидн", "thyroid", "УЗИ ЩЖ", "qalqonsimon"),
+    "us_thyroid": (
+        "щитовидной железы",
+        "щитовидн",
+        "thyroid",
+        "УЗИ ЩЖ",
+        "qalqonsimon",
+    ),
     "us_breast": (
         "молочных желёз",
         "молочных желез",
@@ -126,6 +160,9 @@ _ALIASES: dict[str, tuple[str, ...]] = {
         "breast",
         "УЗИ МЖ",
         "ko'krak bezlari",
+        "mammar",  # mammary glands («грудн» deliberately absent: it would
+        # false-match «грудная клетка» — a chest X-ray is not a breast US)
+        "sut bezlari",
     ),
     "amh": ("АМГ", "AMH", "антимюллеров", "anti-Mullerian"),
     "infection_smears": ("мазок на инфекции", "мазки на инфекции", "мазок на флору"),

@@ -1,6 +1,5 @@
 """Bilingual board templates — UZ branch is mandatory (templates.md §11)."""
 
-import pytest
 
 from apps.lab.features.board.templates import (
     BRAIN_WORDED_VERDICTS,
@@ -50,44 +49,9 @@ def test_download_and_dead_letter_lines_uz() -> None:
     assert "qayta yuboring" in BoardTemplates.dead_letter_line()
 
 
-def test_not_an_ultrasound_status_line_uz() -> None:
-    from apps.lab.models.enums import FileVerdict
-
-    _lang_var.set("uz")
-    line = BoardTemplates.status_line(FileVerdict.NOT_AN_ULTRASOUND)
-    assert line  # non-empty, no KeyError
-    assert "UZI" in line
-
-
-def test_status_line_missing_follicle_count() -> None:
-    # ф3 §4.2 donor AFC seatbelt: a donor pelvic бланк with no antral-follicle
-    # count does not close the slot; the reply asks to add the count (UZ Latin).
-    from apps.lab.models.enums import FileVerdict
-
-    token = _lang_var.set("uz")
-    try:
-        line = BoardTemplates.status_line(FileVerdict.MISSING_FOLLICLE_COUNT)
-    finally:
-        _lang_var.reset(token)
-    assert line
-    assert "follikul" in line.lower()
-
-
 def test_video_needs_local_server_removed() -> None:
     # LAB2c: the dev video gate is gone — the refusal string no longer exists.
     assert not hasattr(BoardTemplates, "video_needs_local_server")
-
-
-def test_rejected_old_says_two_weeks_uz() -> None:
-    # fix-1 D4: the rejection threshold moved from 2 months to 2 weeks.
-    from apps.lab.models.enums import FileVerdict
-
-    token = _lang_var.set("uz")
-    try:
-        line = BoardTemplates.status_line(FileVerdict.REJECTED_OLD)
-    finally:
-        _lang_var.reset(token)
-    assert "2 haftadan eski" in line
 
 
 def test_send_photo_not_video_removed() -> None:
@@ -95,34 +59,28 @@ def test_send_photo_not_video_removed() -> None:
     assert not hasattr(BoardTemplates, "send_photo_not_video")
 
 
-# ---- F2-50: bold verdict word in every status line -------------------------
+# ---- owner 2026-08-09: no canned refusal replies — the partition is total --
 
 
-@pytest.mark.parametrize(
-    "verdict",
-    [
-        v
-        for v in FileVerdict
-        if v not in SILENT_VERDICTS and v not in BRAIN_WORDED_VERDICTS
-    ],
-)
-def test_every_POSTABLE_status_line_is_bold_in_both_languages(
-    verdict: FileVerdict,
-) -> None:
-    """lab-one §4.15 narrows the contract from «every verdict has a bold line»
-    to «every verdict that can be POSTED has one» — which is STRONGER than
-    leaving a hole, because the silent set is pinned below.
+def test_every_verdict_is_silent_or_brain_worded_or_legacy_queued() -> None:
+    """The whole FileVerdict space is partitioned: a file either lands silently
+    (the slot card is the confirmation), or its refusal is SPOKEN BY THE BRAIN
+    in its own words, or it is the legacy QUEUED stamp nothing writes any more.
+    A new verdict must join a set explicitly — this test refuses a fourth
+    category (which would be a canned template sneaking back)."""
+    covered = SILENT_VERDICTS | BRAIN_WORDED_VERDICTS | {FileVerdict.QUEUED}
+    assert covered == frozenset(FileVerdict)
 
-    A BRAIN-WORDED verdict is spoken by Claude, so it has no template line —
-    the KeyError is pinned by `test_a_brain_worded_verdict_has_no_template_line`."""
-    for lang in ("ru", "uz"):
-        token = _lang_var.set(lang)
-        try:
-            line = BoardTemplates.status_line(verdict)
-        finally:
-            _lang_var.reset(token)
-        assert line.startswith("<b>")
-        assert "</b>" in line
+
+def test_the_template_reply_machinery_is_gone() -> None:
+    """Owner 2026-08-09: «заглушек больше нет вообще» — the per-verdict status
+    lines and the `file_reply` composer are deleted, not kept as fallbacks."""
+    import apps.lab.features.board.intake_render as intake_render
+    import apps.lab.features.board.templates as tmpl
+
+    assert not hasattr(BoardTemplates, "status_line")
+    assert not hasattr(tmpl, "_STATUS_LINES")
+    assert not hasattr(intake_render, "file_reply")
 
 
 def test_ladder_machinery_is_gone() -> None:
@@ -150,29 +108,19 @@ def test_the_silent_set_is_exactly_the_two_accepted_verdicts() -> None:
     )
 
 
-@pytest.mark.parametrize("verdict", sorted(SILENT_VERDICTS, key=str))
-def test_a_silent_verdict_has_no_line_at_all(verdict: FileVerdict) -> None:
-    with pytest.raises(KeyError):
-        BoardTemplates.status_line(verdict)
-
-
-def test_the_brain_worded_set_is_exactly_the_wrong_dob_verdict() -> None:
-    """queue §8 (owner 2026-08-05): the FACT is code's, the SENTENCE is
-    Claude's. Widening this set would mute a rejection the code CAN state;
-    narrowing it would put a fixed ⛔ string back where the owner removed it."""
-    assert frozenset({FileVerdict.REJECTED_WRONG_DOB}) == BRAIN_WORDED_VERDICTS
+def test_the_brain_worded_set_is_every_refusal() -> None:
+    """Owner 2026-08-09: every refusal's SENTENCE is Claude's — the set is all
+    verdicts that are neither silent-accepted nor the legacy QUEUED stamp.
+    Narrowing it would put a fixed ⛔ template back where the owner removed
+    them all."""
+    expected = frozenset(FileVerdict) - SILENT_VERDICTS - {FileVerdict.QUEUED}
+    assert expected == BRAIN_WORDED_VERDICTS
 
 
 def test_the_silent_and_brain_worded_sets_never_overlap() -> None:
     """A verdict cannot be both silent and spoken-by-Claude — the overlap would
     make the seam's branch order, not the rule, decide what the room hears."""
     assert not (SILENT_VERDICTS & BRAIN_WORDED_VERDICTS)
-
-
-@pytest.mark.parametrize("verdict", sorted(BRAIN_WORDED_VERDICTS, key=str))
-def test_a_brain_worded_verdict_has_no_template_line(verdict: FileVerdict) -> None:
-    with pytest.raises(KeyError):
-        BoardTemplates.status_line(verdict)
 
 
 def test_the_silence_rule_lives_in_exactly_one_production_file() -> None:

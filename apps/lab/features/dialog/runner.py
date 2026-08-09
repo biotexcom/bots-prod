@@ -213,7 +213,13 @@ def _accumulate_seen_ids(
 
 
 def _tool_context(
-    *, bot: Bot, container: AsyncContainer, telegram_id: int
+    *,
+    bot: Bot,
+    container: AsyncContainer,
+    telegram_id: int,
+    lab_send_id: int | None = None,
+    chat_id: int | None = None,
+    thread_id: int | None = None,
 ) -> ToolContext:
     return ToolContext(
         telegram_id=telegram_id,
@@ -221,6 +227,11 @@ def _tool_context(
         bot=bot,
         container=container.parent_container or container,
         surface=Surface.LAB_OPERATOR,
+        # CODE-supplied seam facts for the place/discard hands — the model
+        # never names a send or a chat itself.
+        lab_send_id=lab_send_id,
+        chat_id=chat_id,
+        thread_id=thread_id,
     )
 
 
@@ -654,7 +665,12 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 deps,
                 prompt=prompt,
                 tool_context=_tool_context(
-                    bot=bot, container=request, telegram_id=lines[-1].from_id
+                    bot=bot,
+                    container=request,
+                    telegram_id=lines[-1].from_id,
+                    lab_send_id=(int(data["send_id"]) if data.get("send_id") else None),
+                    chat_id=key.chat_id,
+                    thread_id=key.thread_id,
                 ),
                 log_extra=log_extra,
                 pending_input=pending,

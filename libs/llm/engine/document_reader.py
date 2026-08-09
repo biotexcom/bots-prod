@@ -144,21 +144,12 @@ def parse_document_reply(text: str) -> DocumentFacts:
 
 
 def _no_fallback_for(surface: Surface) -> bool:
-    """Owner 2026-08-09 (live acceptance) REVERSED lab-one §4.19 (LAB was
-    Gemini-only): the lab gets the second eye like everyone else — a file is
-    refused only when BOTH eyes failed to recognise it. No surface refuses the
-    fallback today; the seam stays for the next surface that must."""
-    return False
-
-
-# Owner 2026-08-09: the primary eye answering one of these about a lab file is
-# a SHRUG, not a reading — e.g. an anketa trailer page (a mostly blank sheet
-# with a printed declaration + signature) came back «other» and the pack lost
-# a page. One second opinion from the other eye; «not recognised» stands only
-# when both eyes agree.
-_SHRUG_DOC_TYPES: Final[frozenset[str]] = frozenset(
-    {"other", "screenshot", "selfie", "document"}
-)
+    """lab-one §4.19, RE-CONFIRMED by the owner 2026-08-09 (live acceptance,
+    after a brief same-day reversal): the LAB arm is Gemini-ONLY. A file the
+    eye could not read does not get a second paid eye — it goes to the BRAIN,
+    which asks the manager in human words, and the manager's answer places or
+    discards it. Every OTHER surface keeps its fallback."""
+    return surface is Surface.LAB_OPERATOR
 
 
 class DocumentReaderService:
@@ -296,16 +287,6 @@ class DocumentReaderService:
                         f" file={file_id})"
                     ),
                 )
-        elif surface is Surface.LAB_OPERATOR and facts.doc_type in _SHRUG_DOC_TYPES:
-            facts = await self._lab_second_opinion(
-                facts,
-                reader=fallback_reader,
-                ref=ref,
-                prompt=prompt,
-                telegram_id=telegram_id,
-                contact_id=record.contact_id,
-                response_schema=response_schema,
-            )
         if facts.doc_type == UNREADABLE:
             p_cause = primary_facts.infra_error
             f_cause = facts.infra_error
@@ -373,41 +354,6 @@ class DocumentReaderService:
                 f" file={file_id})"
             ),
         )
-
-    async def _lab_second_opinion(
-        self,
-        shrug: DocumentFacts,
-        *,
-        reader: VisionReader,
-        ref: FileRef,
-        prompt: str,
-        telegram_id: int,
-        contact_id: int | None,
-        response_schema: types.Schema | None,
-    ) -> DocumentFacts:
-        """Owner 2026-08-09: the primary eye read a lab file but did not
-        recognise it as a document of the pack («other» — e.g. an anketa
-        trailer page). The other eye looks ONCE; its answer replaces the shrug
-        only when it actually recognised something — otherwise the shrug
-        stands and the matcher escalates as before."""
-        logger.info(
-            "vision_second_opinion",
-            tid=telegram_id,
-            surface=Surface.LAB_OPERATOR,
-            file_id=ref.file_id,
-            primary_doc_type=shrug.doc_type,
-        )
-        second = await reader.read(
-            ref=ref,
-            prompt=prompt,
-            telegram_id=telegram_id,
-            contact_id=contact_id,
-            surface=Surface.LAB_OPERATOR,
-            response_schema=response_schema,
-        )
-        if second.doc_type not in _SHRUG_DOC_TYPES and second.doc_type != UNREADABLE:
-            return second
-        return shrug
 
     async def _escalate(
         self, *, source: VisionErrorSource, cause: InfraErrorCause, line: str

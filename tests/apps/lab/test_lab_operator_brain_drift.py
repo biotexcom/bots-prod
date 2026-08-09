@@ -9,26 +9,15 @@ pinned here is only what a rename on either side would silently disarm.
 from pathlib import Path
 
 
-def test_the_brain_is_told_it_cannot_file_a_result() -> None:
-    """#12B, re-seated by lab-one §4.13.
-
-    The old pin required the brain to record a non-form as seen BEFORE asking
-    about intent — an ordering rule that existed to stop a park/re-run/paid
-    double-read cascade. Code closes the file now (`_fork_exception` marks the
-    queue row done before the brain is ever asked), so the cascade is
-    impossible by construction and the prose rule has nothing left to protect.
-
-    What DOES still matter: the brain must not believe it can file a result. A
-    brain that thinks it has a write tool asks the room to wait for a slot that
-    will never fill by its hand.
-    """
+def test_the_brain_holds_the_two_hands_and_their_discipline() -> None:
+    """The manager's word is a command: the brain files or discards a file ONLY
+    through its two hands, and never claims the deed without the call. The old
+    «cannot file a result» pin died with the hands' arrival — what survives of
+    it is the words-follow-the-tool discipline."""
     brain = Path("ai/surfaces/lab-operator/CLAUDE.md").read_text()
-    assert "nothing you write can put a value in a slot" in brain
-    # The retired tool names must not appear AT ALL — not even as a note that
-    # they are gone. A model has no memory of the old brain, so naming them
-    # only invites an attempt to call them.
-    for dead in ("record-analysis", "record_analysis", "mark_collected"):
-        assert dead not in brain, f"the retired `{dead}` is named in the brain"
+    assert "place_file" in brain
+    assert "discard_file" in brain
+    assert "without the tool call" in brain
 
 
 def test_guess_first_and_tool_tokens_survive() -> None:

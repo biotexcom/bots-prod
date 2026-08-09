@@ -6,14 +6,9 @@ import pytest
 from aiogram.types import RichTextBold
 
 from apps.lab.features.board.card_dates import CardDates
-from apps.lab.features.board.intake_render import file_reply
 from apps.lab.features.board.rich_card import build_rich_card
-from apps.lab.features.board.templates import (
-    BRAIN_WORDED_VERDICTS,
-    SILENT_VERDICTS,
-    BoardTemplates,
-)
-from apps.lab.models.enums import FileVerdict, LabProgram
+from apps.lab.features.board.templates import BoardTemplates
+from apps.lab.models.enums import LabProgram
 from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import build_initial_snapshot
 from apps.potential.features.potential_pipeline.render.track_b_analyses_line import (
@@ -27,83 +22,8 @@ from tests.apps.lab.conftest import rich_groups, rich_rows, rich_text
 # A call in a default argument is a ruff B008; CardDates is frozen anyway.
 _NO_DATES = CardDates()
 
-# The verdicts with NO `_STATUS_LINES` entry, for two different reasons: an
-# ACCEPTED file says nothing at all (lab-one §4.15), and a BRAIN-WORDED refusal
-# is said by Claude in his own words (queue §8). Both raise KeyError on
-# `status_line`, and both are pinned by their own test in test_templates.py.
-_NO_TEMPLATE_LINE = SILENT_VERDICTS | BRAIN_WORDED_VERDICTS
-
-
-def test_file_reply_two_lines_uz() -> None:
-    _lang_var.set("uz")
-    out = file_reply(FileVerdict.REJECTED_OLD, "AMH, gormonlar")
-    assert "AMH, gormonlar" in out
-    assert out.splitlines()[0] == BoardTemplates.status_line(FileVerdict.REJECTED_OLD)
-
-
-def test_rejected_duplicate_foreign_line_uz() -> None:
-    _lang_var.set("uz")
-    line = BoardTemplates.status_line(FileVerdict.REJECTED_DUPLICATE_FOREIGN)
-    assert line == "<b>⛔ Boshqa qizning fayli</b>"
-
-
-def test_file_reply_names_the_other_girl_uz() -> None:
-    _lang_var.set("uz")
-    out = file_reply(
-        FileVerdict.REJECTED_DUPLICATE_FOREIGN,
-        "qon tahlili",
-        duplicate_of_name="Karimova Aziza",
-    )
-    assert out.splitlines()[0] == "<b>⛔ Boshqa qizning fayli</b>: Karimova Aziza"
-    assert out.splitlines()[1] == "qon tahlili"
-
-
-def test_file_reply_without_name_is_unchanged() -> None:
-    _lang_var.set("uz")
-    out = file_reply(FileVerdict.REJECTED_OLD, "AMH")
-    assert out.splitlines()[0] == "<b>⛔ 2 haftadan eski</b>"
-
-
-def test_file_reply_escapes_html_specials_in_seen_description() -> None:
-    reply = file_reply(FileVerdict.REJECTED_OLD, "A & B <test>")
-    assert "&amp;" in reply
-    assert "<test>" not in reply  # escaped, not passed through raw
-
-
-def test_file_reply_escapes_duplicate_of_name() -> None:
-    reply = file_reply(FileVerdict.REJECTED_DUPLICATE_FOREIGN, "", "A & B")
-    assert "&amp;" in reply
-
-
-def test_file_reply_never_names_a_girl_under_a_non_duplicate_verdict() -> None:
-    # The VERDICT owns the name, not the truthiness of the trail field. A stray
-    # `duplicate_of_name` (e.g. a future gate hoisted above the duplicate gate,
-    # or an old snapshot) must NEVER print one girl's name on another girl's
-    # unreadable file — «Не читается: Мария» in a topic operators read.
-    _lang_var.set("uz")
-    # lab-one §4.15: the silent verdicts have no line at all — asking for
-    # one raises, and `file_reply` is never called for them (the seam checks
-    # first). A BRAIN-WORDED verdict is spoken by Claude, so it has no template
-    # line either — the KeyError is pinned by
-    # `test_a_brain_worded_verdict_has_no_template_line`.
-    for verdict in (v for v in FileVerdict if v not in _NO_TEMPLATE_LINE):
-        out = file_reply(verdict, "", duplicate_of_name="Karimova Aziza")
-        named = "Karimova Aziza" in out
-        assert named is (verdict is FileVerdict.REJECTED_DUPLICATE_FOREIGN), (
-            f"{verdict} must not carry the other girl's name"
-        )
-
-
-def test_status_line_has_uz_for_every_POSTABLE_verdict() -> None:
-    _lang_var.set("uz")
-    for v in (v for v in FileVerdict if v not in _NO_TEMPLATE_LINE):
-        assert BoardTemplates.status_line(v)  # non-empty, no KeyError
-
-
-def test_status_line_has_ru_for_every_POSTABLE_verdict() -> None:
-    _lang_var.set("ru")
-    for v in (v for v in FileVerdict if v not in _NO_TEMPLATE_LINE):
-        assert BoardTemplates.status_line(v)
+# The per-verdict template replies are GONE (owner 2026-08-09: every refusal
+# is worded by the brain) — their absence is pinned in test_templates.py.
 
 
 # ---- item 14: the manager's pseudonym on the card ---------------------------
@@ -305,18 +225,6 @@ def test_header_fallback_date_is_tashkent_not_utc(
     header = _card(send, snapshot).splitlines()[0]
     assert "12" in header  # 2026-06-12 in Tashkent
     assert "11" not in header
-
-
-def test_missing_follicle_count_uz_bolds_only_the_summary_clause() -> None:
-    # F2-50's ONE exception: only the clause before the em dash bolds; the
-    # "ask the uzist" explanation stays plain (a fully-bold line passes the
-    # generic bold test but violates the owner's rule — pin the split).
-    _lang_var.set("uz")
-    line = BoardTemplates.status_line(FileVerdict.MISSING_FOLLICLE_COUNT)
-    head, sep, tail = line.partition(" — ")
-    assert sep, "UZ variant must carry the em-dash split"
-    assert head.endswith("</b>")
-    assert "<b>" not in tail and "</b>" not in tail
 
 
 def test_header_closed_status_without_close_date_falls_back_to_created_day(

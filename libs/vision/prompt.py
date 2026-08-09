@@ -127,6 +127,9 @@ LAB_PERCEPTION_PROMPT = (
     '"patient_name": "<the name printed on the form, exactly>", '
     '"patient_date_of_birth": "<the patient\'s birthdate as printed, or omit>", '
     '"form_date": "<the form\'s own date>"}.\n'
+    "A HANDWRITTEN name you cannot read with certainty is NEVER guessed: leave "
+    "patient_name empty rather than invent a person. A deciphered-but-unsure "
+    "cursive is an empty string, not your best guess.\n"
     "Anything printed on the file that no field above covers goes into the "
     'pocket, never dropped: {"extra_text": "<the remaining printed text, '
     'verbatim>", "extra_fields": [{"label": "<as printed>", '

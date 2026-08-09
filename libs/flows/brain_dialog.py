@@ -285,6 +285,23 @@ def build_question_keyboard() -> InlineKeyboardMarkup:
 _cancel_keyboard = build_question_keyboard
 
 
+async def _empty_body_fallback(
+    deps: BrainTurnDeps, log_extra: dict[str, Any]
+) -> str | None:
+    """A marker-only reply's carrier — or None to go silent.
+
+    An empty message would 400, so the classic fallback is the bare confirm
+    question (review [7]). But a surface that DECLINED the confirm screen (the
+    lab, T41) has no button for that question to carry — a bare
+    «Tasdiqlaysizmi?» with nothing to press confused the room (seen live
+    2026-08-07); there, a marker-only reply is a silent pass."""
+    if deps.observer_seam is not None and not deps.observer_seam.confirm_screen:
+        logger.info("brain_dialog_bare_confirm_suppressed", **log_extra)
+        await deps.state.set_state(BrainDialogSG.in_dialog)
+        return None
+    return FlowPrompts.confirm_question()
+
+
 def _reply_keyboard(
     deps: BrainTurnDeps, *, is_confirm: bool
 ) -> InlineKeyboardMarkup | None:
@@ -707,10 +724,11 @@ async def _turn_task_body(
     # one) so no raw `[[…` reaches a person on any surface.
     body = scrub_marker_fragments(body, log_extra)
     body = strip_leading_question_icon(body, log_extra)
-    if not body.strip():
-        # A marker-only reply (review [7]): an empty message would 400 —
-        # fall back to the bare confirm question.
-        body = FlowPrompts.confirm_question()
+    if (
+        not body.strip()
+        and (body := await _empty_body_fallback(deps, log_extra)) is None
+    ):
+        return TurnOutcome.SILENT
     if is_confirm:
         # 1d Task 15: the confirm BODY is the deterministic-commit payload
         # (the lab composer posts it verbatim on ✅) — stashed alongside the

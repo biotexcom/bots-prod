@@ -41,6 +41,9 @@ class LabEventType(StrEnum):
     COLLECTED_REPORTED = "collected_reported"  # H2: the sink milestone landed
     # 1d №6: the audit row behind LabSendStatus.CANCELLED (payload: reason).
     CANCELLED = "cancelled"
+    # The manager said «uploaded by accident» — the brain's discard hand
+    # removed the file's messages from both rooms; the archive copy stays.
+    FILE_DISCARDED = "file_discarded"
 
 
 class Freshness(StrEnum):

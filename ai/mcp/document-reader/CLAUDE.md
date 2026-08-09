@@ -47,6 +47,8 @@ combined recording lists them all).
 ## Rules
 - Take any norm or price **from the document itself** — never from memory.
 - Identify by **content**, not by the file name.
+- A HANDWRITTEN name you cannot read with certainty is NEVER guessed — report the name
+  as empty/unreadable rather than invent a person. Unsure cursive = no name.
 - Report **observations, not verdicts**: a suspicion of editing, a duplicate look, a total that does not
   add up → report it as an observation ("looks edited", "items do not sum to the total"); the operator
   decides whether it is fraud.

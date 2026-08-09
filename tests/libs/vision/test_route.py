@@ -164,7 +164,7 @@ def test_every_provider_has_an_other_eye_and_an_error_source() -> None:
         assert _OTHER_EYE[provider] is not provider
 
 
-# ---- owner 2026-08-09: the lab gets the second eye (reverses lab-one §4.19)
+# ---- lab-one §4.19, owner-reconfirmed 2026-08-09: the lab eye is Gemini-only
 
 
 def _reader_svc(gemini_facts: object, claude_facts: object) -> Any:
@@ -185,69 +185,24 @@ def _reader_svc(gemini_facts: object, claude_facts: object) -> Any:
     )
 
 
-async def test_the_lab_surface_falls_back_to_the_claude_eye_on_unreadable() -> None:
-    """Owner 2026-08-09 (live acceptance): a lab file is refused only when BOTH
-    eyes failed — the Gemini-only rule of lab-one §4.19 is reversed."""
+async def test_the_lab_surface_never_calls_the_claude_eye() -> None:
+    """Owner 2026-08-09: an unclear lab file goes to the BRAIN's human
+    question, never to a second paid eye — unreadable AND «other» alike."""
     from libs.llm.engine.document_reader import DocumentFacts
     from libs.models.enums import Surface
 
-    svc = _reader_svc(
-        DocumentFacts.unreadable(), DocumentFacts(doc_type="anketa", parse_ok=True)
-    )
-    facts = await svc.read(
-        telegram_id=1, prompt="p", file_id="f", surface=Surface.LAB_OPERATOR
-    )
-    assert facts.doc_type == "anketa"
-    svc._claude.read.assert_awaited_once()
-
-
-async def test_a_lab_shrug_gets_a_second_opinion_and_the_recognising_eye_wins() -> None:
-    """Gemini read the file but shrugged («other» — e.g. an anketa trailer
-    page). The second eye recognises it → its reading replaces the shrug."""
-    from libs.llm.engine.document_reader import DocumentFacts
-    from libs.models.enums import Surface
-
-    svc = _reader_svc(
+    for gemini_answer in (
+        DocumentFacts.unreadable(),
         DocumentFacts(doc_type="other", parse_ok=True),
-        DocumentFacts(doc_type="anketa", parse_ok=True),
-    )
-    facts = await svc.read(
-        telegram_id=1, prompt="p", file_id="f", surface=Surface.LAB_OPERATOR
-    )
-    assert facts.doc_type == "anketa"
-    svc._claude.read.assert_awaited_once()
-
-
-async def test_a_lab_shrug_stands_when_both_eyes_shrug() -> None:
-    from libs.llm.engine.document_reader import DocumentFacts
-    from libs.models.enums import Surface
-
-    svc = _reader_svc(
-        DocumentFacts(doc_type="other", parse_ok=True),
-        DocumentFacts(doc_type="screenshot", parse_ok=True),
-    )
-    facts = await svc.read(
-        telegram_id=1, prompt="p", file_id="f", surface=Surface.LAB_OPERATOR
-    )
-    assert facts.doc_type == "other"  # the primary's shrug, not the second eye's
-    svc._claude.read.assert_awaited_once()  # exactly one extra read
-
-
-async def test_a_non_lab_shrug_gets_no_second_opinion() -> None:
-    """The second-opinion belt is LAB-scoped: the manager surface keeps its
-    cost profile — «other» there is a final answer, no extra eye."""
-    from libs.llm.engine.document_reader import DocumentFacts
-    from libs.models.enums import Surface
-
-    svc = _reader_svc(
-        DocumentFacts(doc_type="other", parse_ok=True),
-        DocumentFacts(doc_type="anketa", parse_ok=True),
-    )
-    facts = await svc.read(
-        telegram_id=1, prompt="p", file_id="f", surface=Surface.MANAGER_ANALYSES
-    )
-    assert facts.doc_type == "other"
-    svc._claude.read.assert_not_awaited()
+    ):
+        svc = _reader_svc(
+            gemini_answer, DocumentFacts(doc_type="anketa", parse_ok=True)
+        )
+        facts = await svc.read(
+            telegram_id=1, prompt="p", file_id="f", surface=Surface.LAB_OPERATOR
+        )
+        assert facts.doc_type == gemini_answer.doc_type  # Gemini's word stands
+        svc._claude.read.assert_not_awaited()
 
 
 async def test_every_other_surface_keeps_its_fallback() -> None:
