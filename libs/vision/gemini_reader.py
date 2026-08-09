@@ -44,6 +44,21 @@ logger = structlog.get_logger(__name__)
 # surface needs per-env tuning or nesting.
 GEMINI_VISION_SEMAPHORE = asyncio.Semaphore(2)
 
+# Lab intake gets its OWN, wider crane (owner 2026-08-09): a 30-file pack must
+# drain in minutes, and at the shared 2-wide cap it crawled ~30-40 s per file.
+# A separate semaphore (not a widened shared one) keeps the manager/doctor pace
+# untouched — their surfaces still share the 2-wide cap above.
+LAB_GEMINI_VISION_SEMAPHORE = asyncio.Semaphore(10)
+
+
+def vision_semaphore_for(surface: Surface | None) -> asyncio.Semaphore:
+    """The read/classify crane for a surface: lab-operator reads run 10-wide,
+    every other surface shares the flat 2-wide cap."""
+    if surface is Surface.LAB_OPERATOR:
+        return LAB_GEMINI_VISION_SEMAPHORE
+    return GEMINI_VISION_SEMAPHORE
+
+
 # Safety OFF ×4 (foundation §7): medical images are neutral clinical data.
 _OFF_CATEGORIES: tuple[str, ...] = (
     "HARM_CATEGORY_HATE_SPEECH",
@@ -139,7 +154,7 @@ class GeminiVisionReader:
             ],
         )
         try:
-            async with GEMINI_VISION_SEMAPHORE:
+            async with vision_semaphore_for(surface):
                 resp = await self._client.aio.models.generate_content(
                     model=self._model, contents=contents, config=config
                 )

@@ -432,6 +432,25 @@ class LabRepository:
             contact_id=row["contact_id"], display_name=row["name"] or "—"
         )
 
+    async def is_file_slotted(self, send_id: int, file_id: str) -> bool:
+        """Does the SLOTTING JOURNAL still hold this file for this send? The
+        known-file-reuse belt copies an ACCEPTED outcome only while the accept's
+        evidence survives — a fill undone after the fact (a manual un-slot)
+        leaves a stale «accepted» trail row, and copying it answers «duplicate»
+        about an EMPTY slot (proven live 2026-08-07)."""
+        row = await self._pool.fetchrow(
+            """
+            SELECT 1 FROM call_bot.lab_events
+            WHERE send_id = $1
+              AND event_type = 'analysis_slotted'
+              AND payload->>'file_id' = $2
+            LIMIT 1
+            """,
+            send_id,
+            file_id,
+        )
+        return row is not None
+
     async def by_thread(self, thread_id: int) -> LabSend | None:
         """Reverse lookup a live send by its bound topic thread (the intake seam)."""
         row = await self._pool.fetchrow(

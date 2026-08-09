@@ -34,10 +34,15 @@ fits none of the types, return type "other" with a short description.
 
 Canonical `doc_type` values (use EXACTLY one): analysis_form · conclusion · anketa · ultrasound_video · passport · selfie · receipt · screenshot · document · other · unreadable
 
-`anketa` is a filled QUESTIONNAIRE about the person — a personal/medical history form with
-question-answer fields, handwritten or typed, NOT a lab result table. For an ultrasound —
-a recording or a written conclusion — also name in `organs` EVERY organ it covers, as named
-in the file (one combined recording lists them all).
+`anketa` is ANY page of a clinic QUESTIONNAIRE about the person. Clinics use different
+layouts; recognise the page by CONTENT — three shapes, all of them anketa: a HEADER page
+(questionnaire title + personal fields — name, date of birth, address); a QUESTION page
+(printed personal/medical-history questions with handwritten or typed answers — NOT a lab
+result table with values, units and reference ranges); a TRAILER page (a mostly blank sheet
+with only a printed responsibility/consent declaration referring to the questionnaire, a
+name line and a signature — never "other"). For an ultrasound — a recording or a written
+conclusion — also name in `organs` EVERY organ it covers, as named in the file (one
+combined recording lists them all).
 
 ## Rules
 - Take any norm or price **from the document itself** — never from memory.

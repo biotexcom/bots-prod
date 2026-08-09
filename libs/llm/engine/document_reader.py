@@ -27,7 +27,7 @@ import structlog
 from libs.models.enums import LlmProvider, Surface
 from libs.vision.errors import InfraErrorCause, VisionErrorSource
 from libs.vision.reader import FileRef
-from libs.vision.route import route_vision_read
+from libs.vision.route import VisionRoute, route_vision_read
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -144,13 +144,21 @@ def parse_document_reply(text: str) -> DocumentFacts:
 
 
 def _no_fallback_for(surface: Surface) -> bool:
-    """lab-one §4.19 (owner's word): the LAB arm is Gemini-ONLY.
+    """Owner 2026-08-09 (live acceptance) REVERSED lab-one §4.19 (LAB was
+    Gemini-only): the lab gets the second eye like everyone else — a file is
+    refused only when BOTH eyes failed to recognise it. No surface refuses the
+    fallback today; the seam stays for the next surface that must."""
+    return False
 
-    An unreadable read there STAYS unreadable — the matcher escalates it and
-    the operator asks for a clearer photo, which is a better answer than a
-    second paid eye on the same blur. Every OTHER surface keeps its fallback,
-    and `claude_reader.py` is untouched."""
-    return surface is Surface.LAB_OPERATOR
+
+# Owner 2026-08-09: the primary eye answering one of these about a lab file is
+# a SHRUG, not a reading — e.g. an anketa trailer page (a mostly blank sheet
+# with a printed declaration + signature) came back «other» and the pack lost
+# a page. One second opinion from the other eye; «not recognised» stands only
+# when both eyes agree.
+_SHRUG_DOC_TYPES: Final[frozenset[str]] = frozenset(
+    {"other", "screenshot", "selfie", "document"}
+)
 
 
 class DocumentReaderService:
@@ -288,34 +296,27 @@ class DocumentReaderService:
                         f" file={file_id})"
                     ),
                 )
+        elif surface is Surface.LAB_OPERATOR and facts.doc_type in _SHRUG_DOC_TYPES:
+            facts = await self._lab_second_opinion(
+                facts,
+                reader=fallback_reader,
+                ref=ref,
+                prompt=prompt,
+                telegram_id=telegram_id,
+                contact_id=record.contact_id,
+                response_schema=response_schema,
+            )
         if facts.doc_type == UNREADABLE:
             p_cause = primary_facts.infra_error
             f_cause = facts.infra_error
             if p_cause is not None or f_cause is not None:
-                # Taxonomy cases 2+3, PROVIDER-keyed and position-independent:
-                # the Claude-side cause wins the claude:{cause} axis when it is
-                # "serious → immediately" (credit/auth/stream — all of them);
-                # else page on the Gemini-side cause. Reduces exactly to the
-                # old behavior for the Gemini-primary order (test-pinned).
-                if route.primary is LlmProvider.GEMINI:
-                    gemini_cause, claude_cause = p_cause, f_cause
-                else:
-                    gemini_cause, claude_cause = f_cause, p_cause
-                if claude_cause is not None and claude_cause in _CLAUDE_CAUSES:
-                    source, cause = VisionErrorSource.CLAUDE, claude_cause
-                else:
-                    known = gemini_cause or claude_cause
-                    assert known is not None  # guarded above
-                    source, cause = VisionErrorSource.GEMINI, known
-                await self._escalate(
-                    source=source,
-                    cause=cause,
-                    line=(
-                        f"document not read: Gemini={gemini_cause},"
-                        f" Claude={claude_cause}"
-                        f" (surface={surface}, contact={record.contact_id},"
-                        f" file={file_id})"
-                    ),
+                await self._page_both_unread(
+                    p_cause,
+                    f_cause,
+                    route=route,
+                    surface=surface,
+                    contact_id=record.contact_id,
+                    file_id=file_id,
                 )
                 return facts
             # Taxonomy case 4 (owner F4): both unreadable for a BUSINESS
@@ -336,6 +337,77 @@ class DocumentReaderService:
             field_count=len(facts.fields),
         )
         return facts
+
+    async def _page_both_unread(
+        self,
+        p_cause: InfraErrorCause | None,
+        f_cause: InfraErrorCause | None,
+        *,
+        route: VisionRoute,
+        surface: Surface,
+        contact_id: int | None,
+        file_id: str,
+    ) -> None:
+        """Taxonomy cases 2+3, PROVIDER-keyed and position-independent: the
+        Claude-side cause wins the claude:{cause} axis when it is "serious →
+        immediately" (credit/auth/stream — all of them); else page on the
+        Gemini-side cause. Reduces exactly to the old behavior for the
+        Gemini-primary order (test-pinned)."""
+        if route.primary is LlmProvider.GEMINI:
+            gemini_cause, claude_cause = p_cause, f_cause
+        else:
+            gemini_cause, claude_cause = f_cause, p_cause
+        if claude_cause is not None and claude_cause in _CLAUDE_CAUSES:
+            source, cause = VisionErrorSource.CLAUDE, claude_cause
+        else:
+            known = gemini_cause or claude_cause
+            assert known is not None  # the caller guards on at least one cause
+            source, cause = VisionErrorSource.GEMINI, known
+        await self._escalate(
+            source=source,
+            cause=cause,
+            line=(
+                f"document not read: Gemini={gemini_cause},"
+                f" Claude={claude_cause}"
+                f" (surface={surface}, contact={contact_id},"
+                f" file={file_id})"
+            ),
+        )
+
+    async def _lab_second_opinion(
+        self,
+        shrug: DocumentFacts,
+        *,
+        reader: VisionReader,
+        ref: FileRef,
+        prompt: str,
+        telegram_id: int,
+        contact_id: int | None,
+        response_schema: types.Schema | None,
+    ) -> DocumentFacts:
+        """Owner 2026-08-09: the primary eye read a lab file but did not
+        recognise it as a document of the pack («other» — e.g. an anketa
+        trailer page). The other eye looks ONCE; its answer replaces the shrug
+        only when it actually recognised something — otherwise the shrug
+        stands and the matcher escalates as before."""
+        logger.info(
+            "vision_second_opinion",
+            tid=telegram_id,
+            surface=Surface.LAB_OPERATOR,
+            file_id=ref.file_id,
+            primary_doc_type=shrug.doc_type,
+        )
+        second = await reader.read(
+            ref=ref,
+            prompt=prompt,
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+            surface=Surface.LAB_OPERATOR,
+            response_schema=response_schema,
+        )
+        if second.doc_type not in _SHRUG_DOC_TYPES and second.doc_type != UNREADABLE:
+            return second
+        return shrug
 
     async def _escalate(
         self, *, source: VisionErrorSource, cause: InfraErrorCause, line: str

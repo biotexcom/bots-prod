@@ -1030,7 +1030,9 @@ class LabIntakeService:
         content_hash = record.content_hash if record is not None else None
         if content_hash is not None:
             reuse = await self._find_reusable_trail(
-                await self._repo.read_snapshot(ctx.send_id), content_hash
+                await self._repo.read_snapshot(ctx.send_id),
+                content_hash,
+                send_id=ctx.send_id,
             )
             if reuse is not None:
                 return await self._reuse_known_file(ctx, reuse)
@@ -1268,7 +1270,7 @@ class LabIntakeService:
         )
 
     async def _find_reusable_trail(
-        self, snapshot: LabSnapshot, content_hash: str
+        self, snapshot: LabSnapshot, content_hash: str, *, send_id: int
     ) -> FileTrail | None:
         """Row 26: the newest trail entry of THIS girl whose bytes she ALREADY
         sent (same content_hash, different telegram id) — a byte-identical re-send.
@@ -1292,8 +1294,18 @@ class LabIntakeService:
                 # «may this stored outcome be COPIED», exactly the distinction
                 # the shipped code already draws with `_ACCEPT_VERDICTS`.
                 continue
-            if entry.file_id in prior_ids:
-                return entry
+            if entry.file_id not in prior_ids:
+                continue
+            if entry.verdict in _ACCEPT_VERDICTS and not (
+                await self._repo.is_file_slotted(send_id, entry.file_id)
+            ):
+                # The stored ACCEPT lost its evidence: no slotting-journal row
+                # holds these bytes any more (the fill was undone after the
+                # fact). Copying it would answer «duplicate» about an EMPTY
+                # slot (proven live 2026-08-07 — a surgically un-slotted anketa
+                # page bounced as 🔁 on re-send). One paid read re-earns truth.
+                return None
+            return entry
         return None
 
     async def _reuse_known_file(self, ctx: _FileCtx, reuse: FileTrail) -> bool:

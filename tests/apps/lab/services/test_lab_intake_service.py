@@ -1406,8 +1406,15 @@ def _captured_record(tg: str) -> Any:
     )
 
 
-async def _seed_trail(repo: Any, sid: int, *, verdict: FileVerdict, tg: str) -> None:
-    """Give the girl a prior trail entry (verdict) for telegram id `tg`."""
+async def _seed_trail(
+    repo: Any, sid: int, *, verdict: FileVerdict, tg: str, slotted: bool = False
+) -> None:
+    """Give the girl a prior trail entry (verdict) for telegram id `tg`.
+
+    `slotted=True` also writes the analysis_slotted JOURNAL row — the evidence
+    the reuse belt now requires before copying an ACCEPTED outcome (an accept
+    whose fill was undone must fall through to a fresh read, proven live
+    2026-08-07)."""
     from apps.lab.models.snapshot import FileTrail
 
     snap = await repo.read_snapshot(sid)
@@ -1427,6 +1434,15 @@ async def _seed_trail(repo: Any, sid: int, *, verdict: FileVerdict, tg: str) -> 
             }
         ),
     )
+    if slotted:
+        await repo._pool.execute(
+            """
+            INSERT INTO call_bot.lab_events (send_id, event_type, payload)
+            VALUES ($1, 'analysis_slotted', jsonb_build_object('file_id', $2::text))
+            """,
+            sid,
+            tg,
+        )
 
 
 async def test_known_file_reuse_posts_duplicate_without_operator(
@@ -1435,7 +1451,7 @@ async def test_known_file_reuse_posts_duplicate_without_operator(
     # Row 26: the girl re-sends bytes she already sent (accepted). No paid vision;
     # one 🔁 DUPLICATE reply with her stored description; a trail row for the new id.
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
-    await _seed_trail(repo, sid, verdict=FileVerdict.ACCEPTED, tg="OLD")
+    await _seed_trail(repo, sid, verdict=FileVerdict.ACCEPTED, tg="OLD", slotted=True)
     # probe → no row → capture runs → re-read returns the captured hash-H record
     svc._files.by_telegram_file_id.side_effect = [None, _captured_record("NEW")]
     svc._files.telegram_ids_by_hash.return_value = ["OLD"]
@@ -1489,6 +1505,31 @@ async def test_known_file_reuse_copies_a_rejection_verdict(
     assert snap.trail[-1].verdict is FileVerdict.REJECTED_OLD  # copied, not DUPLICATE
     post = svc._bot.send_message.await_args
     assert "⛔" in post.kwargs["text"]  # the rejection line, not 🔁
+
+
+async def test_a_stale_accept_without_a_journal_row_re_reads_instead_of_duplicate(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # Live 2026-08-07: an anketa page's fill was undone (slot + journal cleared)
+    # but its «accepted» trail row survived — the reuse belt then answered
+    # 🔁 DUPLICATE about an EMPTY slot. The belt now demands the accept's
+    # surviving evidence (an analysis_slotted journal row); without it the file
+    # falls through to a fresh read.
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _seed_trail(repo, sid, verdict=FileVerdict.ACCEPTED, tg="OLD")  # NO journal
+    svc._files.by_telegram_file_id.side_effect = [None, _captured_record("NEW")]
+    svc._files.telegram_ids_by_hash.return_value = ["OLD"]
+    _stub_operator_records_trail(svc, repo, sid, file_id="f1")
+
+    await svc.intake_file(
+        send_id=sid,
+        file_id="NEW",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=9,
+        operator_id=1,
+    )
+    svc._prefetcher.claim.assert_awaited()  # reuse refused → the matcher ran
 
 
 async def test_foreign_bytes_do_not_reuse_and_run_the_matcher(

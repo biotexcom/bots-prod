@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 939c1220b · symbols 786 · documented 493 · undocumented 293 -->
+<!-- generated: 54480c95b · symbols 788 · documented 494 · undocumented 294 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -329,8 +329,8 @@
 `pending_of_kind(chat_id, thread_id, kind) -> ProposalRow | None` — The topic's pending proposal of one kind (the supersede subject). · `libs/flows/observer_protocols.py:58`
 
 ## perception
-`perception_prompt_for(mime, surface) -> str` — The perception prompt for a file's mime and the reading SURFACE. · `libs/vision/prompt.py:167`
-`perception_schema_for(mime, surface) -> types.Schema` — The response schema constraining the eye's JSON (lab-one §4.23). · `libs/vision/prompt.py:273`
+`perception_prompt_for(mime, surface) -> str` — The perception prompt for a file's mime and the reading SURFACE. · `libs/vision/prompt.py:176`
+`perception_schema_for(mime, surface) -> types.Schema` — The response schema constraining the eye's JSON (lab-one §4.23). · `libs/vision/prompt.py:282`
 
 ## post
 `post_both(origin, rooms, text) -> int | None` — Say something the BOT composed, in every room, each in its words (C6). · `libs/rooms/mirror.py:188`
@@ -343,9 +343,9 @@
 
 ## read
 `read(ref, prompt, telegram_id, contact_id, surface, response_schema) -> DocumentFacts` · `libs/vision/claude_reader.py:90`
-`read(ref, prompt, telegram_id, contact_id, surface, response_schema) -> DocumentFacts` · `libs/vision/gemini_reader.py:98`
+`read(ref, prompt, telegram_id, contact_id, surface, response_schema) -> DocumentFacts` · `libs/vision/gemini_reader.py:113`
 `read(ref, prompt, telegram_id, contact_id, surface, response_schema) -> DocumentFacts` · `libs/vision/reader.py:48`
-`read(telegram_id, prompt, file_id, surface, response_schema) -> DocumentFacts` · `libs/llm/engine/document_reader.py:187`
+`read(telegram_id, prompt, file_id, surface, response_schema) -> DocumentFacts` · `libs/llm/engine/document_reader.py:195`
 
 ## recent
 `recent_confirmed_relays(chat_id, thread_id, limit) -> list[ProposalRow]` — The last N delivered relays — the brain's dedup source (G9: STATE, · `libs/flows/observer_proposals.py:582`
@@ -645,6 +645,7 @@
 `usage_to_cost(usage, model) -> CostBreakdown` — cost = (prompt-cached)*in + cached*cache + (candidates+thoughts)*out, · `libs/llm/gemini/cost.py:27`
 `use_menu_buttons() -> str` · `libs/templates/content_filter.py:17`
 `validate_window(start, end) -> None` — Guard a free-text (Claude-parsed) window. Raises ValueError on a · `libs/reporting/report_window.py:52`
+`vision_semaphore_for(surface) -> asyncio.Semaphore` — The read/classify crane for a surface: lab-operator reads run 10-wide, · `libs/vision/gemini_reader.py:54`
 `with_dots(text, tick) -> str` — Walking-dots suffix: `.` → `..` → `...` cycling with the tick counter. · `libs/templates/waiting_phrases.py:52`
 `working_hours_elapsed(since, now) -> timedelta` — The wall time between `since` and `now` that fell inside the daily · `libs/flows/topic_turns.py:65`
 `write_confirmed_fate(proposals, row, presser_id, actor_role, effect_event_id) -> bool` — The shared CONFIRMED / EDITED_CONFIRMED fate write (post-work dedup — · `libs/flows/observer_proposals.py:895`
@@ -826,7 +827,7 @@
 `DeliveredRefsRepo` — asyncpg persistence for the deliveries map; raises — callers degrade. · `libs/flows/delivered_refs.py:64`
 `DialogHandle` — One open dialog: assigns seq synchronously and enqueues every DB write. · `libs/llm/capture/recorder.py:39`
 `DialogRecorder` — The ONE writer of brain_dialogs: opens handles + owns the drop-on-fail policy. · `libs/llm/capture/recorder.py:131`
-`DocumentReaderService` — The ONE shared vision service (unchanged external contract). Holds BOTH · `libs/llm/engine/document_reader.py:156`
+`DocumentReaderService` — The ONE shared vision service (unchanged external contract). Holds BOTH · `libs/llm/engine/document_reader.py:164`
 `FSMMessageTracker` — FSM-backed implementation of both bulk and named message tracking. · `libs/telegram/message_tracker.py:17`
 `FileCaptureService` · `libs/files/capture.py:89`
 `FileClassifier` · `libs/vision/classifier.py:45`
@@ -834,7 +835,7 @@
 `GcsReconciler` · `libs/files/reconcile.py:54`
 `GcsStore` · `libs/storage/gcs.py:28`
 `GeminiTranslator` — The DI bundle over `translate_line` (client + model + recorder). · `libs/rooms/translator.py:140`
-`GeminiVisionReader` · `libs/vision/gemini_reader.py:88`
+`GeminiVisionReader` · `libs/vision/gemini_reader.py:103`
 `GroupSender` · `libs/telegram/group_sender.py:81`
 `IntakeService` · `libs/ad_intake/service.py:31`
 `LangMiddleware` — Set i18n language ContextVar from user's Telegram language_code. · `libs/middleware/dispatcher/lang.py:15`
@@ -892,6 +893,7 @@
 `HALVED_DRAIN_WINDOW_S = 60.0` · `libs/telegram/group_sender.py:57`
 `KEYBOARD_KINDS = _DECISION_HOOK_KINDS | {ObserverProposalKind.RELAY_OUT}` · `libs/flows/observer_proposals.py:673`
 `KYIV = ZoneInfo('Europe/Kyiv')` · `libs/core/timezone.py:12`
+`LAB_GEMINI_VISION_SEMAPHORE = asyncio.Semaphore(10)` · `libs/vision/gemini_reader.py:51`
 `LAB_PERCEPTION_PROMPT = 'You are a reading eye for a laboratory. Transcribe EXACTLY …` · `libs/vision/prompt.py:118`
 `LAB_PREFETCH_CONCURRENCY = 10` · `libs/vision/prefetch.py:43`
 `LARGE_RETRY_AFTER_S = 10` · `libs/telegram/group_sender.py:56`

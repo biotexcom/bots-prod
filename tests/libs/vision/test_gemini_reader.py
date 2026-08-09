@@ -273,3 +273,28 @@ async def test_missing_gs_uri_is_not_infra() -> None:
         surface=Surface.LAB_OPERATOR,
     )
     assert facts.infra_error is None
+
+
+# ---- owner 2026-08-09: the lab's own, wider read crane --------------------
+
+
+def test_the_lab_surface_reads_through_its_own_wider_semaphore() -> None:
+    from libs.models.enums import Surface
+    from libs.vision.gemini_reader import (
+        LAB_GEMINI_VISION_SEMAPHORE,
+        vision_semaphore_for,
+    )
+
+    assert vision_semaphore_for(Surface.LAB_OPERATOR) is LAB_GEMINI_VISION_SEMAPHORE
+    assert LAB_GEMINI_VISION_SEMAPHORE._value == 10  # the cap itself
+
+
+def test_every_other_surface_shares_the_flat_two_wide_crane() -> None:
+    from libs.models.enums import Surface
+    from libs.vision.gemini_reader import GEMINI_VISION_SEMAPHORE, vision_semaphore_for
+
+    for surface in Surface:
+        if surface is Surface.LAB_OPERATOR:
+            continue
+        assert vision_semaphore_for(surface) is GEMINI_VISION_SEMAPHORE
+    assert vision_semaphore_for(None) is GEMINI_VISION_SEMAPHORE

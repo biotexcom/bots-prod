@@ -142,11 +142,20 @@ LAB_PERCEPTION_PROMPT = (
     "`names_pathology` is yes ONLY when the form itself marks a value out of "
     "its own printed reference range, or its written conclusion says so. It is "
     "never your own opinion about a number.\n"
-    "If it is a filled QUESTIONNAIRE about the person — an anketa: a personal/"
-    "medical history form with question-answer fields, handwritten or typed, "
-    "NOT a lab result table: "
-    '{"doc_type": "anketa"} plus the always-include fields; every filled '
-    "question and answer goes into `extra_fields` as printed.\n"
+    "If it is ANY page of a clinic QUESTIONNAIRE about the person — an anketa — "
+    'reply {"doc_type": "anketa"} plus the always-include fields; every filled '
+    "question and answer goes into `extra_fields` as printed. Clinics use "
+    "different layouts; an anketa page is recognised by its CONTENT, and it "
+    "comes in three shapes, ALL of them anketa:\n"
+    "- a HEADER page: a questionnaire title and personal fields (full name, "
+    "date of birth, address, phone), filled by hand or typed;\n"
+    "- a QUESTION page: printed personal/medical-history questions with "
+    "handwritten or typed answers — NOT a lab result table with measured "
+    "values, units and reference ranges;\n"
+    "- a TRAILER page: a mostly BLANK sheet carrying only a printed "
+    "responsibility/consent declaration that refers to the questionnaire "
+    "itself, a name line and a signature. A nearly empty page with such a "
+    'printed declaration and a signature IS an anketa page — never "other".\n'
     "If it is an ultrasound — a recording OR a written conclusion — also "
     "include: "
     '{"organs": ["<EVERY organ the recording or conclusion covers, AS '

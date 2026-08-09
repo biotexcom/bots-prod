@@ -36,10 +36,10 @@ _MAX_ENTRIES: Final[int] = 256
 # lab-one §4.20a: the LAB drops whole packs at once (a girl hands over 30 files
 # in one burst), so its arm bounds how many reads are in flight. Deliberately
 # NOT the same knob as `GEMINI_VISION_SEMAPHORE` (2), which bounds concurrent
-# HTTP calls across EVERY surface and is shared with the classifier — widening
-# that one would change manager and doctor behaviour (Clarify C7). This cap
-# bounds queued task objects and makes the belt explicit; a 30-file pack still
-# drains at 2 concurrent HTTP reads.
+# HTTP calls for the manager/doctor surfaces and the classifier (Clarify C7).
+# This cap bounds queued task objects; the HTTP width for lab reads is
+# `LAB_GEMINI_VISION_SEMAPHORE` (10, owner 2026-08-09) — the two caps match, so
+# a 30-file pack drains 10-wide end to end.
 LAB_PREFETCH_CONCURRENCY: Final[int] = 10
 _LAB_READ_SEMAPHORE: Final[asyncio.Semaphore] = asyncio.Semaphore(
     LAB_PREFETCH_CONCURRENCY

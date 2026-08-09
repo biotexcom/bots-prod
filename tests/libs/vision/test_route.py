@@ -1,6 +1,7 @@
 """Precedence table for the per-read vision route (fix-2b §4.2) — pure unit."""
 
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -163,35 +164,90 @@ def test_every_provider_has_an_other_eye_and_an_error_source() -> None:
         assert _OTHER_EYE[provider] is not provider
 
 
-# ---- lab-one §4.19: the lab eye is Gemini-only ---------------------------
+# ---- owner 2026-08-09: the lab gets the second eye (reverses lab-one §4.19)
 
 
-async def test_the_lab_surface_never_falls_back_to_the_claude_eye() -> None:
-    """Owner's word: one paid eye per lab file. An unreadable read STAYS
-    unreadable — the matcher escalates it and the operator asks for a clearer
-    photo, which beats a second eye on the same blur."""
+def _reader_svc(gemini_facts: object, claude_facts: object) -> Any:
     from unittest.mock import AsyncMock
 
-    from libs.llm.engine.document_reader import DocumentFacts, DocumentReaderService
-    from libs.models.enums import Surface
+    from libs.llm.engine.document_reader import DocumentReaderService
 
     gemini = AsyncMock()
-    gemini.read.return_value = DocumentFacts.unreadable()
+    gemini.read.return_value = gemini_facts
     claude = AsyncMock()
+    claude.read.return_value = claude_facts
     files = AsyncMock()
     files.by_telegram_file_id.return_value = SimpleNamespace(
         gs_uri="gs://b/k", mime="image/jpeg", category=None, contact_id=1
     )
-    svc = DocumentReaderService(
+    return DocumentReaderService(
         gemini=gemini, claude=claude, files_repo=files, redis=None, escalator=None
     )
 
+
+async def test_the_lab_surface_falls_back_to_the_claude_eye_on_unreadable() -> None:
+    """Owner 2026-08-09 (live acceptance): a lab file is refused only when BOTH
+    eyes failed — the Gemini-only rule of lab-one §4.19 is reversed."""
+    from libs.llm.engine.document_reader import DocumentFacts
+    from libs.models.enums import Surface
+
+    svc = _reader_svc(
+        DocumentFacts.unreadable(), DocumentFacts(doc_type="anketa", parse_ok=True)
+    )
     facts = await svc.read(
         telegram_id=1, prompt="p", file_id="f", surface=Surface.LAB_OPERATOR
     )
+    assert facts.doc_type == "anketa"
+    svc._claude.read.assert_awaited_once()
 
-    assert facts.doc_type == "unreadable"
-    claude.read.assert_not_awaited()
+
+async def test_a_lab_shrug_gets_a_second_opinion_and_the_recognising_eye_wins() -> None:
+    """Gemini read the file but shrugged («other» — e.g. an anketa trailer
+    page). The second eye recognises it → its reading replaces the shrug."""
+    from libs.llm.engine.document_reader import DocumentFacts
+    from libs.models.enums import Surface
+
+    svc = _reader_svc(
+        DocumentFacts(doc_type="other", parse_ok=True),
+        DocumentFacts(doc_type="anketa", parse_ok=True),
+    )
+    facts = await svc.read(
+        telegram_id=1, prompt="p", file_id="f", surface=Surface.LAB_OPERATOR
+    )
+    assert facts.doc_type == "anketa"
+    svc._claude.read.assert_awaited_once()
+
+
+async def test_a_lab_shrug_stands_when_both_eyes_shrug() -> None:
+    from libs.llm.engine.document_reader import DocumentFacts
+    from libs.models.enums import Surface
+
+    svc = _reader_svc(
+        DocumentFacts(doc_type="other", parse_ok=True),
+        DocumentFacts(doc_type="screenshot", parse_ok=True),
+    )
+    facts = await svc.read(
+        telegram_id=1, prompt="p", file_id="f", surface=Surface.LAB_OPERATOR
+    )
+    assert facts.doc_type == "other"  # the primary's shrug, not the second eye's
+    svc._claude.read.assert_awaited_once()  # exactly one extra read
+
+
+async def test_a_non_lab_shrug_gets_no_second_opinion() -> None:
+    """The second-opinion belt is LAB-scoped: the manager surface keeps its
+    cost profile — «other» there is a final answer, no extra eye."""
+    from libs.llm.engine.document_reader import DocumentFacts
+    from libs.models.enums import Surface
+
+    svc = _reader_svc(
+        DocumentFacts(doc_type="other", parse_ok=True),
+        DocumentFacts(doc_type="anketa", parse_ok=True),
+    )
+    facts = await svc.read(
+        telegram_id=1, prompt="p", file_id="f", surface=Surface.MANAGER_ANALYSES
+    )
+    assert facts.doc_type == "other"
+    svc._claude.read.assert_not_awaited()
 
 
 async def test_every_other_surface_keeps_its_fallback() -> None:
