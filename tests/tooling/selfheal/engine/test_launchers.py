@@ -63,6 +63,10 @@ def test_fixer_attempt1_hard_gets_sonnet_plus_advisor(tmp_path: Path) -> None:
         assert rule in argv
     assert launch.env_extra["SELFHEAL_REPAIR_ID"] == "77"
     assert launch.env_extra["PG_TEST_NS"] == "5-2"
+    # run 71: the CLI refuses --dangerously-skip-permissions under root unless
+    # IS_SANDBOX=1; the systemd timer's clean env carries no such var, so every
+    # fixer died at spawn. The launch itself must carry the bypass.
+    assert launch.env_extra["IS_SANDBOX"] == "1"
     assert launch.cwd == tmp_path
 
 
@@ -514,6 +518,9 @@ def test_home_fixer_adds_the_skill_dir_and_denies_home_settings(
     # the worktree keeps every repo hook binding, and the lease env is intact
     assert launch.cwd == tmp_path
     assert launch.env_extra["SELFHEAL_REPAIR_ID"] == "91"
+    # run 71: the home fixer also passes --dangerously-skip-permissions and
+    # dies under root without the IS_SANDBOX=1 bypass.
+    assert launch.env_extra["IS_SANDBOX"] == "1"
 
 
 def test_home_fixer_never_asks_for_a_commit(tmp_path: Path) -> None:
