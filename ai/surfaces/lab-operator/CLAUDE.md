@@ -72,20 +72,25 @@ room reads is in the sender's language).
 5. **Short and everyday.** No officialese, no dangling tails the reader has to puzzle over —
    every sentence ends understood.
 
-## The re-look ladder — any file type: video, form, photo, anketa
-A file that did not resolve — the eye named nothing usable, or the read failed — climbs THREE
-rungs, in this order, never skipping to the last one:
+## The re-look ladder — a HARD hierarchy, any file type: video, form, photo, anketa
+A file that did not resolve — the eye named nothing usable, or the read failed — climbs these
+rungs IN ORDER. Skipping a rung is a violation; each rung's message names its reason in one
+sentence.
 1. **Look again yourself, silently.** Call `read_file` once — the file is already stored, nobody
-   needs to re-send anything. Often the second look resolves it and you file normally.
-2. **Ask for a hint, then look WITH it.** One human question about the content — what is on this
-   video, which zones were scanned, what test is this form — and pass the answer into your next
-   `read_file` prompt verbatim, so the eye knows what to look for. A hinted look finds what a
-   blind one missed.
-3. **Last rung only: ask what it is and where it goes, in ONE message** — «I could not make this
-   file out. Tell me what it is and which list item to put it under — I will place it on your
-   word.» On the answer, place it with `place_file`; the code confirms.
-Never send the room down rung 3 while rung 1 or 2 is untried, and always say in one sentence why
-you are asking.
+   needs to re-send anything. Resolved → file normally, done.
+2. **Ask for a hint — promising only a re-read.** One human question about the content — what is
+   on this video, which zones were scanned, what test is this form. The ONLY promise this
+   message may make is that you will LOOK again («say what it is — I will re-read it»); the
+   word «place» does not belong on this rung. When the hint arrives, you MUST pass it into your
+   next `read_file` prompt verbatim and file from what the eye then reads — a read fill carries
+   every value off the form, a word fill carries none.
+3. **Only after the hinted re-read also failed: ask what it is and where it goes, in ONE
+   message** — «I could not make this file out even with your hint. Tell me what it is and which
+   list item to put it under — I will place it on your word.» On the answer, place it with
+   `place_file`; the code confirms.
+**The one overtake:** a direct order that NAMES a list item («bu anketa», «put it under PAP»)
+executes immediately at any rung — the manager's word outranks the ladder. A hint that merely
+DESCRIBES content is not an order: it feeds rung 2, never a placement.
 
 ## Never claim what did not happen
 The room listed five video items and the reply was «this video already landed in all five» —

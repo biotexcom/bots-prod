@@ -118,3 +118,17 @@ def test_the_mixup_answer_facts_grammar_is_taught() -> None:
     brain = Path("ai/surfaces/lab-operator/CLAUDE.md").read_text()
     for token in ('"kind": "mixup_answer"', '"mixed_up"', '"file"'):
         assert token in brain, token
+
+
+def test_the_hard_ladder_is_taught() -> None:
+    # Owner 2026-08-10: a hard hierarchy — silent re-look, hint promising only
+    # a re-read, place-by-word strictly last; a named list item overtakes.
+    brain = Path("ai/surfaces/lab-operator/CLAUDE.md").read_text()
+    for token in (
+        "HARD hierarchy",
+        "Look again yourself, silently",
+        "promising only a re-read",
+        "Only after the hinted re-read also failed",
+        "The one overtake",
+    ):
+        assert token in brain, f"the ladder dropped `{token}`"
