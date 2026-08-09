@@ -269,8 +269,43 @@ async def _run_observer_watchman_once(app: FastAPI) -> None:
         )
 
 
+async def _run_webhook_watchdog_once(app: FastAPI) -> None:
+    """Fix 3 (owner 2026-08-09): the webhook registration must never stay dead.
+
+    A parallel dev process (or anything else) clearing the LIVE bot's webhook
+    parks every update server-side with zero symptoms — 2.5h of uploads sat
+    pending on 2026-08-09 before a human noticed. Every minute: read
+    `getWebhookInfo`; anything but OUR url → re-assert it (setWebhook is
+    idempotent) and shout at ERROR so the error topic sees the incident."""
+    expected = getattr(app.state, "expected_webhook", None)
+    if expected is None:
+        return
+    url, secret, ip, allowed_updates = expected
+    container = app.state.dishka_container
+    async with container() as request:
+        bot = await request.get(Bot)
+        info = await bot.get_webhook_info()
+        if info.url == url:
+            return
+        logger.error(
+            "webhook_lost_reasserted",
+            found=info.url or "(empty)",
+            expected=url,
+            pending=info.pending_update_count,
+        )
+        await bot.set_webhook(
+            url, secret_token=secret, ip_address=ip, allowed_updates=allowed_updates
+        )
+
+
 def all_jobs(app: FastAPI) -> list[ScheduledJob]:
     return [
+        ScheduledJob(
+            id="webhook-watchdog",
+            func=_run_webhook_watchdog_once,
+            trigger=CronTrigger(minute="*", timezone=TASHKENT),
+            args=(app,),
+        ),
         ScheduledJob(
             id="obzvon-lock-sweep",
             func=_run_lock_sweep_once,

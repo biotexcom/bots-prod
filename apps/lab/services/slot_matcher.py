@@ -20,6 +20,7 @@ rather than as a repository lookup, so this module still reads no repo.
 
 from __future__ import annotations
 
+import dataclasses
 import unicodedata
 from dataclasses import dataclass
 from datetime import date
@@ -666,7 +667,8 @@ def _analysis_decisions(
                 f"analysis={name!r} matches {sorted(hits)}",
             )
         if hits:
-            decisions.append(
+            merge_decision(
+                decisions,
                 SlotDecision(
                     panel_item=hits[0],
                     analysis_name=name,
@@ -678,13 +680,36 @@ def _analysis_decisions(
                     has_finding=_str(_facts_field(facts, "names_pathology")).casefold()
                     == "yes",
                     afc_present=_afc_present(facts),
-                )
+                ),
             )
             continue
         row_decisions, row_unresolved = _row_level_decisions(facts, entry, panel)
-        decisions.extend(row_decisions)
+        for row_decision in row_decisions:
+            merge_decision(decisions, row_decision)
         unresolved.extend(row_unresolved)
     return decisions, unresolved
+
+
+def merge_decision(decisions: list[SlotDecision], new: SlotDecision) -> None:
+    """Owner 2026-08-09 (fix 1): ONE file printing one analysis as several
+    blocks/rows (ЦМВ IgG + ЦМВ IgM, a PAP conclusion's lines) lands in ONE
+    cell — the later block APPENDS its values to the cell's decision, quietly.
+    Without this the second block either forked a «nothing was lost» reply
+    (noise) or no-opped in `_fill_decisions` (its values never stored).
+
+    PUBLIC: the brain-mapping arm (`lab_intake_service`) merges through the
+    same door, so both arms keep one behaviour."""
+    for i, prev in enumerate(decisions):
+        if prev.panel_item == new.panel_item:
+            decisions[i] = dataclasses.replace(
+                prev,
+                parameters=[*prev.parameters, *new.parameters],
+                conclusion=prev.conclusion or new.conclusion,
+                recommendation=prev.recommendation or new.recommendation,
+                has_finding=prev.has_finding or new.has_finding,
+            )
+            return
+    decisions.append(new)
 
 
 def _row_level_decisions(

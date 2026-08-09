@@ -1106,3 +1106,55 @@ def test_anketa_pages_count_up_and_the_row_label_shows_it() -> None:
     anketa_rows = groups[-1][1]
     assert anketa_rows[0][0].endswith("3 fayl")
     assert "(" not in anketa_rows[0][0]  # plain, no parentheses
+
+
+# ---- fix 1 (owner 2026-08-09): same-cell quiet merge -----------------------
+
+
+def test_two_blocks_of_one_analysis_merge_into_one_decision() -> None:
+    """A TORCH form prints Toxoplasma IgG and IgM as SEPARATE blocks; her list
+    has ONE «Токсоплазма IgG/IgM» cell — both blocks land in one decision with
+    ALL values (before the fix the second block no-opped and its values were
+    never stored)."""
+    verdict = match_perception(
+        _facts(
+            analyses=[
+                {
+                    "name": "Toxoplasma IgG",
+                    "rows": [{"name": "Toxoplasma IgG", "value": "0.1"}],
+                },
+                {
+                    "name": "Toxoplasma IgM",
+                    "rows": [{"name": "Toxoplasma IgM", "value": "0.2"}],
+                },
+            ]
+        ),
+        _snapshot(),
+        "document",
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert [d.panel_item for d in verdict.decisions] == ["toxoplasma"]
+    values = sorted(p.value for p in verdict.decisions[0].parameters)
+    assert values == ["0.1", "0.2"]
+
+
+def test_merge_never_crosses_cells() -> None:
+    """Different analyses keep their own cells — the merge is strictly
+    same-cell, so a biochem form still fills alt AND ast separately."""
+    verdict = match_perception(
+        _facts(
+            analyses=[
+                {
+                    "name": "БИОХИМИЧЕСКИЕ АНАЛИЗЫ",
+                    "rows": [
+                        {"name": "АЛТ", "value": "24"},
+                        {"name": "АСТ", "value": "22"},
+                    ],
+                }
+            ]
+        ),
+        _snapshot(),
+        "document",
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert sorted(d.panel_item for d in verdict.decisions) == ["alt", "ast"]

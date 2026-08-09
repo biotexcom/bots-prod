@@ -3170,7 +3170,7 @@ async def test_an_unmatched_row_is_placed_by_the_brains_mapping(
     _stub_eye_with_unmatched_row(svc)
     svc._dialog = _dialog_answering(
         '[[FACTS: {"kind": "row_mapping", "mappings": '
-        '[{"row": "Гликолизированный гемоглобин", "slot": "hba1c", "note": ""}]}]]'
+        '[{"row": 1, "slot": "hba1c", "note": ""}]}]]'
     )
     await svc.intake_file(
         send_id=sid,
@@ -3194,8 +3194,7 @@ async def test_a_refused_mapping_forks_a_rows_note_and_files_the_rest(
     _stub_eye_with_unmatched_row(svc)
     svc._dialog = _dialog_answering(
         '[[FACTS: {"kind": "row_mapping", "mappings": '
-        '[{"row": "Гликолизированный гемоглобин", "slot": null, '
-        '"note": "another test"}]}]]'
+        '[{"row": 1, "slot": null, "note": "another test"}]}]]'
     )
     await svc.intake_file(
         send_id=sid,
@@ -3230,3 +3229,100 @@ async def test_a_dead_brain_degrades_loudly_and_still_files_the_matched_part(
     snap = await repo.read_snapshot(sid)
     filled = {s.panel_item for s in snap.slots if s.filled}
     assert "alt" in filled  # degraded to the dictionary result, never blocked
+
+
+# ---- fixes 1b/2/6 (owner 2026-08-09): mapping by number, no silence --------
+
+
+async def test_a_same_cell_brain_answer_merges_quietly(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    """The CMV IgM case: the brain maps a second row into a cell THIS file
+    already filled → its values merge in, NO rows_unmatched fork, no reply."""
+    svc, repo, sid = await make_intake_service(LabProgram.SURROGATE)
+    svc._conductor = AsyncMock()
+    facts = DocumentFacts(
+        doc_type="analysis_form",
+        structured={
+            "patient_name": "X",
+            "analyses": [
+                {"name": "ЦМВ IgG", "rows": [{"name": "ЦМВ IgG", "value": "1.0"}]},
+                {
+                    "name": "Cytomegalovirus IgM",
+                    "rows": [{"name": "Cytomegalovirus IgM", "value": "2.0"}],
+                },
+            ],
+        },
+        parse_ok=True,
+    )
+    svc._prefetcher.claim = AsyncMock(return_value=facts)
+    svc._dialog = _dialog_answering(
+        '[[FACTS: {"kind": "row_mapping", "mappings": '
+        '[{"row": 1, "slot": "cmv", "note": ""}]}]]'
+    )
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="document",
+        group_id=-100,
+        thread_id=9,
+        operator_id=1,
+    )
+    snap = await repo.read_snapshot(sid)
+    cmv = next(s for s in snap.slots if s.panel_item == "cmv")
+    assert cmv.filled
+    assert sorted(p.value for p in cmv.parameters) == ["1.0", "2.0"]
+    svc._conductor.submit.assert_not_awaited()  # no fork — nothing was lost
+
+
+async def test_an_unanswered_row_still_reaches_the_room(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    """Fix 2: the brain skipping a row (or answering an unusable number) is NOT
+    silence — the row rides the rows_unmatched fork, and the mismatch pages the
+    error topic (fix 6, LAB-MISMATCH)."""
+    import structlog.testing
+
+    svc, repo, sid = await make_intake_service(LabProgram.SURROGATE)
+    svc._conductor = AsyncMock()
+    _stub_eye_with_unmatched_row(svc)
+    svc._dialog = _dialog_answering(
+        '[[FACTS: {"kind": "row_mapping", "mappings": '
+        '[{"row": 99, "slot": "hba1c", "note": ""}]}]]'
+    )
+    with structlog.testing.capture_logs() as logs:
+        await svc.intake_file(
+            send_id=sid,
+            file_id="f1",
+            file_kind="document",
+            group_id=-100,
+            thread_id=9,
+            operator_id=1,
+        )
+    snap = await repo.read_snapshot(sid)
+    filled = {s.panel_item for s in snap.slots if s.filled}
+    assert "hba1c" not in filled  # index 99 names no row — nothing guessed
+    _key, line = svc._conductor.submit.await_args.args
+    assert "reason=rows_unmatched" in line.text
+    assert any(
+        e["event"].startswith("LAB-MISMATCH") for e in logs
+    )  # fix 6: the error topic sees it
+
+
+# ---- fix 4 (owner 2026-08-09): pack-wide warm-up ---------------------------
+
+
+async def test_warm_pack_captures_every_file_and_swallows_failures(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    svc, _repo, sid = await make_intake_service(LabProgram.SURROGATE)
+    svc._capture.capture_and_classify.side_effect = [
+        MagicMock(category=FileCategory.ANALYSIS_FORM),
+        RuntimeError("classify down"),
+    ]
+    await svc.warm_pack(
+        sid,
+        [("wf1", "document", "application/pdf", 1), ("wf2", "document", "application/pdf", 1)],
+    )
+    # Both files were attempted; the failure was swallowed (speculative pass).
+    assert svc._capture.capture_and_classify.await_count == 2

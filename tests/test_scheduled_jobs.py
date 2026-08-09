@@ -169,3 +169,47 @@ async def test_watchman_pages_when_heartbeat_never_written(
     with capture_logs() as logs:
         await _run_observer_watchman_once(_app({TopicTurnQueue: queue}))
     assert any(e["event"] == "observer_watchman_stalled" for e in logs)
+
+
+# ---- fix 3 (owner 2026-08-09): the webhook watchdog ------------------------
+
+
+def test_webhook_watchdog_runs_every_minute() -> None:
+    job = next(j for j in all_jobs(cast(FastAPI, MagicMock())) if j.id == "webhook-watchdog")
+    trig = job.trigger
+    base = datetime(2026, 8, 9, 12, 0, 30, tzinfo=TASHKENT)
+    nxt = trig.get_next_fire_time(None, base)
+    assert nxt is not None and (nxt - base).total_seconds() <= 60
+
+
+async def test_webhook_watchdog_reasserts_a_cleared_url() -> None:
+    from aiogram import Bot
+
+    from scheduled_jobs import _run_webhook_watchdog_once
+
+    bot = AsyncMock(spec=Bot)
+    bot.get_webhook_info.return_value = MagicMock(url="", pending_update_count=21)
+    app = _app({Bot: bot})
+    app.state.expected_webhook = ("https://x/webhook/telegram", "s", None, ["message"])
+    with capture_logs() as logs:
+        await _run_webhook_watchdog_once(app)
+    bot.set_webhook.assert_awaited_once_with(
+        "https://x/webhook/telegram",
+        secret_token="s",
+        ip_address=None,
+        allowed_updates=["message"],
+    )
+    assert any(e["event"] == "webhook_lost_reasserted" for e in logs)
+
+
+async def test_webhook_watchdog_is_quiet_when_url_matches() -> None:
+    from aiogram import Bot
+
+    from scheduled_jobs import _run_webhook_watchdog_once
+
+    bot = AsyncMock(spec=Bot)
+    bot.get_webhook_info.return_value = MagicMock(url="https://x/webhook/telegram")
+    app = _app({Bot: bot})
+    app.state.expected_webhook = ("https://x/webhook/telegram", "s", None, ["message"])
+    await _run_webhook_watchdog_once(app)
+    bot.set_webhook.assert_not_awaited()

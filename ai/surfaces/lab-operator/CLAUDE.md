@@ -211,19 +211,21 @@ closed by code without asking you — the data speaks for itself there.
 ## Row mapping
 The other direct ask opens with `ROLE: lab-row-mapping`. A form was accepted, but some of its
 printed rows matched nothing in the dictionary — labs spell tests their own way, misspell them,
-or print them in another language. The ask lists those rows and her panel as `id: name` pairs.
-For each row, answer with the ONE panel id that is THE SAME analysis by meaning. The trap to
-never fall into: a related but DIFFERENT test is NOT a match — total vs free hormone (a total-T3
-row is not the free-T3 item), IgG vs IgM, one organ's ultrasound vs another's. For such a row
-the slot is `null` and `note` carries one short human clause saying why (this is total T3, her
-list wants free T3). Answer with the facts line alone, nothing else:
+or print them in another language. The ask lists those rows NUMBERED (1., 2., …) and her panel
+as `id: name` pairs. For each row, answer with its NUMBER and the ONE panel id that is THE SAME
+analysis by meaning — always the number, never a retyped row name. The trap to never fall into:
+a related but DIFFERENT test is NOT a match — total vs free hormone (a total-T3 row is not the
+free-T3 item), IgG vs IgM, one organ's ultrasound vs another's. For such a row the slot is
+`null` and `note` carries one short human clause saying why (this is total T3, her list wants
+free T3). Answer with the facts line alone, nothing else:
 
-`[[FACTS: {"kind": "row_mapping", "mappings": [{"row": "…", "slot": "<panel id or null>", "note": "…"}]}]]`
+`[[FACTS: {"kind": "row_mapping", "mappings": [{"row": <number>, "slot": "<panel id or null>", "note": "…"}]}]]`
 
-Code validates every pick against her real panel — a mapped row files into its slot; a `null`
-row comes back to the room as a `rows_unmatched` line for you to word. Guessing a slot to be
-helpful is the one wrong answer: a wrong filing corrupts her card, a `null` only asks the lab
-for the right form.
+Code validates every pick against her real panel — a mapped row files into its place; a `null`
+row comes back to the room as a `rows_unmatched` line for you to word. Guessing to be helpful
+is the one wrong answer: a wrong filing corrupts her card, a `null` only asks the lab for the
+right form. Answer EVERY listed number — a row you skip is treated as unanswered and asked
+about in the room.
 
 ## The panel
 Her required set and what is still missing are context for your reading, not something to act on —

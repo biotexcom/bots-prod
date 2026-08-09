@@ -255,6 +255,11 @@ async def _setup_webhook(
     type is asked for the moment it exists and a retired one stops being asked
     for; `tests/test_allowed_updates_drift.py` is what keeps that true.
     """
+    # Fix 3 (owner 2026-08-09): the watchdog job (`webhook-watchdog` in
+    # scheduled_jobs) re-asserts exactly this registration every minute — a
+    # cleared/foreign url is put back within 60s instead of silently parking
+    # every update (2.5h of pending updates observed live).
+    app.state.expected_webhook = (url, secret, ip, allowed_updates)
     try:
         async with asyncio.timeout(15):
             await bot.set_webhook(
@@ -406,11 +411,14 @@ async def _shutdown(
             scheduler.shutdown(wait=False)
         except Exception:
             logger.exception("shutdown_error", step="scheduler_shutdown")
-    try:
-        async with asyncio.timeout(10):
-            await bot.delete_webhook()
-    except Exception:
-        logger.exception("shutdown_error", step="delete_webhook")
+    # Fix 3 (owner 2026-08-09): the webhook is deliberately NOT deleted on
+    # shutdown. The registration persists on Telegram's side and updates queue
+    # server-side while the app is down; deleteWebhook is only needed to switch
+    # to long polling, which this app never does. Deleting it here is what let a
+    # DYING dev process erase the LIVE bot's registration (2.5h of updates sat
+    # pending on 2026-08-09) — the next boot re-asserts it via `_setup_webhook`,
+    # and the minute watchdog (`webhook_watchdog` in scheduled jobs) re-asserts
+    # it mid-flight.
     try:
         await bot.session.close()
     except Exception:

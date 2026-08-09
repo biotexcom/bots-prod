@@ -165,6 +165,13 @@ async def _flush_when_quiet(
     del _BURSTS[send_id]
     async with send_lock(send_id):
         force_lang(OPERATOR_ROOM_LANGUAGE)
+        # Fix 4 (owner 2026-08-09): kick the EYE for the whole pack in parallel
+        # BEFORE the sequential ladder — every warm step is idempotent and
+        # speculative, so the ladder below stays byte-for-byte the authority.
+        await intake.warm_pack(
+            send_id,
+            [(p.file_id, p.file_kind, p.mime, p.operator_id) for p in burst.files],
+        )
         # Process strictly in arrival order, one at a time. Each file's journal
         # row was born at arrival — CAS-claim it first: if the poller reclaimed
         # it meanwhile (a pack buffered past the crash deadline), the poller owns

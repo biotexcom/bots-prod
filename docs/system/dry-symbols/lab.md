@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 33f7f7ada · symbols 230 · documented 164 · undocumented 66 -->
+<!-- generated: e5859d79a · symbols 232 · documented 166 · undocumented 66 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:230`
@@ -33,7 +33,7 @@
 `card_url_for(group_id, board_message_id) -> str | None` — The deep link back to a send's BOARD card, or None while it has none. · `apps/lab/features/board/render.py:75`
 
 ## claim
-`claim_buffered(queue_id) -> bool` — Flush-side CAS on a drop journaled by `journal_drop`: re-arm the crash · `apps/lab/services/lab_intake_service.py:730`
+`claim_buffered(queue_id) -> bool` — Flush-side CAS on a drop journaled by `journal_drop`: re-arm the crash · `apps/lab/services/lab_intake_service.py:784`
 `claim_due(now, limit) -> list[QueueRow]` — Due rows — both 'queued' (parked) and 'processing' (in-flight past its · `apps/lab/repositories/lab_repo.py:587`
 
 ## collected
@@ -60,7 +60,7 @@
 
 ## drain
 `drain_pending_anchor_tasks() -> None` — E2E teardown (testing.md §21) — await this loop's pending anchor tasks. · `apps/lab/services/lab_send_watchman.py:126`
-`drain_pending_batch_intake() -> None` — Await the flush tasks (E2E teardown — testing.md §21). · `apps/lab/features/board/intake_batch.py:240`
+`drain_pending_batch_intake() -> None` — Await the flush tasks (E2E teardown — testing.md §21). · `apps/lab/features/board/intake_batch.py:247`
 `drain_pending_surface_tasks() -> None` — E2E teardown (testing.md §21). · `apps/lab/services/lab_send_watchman.py:91`
 
 ## edit
@@ -102,12 +102,16 @@
 `mark_came(send_id, created_by) -> None` · `apps/lab/repositories/lab_repo.py:120`
 `mark_came(send_id, operator_id) -> bool` — Mark her arrived. Returns whether the press was APPLIED — False means · `apps/lab/services/send_service.py:336`
 `mark_cancelled(send_id, reason, created_by) -> None` — 1d №6: status→cancelled + the reasoned audit row, ONE txn (the · `apps/lab/repositories/lab_repo.py:136`
-`mark_collected(send_id, operator_id, dialog_id, composed_ru, composed_uz) -> dict[str, Any]` — The final AI «collected» approval: verify completeness, write the · `apps/lab/services/lab_intake_service.py:555`
+`mark_collected(send_id, operator_id, dialog_id, composed_ru, composed_uz) -> dict[str, Any]` — The final AI «collected» approval: verify completeness, write the · `apps/lab/services/lab_intake_service.py:609`
 `mark_dead(queue_id) -> None` · `apps/lab/repositories/lab_repo.py:640`
 `mark_done(queue_id) -> None` · `apps/lab/repositories/lab_repo.py:635`
 `mark_no_show(send_id, created_by) -> None` · `apps/lab/repositories/lab_repo.py:128`
 `mark_no_show(send_id, operator_id) -> bool` — Mark her a no-show. Returns whether the press was APPLIED — False · `apps/lab/services/send_service.py:378`
 `mark_topic_swept(send_id) -> None` — NULL the thread + append `topic_deleted` — called only from the · `apps/lab/repositories/lab_repo.py:325`
+
+## merge
+`merge_decision(decisions, new) -> None` — Owner 2026-08-09 (fix 1): ONE file printing one analysis as several · `apps/lab/services/slot_matcher.py:693`
+`merge_snapshot_for_program(snap, program) -> LabSnapshot` — Re-cut the panel for a NEW program (fix-3 §4.14), keeping what survives. · `apps/lab/models/snapshot.py:129`
 
 ## mirror
 `mirror_arrival_keyboard(send_id, origin_group_id, confirm) -> None` — Put the same keyboard on this send's card in every OTHER room. · `apps/lab/services/board_service.py:595`
@@ -126,7 +130,7 @@
 
 ## post
 `post_card_photo(sender, group_id, thread_id, photo, send, snapshot, place, jump_url, manager, photo_source, dates, card_url) -> Message` — Post the checklist card — the ONE place a card is created (board create + · `apps/lab/features/board/card_ops.py:62`
-`post_notice(group_id, thread_id, source_message_id, compose, send_id) -> int` — Poller entrypoint: post a one-off notice (the dead-letter line) as a fresh · `apps/lab/services/lab_intake_service.py:2180`
+`post_notice(group_id, thread_id, source_message_id, compose, send_id) -> int` — Poller entrypoint: post a one-off notice (the dead-letter line) as a fresh · `apps/lab/services/lab_intake_service.py:2280`
 `post_topic_anchor(send, room, thread_id, snapshot, manager, restored, card_url, primary) -> None` — Post the pinned passport card into ONE room's (already-created) · `apps/lab/services/board_service.py:520`
 
 ## rebuild
@@ -134,7 +138,7 @@
 `rebuild_send_program(send_id, program) -> None` — primary-and-transition §4.4 (was fix-3 §4.14): her program changed and · `apps/lab/services/send_service.py:549`
 
 ## repaint
-`repaint_from_trail(send_id, file_id, file_kind, group_id, thread_id, reply_id, operator_id) -> RepaintOutcome` — #12C: a queued row whose file ALREADY has a trail is a RENDER debt, not · `apps/lab/services/lab_intake_service.py:1211`
+`repaint_from_trail(send_id, file_id, file_kind, group_id, thread_id, reply_id, operator_id) -> RepaintOutcome` — #12C: a queued row whose file ALREADY has a trail is a RENDER debt, not · `apps/lab/services/lab_intake_service.py:1312`
 `repaint_identity(send_id) -> None` — Repaint the board card + topic title after a transfer / name fix. · `apps/lab/adapters/lab_link.py:65`
 `repaint_identity(send_id) -> None` — fix-3 §4.8 (item o): her identity changed on the potential side — a · `apps/lab/services/send_service.py:526`
 
@@ -189,7 +193,7 @@
 `classify_freshness(form_date, today) -> Freshness` — ≤14d FRESH · else TOO_OLD (rejected). Undated forms never reach here — · `apps/lab/services/slotting.py:34`
 `closed_at(send_id) -> datetime | None` — The terminal event's timestamp for a NO_SHOW/CANCELLED send (F2-34 · `apps/lab/repositories/lab_repo.py:197`
 `closing_event_at(send_id) -> datetime | None` — The NEWEST closing event's created_at — COLLECTED / CANCELLED / · `apps/lab/repositories/lab_repo.py:208`
-`complete_collection(send_id, group_id, operator_id) -> str | None` — Close the round when the panel is full (lab-one §4.14). · `apps/lab/services/lab_intake_service.py:1732`
+`complete_collection(send_id, group_id, operator_id) -> str | None` — Close the round when the panel is full (lab-one §4.14). · `apps/lab/services/lab_intake_service.py:1833`
 `contact_dob(send_id) -> date | None` — Her passport birthdate, read FRESH at match time (design §2.1). · `apps/lab/repositories/lab_repo.py:357`
 `dead_letter_line() -> str` · `apps/lab/features/board/templates.py:106`
 `deviations(snap) -> list[tuple[str, Parameter]]` — Derived view: every filled slot's parameter whose flag is not normal, · `apps/lab/models/snapshot.py:172`
@@ -203,39 +207,39 @@
 `handle_join_request(event, registry, roster) -> None` — Decide one arrival. An unexpected failure propagates to · `apps/lab/features/rooms/join.py:38`
 `has_event(send_id, event_type) -> bool` · `apps/lab/repositories/lab_repo.py:187`
 `header_line(send, snapshot, dates) -> str` — Zone 1 as PLAIN text — her program glyph and short name, nothing else. · `apps/lab/features/board/intake_render.py:136`
-`intake_file(send_id, file_id, file_kind, group_id, thread_id, operator_id, mime, source_message_id, attempt, queue_row_id, disarm_sibling_belt) -> bool` — Journal-first-of-all → download → capture → operator run → ONE posted · `apps/lab/services/lab_intake_service.py:740`
-`journal_drop(send_id, file_id, file_kind, thread_id, source_message_id) -> int` — Journal a file AT ARRIVAL (owner 2026-07-08, restart-loss fix): the · `apps/lab/services/lab_intake_service.py:698`
+`intake_file(send_id, file_id, file_kind, group_id, thread_id, operator_id, mime, source_message_id, attempt, queue_row_id, disarm_sibling_belt) -> bool` — Journal-first-of-all → download → capture → operator run → ONE posted · `apps/lab/services/lab_intake_service.py:841`
+`journal_drop(send_id, file_id, file_kind, thread_id, source_message_id) -> int` — Journal a file AT ARRIVAL (owner 2026-07-08, restart-loss fix): the · `apps/lab/services/lab_intake_service.py:752`
 `manager_pseudonym(send_id) -> str | None` — The pseudonym of the manager who owns this send's girl, for the topic · `apps/lab/repositories/lab_repo.py:341`
-`match_perception(facts, snapshot, file_kind, passport_dob, arrived_sibling_names, disarm_sibling_belt) -> MatchVerdict` — The whole matcher: one reading + her panel → slots, or an escalation. · `apps/lab/services/slot_matcher.py:729`
-`merge_snapshot_for_program(snap, program) -> LabSnapshot` — Re-cut the panel for a NEW program (fix-3 §4.14), keeping what survives. · `apps/lab/models/snapshot.py:129`
+`match_perception(facts, snapshot, file_kind, passport_dob, arrived_sibling_names, disarm_sibling_belt) -> MatchVerdict` — The whole matcher: one reading + her panel → slots, or an escalation. · `apps/lab/services/slot_matcher.py:754`
 `mime_of(file_id) -> str | None` — The mime recorded when the file was captured — None when the file has · `apps/lab/services/passport_photo_source.py:53`
 `no_show_line(date_str) -> str` — She did not come on the day she was due (never the press day). · `apps/lab/features/board/templates.py:130`
 `not_came() -> str` · `apps/lab/features/board/templates.py:35`
 `open_topic(send_id, operator_id) -> int` — Ensure the personal topic exists (create / rebuild) and return its id. · `apps/lab/services/board_service.py:346`
-`parameter_from_row(raw) -> Parameter` — One printed table row → one stored `Parameter`. · `apps/lab/services/slot_matcher.py:269`
+`parameter_from_row(raw) -> Parameter` — One printed table row → one stored `Parameter`. · `apps/lab/services/slot_matcher.py:270`
 `passport_files(send_id) -> list[FileRef]` — Files to re-post on rebuild (LAB1: just the passport photo). · `apps/lab/repositories/lab_repo.py:280`
 `program_emoji(program) -> str` — The lab card's program glyph — 🤰 carrying mother · 👶 donor · 👑 both. · `apps/lab/features/board/render.py:147`
 `progress_bar(filled, total) -> str` — The collection's shape in 8 cells (fix-3 §4.17): 🟩 filled, ⬜ pending. · `apps/lab/features/board/intake_render.py:48`
 `prune_orphan_files(root, now_ts, max_age_s) -> int` — Delete EVERY file under `root` older than `max_age_s` (all types — the local · `apps/lab/services/lab_orphan_sweep.py:21`
 `read_snapshot(send_id) -> LabSnapshot` — Validate the typed snapshot off the jsonb column (DB = source of truth). · `apps/lab/repositories/lab_repo.py:480`
-`record(send_id, inp, operator_id, file_kind, dialog_id, blood_type, sibling_belt_disarmed) -> dict[str, Any]` — The tool's write path (CODE authority): atomically read the snapshot · `apps/lab/services/lab_intake_service.py:380`
+`record(send_id, inp, operator_id, file_kind, dialog_id, blood_type, sibling_belt_disarmed) -> dict[str, Any]` — The tool's write path (CODE authority): atomically read the snapshot · `apps/lab/services/lab_intake_service.py:434`
 `redue(queue_id, next_attempt_at, category) -> None` — Re-arm the existing journal row after a failed run — flips a born- · `apps/lab/repositories/lab_repo.py:573`
 `refresh_processing_deadline(queue_id, next_attempt_at) -> bool` — CAS: re-arm the crash deadline of a still-unclaimed attempt-0 · `apps/lab/repositories/lab_repo.py:618`
 `register() -> None` — Register the lab hands on import (idempotent — the registry is global). · `apps/lab/mcp_tools.py:135`
 `registry_from_partners(rows, room_rows) -> LabRegistry` — Join active labs to their rooms (`LabProvider.registry` startup snapshot). · `apps/lab/config.py:90`
-`resolve_mixup_answer(send_id, group_id, thread_id, facts) -> MixupOutcome` — The worker answered the ONE mix-up question (§4.6a). · `apps/lab/services/lab_intake_service.py:1653`
-`resubmit_disarmed(intake, send_id, group_id, thread_id, operator_id, files) -> None` — Re-run the files a «no mix-up» answer cleared, with the sibling belt off · `apps/lab/features/board/intake_batch.py:194`
+`resolve_mixup_answer(send_id, group_id, thread_id, facts) -> MixupOutcome` — The worker answered the ONE mix-up question (§4.6a). · `apps/lab/services/lab_intake_service.py:1754`
+`resubmit_disarmed(intake, send_id, group_id, thread_id, operator_id, files) -> None` — Re-run the files a «no mix-up» answer cleared, with the sibling belt off · `apps/lab/features/board/intake_batch.py:201`
 `retry_seconds(category) -> int` — The single source of truth for the re-due interval per retry category — · `apps/lab/services/intake_queue_poller.py:44`
 `round_already_closed() -> str` — The arrival press hit a round that has already ended (2026-08-07). · `apps/lab/features/board/templates.py:60`
 `scope_router_to_lab_rooms(router, registry, is_allowed, with_callbacks) -> None` — Filter the router to the lab's chats and guard every room on it. · `apps/lab/features/wiring.py:29`
-`seen_description(facts) -> str` — What the eye saw, in one line: `doc_type · name · analyses`. · `apps/lab/services/slot_matcher.py:299`
-`slots_for_words(words, snapshot) -> list[str]` — PUBLIC: the panel slots a manager's spoken words resolve to. · `apps/lab/services/slot_matcher.py:201`
+`seen_description(facts) -> str` — What the eye saw, in one line: `doc_type · name · analyses`. · `apps/lab/services/slot_matcher.py:300`
+`slots_for_words(words, snapshot) -> list[str]` — PUBLIC: the panel slots a manager's spoken words resolve to. · `apps/lab/services/slot_matcher.py:202`
 `status_glyph(status, collected) -> str` — The topic-title glyph, keyed on arrival status AND slot completeness · `apps/lab/features/board/render.py:104`
 `surface_in(send_id, room_id) -> SendSurface | None` — One send's surfaces in one room, or None before it has any. · `apps/lab/repositories/lab_rooms_repo.py:48`
 `sync_card_copies(deps, send_id, group_id, snapshot, language) -> None` — Repaint EVERY copy of a send's checklist card from one snapshot. · `apps/lab/features/board/card_sync.py:177`
 `touch_activity(send_id) -> None` · `apps/lab/repositories/lab_repo.py:182`
 `transfer_surfaces(old_send_id, new_send_id) -> int` — Hand every surface to a new send, in ONE transaction (C7). · `apps/lab/repositories/lab_rooms_repo.py:97`
 `waiting_line(date_str) -> str` — She is expected on this day — the card's state before she arrives. · `apps/lab/features/board/templates.py:115`
+`warm_pack(send_id, files) -> None` — Fix 4 (owner 2026-08-09): start the EYE for the WHOLE pack at once. · `apps/lab/services/lab_intake_service.py:794`
 
 ## types
 `BoardTemplates` · `apps/lab/features/board/templates.py:28`
@@ -243,8 +247,8 @@
 `CardSyncDeps` — What repainting a card needs, bundled so either scope can build it. · `apps/lab/features/board/card_sync.py:158`
 `ClosedGlyph` — How a round ENDED, in one mark (lab-one §4.2). · `apps/lab/features/board/render.py:87`
 `DobMismatch` — The form printed a full birthdate and it is NOT hers (lab-dob-cross-check · `apps/lab/services/slotting.py:61`
-`Escalation` — The matcher declined to decide. `detail` is the MACHINE reason the · `apps/lab/services/slot_matcher.py:91`
-`EscalationReason` — Why this file needs the ONE conversational operator (§4.13). · `apps/lab/services/slot_matcher.py:82`
+`Escalation` — The matcher declined to decide. `detail` is the MACHINE reason the · `apps/lab/services/slot_matcher.py:92`
+`EscalationReason` — Why this file needs the ONE conversational operator (§4.13). · `apps/lab/services/slot_matcher.py:83`
 `FileTrail` · `apps/lab/models/snapshot.py:70`
 `FileVerdict` — The per-file outcome the code authority assigns (drives the reply line + · `apps/lab/models/enums.py:53`
 `ForeignDuplicate` · `apps/lab/models/duplicate.py:11`
@@ -258,12 +262,12 @@
 `LabSendStatus` — Lifecycle of one send (one row in lab_sends). · `apps/lab/models/enums.py:16`
 `LabSnapshot` · `apps/lab/models/snapshot.py:89`
 `LabTransportMode` — How this process fetches lab files (lab-one §4.18). · `apps/lab/features/board/templates.py:15`
-`MixupOutcome` — What the worker's answer settled (lab-dob-cross-check §4.6a). `files` is · `apps/lab/services/lab_intake_service.py:259`
+`MixupOutcome` — What the worker's answer settled (lab-dob-cross-check §4.6a). `files` is · `apps/lab/services/lab_intake_service.py:313`
 `PanelItem` · `apps/lab/features/board/panels.py:47`
 `Parameter` · `apps/lab/models/snapshot.py:24`
 `PendingSurfaceRow` — A send whose board card never posted — F2-29 watchman sweep candidate. · `apps/lab/repositories/lab_repo.py:33`
 `QueueRow` — A claimed intake-queue row the poller re-runs (Tasks 8/16). · `apps/lab/repositories/lab_repo.py:51`
-`RepaintOutcome` — The result of a poller repaint (H1): whether the card was repainted from · `apps/lab/services/lab_intake_service.py:202`
+`RepaintOutcome` — The result of a poller repaint (H1): whether the card was repainted from · `apps/lab/services/lab_intake_service.py:205`
 `SendSurface` — Where one send's card and topic live inside ONE room. · `apps/lab/repositories/lab_rooms_repo.py:16`
 `Slot` · `apps/lab/models/snapshot.py:39`
 `SlotDecision` — One operator-decided slot fill (which panel item, the analysis, its rows). · `apps/lab/services/slotting.py:44`
@@ -272,12 +276,12 @@
 `UnresolvedRow` — One printed row the alias dictionary could not place (the hybrid's · `apps/lab/services/slotting.py:72`
 
 ## errors
-`FileTooLargeForCloudError` — This process cannot fetch the file at all on a cloud session (§4.18). · `apps/lab/services/lab_intake_service.py:148`
+`FileTooLargeForCloudError` — This process cannot fetch the file at all on a cloud session (§4.18). · `apps/lab/services/lab_intake_service.py:151`
 
 ## services
 `BoardService` · `apps/lab/services/board_service.py:103`
 `LabGroupFilter` · `apps/lab/features/board/filters.py:13`
-`LabIntakeService` · `apps/lab/services/lab_intake_service.py:288`
+`LabIntakeService` · `apps/lab/services/lab_intake_service.py:342`
 `LabPartnersRepository` · `apps/lab/repositories/lab_partners_repo.py:25`
 `LabRepository` · `apps/lab/repositories/lab_repo.py:68`
 `LabRoomsRepository` — The per-room surface ids of a lab send. · `apps/lab/repositories/lab_rooms_repo.py:27`
@@ -293,19 +297,19 @@
 `ANKETA_SLOT_ID = 'anketa'` · `apps/lab/features/board/panels.py:26`
 `BLOOD_SLOT_ID = 'blood_group_rh'` · `apps/lab/features/board/panels.py:27`
 `BRAIN_WORDED_VERDICTS = frozenset({FileVerdict.REJECTED_WRONG_DOB, FileVerdict.REJEC…` · `apps/lab/features/board/templates.py:183`
-`CLOUD_FILE_SIZE_LIMIT_BYTES = 19 * 1024 * 1024` · `apps/lab/services/lab_intake_service.py:145`
-`DOB_FIELD = 'patient_date_of_birth'` · `apps/lab/services/slot_matcher.py:64`
+`CLOUD_FILE_SIZE_LIMIT_BYTES = 19 * 1024 * 1024` · `apps/lab/services/lab_intake_service.py:148`
+`DOB_FIELD = 'patient_date_of_birth'` · `apps/lab/services/slot_matcher.py:65`
 `MAX_AGE_DAYS = int(os.environ.get('LAB_MAX_AGE_DAYS_OVERRIDE', '14'))` · `apps/lab/services/slotting.py:31`
 `MAX_ATTEMPTS = 5` · `apps/lab/services/intake_queue_poller.py:41`
-`MAX_TOKEN_EDITS = 1` · `apps/lab/services/slot_matcher.py:54`
+`MAX_TOKEN_EDITS = 1` · `apps/lab/services/slot_matcher.py:55`
 `MIME_BY_KIND = {'video': 'video/mp4', 'photo': 'image/jpeg', 'document': 'a…` · `apps/lab/services/intake_queue_poller.py:62`
-`MIN_MATCHED_TOKENS = 2` · `apps/lab/services/slot_matcher.py:58`
+`MIN_MATCHED_TOKENS = 2` · `apps/lab/services/slot_matcher.py:59`
 `NO_CARD_DATES = CardDates()` · `apps/lab/features/board/card_dates.py:39`
 `OPERATOR_ROOM_LANGUAGE = 'uz'` · `apps/lab/features/board/render.py:54`
 `ORPHAN_AGE_S = 3600` · `apps/lab/services/lab_orphan_sweep.py:18`
 `PANEL_ITEMS = {LabProgram.SURROGATE: _SURROGATE, LabProgram.SURROGATE_DONO…` · `apps/lab/features/board/panels.py:355`
 `POLL_BATCH = 5` · `apps/lab/services/intake_queue_poller.py:50`
-`PROCESSING_DEADLINE_S = 900` · `apps/lab/services/lab_intake_service.py:192`
+`PROCESSING_DEADLINE_S = 900` · `apps/lab/services/lab_intake_service.py:195`
 `RETRY_CREDIT_S = 3600` · `apps/lab/services/intake_queue_poller.py:40`
 `RETRY_TRANSIENT_S = 60` · `apps/lab/services/intake_queue_poller.py:39`
 `SILENT_VERDICTS = frozenset({FileVerdict.ACCEPTED, FileVerdict.ACCEPTED_STALE}…` · `apps/lab/features/board/templates.py:168`

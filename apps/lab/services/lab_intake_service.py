@@ -13,10 +13,11 @@ the MCP1 lesson).
 
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 import json
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
@@ -57,12 +58,14 @@ from apps.lab.services.slot_matcher import (
     Escalation,
     EscalationReason,
     match_perception,
+    merge_decision,
     seen_description,
 )
 from apps.lab.services.slotting import (
     MAX_AGE_DAYS,
     SlotDecision,
     SlottingInput,
+    UnresolvedRow,
     apply_slotting,
     is_complete,
 )
@@ -210,6 +213,57 @@ class RepaintOutcome:
     # rows), so the poller can persist it against the queue row. None when the
     # outcome was already posted (reply_message_id set) or nothing was repainted.
     posted_message_id: int | None = None
+
+
+def _apply_row_mappings(
+    mappings: list[dict[str, Any]],
+    rows: list[UnresolvedRow],
+    *,
+    panel: dict[str, str],
+    decisions: list[SlotDecision],
+) -> tuple[list[str], list[str]]:
+    """Apply the brain's numbered row answers onto `decisions` IN PLACE.
+
+    Fix 2 (owner 2026-08-09): rows are addressed by NUMBER (a model reliably
+    echoes an index, never a byte-exact string — the «[date] tail» ate HbA1c),
+    and there is NO silent branch: every listed row either files (a valid panel
+    id — same-cell repeats merge quietly, fix 1) or lands in `notes` for the
+    room, including rows the brain skipped or answered unusably. Returns
+    (newly-added slot ids, notes)."""
+    by_index = dict(enumerate(rows, start=1))
+    own_slots = {d.panel_item for d in decisions}
+    answered: set[int] = set()
+    added: list[str] = []
+    notes: list[str] = []
+    for m in mappings:
+        try:
+            idx = int(str(m.get("row", "")).strip())
+        except ValueError:
+            idx = 0
+        row = by_index.get(idx)
+        if row is None or idx in answered:
+            continue
+        answered.add(idx)
+        slot = m.get("slot")
+        if isinstance(slot, str) and slot in panel:
+            merge_decision(
+                decisions,
+                SlotDecision(
+                    panel_item=slot,
+                    analysis_name=row.name,
+                    parameters=row.parameters,
+                ),
+            )
+            if slot not in own_slots:
+                added.append(slot)
+            own_slots.add(slot)
+        else:
+            note = str(m.get("note", "") or "").strip()
+            notes.append(f"{row.name}: {note}" if note else row.name)
+    for idx, row in by_index.items():
+        if idx not in answered:
+            notes.append(f"{row.name}: no usable mapping answer")
+    return added, notes
 
 
 def _record_events(
@@ -736,6 +790,53 @@ class LabIntakeService:
             queue_id,
             next_attempt_at=now_tashkent() + timedelta(seconds=PROCESSING_DEADLINE_S),
         )
+
+    async def warm_pack(
+        self,
+        send_id: int,
+        files: Sequence[tuple[str, FileKind, str, int]],
+    ) -> None:
+        """Fix 4 (owner 2026-08-09): start the EYE for the WHOLE pack at once.
+
+        The flush ladder is strictly sequential (order + integrity), and until
+        now each file's download/capture/vision-read started only on its ladder
+        turn — so the 10-wide read pool never saw more than one lab file and a
+        10-PDF pack took ~30s × 10. This warm pass runs download → capture →
+        classify → prefetch-start for every file IN PARALLEL (the read pool
+        caps HTTP width); every step is idempotent, so the ladder simply finds
+        each file's read already done (or in flight). Speculative by contract:
+        any failure here is logged and swallowed — the ladder re-runs the same
+        steps itself and stays the single source of outcomes.
+
+        `files` rows are `(file_id, file_kind, mime, operator_id)`."""
+
+        async def _warm_one(
+            file_id: str, file_kind: FileKind, mime: str, operator_id: int
+        ) -> None:
+            try:
+                capture_path, _ = await self._download_with_retries(
+                    file_id, file_kind, _scratch_path(file_id)
+                )
+                await self._capture_or_classify(
+                    send_id=send_id,
+                    file_id=file_id,
+                    capture_path=capture_path,
+                    operator_id=operator_id,
+                    mime=mime,
+                )
+            except Exception as exc:
+                logger.warning(
+                    "lab_pack_warm_failed",
+                    send_id=send_id,
+                    file_id=file_id,
+                    error=str(exc),
+                )
+
+        logger.info("lab_pack_warm_started", send_id=send_id, files=len(files))
+        async with asyncio.TaskGroup() as tg:
+            for file_id, file_kind, mime, operator_id in files:
+                tg.create_task(_warm_one(file_id, file_kind, mime, operator_id))
+        logger.info("lab_pack_warm_completed", send_id=send_id, files=len(files))
 
     async def intake_file(  # noqa: PLR0913
         self,
@@ -1796,7 +1897,13 @@ class LabIntakeService:
             for item in panel_items(snapshot.program)
             if any(s.panel_item == item.id for s in snapshot.slots)
         }
-        row_lines = "\n".join(f"- {r.name} ({r.why})" for r in rows)
+        # Fix 2 (owner 2026-08-09): rows are NUMBERED and the brain answers by
+        # NUMBER — echoing a free-text row name back through a model is how the
+        # «[date] tail» silently ate HbA1c (the string came back normalized and
+        # the exact-match lookup found nothing). An index cannot be respelled.
+        row_lines = "\n".join(
+            f"{i}. {r.name} ({r.why})" for i, r in enumerate(rows, start=1)
+        )
         panel_lines = "\n".join(f"- {pid}: {label}" for pid, label in panel.items())
         prompt = (
             "ROLE: lab-row-mapping\n"
@@ -1809,42 +1916,38 @@ class LabIntakeService:
             "meaning — spelling, language and lab-specific wording may differ. "
             "A related but DIFFERENT test is NOT a match (total vs free "
             "hormone, общий vs свободный, IgG vs IgM): use null and say why "
-            "in `note`, one short human clause. Answer with NOTHING but the "
-            "facts line:\n"
-            '[[FACTS: {"kind": "row_mapping", "mappings": [{"row": "…", '
+            "in `note`, one short human clause. Answer each row by its NUMBER. "
+            "Answer with NOTHING but the facts line:\n"
+            '[[FACTS: {"kind": "row_mapping", "mappings": [{"row": <number>, '
             '"slot": "<panel id or null>", "note": "…"}]}]]'
         )
         mappings = await self._run_row_mapping_turn(ctx.send_id, prompt)
         if mappings is None:
             return verdict
-        by_name = {r.name: r for r in rows}
-        taken = {d.panel_item for d in verdict.decisions}
-        added: list[SlotDecision] = []
-        notes: list[str] = []
-        for m in mappings:
-            row = by_name.get(str(m.get("row", "")))
-            slot = m.get("slot")
-            if row is None:
-                continue
-            if isinstance(slot, str) and slot in panel and slot not in taken:
-                taken.add(slot)
-                added.append(
-                    SlotDecision(
-                        panel_item=slot,
-                        analysis_name=row.name,
-                        parameters=row.parameters,
-                    )
-                )
-            else:
-                note = str(m.get("note", "") or "").strip()
-                notes.append(f"{row.name}: {note}" if note else row.name)
+        merged_decisions = list(verdict.decisions)
+        added, notes = _apply_row_mappings(
+            mappings, rows, panel=panel, decisions=merged_decisions
+        )
         logger.info(
             "lab_row_mapping_applied",
             send_id=ctx.send_id,
             file_id=ctx.file_id,
-            mapped=[d.panel_item for d in added],
+            mapped=added,
             unmapped=len(notes),
         )
+        if notes:
+            # Fix 6 (owner 2026-08-09): a row the panel does not want — the lab
+            # did an EXTRA or a WRONG (related-but-different) test — is a
+            # business signal about the lab, not just room chatter. ERROR level
+            # so `TelegramErrorHandler` forwards it to the error topic; the
+            # LAB-MISMATCH tag keeps these greppable and visually distinct.
+            logger.error(
+                "LAB-MISMATCH lab_rows_unplaced",
+                send_id=ctx.send_id,
+                file_id=ctx.file_id,
+                girl=snapshot.passport_name,
+                rows=notes,
+            )
         if notes and self._conductor is not None:
             record = await self._files.by_telegram_file_id(ctx.file_id)
             head = file_marker_line(
@@ -1867,13 +1970,10 @@ class LabIntakeService:
                     file_kind=ctx.file_kind,
                 ),
             )
-        if not added:
-            return verdict
-        merged = [*verdict.decisions, *added]
         return dataclasses.replace(
             verdict,
-            decisions=merged,
-            in_panel=bool(merged),
+            decisions=merged_decisions,
+            in_panel=bool(merged_decisions),
             unresolved_rows=[],
         )
 
