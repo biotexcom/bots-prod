@@ -295,6 +295,60 @@ def test_hand_off_integrity_says_settled_is_not_verified() -> None:
     )
 
 
+def test_design_self_review_reads_signatures_against_consuming_prose() -> None:
+    """dev-design's half of retro 2026-07-18 §5 (repair 322).
+
+    §5 named TWO artifacts. The self-review compares SECTIONS for
+    contradictions, but a §4 item contradicts ITSELF when its typed signature
+    omits what its own behaviour prose depends on — case AE: a design typed
+    `TopicBatchRunner → Awaitable[None]` while its prose two bullets later
+    required the runner to report posted/silent/discarded. The generic
+    "contradictions between sections" line does not reach inside one section,
+    so the defect passed self-review and Plan inherited it — and the mocked
+    unit tests Plan writes pass under either half.
+
+    Pins the SUBSTANCE, not a keyword: the check must live inside §10, must
+    order the author to re-read every typed signature against the prose that
+    CONSUMES it, and must state that a return/field the prose depends on
+    belongs in the signature.
+    """
+    skill = (_REPO_ROOT / ".claude/skills/dev-design/SKILL.md").read_text(
+        encoding="utf-8"
+    )
+
+    # Anywhere in the file is not enough — a self-review check the author never
+    # reaches while self-reviewing is documentation, not a gate.
+    start = skill.index("## 10. Self-review")
+    section = " ".join(skill[start : skill.index("## 11. Finish")].split())
+
+    assert "SIGNATURE-VS-PROSE" in section, (
+        "dev-design §10 lost the signature-vs-prose check — a design whose "
+        "signature omits a return its own prose depends on passes self-review "
+        "again, and Plan inherits the contradiction"
+    )
+    assert "Re-read EVERY typed signature" in section, (
+        "the check no longer orders the author to re-read EVERY typed "
+        "signature — a spot-check leaves the omitted return unfound"
+    )
+    assert "behaviour prose that CONSUMES it" in section, (
+        "the check lost what a signature is read AGAINST: the behaviour prose "
+        "consuming it. Read against nothing, it is a restatement of the "
+        "generic between-sections line"
+    )
+    assert (
+        "A return the prose depends on but the signature omits" in section
+        and "a field the prose reads that the shape never declares" in section
+    ), (
+        "the check no longer names the defect it catches (a depended-on return "
+        "or field missing from the signature) — without it the reader cannot "
+        "tell what a failing pair looks like"
+    )
+    assert "widen the signature here, or drop the prose's dependency" in section, (
+        "the check no longer says how to RESOLVE a mismatch — leaving both "
+        "halves standing is the failure it exists to prevent"
+    )
+
+
 def _battery_coverage_universe() -> set[str]:
     """Wired(settings.json) UNION delegated(referenced by another hook).
 

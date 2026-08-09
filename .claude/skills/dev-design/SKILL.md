@@ -211,6 +211,16 @@ system spec (`spec-template.md`), manager skill (`user-template.md`), LLM-surfac
 Check the doc for: duplication · bottlenecks (perf / contention / single point of failure) ·
 ambiguous wording · contradictions between sections · scope (too big? → split into phases) ·
 every outcome / edge case covered · unproven assumptions. Fix inline.
+**SIGNATURE-VS-PROSE — the contradiction WITHIN one section.** The list above catches
+contradictions BETWEEN sections; a §4 item can just as easily contradict ITSELF. Re-read EVERY
+typed signature the doc states — return types, Protocol methods, dataclass / Pydantic fields,
+event payloads — against the behaviour prose that CONSUMES it: whatever the prose says the caller
+reads, branches on, logs or renders MUST appear in the signature. A return the prose depends on
+but the signature omits, or a field the prose reads that the shape never declares, is a defect —
+widen the signature here, or drop the prose's dependency on it; never leave both halves standing,
+since Plan inherits the contradiction and its mocked tests pass under either one (retro 2026-07-18
+§5: a design typed `TopicBatchRunner → Awaitable[None]` under prose that two bullets later
+required the runner to report posted / silent / discarded).
 
 ## 11. Finish
 - Present the design doc to the OWNER; proceed ONLY after approval (revise + re-review if changes
