@@ -662,10 +662,23 @@ def _analysis_decisions(
         name = _str(entry.get("name"))
         hits = _slots_for(name, panel)
         if len(hits) > 1:
-            return Escalation(
-                EscalationReason.DISPUTED_MATCH,
-                f"analysis={name!r} matches {sorted(hits)}",
+            # Fix (owner 2026-08-10): a DOMINANT full-name match beats an
+            # incidental fragment — «Цитология шейки матки» IS the PAP cell's
+            # printed name, and the 4-letter «матк» stem of the pelvic УЗИ must
+            # not force a question about it.
+            hits = _dominant_hit(name, hits, panel)
+        if len(hits) > 1:
+            # A TRUE dispute (two real matches): the BRAIN decides by meaning —
+            # the same hybrid door the rows use — and asks the room only when
+            # it is unsure itself. Never a silent guess, never an instant fork.
+            unresolved.append(
+                UnresolvedRow(
+                    name=name,
+                    parameters=_rows_of(entry),
+                    why=f"ambiguous: {sorted(hits)}",
+                )
             )
+            continue
         if hits:
             merge_decision(
                 decisions,
@@ -688,6 +701,36 @@ def _analysis_decisions(
             merge_decision(decisions, row_decision)
         unresolved.extend(row_unresolved)
     return decisions, unresolved
+
+
+def _longest_matched_alias(printed_norm: str, aliases: tuple[str, ...]) -> int:
+    """Length of the LONGEST normalized alias this printed name matched."""
+    return max(
+        (
+            len(alias_norm)
+            for alias in aliases
+            if (alias_norm := _normalize(alias))
+            and (alias_norm == printed_norm or alias_norm in printed_norm)
+        ),
+        default=0,
+    )
+
+
+def _dominant_hit(
+    name: str, hits: list[str], panel: dict[str, tuple[str, ...]]
+) -> list[str]:
+    """Fix (owner 2026-08-10): among several slot hits, a match at least TWICE
+    as long as every other one is the cell the form actually names — the rest
+    are incidental fragments («матк» inside «Цитология шейки матки»). A close
+    race stays ambiguous and goes to the brain, never to a guess."""
+    printed = _normalize(name)
+    scored = sorted(
+        ((slot, _longest_matched_alias(printed, panel[slot])) for slot in hits),
+        key=lambda pair: -pair[1],
+    )
+    if len(scored) > 1 and scored[0][1] >= 2 * max(scored[1][1], 1):
+        return [scored[0][0]]
+    return hits
 
 
 def merge_decision(decisions: list[SlotDecision], new: SlotDecision) -> None:
@@ -726,6 +769,8 @@ def _row_level_decisions(
     rows = _rows_of(entry)
     for row in rows:
         row_hits = _slots_for(row.name, panel)
+        if len(row_hits) > 1:
+            row_hits = _dominant_hit(row.name, row_hits, panel)
         if len(row_hits) == 1:
             per_slot.setdefault(row_hits[0], []).append(row)
         elif row.name:

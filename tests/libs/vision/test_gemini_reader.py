@@ -298,3 +298,47 @@ def test_every_other_surface_shares_the_flat_two_wide_crane() -> None:
             continue
         assert vision_semaphore_for(surface) is GEMINI_VISION_SEMAPHORE
     assert vision_semaphore_for(None) is GEMINI_VISION_SEMAPHORE
+
+
+async def test_video_reads_run_low_resolution_at_half_fps() -> None:
+    # Owner 2026-08-10 (video-speed): an ultrasound sweep is a COARSE task (the
+    # doctor watches the clip himself) — LOW frame tokens + 0.5 fps cut the
+    # read ~4-5x without touching document/photo reads.
+    from google.genai import types
+
+    client = MagicMock()
+    client.aio.models.generate_content = AsyncMock(
+        return_value=_resp('{"doc_type":"ultrasound_video","fields":{}}')
+    )
+    reader = GeminiVisionReader(client=client, model="m", recorder=AsyncMock())
+    await reader.read(
+        ref=FileRef(gs_uri="gs://b/v", mime="video/mp4"),
+        prompt="p",
+        telegram_id=1,
+        contact_id=None,
+        surface=Surface.LAB_OPERATOR,
+    )
+    kwargs = client.aio.models.generate_content.call_args.kwargs
+    assert (
+        kwargs["config"].media_resolution is types.MediaResolution.MEDIA_RESOLUTION_LOW
+    )
+    assert kwargs["contents"][0].video_metadata.fps == 0.5
+
+
+async def test_document_reads_keep_full_resolution() -> None:
+    # Small print must stay verbatim-readable — the economy mode is VIDEO-only.
+    client = MagicMock()
+    client.aio.models.generate_content = AsyncMock(
+        return_value=_resp('{"doc_type":"analysis_form","fields":{}}')
+    )
+    reader = GeminiVisionReader(client=client, model="m", recorder=AsyncMock())
+    await reader.read(
+        ref=FileRef(gs_uri="gs://b/d", mime="application/pdf"),
+        prompt="p",
+        telegram_id=1,
+        contact_id=None,
+        surface=Surface.LAB_OPERATOR,
+    )
+    kwargs = client.aio.models.generate_content.call_args.kwargs
+    assert kwargs["config"].media_resolution is None
+    assert getattr(kwargs["contents"][0], "video_metadata", None) is None

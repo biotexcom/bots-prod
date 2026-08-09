@@ -252,14 +252,32 @@ def test_her_panel_only_a_donor_never_gets_a_surrogate_only_slot() -> None:
     assert verdict.in_panel is False
 
 
-def test_one_name_hitting_two_slots_is_disputed() -> None:
+def test_a_true_two_slot_dispute_goes_to_the_brain_not_a_guess() -> None:
+    # Fix (owner 2026-08-10): a REAL dispute (two long matches) is no longer an
+    # instant room question — it rides out as an unresolved row for the brain
+    # to decide by meaning (the same hybrid door the rows use).
     verdict = match_perception(
         _facts(analyses=[{"name": "Общий анализ крови + СОЭ и общий анализ мочи"}]),
         _snapshot(),
         "document",
     )
-    assert isinstance(verdict, Escalation)
-    assert verdict.reason is EscalationReason.DISPUTED_MATCH
+    assert isinstance(verdict, SlottingInput)
+    assert len(verdict.unresolved_rows) == 1
+    assert verdict.unresolved_rows[0].why.startswith("ambiguous:")
+
+
+def test_a_full_cell_name_beats_an_incidental_fragment() -> None:
+    # The live PAP case (2026-08-10): «Цитология шейки матки» is the PAP cell's
+    # own printed name; the 4-letter «матк» stem of the pelvic УЗИ must not
+    # force a question — the file lands silently.
+    verdict = match_perception(
+        _facts(analyses=[{"name": "Цитология шейки матки"}]),
+        _snapshot(),
+        "document",
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert [d.panel_item for d in verdict.decisions] == ["pap_smear"]
+    assert verdict.unresolved_rows == []
 
 
 # -- what rides along ------------------------------------------------------

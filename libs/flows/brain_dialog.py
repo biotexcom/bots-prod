@@ -724,11 +724,10 @@ async def _turn_task_body(
     # one) so no raw `[[…` reaches a person on any surface.
     body = scrub_marker_fragments(body, log_extra)
     body = strip_leading_question_icon(body, log_extra)
-    if not body.strip():
-        fallback = await _empty_body_fallback(deps, log_extra)
-        if fallback is None:
-            return TurnOutcome.SILENT
-        body = fallback
+    if not body.strip() and not (
+        body := (await _empty_body_fallback(deps, log_extra)) or ""
+    ):
+        return TurnOutcome.SILENT
     if is_confirm:
         # 1d Task 15: the confirm BODY is the deterministic-commit payload
         # (the lab composer posts it verbatim on ✅) — stashed alongside the

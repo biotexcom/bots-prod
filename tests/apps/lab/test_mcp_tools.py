@@ -117,3 +117,20 @@ async def test_place_file_refuses_unknown_slot_words_naming_the_panel() -> None:
     out = await _run_place_file({"file": 42, "slot": "чепуха"}, _ctx(deps))
     assert out.get("is_error")
     assert "anketa" in out["content"][0]["text"]  # her panel is named back
+
+
+async def test_place_file_repaints_the_card_after_the_record() -> None:
+    """Fix (owner 2026-08-10): the hand skipped the repaint/completeness halves
+    of the intake path — the card lied 35/39 while the DB said 36/39."""
+    deps = _deps()
+    out = await _run_place_file({"file": 42, "slot": "анкета"}, _ctx(deps))
+    assert "placed" in out["content"][0]["text"]
+    svc = deps[LabIntakeService]
+    svc.finish_manual_place.assert_awaited_once_with(5, operator_id=9)
+
+
+async def test_place_file_does_not_repaint_after_a_refusal() -> None:
+    deps = _deps()
+    deps[LabIntakeService].record.return_value = {"verdict": "duplicate"}
+    await _run_place_file({"file": 42, "slot": "анкета"}, _ctx(deps))
+    deps[LabIntakeService].finish_manual_place.assert_not_awaited()

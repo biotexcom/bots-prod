@@ -1309,6 +1309,39 @@ class LabIntakeService:
         logger.info("lab_intake_completed", outcome=trail.verdict.value)
         return True
 
+    async def finish_manual_place(self, send_id: int, *, operator_id: int) -> None:
+        """After a MANUAL place (the `place_file` hand): repaint the cards and
+        run the completeness check — the halves of `_finalize_recorded` the
+        hand was skipping (found live 2026-08-10: PAP landed in the DB, the
+        card stayed 35/39 until the next unrelated repaint). The placed file
+        can also be the LAST one, so «собрано» must be able to fire here.
+        Best-effort like every render: a failure is loud, never a refusal —
+        the record itself already committed."""
+        send = await self._repo.get(send_id)
+        cfg = self._registry.get(send.lab_id) if send is not None else None
+        if send is None or cfg is None:
+            logger.warning("lab_manual_place_no_surface", send_id=send_id)
+            return
+        snapshot = await self._repo.read_snapshot(send_id)
+        group_id = cfg.primary_room.group_id
+        try:
+            await self._sync_card(send_id, group_id, snapshot)
+        except Exception:
+            logger.exception("lab_manual_place_render_failed")
+        try:
+            if is_complete(snapshot) and not snapshot.collected:
+                error = await self.complete_collection(
+                    send_id, group_id=group_id, operator_id=operator_id
+                )
+                if error:
+                    logger.error(
+                        "lab_manual_place_completion_error",
+                        send_id=send_id,
+                        error=error,
+                    )
+        except Exception:
+            logger.exception("lab_manual_place_completion_raised")
+
     async def repaint_from_trail(
         self,
         *,

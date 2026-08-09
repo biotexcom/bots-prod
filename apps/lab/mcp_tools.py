@@ -125,6 +125,10 @@ async def _run_place_file(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         tid=ctx.telegram_id,
     )
     if verdict in ("accepted", "accepted_stale"):
+        # Fix (owner 2026-08-10): the hand skipped the repaint + completeness
+        # halves of the normal intake path — the card lied 35/39 while the DB
+        # said 36/39. Same service, same seams, best-effort.
+        await svc.finish_manual_place(ctx.lab_send_id, operator_id=ctx.telegram_id)
         return _text(f"placed: {hits[0]}")
     return _text(
         f"not placed — the code gate refused it: {verdict}. Relay this in your"

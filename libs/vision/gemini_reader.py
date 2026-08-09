@@ -14,7 +14,7 @@ Claude adapter), never a silent empty success.
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 import structlog
 from google.genai import errors, types
@@ -100,6 +100,12 @@ def _is_blocked(resp: object) -> bool:
     return not (getattr(resp, "text", None) or "").strip()
 
 
+# Owner 2026-08-10 (video-speed): the frame-sampling rate for VIDEO reads.
+# 0.5 fps halves the frame stream of the default 1 fps — an ultrasound sweep
+# changes slowly, so every zone still appears in multiple frames.
+_VIDEO_FPS: Final[float] = 0.5
+
+
 class GeminiVisionReader:
     __slots__ = ("_client", "_model", "_recorder")
 
@@ -135,8 +141,16 @@ class GeminiVisionReader:
             logger.warning("vision_gemini_no_gs_uri", tid=telegram_id, surface=surface)
             # NOT infra (§D-4.14): the re-upload job heals a NULL gs_uri.
             return DocumentFacts.unreadable()
+        is_video = ref.mime.startswith("video/")
+        file_part = types.Part.from_uri(file_uri=ref.gs_uri, mime_type=ref.mime)
+        if is_video:
+            # Owner 2026-08-10 (video-speed): an ultrasound sweep is slow,
+            # grayscale and watched by the DOCTOR himself — the eye only names
+            # organs and gross findings, a COARSE task. Half a frame per second
+            # keeps every scene of a sweep while cutting frame tokens ~2×.
+            file_part.video_metadata = types.VideoMetadata(fps=_VIDEO_FPS)
         contents: list[types.PartUnion] = [
-            types.Part.from_uri(file_uri=ref.gs_uri, mime_type=ref.mime),
+            file_part,
             f"{NEUTRAL_VISION_PROMPT}\n\n{prompt}",
         ]
         config = types.GenerateContentConfig(
@@ -148,6 +162,13 @@ class GeminiVisionReader:
             # vision-speed: extraction is verbatim by definition — a sampled
             # temperature only invents variants of a printed value.
             temperature=0,
+            # Owner 2026-08-10 (video-speed): LOW tokenizes a video frame at 66
+            # tokens instead of 258 — ~3× fewer tokens and a visibly faster
+            # read. VIDEO ONLY: document/photo pages carry small print the eye
+            # must transcribe verbatim, so they keep full resolution.
+            media_resolution=(
+                types.MediaResolution.MEDIA_RESOLUTION_LOW if is_video else None
+            ),
             safety_settings=[
                 types.SafetySetting(category=c, threshold="OFF")
                 for c in _OFF_CATEGORIES

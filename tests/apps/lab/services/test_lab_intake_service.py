@@ -3322,7 +3322,10 @@ async def test_warm_pack_captures_every_file_and_swallows_failures(
     ]
     await svc.warm_pack(
         sid,
-        [("wf1", "document", "application/pdf", 1), ("wf2", "document", "application/pdf", 1)],
+        [
+            ("wf1", "document", "application/pdf", 1),
+            ("wf2", "document", "application/pdf", 1),
+        ],
     )
     # Both files were attempted; the failure was swallowed (speculative pass).
     assert svc._capture.capture_and_classify.await_count == 2
