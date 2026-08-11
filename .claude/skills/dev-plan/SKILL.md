@@ -243,6 +243,17 @@ Re-read the finished plan with fresh eyes (main context — no subagent); create
   stop→amend-plan→amend-code cycle — commits `58746ced` `95e12591` `fdc18284` `2a5e6bff` `285cc036`).
 - REUSE-CATALOG: the §3 catalog-check line exists, names the `cards-*.md` files read AND the
   nearest components (or states the reuse).
+- LINT-FORECAST: answered with NUMBERS, never adjectives — (1) every code block the plan hands
+  to Execute, INCLUDING test helpers/fixtures, carries EXACT typed signatures (that is where the
+  mypy debt piles up, and the owner has twice declined an end-of-Execute lint gate, so the lever
+  is upstream at Plan); (2) for every EXISTING function a task GROWS, the plan reads that
+  function's CURRENT ruff counters — statements against the PLR0915 cap (50) and branches against
+  the PLR0912 cap (12) — and states the task's POST-task number for each, because
+  `tests/tooling/dry/test_size_ratchets.py::test_noqa_counts_do_not_grow` forbids suppressing a
+  breach with `# noqa`; a forecast breach is resolved by an EXTRACTION task written INTO THE PLAN
+  now, never an Execute-time amendment (live: `_run_send_to_lab` hit 51 statements at T5 and
+  `_run_reschedule_send` hit 14 branches at T10 — ~20 min lost plus two plan amendments — after a
+  self-verify BLAST-GREP had already asserted the phase adds no noqa).
 
 Fix every finding. Then append to the plan a `## Self-verify (gate — Plan)` block, one line per
 item (ALL of the above — including OBSERVABILITY, ERROR-SURFACING, GROUND-TRUTH, CROSS-REFS,
