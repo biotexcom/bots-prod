@@ -190,7 +190,17 @@ Re-read the finished plan with fresh eyes (main context — no subagent); create
   "unverifiable-at-Plan" flag. Every internal-codebase fact a task's correctness DEPENDS on (a key
   name, a signature, an existing behaviour) is read from the code at Plan time and carries its
   file:line (proven: a plan asserted `data_key="manager"`; the code said `"trainee"` — caught only
-  at E2E).
+  at E2E). A "verified at installed source" claim covers EXACTLY the symbol that was READ — the
+  ledger row names the exact attribute/expression the plan's own code or test will TOUCH, not the
+  surrounding logic (live miss: a drift-lock asserted `dp.fsm_strategy`; aiogram 3.29.1 stores it
+  at `dp.fsm.strategy` — the verification had read `apply_strategy`'s branch logic instead,
+  costing a RED-for-the-wrong-reason cycle plus a plan amendment). Any probe EXPRESSION the plan
+  pins (a predicate over a live queue / DB / Redis structure) is validated against THAT live
+  structure, because unit tests that mock the executor never run it (live miss:
+  `queue.size(key) > 0` pinned as the rebuild probe, semantically wrong under peek-then-commit,
+  caught only by the E2E after 17 green mocked unit tests). Settled is not verified: a LOCKED
+  external-API limit carried without a cited source is tagged "claim — verify at Design", never
+  restated as a constraint.
 - CROSS-REFS: after the FINAL task numbering, grep the finished doc for EVERY internal
   pointer (`Task N`, `§N`, clarify-log ids) and verify each one points at the intended
   target. Renumbering tasks mid-writing leaves stale pointers that send the executor into
