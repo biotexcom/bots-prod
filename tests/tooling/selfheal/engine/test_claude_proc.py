@@ -102,6 +102,9 @@ def test_oversized_argv_element_spills_to_a_file(tmp_path: Path, monkeypatch) ->
     swapped, spilled = claude_proc._spill_oversized_args(argv)
     assert len(spilled) == 1
     assert spilled[0].read_text() == huge
+    # shared /tmp hygiene: owner-only dir and file
+    assert spilled[0].stat().st_mode & 0o777 == 0o600
+    assert spilled[0].parent.stat().st_mode & 0o777 == 0o700
     assert str(spilled[0]) in swapped[2]
     assert len(swapped[2].encode()) < 2_000
     assert swapped[-2:] == ("--add-dir", str(tmp_path / "orders"))

@@ -52,8 +52,13 @@ def _spill_oversized_args(
             out.append(arg)
             continue
         _SPILL_DIR.mkdir(parents=True, exist_ok=True)
+        # Shared /tmp: owner-only dir + file, O_EXCL against path squatting
+        # (work orders carry internal estate text — no reason to expose them).
+        _SPILL_DIR.chmod(0o700)
         path = _SPILL_DIR / f"{uuid4()}.md"
-        path.write_text(arg)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as fh:
+            fh.write(arg)
         spilled.append(path)
         out.append(_SPILL_POINTER.format(path=path))
     if spilled:
