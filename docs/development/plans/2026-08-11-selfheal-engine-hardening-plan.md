@@ -111,7 +111,7 @@ names.
 
 | # | Question the design left open | Resolution (evidence) |
 |---|---|---|
-| C1 | §4.5 says the catch-up stamps rows with `run_id IS NOT NULL`, but the success criterion says "drains all 71 unreported rows". Live: 71 `fixed` rows are unreported, only 38 carry a run_id. | Stamp set = `reported_at IS NULL AND status IN ('fixed','reverted','waiting','closed','decoy') AND (run_id IS NOT NULL OR status='fixed')`. Reason: `.claude/hooks/session-start.sh:14-15` counts `status='fixed' AND meta->>'reported_at' IS NULL` with NO run filter — under the design's narrower set that line would read a permanent, undrainable `33` and nag forever (a FRICTION-class defect). The 277 unattributed `closed` rows stay OUT (retro rejections are not news). Report renders them as a final «earlier fixes (no run recorded)» group. |
+| C1 | §4.5 says the catch-up stamps rows with `run_id IS NOT NULL`, but the success criterion says "drains all 71 unreported rows". Live: 71 `fixed` rows are unreported, only 38 carry a run_id. | Stamp set = `reported_at IS NULL AND status IN ('fixed','reverted','waiting','closed','decoy') AND (run_id IS NOT NULL OR status='fixed')`. Reason: `.claude/hooks/session-start.sh:14-15` counts `status='fixed' AND meta->>'reported_at' IS NULL` with NO run filter — under the design's narrower set that line would read a permanent, undrainable `33` and nag forever (a FRICTION-class defect). The 277 unattributed `closed` rows stay OUT (retro rejections are not news). Report renders them as a final «earlier fixes (no run recorded)» group — see C14 for HOW MUCH of each row is rendered. |
 | C2 | 5 repair rows carry a malformed `meta` (4 jsonb ARRAY, 1 jsonb STRING — ids 550, 738, 764, 780, 801; all from seed session 293d8b91's bad `\|\|`). `meta \|\| jsonb_build_object(...)` APPENDS to an array instead of merging, and `meta->>'reported_at'` on an array is always NULL → 738 and 764 (both `fixed`) would be re-stamped and corrupted at every report. | Two belts: (a) the stamp SQL carries `AND jsonb_typeof(meta) = 'object'`; (b) T13's data-op repairs ALL FIVE rows to a single merged object (the design named only 550). |
 | C3 | §4.3's `is_env_death` := `not ok AND tokens == 0 AND error != "timeout"`. The test shim's `error` mode emits `is_error:true` with `"modelUsage":{}` → tokens 0 → it would classify as an ENV death and flip two existing tests that model a REAL failed session. | The shim's `error` mode gains a `modelUsage` block (same 10+5 tokens as the ok branch) so it models a session that DID work and then failed; `crash` mode (exit 3, no JSON, 0 tokens) is the env-death fixture. Affected tests re-checked one by one — see T5's BLAST list. |
 | C4 | §4.6 puts `run_ready_queue` "inside conductor.py". `conductor.py` is already 1086 lines, over the house 1000-line cap (`dry` SKILL §2). | The DRIVER moves to a new `tooling/selfheal/engine/scheduler.py` and takes callbacks (`process`, `conflict_key`, `should_stop`); `conductor._run_repair_loop` calls it and SHRINKS. Every invariant §4.6 names is preserved and pinned; the pure `pick_next_ready` predicate lives beside `overlaps` in `repair_queue.py`, which is what makes the retired batching property test replaceable (C9). |
@@ -124,6 +124,7 @@ names.
 | C11 | §4.9's phantom sweep scope. | Live: exactly three open/waiting `rot_symbol_drift` rows cite the phantom — 550 (`.claude/rules/selfheal.md`), 551 (`.claude/hooks/config-change-watchman.sh`), 784 (`.claude/hooks/lib-config-sha.sh`). Probed with the FIXED regex against each artifact's text: the phantom disappears in all three and NOTHING else is lost. All three close `obsolete`. **Consequence to report:** 551 is listed as a pre-phase-2 (hook-shadow) PILOT — that pilot evaporates because it was never a real defect; 457, 332/436, 719 remain. |
 | C12 | Where the verifier's env-death check goes. | In `_verify_and_land`, on the outcome returned by `_ask_verifier`, BEFORE `parse_verdict`'s empty-answer red is acted on (`_ask_verifier` already passes `""` to `parse_verdict` when `not outcome.ok`, so the honest-red path is reached today). |
 | C13 | Does preflight run on a doors-closed or `--skip-works` run? | Doors-closed: NO (a dormant run spawns no fixers — design §4.2 step 2). `--skip-works`: YES — preflight gates the REPAIR loop, not the works. |
+| C14 | **OWNER RULING 2026-08-11 — «Б»: no compact tail.** The design (§4.5) and this plan's first draft rendered older runs as a compact «catch-up» tail (counts per run). The owner was shown both shapes in chat and chose the FULL one. | EVERY unreported row is rendered IN FULL — one line each, carrying its repair id, its artifact path and its one-line `result_summary` (or `close_reason` / `revert_reason`), grouped by run, newest run first, then the «earlier fixes (no run recorded)» group. Nothing is collapsed into a counter, however long the first catch-up runs (≈77 lines once, then a normal weekly report). This overrides the design's «compact tail» wording, which is corrected in the design doc in the same commit. |
 
 Nothing is left open.
 
@@ -953,7 +954,8 @@ re-count at Execute with the queries in §7) and `.claude/hooks/session-start.sh
 `unreported-fixed` reads **0** afterwards. That total assumes T12 has already repaired the
 five malformed metas — two of them (738, 764) are `fixed` rows inside this set, and the
 `jsonb_typeof(meta) = 'object'` guard would otherwise (correctly) leave them unstamped and the
-counter at 2.
+counter at 2. Every stamped row is rendered IN FULL in that first report (owner ruling, C14) —
+the stamp set and the render set are the same set, with nothing collapsed into a counter.
 
 **Risk / rollback:** stamping rows the report never rendered (the honesty ceiling the report
 always had). Mitigated by ONE canonical set living in the store method, which the rule text
@@ -1203,9 +1205,12 @@ printf 'target: .claude/rules/selfheal.md\ndate: %s\ndocs-fetch: in-repo design 
 
 **Step 2 — the three `.claude/rules/selfheal.md` edits** (minimal DELTA edits; a full-file
 rewrite is forbidden):
-- **§The report** — the render set becomes ALL unreported rows: newest run first, older runs
-  as a compact «catch-up» tail, and a final «earlier fixes (no run recorded)» group; then ONE
-  `mark_report_shown` call. Keep the existing citation of
+- **§The report** — the render set becomes ALL unreported rows, EVERY one of them rendered in
+  full (id · artifact path · its one-line `result_summary` / `close_reason` / `revert_reason`),
+  grouped by run, newest run first, then a final «earlier fixes (no run recorded)» group; then
+  ONE `mark_report_shown` call. The rule must state plainly that nothing is collapsed into a
+  counter — that is the owner's ruling of 2026-08-11 (C14), and a later session reading a
+  70-line report must not «tidy» it. Keep the existing citation of
   `tests/tooling/selfheal/test_store.py::test_mark_report_shown_stamps_and_clears_atomically`
   (T9 extended that test and kept its name).
 - **§Circuit breaker** — replace the interim owner-waiver sentence with the shipped rule: the
@@ -1219,9 +1224,16 @@ rewrite is forbidden):
 **Step 3 — guards** (staged in the SAME commit; this is what satisfies `rules-gate.sh` when a
 promise word is added):
 ```python
-def test_the_report_rule_promises_the_catch_up_set() -> None:
+def test_the_report_rule_promises_the_catch_up_set_in_full() -> None:
+    """Owner ruling 2026-08-11 («Б»): the catch-up is rendered row by row.
+
+    A later session meeting a 70-line report will be tempted to summarize it;
+    the rule must forbid that in words, or the owner silently loses the
+    outcomes this phase exists to hand him.
+    """
     text = (_REPO_ROOT / ".claude/rules/selfheal.md").read_text(encoding="utf-8")
     assert "every unreported row" in text
+    assert "never collapsed into a counter" in text
     assert "test_mark_report_shown_stamps_and_clears_atomically" in text
 
 

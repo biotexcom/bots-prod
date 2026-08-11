@@ -43,6 +43,13 @@ Design-stage (unchanged, all still current):
 - OOM pre-guard NOT in scope (offered, owner did not take it) — journaled as repair 803.
 
 Plan-stage (NEW — each carries its evidence; full reasoning in the plan's §3 Clarify log):
+- **OWNER RULING 2026-08-11 («Б») — the catch-up report is rendered IN FULL.** He was shown
+  both shapes in chat (compact tail vs every row) and chose every row: id · artifact path ·
+  the row's one-line summary/reason, grouped by run, newest first, then the run-less group.
+  Nothing is collapsed into a counter, however long the first catch-up runs (≈77 lines once,
+  then normal weekly reports). This CORRECTS the design's §4.5 «compact catch-up tail»
+  wording, which was edited in the same commit; the rule text T14 writes must say it in words
+  and its guard asserts the phrase, so a later session cannot «tidy» a long report away.
 - **C1 — the catch-up stamp set is wider than the design's.** It also covers `fixed` rows with
   `run_id IS NULL`. Evidence: `.claude/hooks/session-start.sh:14-15` counts
   `status='fixed' AND meta->>'reported_at' IS NULL` with NO run filter, so the design's

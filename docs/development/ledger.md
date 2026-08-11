@@ -92,3 +92,10 @@ one sanctioned dispatch of this phase, the rule-wording reader, is TASKED to Exe
   finish commit closes the session. look-back: the plan asks the owner NOTHING (Plan-stage
   law) — the two owner-facing items (leg-B live precondition, the 551 pilot that evaporates)
   are written as an Execute STOP-condition and a chat findings row, not as questions.
+  POST-REPORT: the owner read the findings table, asked twice what the 🟡 row meant, was shown
+  both report shapes as literal chat mockups, and ruled «Б» — the catch-up is rendered in
+  full, nothing collapsed into a counter. Applied to the plan (C14 + T9 DoD + T14's rule text
+  and its guard), to the design §4.5 (its «compact tail» wording corrected in place) and to
+  the hand-off's LOCKED block. look-back on the exchange itself: my first two explanations
+  were abstract («режим отчёта», «сжатый хвост») and did not land; what landed was two literal
+  mockups of the chat text. For a question about OUTPUT, show the output — do not describe it.

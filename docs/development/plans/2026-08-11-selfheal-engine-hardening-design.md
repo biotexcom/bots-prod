@@ -336,8 +336,12 @@ skip-schedule / clear); manual-run no-schedule.
   without the strip it would look pre-reported and vanish from the channel.
 - Rule edit (`.claude/rules/selfheal.md` §The report, door contract at
   Execute): the report renders from ALL unreported rows (`reported_at IS
-  NULL`), grouped by run — newest run first, older runs as a compact
-  «catch-up» tail — then ONE `mark_report_shown` call. The
+  NULL`), grouped by run — newest run first — then ONE `mark_report_shown`
+  call. **CORRECTED at Plan by the OWNER's word (2026-08-11, «Б»):** the
+  older runs are NOT a compact tail. Every row is rendered in full, one line
+  each (id · artifact path · its one-line summary/reason); nothing is
+  collapsed into a counter, however long the first catch-up runs. He was
+  shown both shapes in chat and chose the full one. The
   `find_unreported_runs` 7-day backstop (`checker.py`) is unchanged.
 - First execution after deploy drains the 71-row backlog in one report.
 
