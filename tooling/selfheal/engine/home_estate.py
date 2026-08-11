@@ -108,8 +108,9 @@ AuditVerdict = Literal["clean", "stale"]
 #: edit had to be rolled back — both leave the row open for the next attempt.
 #: `unrestored` is the rollback ITSELF failing: the row is left for a human
 #: (an urgent row names it) and the loop never retries it.
-#: `env_death` is the tri-state's third leg (§4.3): the session died without
-#: doing any paid work, so the attempt is NOT recorded — the estate is still
+#: `env_death` is the tri-state's third leg (design ee25a8030 §4.3): the
+#: session died without doing any paid work, so the attempt is NOT recorded —
+#: the estate is still
 #: rolled back, because the fixer may have edited before it died.
 HomeOutcome = Literal[
     "stamped",
@@ -633,7 +634,7 @@ async def _work_one(
     limits = context.config.limits
     is_audit = is_passport_audit(repair)
     # The verifier's last refusal rides into the next attempt — the REASON
-    # only, never the failed edit (§4.10). Same rule as the repo lane.
+    # only, never the failed edit (design ee25a8030 §4.10). Same rule as the repo lane.
     reason = repair.verdict_reason
     for attempt in range(repair.attempts + 1, limits.attempts_per_repair + 1):
         if context.tally.home_cost_usd >= limits.home_skill_budget_usd:
@@ -657,6 +658,11 @@ async def _work_one(
             )
         )
         if outcome in ("stamped", "findings_filed", "fixed"):
+            # A REAL outcome resets the consecutive-deaths fuse here too —
+            # the repo lane's twin line; without it a repo-lane death plus a
+            # much later home-lane death read as "consecutive" (post-work
+            # review).
+            context.tally.note_real_outcome()
             return "settled"
         if outcome == "env_death":
             # The same rule as the repo lane: no attempt consumed, no
@@ -954,7 +960,7 @@ async def _restore_and_fail(
 async def _restore_after_env_death(
     context: HomeContext, repair: QueuedRepair, backup: SkillBackup
 ) -> HomeOutcome:
-    """Roll the skill back WITHOUT recording an attempt (§4.3).
+    """Roll the skill back WITHOUT recording an attempt (design ee25a8030 §4.3).
 
     The estate must return to its pre-attempt state — the fixer may have
     edited before its process died — but nothing is booked against the row:

@@ -400,6 +400,23 @@ async def test_breaker_leg_b_ignores_rows_outside_the_window(
     assert await breaker_leg_b(selfheal_pool, now=NOW) == (0, ())
 
 
+async def test_breaker_leg_b_window_boundary_is_exclusive_at_seven_days(
+    selfheal_pool: asyncpg.Pool, store: SelfhealStore
+) -> None:
+    # The SQL is a strict `>`: exactly-7-days-old is OUT, a minute newer is
+    # IN (post-work test review: an `>=` slip at the cutoff had no pin).
+    await _repair(selfheal_pool, status="reverted", updated_at=NOW - timedelta(days=7))
+    inside = await _repair(
+        selfheal_pool,
+        status="reverted",
+        updated_at=NOW - timedelta(days=7) + timedelta(minutes=1),
+    )
+
+    count, ids = await breaker_leg_b(selfheal_pool, now=NOW)
+
+    assert (count, ids) == (1, (inside,))
+
+
 async def test_breaker_leg_b_always_counts_a_revert_whatever_its_class(
     selfheal_pool: asyncpg.Pool, store: SelfhealStore
 ) -> None:

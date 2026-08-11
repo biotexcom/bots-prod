@@ -220,3 +220,24 @@ async def test_003_normalizes_a_pre_existing_owner_reviewed_row(
     assert moved is not None
     assert moved["action"] is None
     assert moved["result_summary"] == "I did Y"
+
+
+async def test_the_rebuilt_check_constraints_still_reject_garbage(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    """Migration 007 REBUILDS the two CHECKs (drop + add) — prove the add
+    half landed: a widened set that silently became "no constraint" would
+    accept anything (post-work test review)."""
+    await run_selfheal_migrations(selfheal_pool)
+    run_id = await selfheal_pool.fetchval(
+        "INSERT INTO runs (run_type, triggered_by) "
+        "VALUES ('saturday', 'timer') RETURNING id"
+    )
+    with pytest.raises(asyncpg.CheckViolationError):
+        await selfheal_pool.execute(
+            "UPDATE runs SET status = 'garbage' WHERE id = $1", run_id
+        )
+    with pytest.raises(asyncpg.CheckViolationError):
+        await selfheal_pool.execute(
+            "UPDATE runs SET limit_hit = 'garbage' WHERE id = $1", run_id
+        )

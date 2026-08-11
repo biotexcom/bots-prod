@@ -83,7 +83,8 @@ ORDER BY id
 async def breaker_leg_b(
     pool: asyncpg.Pool, *, now: datetime
 ) -> tuple[int, tuple[int, ...]]:
-    """Count + ids of the quality failures in the trailing window (§4.8).
+    """Count + ids of the quality failures in the trailing window (design
+    ee25a8030 §4.8).
 
     Deterministic, facts only, like the rest of this module — the breaker's
     promise stops being prose and becomes a number the conductor reads on

@@ -172,14 +172,21 @@ trip time → the conductor leases it, runs a fixer in an isolated worktree unde
 ladder → a FRESH zero-context verifier that never was the fixer reruns the probe and answers
 green/red → green merges one-at-a-time into master and the row is `fixed`; two reds demote it
 back to the queue. Attempt 2 is shown the verifier's REJECTION REASON (capped, never the failed
-diff — `launchers.py::_rejection_block`), in-run and across runs.
+diff — `launchers.py::_rejection_block`), in-run and across runs; re-equipping a parked row
+strips the stored reason along with its reported stamp (`store.py::_EQUIP_REPAIR`) — a refusal
+judged the OLD prescription, and the fresh one starts clean.
 The loop is a READY QUEUE, not batched waves: `scheduler.py::run_ready_queue` hands each freed
 worker the next row whose lease (declared path ∪ prescription grants,
 `repair_queue.py::conflict_paths`) conflicts with nothing in flight, so one long repair no
-longer idles the others. An ENVIRONMENT DEATH — the session died with zero tokens
+longer idles the others. A repair whose processing CRASHES outside its recorded outcome (a
+bug, a dead DB) is absorbed so the queue keeps draining, but it is counted
+(`meta.crashed`) and the run closes `failed` — never a clean Saturday. An ENVIRONMENT
+DEATH — the session died with zero tokens
 (`claude_proc.py::is_env_death`) — consumes NO attempt and demotes nothing; the row's
 `meta.env_deaths` counts it, four park it `waiting`, and two consecutive ones stop the run with
-`limit_hit='env'` (`env_deaths.py::note_env_death`). A `kind='hook'` repair carries two extra belts (below), and while
+`limit_hit='env'` (`env_deaths.py::note_env_death`); a REAL outcome in EITHER lane (repo or
+home) resets that consecutive count — the environment demonstrably lives
+(`_Tally.note_real_outcome`). A `kind='hook'` repair carries two extra belts (below), and while
 `state.trial_runs_left > 0` the merge target is a trial branch, not master → 30 quiet days later the retro stamps it `holding`, or a revert/recurrence
 stamps it `recurred`. Nobody grades their own repair.
 

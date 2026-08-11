@@ -183,7 +183,7 @@ class QueuedRepair:
     #: The verifier's LAST refusal, from `meta->>'verdict_reason'`. A row
     #: demoted red in a past run carries it into the next run's attempt, so
     #: the fixer is told what was missing rather than repeating itself
-    #: (§4.10). The failed DIFF is deliberately never carried.
+    #: (design ee25a8030 §4.10). The failed DIFF is deliberately never carried.
     verdict_reason: str | None = None
 
 

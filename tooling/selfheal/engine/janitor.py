@@ -1,4 +1,4 @@
-"""The startup janitor — reap what a dead run left behind (design §4.4).
+"""The startup janitor — reap what a dead run left behind (design ee25a8030 §4.4).
 
 Runs at the top of every conductor pass, under the run lock, so nothing it
 touches can belong to a LIVE conductor. Three independent steps, each guarded
@@ -71,19 +71,25 @@ async def reap_stale_runs(pool: asyncpg.Pool, store: SelfhealStore) -> int:
     for row in rows:
         if pid_is_alive(row["pid"]):
             continue
-        await store.finish_run(
-            row["id"],
-            RunResult(
-                status="failed",
-                planned=0,
-                done=0,
-                skipped=0,
-                limit_hit=None,
-                tokens=0,
-                cost_usd=0.0,
-                meta={"failed_by": _REAP_REASON},
-            ),
-        )
+        try:
+            await store.finish_run(
+                row["id"],
+                RunResult(
+                    status="failed",
+                    planned=0,
+                    done=0,
+                    skipped=0,
+                    limit_hit=None,
+                    tokens=0,
+                    cost_usd=0.0,
+                    meta={"failed_by": _REAP_REASON},
+                ),
+            )
+        except asyncpg.PostgresError:
+            # One unreapable row must not blind the sweep on the others —
+            # the `sweep_spill_files` per-item pattern, with the row NAMED.
+            logger.exception("janitor_reap_row_failed", reaped_run_id=row["id"])
+            continue
         reaped += 1
         logger.warning("janitor_reaped_run", reaped_run_id=row["id"], pid=row["pid"])
     return reaped
@@ -117,15 +123,21 @@ def sweep_stale_worktrees(repo_root: Path) -> tuple[str, ...]:
     removed: list[str] = []
     for worktree in _worktree_paths(repo_root):
         fixer = _FIXER_WORKTREE_RE.match(worktree.name)
-        if fixer is not None:
-            remove_fixer_worktree(
-                repo_root,
-                worktree,
-                branch_for_fixer(int(fixer.group(1)), int(fixer.group(2))),
-            )
-        elif _TRIAL_WORKTREE_RE.match(worktree.name) is not None:
-            remove_trial_worktree(repo_root, worktree)
-        else:
+        try:
+            if fixer is not None:
+                remove_fixer_worktree(
+                    repo_root,
+                    worktree,
+                    branch_for_fixer(int(fixer.group(1)), int(fixer.group(2))),
+                )
+            elif _TRIAL_WORKTREE_RE.match(worktree.name) is not None:
+                remove_trial_worktree(repo_root, worktree)
+            else:
+                continue
+        except (OSError, subprocess.SubprocessError):
+            # One stuck worktree must not blind the sweep on the others —
+            # the `sweep_spill_files` per-item pattern, with the tree NAMED.
+            logger.exception("janitor_worktree_remove_failed", worktree=worktree.name)
             continue
         removed.append(worktree.name)
         logger.warning("janitor_removed_worktree", worktree=worktree.name)

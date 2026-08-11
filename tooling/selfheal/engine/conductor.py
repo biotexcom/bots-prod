@@ -4,13 +4,14 @@ Every mechanical guarantee lives HERE, in code, never in a model's
 compliance: the limits, the run lock, the leases, merge-one-at-a-time, the
 honest remainder, and the breaker. Models only propose diffs and verdicts.
 
-Order of business each run: reap what a dead predecessor left behind, ask the
-two CHEAP questions first (does the owner hold the checkout, is the fixer
-launch path even alive) and defer the whole run if either says no, then
-refresh the estate registry, run the Saturday works (retro, mock-sync,
-checkup), then — the doors and the claim still holding — the repair loop.
-The cheap gates come first because run 72 paid $6.73 for the works and only
-then discovered it could repair nothing.
+Order of business each run: reap what a dead predecessor left behind; then,
+ONLY while the doors are open (a dormant run spawns no fixers, so probing the
+fixer launch path would be noise), ask the two CHEAP questions first (does
+the owner hold the checkout, is the launch path even alive) and defer the
+whole run if either says no; then refresh the estate registry, run the
+Saturday works (retro, mock-sync, checkup), then — the doors and the claim
+still holding — the repair loop. The cheap gates come first because run 72
+paid $6.73 for the works and only then discovered it could repair nothing.
 """
 
 from __future__ import annotations
@@ -142,7 +143,8 @@ _PROVISIONAL_USES = 3
 RunStatus = Literal[
     "completed", "failed", "timeout", "budget_stop", "deferred", "skipped_lock_held"
 ]
-#: Why a front gate stopped the run before it spent anything (§4.2).
+#: Why a front gate stopped the run before the works/repair loop spent
+#: anything — the probe itself may cost cents (design ee25a8030 §4.2).
 DeferReason = Literal["owner_claim_live", "preflight_dead", "preflight_rate_limited"]
 
 
@@ -174,7 +176,7 @@ class ConductorConfig:
 
 @dataclass(frozen=True, slots=True)
 class AttemptOutcome:
-    """How one fixer+verifier round ended (§4.3).
+    """How one fixer+verifier round ended (design ee25a8030 §4.3).
 
     Three states, not two: an ENV DEATH is neither a fix nor a failed attempt
     — the machine never got to try, so nothing is recorded against the row.
@@ -182,6 +184,13 @@ class AttemptOutcome:
 
     kind: Literal["done", "failed", "env_death"]
     verdict_reason: str | None = None
+
+    def __post_init__(self) -> None:
+        # The reason is the verifier's refusal — it exists only on "failed"
+        # (the AttemptResult cross-field precedent, post-work type review).
+        if self.verdict_reason is not None and self.kind != "failed":
+            msg = f"verdict_reason demands kind='failed', got {self.kind!r}"
+            raise ValueError(msg)
 
 
 @dataclass(frozen=True, slots=True)
@@ -200,9 +209,10 @@ class RunSummary:
     breaker_tripped: bool
     works_cost_usd: float = 0.0
     demoted: int = 0
-    #: Why a front gate stopped the run before it spent anything; None on a
-    #: run that got through (§4.2).
-    deferred_reason: str | None = None
+    #: Why a front gate stopped the run before the works/repair loop spent
+    #: anything (the probe itself may cost cents); None on a run that got
+    #: through (design ee25a8030 §4.2).
+    deferred_reason: DeferReason | None = None
     deferred_detail: str = ""
 
 
@@ -210,11 +220,13 @@ class RunSummary:
 class _Tally:
     """Mutable run accounting shared by the concurrent fixer tasks.
 
-    `cost_usd`/`tokens` count the REPAIR LOOP only — that is what the frozen
-    `run_budget_usd` cap meters. The WORKS spend (retro, mock-sync, checkup)
-    and the HOME-skill lane's spend are tracked separately and added on top at
-    `finish_run`: full visibility without silently halving Saturday's repair
-    capacity (a live retro alone costs ~$4.68 of the $10 cap).
+    `cost_usd`/`tokens` count the repair loop PLUS the preflight probe's few
+    cents (`_front_gates` charges the probe here — it is the loop's
+    gatekeeper) — that is what the frozen `run_budget_usd` cap meters. The
+    WORKS spend (retro, mock-sync, checkup) and the HOME-skill lane's spend
+    are tracked separately and added on top at `finish_run`: full visibility
+    without silently halving Saturday's repair capacity (a live retro alone
+    costs ~$4.68 of the $10 cap).
     """
 
     cost_usd: float = 0.0
@@ -236,11 +248,19 @@ class _Tally:
     breaker_tripped: bool = False
     doors: str = "closed"
     #: Environment deaths since the last REAL attempt outcome — the run-level
-    #: fuse (§4.3).
+    #: fuse (design ee25a8030 §4.3). Move it ONLY through `note_env_death` /
+    #: `note_real_outcome` below — a bare `+=`/`= 0` at a call site is how one
+    #: lane forgets the reset (the home lane did, post-work review).
     env_deaths_in_a_row: int = 0
-    #: Set when a FRONT GATE stopped the run before it spent anything (§4.2);
-    #: the pair rides into the run row's meta so the report says why.
-    deferred_reason: str | None = None
+    #: Repairs whose processing CRASHED outside the tri-state outcome (a bug,
+    #: a dead DB) — the scheduler absorbs the exception to keep draining, so
+    #: this count is what keeps the run row honest (post-work review).
+    crashed: int = 0
+    #: Set when a FRONT GATE stopped the run before it touched the works or
+    #: the repair loop (design ee25a8030 §4.2) — the probe itself may still
+    #: have cost cents; the pair rides into the run row's meta so the report
+    #: says why.
+    deferred_reason: DeferReason | None = None
     deferred_detail: str = ""
     #: Set while `state.trial_runs_left > 0`: green repairs land HERE and
     #: master is never touched (D27.2).
@@ -260,6 +280,21 @@ class _Tally:
         """
         self.home_cost_usd += cost_usd
         self.home_tokens += tokens
+
+    def note_env_death(self) -> int:
+        """Count one environment death; returns the consecutive total."""
+        self.env_deaths_in_a_row += 1
+        return self.env_deaths_in_a_row
+
+    def note_real_outcome(self) -> None:
+        """A real attempt outcome anywhere proves the environment alive.
+
+        BOTH lanes must call this — increment and reset are a pair, exactly
+        like `charge`'s cost/tokens pairing above (post-work type review: the
+        home lane had the increment and not the reset, so two non-consecutive
+        deaths could blow the consecutive-deaths fuse).
+        """
+        self.env_deaths_in_a_row = 0
 
     @property
     def total_cost_usd(self) -> float:
@@ -337,7 +372,7 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
     await run_selfheal_migrations(pool)
     store = SelfhealStore(pool)
     # BEFORE this run opens its own row, and always under the run lock: what
-    # the janitor finds cannot belong to a live conductor (§4.4).
+    # the janitor finds cannot belong to a live conductor (design ee25a8030 §4.4).
     await run_janitor(pool, store, repo_root=config.repo_root)
     run_id = await store.insert_run(
         run_type=config.run_type, triggered_by=config.triggered_by
@@ -453,7 +488,12 @@ def _log_heartbeat_death(task: asyncio.Task[None]) -> None:
         return
     exc = task.exception()
     if exc is not None:
-        logger.warning("heartbeat_task_died", detail=str(exc))
+        # exc_info, not str(exc): a done-callback runs outside any `except`
+        # block, so `logger.exception` would find no active exception and
+        # the traceback would be lost (post-work review). The janitor's PID
+        # check — not this heartbeat — is what reaping stands on, so a dead
+        # beat is survivable and is not respawned.
+        logger.warning("heartbeat_task_died", exc_info=exc)
 
 
 async def _evaluate_breaker_leg_b(
@@ -530,6 +570,7 @@ async def _finish_run_row(
                 # attempted-and-failed-out is part of the honest
                 # remainder: planned = done + skipped + demoted + open.
                 "demoted": tally.demoted,
+                **({"crashed": tally.crashed} if tally.crashed else {}),
             },
         ),
     )
@@ -573,6 +614,10 @@ async def _close_out(
 def _final_status(status: RunRowStatus, tally: _Tally) -> RunRowStatus:
     if status == "failed":
         return status
+    if tally.crashed:
+        # A repair crashed outside its tri-state outcome — the queue drained
+        # on, but this run must not read as a clean Saturday.
+        return "failed"
     if tally.limit_hit == "time":
         return "timeout"
     if tally.limit_hit == "budget":
@@ -589,7 +634,7 @@ def _final_status(status: RunRowStatus, tally: _Tally) -> RunRowStatus:
 async def _front_gates(
     config: ConductorConfig, tally: _Tally
 ) -> tuple[DeferReason, str] | None:
-    """The two cheap questions, asked BEFORE anything is spent (§4.2).
+    """The two cheap questions, asked BEFORE anything is spent (design ee25a8030 §4.2).
 
     Both finish in seconds: the claim probe is a subprocess and the preflight
     is one turn for cents. Run 72 paid $6.73 for the works legs and only then
@@ -630,7 +675,9 @@ async def _defer_run(
     """
     tally.deferred_reason = reason
     tally.deferred_detail = detail
-    logger.warning("run_deferred", reason=reason, detail=detail[:300])
+    # No extra trim: `detail` is already capped upstream (preflight._classify
+    # cuts at 500) and this line is what an operator greps for the deferral.
+    logger.warning("run_deferred", reason=reason, detail=detail)
     if config.triggered_by != "timer":
         logger.info("retry_not_armed_manual_run", reason=reason)
         return
@@ -767,7 +814,7 @@ async def _run_workload(
     tally.decoys_planted = len(planted)
     decoy_ids = frozenset(planted)
     # This run got through, so no armed retry is owed: the ABSENCE of the key
-    # is what "nothing is armed" means (§4.2).
+    # is what "nothing is armed" means (design ee25a8030 §4.2).
     await store.clear_state(RETRY_SCHEDULED_AT_KEY)
     await _run_repair_loop(config, store, pool, run_id, tally, decoy_ids)
     # AFTER the repair loop, inside the same doors + claim gates: the home
@@ -865,7 +912,20 @@ async def _run_repair_loop(
         return conflict_paths(repair, _grants_for(context, repair))
 
     async def work(repair: QueuedRepair, worker_n: int) -> None:
-        await _process_repair(context, repair, worker_n)
+        try:
+            await _process_repair(context, repair, worker_n)
+        except Exception:
+            # The scheduler's own catch would absorb this into a log line
+            # that names only the worker slot; by then the run would finish
+            # "completed" with the crash invisible (post-work review). Name
+            # the repair here and count it, so `_final_status` reports an
+            # honest "failed" while the queue still drains the other rows.
+            tally.crashed += 1
+            logger.exception(
+                "repair_processing_crashed",
+                repair_id=repair.repair_id,
+                worker_n=worker_n,
+            )
 
     def count_skipped(rest: Sequence[QueuedRepair]) -> None:
         # The honest remainder: what a limit stop left untouched.
@@ -890,7 +950,8 @@ async def _process_repair(
         return
     limits = context.config.limits
     # The verifier's LAST refusal — from a past run at first, then from this
-    # run's own attempt (§4.10). The failed diff is never carried with it.
+    # run's own attempt (design ee25a8030 §4.10). The failed diff is never
+    # carried with it.
     reason = repair.verdict_reason
     for attempt in range(repair.attempts + 1, limits.attempts_per_repair + 1):
         if _budget_exhausted(context):
@@ -903,7 +964,7 @@ async def _process_repair(
             )
             return
         # The row carries its own last refusal into the launch — a fresh one
-        # from this run replaces the stored one (§4.10).
+        # from this run replaces the stored one (design ee25a8030 §4.10).
         outcome = await _attempt_repair(
             context, replace(repair, verdict_reason=reason), spec, attempt, worker_n
         )
@@ -918,7 +979,7 @@ async def _process_repair(
             )
             return
         # A REAL outcome — the environment is demonstrably alive again.
-        context.tally.env_deaths_in_a_row = 0
+        context.tally.note_real_outcome()
         if outcome.kind == "done":
             return
         reason = outcome.verdict_reason or reason
@@ -1075,7 +1136,8 @@ async def _verify_and_land(
     if is_env_death(verifier):
         # Checked BEFORE the red branch: `_ask_verifier` hands `parse_verdict`
         # an empty string when the process died, and that reads as an honest
-        # red. It is not one — nobody judged anything (§4.3, C12).
+        # red. It is not one — nobody judged anything (design ee25a8030
+        # §4.3, plan 23371372b C12).
         logger.warning("repair_verifier_env_death", repair_id=repair.repair_id)
         return AttemptOutcome(kind="env_death")
     green = verdict == "green" and (spec.tier != "fact" or fact_green)
@@ -1156,11 +1218,12 @@ async def _record_red(
     action: str,
     verdict_reason: str,
 ) -> AttemptOutcome:
-    """Book one refused attempt, keeping WHY on the row (extracted from §4.3).
+    """Book one refused attempt, keeping WHY on the row (extracted from
+    design ee25a8030 §4.3).
 
     `result_summary` is the FIXER's own text and was actively misleading on a
-    red, so the verifier's reason rides in meta — and from §4.10 it is also
-    what attempt 2 is shown.
+    red, so the verifier's reason rides in meta — and from design ee25a8030
+    §4.10 it is also what attempt 2 is shown.
     """
     await context.store.record_attempt_result(
         repair.repair_id,

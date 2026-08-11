@@ -1,4 +1,4 @@
-"""Is the machine's environment alive at all? (design §4.1)
+"""Is the machine's environment alive at all? (design ee25a8030 §4.1)
 
 Run 72 paid $6.73 for the Saturday works and only then discovered it could
 not repair anything; run 71 launched twelve fixers into an environment that
@@ -6,7 +6,8 @@ killed every one of them at spawn. The probe answers that question FIRST, for
 cents, through the real fixer launch path.
 
 NECESSARY, never sufficient: it covers the launch-path classes (flags, env,
-auth, limits) that killed runs 71 and 73. A mid-run death is item 3's fuse.
+auth, limits) that killed runs 71 and 73. A mid-run death is the env-death
+fuse's business (design ee25a8030 §4.3), never this probe's.
 """
 
 from __future__ import annotations

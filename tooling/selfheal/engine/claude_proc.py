@@ -94,7 +94,7 @@ _FAILED = ClaudeOutcome(
 
 #: How many environment deaths one repair row may collect before it is parked
 #: for re-equip: without the cap, a work order that reliably kills the CLI eats
-#: a worker slot every Saturday forever (§4.3).
+#: a worker slot every Saturday forever (design ee25a8030 §4.3).
 ENV_DEATH_CAP = 4
 #: Two in a row is not a poisoned row — it is a dead environment, and the run
 #: stops rather than marching the whole queue through it.
@@ -102,7 +102,7 @@ CONSECUTIVE_ENV_DEATHS_ABORT = 2
 
 
 def is_env_death(outcome: ClaudeOutcome) -> bool:
-    """The process died without doing ANY paid work (§4.3).
+    """The process died without doing ANY paid work (design ee25a8030 §4.3).
 
     Covers run 71's root-check exit-1, run 73's argv spawn death and run 74's
     OOM SIGKILL by construction: a real attempt always burns tokens. A TIMEOUT
@@ -165,7 +165,7 @@ async def run_claude(launch: Launch, *, claude_bin: str = "claude") -> ClaudeOut
             )
             # The text rides ON the outcome, not only in the log: the preflight
             # classifier reads `error` to tell a rate limit from a dead
-            # environment, and a bare "exit 1" says neither (§4.1).
+            # environment, and a bare "exit 1" says neither (design ee25a8030 §4.1).
             return _failed(f"exit {proc.returncode}: {err} {out}".strip())
         return _parse_outcome(stdout.decode(errors="replace"))
     finally:

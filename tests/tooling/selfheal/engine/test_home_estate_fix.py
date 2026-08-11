@@ -519,3 +519,34 @@ async def test_a_home_spawn_death_consumes_no_attempt(
     assert row["status"] == "open"
     assert row["attempts"] == 0
     assert (skill / "SKILL.md").read_text(encoding="utf-8") == _ORIGINAL
+
+
+async def test_a_settled_home_row_resets_the_consecutive_deaths_fuse(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox_repo: Path,
+    home: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A real home-lane outcome proves the environment alive — the fuse resets.
+
+    Before this pin only the repo lane reset: an early repo-lane death plus a
+    much later home-lane death read as "consecutive" and aborted the run
+    (post-work type review)."""
+    skill = home / "skills" / "target"
+    repair = await _seed(selfheal_pool, skill, probe="text: the claim matches")
+    monkeypatch.setenv("CLAUDE_SHIM_HOME_WRITE", str(skill / "SKILL.md"))
+    monkeypatch.setenv("CLAUDE_SHIM_VERDICT", "green")
+    context = await _context(
+        selfheal_pool, claude_shim, repo=sandbox_repo, home=home, tmp_path=tmp_path
+    )
+    context.tally.note_env_death()  # a repo-lane death earlier in this run
+    assert context.tally.env_deaths_in_a_row == 1
+
+    result = await home_estate_mod._work_one(
+        context, repair, worker_n=0, fact_sheet="fact sheet"
+    )
+
+    assert result == "settled"
+    assert context.tally.env_deaths_in_a_row == 0

@@ -157,7 +157,7 @@ def _freshness_block(repair_class: str | None) -> str:
 #: artifact back into the retry — the exact anchoring this design avoids.
 REJECTION_REASON_MAX = 1500
 
-#: OWNER-LOCKED WORDING (design §4.10): the REASON, never the failed diff. A
+#: OWNER-LOCKED WORDING (design ee25a8030 §4.10): the REASON, never the failed diff. A
 #: model shown its own failed artifact reproduces the near-identical bug in
 #: 33-68 % of retries vs 2-14 % blind (arXiv:2607.26117), while a reasoned
 #: critique is the half that helps (Reflexion 2303.11366, Self-Refine
@@ -433,7 +433,8 @@ PREFLIGHT_BUDGET_USD = 0.25
 def build_preflight_launch(*, repo_root: Path) -> Launch:
     """The fixer's flag skeleton, one turn and a quarter — the smoke probe.
 
-    Deliberately the SAME skeleton `build_fixer_launch` carries (§4.1): run
+    Deliberately the SAME skeleton `build_fixer_launch` carries (design
+    ee25a8030 §4.1): run
     71's twelve deaths were that flag set on this environment, so a probe with
     a gentler launch would have called a dead Saturday healthy. It claims no
     repair id (it edits nothing) and needs no deny rules (one turn, no lease).

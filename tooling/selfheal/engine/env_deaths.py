@@ -1,4 +1,4 @@
-"""What BOTH lanes do after an environment death (design §4.3).
+"""What BOTH lanes do after an environment death (design ee25a8030 §4.3).
 
 The repo lane and the home lane die the same way — run 71 burned attempts in
 each of them — so the bookkeeping lives here once: count it on the row, park
@@ -44,7 +44,7 @@ async def note_env_death(
     tally: _Tally,
 ) -> None:
     """Count one environment death: per-row cap first, then the run fuse."""
-    tally.env_deaths_in_a_row += 1
+    in_a_row = tally.note_env_death()
     previous: int | None = await pool.fetchval(_READ_DEATHS, repair.repair_id)
     deaths = (previous or 0) + 1
     await store.merge_repair_meta(
@@ -53,11 +53,11 @@ async def note_env_death(
     logger.warning("repair_env_death", repair_id=repair.repair_id, env_deaths=deaths)
     if deaths >= ENV_DEATH_CAP:
         await _park_poisoned_row(store, repair, run_id=run_id)
-    if tally.env_deaths_in_a_row >= CONSECUTIVE_ENV_DEATHS_ABORT:
+    if in_a_row >= CONSECUTIVE_ENV_DEATHS_ABORT:
         # Not a poisoned row — a dead environment. Stop rather than march the
         # rest of the queue through it.
         tally.limit_hit = "env"
-        logger.warning("run_aborted_env_deaths", in_a_row=tally.env_deaths_in_a_row)
+        logger.warning("run_aborted_env_deaths", in_a_row=in_a_row)
 
 
 async def _park_poisoned_row(

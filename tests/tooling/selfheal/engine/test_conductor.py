@@ -594,6 +594,15 @@ async def test_owner_foreign_live_claim_skips_the_repair_loop(
     monkeypatch.setattr(
         conductor_mod, "owner_claim_state", lambda _root: "foreign-live"
     )
+
+    def _never(**_kwargs: object) -> tuple[object, object]:
+        raise AssertionError("preflight must not run after a live claim")
+
+    # ORDER is the point (run 72 paid for work before the free claim check):
+    # the claim gate is FREE and runs FIRST, so a foreign-live claim means
+    # the paid probe is never launched. A reviewer probe proved reordering
+    # the two gates kept the whole suite green — this pin closes that.
+    monkeypatch.setattr(conductor_mod, "run_preflight", _never)
     sentinel = tmp_path / "shim-invocations"
     monkeypatch.setenv("CLAUDE_SHIM_SENTINEL", str(sentinel))
 
@@ -602,12 +611,13 @@ async def test_owner_foreign_live_claim_skips_the_repair_loop(
             _config(sandbox, claude_shim, tmp_path), pool=selfheal_pool
         )
 
-    # Since §4.2 the claim is a FRONT gate: the run defers before it spends
-    # anything, instead of paying for the works legs and then skipping the
-    # repair loop (run 72 paid $6.73 that way).
+    # Since design ee25a8030 §4.2 the claim is a FRONT gate: the run defers
+    # before it spends anything, instead of paying for the works legs and
+    # then skipping the repair loop (run 72 paid $6.73 that way).
     assert summary.status == "deferred"
     assert summary.planned == 0 and summary.done == 0
-    _assert_no_paid_session(sentinel)  # no fixer, no verifier
+    assert summary.cost_usd == 0.0  # the claim gate is the free one
+    _assert_no_paid_session(sentinel)  # no fixer, no verifier, no probe
     assert "run_deferred" in [e["event"] for e in logs]
     row = await selfheal_pool.fetchrow(
         "SELECT meta FROM runs WHERE id = $1", summary.run_id
@@ -1820,6 +1830,109 @@ async def test_a_manual_deferred_run_never_arms_a_retry(
 
     assert summary.status == "deferred"
     assert armed == []
+
+
+async def test_a_rate_limited_preflight_defers_with_its_own_reason(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """WAIT is not BROKEN: the run row must say which one this Saturday was."""
+    await run_selfheal_migrations(selfheal_pool)
+    await _open_doors(selfheal_pool)
+
+    async def _limited(**_kwargs: object) -> tuple[object, object]:
+        _, outcome = _dead_preflight()
+        return (
+            preflight_mod.PreflightVerdict(
+                kind="rate_limited", detail="rate_limit: 429"
+            ),
+            outcome,
+        )
+
+    monkeypatch.setattr(conductor_mod, "run_preflight", _limited)
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path), pool=selfheal_pool
+    )
+
+    assert summary.status == "deferred"
+    row = await selfheal_pool.fetchrow(
+        "SELECT meta FROM runs WHERE id = $1", summary.run_id
+    )
+    assert row is not None
+    assert row["meta"]["deferred_reason"] == "preflight_rate_limited"
+
+
+async def test_a_refused_retry_timer_is_stamped_on_the_run_row(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """systemd said no — the run row must carry that, or nobody ever learns
+    the deferral has NO retry coming (a reviewer probe corrupted this meta
+    key and the suite stayed green; this pins it)."""
+    await run_selfheal_migrations(selfheal_pool)
+    await _open_doors(selfheal_pool)
+    monkeypatch.setattr(conductor_mod, "run_preflight", _defer_next_run)
+    monkeypatch.setattr(conductor_mod, "schedule_retry", lambda run_id, when: False)
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, triggered_by="timer"),
+        pool=selfheal_pool,
+    )
+
+    row = await selfheal_pool.fetchrow(
+        "SELECT meta FROM runs WHERE id = $1", summary.run_id
+    )
+    assert row is not None
+    assert row["meta"]["retry_schedule_failed"] is True
+
+
+async def test_a_crashed_repair_fails_the_run_and_names_itself(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A bug outside the tri-state outcome must not read as a clean Saturday.
+
+    The scheduler absorbs a worker's exception to keep the queue draining —
+    before this pin, the crash left only a worker-slot log line and the run
+    closed "completed" (post-work silent-failure review)."""
+    repair_id = await _seed_repair(selfheal_pool, probe="cmd: true")
+    await _open_doors(selfheal_pool)
+
+    async def _boom(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("a bug outside the tri-state")
+
+    monkeypatch.setattr(conductor_mod, "_process_repair", _boom)
+
+    with structlog.testing.capture_logs() as logs:
+        summary = await run_conductor(
+            _config(sandbox, claude_shim, tmp_path), pool=selfheal_pool
+        )
+
+    assert summary.status == "failed"
+    crash_events = [e for e in logs if e["event"] == "repair_processing_crashed"]
+    assert [e["repair_id"] for e in crash_events] == [repair_id]
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, meta FROM runs WHERE id = $1", summary.run_id
+    )
+    assert row is not None
+    assert row["status"] == "failed"
+    assert row["meta"]["crashed"] == 1
+
+
+def test_a_verdict_reason_demands_a_failed_kind() -> None:
+    # The AttemptResult cross-field precedent, applied to the tri-state.
+    with pytest.raises(ValueError, match="verdict_reason"):
+        conductor_mod.AttemptOutcome(kind="done", verdict_reason="stale reason")
 
 
 async def test_a_run_that_reaches_the_repair_loop_clears_the_retry_key(

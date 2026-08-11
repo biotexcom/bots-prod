@@ -216,8 +216,11 @@ UPDATE repairs SET
     action = $2,
     probe = $3,
     -- A revived row's NEXT outcome is news again: without the strip it would
-    -- look pre-reported and never reach the owner's channel (§4.5).
-    meta = meta - 'reported_at',
+    -- look pre-reported and never reach the owner's channel (design
+    -- ee25a8030 §4.5). verdict_reason goes with it — the refusal judged the
+    -- OLD prescription, and this statement installs a fresh one (post-work
+    -- type review).
+    meta = meta - 'reported_at' - 'verdict_reason',
     status = CASE
         WHEN status = 'proposal'
          AND artifact_id IS NOT NULL
@@ -437,7 +440,8 @@ class SelfhealStore:
         """Open a run row (status defaults to 'running') and return its id.
 
         The row carries the OS process that owns it plus a first heartbeat:
-        that pair is what the startup janitor reaps a dead run by (§4.4). The
+        that pair is what the startup janitor reaps a dead run by (design
+        ee25a8030 §4.4). The
         `pid` argument defaults to this process — a caller only passes one to
         model a foreign run.
         """
@@ -605,18 +609,20 @@ class SelfhealStore:
         Returns how many repair rows were stamped.
 
         The set is every TERMINAL row nobody has reported yet — not just the
-        flagged run's (§4.5). The flag names only the newest run, so a per-run
+        flagged run's (design ee25a8030 §4.5). The flag names only the
+        newest run, so a per-run
         stamp let every earlier run's outcome leave the owner's channel in
         silence; 71 `fixed` rows sat unreported when this shipped. A `fixed`
         row with NO run id counts too, because that is exactly what
-        `session-start.sh` nags about (C1), while an unattributed `closed` row
+        `session-start.sh` nags about (plan 23371372b C1), while an
+        unattributed `closed` row
         (a retro rejection) is not news. `open`/`proposal` rows are still
         moving and are never stamped.
 
         The `jsonb_typeof` guard is a belt against five live rows whose meta a
         bad `||` turned into an ARRAY: `meta->>'reported_at'` is always NULL
         there, so without it they would be re-stamped and corrupted at every
-        report (C2).
+        report (plan 23371372b C2).
         """
         async with self._pool.acquire() as conn, conn.transaction():
             row = await conn.fetchrow(

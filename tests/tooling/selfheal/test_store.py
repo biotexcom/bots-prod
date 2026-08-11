@@ -645,7 +645,10 @@ async def test_mark_report_shown_stamps_and_clears_atomically(
 async def test_equipping_a_revived_row_clears_its_reported_stamp(
     store: SelfhealStore, selfheal_pool: asyncpg.Pool
 ) -> None:
-    """A revived row's NEXT outcome is news again (§4.5)."""
+    """A revived row's NEXT outcome is news again (design ee25a8030 §4.5) —
+    and its stored verifier refusal judged the OLD prescription, so the strip
+    takes both (post-work type review: a kept verdict_reason fed the next
+    fixer a rejection about an action that no longer exists)."""
     await store.upsert_artifact(_artifact("revived.md"))
     repair_id = await store.insert_repair_seed(
         _repair("rep-revived", artifact_path="revived.md")
@@ -653,7 +656,9 @@ async def test_equipping_a_revived_row_clears_its_reported_stamp(
     assert repair_id is not None
     await selfheal_pool.execute(
         "UPDATE repairs SET status = 'waiting', "
-        'meta = meta || \'{"reported_at": "2026-08-01"}\'::jsonb WHERE id = $1',
+        'meta = meta || \'{"reported_at": "2026-08-01", '
+        '"verdict_reason": "the OLD action missed the point"}\'::jsonb '
+        "WHERE id = $1",
         repair_id,
     )
 
@@ -665,6 +670,7 @@ async def test_equipping_a_revived_row_clears_its_reported_stamp(
     assert row is not None
     assert row["status"] == "open"
     assert "reported_at" not in row["meta"]
+    assert "verdict_reason" not in row["meta"]
 
 
 async def _friction_row(

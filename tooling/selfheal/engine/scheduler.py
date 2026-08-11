@@ -1,4 +1,4 @@
-"""The pull scheduler that replaced the barrier waves (design §4.6).
+"""The pull scheduler that replaced the barrier waves (design ee25a8030 §4.6).
 
 The old shape packed repairs into non-overlapping BATCHES and ran each batch
 inside its own `TaskGroup` — a barrier. One 20-minute hook repair therefore
@@ -88,6 +88,9 @@ class _ReadyQueue[T]:
     async def release(self, lease: frozenset[str]) -> None:
         """Give the paths back and wake whoever was waiting for them."""
         async with self._condition:
+            # Releasing paths nobody holds means a caller bug is corrupting
+            # the exclusivity invariant — crash loud, never limp on.
+            assert lease <= self._in_flight, f"lease not held: {lease}"
             self._in_flight.difference_update(lease)
             self._condition.notify_all()
 

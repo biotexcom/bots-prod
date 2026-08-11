@@ -141,17 +141,35 @@ def test_spill_sweep_unlinks_only_old_files(tmp_path: Path) -> None:
     assert fresh.exists()
 
 
+@pytest.mark.parametrize(
+    ("step", "failed_event"),
+    [
+        ("reap_stale_runs", "janitor_reap_failed"),
+        ("sweep_stale_worktrees", "janitor_worktree_sweep_failed"),
+        ("sweep_spill_files", "janitor_spill_sweep_failed"),
+    ],
+)
 async def test_a_janitor_step_failure_never_propagates(
     selfheal_pool: asyncpg.Pool,
     git_sandbox: Path,
     monkeypatch: pytest.MonkeyPatch,
+    step: str,
+    failed_event: str,
 ) -> None:
+    # Each of the THREE sweeps has its own guard — losing any one of them
+    # would crash Saturday's startup on that sweep's first real error
+    # (post-work test review: only the reaper's guard was pinned).
     await run_selfheal_migrations(selfheal_pool)
 
-    async def _boom(*_args: object, **_kwargs: object) -> int:
-        raise RuntimeError("reaper exploded")
+    def _boom(*_args: object, **_kwargs: object) -> int:
+        raise RuntimeError(f"{step} exploded")
 
-    monkeypatch.setattr(janitor_mod, "reap_stale_runs", _boom)
+    async def _aboom(*_args: object, **_kwargs: object) -> int:
+        raise RuntimeError(f"{step} exploded")
+
+    monkeypatch.setattr(
+        janitor_mod, step, _aboom if step == "reap_stale_runs" else _boom
+    )
 
     with structlog.testing.capture_logs() as logs:
         await run_janitor(
@@ -159,5 +177,5 @@ async def test_a_janitor_step_failure_never_propagates(
         )
 
     events = [entry["event"] for entry in logs]
-    assert "janitor_reap_failed" in events
+    assert failed_event in events
     assert "janitor_completed" in events
