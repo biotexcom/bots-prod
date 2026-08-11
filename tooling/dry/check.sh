@@ -84,6 +84,13 @@ uv run python -m tooling.dry.features.build_feature_index --check
 # 7e. probe KPI (report-only)
 uv run python -m tooling.dry.probe.kpi print
 
+# 7f. language policy — the gate runs the SAME test the full suite runs, so an
+#     RU quote written into a card reds HERE, not half an hour later on the
+#     full run (owner word 2026-08-11: the gate showed green while three RU
+#     card quotes waited for the suite). -n 0 disables xdist for two tests.
+uv run pytest tests/tooling/dry/test_language_policy.py -q -n 0
+echo "language policy: OK"
+
 # 8. stage generated artifacts
 git add docs/system/dry-registry.md tooling/dry/baseline.json \
         tooling/dry/size-baseline.json docs/system/dry-symbols \
