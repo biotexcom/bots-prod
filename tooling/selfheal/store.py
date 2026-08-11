@@ -411,6 +411,16 @@ class SelfhealStore:
             sanitize_for_db(changed_by),
         )
 
+    async def clear_state(self, key: str) -> None:
+        """Delete one machine-state row — an ABSENT key is a real value.
+
+        The retry stamp reads "no retry is armed" from the key's absence, so
+        writing an empty string would be a second, silently different answer.
+        """
+        await self._pool.execute(
+            "DELETE FROM state WHERE key = $1", sanitize_for_db(key)
+        )
+
     async def get_state(self, key: str) -> str | None:
         """Read one machine-state value; None when the key is unset."""
         value: str | None = await self._pool.fetchval(

@@ -15,11 +15,13 @@ import fcntl
 import subprocess
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 from typing import Literal, get_args
 
 import structlog
 
+from libs.core.timezone import KYIV
 from tooling.selfheal.store import SelfhealStore
 
 logger = structlog.get_logger(__name__)
@@ -116,6 +118,94 @@ async def load_door_map(store: SelfhealStore) -> dict[str, str]:
         if value is not None:
             doors[key] = value
     return doors
+
+
+#: `state` key holding WHEN a deferred run last armed a retry (ISO, UTC). Its
+#: ABSENCE is the meaningful value: no retry is armed (any run that reaches the
+#: repair loop clears it).
+RETRY_SCHEDULED_AT_KEY = "retry_scheduled_at"
+#: At most one armed retry per window — the weekly timer is the backstop, so a
+#: defer→retry→defer chain must not be able to run away.
+RETRY_WINDOW_HOURS = 48
+#: Never schedule for "in a moment": the environment needs time to recover.
+RETRY_MIN_LEAD_HOURS = 2
+#: Deep night in Kyiv, the same hour the weekly timer fires (timezone.md).
+RETRY_HOUR_KYIV = 3
+_RETRY_SERVICE = "selfheal-saturday.service"
+_SYSTEMD_RUN_TIMEOUT_S = 30
+
+
+def next_retry_at(now: datetime) -> datetime:
+    """The next 03:00 Europe/Kyiv at least `RETRY_MIN_LEAD_HOURS` ahead."""
+    local = now.astimezone(KYIV)
+    lead = local + timedelta(hours=RETRY_MIN_LEAD_HOURS)
+    day = local.date()
+    candidate = datetime.combine(day, time(hour=RETRY_HOUR_KYIV), tzinfo=KYIV)
+    while candidate < lead:
+        day += timedelta(days=1)
+        candidate = datetime.combine(day, time(hour=RETRY_HOUR_KYIV), tzinfo=KYIV)
+    return candidate
+
+
+def may_schedule_retry(last_iso: str | None, now: datetime) -> bool:
+    """True when no retry was armed inside the trailing window.
+
+    Fail-OPEN on an unreadable stamp: the weekly timer already bounds the
+    damage of one extra retry, while a junk value read as "already armed"
+    would disarm every future retry silently.
+    """
+    if not last_iso:
+        return True
+    try:
+        last = datetime.fromisoformat(last_iso)
+    except ValueError:
+        logger.warning("retry_stamp_unreadable", value=last_iso[:50])
+        return True
+    if last.tzinfo is None:
+        last = last.replace(tzinfo=UTC)
+    return now - last >= timedelta(hours=RETRY_WINDOW_HOURS)
+
+
+def schedule_retry(run_id: int, when: datetime) -> bool:
+    """Arm a transient systemd timer for `when`; False when systemd refused.
+
+    The calendar stamp carries its ZONE: a naive stamp resolves to the system
+    zone (proven live 2026-08-11 — 03:00 UTC instead of 03:00 Kyiv, three
+    hours late). The zone name comes from the one clock module, never typed
+    twice (`.claude/rules/timezone.md` CRITICAL 4).
+    """
+    unit = f"selfheal-retry-r{run_id}"
+    argv = [
+        "systemd-run",
+        f"--on-calendar={when:%Y-%m-%d %H:%M:%S} {KYIV.key}",
+        f"--unit={unit}",
+        "systemctl",
+        "start",
+        _RETRY_SERVICE,
+    ]
+    try:
+        result = subprocess.run(
+            argv,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=_SYSTEMD_RUN_TIMEOUT_S,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        # No systemd, no timer — the weekly one still fires. Never kill a run
+        # over its own retry (the `revert_landed` precedent).
+        logger.warning("retry_schedule_failed", unit=unit, detail=str(exc))
+        return False
+    if result.returncode != 0:
+        logger.warning(
+            "retry_schedule_failed",
+            unit=unit,
+            returncode=result.returncode,
+            stderr=result.stderr[:300],
+        )
+        return False
+    logger.info("retry_scheduled", unit=unit, at=when.isoformat())
+    return True
 
 
 def owner_claim_state(repo_root: Path) -> ClaimState:

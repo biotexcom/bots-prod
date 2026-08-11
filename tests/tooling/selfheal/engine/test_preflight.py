@@ -37,7 +37,7 @@ async def test_a_healthy_binary_answers_ok(claude_shim: Path, tmp_path: Path) ->
 async def test_a_dead_launch_path_is_classified_dead(
     claude_shim: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("CLAUDE_SHIM_MODE", "crash")
+    monkeypatch.setenv("CLAUDE_SHIM_PREFLIGHT", "crash")
     monkeypatch.setattr(preflight_mod, "PREFLIGHT_RETRY_DELAY_S", 0)
 
     verdict, _ = await run_preflight(repo_root=tmp_path, claude_bin=str(claude_shim))

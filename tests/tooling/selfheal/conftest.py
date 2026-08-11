@@ -136,6 +136,31 @@ JSON
   esac
 done
 
+# A PREFLIGHT probe is its OWN launch, so it has its own knob: the mode
+# switch below describes what a FIXER/VERIFIER session does, and an
+# environment where the CLI answers but a fixer session fails is the normal
+# case every repair-loop test models. CLAUDE_SHIM_PREFLIGHT=crash is the
+# dead-environment fixture.
+for arg in "$@"; do
+  case "$arg" in
+    *"Health probe"*)
+      if [ "${CLAUDE_SHIM_PREFLIGHT:-ok}" = "crash" ]; then
+        printf 'preflight died\n' >&2
+        exit 3
+      fi
+      cat <<JSON
+{"type":"result","subtype":"success","is_error":false,"num_turns":1,
+ "result":"OK","session_id":"00000000-0000-0000-0000-000000000004",
+ "total_cost_usd":${CLAUDE_SHIM_COST:-0.05},
+ "modelUsage":{"claude-sonnet-5":{"inputTokens":10,"outputTokens":5,
+ "costUSD":0.05}},
+ "permission_denials":[],"terminal_reason":"completed"}
+JSON
+      exit 0
+      ;;
+  esac
+done
+
 for arg in "$@"; do
   if [ "$arg" = "--json-schema" ]; then
     verdict="${CLAUDE_SHIM_VERDICT:-green}"
@@ -215,6 +240,8 @@ def claude_shim(tmp_path_factory: pytest.TempPathFactory) -> Path:
     carried gotcha).
 
     Env knobs: CLAUDE_SHIM_MODE (ok|error|hang|garbage|crash) ·
+    CLAUDE_SHIM_PREFLIGHT (ok|crash — the health probe answers on its own
+    knob, so a failing FIXER mode never reads as a dead environment) ·
     CLAUDE_SHIM_COMMIT=1 (make one real commit in $PWD) ·
     CLAUDE_SHIM_HOME_WRITE=<path> (append to that file — the home lane's
     twin of the commit knob; aim it outside the lease to model an escape) ·

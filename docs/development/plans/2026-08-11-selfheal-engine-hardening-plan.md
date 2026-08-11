@@ -500,8 +500,11 @@ the same way (the `revert_landed` precedent) — a missing systemd must never ki
 DeferReason = Literal["owner_claim_live", "preflight_dead", "preflight_rate_limited"]
 
 async def _front_gates(
-    config: ConductorConfig, store: SelfhealStore, tally: _Tally
+    config: ConductorConfig, tally: _Tally
 ) -> tuple[DeferReason, str] | None: ...
+# AMENDED at Execute 2026-08-11: the planned `store` parameter is unused — the
+# gates only read the checkout and the CLI; every DB write of the deferral
+# happens in `_defer_run`, which does take the store.
 async def _defer_run(
     config: ConductorConfig, store: SelfhealStore, run_id: int,
     tally: _Tally, reason: DeferReason, detail: str,

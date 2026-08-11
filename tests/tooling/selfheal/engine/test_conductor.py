@@ -14,9 +14,12 @@ import structlog
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.engine import conductor as conductor_mod
 from tooling.selfheal.engine import home_estate as home_estate_mod
+from tooling.selfheal.engine import preflight as preflight_mod
 from tooling.selfheal.engine import works as works_mod
+from tooling.selfheal.engine.claude_proc import ClaudeOutcome
 from tooling.selfheal.engine.conductor import ConductorConfig, run_conductor
-from tooling.selfheal.engine.interlocks import run_lock
+from tooling.selfheal.engine.interlocks import RETRY_SCHEDULED_AT_KEY, run_lock
+from tooling.selfheal.engine.launchers import PREFLIGHT_PROMPT
 from tooling.selfheal.engine.limits import EngineLimits
 from tooling.selfheal.model import FoundBy, Kind, RepairStatus, World
 from tooling.selfheal.store import ArtifactSeed, RepairSeed, SelfhealStore
@@ -132,7 +135,14 @@ def _assert_no_paid_session(sentinel: Path) -> None:
     if not sentinel.exists():
         return
     lines = sentinel.read_text(encoding="utf-8").splitlines()
-    prompted = [line for line in lines if line.startswith("-p ") or " -p " in line]
+    prompted = [
+        line
+        for line in lines
+        if (line.startswith("-p ") or " -p " in line)
+        # The front-gate health probe is one turn at $0.25 and deliberately
+        # runs BEFORE any spending decision — it is not a repair session.
+        and PREFLIGHT_PROMPT not in line
+    ]
     assert prompted == [], f"a paid session was launched: {prompted}"
 
 
@@ -592,10 +602,17 @@ async def test_owner_foreign_live_claim_skips_the_repair_loop(
             _config(sandbox, claude_shim, tmp_path), pool=selfheal_pool
         )
 
-    assert summary.status == "completed"
+    # Since §4.2 the claim is a FRONT gate: the run defers before it spends
+    # anything, instead of paying for the works legs and then skipping the
+    # repair loop (run 72 paid $6.73 that way).
+    assert summary.status == "deferred"
     assert summary.planned == 0 and summary.done == 0
     _assert_no_paid_session(sentinel)  # no fixer, no verifier
-    assert "repair_loop_skipped_owner_live" in [e["event"] for e in logs]
+    assert "run_deferred" in [e["event"] for e in logs]
+    row = await selfheal_pool.fetchrow(
+        "SELECT meta FROM runs WHERE id = $1", summary.run_id
+    )
+    assert row is not None and row["meta"]["deferred_reason"] == "owner_claim_live"
 
 
 async def test_two_red_verdicts_demote_the_repair(
@@ -1690,3 +1707,157 @@ async def test_a_run_stamps_its_pid_and_reaps_a_dead_predecessor(
     assert live is not None
     assert live["pid"] == os.getpid()
     assert live["heartbeat_at"] is not None
+
+
+def _dead_preflight(**_kwargs: object) -> tuple[object, object]:
+    """A stub `run_preflight` answer: the environment is dead, zero spend."""
+    verdict = preflight_mod.PreflightVerdict(kind="dead", detail="exit 1: root check")
+    outcome = ClaudeOutcome(
+        ok=False,
+        session_id=None,
+        cost_usd=0.0,
+        tokens=0,
+        num_turns=0,
+        result_text="",
+        raw=None,
+        error="exit 1: root check",
+    )
+    return verdict, outcome
+
+
+async def _defer_next_run(**_kwargs: object) -> tuple[object, object]:
+    return _dead_preflight()
+
+
+async def test_a_dead_preflight_defers_before_any_works_leg(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Run 72's lesson: the cheap gate runs BEFORE the ~$7 works legs."""
+    await _seed_repair(selfheal_pool, probe="cmd: true")
+    await _open_doors(selfheal_pool)
+
+    async def _boom(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("the works must never run on a deferred run")
+
+    monkeypatch.setattr(conductor_mod, "run_preflight", _defer_next_run)
+    monkeypatch.setattr(conductor_mod, "run_works", _boom)
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, skip_works=False), pool=selfheal_pool
+    )
+
+    assert summary.status == "deferred"
+    assert (summary.planned, summary.done, summary.skipped) == (0, 0, 0)
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, meta FROM runs WHERE id = $1", summary.run_id
+    )
+    assert row is not None
+    assert row["status"] == "deferred"
+    assert row["meta"]["deferred_reason"] == "preflight_dead"
+    assert "root check" in row["meta"]["deferred_detail"]
+    # The owner must still hear WHY Saturday did nothing.
+    assert await SelfhealStore(selfheal_pool).get_state("report_pending_run") == str(
+        summary.run_id
+    )
+
+
+async def test_a_deferred_timer_run_arms_exactly_one_retry(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await run_selfheal_migrations(selfheal_pool)
+    await _open_doors(selfheal_pool)
+    armed: list[int] = []
+
+    def _record(run_id: int, when: object) -> bool:
+        armed.append(run_id)
+        return True
+
+    monkeypatch.setattr(conductor_mod, "run_preflight", _defer_next_run)
+    monkeypatch.setattr(conductor_mod, "schedule_retry", _record)
+    config = _config(sandbox, claude_shim, tmp_path, triggered_by="timer")
+
+    await run_conductor(config, pool=selfheal_pool)
+    with structlog.testing.capture_logs() as logs:
+        await run_conductor(config, pool=selfheal_pool)
+
+    # The 48 h state key is what stops a defer -> retry -> defer runaway.
+    assert len(armed) == 1
+    assert "retry_already_armed" in [entry["event"] for entry in logs]
+
+
+async def test_a_manual_deferred_run_never_arms_a_retry(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The owner's drain sessions are interactive — nothing is scheduled."""
+    await run_selfheal_migrations(selfheal_pool)
+    await _open_doors(selfheal_pool)
+    armed: list[int] = []
+
+    monkeypatch.setattr(conductor_mod, "run_preflight", _defer_next_run)
+    monkeypatch.setattr(
+        conductor_mod, "schedule_retry", lambda run_id, when: armed.append(run_id)
+    )
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, triggered_by="owner"),
+        pool=selfheal_pool,
+    )
+
+    assert summary.status == "deferred"
+    assert armed == []
+
+
+async def test_a_run_that_reaches_the_repair_loop_clears_the_retry_key(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+) -> None:
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    await _open_doors(selfheal_pool)
+    await store.set_state(
+        RETRY_SCHEDULED_AT_KEY, "2026-08-11T00:00:00+00:00", reason="t", changed_by="t"
+    )
+
+    await run_conductor(_config(sandbox, claude_shim, tmp_path), pool=selfheal_pool)
+
+    # An ABSENT key is the value: no retry is armed once a run got through.
+    assert await store.get_state(RETRY_SCHEDULED_AT_KEY) is None
+
+
+async def test_a_doors_closed_run_never_probes_the_fixer_path(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A dormant run spawns no fixers, so probing the fixer path is noise."""
+    await run_selfheal_migrations(selfheal_pool)
+    await SelfhealStore(selfheal_pool).set_state(
+        "doors", "closed", reason="test", changed_by="test"
+    )
+
+    async def _boom(**_kwargs: object) -> tuple[object, object]:
+        raise AssertionError("a dormant run must not probe")
+
+    monkeypatch.setattr(conductor_mod, "run_preflight", _boom)
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path), pool=selfheal_pool
+    )
+
+    assert summary.status == "completed"

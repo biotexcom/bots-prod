@@ -59,9 +59,13 @@ from tooling.selfheal.engine.home_estate import (
 from tooling.selfheal.engine.hook_repair import battery_admits, settle_landed_hook
 from tooling.selfheal.engine.interlocks import (
     DEFAULT_LOCK_PATH,
+    RETRY_SCHEDULED_AT_KEY,
     RunLockHeldError,
     load_door_map,
+    may_schedule_retry,
+    next_retry_at,
     owner_claim_state,
+    schedule_retry,
 )
 from tooling.selfheal.engine.interlocks import run_lock as acquire_run_lock
 from tooling.selfheal.engine.janitor import run_janitor
@@ -73,6 +77,7 @@ from tooling.selfheal.engine.launchers import (
     parse_verdict,
 )
 from tooling.selfheal.engine.limits import FROZEN_LIMITS, EngineLimits
+from tooling.selfheal.engine.preflight import run_preflight
 from tooling.selfheal.engine.repair_queue import (
     ProbeSpec,
     QueuedRepair,
@@ -129,6 +134,8 @@ _PROVISIONAL_USES = 3
 RunStatus = Literal[
     "completed", "failed", "timeout", "budget_stop", "deferred", "skipped_lock_held"
 ]
+#: Why a front gate stopped the run before it spent anything (§4.2).
+DeferReason = Literal["owner_claim_live", "preflight_dead", "preflight_rate_limited"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,6 +180,10 @@ class RunSummary:
     breaker_tripped: bool
     works_cost_usd: float = 0.0
     demoted: int = 0
+    #: Why a front gate stopped the run before it spent anything; None on a
+    #: run that got through (§4.2).
+    deferred_reason: str | None = None
+    deferred_detail: str = ""
 
 
 @dataclass(slots=True)
@@ -204,6 +215,10 @@ class _Tally:
     limit_hit: LimitHit | None = None
     breaker_tripped: bool = False
     doors: str = "closed"
+    #: Set when a FRONT GATE stopped the run before it spent anything (§4.2);
+    #: the pair rides into the run row's meta so the report says why.
+    deferred_reason: str | None = None
+    deferred_detail: str = ""
     #: Set while `state.trial_runs_left > 0`: green repairs land HERE and
     #: master is never touched (D27.2).
     trial_root: Path | None = None
@@ -235,7 +250,14 @@ class _Tally:
 
     @property
     def did_something(self) -> bool:
-        """Anything the owner should see? A SKIP still owes an explanation."""
+        """Anything the owner should see? A SKIP still owes an explanation.
+
+        A DEFERRAL counts even though every counter is zero: "Saturday spent
+        nothing and here is why" is exactly the news the owner needs, and
+        without this line the deferred run would close with the flag down.
+        """
+        if self.deferred_reason is not None:
+            return True
         return (self.planned + self.skipped + self.demoted + self.sweep_findings) > 0
 
 
@@ -350,7 +372,7 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
             await close_trial(config, store, run_id, tally)
         except Exception:
             logger.exception("trial_close_failed")
-        status = _final_status(status, tally.limit_hit)
+        status = _final_status(status, tally)
         try:
             await _finish_run_row(store, run_id, status, tally)
         except Exception:
@@ -374,6 +396,8 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
         breaker_tripped=tally.breaker_tripped,
         works_cost_usd=tally.works_cost_usd,
         demoted=tally.demoted,
+        deferred_reason=tally.deferred_reason,
+        deferred_detail=tally.deferred_detail,
     )
 
 
@@ -428,6 +452,14 @@ async def _finish_run_row(
                     if tally.trial_branch
                     else {}
                 ),
+                **(
+                    {
+                        "deferred_reason": tally.deferred_reason,
+                        "deferred_detail": tally.deferred_detail,
+                    }
+                    if tally.deferred_reason
+                    else {}
+                ),
                 "doors": tally.doors,
                 "breaker_tripped": tally.breaker_tripped,
                 "works_cost_usd": tally.works_cost_usd,
@@ -477,14 +509,82 @@ async def _close_out(
         logger.exception("db_dump_failed")
 
 
-def _final_status(status: RunRowStatus, limit_hit: LimitHit | None) -> RunRowStatus:
+def _final_status(status: RunRowStatus, tally: _Tally) -> RunRowStatus:
     if status == "failed":
         return status
-    if limit_hit == "time":
+    if tally.limit_hit == "time":
         return "timeout"
-    if limit_hit == "budget":
+    if tally.limit_hit == "budget":
         return "budget_stop"
+    if tally.deferred_reason is not None:
+        return "deferred"
     return "completed"
+
+
+async def _front_gates(
+    config: ConductorConfig, tally: _Tally
+) -> tuple[DeferReason, str] | None:
+    """The two cheap questions, asked BEFORE anything is spent (§4.2).
+
+    Both finish in seconds: the claim probe is a subprocess and the preflight
+    is one turn for cents. Run 72 paid $6.73 for the works legs and only then
+    hit the owner-claim interlock — that money bought nothing.
+    """
+    claim = await asyncio.to_thread(owner_claim_state, config.repo_root)
+    if claim == "foreign-live":
+        return "owner_claim_live", "the owner's session holds the checkout"
+    logger.info("preflight_started")
+    verdict, outcome = await run_preflight(
+        repo_root=config.repo_root, claude_bin=config.claude_bin
+    )
+    # The probe is the repair loop's gatekeeper, so its cents belong to the
+    # loop's tally like any other subprocess the loop caused.
+    tally.charge(cost_usd=outcome.cost_usd, tokens=outcome.tokens)
+    logger.info("preflight_completed", kind=verdict.kind)
+    if verdict.kind == "ok":
+        return None
+    reason: DeferReason = (
+        "preflight_dead" if verdict.kind == "dead" else "preflight_rate_limited"
+    )
+    return reason, verdict.detail
+
+
+async def _defer_run(
+    config: ConductorConfig,
+    store: SelfhealStore,
+    run_id: int,
+    tally: _Tally,
+    reason: DeferReason,
+    detail: str,
+) -> None:
+    """Close this run unspent and — for a TIMER run only — arm one retry.
+
+    A MANUAL run never schedules: the operator is at the keyboard, and the
+    owner's drain sessions must keep behaving exactly as they did on
+    2026-08-06/11 (they release the claim first, then run).
+    """
+    tally.deferred_reason = reason
+    tally.deferred_detail = detail
+    logger.warning("run_deferred", reason=reason, detail=detail[:300])
+    if config.triggered_by != "timer":
+        logger.info("retry_not_armed_manual_run", reason=reason)
+        return
+    now = datetime.now(UTC)
+    if not may_schedule_retry(await store.get_state(RETRY_SCHEDULED_AT_KEY), now):
+        logger.info("retry_already_armed", reason=reason)
+        return
+    when = next_retry_at(now)
+    if await asyncio.to_thread(schedule_retry, run_id, when):
+        await store.set_state(
+            RETRY_SCHEDULED_AT_KEY,
+            now.isoformat(),
+            reason=f"deferred run {run_id}: {reason}",
+            changed_by=f"run-{run_id}",
+        )
+        return
+    # The weekly timer is the backstop, so a systemd refusal is a warning on
+    # the row, never a failed run.
+    await store.merge_run_meta(run_id, {"retry_schedule_failed": True})
 
 
 async def _run_workload(
@@ -494,6 +594,14 @@ async def _run_workload(
     run_id: int,
     tally: _Tally,
 ) -> None:
+    doors = await store.get_state("doors") or "unset"
+    if doors == "open":
+        # ONLY with the doors open: a dormant run spawns no fixers, so
+        # probing the fixer launch path would be pure noise.
+        gate = await _front_gates(config, tally)
+        if gate is not None:
+            await _defer_run(config, store, run_id, tally, *gate)
+            return
     if not config.skip_estate_refresh:
         # close_doors=False: the refresh must never touch the breaker.
         await seed_estate(
@@ -502,7 +610,6 @@ async def _run_workload(
             home=config.home_dir,
             close_doors=False,
         )
-    doors = await store.get_state("doors") or "unset"
 
     # Deterministic legs ALWAYS run — they cost nothing but time, and their
     # findings are what the (doors-gated) repair loop will later work on.
@@ -594,6 +701,9 @@ async def _run_workload(
     # close-out decoy evaluation (in _run_with_pool) knows what was planted.
     tally.decoys_planted = len(planted)
     decoy_ids = frozenset(planted)
+    # This run got through, so no armed retry is owed: the ABSENCE of the key
+    # is what "nothing is armed" means (§4.2).
+    await store.clear_state(RETRY_SCHEDULED_AT_KEY)
     await _run_repair_loop(config, store, pool, run_id, tally, decoy_ids)
     # AFTER the repair loop, inside the same doors + claim gates: the home
     # lane spends from its own cap, so a passport sweep can never eat the
@@ -1115,6 +1225,10 @@ async def _main() -> None:
         f"doors={summary.doors}, cost=${summary.cost_usd:.2f} "
         f"(works ${summary.works_cost_usd:.2f})"
     )
+    if summary.deferred_reason is not None:
+        # The operator is at the keyboard on a manual run — the reason the
+        # machine did nothing must be on his screen, not only in the DB.
+        print(f"  deferred: {summary.deferred_reason} — {summary.deferred_detail}")
 
 
 if __name__ == "__main__":
