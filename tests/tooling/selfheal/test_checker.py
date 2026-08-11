@@ -9,6 +9,7 @@ import pytest_asyncio
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
+from tests.boundary_helpers import _REPO_ROOT, iter_repo_files
 from tooling.selfheal.checker import (
     _CITATION,
     ArtifactRow,
@@ -640,14 +641,16 @@ def test_the_fixed_regex_only_ever_loses_phantoms() -> None:
     must be a strict prefix of a longer token the new set still yields.
     """
     old = re.compile(_CITATION.pattern.removesuffix(r"(?![\w])"))
-    root = Path(__file__).resolve().parents[3]
+    # iter_repo_files, never a raw walk: a leftover worktree copy would drag a
+    # second checkout of the estate into the corpus (tree-walk drift-lock).
+    corpus = (
+        *iter_repo_files(suffix=".md", under=".claude/rules"),
+        *iter_repo_files(suffix=".sh", under=".claude/hooks"),
+        *(p for p in iter_repo_files(suffix="CLAUDE.md") if p.parent == _REPO_ROOT),
+    )
     texts = [
         path.read_text(encoding="utf-8", errors="replace")
-        for path in (
-            *sorted((root / ".claude/rules").rglob("*.md")),
-            root / "CLAUDE.md",
-            *sorted((root / ".claude/hooks").glob("*.sh")),
-        )
+        for path in sorted(corpus)
         if path.is_file()
     ]
     assert texts, "the corpus must not be empty — it is the whole proof"

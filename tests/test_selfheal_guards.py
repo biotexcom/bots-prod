@@ -258,9 +258,9 @@ def test_hand_off_integrity_says_settled_is_not_verified() -> None:
     guard keeps dev-hand-off's Integrity rules from losing that half again
     (repair 307).
     """
-    skill = (
-        _REPO_ROOT / ".claude/skills/dev-hand-off/SKILL.md"
-    ).read_text(encoding="utf-8")
+    skill = (_REPO_ROOT / ".claude/skills/dev-hand-off/SKILL.md").read_text(
+        encoding="utf-8"
+    )
 
     assert "SETTLED != VERIFIED" in skill, (
         "dev-hand-off lost the settled != verified rule — a LOCKED fact or a "
@@ -282,16 +282,12 @@ def test_hand_off_integrity_says_settled_is_not_verified() -> None:
 
     # The Final self-check list must also point at the new rule, or a session
     # can satisfy items 1-6 and still ship an uncited LOCKED/carried claim.
-    checklist = skill[
-        skill.index("## Final self-check") : skill.index("## Not here")
-    ]
+    checklist = skill[skill.index("## Final self-check") : skill.index("## Not here")]
     assert "7." in checklist and "claim — verify at Design" in checklist, (
-        "the Final self-check list has no item 7 pointing at SETTLED != "
-        "VERIFIED"
+        "the Final self-check list has no item 7 pointing at SETTLED != VERIFIED"
     )
     assert "items 1–2 and 4–7" in checklist, (
-        "the closing line still stops at item 6 — it must cover the new "
-        "item 7 too"
+        "the closing line still stops at item 6 — it must cover the new item 7 too"
     )
 
 

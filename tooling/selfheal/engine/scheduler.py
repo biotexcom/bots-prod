@@ -41,6 +41,14 @@ class _ReadyQueue[T]:
         "_should_stop",
     )
 
+    _pending: list[T]
+    _keys: list[frozenset[str]]
+    _in_flight: set[str]
+    _condition: asyncio.Condition
+    _drained: bool
+    _should_stop: Callable[[], bool]
+    _on_skipped: Callable[[Sequence[T]], None]
+
     def __init__(
         self,
         items: Sequence[T],
@@ -49,9 +57,9 @@ class _ReadyQueue[T]:
         should_stop: Callable[[], bool],
         on_skipped: Callable[[Sequence[T]], None],
     ) -> None:
-        self._pending: list[T] = list(items)
-        self._keys: list[frozenset[str]] = [conflict_key(item) for item in items]
-        self._in_flight: set[str] = set()
+        self._pending = list(items)
+        self._keys = [conflict_key(item) for item in items]
+        self._in_flight = set()
         self._condition = asyncio.Condition()
         self._drained = False
         self._should_stop = should_stop
