@@ -372,6 +372,43 @@ def build_fixer_launch(
     )
 
 
+#: The probe's whole work order: it tests the LAUNCH PATH, not obedience, so
+#: the answer text is never asserted — only that the session came back ok.
+PREFLIGHT_PROMPT = "Health probe. Reply with exactly: OK"
+PREFLIGHT_TIMEOUT_S = 180
+PREFLIGHT_BUDGET_USD = 0.25
+
+
+def build_preflight_launch(*, repo_root: Path) -> Launch:
+    """The fixer's flag skeleton, one turn and a quarter — the smoke probe.
+
+    Deliberately the SAME skeleton `build_fixer_launch` carries (§4.1): run
+    71's twelve deaths were that flag set on this environment, so a probe with
+    a gentler launch would have called a dead Saturday healthy. It claims no
+    repair id (it edits nothing) and needs no deny rules (one turn, no lease).
+    """
+    argv = (
+        "claude",
+        "-p",
+        PREFLIGHT_PROMPT,
+        "--output-format",
+        "json",
+        "--dangerously-skip-permissions",
+        "--model",
+        FIXER_MODEL_ATTEMPT_1,
+        "--max-turns",
+        "1",
+        "--max-budget-usd",
+        f"{PREFLIGHT_BUDGET_USD:.2f}",
+    )
+    return Launch(
+        argv=argv,
+        env_extra={"IS_SANDBOX": "1"},
+        cwd=repo_root,
+        timeout_s=PREFLIGHT_TIMEOUT_S,
+    )
+
+
 def build_verifier_launch(
     *,
     spec: ProbeSpec,

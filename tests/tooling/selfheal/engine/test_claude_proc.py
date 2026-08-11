@@ -75,8 +75,23 @@ async def test_nonzero_exit_fails_closed(claude_shim: Path, tmp_path: Path) -> N
     # is_error payload — it must fail closed with the exit code as reason.
     outcome = await run_claude(_launch(tmp_path, "crash"), claude_bin=str(claude_shim))
     assert outcome.ok is False
-    assert outcome.error == "exit 3"
+    assert outcome.error is not None and outcome.error.startswith("exit 3")
     assert outcome.cost_usd == 0.0 and outcome.tokens == 0
+
+
+async def test_a_nonzero_exit_carries_the_process_output_in_the_error(
+    claude_shim: Path, tmp_path: Path
+) -> None:
+    """The preflight classifier reads `error` — a bare code says nothing.
+
+    Run 71 died `exit 1` twelve times over and the reason (the CLI's own
+    root-check line) was only in the log, never on the outcome, so nothing
+    downstream could tell a rate limit from a dead credential.
+    """
+    outcome = await run_claude(_launch(tmp_path, "crash"), claude_bin=str(claude_shim))
+    assert outcome.error is not None
+    assert outcome.error.startswith("exit 3")
+    assert "segfault-ish" in outcome.error
 
 
 def test_small_argv_is_never_spilled(tmp_path: Path, monkeypatch) -> None:

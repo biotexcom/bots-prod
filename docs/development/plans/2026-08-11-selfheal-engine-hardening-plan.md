@@ -383,7 +383,12 @@ PREFLIGHT_PROMPT = "Health probe. Reply with exactly: OK"
 PREFLIGHT_TIMEOUT_S = 180
 PREFLIGHT_BUDGET_USD = 0.25
 
-def build_preflight_launch(*, repo_root: Path, limits: EngineLimits) -> Launch: ...
+def build_preflight_launch(*, repo_root: Path) -> Launch: ...
+# AMENDED at Execute 2026-08-11: `limits` was in the planned signature but has
+# no honest use — the probe's three numbers (1 turn, $0.25, 180 s) are its own
+# constants, and the frozen limits bind nothing here. A parameter kept "for
+# later" is speculative (CLAUDE.md: no speculative abstraction), so both
+# builders below take only what they use.
 
 # preflight.py
 PREFLIGHT_RETRY_DELAY_S = 30
@@ -394,7 +399,7 @@ class PreflightVerdict:
     detail: str
 
 async def run_preflight(
-    *, repo_root: Path, limits: EngineLimits, claude_bin: str
+    *, repo_root: Path, claude_bin: str
 ) -> tuple[PreflightVerdict, ClaudeOutcome]: ...
 ```
 `run_preflight` returns the verdict AND the last outcome so the caller charges
@@ -1471,5 +1476,3 @@ No orphan requirement; no orphan task (T16 is the verification gate, not a requi
   written small (`_front_gates` ≈ 12/3, `_defer_run` ≈ 16/4, `run_ready_queue` ≈ 25/8,
   `run_janitor` ≈ 10/3). Every code block handed to Execute — including test helpers —
   carries typed signatures, and every embedded line is ≤88 columns.
-</content>
-</invoke>

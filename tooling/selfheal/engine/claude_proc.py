@@ -135,13 +135,18 @@ async def run_claude(launch: Launch, *, claude_bin: str = "claude") -> ClaudeOut
         if proc.returncode != 0:
             # stdout carries the CLI's error envelope (API errors land there with
             # an empty stderr) — dropping it made run-10's fast deaths undiagnosable.
+            err = stderr.decode(errors="replace")[:300]
+            out = stdout.decode(errors="replace")[:300]
             logger.warning(
                 "claude_proc_nonzero_exit",
                 returncode=proc.returncode,
-                stderr=stderr.decode(errors="replace")[:500],
-                stdout=stdout.decode(errors="replace")[:500],
+                stderr=err,
+                stdout=out,
             )
-            return _failed(f"exit {proc.returncode}")
+            # The text rides ON the outcome, not only in the log: the preflight
+            # classifier reads `error` to tell a rate limit from a dead
+            # environment, and a bare "exit 1" says neither (§4.1).
+            return _failed(f"exit {proc.returncode}: {err} {out}".strip())
         return _parse_outcome(stdout.decode(errors="replace"))
     finally:
         for path in spilled:

@@ -7,14 +7,17 @@ from pathlib import Path
 from tooling.selfheal.engine.launchers import (
     AUDIT_SCHEMA,
     FIXER_DENY_RULES,
+    FIXER_MODEL_ATTEMPT_1,
     NO_BLANKET_CLAIMS_LINE,
     PASSPORT_AUDIT_MODEL,
+    PREFLIGHT_TIMEOUT_S,
     PrescriptionFacts,
     build_checkup_launch,
     build_fixer_launch,
     build_home_fixer_launch,
     build_mock_sync_launch,
     build_passport_audit_launch,
+    build_preflight_launch,
     build_retro_launch,
     build_verifier_launch,
     deny_rules_for,
@@ -538,3 +541,40 @@ def test_home_fixer_never_asks_for_a_commit(tmp_path: Path) -> None:
     assert "Finish with EXACTLY ONE commit" not in prompt
     assert "Do NOT commit" in prompt
     assert _SKILL in prompt
+
+
+def test_the_preflight_launch_matches_the_fixer_flag_skeleton(tmp_path: Path) -> None:
+    """The probe must die exactly where a fixer would die (§4.1).
+
+    Run 71's twelve deaths were the FLAG SET on this environment
+    (`--dangerously-skip-permissions` under root without IS_SANDBOX), so a
+    probe carrying a different skeleton would have reported a healthy machine
+    while every fixer died at spawn. This drift-lock is what keeps the two
+    launches on one skeleton.
+    """
+    probe = build_preflight_launch(repo_root=tmp_path)
+    fixer = build_fixer_launch(
+        _repair(),
+        attempt=1,
+        run_id=5,
+        worker_n=0,
+        worktree=tmp_path,
+        limits=FROZEN_LIMITS,
+        budget_left_usd=4.0,
+    )
+
+    for flag in ("--dangerously-skip-permissions", "--output-format", "json"):
+        assert flag in probe.argv, f"{flag} is in the fixer skeleton but not the probe"
+    assert fixer.argv[fixer.argv.index("--model") + 1] == FIXER_MODEL_ATTEMPT_1
+    assert probe.argv[probe.argv.index("--model") + 1] == FIXER_MODEL_ATTEMPT_1
+    assert probe.argv[probe.argv.index("--max-turns") :][:2] == ("--max-turns", "1")
+    assert probe.argv[probe.argv.index("--max-budget-usd") :][:2] == (
+        "--max-budget-usd",
+        "0.25",
+    )
+    assert probe.env_extra["IS_SANDBOX"] == fixer.env_extra["IS_SANDBOX"] == "1"
+    # The probe edits nothing, so it claims no repair lease and needs no denies.
+    assert "SELFHEAL_REPAIR_ID" not in probe.env_extra
+    assert "--disallowedTools" not in probe.argv
+    assert probe.cwd == tmp_path
+    assert probe.timeout_s == PREFLIGHT_TIMEOUT_S
