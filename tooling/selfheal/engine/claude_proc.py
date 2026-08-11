@@ -92,6 +92,26 @@ _FAILED = ClaudeOutcome(
 )
 
 
+#: How many environment deaths one repair row may collect before it is parked
+#: for re-equip: without the cap, a work order that reliably kills the CLI eats
+#: a worker slot every Saturday forever (§4.3).
+ENV_DEATH_CAP = 4
+#: Two in a row is not a poisoned row — it is a dead environment, and the run
+#: stops rather than marching the whole queue through it.
+CONSECUTIVE_ENV_DEATHS_ABORT = 2
+
+
+def is_env_death(outcome: ClaudeOutcome) -> bool:
+    """The process died without doing ANY paid work (§4.3).
+
+    Covers run 71's root-check exit-1, run 73's argv spawn death and run 74's
+    OOM SIGKILL by construction: a real attempt always burns tokens. A TIMEOUT
+    is deliberately excluded — 45 minutes of work happened, so it stays a real
+    attempt (conservative in the direction that never hides a bad fixer).
+    """
+    return not outcome.ok and outcome.tokens == 0 and outcome.error != "timeout"
+
+
 async def run_claude(launch: Launch, *, claude_bin: str = "claude") -> ClaudeOutcome:
     """Execute `launch` under its own timeout; never raises on CLI failure."""
     logger.info("claude_proc_started", cwd=str(launch.cwd), timeout_s=launch.timeout_s)

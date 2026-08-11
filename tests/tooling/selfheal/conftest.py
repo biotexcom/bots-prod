@@ -209,12 +209,17 @@ case "${CLAUDE_SHIM_MODE:-ok}" in
  "permission_denials":[],"terminal_reason":"completed"}
 JSON
     ;;
+  # `error` models a session that DID work and then failed — it carries real
+  # token usage, so it is a REAL attempt, not an environment death. `crash`
+  # (exit 3, no JSON, no tokens) is the env-death fixture.
   error)
     cat <<JSON
 {"type":"result","subtype":"error_during_execution","is_error":true,
  "num_turns":1,"result":"stub failure","session_id":"stub",
- "total_cost_usd":0.01,"modelUsage":{},"permission_denials":[],
- "terminal_reason":"error"}
+ "total_cost_usd":0.01,
+ "modelUsage":{"claude-sonnet-5":{"inputTokens":10,"outputTokens":5,
+ "costUSD":0.01}},
+ "permission_denials":[],"terminal_reason":"error"}
 JSON
     ;;
   # 3671 is a distinctive duration so a test can pgrep for orphans of THIS

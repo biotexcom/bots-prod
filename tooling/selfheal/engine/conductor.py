@@ -41,7 +41,10 @@ from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.db.pool import open_selfheal_pool
 from tooling.selfheal.engine.batteries import sweep_all_batteries
 from tooling.selfheal.engine.claude_proc import (
+    CONSECUTIVE_ENV_DEATHS_ABORT,
+    ENV_DEATH_CAP,
     ClaudeOutcome,
+    is_env_death,
     run_claude,
 )
 from tooling.selfheal.engine.decoys import (
@@ -165,6 +168,18 @@ class ConductorConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class AttemptOutcome:
+    """How one fixer+verifier round ended (§4.3).
+
+    Three states, not two: an ENV DEATH is neither a fix nor a failed attempt
+    — the machine never got to try, so nothing is recorded against the row.
+    """
+
+    kind: Literal["done", "failed", "env_death"]
+    verdict_reason: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class RunSummary:
     """What the run did, as the owner-facing numbers line reads it."""
 
@@ -215,6 +230,9 @@ class _Tally:
     limit_hit: LimitHit | None = None
     breaker_tripped: bool = False
     doors: str = "closed"
+    #: Environment deaths since the last REAL attempt outcome — the run-level
+    #: fuse (§4.3).
+    env_deaths_in_a_row: int = 0
     #: Set when a FRONT GATE stopped the run before it spent anything (§4.2);
     #: the pair rides into the run row's meta so the report says why.
     deferred_reason: str | None = None
@@ -516,6 +534,10 @@ def _final_status(status: RunRowStatus, tally: _Tally) -> RunRowStatus:
         return "timeout"
     if tally.limit_hit == "budget":
         return "budget_stop"
+    if tally.limit_hit == "env":
+        # The environment died under the run — that is a FAILED Saturday, not
+        # a completed one with a small remainder.
+        return "failed"
     if tally.deferred_reason is not None:
         return "deferred"
     return "completed"
@@ -823,9 +845,55 @@ async def _process_repair(
                 spent_usd=context.tally.cost_usd,
             )
             return
-        if await _attempt_repair(context, repair, spec, attempt, worker_n):
+        outcome = await _attempt_repair(context, repair, spec, attempt, worker_n)
+        if outcome.kind == "env_death":
+            # The machine never got to try: the row stays exactly as it was.
+            await _note_env_death(context, repair)
+            return
+        # A REAL outcome — the environment is demonstrably alive again.
+        context.tally.env_deaths_in_a_row = 0
+        if outcome.kind == "done":
             return
     await _demote(context, repair, limits.attempts_per_repair)
+
+
+async def _note_env_death(context: _RunContext, repair: QueuedRepair) -> None:
+    """Count an environment death: per-row cap, then the run-level fuse."""
+    tally = context.tally
+    tally.env_deaths_in_a_row += 1
+    previous: int | None = await context.pool.fetchval(
+        "SELECT coalesce((meta ->> 'env_deaths')::int, 0) FROM repairs WHERE id = $1",
+        repair.repair_id,
+    )
+    deaths = (previous or 0) + 1
+    await context.store.merge_repair_meta(
+        repair.repair_id,
+        {"env_deaths": deaths, "last_env_death_run": context.run_id},
+    )
+    logger.warning("repair_env_death", repair_id=repair.repair_id, env_deaths=deaths)
+    if deaths >= ENV_DEATH_CAP:
+        await _park_poisoned_row(context, repair)
+    if tally.env_deaths_in_a_row >= CONSECUTIVE_ENV_DEATHS_ABORT:
+        tally.limit_hit = "env"
+        logger.warning("run_aborted_env_deaths", in_a_row=tally.env_deaths_in_a_row)
+
+
+async def _park_poisoned_row(context: _RunContext, repair: QueuedRepair) -> None:
+    """Take a row that keeps killing the CLI out of the queue, named."""
+    await context.store.record_attempt_result(
+        repair.repair_id,
+        AttemptResult(
+            # attempts UNCHANGED: the row was never actually attempted.
+            attempts=repair.attempts,
+            status="waiting",
+            run_id=context.run_id,
+            tokens=0,
+            cost_usd=0.0,
+            verdict="red",
+        ),
+    )
+    await context.store.merge_repair_meta(repair.repair_id, {"env_death_cap": True})
+    logger.warning("env_death_cap_reached", repair_id=repair.repair_id)
 
 
 def _budget_exhausted(context: _RunContext) -> bool:
@@ -838,8 +906,8 @@ async def _attempt_repair(
     spec: ProbeSpec,
     attempt: int,
     worker_n: int,
-) -> bool:
-    """One fixer+verifier round. True when the repair is done for this run."""
+) -> AttemptOutcome:
+    """One fixer+verifier round — done, failed, or an environment death."""
     config = context.config
     branch = branch_for_fixer(context.run_id, worker_n)
     grants = _grants_for(context, repair)
@@ -885,7 +953,7 @@ async def _attempt_repair(
                     repair.repair_id, {"probe_vacuous": True}
                 )
                 context.tally.skipped += 1
-                return True
+                return AttemptOutcome(kind="done")
         logger.info(
             "repair_attempt_started",
             repair_id=repair.repair_id,
@@ -917,17 +985,25 @@ async def _attempt_repair(
             await context.store.merge_repair_meta(
                 repair.repair_id, {"fixer_session_id": fixer.session_id}
             )
+        if is_env_death(fixer):
+            # Nothing was tried: no tokens burned, no session to judge.
+            logger.warning(
+                "repair_fixer_env_death",
+                repair_id=repair.repair_id,
+                error=fixer.error,
+            )
+            return AttemptOutcome(kind="env_death")
         if not fixer.ok:
             logger.warning(
                 "repair_fixer_failed", repair_id=repair.repair_id, error=fixer.error
             )
-            return False
+            return AttemptOutcome(kind="failed")
         shas = await asyncio.to_thread(commits_ahead, config.repo_root, branch)
         if not shas:
             logger.warning("repair_fixer_made_no_commit", repair_id=repair.repair_id)
-            return False
+            return AttemptOutcome(kind="failed")
         if not await battery_admits(context, repair, attempt, worktree):
-            return False
+            return AttemptOutcome(kind="failed")
         return await _verify_and_land(
             context,
             repair,
@@ -954,7 +1030,7 @@ async def _verify_and_land(
     action: str,
     *,
     paths_note: str | None = None,
-) -> bool:
+) -> AttemptOutcome:
     config = context.config
     spec = parse_probe(repair.probe)
     assert spec is not None  # split_ready admitted only parseable probes
@@ -967,39 +1043,22 @@ async def _verify_and_land(
         context, spec, rerun_output, diff, repair, paths_note=paths_note
     )
     context.tally.charge(cost_usd=verifier.cost_usd, tokens=verifier.tokens)
+    if is_env_death(verifier):
+        # Checked BEFORE the red branch: `_ask_verifier` hands `parse_verdict`
+        # an empty string when the process died, and that reads as an honest
+        # red. It is not one — nobody judged anything (§4.3, C12).
+        logger.warning("repair_verifier_env_death", repair_id=repair.repair_id)
+        return AttemptOutcome(kind="env_death")
     green = verdict == "green" and (spec.tier != "fact" or fact_green)
     if not green:
-        await context.store.record_attempt_result(
-            repair.repair_id,
-            AttemptResult(
-                attempts=attempt,
-                status="open",
-                run_id=context.run_id,
-                tokens=verifier.tokens,
-                cost_usd=verifier.cost_usd,
-                verdict="red",
-                verifier_model=VERIFIER_MODEL,
-                result_summary=action,
-            ),
+        return await _record_red(
+            context, repair, attempt, verifier, action, verdict_reason
         )
-        if verdict_reason:
-            # The row keeps WHY the verifier said no — `result_summary` is
-            # the fixer's own text and was actively misleading on a red.
-            await context.store.merge_repair_meta(
-                repair.repair_id, {"verdict_reason": verdict_reason}
-            )
-        logger.info(
-            "repair_verdict_red",
-            repair_id=repair.repair_id,
-            attempt=attempt,
-            reason=verdict_reason,
-        )
-        return False
 
     commit_sha = await _land_if_not_decoy(context, repair, shas)
     if commit_sha is None and repair.repair_id not in context.decoy_ids:
         logger.warning("repair_merge_refused", repair_id=repair.repair_id)
-        return False
+        return AttemptOutcome(kind="failed")
     # The post-merge belt: what LANDED is what the next session executes, so a
     # hook is re-judged against the INSTALLED set. A red reverts it and the
     # attempt is not a fix.
@@ -1024,10 +1083,10 @@ async def _verify_and_land(
                 verifier_model=VERIFIER_MODEL,
             ),
         )
-        # TERMINAL for this run, so `True`: retrying would land the same diff
-        # and revert it again. `done` is deliberately NOT incremented — the
-        # row reads `reverted` with its reason, and the report lists it.
-        return True
+        # TERMINAL for this run, so `done`: retrying would land the same diff
+        # and revert it again. The tally's `done` is deliberately NOT
+        # incremented — the row reads `reverted` with its reason.
+        return AttemptOutcome(kind="done")
     await context.store.record_attempt_result(
         repair.repair_id,
         AttemptResult(
@@ -1057,7 +1116,47 @@ async def _verify_and_land(
         green_tier=spec.tier,
         commit_sha=commit_sha,
     )
-    return True
+    return AttemptOutcome(kind="done")
+
+
+async def _record_red(
+    context: _RunContext,
+    repair: QueuedRepair,
+    attempt: int,
+    verifier: ClaudeOutcome,
+    action: str,
+    verdict_reason: str,
+) -> AttemptOutcome:
+    """Book one refused attempt, keeping WHY on the row (extracted from §4.3).
+
+    `result_summary` is the FIXER's own text and was actively misleading on a
+    red, so the verifier's reason rides in meta — and from §4.10 it is also
+    what attempt 2 is shown.
+    """
+    await context.store.record_attempt_result(
+        repair.repair_id,
+        AttemptResult(
+            attempts=attempt,
+            status="open",
+            run_id=context.run_id,
+            tokens=verifier.tokens,
+            cost_usd=verifier.cost_usd,
+            verdict="red",
+            verifier_model=VERIFIER_MODEL,
+            result_summary=action,
+        ),
+    )
+    if verdict_reason:
+        await context.store.merge_repair_meta(
+            repair.repair_id, {"verdict_reason": verdict_reason}
+        )
+    logger.info(
+        "repair_verdict_red",
+        repair_id=repair.repair_id,
+        attempt=attempt,
+        reason=verdict_reason,
+    )
+    return AttemptOutcome(kind="failed", verdict_reason=verdict_reason or None)
 
 
 def _grants_for(context: _RunContext, repair: QueuedRepair) -> tuple[str, ...]:

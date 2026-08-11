@@ -6,7 +6,14 @@ import asyncio
 import subprocess
 from pathlib import Path
 
-from tooling.selfheal.engine.claude_proc import _parse_outcome, run_claude
+import pytest
+
+from tooling.selfheal.engine.claude_proc import (
+    ClaudeOutcome,
+    _parse_outcome,
+    is_env_death,
+    run_claude,
+)
 from tooling.selfheal.engine.launchers import Launch
 
 
@@ -143,3 +150,30 @@ async def test_run_claude_spills_and_cleans_up(
     # the spill file must not outlive the subprocess (temp litter builds up
     # over a Saturday run otherwise)
     assert list((tmp_path / "orders").glob("*")) == []
+
+
+@pytest.mark.parametrize(
+    ("ok", "tokens", "error", "expected"),
+    [
+        (True, 15, None, False),  # a working session is never an env death
+        (False, 0, "timeout", False),  # 45 minutes of real work — a real attempt
+        (False, 0, "exit 1: root check", True),  # died at spawn, paid nothing
+        (False, 15, "is_error", False),  # worked, then failed — a real attempt
+    ],
+    ids=["ok", "timeout", "spawn-death", "real-failure"],
+)
+def test_is_env_death_truth_table(
+    ok: bool, tokens: int, error: str | None, expected: bool
+) -> None:
+    outcome = ClaudeOutcome(
+        ok=ok,
+        session_id=None,
+        cost_usd=0.0,
+        tokens=tokens,
+        num_turns=0,
+        result_text="",
+        raw=None,
+        error=error,
+    )
+
+    assert is_env_death(outcome) is expected

@@ -667,9 +667,12 @@ async def test_failed_fixer_never_counts_as_done(
 
     assert summary.done == 0
     row = await selfheal_pool.fetchrow(
-        "SELECT status FROM repairs WHERE id = $1", repair_id
+        "SELECT status, attempts FROM repairs WHERE id = $1", repair_id
     )
     assert row is not None and row["status"] == "waiting"
+    # A session that DID work and then failed still burns its attempts — only
+    # an environment death (no tokens at all) is free (§4.3).
+    assert row["attempts"] == _TEST_LIMITS.attempts_per_repair
     assert "repair_fixer_failed" in [e["event"] for e in logs]
 
 
@@ -1861,3 +1864,82 @@ async def test_a_doors_closed_run_never_probes_the_fixer_path(
     )
 
     assert summary.status == "completed"
+
+
+async def test_a_spawn_death_consumes_no_attempt_and_leaves_the_row_open(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Run 71's exact loss: 12 spawn deaths demoted 12 healthy rows."""
+    repair_id = await _seed_repair(selfheal_pool, probe=_MARKER_PROBE)
+    await _open_doors(selfheal_pool)
+    monkeypatch.setenv("CLAUDE_SHIM_MODE", "crash")
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path), pool=selfheal_pool
+    )
+
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, attempts, meta FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None
+    assert row["status"] == "open"  # untouched, ready for the next Saturday
+    assert row["attempts"] == 0
+    assert row["meta"]["env_deaths"] == 1
+    assert summary.demoted == 0
+
+
+async def test_two_consecutive_env_deaths_abort_the_run(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two in a row means the environment died mid-run, not the work order."""
+    first = await _seed_repair(selfheal_pool, probe=_MARKER_PROBE, seed_key="r-1")
+    second = await _seed_repair(selfheal_pool, probe=_MARKER_PROBE, seed_key="r-2")
+    await _open_doors(selfheal_pool)
+    monkeypatch.setenv("CLAUDE_SHIM_MODE", "crash")
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path), pool=selfheal_pool
+    )
+
+    assert summary.limit_hit == "env"
+    assert summary.status == "failed"
+    for repair_id in (first, second):
+        status = await selfheal_pool.fetchval(
+            "SELECT status FROM repairs WHERE id = $1", repair_id
+        )
+        assert status == "open"
+
+
+async def test_the_fourth_env_death_parks_the_row_for_re_equip(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Without the cap a row that reliably kills the CLI eats a slot forever."""
+    repair_id = await _seed_repair(selfheal_pool, probe=_MARKER_PROBE)
+    await selfheal_pool.execute(
+        "UPDATE repairs SET meta = meta || '{\"env_deaths\": 3}'::jsonb WHERE id = $1",
+        repair_id,
+    )
+    await _open_doors(selfheal_pool)
+    monkeypatch.setenv("CLAUDE_SHIM_MODE", "crash")
+
+    await run_conductor(_config(sandbox, claude_shim, tmp_path), pool=selfheal_pool)
+
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, attempts, meta FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None
+    assert row["status"] == "waiting"
+    assert row["meta"]["env_death_cap"] is True
+    assert row["attempts"] == 0  # parked, not burnt
