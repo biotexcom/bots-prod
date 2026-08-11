@@ -1,6 +1,6 @@
 # FEATURES — generated, do not edit
 <!-- regenerate: uv run python -m tooling.dry.features.build_feature_index -->
-<!-- generated: 660494010 -->
+<!-- generated: eb4897d54 -->
 features: 85 · specs without a description: 15 ⚠️
 
 ## ad_telegram
@@ -46,7 +46,7 @@ features: 85 · specs without a description: 15 ⚠️
 |---|---|---|
 | [General board (system reference)](apps/lab/general-board.md) | Living technical twin of `ai/surfaces/qa-assistant/lab/skills/lab-general-board/SKILL.md`. The lab side of the medical | 2026-08-07 |
 | [Logging Event Registry](apps/lab/logging-events.md) | > `module=lab`. Analytics keys — renaming any `event` breaks dashboards; add, never rename. | 2026-08-07 |
-| [intake (photo/PDF) — SYSTEM spec](apps/lab/intake.md) | Technical twin of `ai/surfaces/qa-assistant/lab/skills/lab-intake/SKILL.md`. The living reference for the post-arrival | 2026-08-07 |
+| [intake (photo/PDF) — SYSTEM spec](apps/lab/intake.md) | Technical twin of `ai/surfaces/qa-assistant/lab/skills/lab-intake/SKILL.md`. The living reference for the post-arrival | 2026-08-09 |
 | [the DB registry + operator whitelist (1c §4.9)](apps/lab/lab-partners.md) | Lab identity left `.env` and the `laboratory` manager role: a lab is a ROW in | 2026-07-08 |
 
 ## libs
@@ -73,7 +73,7 @@ features: 85 · specs without a description: 15 ⚠️
 |---|---|---|
 | [Advisor history scoping (MED0 D5)](apps/potential/normalizer/history-scoping.md) | System reference for the role-scoped slice of the curator/advisor HISTORY + CURRENT | 2026-06-30 |
 | [Logging Event Registry](apps/potential/logging-events.md) | > Analytics keys. Renaming any `event` breaks dashboards — add, never rename. | 2026-08-07 |
-| [Model per Flow, Process Lifecycle & Error Matrix](apps/potential/normalizer/potential-normalizer-lifecycle.md) | Technical reference for the CLI-normalization process lifecycle, model routing, | 2026-08-01 |
+| [Model per Flow, Process Lifecycle & Error Matrix](apps/potential/normalizer/potential-normalizer-lifecycle.md) | Technical reference for the CLI-normalization process lifecycle, model routing, | 2026-08-07 |
 | [Redis keys (Потенциальные)](apps/potential/redis-keys.md) | Technical reference for the Redis state the Потенциальные tab uses. Source of | 2026-07-29 |
 | [Track A (period + coke)](apps/potential/track-a.md) | Technical twin of `potential-track-a`. Source of truth: `potential/` code. | 2026-06-30 |
 | [Track B (analyses, doctor 1st, treatment, doctor 2nd)](apps/potential/track-b.md) | Technical twin of the `potential-track-b` skill. Source of truth: `potential/` | 2026-08-07 |

@@ -6,7 +6,7 @@
 
 ### apps.doctor.services.analysis_categories
 `apps/doctor/services/analysis_categories.py`
-**Card scope:** paths `apps/doctor/services/analysis_categories.py` · verified `c60434a7`
+**Card scope:** paths `apps/doctor/services/analysis_categories.py` · verified `eb4897d54`
 - **Use when:** anything needs analyses grouped under medical headings (blood and
   urine, hormones, PCR, …) — `AnalysisCategory` (10 + `OTHER`),
   `CATEGORY_BY_SLOT` (every analysis slot id of the three programs),

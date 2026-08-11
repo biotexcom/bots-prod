@@ -121,7 +121,7 @@
 
 ### apps.lab.features.board.card_dates
 `apps/lab/features/board/card_dates.py`
-**Card scope:** paths `apps/lab/features/board/card_dates.py` · verified fix-3 T11
+**Card scope:** paths `apps/lab/features/board/card_dates.py` · verified `eb4897d54`
 - **Use when:** anything renders a lab checklist card and needs the date its
   header shows — `card_dates_for(repo, send)` is THE resolver (fix-3 §4.10):
   it decides which `lab_events` row a given status needs, converts to the
@@ -132,8 +132,8 @@
 - **NOT for / do not merge with:** the COLLECTED day, which the snapshot
   already stamps (`LabSnapshot.collected_at`) — a second source for one fact
   could only ever disagree with it.
-- **Example** (from `ensure_topic_anchor`, once per room):
-  `await self.post_topic_anchor(send, room, thread_id, snapshot, manager, restored=prior, card_url=card_url_for(room.group_id, board_id), primary=primary)`
+- **Example** (from `card_sync.py`, one of the five render sites):
+  `dates = await card_dates_for(deps.repo, send)`
 
 ### apps.lab.models.snapshot::merge_snapshot_for_program
 `apps/lab/models/snapshot.py`
@@ -157,7 +157,7 @@
 
 ### apps.lab.services.slot_matcher
 `apps/lab/services/slot_matcher.py`
-**Card scope:** paths `apps/lab/services/slot_matcher.py` · verified `9bac8ffb3`
+**Card scope:** paths `apps/lab/services/slot_matcher.py` · verified `eb4897d54`
 - **Use when:** a file's READING must become a slot decision — `match_perception(
   facts, snapshot, file_kind)` is THE perception→slot authority (lab-one §4.12),
   returning either a `SlottingInput` for the unchanged `apply_slotting` rulebook
@@ -175,7 +175,13 @@
   `disarm_sibling_belt` — a SECOND signature beside the name band, never a
   re-tune of it) · `PanelItem.aliases` (`panels.py`) is where a new printed
   spelling belongs, NOT a new rule here · `parameter_from_row` is the shared
-  row→`Parameter` coercion, moved here verbatim when `mcp_tools.py` was retired.
+  row→`Parameter` coercion, moved here verbatim when `mcp_tools.py` was retired ·
+  two more PUBLIC doors: `slots_for_words(words, snapshot)` maps a manager's
+  spoken words («это анкета») through the SAME alias vocabulary + panel labels
+  (the `place_file` hand), and `merge_decision(decisions, new)` appends a later
+  block's values into an already-claimed cell (owner 2026-08-09 fix 1: one file
+  printing one analysis as several blocks lands in ONE cell; the brain-mapping
+  arm merges through the same door).
 - **NOT for / do not merge with:** `apps/lab/services/slotting.py`. The two are
   deliberately separate authorities: this module decides WHICH slots a reading
   claims, `apply_slotting` decides whether the claim is allowed (freshness,

@@ -6,7 +6,7 @@
 
 ### libs.vision.prompt
 `libs/vision/prompt.py`
-**Card scope:** paths `libs/vision/prompt.py` · verified `100c2b433`
+**Card scope:** paths `libs/vision/prompt.py` · verified `eb4897d54`
 - **Use when:** any vision eye (Gemini / Claude / a future third) needs its prompt.
   TWO contracts live here: `NEUTRAL_VISION_PROMPT`, the JSON-extraction preamble
   every eye prepends to the per-file prompt (fix-4 grill §5.3b parity — the
@@ -19,7 +19,9 @@
   plus the lab-shaped typed fields CODE consumes (`patient_name` · `form_date` ·
   `analyses[]` with per-row name/value/unit/reference/flag · `conclusion_text` /
   `recommendation_text` · `names_pathology` · `blood_group` ·
-  `afc_counts_present`).
+  `afc_counts_present` · `extra_fields[]` `{label, value}` as printed — the
+  catch-all the anketa branch fills, so a questionnaire's every answered field
+  survives without a typed row each).
 - **Extension points:** the doc_type vocabulary inside every constant
   (drift-locked by `tests/libs/vision/test_doc_type_vocabulary.py`, which walks
   the perception prompts too); `PASSPORT_FIELDS` — the FIXED passport key set
@@ -39,7 +41,7 @@
 
 ### libs.vision.prefetch
 `libs/vision/prefetch.py`
-**Card scope:** paths `libs/vision/prefetch.py` · verified `100c2b433`
+**Card scope:** paths `libs/vision/prefetch.py` · verified `eb4897d54`
 - **Use when:** CODE knows a file will be read before the model asks for it.
   `start(file_id=…, mime=…, telegram_id=…, contact_id=…)` fires the read at
   CAPTURE time (idempotent per file_id, supervised named task); `claim(file_id)`

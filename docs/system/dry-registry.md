@@ -12,7 +12,7 @@
 | `apps.lab.features.board.rich_card` | `apps/lab/features/board/rich_card.py` | The checklist card as a RICH message — the accepted layout (queue №10). | 1 | apps.lab | feature |
 | `apps.lab.repositories.lab_rooms_repo` | `apps/lab/repositories/lab_rooms_repo.py` | `call_bot.room_send_surfaces` — where one send lives in each room (mig lab/012). | 6 | apps.lab | feature |
 | `apps.lab.services.board_service` | `apps/lab/services/board_service.py` | BoardService — personal-topic open / rebuild, jump-link, board keyboard. | 4 | apps.lab | feature |
-| `apps.lab.services.slot_matcher` | `apps/lab/services/slot_matcher.py` | perception → slot: the CODE that replaced the intake operator (lab-one §4.12). | 1 | apps.lab | feature |
+| `apps.lab.services.slot_matcher` | `apps/lab/services/slot_matcher.py` | perception → slot: the CODE that replaced the intake operator (lab-one §4.12). | 2 | apps.lab | feature |
 | `apps.potential.common.action_payload` | `apps/potential/common/action_payload.py` | The ACTION_EXTENDED payload — one home for the shape every reschedule writes. | 5 | apps.potential | common |
 | `apps.potential.common.calendar_strip` | `apps/potential/common/calendar_strip.py` | The CALENDAR strip handed to the normalizer brain, and the weekday seatbelt. | 2 | apps.potential | common |
 | `apps.potential.common.constants` | `apps/potential/common/constants.py` | Potential constants — page size, filter keys. | 13 | apps.potential | common |
@@ -52,7 +52,7 @@
 | `libs.files.model` | `libs/files/model.py` | The `call_bot.files` row (1a design §4.4). NOT the vision handle — that is | 3 | apps.lab, libs | libs |
 | `libs.files.pdf_preview` | `libs/files/pdf_preview.py` | PDF → picture: the first page as a JPEG (fix-3, owner 2026-07-30). | 2 | apps.potential, libs | libs |
 | `libs.files.reconcile` | `libs/files/reconcile.py` | GcsReconciler — the GCS self-healing pair (1d Task 20 / §D-4.15). | 0 | — | libs |
-| `libs.files.repo` | `libs/files/repo.py` | FilesRepository — asyncpg CRUD for call_bot.files. | 13 | apps.doctor, apps.lab, apps.potential, libs | libs |
+| `libs.files.repo` | `libs/files/repo.py` | FilesRepository — asyncpg CRUD for call_bot.files. | 14 | apps.doctor, apps.lab, apps.potential, libs | libs |
 | `libs.flows.brain_dialog` | `libs/flows/brain_dialog.py` | brain_dialog — the buttonless conductor engine (1c §4.1, foundation §3). | 10 | apps.doctor, apps.lab, apps.potential, libs | libs |
 | `libs.flows.brain_markers` | `libs/flows/brain_markers.py` | The ONE brain-reply marker grammar — parse family + display scrubber. | 4 | apps.lab, apps.potential, libs | libs |
 | `libs.flows.brain_reply_send` | `libs/flows/brain_reply_send.py` | How a brain turn's reply reaches the room — text, one photo, or an album. | 1 | libs | libs |
@@ -81,7 +81,7 @@
 | `libs.llm.gemini.config` | `libs/llm/gemini/config.py` | Gemini reviewer knobs (primitives only — translated to the SDK config in | 1 | libs | libs |
 | `libs.llm.gemini.cost` | `libs/llm/gemini/cost.py` | Compute per-response USD from Gemini usage_metadata (vision cost tracking). | 4 | libs | libs |
 | `libs.llm.hooks.claim_guard` | `libs/llm/hooks/claim_guard.py` | Claimed-action seatbelt for brain surfaces (the relay silent-drop belt). | 3 | apps.doctor, apps.lab, apps.potential | libs |
-| `libs.llm.mcp.registry` | `libs/llm/mcp/registry.py` | The MCP foundation: a tiny registry of role-gated assistant tools. | 13 | apps.doctor, apps.lab, apps.potential, libs | libs |
+| `libs.llm.mcp.registry` | `libs/llm/mcp/registry.py` | The MCP foundation: a tiny registry of role-gated assistant tools. | 14 | apps.doctor, apps.lab, apps.potential, libs | libs |
 | `libs.llm.mcp.server` | `libs/llm/mcp/server.py` | Assemble the in-process SDK MCP server for ONE requester. Role gate is | 1 | libs | libs |
 | `libs.llm.mcp.tools.read_file` | `libs/llm/mcp/tools/read_file.py` | The `read_file` MCP tool — the operators' hands for reading documents | 1 | apps.lab | libs |
 | `libs.llm.usage` | `libs/llm/usage.py` | LlmUsageRecorder — one call_bot.llm_usage row per LLM call, 100 % coverage | 8 | libs | libs |
@@ -96,7 +96,7 @@
 | `libs.models.age` | `libs/models/age.py` | display_age — the ONE age helper for BOTH projects' renders (1c §4.7). | 6 | apps.call_bot, apps.potential, libs | libs |
 | `libs.models.contact` | `libs/models/contact.py` | Contact model — represents a row in call_bot.contacts. | 10 | apps.call_bot, apps.potential, libs | libs |
 | `libs.models.contact_phone` | `libs/models/contact_phone.py` | ContactPhone model — represents a row in call_bot.contact_phones. | 8 | apps.call_bot, apps.potential, libs | libs |
-| `libs.models.enums` | `libs/models/enums.py` | Shared enums across all bots. | 81 | apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.models.enums` | `libs/models/enums.py` | Shared enums across all bots. | 82 | apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.models.manager` | `libs/models/manager.py` | Manager model — represents a row in call_bot.managers. | 8 | apps.call_bot, apps.potential, apps.qa, libs | libs |
 | `libs.models.qa_surface` | `libs/models/qa_surface.py` | QaSurface — the assistant Home surface (text + optional keyboard). | 2 | apps.call_bot, apps.qa | libs |
 | `libs.models.report_file` | `libs/models/report_file.py` | A built report file, ready to send as a Telegram document. Generic across | 2 | apps.potential, libs | libs |
@@ -127,7 +127,7 @@
 | `libs.rooms.mirror` | `libs/rooms/mirror.py` | The mirror — every human word said in one room appears in the other (T35). | 6 | apps.lab | libs |
 | `libs.rooms.models` | `libs/rooms/models.py` | The room vocabulary — closed sets as types, never bare strings. | 16 | apps.lab, libs | libs |
 | `libs.rooms.repo` | `libs/rooms/repo.py` | `call_bot.rooms` — the registry of every room the bot speaks in (mig 027). | 2 | apps.lab, libs | libs |
-| `libs.rooms.roster` | `libs/rooms/roster.py` | `RoomRoster` — the ONE allowed set of a room, across four professions (C3, C18). | 4 | apps.lab, libs | libs |
+| `libs.rooms.roster` | `libs/rooms/roster.py` | `RoomRoster` — the ONE allowed set of a room, across four professions (C3, C18). | 5 | apps.lab, libs | libs |
 | `libs.rooms.tags` | `libs/rooms/tags.py` | Member tags — the little word beside a name in a room (queue §16 (6), C8). | 1 | apps.lab | libs |
 | `libs.rooms.translator` | `libs/rooms/translator.py` | Room translation — one line, one call, one narrow port (T34). | 4 | apps.lab, libs | libs |
 | `libs.scheduler.scheduler` | `libs/scheduler/scheduler.py` | Project-agnostic APScheduler engine (no feature-project imports). | 0 | — | libs |

@@ -10,7 +10,7 @@ that shard hit the house line cap.
 
 ### libs.flows.group_confirm
 `libs/flows/group_confirm.py`
-**Card scope:** paths `libs/flows/group_confirm.py` · verified `64539bd04`
+**Card scope:** paths `libs/flows/group_confirm.py` · verified `eb4897d54`
 - **Use when:** a GROUP surface raises a confirm the humans must press (F2-53).
   `group_confirm_keyboard()` is the ONE blue confirm button (no edit, no cancel),
   reading `FlowPrompts.group_confirm_label()`, which gained the ✅ prefix in
@@ -33,8 +33,11 @@ that shard hit the house line cap.
   their `run_topic_turn` call in it, so the §4 contract has one home.
   Two pure engine helpers live here too (they are F2-53/F2-12 machinery, and
   `brain_dialog` sits at its cap): `reply_marker_params(reply_to_id, targets,
-  log_extra)` validates a `[[REPLY:#id]]` against the ids the INPUT exposed
-  (foreign → None + WARN) and `resolve_confirm_files(resolver, facts, log_extra)`
+  log_extra, default_reply_to=…)` picks the reply anchor — a valid `[[REPLY:#id]]`
+  (validated against the ids the INPUT exposed, F2-12) wins; an invalid one
+  warns and falls back; no marker → the surface's `default_reply_to` (queue №9:
+  anchoring is mechanics, the marker is an override); neither → None — and
+  `resolve_confirm_files(resolver, facts, log_extra)`
   runs the seam's file resolver, degrading to a text-only confirm on failure.
 - **Extension points:** the poster's shape dispatch (`_send_one_file` covers the
   photo/video/document 3-way) and the keyboard builder. A NEW group affordance
@@ -53,7 +56,7 @@ that shard hit the house line cap.
 
 ### libs.flows.press_toast
 `libs/flows/press_toast.py`
-**Card scope:** paths `libs/flows/press_toast.py` · verified `9beaba819`
+**Card scope:** paths `libs/flows/press_toast.py` · verified `eb4897d54`
 - **Use when:** ANY surface handles a ✅ confirm press. `flash_press_toast(cb,
   callback_answer, data)` reads the brain's pre-composed `confirm_toast`, falls
   back to `FlowPrompts.brain_doing()`, answers ONCE, disables the deferred

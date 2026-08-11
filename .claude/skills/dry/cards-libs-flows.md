@@ -6,12 +6,10 @@
 - `libs.flows.observer_proposals` — observer proposal fate persistence + STATE lines
 - `libs.flows.observer_protocols` — narrow DI §14 slices of the fate repo
 - `libs.flows.delivered_refs` — deliveries map: (chat, message) → what the bot delivered
-- `libs.flows.brain_markers` — the ONE brain-reply marker grammar (parse + scrub)
-- `libs.flows.brain_reply_send` — how a turn's reply reaches the room (text · photo · album)
 
 ### libs.flows.topic_turns
 `libs/flows/topic_turns.py`
-**Card scope:** paths `libs/flows/topic_turns.py` · verified `284724ad`
+**Card scope:** paths `libs/flows/topic_turns.py` · verified `eb4897d54`
 - **Use when:** ANY group surface where MANY writers drive ONE brain dialog and
   their lines must be batched (debounce) + FIFO-ordered + restart-safe. Push each
   human line as a `TopicLine` via `conductor.submit(key, line, urgent=…)` (f7:
@@ -117,7 +115,7 @@
   trigger_span=…, model=…)`.
 ### libs.flows.delivered_refs
 `libs/flows/delivered_refs.py`
-**Card scope:** paths `libs/flows/delivered_refs.py` · verified `59aa1096`
+**Card scope:** paths `libs/flows/delivered_refs.py` · verified `eb4897d54`
 - **Use when:** a bot delivery (file / person-message) into a group topic or a
   manager DM must be findable LATER by its (chat_id, message_id) — the f8b
   deliveries map (`call_bot.delivered_refs`, mig conduit/010, design §4.8).
@@ -126,7 +124,9 @@
   resolve — distinct newest-first `manager_msg` senders per thread),
   `latest_with_origin` (the f8c R4 back-route — newest `manager_msg` whose ref
   carries an `origin` = a doctor question delivered here; `ref ? 'origin'`, two
-  thread-WHERE variants). The `manager_msg` ref gains an optional `origin`
+  thread-WHERE variants), `latest_manager_msg_at` + `manager_msg_ids_since`
+  (newest MANAGER_MSG instant · its ids newer than `since`, None = all —
+  lab-one §4.1/§4.6's unanswered-exchange pair). The `manager_msg` ref gains an optional `origin`
   `{pid, contact_id, case_id, duty, doctor_group_id}` (jsonb-additive). Pure
   helpers: `reply_ref_suffix(ref)` renders the INPUT-line suffix
   `(reply to: file {no} — {label})` for kind FILE, None otherwise;
@@ -154,7 +154,7 @@
 
 ### libs.flows.observer_protocols
 `libs/flows/observer_protocols.py`
-**Card scope:** paths `libs/flows/observer_protocols.py` · verified `56935109`
+**Card scope:** paths `libs/flows/observer_protocols.py` · verified `eb4897d54`
 - **Use when:** a consumer needs to inject ONLY the slice of the fate repo it
   uses (DI §14) — `ProposalRaiseSide` (insert/set_msg_id/mark_superseded/
   pending_of_kind — the fate hook, propose_relay, runners; the album
@@ -162,7 +162,8 @@
   `ProposalPressSide` (get/latest_pending/pending_by_msg_id/set_fate/
   bump_wrong_role/chain_first_payload/relay stamps — press handlers +
   RelayExecutor), `ProposalStateReader` (pending_for_topic/open_relays/
-  recent_confirmed_relays — the STATE composers), `ProposalSweepSide`
+  recent_confirmed_relays/latest_confirmed_relay_at — the STATE composers +
+  the lab's «I answered» half of lab-one §4.1), `ProposalSweepSide`
   (expire_pending_for_topic — the cron sweeps). The provider yields them via
   `AnyOf` so all keys resolve to the ONE `ObserverProposalsRepo`. Re-exported
   from `observer_proposals` for a stable import path (split out only to keep
@@ -173,62 +174,6 @@
   these are its typed surfaces); a consumer that genuinely spans slices injects
   the concrete repo.
 - **Example** (a press handler): `proposals: FromDishka[ProposalPressSide]`.
-
-### libs.flows.brain_markers
-`libs/flows/brain_markers.py`
-**Card scope:** paths `libs/flows/brain_markers.py` · verified `8bc0ad34`
-- **Use when:** anything touches the `[[NAME…]]` whole-line markers the brains
-  emit — `parse_reply_markers(final_text) -> ParsedReply` is THE entry point
-  (body + toast + facts + photo_id + reply_to_id + is_confirm in one pass —
-  `[[REPLY:#id]]` joined at fix-2 F2-12, `split_reply_line` parses the int id;
-  the engine validates it against the INPUT's exposed ids via
-  `libs.flows.group_confirm.reply_marker_params`), and
-  `scrub_marker_fragments(text, log_extra)` is the display-path safety net that
-  drops ANY surviving marker line (known or not) before a human sees it.
-  Split out of `brain_dialog` at fix-1 T3 so the parser and the scrubber share
-  ONE grammar (`MARKER_LINE_RE`) and can never drift apart.
-- **Extension points:** a NEW marker = a `*_PREFIX` constant + a
-  `split_*_line` one-liner over `_split_marker_line`, wired into
-  `parse_reply_markers`; `MARKER_LINE_RE` already covers it for scrubbing
-  (`[[UPPERCASE` + `:` or `]]`), so the display path needs no edit.
-- **NOT for / do not merge with:** ORDER is the contract, not an accident —
-  value markers are split FIRST and `[[CONFIRM]]` checked LAST (F2-16/F2-46:
-  three live confirms were lost to the old CONFIRM-first order); never
-  "simplify" the sequence. Not a Markdown/HTML converter
-  (`libs.telegram.markdown_html`), not the UZ output guard
-  (`libs.core.uzbek_latin`) — both run AFTER this on the display path.
-- **Example** (from `_turn_task_body`): `parsed = parse_reply_markers(final_text)`
-  then `body = scrub_marker_fragments(parsed.body, log_extra)`.
-
-### libs.flows.brain_reply_send
-`libs/flows/brain_reply_send.py`
-**Card scope:** paths `libs/flows/brain_reply_send.py` · verified `2db5cc81c`
-- **Use when:** a brain turn's composed reply has to reach the room. One call,
-  `send_reply(deps, body, keyboard, photo_ids, reply_parameters=…)`, picks the
-  shape by COUNT: 0 ids → text; 1 → a captioned photo carrying the keyboard;
-  2+ → albums of ≤10 with the body captioning the LAST item and the keyboard on
-  its own trailing message (an album accepts no `reply_markup`). Returns every
-  sent message id in order, for the dialog's collapse ledger.
-- **Extension points:** `CAPTION_MAX` / `ALBUM_MAX` (Telegram's own ceilings);
-  `send_photo` / `send_album` are the two transport halves — each already picks
-  the paced `GroupSender` for group traffic and the raw `bot` on a DM, so a new
-  media kind adds a sibling rather than a branch at a call site.
-  `BrainTurnDeps.photo_source` (a `libs.telegram.file_send.PhotoLookSource`,
-  default None) is what lets a DM re-upload an image document as a picture.
-- **COMPOSES (reversed at queue №1, 2026-08-06):** `libs.telegram.file_send` —
-  `send_photo` used to hardcode `sendPhoto`, which crashed live on a passport
-  stored under a DOCUMENT id. It now resolves the kind and dispatches there:
-  GROUP through `send_file` on the paced `GroupSender`, DM through
-  `send_as_photo_or_document`. The card's old «NOT for» verdict (group-shaped
-  dispatcher · DM carries no thread id) is DEAD — `file_send`'s `thread_id` is
-  `int | None` now, matching aiogram. The module is no longer in
-  `test_file_send_guard`'s allowlist, and it must never grow a raw single-kind
-  send again.
-- **NOT for / do not merge with:** `libs.flows.brain_dialog` — split OUT of it at
-  vision-speed T10; the engine decides WHAT to say, this module only puts it on
-  the wire. Do not fold it back.
-- **Example** (`brain_dialog._turn_task_body`):
-  `msg_ids = await send_reply(deps, body, keyboard, photo_ids, reply_parameters=reply_params)`
 
 ### libs.flows.fate_seams
 `libs/flows/fate_seams.py`

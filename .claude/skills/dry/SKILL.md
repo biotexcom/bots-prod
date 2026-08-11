@@ -115,6 +115,8 @@ has a card is extended or composed per its card — never re-invented.
   proposal fates, the deliveries map, the per-topic turn queue/conductor.
 - [cards-libs-flows-confirm.md](cards-libs-flows-confirm.md) — the ✅ affordance:
   the group confirm keyboard/poster and the shared press toast.
+- [cards-libs-flows-brain.md](cards-libs-flows-brain.md) — the brain-reply
+  pipeline: the marker grammar (parse + scrub) and the reply transport.
 - [cards-libs-vision.md](cards-libs-vision.md) — `libs/vision` components: the
   eyes' prompt home (neutral preamble + the per-type perception contract) and the
   capture-time read prefetch.

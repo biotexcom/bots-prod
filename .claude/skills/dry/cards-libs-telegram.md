@@ -13,7 +13,7 @@
 
 ### libs.telegram.group_sender
 `libs/telegram/group_sender.py`
-**Card scope:** paths `libs/telegram/group_sender.py` · verified `773e009eb`
+**Card scope:** paths `libs/telegram/group_sender.py` · verified `eb4897d54`
 - **Use when:** ANY send/edit into a forum group — the ONE flood-aware gateway
   (per-chat FIFO paced at ~20 actions/min, RetryAfter pauses the whole queue,
   no-op edit suppression, same-message edit coalescing). Never call
@@ -142,14 +142,17 @@
 
 ### libs.telegram.board_card
 `libs/telegram/board_card.py`
-**Card scope:** paths `libs/telegram/board_card.py` · verified `c60434a7`
+**Card scope:** paths `libs/telegram/board_card.py` · verified `eb4897d54`
 - **Use when:** building a forum group's CARD geometry — the pieces the lab and
   doctor board renders share byte-identically: `SUPERGROUP_OFFSET` / `TITLE_MAX`,
   `jump_link(group_id, thread_id)` (the private-supergroup deep link),
   `short_name(full)` (surname + initials), `compose_topic_title(glyph, name,
   manager)` (title compose + 128-clamp), `topic_jump_button(label, *, jump_url,
-  callback_data)` (🟢 URL / 🔵 callback flip), `card_button_rows(toggle, topic, *,
-  place)` (`[toggle]` in a topic, `[toggle, topic]` on a board), the two
+  callback_data=None)` (🟢 URL / 🔵 callback flip; `callback_data` OPTIONAL since
+  T30 — the lab's topic always exists so its button is always the green URL;
+  BOTH absent raises), `card_button_rows(toggle, topic, *,
+  place)` (`[toggle]` in a topic, `[toggle, topic]` on a board — DOCTOR-only
+  since queue №10: the lab's rich-message card has no toggle), the two
   program maps `PROGRAM_TOPIC_ICON` / `PROGRAM_EMOJI` (str-keyed — a `StrEnum`
   member hashes equal, so the lab's enum lookup resolves against them), and
   (F2-60) `bold_card_header(name, date_str)` (the bold `<b>{name} {date}</b>`
@@ -192,7 +195,7 @@
 
 ### libs.telegram.download
 `libs/telegram/download.py`
-**Card scope:** paths `libs/telegram/download.py` · verified `d7ced192b`
+**Card scope:** paths `libs/telegram/download.py` · verified `eb4897d54`
 - **Use when:** you need a Telegram file's CONTENT — raw bytes
   (`download_file_bytes(bot, file_id)`) or streamed to disk
   (`download_file_to_path(bot, file_id, dest)`). `bot.get_file` rides the session
@@ -215,7 +218,7 @@
 
 ### libs.telegram.speech
 `libs/telegram/speech.py`
-**Card scope:** paths `libs/telegram/speech.py` · verified `64539bd04`
+**Card scope:** paths `libs/telegram/speech.py` · verified `eb4897d54`
 - **Use when:** the bot re-posts a HUMAN's words anywhere — a doctor's line
   relayed to a manager DM or a lab topic, a manager's question relayed into a
   doctor topic, a lab answer relayed to a manager (F2-45). One call,
@@ -225,7 +228,11 @@
   `md_to_telegram_html(text, quote=False)` (fix-2 ledger 10 — escaping alone let
   `**bold**` reach the manager as literal asterisks). `quote=False` on both halves:
   a text node needs only `< > &`, and Uzbek is apostrophe-heavy. The SEND must
-  pass `parse_mode="HTML"`.
+  pass `parse_mode="HTML"`. The fix-2 §4.5 conversation-thread pair lives here
+  too: `compose_thread_header(display_name, role_label)` («💬 <b>Name</b>
+  (role)») and `compose_thread_line(author, body_html)` («— Ты: …» for the
+  manager, «— Name: …» else; `body_html` arrives ALREADY converted — never
+  double-escape it).
 - **Extension points:** `SPEAKER_ICONS` — the `SpeakerRole`→emoji map, pinned
   forever by the owner (2026-07-22) and complete by test. A new speaker role adds
   its member in `libs.models.enums.SpeakerRole` AND its icon here; nothing else.

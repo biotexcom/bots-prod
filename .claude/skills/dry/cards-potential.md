@@ -10,13 +10,16 @@
 
 ### apps.potential.common.action_payload
 `apps/potential/common/action_payload.py`
-**Card scope:** paths `apps/potential/common/action_payload.py` · verified `0063cc2c`
+**Card scope:** paths `apps/potential/common/action_payload.py` · verified `eb4897d54`
 - **Use when:** a service extends a scheduled action — analyses, treatment
   (prolong AND reschedule), doctor stage, the free-form "other" track, waiting
   period. Five writers
   build the same `ACTION_EXTENDED` payload; `extend_action_payload()` is the ONE
   home for its shape and for the F2-33 `important` rule (the manager's words are
-  ALWAYS stored; the flag alone decides whether the card shows them). Enforced by
+  ALWAYS stored; the flag alone decides whether the card shows them — fix-6 T5
+  added the keyword `important: bool | None`, the BRAIN's say, `None` keeping
+  the legacy derivation; `ManagerReason` bundles full_ru/full_uz/important into
+  one value for a writer whose signature would cross the argument cap). Enforced by
   the ast-grep rule `use-extend-action-payload` — a hand-built `payload={…}` on an
   `ACTION_EXTENDED` append is a gate error.
 - **Extension points:** `extra=` carries the per-action date key
@@ -32,12 +35,14 @@
 
 ### apps.potential.services.track_state.conversation_state
 `apps/potential/services/track_state/conversation_state.py`
-**Card scope:** paths `apps/potential/services/track_state/conversation_state.py` · verified `e4383c608`
+**Card scope:** paths `apps/potential/services/track_state/conversation_state.py` · verified `eb4897d54`
 - **Use when:** anything needs to know what the manager and ONE performer have
   said to each other — the thread renderer, the 💬N badge counts, a future
   history surface. `compute_conversation_state(events)` folds every
   `LAB_MESSAGE`/`DOCTOR_MESSAGE` into per-performer rounds; a round ends at that
-  performer's read watermark, so the next message starts fresh (fix-2 §4.6).
+  performer's read watermark, so the next message starts fresh (fix-2 §4.6);
+  the round's `unseen_count` property IS the 💬N badge — derived from its
+  items, never stored.
 - **Extension points:** `ConversationPerformer` gains a member when a new
   counterpart can converse. The watermark is the MAX of the legacy
   `PARTNER_MESSAGES_SEEN` pass and `CONVERSATION_READ` — never drop the legacy
@@ -52,10 +57,13 @@
 
 ### apps.potential.features.potential_pipeline.render.thread_message
 `apps/potential/features/potential_pipeline/render/thread_message.py`
-**Card scope:** paths `apps/potential/features/potential_pipeline/render/thread_message.py` · verified `e4383c608`
+**Card scope:** paths `apps/potential/features/potential_pipeline/render/thread_message.py` · verified `eb4897d54`
 - **Use when:** rendering a conversation for the manager. `build_thread_view`
   returns the text + the two-button keyboard; `ThreadCb(prefix="thr")` carries
-  `act` (r/k), `cid`, `perf`. Files render as WORD-LINKS through
+  `act` (r/k, a `Literal`), `cid`, `perf` and `up_to` — the newest event id the
+  RENDERED message shows; [Прочитано] watermarks exactly that, never the live
+  DB max, so a stale-screen press cannot swallow a mid-debounce reply.
+  Files render as WORD-LINKS through
   `libs.files.link_tokens` — numbered only when a kind repeats, joined by two
   SPACES and never a dot (owner).
 - **Extension points:** a new file kind adds its label to
@@ -70,7 +78,7 @@
 
 ### apps.potential.services.track_state.primaries
 `apps/potential/services/track_state/primaries.py`
-**Card scope:** paths `apps/potential/services/track_state/primaries.py` · verified `0551bb0f3`
+**Card scope:** paths `apps/potential/services/track_state/primaries.py` · verified `eb4897d54`
 - **Use when:** anything needs to know whether the cycle's program is still the
   MANAGER's to change. `compute_primaries(events) -> PrimariesState` folds the
   mirrored `analysis_accepted` milestone; `.started` is the boundary — the round's
@@ -91,7 +99,7 @@
 
 ### apps.potential.services.duty_routing
 `apps/potential/services/duty_routing.py`
-**Card scope:** paths `apps/potential/services/duty_routing.py` · verified `0551bb0f3`
+**Card scope:** paths `apps/potential/services/duty_routing.py` · verified `eb4897d54`
 - **Use when:** you need the DUTY that owns a round — `duty_for_program` (the
   conveyor's default: a pure donor round is the 2nd doctor's, everything else the
   1st's), `duty_for_plan_doctor` (the step's own doctor), `duty_for_transition`

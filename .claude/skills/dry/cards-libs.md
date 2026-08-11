@@ -138,7 +138,7 @@
 
 ### libs.files.bare_capture
 `libs/files/bare_capture.py`
-**Card scope:** paths `libs/files/bare_capture.py` · verified `710e9a54`
+**Card scope:** paths `libs/files/bare_capture.py` · verified `eb4897d54`
 - **Use when:** a BARE (or captioned) file dropped into an observed topic must
   become ONE glance marker line — `capture_and_submit_bare_file(bot, capture,
   conductor, BareFileJob(...), source=...)` downloads → total-capture + AWAITED
@@ -159,7 +159,7 @@
 
 ### libs.files.link_tokens
 `libs/files/link_tokens.py`
-**Card scope:** paths `libs/files/link_tokens.py` · verified `cd1779d2e`
+**Card scope:** paths `libs/files/link_tokens.py` · verified `eb4897d54`
 - **Use when:** a surface must show a Telegram file as a LINK rather than
   re-send the bytes. `LinkTokenService.create(target, conversation_key=…)` mints
   a 128-bit urlsafe token in Redis; `resolve(token)` gives back the
@@ -181,7 +181,7 @@
 
 ### libs.providers.link_tokens
 `libs/providers/link_tokens.py`
-**Card scope:** paths `libs/providers/link_tokens.py` · verified `cd1779d2e`
+**Card scope:** paths `libs/providers/link_tokens.py` · verified `eb4897d54`
 - **Use when:** the DI wiring for `LinkTokenService` — APP scope over the shared
   Redis. Manually listed in `get_libs_providers()` (DI §6 — `libs/providers/` is
   never auto-discovered, and a missing line resolves nowhere).
@@ -193,7 +193,7 @@
 
 ### libs.api.routes.files
 `libs/api/routes/files.py`
-**Card scope:** paths `libs/api/routes/files.py` · verified `773fe62be`
+**Card scope:** paths `libs/api/routes/files.py` · verified `eb4897d54`
 - **Use when:** the HTTP half of a thread word-link — `GET /files/{token}`
   resolves the token (`libs.files.link_tokens`), fetches the file from Telegram
   and streams it back with `Cache-Control: no-store, private` (fix-2 §4.8).
@@ -215,7 +215,7 @@
 
 ### libs.templates.thread_speech
 `libs/templates/thread_speech.py`
-**Card scope:** paths `libs/templates/thread_speech.py` · verified `b16ac2051`
+**Card scope:** paths `libs/templates/thread_speech.py` · verified `eb4897d54`
 - **Use when:** a surface renders the conversation THREAD and needs one of its
   words — how the manager's own lines are signed, the header role label, the
   registry-less name fallback, or a file word-link's label by kind (fix-2 §4.5).
