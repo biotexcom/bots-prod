@@ -82,7 +82,7 @@ async def test_nonzero_exit_fails_closed(claude_shim: Path, tmp_path: Path) -> N
 def test_small_argv_is_never_spilled(tmp_path: Path, monkeypatch) -> None:
     from tooling.selfheal.engine import claude_proc
 
-    monkeypatch.setattr(claude_proc, "_SPILL_DIR", tmp_path / "orders")
+    monkeypatch.setattr(claude_proc, "SPILL_DIR", tmp_path / "orders")
     argv = ("claude", "-p", "a short prompt", "--output-format", "json")
     swapped, spilled = claude_proc._spill_oversized_args(argv)
     assert swapped == argv
@@ -96,7 +96,7 @@ def test_oversized_argv_element_spills_to_a_file(tmp_path: Path, monkeypatch) ->
     # MAX_ARG_STRLEN. The spill moves it into a file + a short pointer.
     from tooling.selfheal.engine import claude_proc
 
-    monkeypatch.setattr(claude_proc, "_SPILL_DIR", tmp_path / "orders")
+    monkeypatch.setattr(claude_proc, "SPILL_DIR", tmp_path / "orders")
     huge = "x" * 200_000
     argv = ("claude", "-p", huge, "--output-format", "json")
     swapped, spilled = claude_proc._spill_oversized_args(argv)
@@ -116,7 +116,7 @@ async def test_run_claude_spills_and_cleans_up(
 ) -> None:
     from tooling.selfheal.engine import claude_proc
 
-    monkeypatch.setattr(claude_proc, "_SPILL_DIR", tmp_path / "orders")
+    monkeypatch.setattr(claude_proc, "SPILL_DIR", tmp_path / "orders")
     launch = Launch(
         argv=("claude", "-p", "y" * 200_000, "--output-format", "json"),
         env_extra={"CLAUDE_SHIM_MODE": "ok"},

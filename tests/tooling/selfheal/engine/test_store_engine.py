@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 import asyncpg
 
 from tooling.selfheal.db.migrate import run_selfheal_migrations
@@ -162,3 +164,39 @@ async def test_finish_run_leaves_the_flag_down_for_an_empty_run(
     )
 
     assert await store.get_state("report_pending_run") is None
+
+
+async def test_a_run_row_stamps_its_pid_and_heartbeat(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    """The janitor reaps by pid; a row without one is unreapable evidence."""
+    store = await _store(selfheal_pool)
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+
+    row = await selfheal_pool.fetchrow(
+        "SELECT pid, heartbeat_at FROM runs WHERE id = $1", run_id
+    )
+    assert row is not None
+    assert row["pid"] == os.getpid()
+    assert row["heartbeat_at"] is not None
+
+
+async def test_beat_run_moves_the_heartbeat_forward(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    store = await _store(selfheal_pool)
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+    await selfheal_pool.execute(
+        "UPDATE runs SET heartbeat_at = now() - interval '5 minutes' WHERE id = $1",
+        run_id,
+    )
+    before = await selfheal_pool.fetchval(
+        "SELECT heartbeat_at FROM runs WHERE id = $1", run_id
+    )
+
+    await store.beat_run(run_id)
+
+    after = await selfheal_pool.fetchval(
+        "SELECT heartbeat_at FROM runs WHERE id = $1", run_id
+    )
+    assert after > before

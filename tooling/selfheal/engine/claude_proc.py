@@ -27,7 +27,7 @@ logger = structlog.get_logger(__name__)
 #: lane died at spawn ("Argument list too long") when a work order outgrew it
 #: (repair 764). Spill above a safe margin, in BYTES as the kernel counts them.
 _ARGV_SPILL_LIMIT = 100_000
-_SPILL_DIR = Path("/tmp/selfheal-work-orders")
+SPILL_DIR = Path("/tmp/selfheal-work-orders")
 #: The docs' prescribed pattern for long prompts: a FILE the session reads
 #: itself (code.claude.com/docs/en/headless.md — "write the content to a file
 #: and reference the file path in your prompt"), never a giant argument.
@@ -51,18 +51,18 @@ def _spill_oversized_args(
         if len(arg.encode()) <= _ARGV_SPILL_LIMIT:
             out.append(arg)
             continue
-        _SPILL_DIR.mkdir(parents=True, exist_ok=True)
+        SPILL_DIR.mkdir(parents=True, exist_ok=True)
         # Shared /tmp: owner-only dir + file, O_EXCL against path squatting
         # (work orders carry internal estate text — no reason to expose them).
-        _SPILL_DIR.chmod(0o700)
-        path = _SPILL_DIR / f"{uuid4()}.md"
+        SPILL_DIR.chmod(0o700)
+        path = SPILL_DIR / f"{uuid4()}.md"
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "w") as fh:
             fh.write(arg)
         spilled.append(path)
         out.append(_SPILL_POINTER.format(path=path))
     if spilled:
-        out += ["--add-dir", str(_SPILL_DIR)]
+        out += ["--add-dir", str(SPILL_DIR)]
     return tuple(out), tuple(spilled)
 
 

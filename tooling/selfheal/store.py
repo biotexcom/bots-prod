@@ -8,6 +8,7 @@ the seed-idempotency duplicate, which is a normal rerun outcome, not a fault.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -417,14 +418,30 @@ class SelfhealStore:
         )
         return value
 
-    async def insert_run(self, *, run_type: str, triggered_by: str) -> int:
-        """Open a run row (status defaults to 'running') and return its id."""
+    async def insert_run(
+        self, *, run_type: str, triggered_by: str, pid: int | None = None
+    ) -> int:
+        """Open a run row (status defaults to 'running') and return its id.
+
+        The row carries the OS process that owns it plus a first heartbeat:
+        that pair is what the startup janitor reaps a dead run by (§4.4). The
+        `pid` argument defaults to this process — a caller only passes one to
+        model a foreign run.
+        """
         run_id: int = await self._pool.fetchval(
-            "INSERT INTO runs (run_type, triggered_by) VALUES ($1, $2) RETURNING id",
+            "INSERT INTO runs (run_type, triggered_by, pid, heartbeat_at) "
+            "VALUES ($1, $2, $3, now()) RETURNING id",
             sanitize_for_db(run_type),
             sanitize_for_db(triggered_by),
+            os.getpid() if pid is None else pid,
         )
         return run_id
+
+    async def beat_run(self, run_id: int) -> None:
+        """Stamp the run's heartbeat — 'this process is still alive'."""
+        await self._pool.execute(
+            "UPDATE runs SET heartbeat_at = now() WHERE id = $1", run_id
+        )
 
     async def finish_run(self, run_id: int, result: RunResult) -> None:
         """Close a run with its honest remainder (D22: planned/done/skipped).

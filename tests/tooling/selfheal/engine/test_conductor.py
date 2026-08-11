@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -1657,3 +1658,35 @@ def test_home_cost_never_touches_the_repair_budget() -> None:
     # what `_budget_exhausted` reads — repairs only, unmoved by home spend
     assert tally.cost_usd == 5.0
     assert tally.cost_usd < EngineLimits().run_budget_usd
+
+
+async def test_a_run_stamps_its_pid_and_reaps_a_dead_predecessor(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+) -> None:
+    """The janitor runs under the run lock, before this run opens its row."""
+    await run_selfheal_migrations(selfheal_pool)
+    zombie = await selfheal_pool.fetchval(
+        "INSERT INTO runs (run_type, triggered_by, status, started_at) "
+        "VALUES ('saturday', 'timer', 'running', now() - interval '2 hours') "
+        "RETURNING id"
+    )
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path), pool=selfheal_pool
+    )
+
+    reaped = await selfheal_pool.fetchrow(
+        "SELECT status, meta FROM runs WHERE id = $1", zombie
+    )
+    assert reaped is not None
+    assert reaped["status"] == "failed"
+    assert "janitor" in str(reaped["meta"]["failed_by"])
+    live = await selfheal_pool.fetchrow(
+        "SELECT pid, heartbeat_at FROM runs WHERE id = $1", summary.run_id
+    )
+    assert live is not None
+    assert live["pid"] == os.getpid()
+    assert live["heartbeat_at"] is not None

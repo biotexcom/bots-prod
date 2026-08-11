@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import stat
+import subprocess
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -60,6 +61,31 @@ async def selfheal_pool() -> AsyncIterator[asyncpg.Pool]:
             await admin.execute(f'DROP DATABASE IF EXISTS "{_FRESH_DB}" WITH (FORCE)')
         finally:
             await admin.close()
+
+
+def run_git(repo: Path, *args: str) -> str:
+    """Run one git command in `repo` and return its stdout, stripped."""
+    return subprocess.run(
+        ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+@pytest.fixture
+def git_sandbox(tmp_path: Path) -> Path:
+    """A throwaway git repo with one commit on `master`.
+
+    The shared home for what six test modules each spell out privately; new
+    tests take it from here instead of growing a seventh copy.
+    """
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    run_git(tmp_path, "init", "-q", "-b", "master", str(repo))
+    run_git(repo, "config", "user.email", "engine@test")
+    run_git(repo, "config", "user.name", "engine")
+    (repo / ".gitignore").write_text("others/\n", encoding="utf-8")
+    run_git(repo, "add", "-A")
+    run_git(repo, "commit", "-qm", "seed")
+    return repo
 
 
 _SHIM = r"""#!/usr/bin/env bash

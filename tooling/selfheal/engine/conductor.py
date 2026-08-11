@@ -19,8 +19,8 @@ import shutil
 import subprocess
 import tempfile
 from collections import Counter
-from collections.abc import Mapping
-from contextlib import ExitStack
+from collections.abc import AsyncIterator, Mapping
+from contextlib import ExitStack, asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -64,6 +64,7 @@ from tooling.selfheal.engine.interlocks import (
     owner_claim_state,
 )
 from tooling.selfheal.engine.interlocks import run_lock as acquire_run_lock
+from tooling.selfheal.engine.janitor import run_janitor
 from tooling.selfheal.engine.launchers import (
     VERIFIER_MODEL,
     PrescriptionFacts,
@@ -116,6 +117,8 @@ logger = structlog.get_logger(__name__)
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _PROBE_RERUN_TIMEOUT_S = 600
+#: How often the run stamps `runs.heartbeat_at` while it works.
+_HEARTBEAT_S = 60
 #: The living miner's trailing window (a week plus a day of overlap).
 _MINER_WINDOW_DAYS = 8
 _PROVISIONAL_USES = 3
@@ -288,6 +291,9 @@ async def run_conductor(
 async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSummary:
     await run_selfheal_migrations(pool)
     store = SelfhealStore(pool)
+    # BEFORE this run opens its own row, and always under the run lock: what
+    # the janitor finds cannot belong to a live conductor (§4.4).
+    await run_janitor(pool, store, repo_root=config.repo_root)
     run_id = await store.insert_run(
         run_type=config.run_type, triggered_by=config.triggered_by
     )
@@ -296,7 +302,10 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
     tally = _Tally()
     status: RunRowStatus = "completed"
     try:
-        async with asyncio.timeout(config.limits.run_wall_clock_s):
+        async with (
+            _heartbeat(store, run_id),
+            asyncio.timeout(config.limits.run_wall_clock_s),
+        ):
             await _run_workload(config, store, pool, run_id, tally)
     except TimeoutError:
         # Assumes every INTERNAL timeout is caught and converted where it
@@ -366,6 +375,32 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
         works_cost_usd=tally.works_cost_usd,
         demoted=tally.demoted,
     )
+
+
+@asynccontextmanager
+async def _heartbeat(store: SelfhealStore, run_id: int) -> AsyncIterator[None]:
+    """Stamp `runs.heartbeat_at` every minute so a dead run is reapable."""
+
+    async def _beat() -> None:
+        while True:
+            await asyncio.sleep(_HEARTBEAT_S)
+            await store.beat_run(run_id)
+
+    task = asyncio.create_task(_beat(), name=f"selfheal-heartbeat-{run_id}")
+    task.add_done_callback(_log_heartbeat_death)
+    try:
+        yield
+    finally:
+        task.cancel()
+
+
+def _log_heartbeat_death(task: asyncio.Task[None]) -> None:
+    """Supervision, never fire-and-forget: a dead beat must be visible."""
+    if task.cancelled():
+        return
+    exc = task.exception()
+    if exc is not None:
+        logger.warning("heartbeat_task_died", detail=str(exc))
 
 
 async def _finish_run_row(
