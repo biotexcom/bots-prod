@@ -4,11 +4,13 @@ Every mechanical guarantee lives HERE, in code, never in a model's
 compliance: the limits, the run lock, the leases, merge-one-at-a-time, the
 honest remainder, and the breaker. Models only propose diffs and verdicts.
 
-Order of business each run: refresh the estate registry, run the Saturday
-works (retro, mock-sync, checkup), then — only if the doors are open and the
-owner is not working in the checkout — the repair loop. Today
-`state.doors = closed`, so the repair loop is dormant end-to-end and the
-works are the only live workload (D27.2).
+Order of business each run: reap what a dead predecessor left behind, ask the
+two CHEAP questions first (does the owner hold the checkout, is the fixer
+launch path even alive) and defer the whole run if either says no, then
+refresh the estate registry, run the Saturday works (retro, mock-sync,
+checkup), then — the doors and the claim still holding — the repair loop.
+The cheap gates come first because run 72 paid $6.73 for the works and only
+then discovered it could repair nothing.
 """
 
 from __future__ import annotations

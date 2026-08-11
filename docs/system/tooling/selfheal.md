@@ -9,8 +9,9 @@ marketplace. The selfheal machine finds that rot mechanically, queues it as repa
 once a week tries to fix it under hard limits. Every mechanical guarantee lives in Python,
 never in a model's compliance: models only propose diffs and verdicts.
 
-Today the **doors are closed** — the machine observes, queues and reports, but repairs
-nothing autonomously. Only the owner reopens them.
+Since 2026-08-01 the **doors are open** and the trial runs are spent: green repairs land on
+`master` under the limits below. The breaker can close them again on its own (two legs, both
+mechanized — see «Doors and the circuit breaker»); REOPENING is the owner's alone.
 
 ## Screens ↔ files
 The machine has no UI; its surfaces are a CLI, a systemd timer, and DB rows.
@@ -61,9 +62,11 @@ Time is **UTC end-to-end** (D25); only the systemd trigger is 03:00 Europe/Kyiv.
 
 ### `runs` — one row per conductor pass
 `run_type` · `triggered_by` · `started_at`/`finished_at` · `status` (`running` → `completed` ·
-`failed` · `timeout` · `budget_stop`) · `session_id` · the **honest remainder**
-`planned`/`done`/`skipped` · `limit_hit` (`time`/`budget`/`attempts`) · `tokens`/`cost_usd`
-(the WHOLE run) · `meta` (`doors`, `breaker_tripped`, `works_cost_usd`, `demoted`, and each
+`failed` · `timeout` · `budget_stop` · `deferred`) · `session_id` · `pid` + `heartbeat_at` (the
+pair the startup janitor reaps a dead run by, migration 007) · the **honest remainder**
+`planned`/`done`/`skipped` · `limit_hit` (`time`/`budget`/`attempts`/`env`) · `tokens`/`cost_usd`
+(the WHOLE run) · `meta` (`doors`, `breaker_tripped`, `works_cost_usd`, `demoted`,
+`deferred_reason`/`deferred_detail` on a deferred run, `failed_by` on a reaped one, and each
 work's `<work>_session_id`).
 
 ### `repairs` — the queue and its history
@@ -121,6 +124,18 @@ Two levels. `state.doors` is the master BREAKER: while it is `closed` the machin
 observes, queues and proposes (`conductor.py::_run_workload`), and it also gates the package
 auto-apply lane.
 
+The breaker closes ITSELF on two legs, both computed in the run's close-out and both
+guarded so a failure there can never mask the run's own outcome:
+- **Leg A — a passed decoy.** A verifier that green-lit a deliberately empty repair proves
+  the controller is broken (`decoys.py::evaluate_decoys`).
+- **Leg B — quality failures.** `retro.py::breaker_leg_b` counts rows `reverted` OR stamped
+  `recurred` in the trailing 7 days; at `BREAKER_QUALITY_FAILURES_7D` (3) the doors close with
+  the counted repair ids in the reason. Recurrences of `skill_content_stale` / `rot_ttl_expired`
+  (the world moving) and of `rot_symbol_drift` (an unreliable signal in both directions) are
+  carved out; a REVERT always counts. The count is recorded as the `breaker_leg_b_count`
+  metric on EVERY run, so the trend is readable before a trip
+  (`conductor.py::_evaluate_breaker_leg_b`).
+
 Under it sit eight PER-KIND doors, one `state` row each, seeded once by
 `seed_estate.py::_seed_missing_doors` and never overwritten:
 
@@ -156,7 +171,15 @@ checker finds it) → a `repairs` row with reproducible RED evidence and a probe
 trip time → the conductor leases it, runs a fixer in an isolated worktree under the model
 ladder → a FRESH zero-context verifier that never was the fixer reruns the probe and answers
 green/red → green merges one-at-a-time into master and the row is `fixed`; two reds demote it
-back to the queue. A `kind='hook'` repair carries two extra belts (below), and while
+back to the queue. Attempt 2 is shown the verifier's REJECTION REASON (capped, never the failed
+diff — `launchers.py::_rejection_block`), in-run and across runs.
+The loop is a READY QUEUE, not batched waves: `scheduler.py::run_ready_queue` hands each freed
+worker the next row whose lease (declared path ∪ prescription grants,
+`repair_queue.py::conflict_paths`) conflicts with nothing in flight, so one long repair no
+longer idles the others. An ENVIRONMENT DEATH — the session died with zero tokens
+(`claude_proc.py::is_env_death`) — consumes NO attempt and demotes nothing; the row's
+`meta.env_deaths` counts it, four park it `waiting`, and two consecutive ones stop the run with
+`limit_hit='env'` (`env_deaths.py::note_env_death`). A `kind='hook'` repair carries two extra belts (below), and while
 `state.trial_runs_left > 0` the merge target is a trial branch, not master → 30 quiet days later the retro stamps it `holding`, or a revert/recurrence
 stamps it `recurred`. Nobody grades their own repair.
 
@@ -189,6 +212,15 @@ therefore never halves Saturday's repair capacity.
 ## The Saturday run, in order
 `conductor.py::_run_workload`, then `_run_with_pool`'s close-out:
 
+0. **Startup janitor** (`janitor.py::run_janitor`, before the run row is even opened, always
+   under the run lock) — closes `running` rows whose pid is dead or NULL and older than
+   10 minutes, removes leftover `selfheal-fixer-*`/`selfheal-trial-*` worktrees (a trial
+   BRANCH is a deliverable and is kept), and unlinks work-order spills older than 24 h. Each
+   step guarded on its own.
+0b. **Front gates — only with the doors open** (`conductor.py::_front_gates`): the owner-claim
+   probe, then the PREFLIGHT (`preflight.py::run_preflight`, one turn at $0.25 through the
+   REAL fixer flag skeleton, one retry after 30 s). A dead or rate-limited environment, or a
+   live owner claim, DEFERS the run — see below — before a cent of the works legs is spent.
 1. **Estate refresh** — re-seed the artifact registry (`seed_estate.py`).
 2. **Packages + memories** — passport rows for every plugin, the CLI itself and every memory
    file; marketplace drift becomes owner-review proposals. Auto-apply exists but requires
@@ -215,9 +247,21 @@ therefore never halves Saturday's repair capacity.
 8b. **The home-skill lane** — the out-of-repo estate, after the repair loop and inside the
    same gates, metered by its own cap (`home_estate.py::run_home_skill_repairs`). Skipped
    without a single network call when its queue is empty.
-9. **Close-out (after the run row is closed)** — archive the transcripts of unfinished
-   repairs, dump the DB, prune to the newest 8 dumps. Each guarded on its own: a backup
-   failure can never rewrite an honest run row.
+9. **Close-out (after the run row is closed)** — the decoy leg, breaker leg B, the trial
+   close, then archive the transcripts of unfinished repairs, dump the DB, prune to the newest
+   8 dumps. Each guarded on its own: a backup failure can never rewrite an honest run row.
+
+### A deferred run, and its one retry
+A failed front gate closes the run `deferred` with `planned=done=skipped=0`,
+`meta.deferred_reason` (`owner_claim_live` / `preflight_dead` / `preflight_rate_limited`) and
+the report flag UP — "Saturday spent nothing and here is why" is the news the owner needs.
+A TIMER-triggered run then arms ONE transient timer,
+`systemd-run --on-calendar="<stamp> Europe/Kyiv" --unit=selfheal-retry-r<run_id> systemctl
+start selfheal-saturday.service`, for the next 03:00 Kyiv at least two hours ahead
+(`interlocks.py::next_retry_at`; the zone MUST ride in the stamp — a naive one resolves to the
+system zone). `state.retry_scheduled_at` caps it at one per 48 h, and any run that reaches the
+repair loop clears that key. A MANUAL run never schedules anything: the operator is at the
+keyboard and the CLI prints the reason.
 
 ## The home lane — the estate that lives outside the repo
 The 27 global skills under `~/.claude/skills` are registered artifacts, but `seed_estate.py`
@@ -388,13 +432,16 @@ landing. Code: `engine/trial.py` + `worktrees.py::create_trial_worktree`/`remove
 with two lines from `session-start.sh`:
 
 ```
-selfheal: doors=closed open=39 unreported-fixed=22
+selfheal: doors=open open=39 unreported-fixed=22
 selfheal: run 12 report pending — done 3 failed 1 reverted 1 skipped 4
 ```
 
 The second line means that session owes you the report IN CHAT before its own work — what was
 repaired, what failed, what was reverted and why, what is parked, and (during the trial) which
-branch to review. It nags at every session start until someone renders it, and a run left
+branch to review. The report covers EVERY unreported row, not just the newest run's: rows are
+grouped by run, newest first, then an «earlier fixes (no run recorded)» group, and each is
+rendered in full — one line per row, never collapsed into a counter (your ruling of
+2026-08-11). `store.py::mark_report_shown` stamps exactly that set in one transaction. It nags at every session start until someone renders it, and a run left
 unreported for 7 days becomes a repair the machine queues against itself. Vetoing is still just
 `git revert`.
 
@@ -447,7 +494,9 @@ uv run python -m tooling.selfheal.engine.conductor --run-type manual --skip-work
   `claude_proc.py` · `repair_queue.py` · `decoys.py` · `interlocks.py` · `worktrees.py` ·
   `works.py` (the Saturday LLM legs + the retro verbs) · `batteries.py` (the manifest, the
   runner, the judge, the sweep) · `hook_repair.py` (the two hook belts) · `trial.py` ·
-  `home_estate.py` (the out-of-repo lane: audit + content fix + its CLI)
+  `home_estate.py` (the out-of-repo lane: audit + content fix + its CLI) ·
+  `preflight.py` (the launch-path smoke probe) · `janitor.py` (the startup reaper) ·
+  `scheduler.py` (the ready queue) · `env_deaths.py` (what both lanes do after one)
 - Modules: `tooling/selfheal/` — `store.py` · `model.py` · `sanitize.py` · `checker.py` ·
   `packages.py` · `miner.py` · `retro.py` · `archive.py` · `journal.py` ·
   `journal_meta.py` (the pure friction counter) · `migrate_observations.py` ·
@@ -456,7 +505,7 @@ uv run python -m tooling.selfheal.engine.conductor --run-type manual --skip-work
   `seed_passport_findings.py` (the f6 parked-findings backfill)
 - Schema: `tooling/selfheal/db/migrations/` — `001_init.sql` · `002_f5a_expand.sql` ·
   `003_f5a_contract.sql` · `004_f5a_null_holes.sql` · `005_decoy_status.sql` ·
-  `006_tool_kind.sql`
+  `006_tool_kind.sql` · `007_engine_hardening.sql`
 - Batteries: `tooling/selfheal/batteries/` — `manifest.json` + seven `battery-*.sh`
 - Trigger: `tooling/selfheal/systemd/selfheal-saturday.{timer,service}`
 - Guards: `tests/test_selfheal_guards.py` · `tests/tooling/selfheal/`
