@@ -568,22 +568,103 @@ async def test_mark_report_shown_stamps_and_clears_atomically(
             run_id,
         )
 
+    # An OLDER run's rows are news too: the flag names only the newest run,
+    # so a per-run stamp let every earlier run's outcome leave the owner's
+    # channel silently (71 unreported `fixed` rows live, 2026-08-11).
+    older_run = await store.insert_run(run_type="test", triggered_by="test")
+    older = await store.insert_repair_seed(_repair("rep-old"))
+    assert older is not None
+    await selfheal_pool.execute(
+        "UPDATE repairs SET status = 'fixed', run_id = $2 WHERE id = $1",
+        older,
+        older_run,
+    )
+    # A `fixed` row with NO run at all — what `session-start.sh` counts, with
+    # no run filter, so a narrower set would nag forever (C1).
+    runless = await store.insert_repair_seed(_repair("rep-runless"))
+    assert runless is not None
+    await selfheal_pool.execute(
+        "UPDATE repairs SET status = 'fixed' WHERE id = $1", runless
+    )
+    # Unattributed CLOSED rows stay out: a retro rejection is not news.
+    closed = await store.insert_repair_seed(_repair("rep-closed"))
+    assert closed is not None
+    await selfheal_pool.execute(
+        "UPDATE repairs SET status = 'closed', close_label = 'obsolete', "
+        "close_reason = 'not news' WHERE id = $1",
+        closed,
+    )
+    # An `open` row is still moving — never stamped.
+    still_open = await store.insert_repair_seed(_repair("rep-open"))
+    assert still_open is not None
+    # A row whose meta is a jsonb ARRAY (five such rows exist live, from a bad
+    # `||`): `meta->>'reported_at'` is always NULL there, so without the type
+    # guard it would be re-stamped AND corrupted at every report (C2).
+    malformed = await store.insert_repair_seed(_repair("rep-malformed"))
+    assert malformed is not None
+    await selfheal_pool.execute(
+        "UPDATE repairs SET status = 'fixed', meta = '[{\"a\": 1}]'::jsonb "
+        "WHERE id = $1",
+        malformed,
+    )
+
     stamped = await store.mark_report_shown(run_id)
 
-    assert stamped == 2
+    assert stamped == 4  # 2 on the flagged run + the older one + the runless
     unstamped = await selfheal_pool.fetchval(
         "SELECT count(*) FROM repairs WHERE run_id = $1 "
         "AND meta ->> 'reported_at' IS NULL",
         run_id,
     )
     assert unstamped == 0
-    metrics = await selfheal_pool.fetchval(
-        "SELECT count(*) FROM metrics WHERE name = 'report_shown' "
+    for untouched in (closed, still_open):
+        assert (
+            await selfheal_pool.fetchval(
+                "SELECT meta ->> 'reported_at' FROM repairs WHERE id = $1", untouched
+            )
+            is None
+        )
+    assert (
+        await selfheal_pool.fetchval(
+            "SELECT jsonb_typeof(meta) FROM repairs WHERE id = $1", malformed
+        )
+        == "array"
+    )
+    metric = await selfheal_pool.fetchrow(
+        "SELECT value, meta FROM metrics WHERE name = 'report_shown' "
         "AND meta ->> 'run_id' = $1",
         str(run_id),
     )
-    assert metrics == 1
+    assert metric is not None
+    assert metric["value"] == 4
+    # Which runs the one report covered — the render set, named on the metric.
+    assert sorted(metric["meta"]["runs_covered"]) == sorted([run_id, older_run])
     assert await store.get_state("report_pending_run") is None
+
+
+async def test_equipping_a_revived_row_clears_its_reported_stamp(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    """A revived row's NEXT outcome is news again (§4.5)."""
+    await store.upsert_artifact(_artifact("revived.md"))
+    repair_id = await store.insert_repair_seed(
+        _repair("rep-revived", artifact_path="revived.md")
+    )
+    assert repair_id is not None
+    await selfheal_pool.execute(
+        "UPDATE repairs SET status = 'waiting', "
+        'meta = meta || \'{"reported_at": "2026-08-01"}\'::jsonb WHERE id = $1',
+        repair_id,
+    )
+
+    assert await store.equip_repair(repair_id, action="do it", probe="cmd: true")
+
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, meta FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None
+    assert row["status"] == "open"
+    assert "reported_at" not in row["meta"]
 
 
 async def _friction_row(

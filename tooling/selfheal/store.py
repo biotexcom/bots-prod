@@ -215,6 +215,9 @@ _EQUIP_REPAIR = """\
 UPDATE repairs SET
     action = $2,
     probe = $3,
+    -- A revived row's NEXT outcome is news again: without the strip it would
+    -- look pre-reported and never reach the owner's channel (§4.5).
+    meta = meta - 'reported_at',
     status = CASE
         WHEN status = 'proposal'
          AND artifact_id IS NOT NULL
@@ -595,26 +598,49 @@ class SelfhealStore:
             return int(row["id"]), merged.hits
 
     async def mark_report_shown(self, run_id: int) -> int:
-        """Stamp a run's rows as reported, record the metric, clear the flag.
+        """Stamp EVERY unreported row as reported, record the metric, clear the flag.
 
         ONE transaction, because clearing IS the stamp (design G4): a crash
         between the two halves must never leave "cleared but never shown".
         Returns how many repair rows were stamped.
+
+        The set is every TERMINAL row nobody has reported yet — not just the
+        flagged run's (§4.5). The flag names only the newest run, so a per-run
+        stamp let every earlier run's outcome leave the owner's channel in
+        silence; 71 `fixed` rows sat unreported when this shipped. A `fixed`
+        row with NO run id counts too, because that is exactly what
+        `session-start.sh` nags about (C1), while an unattributed `closed` row
+        (a retro rejection) is not news. `open`/`proposal` rows are still
+        moving and are never stamped.
+
+        The `jsonb_typeof` guard is a belt against five live rows whose meta a
+        bad `||` turned into an ARRAY: `meta->>'reported_at'` is always NULL
+        there, so without it they would be re-stamped and corrupted at every
+        report (C2).
         """
         async with self._pool.acquire() as conn, conn.transaction():
-            stamped: int = await conn.fetchval(
+            row = await conn.fetchrow(
                 "WITH touched AS ("
                 "  UPDATE repairs SET meta = meta || "
                 "    jsonb_build_object('reported_at', now()::text) "
-                "  WHERE run_id = $1 RETURNING id"
-                ") SELECT count(*) FROM touched",
-                run_id,
+                "  WHERE meta ->> 'reported_at' IS NULL "
+                "    AND jsonb_typeof(meta) = 'object' "
+                "    AND status IN ('fixed','reverted','waiting','closed','decoy') "
+                "    AND (run_id IS NOT NULL OR status = 'fixed') "
+                "  RETURNING id, run_id"
+                ") SELECT count(*) AS stamped, "
+                "       array_remove(array_agg(DISTINCT run_id), NULL) AS runs "
+                "FROM touched"
             )
+            assert row is not None  # count(*) always returns a row
+            stamped = int(row["stamped"])
             await conn.execute(
                 "INSERT INTO metrics (recorded_at, scope, name, value, meta) "
                 "VALUES (now(), 'estate', 'report_shown', $1, $2)",
                 float(stamped),
-                {"run_id": str(run_id)},
+                # `run_id` is the FLAGGED run; `runs_covered` is what the one
+                # report actually drained — the render set, on the record.
+                {"run_id": str(run_id), "runs_covered": list(row["runs"] or [])},
             )
             await conn.execute("DELETE FROM state WHERE key = $1", REPORT_PENDING_KEY)
         return stamped
