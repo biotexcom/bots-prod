@@ -2,197 +2,157 @@
 
 **Backlog row:** `docs/development/backlog.md` → §selfheal → "selfheal-engine-hardening".
 **Design:** `docs/development/plans/2026-08-11-selfheal-engine-hardening-design.md` (READ FIRST — the full spec).
-**Plan:** `docs/development/plans/2026-08-11-selfheal-engine-hardening-plan.md` (the 16-task TDD list — READ SECOND, it is the executor's script).
+**Plan:** `docs/development/plans/2026-08-11-selfheal-engine-hardening-plan.md` (the 16-task TDD list; three
+signature AMENDMENTS were written into it at Execute — each marked `AMENDED at Execute`).
 
 ## Checklist
 - [x] Design · commit `ee25a8030`
 - [x] Plan · commit `23371372b`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commits `8f5ebd21f` … `ed5715af6` (16 commits, one per task + the two rule commits)
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
-PRE-PHASE 1 before selfheal-ф7 (owner word 2026-08-11): a 10-item sanitary package for the
-selfheal conductor, hardening it against the environment deaths that killed runs 71/73/74 —
+PRE-PHASE 1 before selfheal-ф7: a 10-item sanitary package for the selfheal conductor,
+hardening it against the environment deaths that killed runs 71/73/74. All ten shipped —
 preflight probe, cheap-gates-first + defer-to-night, honest attempt accounting, heartbeat +
 startup janitor, catch-up owner report, ready-queue scheduler, two doctrine riders, breaker
-leg B mechanized, the checker phantom-citation regex fix (repair 550's true root cause), and
-rejection-reason feedback into attempt 2.
+leg B mechanized, the checker phantom-citation regex fix, and rejection-reason feedback into
+attempt 2.
 
 ## LOCKED decisions
-Design-stage (unchanged, all still current):
-- Attempt 2 receives the verifier's rejection REASON only, NEVER the failed diff — owner-
-  committed in the seed (`a7fdaaae8`); the four literature citations were re-verified at
-  arxiv.org during Design (2607.26117 · 2605.08563 · 2303.11366 · 2303.17651).
-- Env death := `ok=False AND tokens==0 AND error != "timeout"`; consumes NO attempt; per-row
-  cap 4 → parks `waiting` with `meta.env_death_cap`; 2 CONSECUTIVE env deaths abort the run
-  with `limit_hit='env'` (design §2 fork 3, §4.3).
-- Deferral = transient `systemd-run` timer to the next 03:00 Europe/Kyiv, ONE retry per 48 h
-  (state key `retry_scheduled_at`), TIMER-triggered runs only; MANUAL runs never schedule —
-  they close `deferred` with the reason printed (protects the owner's drain-session pattern).
-- Scheduler = in-process ready-queue (workers pull the next non-conflicting row), conflict set
-  = declared path ∪ grant roots; `batch_by_nonoverlap` DELETED; `merge_lock` + budget check +
-  D22 order preserved (§4.6).
-- Breaker leg B: ≥3 quality failures in trailing 7 d close the doors; carve-outs =
-  `FRESHNESS_ROT_CLASSES` {skill_content_stale, rot_ttl_expired} (owner's fact-rot ruling
-  2026-08-11) + `RECURRENCE_UNRELIABLE_CLASSES` {rot_symbol_drift}; REVERTS always count.
-- Item 9's diagnosis is the CHECKER REGEX, not the rule file — proven live again at Plan:
-  `_CITATION.findall` over `.claude/rules/selfheal.md` returns
-  `['.claude/approved-config.sh']` today and `[]` with the `(?![\w])` boundary, losing that
-  phantom and nothing else.
-- Frozen limits (D22) untouched everywhere; every new constant is an engineering default.
-- OOM pre-guard NOT in scope (offered, owner did not take it) — journaled as repair 803.
+Design + Plan stage (unchanged, all still current — see the previous hand-off revision in
+`git show 4fbf61f9e` for their full text): attempt 2 gets the REASON never the diff · env
+death := `ok=False AND tokens==0 AND error != "timeout"` · deferral = transient `systemd-run`
+timer, timer-triggered runs only · scheduler = in-process ready queue · breaker leg B with the
+two carve-out sets · item 9's diagnosis is the CHECKER REGEX · frozen limits untouched · the
+OOM pre-guard stays out of scope (repair 803) · **the catch-up report is rendered IN FULL,
+never collapsed into a counter** (owner's ruling «Б», 2026-08-11).
 
-Plan-stage (NEW — each carries its evidence; full reasoning in the plan's §3 Clarify log):
-- **OWNER RULING 2026-08-11 («Б») — the catch-up report is rendered IN FULL.** He was shown
-  both shapes in chat (compact tail vs every row) and chose every row: id · artifact path ·
-  the row's one-line summary/reason, grouped by run, newest first, then the run-less group.
-  Nothing is collapsed into a counter, however long the first catch-up runs (≈77 lines once,
-  then normal weekly reports). This CORRECTS the design's §4.5 «compact catch-up tail»
-  wording, which was edited in the same commit; the rule text T14 writes must say it in words
-  and its guard asserts the phrase, so a later session cannot «tidy» a long report away.
-- **C1 — the catch-up stamp set is wider than the design's.** It also covers `fixed` rows with
-  `run_id IS NULL`. Evidence: `.claude/hooks/session-start.sh:14-15` counts
-  `status='fixed' AND meta->>'reported_at' IS NULL` with NO run filter, so the design's
-  narrower set would pin that line at a permanent, undrainable 33 (live: 71 unreported fixed
-  rows, only 38 carry a run id). Unattributed `closed` rows stay OUT.
-- **C3 — the test shim's `error` mode gains token usage** so it models a REAL failed session;
-  `crash` (exit 3, zero tokens) is the env-death fixture. Without this, `is_env_death` would
-  reclassify two existing tests' fixtures (`test_conductor.py:643`,
-  `test_home_estate_fix.py:355`).
-- **C4 — the ready-queue DRIVER lives in a new `engine/scheduler.py`** with callback seams
-  (`process` / `conflict_key` / `should_stop` / `on_skipped`), not inside `conductor.py`:
-  that file is 1086 lines, already 86 over the house 1000-line cap. Every §4.6 invariant is
-  preserved; the pure `pick_next_ready` predicate sits beside `overlaps` in `repair_queue.py`.
-- **C5 — the deferral helpers live in `engine/interlocks.py`** (`next_retry_at`,
-  `may_schedule_retry`, `schedule_retry`, `RETRY_SCHEDULED_AT_KEY`) — the file the design's §3
-  table already names for item 2.
-- **C7 — `insert_run` gains `pid: int | None = None`** defaulting to `os.getpid()`: 13 call
-  sites exist (12 in `tests/**`), and a required parameter would churn all of them.
-- **C8 — the systemd calendar stamp is zone-qualified**: `f"{when:%Y-%m-%d %H:%M:%S} Europe/Kyiv"`.
-  Proven live at Plan: the naive form resolved to 03:00 **UTC** (the system zone), the
-  zone-qualified form to the intended Kyiv instant.
+Execute stage (NEW — each is a SIGNATURE decision, no behaviour changed; all three are written
+into the plan doc beside the interface they replace):
+- **`build_preflight_launch` / `run_preflight` take no `limits`.** The probe's three numbers
+  (1 turn · $0.25 · 180 s) are its own constants and no frozen limit binds it; a parameter
+  kept "for later" is speculative (`CLAUDE.md`: no speculative abstraction).
+- **`_front_gates(config, tally)` — no `store`.** The gates only read the checkout and the CLI;
+  every DB write of a deferral happens in `_defer_run`, which does take the store.
+- **The rejection reason rides on `repair.verdict_reason`, not a `rejection_reason=` parameter.**
+  The planned parameter pushed `build_fixer_launch`, `build_home_fixer_launch` and the home
+  lane's `_fix_in_worktree` to 9 arguments — one over the house PLR0913 cap of 8, which is
+  fixed by extraction and never by `# noqa`. Callers pass `replace(repair, verdict_reason=…)`
+  when this run produced a fresher refusal.
+- **`env_deaths.py` exists** (not in the plan): T5's and T6's env-death bookkeeping were the
+  same six lines, so they were extracted before T6's commit (dev-execute §2 twin check).
+- **The test shim gained two knobs** — `CLAUDE_SHIM_PREFLIGHT` (the health probe answers on its
+  own knob, so a failing FIXER mode is not a dead environment) and `CLAUDE_SHIM_COMMIT=perid`
+  (each fixer commits its OWN marker file, so two repairs can land in one run). `crash` now
+  also kills the AUDIT and VERIFIER launches — it models a process death, which no launch kind
+  survives.
 
 ## SCOPE of next step
-Execute stage: work the plan's T1 → T16 in order, one commit per task, TDD (failing test →
-run → minimal implementation → run → commit). New files: `tooling/selfheal/engine/preflight.py`,
-`engine/janitor.py`, `engine/scheduler.py`, `db/migrations/007_engine_hardening.sql`,
-`tests/tooling/selfheal/engine/test_preflight.py` · `test_janitor.py` · `test_scheduler.py`.
-Edited: `engine/conductor.py`, `engine/launchers.py`, `engine/claude_proc.py`,
-`engine/repair_queue.py`, `engine/interlocks.py`, `engine/home_estate.py`, `store.py`,
-`retro.py`, `checker.py`, `tests/tooling/selfheal/conftest.py` + the engine tests,
-`tests/test_selfheal_guards.py`. Door-contract rule edits: `.claude/rules/selfheal.md`,
-`.claude/rules/timezone.md`. Spec sync: `docs/system/tooling/selfheal.md`. One DB data-op
-(T12). Nothing under `apps/`, `libs/`, `webapp/`.
+Post-work stage: the strict sequential quality gate over this phase's diff —
+`git diff a29a8a99e..HEAD` (37 files: `tooling/selfheal/**`, `tests/tooling/selfheal/**`,
+`tests/test_selfheal_guards.py`, `tests/test_rule_guards_drift.py`, `.claude/rules/selfheal.md`,
+`.claude/rules/timezone.md`, `docs/system/tooling/selfheal.md`). Nothing under `apps/`, `libs/`
+or `webapp/` was touched. Post-work also owns the reviewer fan-out that Execute deliberately
+does not do (owner 2026-07-08), and the phase deletion + next-phase seed.
 
 ## READ-FIRST
-1. The plan `docs/development/plans/2026-08-11-selfheal-engine-hardening-plan.md` IN FULL —
-   it names every file, interface, test, command and expected value; §3 (Clarify log) and §7
-   (numbers to re-measure) are the two sections that must not be skimmed.
-2. The design §4 in full — the plan implements it and never restates its reasoning.
-3. `tests/tooling/selfheal/conftest.py` — the `selfheal_pool` throwaway DB and the
-   `claude_shim` env knobs; every engine test rides these two, and T5 CHANGES the shim.
-4. `tooling/selfheal/engine/conductor.py` — `_run_workload` / `_run_with_pool` /
-   `_process_repair` / `_attempt_repair` / `_verify_and_land`: T4, T5, T7 and T10 all land here.
-5. `.claude/rules/selfheal.md` §The report + §Circuit breaker — the two blocks T14 edits under
-   the door contract.
+1. This file's GOTCHAS, then `docs/development/ledger.md` — the Execute step ledger carries the
+   re-measured live numbers, the twin-check verdict and the radar result.
+2. `docs/system/tooling/selfheal.md` — it now describes the SHIPPED machine (front gates,
+   deferral + retry, janitor, ready queue, both breaker legs, catch-up report). Any review
+   claim about how the machine behaves should be checked against it first.
+3. `tooling/selfheal/engine/conductor.py` — `_run_with_pool` (janitor → run row → heartbeat),
+   `_run_workload` (front gates FIRST), `_process_repair` (the tri-state loop) and
+   `_verify_and_land` (verifier env death before the red branch).
+4. The four new modules, small and self-contained: `engine/preflight.py`, `engine/janitor.py`,
+   `engine/scheduler.py`, `engine/env_deaths.py`.
+5. `.claude/rules/selfheal.md` §Circuit breaker + §The report + «Reference freshness» — the
+   three blocks the door contract shipped, with their four guards in
+   `tests/test_selfheal_guards.py`.
 
 ## GOTCHAS
-Carried from Design and re-verified at Plan:
-- `require-selfverify.sh` blocks a combined `git add && git commit` for plan/design docs —
-  stage and commit in SEPARATE Bash calls (hit live in both sessions).
-- Migration discipline: the new file must REBUILD the two CHECKs (drop + add), never edit 001;
-  the conductor self-applies migrations at start, so the schema ships with the code commit.
-  Free migration number: run `ls tooling/selfheal/db/migrations/` (007 was free on 2026-08-11).
-  The two constraint names are `runs_status_check` / `runs_limit_hit_check` — re-read them with
-  `psql -d selfheal -c "\d runs"` before writing the DROPs; a wrong name aborts the migration
-  transaction and the conductor dies at start.
-- `mark_report_shown`'s guard `test_store.py::test_mark_report_shown_stamps_and_clears_atomically`
-  is CITED by `.claude/rules/selfheal.md:86` — EXTEND it, keep the name.
-- `works.py` and `home_estate.py` import conductor types under `TYPE_CHECKING` only — keep the
-  one-way arrow when adding scheduler/tally fields; `engine/scheduler.py` must import NOTHING
-  from the conductor (that is why it takes callbacks).
-- The claim gate runs TWICE by design (front fail-fast + pre-loop correctness) — do not
-  "simplify" to one call: the works legs take 30–60 min and the owner can claim mid-run.
-- Decoys are exempt from the vacuous-probe pre-run — keep them exempt from any new pre-launch
-  check too (their verifier exam must always run).
-- Verifier env death is checked BEFORE `parse_verdict`'s empty answer becomes an honest red.
-- Trial branches (`selfheal/trial-run-*`) are deliverables: the janitor removes trial
-  WORKTREES but never those branches (`remove_trial_worktree` precedent).
-- The 1500-char rejection cap + the «approach fresh» line are part of the LOCKED
-  anti-anchoring decision, not styling.
+Carried and re-verified at Execute:
+- `require-selfverify.sh` blocks a combined `git add && git commit` when a plan/design doc is
+  staged — hit again this session at T4. Stage and commit in SEPARATE Bash calls.
+- The claim gate runs TWICE by design (front gate + pre-loop) — do not "simplify" to one call.
+- Trial BRANCHES are deliverables: the janitor removes trial WORKTREES and keeps the branches.
+- Decoys stay exempt from the vacuous-probe pre-run and from every new pre-launch check.
 
-Found at Plan (all new — none of these is in the design):
-- **`_Tally.did_something` must count a deferral.** The design promises the deferred run row
-  carries `report_pending=True`, but that flag is computed from planned+skipped+demoted+sweep —
-  all zero on a deferred run. Without the fix (plan C6) the owner never learns why Saturday
-  did nothing.
-- **Five repair rows carry a malformed `meta`** (ids 550, 738, 764, 780, 801 — four jsonb
-  ARRAY, one jsonb STRING, all from the seed session's bad `||`). `meta || jsonb_build_object(…)`
-  APPENDS to an array instead of merging, and `meta->>'reported_at'` on an array is always
-  NULL, so 738 and 764 would be re-stamped and corrupted at every report. Two belts, both in
-  the plan: a `jsonb_typeof(meta) = 'object'` guard in the SQL and T12's repair of all five.
-  Re-list before acting: `psql -d selfheal -c "SELECT id, jsonb_typeof(meta) FROM repairs WHERE jsonb_typeof(meta) <> 'object'"`.
-- **`batch_by_nonoverlap` has FOUR consumers, not three** — the design's deletion list missed
-  `tests/tooling/selfheal/engine/test_properties.py:120-133` (a hypothesis property). T7
-  rewrites it over `pick_next_ready`; re-grep before that commit.
-- **The phantom sweep closes THREE rows, not one** — 550 (`.claude/rules/selfheal.md`), 551
-  (`.claude/hooks/config-change-watchman.sh`), 784 (`.claude/hooks/lib-config-sha.sh`); all
-  three were probed with the fixed regex at Plan and lose the phantom and nothing else.
-  **Consequence for pre-phase 2:** row 551 is listed as a hook-shadow PILOT in the backlog —
-  it evaporates because it was never a real defect. Pilots 457, 332/436 and 719 remain.
-- **Leg B's first-deploy precondition ages** — re-run BOTH queries at Execute (they are in the
-  plan's T10 and §7) before wiring the trip. Measured 2026-08-11: 0 reverts + 1 countable
-  recurrence → leg B computes 1, no trip. If the sum is ≥3 at Execute, STOP and tell the owner.
-- **Ruff caps are the real constraint in `tooling/`, not the file-length ratchet.** The
-  1000-line cap and the noqa ratchet scan `apps` + `libs` only
-  (`tooling/dry/common/paths.py:6`), so `conductor.py` at 1086 lines is unpinned — but
-  C901/PLR0912/PLR0915 still apply to changed files via `/lint`, and a `# noqa` is forbidden.
-  The plan's T5 writes the `_record_red` extraction in ADVANCE because `_verify_and_land`
-  would otherwise land at 11 of the 12 allowed branches.
-- The started/completed pairing guard scans `apps`/`libs`/`scheduled_jobs.py` only
-  (`tests/test_rule_guards_drift.py:199`) — the new engine events are outside it, so pairing
-  them is a norm the reviewer enforces, not a test.
+Found at Execute (all new):
+- **The front gate changes what a doors-open test means.** Any conductor test with the doors
+  OPEN now runs the preflight through the shim. A test that wants a dead environment patches
+  `conductor_mod.run_preflight` (or sets `CLAUDE_SHIM_PREFLIGHT=crash`); a test that wants a
+  failing FIXER uses `CLAUDE_SHIM_MODE=error`. Conflating the two is what silently deferred 20
+  existing tests mid-phase.
+- **A foreign-live owner claim now DEFERS the whole run** instead of running the works and
+  skipping only the repair loop. `test_owner_foreign_live_claim_skips_the_repair_loop` asserts
+  the new truth; the run row carries `meta.deferred_reason='owner_claim_live'`.
+- **`_final_status` takes the whole tally now** (it needs `deferred_reason`), not `limit_hit`.
+- **jscpd's `minTokens: 100` cannot see a six-line twin.** The radar was 0 pairs all phase
+  while a real twin existed — the `grep -rn "def <name>"` trigger is what caught it.
+- **The `tests/` mypy ratchet was ALREADY red at phase start** (29 vs a ceiling of 27, measured
+  on `a29a8a99e` in a scratch worktree). This phase fixed its own 3 errors plus 3 pre-existing
+  ones and re-baselined the ceiling DOWN to 26. Journal row 806 records the detection gap.
+- **`test_skill_size_drift.py::test_skill_and_command_files_within_house_cap` is RED and is not
+  this phase's doing:** `.claude/skills/dev-plan/SKILL.md` is 284 lines against the 250 cap and
+  was 284 before this phase; the machine's own repair 729 (`00251eed3`) pushed it over. Queued
+  as launchable repair **809**. Post-work will meet this red — do not attribute it to the diff.
+- **A rule file's line count is the cap, so prose can be re-wrapped to reclaim lines** — the
+  ruler went 107 → 84 lines with identical content. Consequence: a guard asserting a rule
+  PHRASE must normalise whitespace, or a re-wrap silently breaks it (that is why
+  `test_the_report_rule_promises_the_catch_up_set_in_full` joins the text before asserting).
+- **Passing a pre-dumped JSON string to a jsonb column through this pool writes a jsonb
+  STRING** (the codec dumps it again) — that is exactly how the five malformed metas were born,
+  and the first attempt of T12's repair reproduced it. Pass the dict.
+- Free migration number: run `ls tooling/selfheal/db/migrations/` (007 was taken by this phase).
+- Live counts age: re-derive them with the queries in the ledger's «Numbers re-measured» table,
+  never from a copied number.
 
 ## NOT DONE / residual (mandatory)
-- No code written, no tests written, no DB row touched — Plan produced the plan doc, the
-  ledger, this hand-off and ONE journal row (repair 804).
-- The `systemd-run` retry was smoke-tested at Plan (transient timer created, both timestamp
-  forms compared, units stopped) but the FULL path — a deferred run arming a retry that
-  actually starts `selfheal-saturday.service` at 03:00 Kyiv — has never run end to end. T4
-  covers it with a recorder-patched unit test; the live end-to-end fires only on the first
-  real deferral. Stated as a known ceiling, not a tick.
-- The catch-up total (77 rows) is a Plan-time count, not a post-deploy measurement; the plan's
-  §7 carries the queries to re-derive it at Execute.
-- `docs/system/tooling/selfheal.md` line 12 still says «Today the **doors are closed**», false
-  since 2026-08-01 — the correction is T15's, not done yet.
-- Observations journaled this session: **1** (repair 804 — `dev-plan` §3 mandates reading all
-  13 dry card shards even for a phase whose whole zone is outside the dry registry; the reuse
-  probe already answers the same question in one line).
+- **The suite is not fully green:** 9841 passed, **1 failed** — the pre-existing `dev-plan`
+  size-cap red described above (repair 809). Everything this phase wrote is green.
+- **Nothing is deployed.** `master` only; the selfheal machine runs from the checkout, so the
+  code is live for the NEXT run, but no `main` merge happened and none was asked for.
+- **The janitor has not reaped anything yet.** The 32 zombie `running` rows are still there by
+  design — the janitor runs at the start of a REAL conductor pass, never from the test suite.
+  Verify after the first run: `psql -d selfheal -tAc "SELECT count(*) FROM runs WHERE
+  status='running' AND finished_at IS NULL"` → expect 0.
+- **The catch-up report has not been rendered.** The stamp set is 75 rows today (the plan's 77
+  counted two rows that were already reported, hidden behind their malformed meta). The first
+  attended session after the next run renders them — in full, per the owner's ruling.
+- **The systemd retry has never fired end to end.** T4 pins it with a recorder-patched unit
+  test and the argv form was proven live at Plan; a real deferral arming a real timer that
+  really starts `selfheal-saturday.service` has still not happened. Stated as a known ceiling.
+- **Leg B has never tripped** (it computes 1 against a threshold of 3 on today's data) — the
+  trip path is covered by `test_three_quality_failures_close_the_doors`, not by a live event.
+- **The preflight's false-green ceiling is unchanged**: it proves the LAUNCH PATH, not that a
+  45-minute fixer session will survive. Mid-run death is item 3's fuse, by design.
+- Observations journaled this session: **4** (805 the data-op · 806 the ratchet detection gap ·
+  807 the rule edits · 809 the dev-plan cap breach, opened as launchable work).
 
 ## Self-review (mandatory)
-- **MISSED at first pass, caught on the fresh-eyes read:** I wrote T9's Definition-of-Done as
-  a flat "77 rows stamped" before noticing that two of the five malformed-meta rows are
-  `fixed` rows inside that very set — with the type guard they would NOT be stamped unless T12
-  runs first. The DoD now states the dependency instead of a number that would have read as a
-  failure at Execute.
-- **TIME leak:** ~2000 lines of dry card shards read in full for a phase whose zone the dry
-  registry deliberately excludes. Journaled as repair 804 rather than silently skipped —
-  the rule is what needs the carve-out, not the reading discipline.
-- **SIMPLER:** the deferral went through two homes (a private conductor helper, then a
-  separate `engine/deferral.py`) before landing in `interlocks.py` — which the design's own §3
-  file list had named from the start. Reading the design's table column instead of only its §4
-  prose would have saved the detour.
-- **DID TWICE:** the `batch_by_nonoverlap` consumers were enumerated once from the design and
-  again by repo-wide grep; the second pass is what found the fourth site. Keeping the grep as
-  the authority (never the design's list) is the habit worth carrying.
+- **MISSED at first pass:** I wired the front gates (T4) without predicting that the shim's
+  failure modes would also kill the PROBE — 20 conductor tests went red at once and I diagnosed
+  them one by one before seeing the single cause. Reading the shim's dispatch order BEFORE
+  adding a new launch kind would have shown it in a minute: the shim branches on argv, and I
+  added a launch whose argv no branch owned.
+- **DID TWICE:** the env-death bookkeeping was written for the repo lane, then written again
+  for the home lane before I extracted it. The plan even flagged both lanes as lockstep; the
+  extraction should have been part of T5, not a T6 correction.
+- **SIMPLER:** three separate signature amendments (T3, T4, T8) all had the same root — the
+  plan sketched parameters that the house caps or plain YAGNI then rejected. A plan that
+  writes signatures should count their arguments against PLR0913 while writing them.
+- **TIME leak:** ~15 minutes proving the `tests/` mypy ratchet was already red (a scratch
+  worktree + a full `mypy tests/` run) — unavoidable to make an honest claim, but it would
+  have been free if any earlier stage ran the ratchets. That is what journal row 806 is for.
 
 ## NEXT
-Execute — invoke `dev-execute` → work `docs/development/plans/2026-08-11-selfheal-engine-hardening-plan.md`
-T1→T16, one commit per task.
+Post-work — invoke `dev-post-work` → the audit chain over `git diff a29a8a99e..HEAD`, then the
+phase deletion + next-phase seed.
 
 ## OUT of scope
-The OOM cause itself (repair 803 holds the pre-guard idea) · hook-shadow (pre-phase 2, its own
-design) · the full drift recurrence/seed-key semantics repair (repair 802) · any frozen-limit
-change · `settings.json` and hook WIRING (forever the owner's) · bot code (`apps/`, `libs/`,
-`webapp/` — the phase only READS `classify_error` and `libs/core/timezone.py`) · any spec
-refresh beyond the sections the plan's T15 names.
+The OOM cause itself (repair 803) · hook-shadow (pre-phase 2, its own design) · the drift
+recurrence/seed-key semantics repair (repair 802) · the `dev-plan` size-cap fix (repair 809 —
+another artifact's repair, Tier 3) · any frozen-limit change · `settings.json` and hook WIRING ·
+bot code (`apps/`, `libs/`, `webapp/`) · any deploy or `main` merge.
