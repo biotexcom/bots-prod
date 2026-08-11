@@ -47,7 +47,8 @@ import structlog
 
 from libs.core.logging_config import setup_logging
 from tooling.selfheal.db.pool import open_selfheal_pool
-from tooling.selfheal.engine.claude_proc import ClaudeOutcome, run_claude
+from tooling.selfheal.engine.claude_proc import ClaudeOutcome, is_env_death, run_claude
+from tooling.selfheal.engine.env_deaths import note_env_death
 from tooling.selfheal.engine.interlocks import load_door_map
 from tooling.selfheal.engine.launchers import (
     PASSPORT_AUDIT_MODEL,
@@ -107,9 +108,21 @@ AuditVerdict = Literal["clean", "stale"]
 #: edit had to be rolled back — both leave the row open for the next attempt.
 #: `unrestored` is the rollback ITSELF failing: the row is left for a human
 #: (an urgent row names it) and the loop never retries it.
+#: `env_death` is the tri-state's third leg (§4.3): the session died without
+#: doing any paid work, so the attempt is NOT recorded — the estate is still
+#: rolled back, because the fixer may have edited before it died.
 HomeOutcome = Literal[
-    "stamped", "findings_filed", "fixed", "restored", "failed", "unrestored"
+    "stamped",
+    "findings_filed",
+    "fixed",
+    "restored",
+    "failed",
+    "unrestored",
+    "env_death",
 ]
+
+#: How one row's whole pass ended, as `run_home_skill_repairs` counts it.
+WorkResult = Literal["settled", "exhausted", "env_death"]
 
 _STALE_CLASS = "skill_content_stale"
 #: A `model_opinion` green is provisional until N clean later uses — the same
@@ -349,6 +362,13 @@ async def run_passport_audit(
     )
     outcome = await run_claude(launch, claude_bin=context.config.claude_bin)
     context.tally.charge_home(cost_usd=outcome.cost_usd, tokens=outcome.tokens)
+    if is_env_death(outcome):
+        # An audit that never RAN is not an audit that found nothing — and it
+        # changes nothing on disk, so there is nothing to roll back.
+        logger.warning(
+            "home_audit_env_death", repair_id=repair.repair_id, error=outcome.error
+        )
+        return "env_death"
     if not outcome.ok:
         logger.warning(
             "passport_audit_completed",
@@ -581,14 +601,16 @@ async def run_home_skill_repairs(context: HomeContext) -> HomeSummary:
             summary = replace(summary, skipped=summary.skipped + 1)
             continue
         summary = replace(summary, planned=summary.planned + 1)
-        done = await _work_one(
+        result = await _work_one(
             context, repair, worker_n=worker_n, fact_sheet=fact_sheet
         )
-        if done:
+        if result == "settled":
             summary = replace(summary, done=summary.done + 1)
-        else:
+        elif result == "exhausted":
             await _demote_home(context, repair, limits.attempts_per_repair)
             summary = replace(summary, demoted=summary.demoted + 1)
+        # `env_death`: the row is untouched and stays OPEN for the next run —
+        # neither done nor demoted, because nothing was ever attempted.
     logger.info(
         "home_lane_completed",
         planned=summary.planned,
@@ -602,8 +624,8 @@ async def run_home_skill_repairs(context: HomeContext) -> HomeSummary:
 
 async def _work_one(
     context: HomeContext, repair: QueuedRepair, *, worker_n: int, fact_sheet: str
-) -> bool:
-    """Attempt one home row up to the frozen cap. True when it is settled.
+) -> WorkResult:
+    """Attempt one home row up to the frozen cap; say how it ended.
 
     ONE retry policy for both branches — the audit and the content fix differ
     in what they do, never in how many chances they get.
@@ -617,7 +639,7 @@ async def _work_one(
                 spent_usd=context.tally.home_cost_usd,
                 repair_id=repair.repair_id,
             )
-            return False
+            return "exhausted"
         outcome = (
             await run_passport_audit(
                 context, repair, fact_sheet=fact_sheet, attempt=attempt
@@ -628,13 +650,24 @@ async def _work_one(
             )
         )
         if outcome in ("stamped", "findings_filed", "fixed"):
-            return True
+            return "settled"
+        if outcome == "env_death":
+            # The same rule as the repo lane: no attempt consumed, no
+            # demotion — but the row's death count and the run's fuse move.
+            await note_env_death(
+                context.store,
+                context.pool,
+                repair,
+                run_id=context.run_id,
+                tally=context.tally,
+            )
+            return "env_death"
         if outcome == "unrestored":
             # The live tree may be corrupted and an URGENT row already names
             # it. A retry would back up the corruption as the new known-good
             # baseline — a human settles this one, never the loop.
-            return True
-    return False
+            return "settled"
+    return "exhausted"
 
 
 async def rerun_probe(
@@ -911,6 +944,28 @@ async def _restore_and_fail(
     return outcome
 
 
+async def _restore_after_env_death(
+    context: HomeContext, repair: QueuedRepair, backup: SkillBackup
+) -> HomeOutcome:
+    """Roll the skill back WITHOUT recording an attempt (§4.3).
+
+    The estate must return to its pre-attempt state — the fixer may have
+    edited before its process died — but nothing is booked against the row:
+    an environment death is not a failed attempt. A failed restore still
+    outranks everything and goes to a human, exactly as elsewhere.
+    """
+    if not await asyncio.to_thread(restore_skill, backup):
+        logger.error(
+            "home_fix_restore_failed",
+            repair_id=repair.repair_id,
+            snapshot=str(backup.root),
+        )
+        await _open_restore_failure(context, repair, backup)
+        return "unrestored"
+    logger.warning("home_fixer_env_death", repair_id=repair.repair_id)
+    return "env_death"
+
+
 async def _fix_in_worktree(
     context: HomeContext,
     repair: QueuedRepair,
@@ -942,6 +997,8 @@ async def _fix_in_worktree(
         await context.store.merge_repair_meta(
             repair.repair_id, {"fixer_session_id": outcome.session_id}
         )
+    if is_env_death(outcome):
+        return await _restore_after_env_death(context, repair, backup)
     if not outcome.ok:
         return await _restore_and_fail(
             context,

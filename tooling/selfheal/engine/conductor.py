@@ -41,8 +41,6 @@ from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.db.pool import open_selfheal_pool
 from tooling.selfheal.engine.batteries import sweep_all_batteries
 from tooling.selfheal.engine.claude_proc import (
-    CONSECUTIVE_ENV_DEATHS_ABORT,
-    ENV_DEATH_CAP,
     ClaudeOutcome,
     is_env_death,
     run_claude,
@@ -54,6 +52,7 @@ from tooling.selfheal.engine.decoys import (
     pick_decoys,
     plant_decoys,
 )
+from tooling.selfheal.engine.env_deaths import note_env_death
 from tooling.selfheal.engine.home_estate import (
     HomeContext,
     rerun_probe,
@@ -848,52 +847,19 @@ async def _process_repair(
         outcome = await _attempt_repair(context, repair, spec, attempt, worker_n)
         if outcome.kind == "env_death":
             # The machine never got to try: the row stays exactly as it was.
-            await _note_env_death(context, repair)
+            await note_env_death(
+                context.store,
+                context.pool,
+                repair,
+                run_id=context.run_id,
+                tally=context.tally,
+            )
             return
         # A REAL outcome — the environment is demonstrably alive again.
         context.tally.env_deaths_in_a_row = 0
         if outcome.kind == "done":
             return
     await _demote(context, repair, limits.attempts_per_repair)
-
-
-async def _note_env_death(context: _RunContext, repair: QueuedRepair) -> None:
-    """Count an environment death: per-row cap, then the run-level fuse."""
-    tally = context.tally
-    tally.env_deaths_in_a_row += 1
-    previous: int | None = await context.pool.fetchval(
-        "SELECT coalesce((meta ->> 'env_deaths')::int, 0) FROM repairs WHERE id = $1",
-        repair.repair_id,
-    )
-    deaths = (previous or 0) + 1
-    await context.store.merge_repair_meta(
-        repair.repair_id,
-        {"env_deaths": deaths, "last_env_death_run": context.run_id},
-    )
-    logger.warning("repair_env_death", repair_id=repair.repair_id, env_deaths=deaths)
-    if deaths >= ENV_DEATH_CAP:
-        await _park_poisoned_row(context, repair)
-    if tally.env_deaths_in_a_row >= CONSECUTIVE_ENV_DEATHS_ABORT:
-        tally.limit_hit = "env"
-        logger.warning("run_aborted_env_deaths", in_a_row=tally.env_deaths_in_a_row)
-
-
-async def _park_poisoned_row(context: _RunContext, repair: QueuedRepair) -> None:
-    """Take a row that keeps killing the CLI out of the queue, named."""
-    await context.store.record_attempt_result(
-        repair.repair_id,
-        AttemptResult(
-            # attempts UNCHANGED: the row was never actually attempted.
-            attempts=repair.attempts,
-            status="waiting",
-            run_id=context.run_id,
-            tokens=0,
-            cost_usd=0.0,
-            verdict="red",
-        ),
-    )
-    await context.store.merge_repair_meta(repair.repair_id, {"env_death_cap": True})
-    logger.warning("env_death_cap_reached", repair_id=repair.repair_id)
 
 
 def _budget_exhausted(context: _RunContext) -> bool:

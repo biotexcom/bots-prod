@@ -486,3 +486,36 @@ async def test_an_unexpected_crash_mid_fix_still_restores_the_skill(
         await run_home_content_fix(context, repair, attempt=1, worker_n=0)
 
     assert (skill / "SKILL.md").read_text(encoding="utf-8") == _ORIGINAL
+
+
+async def test_a_home_spawn_death_consumes_no_attempt(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox_repo: Path,
+    home: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Run 71 burned the home lane's attempts the same way the repo lane's.
+
+    The estate still rolls back — the shim edits the skill BEFORE it dies —
+    but nothing is recorded against the row: the machine never got to try.
+    """
+    skill = home / "skills" / "target"
+    repair = await _seed(selfheal_pool, skill, probe="text: judge the diff")
+    context = await _context(
+        selfheal_pool, claude_shim, repo=sandbox_repo, home=home, tmp_path=tmp_path
+    )
+    monkeypatch.setenv("CLAUDE_SHIM_HOME_WRITE", str(skill / "SKILL.md"))
+    monkeypatch.setenv("CLAUDE_SHIM_MODE", "crash")
+
+    outcome = await run_home_content_fix(context, repair, attempt=1, worker_n=0)
+
+    assert outcome == "env_death"
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, attempts, meta FROM repairs WHERE id = $1", repair.repair_id
+    )
+    assert row is not None
+    assert row["status"] == "open"
+    assert row["attempts"] == 0
+    assert (skill / "SKILL.md").read_text(encoding="utf-8") == _ORIGINAL

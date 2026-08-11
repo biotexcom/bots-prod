@@ -426,3 +426,29 @@ async def test_the_budget_cap_stops_the_lane_mid_queue(
     assert summary.planned == 1
     assert summary.done == 1
     assert summary.skipped == 1  # the budget stop, before any spend on row 2
+
+
+async def test_an_audit_spawn_death_consumes_no_attempt(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An audit that never ran is not an audit that found nothing (§4.3)."""
+    path = _live_skill(tmp_path, "target")
+    repair_id = await _seed_home_skill(selfheal_pool, path)
+    context = await _context(selfheal_pool, claude_shim, tmp_path)
+    monkeypatch.setenv("CLAUDE_SHIM_MODE", "crash")
+
+    outcome = await run_passport_audit(
+        context, await _only_repair(selfheal_pool, path), fact_sheet=_SHEET
+    )
+
+    assert outcome == "env_death"
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, attempts, verdict FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None
+    assert row["status"] == "open"
+    assert row["attempts"] == 0
+    assert row["verdict"] is None

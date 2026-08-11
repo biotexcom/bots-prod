@@ -116,6 +116,12 @@ fi
 for arg in "$@"; do
   case "$arg" in
     *"PASSPORT AUDIT"*)
+      # `crash` is a PROCESS death — it kills any launch kind, audits and
+      # verifiers included, which is what makes it the env-death fixture.
+      if [ "${CLAUDE_SHIM_MODE:-ok}" = "crash" ]; then
+        printf 'segfault-ish stderr\n' >&2
+        exit 3
+      fi
       audit="${CLAUDE_SHIM_AUDIT_RESULT:-}"
       if [ -z "$audit" ]; then
         audit='{"verdict":"clean","verified_version":"stub 1.0",'
@@ -163,6 +169,10 @@ done
 
 for arg in "$@"; do
   if [ "$arg" = "--json-schema" ]; then
+    if [ "${CLAUDE_SHIM_MODE:-ok}" = "crash" ]; then
+      printf 'segfault-ish stderr\n' >&2
+      exit 3
+    fi
     verdict="${CLAUDE_SHIM_VERDICT:-green}"
     cat <<JSON
 {"type":"result","subtype":"success","is_error":false,"num_turns":1,
