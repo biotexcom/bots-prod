@@ -99,3 +99,32 @@ def test_dev_system_spec_has_description_convention() -> None:
     text = _read(".claude/skills/harden-skill/spec-template.md")
     assert "FEATURES.md" in text
     assert "description" in text
+
+
+def test_dev_execute_has_twin_check_and_checkpoint_radar() -> None:
+    """Execute must catch the duplicate the design-time reuse probe cannot see.
+
+    The probe searches only code that EXISTS when it runs, so a twin minted by a
+    LATER task of the SAME phase is invisible to it by construction (repair 732,
+    clustering repairs 102/236/722). Two halves, both required: an
+    extract-before-commit check on the 2nd copy (§2) and a jscpd pass over the
+    phase's OWN new-or-changed files at the checkpoint (§4) — three phases each
+    shipped their clone all the way to Post-work because the per-task DoD gates
+    never run jscpd.
+    """
+    text = _read(".claude/skills/dev-execute/SKILL.md")
+    # (a) the twin check — trigger, moment, and the by-construction reason.
+    assert "TWIN CHECK" in text
+    assert "BEFORE the task's commit" in text
+    assert 'grep -rn "def <name>' in text  # the sibling-symbol trigger is runnable
+    assert "BY CONSTRUCTION" in text  # why the Design/Plan probe cannot cover it
+    # (b) the checkpoint radar — scoped to this phase's files, resolved HERE.
+    assert "Checkpoint radar" in text
+    assert "jscpd" in text
+    assert "git diff --name-only" in text  # the phase's own new-or-changed set
+    assert "not at Post-work" in text
+    # The version pin stays single-sourced from check.sh — never a second pin.
+    assert "JSCPD_VERSION" in text and "the ONE pin" in text
+    # Both verdicts land in the ledger, or the check leaves no evidence.
+    assert "radar: N pair(s)" in text
+    assert "NEVER write the 3rd duplicate" in text  # survived the edit
