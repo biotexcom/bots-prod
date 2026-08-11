@@ -77,3 +77,51 @@ async def test_nonzero_exit_fails_closed(claude_shim: Path, tmp_path: Path) -> N
     assert outcome.ok is False
     assert outcome.error == "exit 3"
     assert outcome.cost_usd == 0.0 and outcome.tokens == 0
+
+
+def test_small_argv_is_never_spilled(tmp_path: Path, monkeypatch) -> None:
+    from tooling.selfheal.engine import claude_proc
+
+    monkeypatch.setattr(claude_proc, "_SPILL_DIR", tmp_path / "orders")
+    argv = ("claude", "-p", "a short prompt", "--output-format", "json")
+    swapped, spilled = claude_proc._spill_oversized_args(argv)
+    assert swapped == argv
+    assert spilled == ()
+    assert not (tmp_path / "orders").exists()
+
+
+def test_oversized_argv_element_spills_to_a_file(tmp_path: Path, monkeypatch) -> None:
+    # run 73 (repair 764): a >128KiB work order died at spawn with
+    # "Argument list too long" — Linux caps ONE execve argument at
+    # MAX_ARG_STRLEN. The spill moves it into a file + a short pointer.
+    from tooling.selfheal.engine import claude_proc
+
+    monkeypatch.setattr(claude_proc, "_SPILL_DIR", tmp_path / "orders")
+    huge = "x" * 200_000
+    argv = ("claude", "-p", huge, "--output-format", "json")
+    swapped, spilled = claude_proc._spill_oversized_args(argv)
+    assert len(spilled) == 1
+    assert spilled[0].read_text() == huge
+    assert str(spilled[0]) in swapped[2]
+    assert len(swapped[2].encode()) < 2_000
+    assert swapped[-2:] == ("--add-dir", str(tmp_path / "orders"))
+    assert swapped[0] == "claude" and swapped[1] == "-p"
+
+
+async def test_run_claude_spills_and_cleans_up(
+    claude_shim: Path, tmp_path: Path, monkeypatch
+) -> None:
+    from tooling.selfheal.engine import claude_proc
+
+    monkeypatch.setattr(claude_proc, "_SPILL_DIR", tmp_path / "orders")
+    launch = Launch(
+        argv=("claude", "-p", "y" * 200_000, "--output-format", "json"),
+        env_extra={"CLAUDE_SHIM_MODE": "ok"},
+        cwd=tmp_path,
+        timeout_s=30,
+    )
+    outcome = await run_claude(launch, claude_bin=str(claude_shim))
+    assert outcome.ok is True
+    # the spill file must not outlive the subprocess (temp litter builds up
+    # over a Saturday run otherwise)
+    assert list((tmp_path / "orders").glob("*")) == []

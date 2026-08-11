@@ -14,12 +14,51 @@ import math
 import os
 import signal
 from dataclasses import dataclass, replace
+from pathlib import Path
+from uuid import uuid4
 
 import structlog
 
 from tooling.selfheal.engine.launchers import Launch
 
 logger = structlog.get_logger(__name__)
+
+#: Linux caps ONE execve argument at MAX_ARG_STRLEN (~128 KiB); run 73's home
+#: lane died at spawn ("Argument list too long") when a work order outgrew it
+#: (repair 764). Spill above a safe margin, in BYTES as the kernel counts them.
+_ARGV_SPILL_LIMIT = 100_000
+_SPILL_DIR = Path("/tmp/selfheal-work-orders")
+#: The docs' prescribed pattern for long prompts: a FILE the session reads
+#: itself (code.claude.com/docs/en/headless.md — "write the content to a file
+#: and reference the file path in your prompt"), never a giant argument.
+_SPILL_POINTER = (
+    "Your COMPLETE instructions are in the file {path} — read that file "
+    "FIRST with the Read tool and follow its entire content as this "
+    "session's prompt."
+)
+
+
+def _spill_oversized_args(
+    argv: tuple[str, ...],
+) -> tuple[tuple[str, ...], tuple[Path, ...]]:
+    """Move any argv element past the execve limit into a file + short pointer.
+
+    Small launches pass through byte-identical — the proven path stays
+    untouched. `--add-dir` joins once so the session may Read the spill dir."""
+    spilled: list[Path] = []
+    out: list[str] = []
+    for arg in argv:
+        if len(arg.encode()) <= _ARGV_SPILL_LIMIT:
+            out.append(arg)
+            continue
+        _SPILL_DIR.mkdir(parents=True, exist_ok=True)
+        path = _SPILL_DIR / f"{uuid4()}.md"
+        path.write_text(arg)
+        spilled.append(path)
+        out.append(_SPILL_POINTER.format(path=path))
+    if spilled:
+        out += ["--add-dir", str(_SPILL_DIR)]
+    return tuple(out), tuple(spilled)
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,46 +90,57 @@ _FAILED = ClaudeOutcome(
 async def run_claude(launch: Launch, *, claude_bin: str = "claude") -> ClaudeOutcome:
     """Execute `launch` under its own timeout; never raises on CLI failure."""
     logger.info("claude_proc_started", cwd=str(launch.cwd), timeout_s=launch.timeout_s)
-    proc = await asyncio.create_subprocess_exec(
-        claude_bin,
-        *launch.argv[1:],
-        cwd=launch.cwd,
-        env=os.environ | launch.env_extra,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-        # Own session => own process group, so a timeout can kill the whole
-        # tree. A CLI session forks tool subprocesses; killing only the
-        # parent leaves them alive holding the inherited pipes, and
-        # `proc.wait()` then never returns (proven by the T5 timeout test).
-        start_new_session=True,
-    )
-    try:
-        async with asyncio.timeout(launch.timeout_s):
-            stdout, stderr = await proc.communicate()
-    except TimeoutError:
-        _kill_process_group(proc.pid)
-        await proc.wait()
-        logger.warning("claude_proc_timeout", timeout_s=launch.timeout_s)
-        return _failed("timeout")
-    except asyncio.CancelledError:
-        # The run's wall-clock deadline (or any outer cancellation) fired
-        # mid-session. Without this kill the orphaned CLI tree keeps running
-        # unattended — in production that is a live paid session.
-        _kill_process_group(proc.pid)
-        await proc.wait()
-        logger.warning("claude_proc_cancelled")
-        raise
-    if proc.returncode != 0:
-        # stdout carries the CLI's error envelope (API errors land there with
-        # an empty stderr) — dropping it made run-10's fast deaths undiagnosable.
-        logger.warning(
-            "claude_proc_nonzero_exit",
-            returncode=proc.returncode,
-            stderr=stderr.decode(errors="replace")[:500],
-            stdout=stdout.decode(errors="replace")[:500],
+    argv, spilled = _spill_oversized_args(launch.argv)
+    if spilled:
+        logger.info(
+            "claude_proc_argv_spilled",
+            files=[str(p) for p in spilled],
+            bytes=[p.stat().st_size for p in spilled],
         )
-        return _failed(f"exit {proc.returncode}")
-    return _parse_outcome(stdout.decode(errors="replace"))
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            claude_bin,
+            *argv[1:],
+            cwd=launch.cwd,
+            env=os.environ | launch.env_extra,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            # Own session => own process group, so a timeout can kill the whole
+            # tree. A CLI session forks tool subprocesses; killing only the
+            # parent leaves them alive holding the inherited pipes, and
+            # `proc.wait()` then never returns (proven by the T5 timeout test).
+            start_new_session=True,
+        )
+        try:
+            async with asyncio.timeout(launch.timeout_s):
+                stdout, stderr = await proc.communicate()
+        except TimeoutError:
+            _kill_process_group(proc.pid)
+            await proc.wait()
+            logger.warning("claude_proc_timeout", timeout_s=launch.timeout_s)
+            return _failed("timeout")
+        except asyncio.CancelledError:
+            # The run's wall-clock deadline (or any outer cancellation) fired
+            # mid-session. Without this kill the orphaned CLI tree keeps running
+            # unattended — in production that is a live paid session.
+            _kill_process_group(proc.pid)
+            await proc.wait()
+            logger.warning("claude_proc_cancelled")
+            raise
+        if proc.returncode != 0:
+            # stdout carries the CLI's error envelope (API errors land there with
+            # an empty stderr) — dropping it made run-10's fast deaths undiagnosable.
+            logger.warning(
+                "claude_proc_nonzero_exit",
+                returncode=proc.returncode,
+                stderr=stderr.decode(errors="replace")[:500],
+                stdout=stdout.decode(errors="replace")[:500],
+            )
+            return _failed(f"exit {proc.returncode}")
+        return _parse_outcome(stdout.decode(errors="replace"))
+    finally:
+        for path in spilled:
+            path.unlink(missing_ok=True)
 
 
 def _kill_process_group(pid: int) -> None:
