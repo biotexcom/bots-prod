@@ -148,6 +148,19 @@ Shift-left — bake quality into each task so Post-work only CONFIRMS (does not 
 ## 6. Self-verify the WRITTEN plan — gate before handoff (§8 is FORBIDDEN until this passes)
 Re-read the finished plan with fresh eyes (main context — no subagent); create ONE todo per item:
 - CONSISTENCY: every design decision → a task; terminology matches the design + existing code.
+- SELF-CONSISTENCY (intra-section): re-read each section against ITSELF, not just against the
+  design, and answer all three explicitly — (a) does every Global-constraint / invariant this
+  plan states map to at least one NAMED task step that actually realizes it? (live miss: the
+  constraint «capture failure NEVER raises into the answer path» was stated while every task
+  left the awaited `find_or_create` on the reply path unwrapped — nothing implemented the
+  constraint it named); (b) does any verbatim «copy this exactly» snippet that iterates a
+  tracked resource set cover the FULL set, not the subset the author had in mind? (live miss: a
+  `drain()` snippet joined only registered handles while `register=False` handles existed, so
+  the copied code silently dropped them); (c) is every hand-written expected SEQUENCE (turns,
+  events, rows) DERIVED by counting the flow the SAME section describes, never eyeballed? (live
+  miss: 4 turns asserted for a flow the same section described as 3 sends = 6 turns — the
+  number was never recomputed from the prose next to it). A section that cannot answer all
+  three is not self-consistent even if it matches the design.
 - COMPLETENESS: coverage map has no orphans; every branch / error has a task + test; nothing open.
 - GRANULARITY: each task independently testable + reviewer-rejectable; no mega-step; no placeholder.
 - DEPENDENCY: topological order valid; every `[P]` truly independent; two-deploy migrations split.
