@@ -25,9 +25,9 @@ that already exist so that new code is written INTO them, not beside them.
 - **Card scope line (optional, recommended):** directly after the path line a
   card MAY carry ``**Card scope:** paths `a.py`, `b.py` · verified `<short-sha>` ``
   — the paths the card's claims were verified against and the commit they were
-  verified at. `tooling/dry/cards_freshness.py` (check.sh step 7c) reports a
-  stamped card STALE once any scope path changes after its sha — restamp after
-  re-reading. Cards without the line report as "unstamped" (no back wall).
+  verified at. `tooling/dry/cards_freshness.py --check` (check.sh step 7c) REDS
+  the gate on a stamped card whose scope path changed after its sha — re-read the
+  code, then restamp. Cards without the line report as "unstamped" (no back wall).
 
 ## 2. Reuse ladder
 

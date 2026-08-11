@@ -30,7 +30,9 @@ def test_check_sh_dry3_chain_wired() -> None:
     assert "check_new_symbols --prune" not in text  # prune = explicit local command
     assert "check_new_symbols --shrink" in text
     assert "check_new_symbols --check" in text
-    assert "tooling.dry.cards_freshness" in text
+    # 7c reds on a stale stamp — the bare (never-red) call is gone
+    assert "tooling.dry.cards_freshness --check" in text
+    assert "report-only, never red" not in text
     assert text.count("tooling.dry.registry.build_registry") == 2  # regen + --check
     assert text.count("tooling.dry.features.build_feature_index") == 2
     assert "tooling.dry.probe.kpi print" in text

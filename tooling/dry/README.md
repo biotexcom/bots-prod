@@ -80,8 +80,9 @@ scripts print one-line verdicts to stdout; `tests/tooling/dry/` locks behaviour.
     K+1th → extraction moment»); jscpd version read at runtime from the ONE
     `JSCPD_VERSION` pin in check.sh.
 11. **Cards freshness** (`cards_freshness.py`) — the back wall: a card
-    stamped `**Card scope:** paths … · verified <sha>` reports STALE once any
-    scope path changed after that sha; report-only, never blocks.
+    stamped `**Card scope:** paths … · verified <sha>` is STALE once any
+    scope path changed after that sha; `--check` reds the gate until it is
+    re-read and restamped.
 12. **Feature index** (`features/build_feature_index.py` → generated
     `docs/system/FEATURES.md`) — one row per spec file under
     `docs/system/apps/**` + `docs/system/libs/**`: H1 name, first-prose-line
@@ -111,7 +112,7 @@ tooling/dry/
 │   ├── canary/canary_fixture.py   # TRACKED — gitignored dirs are not walked
 │   ├── rules/              # 1 YAML = 1 "old → new" decision (+ dry-canary.yml)
 │   └── rule-tests/         # 1 test file per rule
-├── cards_freshness.py      # card scope/verified back wall (report-only)
+├── cards_freshness.py      # card scope/verified back wall (--check reds)
 ├── jscpd/
 │   ├── config.json         # detection knobs ONLY (scan roots are CLI args — path trap)
 │   ├── gate.py             # pairs→classes + baseline + ratchet
@@ -160,7 +161,7 @@ the radar against `baseline.json`, regenerates the registry (`--check` too),
 shrinks the SIZE
 ratchets, then runs the dry-3 chain — 7a symbols regen + `--check`, 7b docstring
 ratchet (`--check` → `--shrink`; a dead hatch reds `--check`), 7c cards
-freshness (report-only), 7d feature index regen (`--check` too), 7e probe KPI print — and
+freshness (`--check`; a stale stamp reds), 7d feature index regen (`--check` too), 7e probe KPI print — and
 stages the regenerated artifacts (lockfile behaviour). Exit 0 = green. jscpd's exact version is pinned
 in ONE place: `JSCPD_VERSION` in `check.sh` (`probe/clusters.py` reads it at
 runtime).

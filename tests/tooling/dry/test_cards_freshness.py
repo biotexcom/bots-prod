@@ -104,6 +104,27 @@ def test_gone_scope_path_flags_stale(tmp_path: Path) -> None:
     assert report.stale[0].reason == "path gone: libs/demo/GONE.py"
 
 
+def test_check_mode_reds_on_a_stale_card(tmp_path: Path) -> None:
+    # check.sh step 7c calls `--check`: a stale stamp must exit non-zero, so a
+    # card documenting code that moved after its verified sha blocks the gate.
+    from tooling.dry.cards_freshness import main
+
+    repo, sha = _make_repo(tmp_path)
+    (repo / "libs/demo/x.py").write_text("X = 2\n")
+    _git(repo, "add", "libs/demo/x.py")
+    _git(repo, "commit", "-q", "-m", "change x")
+    skill = _skill_dir(tmp_path, _card(sha))
+    assert main(["--root", str(repo), "--skill-dir", str(skill), "--check"]) == 1
+
+
+def test_check_mode_stays_green_when_every_card_is_fresh(tmp_path: Path) -> None:
+    from tooling.dry.cards_freshness import main
+
+    repo, sha = _make_repo(tmp_path)
+    skill = _skill_dir(tmp_path, _card(sha))
+    assert main(["--root", str(repo), "--skill-dir", str(skill), "--check"]) == 0
+
+
 def test_zero_cards_prints_warning(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -115,7 +136,7 @@ def test_zero_cards_prints_warning(
     (empty / "SKILL.md").write_text("# no cards here\n")
     rc = main(["--root", str(repo), "--skill-dir", str(empty)])
     out = capsys.readouterr().out
-    assert rc == 0  # report-only
+    assert rc == 0  # nothing stale to red
     assert "WARNING — 0 cards parsed" in out
 
 

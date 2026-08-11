@@ -72,8 +72,10 @@ uv run python -m tooling.dry.symbols.build_symbols --check
 uv run python -m tooling.dry.symbols.check_new_symbols --check
 uv run python -m tooling.dry.symbols.check_new_symbols --shrink
 
-# 7c. cards freshness (report-only, never red)
-uv run python -m tooling.dry.cards_freshness
+# 7c. cards freshness — a stale stamp REDS the gate (--check is the failing
+#     mode): a card whose scope paths moved after its verified sha documents code
+#     that has since changed, so it blocks until re-read and restamped.
+uv run python -m tooling.dry.cards_freshness --check
 
 # 7d. feature index regen + determinism tooth
 uv run python -m tooling.dry.features.build_feature_index

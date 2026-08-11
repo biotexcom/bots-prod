@@ -1,12 +1,13 @@
-"""Card freshness back wall — re-attestation report (dry-3 row 6, seed pin).
+"""Card freshness back wall — re-attestation gate (dry-3 row 6, seed pin).
 
 A stamped card (``Card scope:`` line) is STALE when any of its scope paths
 changed after its verified sha (``git log <sha>..HEAD -- <paths>`` non-empty)
 — the card's claims were verified against code that has since moved — or when
 a scope path no longer exists on disk (git log against a deleted path stays
 empty forever, which would otherwise keep the card eternally "fresh"). Cards
-without the line are "unstamped" (no back wall). Report-only, ALWAYS exit 0 —
-the back wall informs restamping, never blocks (check.sh step 7c).
+without the line are "unstamped" (no back wall). ``--check`` is the gate's
+failing mode: one stale card exits non-zero, so check.sh step 7c stays red until
+that card is re-read against its scope paths and restamped.
 """
 
 import argparse
@@ -78,10 +79,15 @@ def check_freshness(repo_root: Path, skill_dir: Path) -> FreshnessReport:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI: card freshness report (report-only)."""
+    """CLI: card freshness report; ``--check`` reds on any stale card."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=REPO_ROOT)
     parser.add_argument("--skill-dir", type=Path, default=_SKILL_DIR)
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="exit non-zero when any card is stale (check.sh step 7c)",
+    )
     args = parser.parse_args(argv)
     report = check_freshness(args.root, args.skill_dir)
     if not (report.stale or report.fresh or report.unstamped):
@@ -100,8 +106,14 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {card.key}")
     print(
         f"cards freshness: {len(report.stale)} stale · {len(report.fresh)} fresh"
-        f" · {len(report.unstamped)} unstamped (report-only)"
+        f" · {len(report.unstamped)} unstamped"
     )
+    if args.check and report.stale:
+        print(
+            "dry gate: RED — stale card(s): re-read each one against its scope"
+            " paths, then restamp `**Card scope:** … · verified <short-sha>`"
+        )
+        return 1
     return 0
 
 
