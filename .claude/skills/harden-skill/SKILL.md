@@ -177,6 +177,17 @@ Verify every reference against reality; fix what is stale/wrong and cite the sou
   aiogram/asyncpg skill) / `WebSearch` / `WebFetch` — never trust model memory.
 - **executability** — is each instruction runnable as written? (paths resolve, commands valid).
 
+### Audit evidence — scope, enumeration, verifier (MANDATORY)
+Every evidence grep runs over the WHOLE skill DIRECTORY (`SKILL.md` + `references/**` + every
+other file) — the finding cites the resulting `file:line` count; a `SKILL.md`-only grep is NOT
+evidence (live: "Supabase removed" on a `SKILL.md`-only grep missed 42 hits in `references/`,
+repair 186). A stale-fact finding ENUMERATES, never SAMPLES — paste the FULL `grep -n` output,
+every occurrence; the fixer repairs all of them and the verifier re-greps for a ZERO count, never
+a spot-check (one occurrence per round is why fat reference skills never converge — the same
+`cp-kafka:7.8` tag was cited at line 320 one round, line 371 the next, repair 714). The fresh
+zero-context verifier (step 8) is part of the work, NEVER an offer — green without one is NOT
+DONE; a session never grades its own repair.
+
 ## 3. Per-step ledger — the accountability artifact (workflow skills/commands; other types per their part)
 Rewrite the skill so its FINAL step REQUIRES emitting a ledger, one line per step:
 `- [x] Step N: DONE — <evidence>` OR `- [skip] Step N: SKIPPED — <reason>`. No item left `- [ ]`;
