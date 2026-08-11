@@ -17,9 +17,9 @@ from tooling.selfheal.engine.interlocks import DOOR_KEYS
 from tooling.selfheal.engine.launchers import parse_json_result
 from tooling.selfheal.engine.repair_queue import (
     QueuedRepair,
-    batch_by_nonoverlap,
     overlaps,
     parse_probe,
+    pick_next_ready,
     split_ready,
 )
 from tooling.selfheal.engine.worktrees import _in_scope
@@ -117,20 +117,31 @@ def test_split_ready_is_an_exact_partition(repairs: list[QueuedRepair]) -> None:
     assert all(s.reason for s in skipped)
 
 
-@given(repairs=_REPAIRS, max_parallel=st.integers(min_value=1, max_value=4))
-def test_batching_places_everything_once_without_overlap(
-    repairs: list[QueuedRepair], max_parallel: int
+@given(
+    pending=st.lists(
+        st.lists(_PATHS, min_size=1, max_size=3).map(frozenset), max_size=6
+    ),
+    in_flight=st.lists(_PATHS, max_size=4),
+)
+def test_pick_next_ready_never_returns_a_conflicting_row(
+    pending: list[frozenset[str]], in_flight: list[str]
 ) -> None:
-    batches = batch_by_nonoverlap(tuple(repairs), max_parallel=max_parallel)
-    flat = [r for batch in batches for r in batch]
-    assert sorted(id(r) for r in flat) == sorted(id(r) for r in repairs)
-    for batch in batches:
-        assert len(batch) <= max_parallel
-        for i, first in enumerate(batch):
-            for second in batch[i + 1 :]:
-                assert not overlaps(
-                    first.artifact_path or "", second.artifact_path or ""
-                )
+    """The lease invariant, for ALL inputs: what is picked is free to run."""
+    index = pick_next_ready(pending, in_flight)
+    if index is None:
+        assert all(
+            any(overlaps(path, leased) for path in row for leased in in_flight)
+            for row in pending
+        )
+        return
+    assert not any(
+        overlaps(path, leased) for path in pending[index] for leased in in_flight
+    )
+    # FIRST eligible, never an arbitrary one — D22 order is the queue's order.
+    assert all(
+        any(overlaps(path, leased) for path in earlier for leased in in_flight)
+        for earlier in pending[:index]
+    )
 
 
 @given(probe=st.text(max_size=40) | st.none())

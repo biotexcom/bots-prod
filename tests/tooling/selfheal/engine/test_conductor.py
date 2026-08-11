@@ -1943,3 +1943,59 @@ async def test_the_fourth_env_death_parks_the_row_for_re_equip(
     assert row["status"] == "waiting"
     assert row["meta"]["env_death_cap"] is True
     assert row["attempts"] == 0  # parked, not burnt
+
+
+async def test_the_repair_loop_still_merges_one_at_a_time(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The scheduler rewrite must not drop merge-one-at-a-time (M2).
+
+    Two green repairs on DIFFERENT artifacts run concurrently by design; the
+    LANDING is still serialized by `context.merge_lock`, so master gains
+    exactly one commit per repair and neither pick is lost to a race.
+    """
+    first = await _seed_repair(
+        selfheal_pool, probe="text: judge the diff", seed_key="m-1"
+    )
+    store = SelfhealStore(selfheal_pool)
+    await store.upsert_artifact(
+        ArtifactSeed(path="art/y.md", world=World.DEV, kind=Kind.RULE)
+    )
+    (sandbox / "art" / "y.md").write_text("original\n", encoding="utf-8")
+    _git(sandbox, "add", "-A")
+    _git(sandbox, "commit", "-qm", "second artifact")
+    second = await store.insert_repair_seed(
+        RepairSeed(
+            seed_key="m-2",
+            found_by=FoundBy.CHECKER,
+            repair_class="wording",
+            red_evidence="the other file says the wrong thing",
+            status=RepairStatus.OPEN,
+            artifact_path="art/y.md",
+            probe="text: judge the diff",
+            action="fix the other thing",
+        )
+    )
+    await _open_doors(selfheal_pool)
+    monkeypatch.setenv("CLAUDE_SHIM_COMMIT", "perid")
+    before = int(_git(sandbox, "rev-list", "--count", "master"))
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path), pool=selfheal_pool
+    )
+
+    assert summary.done == 2
+    after = int(_git(sandbox, "rev-list", "--count", "master"))
+    assert after - before == 2
+    shas = [
+        row["commit_sha"]
+        for row in await selfheal_pool.fetch(
+            "SELECT commit_sha FROM repairs WHERE id = ANY($1::bigint[]) ORDER BY id",
+            [first, second],
+        )
+    ]
+    assert all(shas) and len(set(shas)) == 2

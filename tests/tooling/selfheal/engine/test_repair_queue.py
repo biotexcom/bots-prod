@@ -11,7 +11,7 @@ from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.engine.interlocks import DOOR_KEYS
 from tooling.selfheal.engine.repair_queue import (
     QueuedRepair,
-    batch_by_nonoverlap,
+    conflict_paths,
     extract_prescription_paths,
     fetch_artifact_registry,
     fetch_home_skill_repairs,
@@ -21,6 +21,7 @@ from tooling.selfheal.engine.repair_queue import (
     overlaps,
     parse_probe,
     paths_report,
+    pick_next_ready,
     split_ready,
 )
 from tooling.selfheal.model import FoundBy, Kind, RepairStatus, World
@@ -179,16 +180,29 @@ def test_a_prescription_ordering_bot_code_edits_is_skipped_as_bot_code() -> None
     ]
 
 
-def test_batch_by_nonoverlap_splits_same_artifact() -> None:
-    rs = (_qr(1, "s/dry"), _qr(2, "s/dry/SKILL.md"), _qr(3, "r/x.md"))
-    batches = batch_by_nonoverlap(rs, max_parallel=4)
-    assert [[r.repair_id for r in b] for b in batches] == [[1, 3], [2]]
+def test_pick_next_ready_skips_a_conflicting_row_and_takes_the_next() -> None:
+    pending = [frozenset({"a"}), frozenset({"a"}), frozenset({"b"})]
+
+    assert pick_next_ready(pending, {"a"}) == 2
+    assert pick_next_ready(pending, set()) == 0
+    assert pick_next_ready(pending, {"a", "b"}) is None
+    assert pick_next_ready([], set()) is None
 
 
-def test_batch_respects_max_parallel() -> None:
-    rs = tuple(_qr(i, f"f{i}.md") for i in range(1, 7))
-    batches = batch_by_nonoverlap(rs, max_parallel=4)
-    assert [len(b) for b in batches] == [4, 2]
+def test_pick_next_ready_reads_nesting_as_a_conflict() -> None:
+    # The lease unit is the artifact, so a file INSIDE a leased dir conflicts
+    # with it (the `overlaps` predicate, reused unchanged).
+    assert pick_next_ready([frozenset({"s/dry/SKILL.md"})], {"s/dry"}) is None
+
+
+def test_conflict_paths_includes_the_grants() -> None:
+    # Today's batching checked the DECLARED path only, so two repairs whose
+    # GRANTS overlap could run concurrently — the rewrite closes that hole.
+    repair = _qr(1, ".claude/skills/dry")
+
+    assert conflict_paths(repair, ("tooling/dry",)) == frozenset(
+        {".claude/skills/dry", "tooling/dry"}
+    )
 
 
 async def test_fetch_open_repairs_orders_by_priority(

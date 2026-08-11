@@ -199,13 +199,19 @@ fi
 
 case "${CLAUDE_SHIM_MODE:-ok}" in
   ok)
-    if [ "${CLAUDE_SHIM_COMMIT:-0}" = "1" ]; then
+    if [ "${CLAUDE_SHIM_COMMIT:-0}" != "0" ]; then
       # A real fixer writes inside its LEASE: the declared artifact, or a
       # guard test under tests/**. Anything else is refused at the landing
       # choke point by validate_diff_scope (f5a T13), so a root-level marker
       # would model behaviour no real fixer is allowed to have.
       mkdir -p tests
-      touch tests/marker-added-by-shim
+      # `perid` gives each fixer its OWN marker file, so two repairs landing
+      # in one run do not cherry-pick the same add twice.
+      if [ "$CLAUDE_SHIM_COMMIT" = "perid" ]; then
+        touch "tests/marker-${SELFHEAL_REPAIR_ID:-0}"
+      else
+        touch tests/marker-added-by-shim
+      fi
       git add -A >/dev/null 2>&1
       git commit -qm "fix(selfheal repair stub)" >/dev/null 2>&1
     fi
@@ -257,7 +263,8 @@ def claude_shim(tmp_path_factory: pytest.TempPathFactory) -> Path:
     Env knobs: CLAUDE_SHIM_MODE (ok|error|hang|garbage|crash) ·
     CLAUDE_SHIM_PREFLIGHT (ok|crash — the health probe answers on its own
     knob, so a failing FIXER mode never reads as a dead environment) ·
-    CLAUDE_SHIM_COMMIT=1 (make one real commit in $PWD) ·
+    CLAUDE_SHIM_COMMIT=1 (make one real commit in $PWD; `perid` names the
+    marker after SELFHEAL_REPAIR_ID so two fixers never add one file twice) ·
     CLAUDE_SHIM_HOME_WRITE=<path> (append to that file — the home lane's
     twin of the commit knob; aim it outside the lease to model an escape) ·
     CLAUDE_SHIM_VERDICT (green|red) · CLAUDE_SHIM_COST · CLAUDE_SHIM_RESULT ·

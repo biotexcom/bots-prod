@@ -19,7 +19,7 @@ import shutil
 import subprocess
 import tempfile
 from collections import Counter
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import ExitStack, asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -83,7 +83,7 @@ from tooling.selfheal.engine.preflight import run_preflight
 from tooling.selfheal.engine.repair_queue import (
     ProbeSpec,
     QueuedRepair,
-    batch_by_nonoverlap,
+    conflict_paths,
     fetch_artifact_registry,
     fetch_open_repairs,
     grant_roots,
@@ -91,6 +91,7 @@ from tooling.selfheal.engine.repair_queue import (
     paths_report,
     split_ready,
 )
+from tooling.selfheal.engine.scheduler import run_ready_queue
 from tooling.selfheal.engine.trial import close_trial, open_trial_if_owed
 from tooling.selfheal.engine.works import run_works
 from tooling.selfheal.engine.worktrees import (
@@ -816,14 +817,25 @@ async def _run_repair_loop(
         doors=doors,
         registry=await fetch_artifact_registry(pool),
     )
-    batches = batch_by_nonoverlap(ready, max_parallel=config.limits.concurrent_fixers)
-    for batch in batches:
-        if tally.limit_hit is not None:
-            tally.skipped += len(batch)
-            continue
-        async with asyncio.TaskGroup() as group:
-            for worker_n, repair in enumerate(batch):
-                group.create_task(_process_repair(context, repair, worker_n))
+
+    def lease_of(repair: QueuedRepair) -> frozenset[str]:
+        return conflict_paths(repair, _grants_for(context, repair))
+
+    async def work(repair: QueuedRepair, worker_n: int) -> None:
+        await _process_repair(context, repair, worker_n)
+
+    def count_skipped(rest: Sequence[QueuedRepair]) -> None:
+        # The honest remainder: what a limit stop left untouched.
+        tally.skipped += len(rest)
+
+    await run_ready_queue(
+        ready,
+        workers=config.limits.concurrent_fixers,
+        conflict_key=lease_of,
+        process=work,
+        should_stop=lambda: tally.limit_hit is not None,
+        on_skipped=count_skipped,
+    )
 
 
 async def _process_repair(

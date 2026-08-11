@@ -399,7 +399,7 @@ def test_feature_router_packages_carry_an_access_layer() -> None:
 # 16). /lint only checks files changed since the last commit, so the tree-wide
 # tests/ mypy debt is invisible per task; this guard makes it visible and blocks
 # growth without demanding the pre-existing debt hit zero in one phase.
-_TESTS_MYPY_CEILING = 27  # counted 2026-08-03, `mypy tests/` — lower-only
+_TESTS_MYPY_CEILING = 26  # counted 2026-08-11, `mypy tests/` — lower-only
 _MYPY_ERROR_LINE = re.compile(r"^tests/.*: error:", re.MULTILINE)
 _MYPY_SUMMARY_LINE = re.compile(
     r"^(Found \d+ errors? in \d+ files?|Success: no issues found)", re.MULTILINE

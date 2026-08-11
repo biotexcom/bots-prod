@@ -11,7 +11,6 @@ import pytest
 
 from libs.core.timezone import KYIV
 from tooling.selfheal.db.migrate import run_selfheal_migrations
-from tooling.selfheal.engine import interlocks as interlocks_mod
 from tooling.selfheal.engine.interlocks import (
     DEFAULT_DOORS,
     DOOR_KEYS,
@@ -28,6 +27,9 @@ from tooling.selfheal.engine.interlocks import (
 from tooling.selfheal.store import SelfhealStore
 
 _CLAIM_STATES = {"none", "mine", "foreign-live", "stale", "unknown"}
+#: Patched as a STRING: the module's `subprocess` import is not part of
+#: its public surface, and mypy rightly refuses to read it as one.
+_SUBPROCESS_RUN = "tooling.selfheal.engine.interlocks.subprocess.run"
 
 
 def test_run_lock_is_exclusive_and_releases(tmp_path: Path) -> None:
@@ -173,7 +175,7 @@ def test_schedule_retry_builds_the_zone_qualified_calendar_argument(
         recorded.append(argv)
         return subprocess.CompletedProcess(argv, 0, "", "")
 
-    monkeypatch.setattr(interlocks_mod.subprocess, "run", _record)
+    monkeypatch.setattr(_SUBPROCESS_RUN, _record)
 
     armed = schedule_retry(42, datetime(2026, 8, 12, 3, tzinfo=KYIV))
 
@@ -190,7 +192,7 @@ def test_a_refused_systemd_run_reports_false(monkeypatch: pytest.MonkeyPatch) ->
     def _refuse(argv: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
         return subprocess.CompletedProcess(argv, 1, "", "unit already exists")
 
-    monkeypatch.setattr(interlocks_mod.subprocess, "run", _refuse)
+    monkeypatch.setattr(_SUBPROCESS_RUN, _refuse)
 
     assert schedule_retry(42, datetime(2026, 8, 12, 3, tzinfo=KYIV)) is False
 
@@ -203,6 +205,6 @@ def test_a_missing_systemd_run_never_kills_the_run(
     ) -> subprocess.CompletedProcess[str]:
         raise FileNotFoundError("systemd-run")
 
-    monkeypatch.setattr(interlocks_mod.subprocess, "run", _missing)
+    monkeypatch.setattr(_SUBPROCESS_RUN, _missing)
 
     assert schedule_retry(42, datetime(2026, 8, 12, 3, tzinfo=KYIV)) is False

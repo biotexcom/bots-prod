@@ -101,7 +101,9 @@ async def test_a_nonzero_exit_carries_the_process_output_in_the_error(
     assert "segfault-ish" in outcome.error
 
 
-def test_small_argv_is_never_spilled(tmp_path: Path, monkeypatch) -> None:
+def test_small_argv_is_never_spilled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from tooling.selfheal.engine import claude_proc
 
     monkeypatch.setattr(claude_proc, "SPILL_DIR", tmp_path / "orders")
@@ -112,7 +114,9 @@ def test_small_argv_is_never_spilled(tmp_path: Path, monkeypatch) -> None:
     assert not (tmp_path / "orders").exists()
 
 
-def test_oversized_argv_element_spills_to_a_file(tmp_path: Path, monkeypatch) -> None:
+def test_oversized_argv_element_spills_to_a_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # run 73 (repair 764): a >128KiB work order died at spawn with
     # "Argument list too long" — Linux caps ONE execve argument at
     # MAX_ARG_STRLEN. The spill moves it into a file + a short pointer.
@@ -134,7 +138,7 @@ def test_oversized_argv_element_spills_to_a_file(tmp_path: Path, monkeypatch) ->
 
 
 async def test_run_claude_spills_and_cleans_up(
-    claude_shim: Path, tmp_path: Path, monkeypatch
+    claude_shim: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from tooling.selfheal.engine import claude_proc
 

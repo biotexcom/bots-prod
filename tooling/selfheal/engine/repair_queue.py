@@ -8,7 +8,7 @@ SelfhealStore (the sanitize choke point, D29-C2).
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -303,20 +303,27 @@ def overlaps(a: str, b: str) -> bool:
     return a == b or a.startswith(b + "/") or b.startswith(a + "/")
 
 
-def batch_by_nonoverlap(
-    repairs: tuple[QueuedRepair, ...], *, max_parallel: int
-) -> list[list[QueuedRepair]]:
-    """Greedy packing: no batch holds two overlapping paths (D22 leases)."""
-    batches: list[list[QueuedRepair]] = []
-    for repair in repairs:
-        placed = False
-        for batch in batches:
-            path = repair.artifact_path or ""
-            clash = any(overlaps(path, r.artifact_path or "") for r in batch)
-            if len(batch) < max_parallel and not clash:
-                batch.append(repair)
-                placed = True
-                break
-        if not placed:
-            batches.append([repair])
-    return batches
+def conflict_paths(repair: QueuedRepair, grants: tuple[str, ...]) -> frozenset[str]:
+    """The declared path plus every prescription grant — the row's lease set.
+
+    The grants belong in it: a repair may legitimately edit inside ANOTHER
+    registered open-door artifact (`grant_roots`), and two rows whose grants
+    overlap must no more run together than two rows on one artifact.
+    """
+    return frozenset({repair.artifact_path or "", *grants})
+
+
+def pick_next_ready(
+    pending: Sequence[frozenset[str]], in_flight: Iterable[str]
+) -> int | None:
+    """Index of the FIRST pending row conflicting with nothing in flight.
+
+    Pure, so the whole scheduling decision is testable without a task group.
+    FIRST, never any eligible row: the queue arrives in D22 order (urgent,
+    quick, then age) and that order is a promise.
+    """
+    leased = tuple(in_flight)
+    for index, row in enumerate(pending):
+        if not any(overlaps(path, held) for path in row for held in leased):
+            return index
+    return None
