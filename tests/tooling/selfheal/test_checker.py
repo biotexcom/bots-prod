@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from tooling.selfheal.checker import (
+    _CITATION,
     ArtifactRow,
     RotSpeedName,
     cited_paths,
@@ -608,3 +610,55 @@ async def test_a_fresh_unreported_run_is_left_alone(
         )
         == 0
     )
+
+
+def test_a_longer_extension_never_yields_a_phantom_citation() -> None:
+    """Repair 550's true root cause, in one line from the live ruler.
+
+    `.sha256` ends in nothing the alternation knows, but `.sh` is a PREFIX of
+    it — so the regex invented `.claude/approved-config.sh`, a file that has
+    never existed, and the row's `grep -qF` probe matched the substring
+    forever. Two fixer attempts died against an impossible prescription.
+    """
+    line = "re-stamp `.claude/approved-config.sha256`; journal + own commit."
+
+    assert cited_paths(line) == ()
+
+
+def test_a_real_sh_citation_still_extracts() -> None:
+    assert cited_paths("see .claude/hooks/x.sh now") == (".claude/hooks/x.sh",)
+    # Trailing sentence punctuation is not a word character, so it still ends
+    # the citation cleanly.
+    assert cited_paths("see tooling/dry/check.sh.") == ("tooling/dry/check.sh",)
+
+
+def test_the_fixed_regex_only_ever_loses_phantoms() -> None:
+    """Corpus guard: the boundary may drop phantoms and NOTHING else.
+
+    Walks the real estate text (every rule, the dev brain, every hook) and
+    compares the OLD pattern against the new one: every token the fix loses
+    must be a strict prefix of a longer token the new set still yields.
+    """
+    old = re.compile(_CITATION.pattern.removesuffix(r"(?![\w])"))
+    root = Path(__file__).resolve().parents[3]
+    texts = [
+        path.read_text(encoding="utf-8", errors="replace")
+        for path in (
+            *sorted((root / ".claude/rules").rglob("*.md")),
+            root / "CLAUDE.md",
+            *sorted((root / ".claude/hooks").glob("*.sh")),
+        )
+        if path.is_file()
+    ]
+    assert texts, "the corpus must not be empty — it is the whole proof"
+
+    for text in texts:
+        before = set(old.findall(text))
+        after = set(cited_paths(text))
+        assert after <= before, "the boundary must never ADD a citation"
+        for lost in before - after:
+            # A dropped token was a PHANTOM exactly when the text continues it
+            # with another word character — `.sh` inside `.sha256`.
+            assert re.search(re.escape(lost) + r"\w", text), (
+                f"{lost} disappeared and is no phantom"
+            )

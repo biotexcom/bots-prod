@@ -46,6 +46,13 @@ _CITATION = re.compile(
     r"(?<![\w./-])"
     r"(?:\.claude|ai|apps|libs|tests|tooling|scripts|docs|db)"
     r"/[\w./-]+\.(?:py|md|sh|sql|json|toml|yaml)"
+    # …and the extension must END there. Without this boundary the alternation
+    # matched a PREFIX of a longer extension and invented a file: `.sh` inside
+    # `.claude/approved-config.sha256` (repair 550 — two fixer attempts died
+    # against a prescription to fix a citation that was always correct).
+    # Sentence punctuation still ends a citation cleanly: `.` and a backtick
+    # are not word characters.
+    r"(?![\w])"
 )
 
 _LIVE_ARTIFACTS = """\
