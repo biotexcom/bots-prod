@@ -61,8 +61,8 @@
 - **Use when:** rendering a conversation for the manager. `build_thread_view`
   returns the text + the two-button keyboard; `ThreadCb(prefix="thr")` carries
   `act` (r/k, a `Literal`), `cid`, `perf` and `up_to` — the newest event id the
-  RENDERED message shows; [Прочитано] watermarks exactly that, never the live
-  DB max, so a stale-screen press cannot swallow a mid-debounce reply.
+  RENDERED message shows; the mark-read button watermarks exactly that, never
+  the live DB max, so a stale-screen press cannot swallow a mid-debounce reply.
   Files render as WORD-LINKS through
   `libs.files.link_tokens` — numbered only when a kind repeats, joined by two
   SPACES and never a dot (owner).

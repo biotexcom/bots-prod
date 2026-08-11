@@ -229,9 +229,10 @@
   `**bold**` reach the manager as literal asterisks). `quote=False` on both halves:
   a text node needs only `< > &`, and Uzbek is apostrophe-heavy. The SEND must
   pass `parse_mode="HTML"`. The fix-2 §4.5 conversation-thread pair lives here
-  too: `compose_thread_header(display_name, role_label)` («💬 <b>Name</b>
-  (role)») and `compose_thread_line(author, body_html)` («— Ты: …» for the
-  manager, «— Name: …» else; `body_html` arrives ALREADY converted — never
+  too: `compose_thread_header(display_name, role_label)` (the 💬 bold-name
+  header with the role label) and `compose_thread_line(author, body_html)`
+  (a dash line signed with the you-pronoun for the manager, the name for
+  everyone else; `body_html` arrives ALREADY converted — never
   double-escape it).
 - **Extension points:** `SPEAKER_ICONS` — the `SpeakerRole`→emoji map, pinned
   forever by the owner (2026-07-22) and complete by test. A new speaker role adds

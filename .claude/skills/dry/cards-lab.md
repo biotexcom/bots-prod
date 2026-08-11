@@ -177,7 +177,7 @@
   spelling belongs, NOT a new rule here · `parameter_from_row` is the shared
   row→`Parameter` coercion, moved here verbatim when `mcp_tools.py` was retired ·
   two more PUBLIC doors: `slots_for_words(words, snapshot)` maps a manager's
-  spoken words («это анкета») through the SAME alias vocabulary + panel labels
+  spoken words ("this is the anketa") through the SAME alias vocabulary + panel labels
   (the `place_file` hand), and `merge_decision(decisions, new)` appends a later
   block's values into an already-claimed cell (owner 2026-08-09 fix 1: one file
   printing one analysis as several blocks lands in ONE cell; the brain-mapping
