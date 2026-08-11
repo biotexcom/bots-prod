@@ -112,6 +112,7 @@ PRESCRIPTION (the full work order — complete EVERY part):
 
 PROBE (registered at trip time, rerun mechanically after you finish):
 {probe_body}
+{freshness}
 {rejection}
 {paths_note}
 {inoculation}
@@ -130,6 +131,26 @@ RULES:
 Before you finish: re-read the PRESCRIPTION and confirm every named file and
 part is covered.
 """
+
+#: The classes whose repairs are FACT ROT: the world moved, the artifact did
+#: not. Mirrors `retro.FRESHNESS_ROT_CLASSES` (the breaker's carve-out) — one
+#: idea, two consumers, and the ruler names both.
+FRESHNESS_CLASSES: frozenset[str] = frozenset(
+    {"skill_content_stale", "rot_ttl_expired"}
+)
+
+_FRESHNESS_LINE = (
+    "\nFRESHNESS POLICY: this repair is about a fact the world moved. Prefer "
+    "converting the claim into a POINTER to its live source (or a check made "
+    "at use time) over refreshing the number — a restated number is a repair "
+    "the machine will make again at the next TTL.\n"
+)
+
+
+def _freshness_block(repair_class: str | None) -> str:
+    """The pointer policy, for the fact-rot classes only."""
+    return _FRESHNESS_LINE if repair_class in FRESHNESS_CLASSES else ""
+
 
 #: How much of the verifier's refusal the fixer is shown. A verifier that
 #: pasted diff hunks into its reason would otherwise smuggle the failed
@@ -324,6 +345,7 @@ def _fixer_prompt(
         prescription=repair.action
         or "(no prescription recorded — treat the red evidence as the full task)",
         probe_body=spec.body,
+        freshness=_freshness_block(repair.repair_class),
         rejection=_rejection_block(repair.verdict_reason),
         paths_note=_paths_block(paths_note, for_fixer=True),
         inoculation=INOCULATION_LINE,

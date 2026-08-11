@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -645,3 +646,27 @@ def test_the_rejection_reason_is_capped(tmp_path: Path) -> None:
     assert "x" * REJECTION_REASON_MAX in prompt
     assert "x" * (REJECTION_REASON_MAX + 1) not in prompt
     assert "approach the task fresh" in prompt
+
+
+@pytest.mark.parametrize("build", _BUILDERS, ids=["repo", "home"])
+def test_a_freshness_class_repair_is_taught_the_pointer_policy(
+    build: object, tmp_path: Path
+) -> None:
+    """A restated number is a repair the machine will make again (§4.7)."""
+    stale = replace(_repair(), repair_class="skill_content_stale")
+    ordinary = _repair()
+    common = {
+        "attempt": 1,
+        "run_id": 5,
+        "worker_n": 0,
+        "worktree": tmp_path,
+        "limits": FROZEN_LIMITS,
+        "budget_left_usd": 4.0,
+    }
+
+    taught = build(stale, **common).argv[2]  # type: ignore[operator]
+    untaught = build(ordinary, **common).argv[2]  # type: ignore[operator]
+
+    assert "FRESHNESS POLICY" in taught
+    assert "POINTER" in taught
+    assert "FRESHNESS POLICY" not in untaught
