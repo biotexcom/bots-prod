@@ -51,6 +51,50 @@ UNCLAIMED_WAITING_DAYS = 90
 
 _GIT_TIMEOUT_S = 30
 
+#: Leg B of the circuit breaker (`.claude/rules/selfheal.md` §Circuit breaker):
+#: this many QUALITY failures inside the window close the doors on the machine
+#: itself. Leg A is the decoy leg, in `decoys.py`.
+BREAKER_QUALITY_FAILURES_7D = 3
+BREAKER_WINDOW_DAYS = 7
+
+#: Recurrences here are the WORLD moving, not a bad repair — a restated version
+#: number goes stale again on its own (the owner's fact-rot ruling 2026-08-11).
+FRESHNESS_ROT_CLASSES: frozenset[str] = frozenset(
+    {"skill_content_stale", "rot_ttl_expired"}
+)
+#: The drift class's recurrence signal is structurally unreliable BOTH ways:
+#: `_RECURRENCE` matches artifact+class, so a NEW citation in the same file
+#: stamps the OLD fix `recurred`, while a TRUE same-citation recurrence can
+#: never re-queue at all (its seed key already exists). Drift quality failures
+#: still count — through REVERTS, which are always counted.
+RECURRENCE_UNRELIABLE_CLASSES: frozenset[str] = frozenset({"rot_symbol_drift"})
+
+#: `status='decoy'` cannot appear here by construction: migration 005 gave a
+#: decoy its own terminal status precisely so it never reads as `reverted`.
+_QUALITY_FAILURES = """\
+SELECT id FROM repairs
+WHERE updated_at > $1::timestamptz - make_interval(days => $2::int)
+  AND (status = 'reverted'
+       OR (outcome = 'recurred' AND NOT (repair_class = ANY($3::text[]))))
+ORDER BY id
+"""
+
+
+async def breaker_leg_b(
+    pool: asyncpg.Pool, *, now: datetime
+) -> tuple[int, tuple[int, ...]]:
+    """Count + ids of the quality failures in the trailing window (§4.8).
+
+    Deterministic, facts only, like the rest of this module — the breaker's
+    promise stops being prose and becomes a number the conductor reads on
+    every exit path.
+    """
+    carve_outs = sorted(FRESHNESS_ROT_CLASSES | RECURRENCE_UNRELIABLE_CLASSES)
+    rows = await pool.fetch(_QUALITY_FAILURES, now, BREAKER_WINDOW_DAYS, carve_outs)
+    ids = tuple(int(row["id"]) for row in rows)
+    return len(ids), ids
+
+
 #: Idle proposals: no hit and no touch for the whole window. `greatest`
 #: because a row refreshed in place keeps its original found_at.
 _IDLE_PROPOSALS = """\

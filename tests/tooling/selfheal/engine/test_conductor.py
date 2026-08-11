@@ -2028,3 +2028,72 @@ async def test_a_cross_run_retry_carries_the_previous_refusal(
     assert "part 2 of the prescription was never touched" in launched
     # The reason, never the artifact: attempt 2 also escalates the model.
     assert "--model claude-opus-5" in launched
+
+
+async def _quality_failure(pool: asyncpg.Pool, seed_key: str) -> None:
+    """One REVERTED row inside the breaker's window."""
+    store = SelfhealStore(pool)
+    repair_id = await store.insert_repair_seed(
+        RepairSeed(
+            seed_key=seed_key,
+            found_by=FoundBy.CHECKER,
+            repair_class="wording",
+            red_evidence="it broke",
+            status=RepairStatus.PROPOSAL,
+        )
+    )
+    await pool.execute(
+        "UPDATE repairs SET status = 'reverted', updated_at = now() WHERE id = $1",
+        repair_id,
+    )
+
+
+async def test_three_quality_failures_close_the_doors(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+) -> None:
+    """Leg B stops being prose: the ruler's ≥3-in-7-days is now computed."""
+    await run_selfheal_migrations(selfheal_pool)
+    for n in range(3):
+        await _quality_failure(selfheal_pool, f"qf-{n}")
+    await _open_doors(selfheal_pool)
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path), pool=selfheal_pool
+    )
+
+    store = SelfhealStore(selfheal_pool)
+    assert await store.get_state("doors") == "closed"
+    assert summary.breaker_tripped is True
+    row = await selfheal_pool.fetchrow("SELECT reason FROM state WHERE key = 'doors'")
+    assert row is not None and "leg B" in row["reason"]
+    metric = await selfheal_pool.fetchval(
+        "SELECT value FROM metrics WHERE name = 'breaker_leg_b_count'"
+    )
+    assert metric == 3
+
+
+async def test_a_clean_week_records_the_metric_and_leaves_the_doors_open(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+) -> None:
+    await run_selfheal_migrations(selfheal_pool)
+    await _open_doors(selfheal_pool)
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path), pool=selfheal_pool
+    )
+
+    assert await SelfhealStore(selfheal_pool).get_state("doors") == "open"
+    assert summary.breaker_tripped is False
+    # The count is recorded EVERY run, so the trend is readable before a trip.
+    assert (
+        await selfheal_pool.fetchval(
+            "SELECT value FROM metrics WHERE name = 'breaker_leg_b_count'"
+        )
+        == 0
+    )

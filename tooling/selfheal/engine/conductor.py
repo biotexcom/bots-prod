@@ -107,6 +107,9 @@ from tooling.selfheal.miner import mine_window
 from tooling.selfheal.model import CloseLabel
 from tooling.selfheal.packages import propose_updates, refresh_package_registry
 from tooling.selfheal.retro import (
+    BREAKER_QUALITY_FAILURES_7D,
+    BREAKER_WINDOW_DAYS,
+    breaker_leg_b,
     demote_veto_patterns,
     expire_stale_rows,
     stamp_outcomes,
@@ -387,6 +390,12 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
         except Exception:
             logger.exception("decoy_evaluation_failed")
         try:
+            # Leg B beside the decoy leg, on EVERY exit path: reverts this run
+            # itself produced (`settle_landed_hook`) count the same Saturday.
+            await _evaluate_breaker_leg_b(store, pool, run_id, tally)
+        except Exception:
+            logger.exception("breaker_leg_b_failed")
+        try:
             await close_trial(config, store, run_id, tally)
         except Exception:
             logger.exception("trial_close_failed")
@@ -443,6 +452,38 @@ def _log_heartbeat_death(task: asyncio.Task[None]) -> None:
     exc = task.exception()
     if exc is not None:
         logger.warning("heartbeat_task_died", detail=str(exc))
+
+
+async def _evaluate_breaker_leg_b(
+    store: SelfhealStore, pool: asyncpg.Pool, run_id: int, tally: _Tally
+) -> None:
+    """Count this week's quality failures; close the doors at the threshold.
+
+    The metric is recorded EVERY run, trip or not, so the trend is readable
+    before the breaker ever fires. The reason NAMES the counted ids: the owner
+    must be able to audit a trip in one query, and reopening stays his alone.
+    """
+    count, ids = await breaker_leg_b(pool, now=datetime.now(UTC))
+    await store.insert_metric(
+        scope="estate",
+        name="breaker_leg_b_count",
+        value=float(count),
+        recorded_at=datetime.now(UTC),
+        meta={"repair_ids": list(ids), "run_id": run_id},
+    )
+    if count < BREAKER_QUALITY_FAILURES_7D or tally.doors != "open":
+        return
+    tally.breaker_tripped = True
+    await store.set_state(
+        "doors",
+        "closed",
+        reason=(
+            f"breaker leg B: {count} quality failures in "
+            f"{BREAKER_WINDOW_DAYS}d (repairs {list(ids)})"
+        ),
+        changed_by=f"run-{run_id}",
+    )
+    logger.warning("breaker_tripped", leg="b", count=count, repair_ids=list(ids))
 
 
 async def _finish_run_row(

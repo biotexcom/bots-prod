@@ -9,6 +9,7 @@ import pytest_asyncio
 
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.retro import (
+    breaker_leg_b,
     demote_veto_patterns,
     expire_stale_rows,
     revert_landed,
@@ -346,3 +347,68 @@ async def test_recently_touched_waiting_survives(
         "SELECT status FROM repairs WHERE id = $1", repair_id
     )
     assert status == "waiting"
+
+
+async def test_breaker_leg_b_counts_reverts_and_real_recurrences(
+    selfheal_pool: asyncpg.Pool, store: SelfhealStore
+) -> None:
+    reverted = await _repair(
+        selfheal_pool, status="reverted", updated_at=NOW - timedelta(days=1)
+    )
+    recurred = await _repair(
+        selfheal_pool,
+        status="fixed",
+        repair_class="wording",
+        outcome="recurred",
+        updated_at=NOW - timedelta(days=2),
+    )
+
+    count, ids = await breaker_leg_b(selfheal_pool, now=NOW)
+
+    assert count == 2
+    assert sorted(ids) == sorted([reverted, recurred])
+
+
+async def test_breaker_leg_b_carves_out_fact_rot_and_drift_recurrences(
+    selfheal_pool: asyncpg.Pool, store: SelfhealStore
+) -> None:
+    """28 `recurred` stamps landed in one week and NONE was a quality failure.
+
+    27 were `skill_content_stale` (the world moved — the owner's fact-rot
+    ruling) and the drift class's recurrence signal is structurally unreliable
+    in both directions (§4.8).
+    """
+    for repair_class in ("skill_content_stale", "rot_ttl_expired", "rot_symbol_drift"):
+        await _repair(
+            selfheal_pool,
+            status="fixed",
+            repair_class=repair_class,
+            outcome="recurred",
+            updated_at=NOW - timedelta(days=1),
+        )
+
+    count, ids = await breaker_leg_b(selfheal_pool, now=NOW)
+
+    assert (count, ids) == (0, ())
+
+
+async def test_breaker_leg_b_ignores_rows_outside_the_window(
+    selfheal_pool: asyncpg.Pool, store: SelfhealStore
+) -> None:
+    await _repair(selfheal_pool, status="reverted", updated_at=NOW - timedelta(days=8))
+
+    assert await breaker_leg_b(selfheal_pool, now=NOW) == (0, ())
+
+
+async def test_breaker_leg_b_always_counts_a_revert_whatever_its_class(
+    selfheal_pool: asyncpg.Pool, store: SelfhealStore
+) -> None:
+    """The carve-out is recurrence-only: a REVERT is a quality failure."""
+    reverted = await _repair(
+        selfheal_pool,
+        status="reverted",
+        repair_class="skill_content_stale",
+        updated_at=NOW - timedelta(days=1),
+    )
+
+    assert await breaker_leg_b(selfheal_pool, now=NOW) == (1, (reverted,))
