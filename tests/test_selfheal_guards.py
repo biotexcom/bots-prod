@@ -622,3 +622,54 @@ def test_session_start_prints_placeholders_when_the_tuple_is_shifted() -> None:
     assert re.fullmatch(
         r"selfheal: doors=(\?|[a-z_]+) open=\d+ unreported-fixed=\d+", line
     ), f"a shifted tuple leaked non-numbers into the numbers line: {line!r}"
+
+
+def test_the_report_rule_promises_the_catch_up_set_in_full() -> None:
+    """Owner ruling 2026-08-11 («Б»): the catch-up is rendered row by row.
+
+    A later session meeting a 70-line report will be tempted to summarize it;
+    the rule must forbid that in words, or the owner silently loses the
+    outcomes this phase exists to hand him.
+    """
+    raw = (_REPO_ROOT / ".claude/rules/selfheal.md").read_text(encoding="utf-8")
+    # Whitespace-normalised: a re-wrap of the prose must never silently drop a
+    # promise this guard is the only proof of.
+    text = " ".join(raw.split())
+
+    assert "every unreported row" in text.lower()
+    assert "never collapsed into a counter" in text
+    assert "test_mark_report_shown_stamps_and_clears_atomically" in text
+
+
+def test_breaker_leg_b_numbers_match_the_code() -> None:
+    """Drift-locked BOTH ways: the rule cannot state a number code lacks."""
+    from tooling.selfheal.retro import (
+        BREAKER_QUALITY_FAILURES_7D,
+        FRESHNESS_ROT_CLASSES,
+        RECURRENCE_UNRELIABLE_CLASSES,
+    )
+
+    text = (_REPO_ROOT / ".claude/rules/selfheal.md").read_text(encoding="utf-8")
+
+    assert f"≥{BREAKER_QUALITY_FAILURES_7D}" in text
+    assert "breaker_leg_b" in text
+    for name in sorted(FRESHNESS_ROT_CLASSES | RECURRENCE_UNRELIABLE_CLASSES):
+        assert name in text, f"the rule does not name the carve-out class {name}"
+
+
+def test_the_freshness_doctrine_is_stated_and_matches_the_fixer_classes() -> None:
+    from tooling.selfheal.engine.launchers import FRESHNESS_CLASSES
+
+    text = (_REPO_ROOT / ".claude/rules/selfheal.md").read_text(encoding="utf-8")
+
+    assert "Reference freshness" in text
+    for name in sorted(FRESHNESS_CLASSES):
+        assert name in text
+
+
+def test_the_timezone_registry_carries_the_selfheal_retry_clause() -> None:
+    """`timezone.md`'s own law: a timezone change must touch the registry."""
+    text = (_REPO_ROOT / ".claude/rules/timezone.md").read_text(encoding="utf-8")
+
+    assert "systemd-run" in text and "Europe/Kyiv" in text
+    assert "next_retry_at" in text
