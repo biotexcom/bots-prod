@@ -86,8 +86,8 @@ class RepairSeed:
 # Literal, never a bare str) — a typo goes red at mypy, not at the DB.
 # `running` (the insert-time DEFAULT) is deliberately absent: RunResult only
 # ever records a FINISHED run.
-RunRowStatus = Literal["completed", "failed", "timeout", "budget_stop"]
-LimitHit = Literal["time", "budget", "attempts"]
+RunRowStatus = Literal["completed", "failed", "timeout", "budget_stop", "deferred"]
+LimitHit = Literal["time", "budget", "attempts", "env"]
 #: `state` key naming the run whose report the owner has not seen yet.
 REPORT_PENDING_KEY = "report_pending_run"
 

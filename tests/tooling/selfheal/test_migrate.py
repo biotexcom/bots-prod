@@ -18,11 +18,16 @@ _TABLES = (
 )
 
 
+#: How many migration files ship today — a hardcoded inventory, bumped by the
+#: phase that adds a file (007: engine hardening).
+_MIGRATION_FILES = 7
+
+
 async def test_fresh_migrate_creates_six_tables(
     selfheal_pool: asyncpg.Pool,
 ) -> None:
     applied = await run_selfheal_migrations(selfheal_pool)
-    assert applied == 6
+    assert applied == _MIGRATION_FILES
     for table in _TABLES:
         exists = await selfheal_pool.fetchval(
             "SELECT EXISTS(SELECT 1 FROM information_schema.tables "
@@ -33,7 +38,7 @@ async def test_fresh_migrate_creates_six_tables(
 
 
 async def test_migrate_is_idempotent(selfheal_pool: asyncpg.Pool) -> None:
-    assert await run_selfheal_migrations(selfheal_pool) == 6
+    assert await run_selfheal_migrations(selfheal_pool) == _MIGRATION_FILES
     assert await run_selfheal_migrations(selfheal_pool) == 0
 
 
@@ -147,6 +152,29 @@ async def test_owner_reviewed_is_no_longer_a_status(
             "INSERT INTO repairs (found_by, status) "
             "VALUES ('checker', 'owner_reviewed')"
         )
+
+
+async def test_migration_007_adds_heartbeat_columns_and_widens_the_checks(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    """The janitor's two columns plus the deferred/env closed sets (§4.11)."""
+    await run_selfheal_migrations(selfheal_pool)
+    cols = {
+        row["column_name"]
+        for row in await selfheal_pool.fetch(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_name = 'runs'"
+        )
+    }
+    assert {"heartbeat_at", "pid"} <= cols
+    run_id = await selfheal_pool.fetchval(
+        "INSERT INTO runs (run_type, triggered_by, status) "
+        "VALUES ('manual', 'test', 'deferred') RETURNING id"
+    )
+    assert run_id is not None
+    await selfheal_pool.execute(
+        "UPDATE runs SET limit_hit = 'env' WHERE id = $1", run_id
+    )
 
 
 async def test_003_normalizes_a_pre_existing_owner_reviewed_row(

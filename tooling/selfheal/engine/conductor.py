@@ -124,7 +124,7 @@ _PROVISIONAL_USES = 3
 # sets live in store.py next to the writes; `skipped_lock_held` never reaches
 # the DB — that run opens no row — so only the summary type carries it.
 RunStatus = Literal[
-    "completed", "failed", "timeout", "budget_stop", "skipped_lock_held"
+    "completed", "failed", "timeout", "budget_stop", "deferred", "skipped_lock_held"
 ]
 
 
