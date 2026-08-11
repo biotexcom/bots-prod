@@ -81,15 +81,8 @@ Open the EXISTING file (do not recreate it):
 - Evidence or it didn't happen: every "done / clean / green / verified" claim names its proof —
   the command + result (`pytest …` → `5559 passed`), a file:line, or a commit sha. Unprovable →
   it goes under NOT DONE as "not verified", never as a tick.
-- **SETTLED != VERIFIED.** LOCKED protects a DECISION, never an unproven FACT — an entry
-  asserting an external-API limit, a keying identity, a symbol/attribute name, or a version
-  carries its source (doc URL / file:line / command+output); uncited, it is tagged "claim —
-  verify at Design" and stays OUT of LOCKED. The same split applies to every CARRIED-OVER item
-  (a residual/NOT DONE line, a GOTCHA, a test-debt note): re-verify it at the moment it is
-  carried forward, or re-write it as a dated claim, never copy it forward unchanged as if still
-  current. Evidence: a false 48h external-API delete cap lived inside a LOCKED block with no
-  cited source and was believed for a whole phase, and a stale carried test-debt item was
-  copied forward unchanged and read as current (retro 2026-07-18 §2).
+- **SETTLED != VERIFIED** — the three CARRIED CLAIMS rules below govern every LOCKED entry and
+  every line this stage copies forward from the stage before it.
 - `## Self-review` is MANDATORY in every hand-off (hook-enforced on commit, same gate as NOT
   DONE). Right before the hand-off commit, re-read this stage's own work with fresh eyes and
   answer four questions: what did I MISS · what did I do TWICE · what could be SIMPLER · where
@@ -121,6 +114,33 @@ Open the EXISTING file (do not recreate it):
   settled (proven: dry-1's §4.8.5 check.sh sub-step enumeration predated Post-work `f441a2af`'s
   jscpd self-test + SIZE ratchet addition — handled only via plan C2's applied-sync step).
 
+### CARRIED CLAIMS — a line copied forward is a claim, not a fact (MANDATORY)
+A carried line reads as current because it sits in a current file. That is exactly why it is
+re-earned AT THE MOMENT it is carried, by these three rules:
+1. **SETTLED != VERIFIED.** LOCKED protects a DECISION, never an unproven FACT — an entry
+   asserting an external-API limit, a keying identity, a symbol/attribute name, or a version
+   carries its source (doc URL / file:line / command+output). UNCITED, it is tagged
+   "claim — verify at Design" and stays OUT of LOCKED, however many stages already repeated it.
+   Live: «bots cannot delete messages older than 48 hours» sat in a LOCKED block with no cited
+   source, rode TWO hand-offs as a settled constraint and shaped a leftover-sweep edge — the Bot
+   API cap binds a USER's messages; a bot deletes its OWN group messages at any age
+   (retro 2026-07-18 §2).
+2. **Re-verify WHEN you carry it — and a TEST claim is re-verified exactly like a code claim.**
+   For every CARRIED-OVER item (a residual / NOT DONE line, a GOTCHA, a test-debt note):
+   re-verify it at the moment it is carried forward, or re-write it as a dated claim — never copy
+   it forward unchanged as if still current. TEST claims are the ones habitually skipped, and they
+   are re-verified exactly like the code claims beside them: an «X is untested» line is re-checked
+   by NAMING the test file and the test name you searched for (`grep -rn "X" tests/` →
+   `<file>::<test_name>`), and is DELETED the moment a covering test is found. Live:
+   «_IN_FLIGHT_WINDOW boundary untested» was copied forward though two tests had covered both
+   sides since the previous phase — while the CODE list one bullet above it had been re-checked
+   properly (retro 2026-07-18 §2).
+3. **A numeric gotcha is written as the CHECK that yields it, never as the number.** Migration
+   number, port, id, count — the number ages the moment the namespace grows, the check does not.
+   Write «free migration number: `ls db/migrations/call_bot/`», never «021 is taken». Live:
+   «021 is taken» was already two migrations stale when the next session read it, and that Plan
+   session had to `ls` the directory itself to get the real number (retro 2026-07-18 §2).
+
 ## Final self-check — run RIGHT BEFORE the hand-off commit (the skip-ledger)
 Walk this list; every item is either satisfied or gets an explicit line under `## NOT DONE /
 residual` with the reason — an unexplained miss is a defect, a silent one is caught by the hook:
@@ -131,8 +151,9 @@ residual` with the reason — an unexplained miss is a defect, a silent one is c
 4. Every "done/clean/green/verified" claim in the file carries its evidence.
 5. journaled-observation count stated (honest zero allowed, stated).
 6. Backlog row Status = the new NEXT; no reversed/refuted decision text survives in the row or seed.
-7. Every LOCKED entry and every CARRIED-OVER item (residual/NOT DONE line, GOTCHA, test-debt
-   note) is either sourced or tagged "claim — verify at Design" (SETTLED != VERIFIED above).
+7. CARRIED CLAIMS (above) walked: every LOCKED entry and every carried-over item is sourced or
+   tagged "claim — verify at Design"; every carried test-debt line names the test file + the
+   test name searched; every numeric gotcha is written as the check that yields it.
 The hook (`dev-ledger-gate.sh`) deterministically enforces item 3 only; items 1–2 and 4–7 are
 this checklist's discipline — that is the honest ceiling.
 
