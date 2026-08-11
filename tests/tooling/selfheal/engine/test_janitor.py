@@ -52,6 +52,20 @@ def test_pid_liveness_truth_table(pid_factory: object, alive: bool) -> None:
     assert pid_is_alive(pid_factory()) is alive  # type: ignore[operator]
 
 
+def test_a_foreign_users_pid_counts_as_alive(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`PermissionError` = the process EXISTS, just not ours to signal — the
+    fail-closed direction that never reaps a live run (janitor docstring).
+    The suite runs as root, so the branch is only reachable by patching."""
+
+    def _deny(pid: int, sig: int) -> None:
+        raise PermissionError
+
+    monkeypatch.setattr(os, "kill", _deny)
+    assert pid_is_alive(12345) is True
+
+
 async def test_reap_closes_only_dead_and_old_running_rows(
     selfheal_pool: asyncpg.Pool,
 ) -> None:
