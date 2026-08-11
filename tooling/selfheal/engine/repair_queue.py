@@ -180,6 +180,11 @@ class QueuedRepair:
     kind: str | None = None
     world: str | None = None
     has_battery: bool = False
+    #: The verifier's LAST refusal, from `meta->>'verdict_reason'`. A row
+    #: demoted red in a past run carries it into the next run's attempt, so
+    #: the fixer is told what was missing rather than repeating itself
+    #: (§4.10). The failed DIFF is deliberately never carried.
+    verdict_reason: str | None = None
 
 
 #: Why a queued row was passed over. Counted and logged PER REASON — run 3's
@@ -241,6 +246,11 @@ def _row_to_repair(row: asyncpg.Record) -> QueuedRepair:
         kind=row["kind"],
         world=row["world"],
         has_battery=bool(row["has_battery"]),
+        verdict_reason=(
+            reason.strip()
+            if isinstance(reason := meta.get("verdict_reason"), str) and reason.strip()
+            else None
+        ),
     )
 
 

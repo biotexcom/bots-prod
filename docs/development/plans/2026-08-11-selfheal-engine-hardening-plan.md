@@ -879,8 +879,14 @@ reason — fix exactly this, then re-check the whole prescription:
 You are deliberately NOT shown the failed diff — approach the task fresh; do
 not try to reconstruct the previous attempt.
 ```
-`build_fixer_launch` and `build_home_fixer_launch` gain
-`rejection_reason: str | None = None`, passed through `_fixer_prompt`.
+`build_fixer_launch` and `build_home_fixer_launch` read the reason FROM
+`repair.verdict_reason` — AMENDED at Execute 2026-08-11: the planned
+`rejection_reason` parameter pushed both builders (and the home lane's
+`_fix_in_worktree`) to 9 arguments, one over the house PLR0913 cap of 8, and
+the cap is fixed by extraction, never `# noqa`. The row already carries the
+field, so the callers pass `replace(repair, verdict_reason=fresh)` when this
+run produced a newer refusal — no new parameter anywhere, one source for the
+value, and both lanes stay identical.
 
 Threading: `_process_repair` keeps `reason = repair.verdict_reason` before the loop and
 replaces it with each attempt's fresh `outcome.verdict_reason` when present (see T5's loop),

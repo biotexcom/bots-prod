@@ -1999,3 +1999,32 @@ async def test_the_repair_loop_still_merges_one_at_a_time(
         )
     ]
     assert all(shas) and len(set(shas)) == 2
+
+
+async def test_a_cross_run_retry_carries_the_previous_refusal(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A row demoted red LAST Saturday is told what was missing, not the diff."""
+    repair_id = await _seed_repair(selfheal_pool, probe=_MARKER_PROBE)
+    store = SelfhealStore(selfheal_pool)
+    await store.merge_repair_meta(
+        repair_id, {"verdict_reason": "part 2 of the prescription was never touched"}
+    )
+    await selfheal_pool.execute(
+        "UPDATE repairs SET attempts = 1 WHERE id = $1", repair_id
+    )
+    await _open_doors(selfheal_pool)
+    sentinel = tmp_path / "shim-invocations"
+    monkeypatch.setenv("CLAUDE_SHIM_SENTINEL", str(sentinel))
+
+    await run_conductor(_config(sandbox, claude_shim, tmp_path), pool=selfheal_pool)
+
+    launched = sentinel.read_text(encoding="utf-8")
+    assert "A PREVIOUS ATTEMPT WAS REJECTED" in launched
+    assert "part 2 of the prescription was never touched" in launched
+    # The reason, never the artifact: attempt 2 also escalates the model.
+    assert "--model claude-opus-5" in launched

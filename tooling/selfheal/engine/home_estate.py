@@ -632,6 +632,9 @@ async def _work_one(
     """
     limits = context.config.limits
     is_audit = is_passport_audit(repair)
+    # The verifier's last refusal rides into the next attempt — the REASON
+    # only, never the failed edit (§4.10). Same rule as the repo lane.
+    reason = repair.verdict_reason
     for attempt in range(repair.attempts + 1, limits.attempts_per_repair + 1):
         if context.tally.home_cost_usd >= limits.home_skill_budget_usd:
             logger.warning(
@@ -646,7 +649,11 @@ async def _work_one(
             )
             if is_audit
             else await run_home_content_fix(
-                context, repair, attempt=attempt, worker_n=worker_n
+                # The row carries its own last refusal into the launch.
+                context,
+                replace(repair, verdict_reason=reason),
+                attempt=attempt,
+                worker_n=worker_n,
             )
         )
         if outcome in ("stamped", "findings_filed", "fixed"):

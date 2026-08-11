@@ -112,6 +112,7 @@ PRESCRIPTION (the full work order — complete EVERY part):
 
 PROBE (registered at trip time, rerun mechanically after you finish):
 {probe_body}
+{rejection}
 {paths_note}
 {inoculation}
 {advisor}
@@ -129,6 +130,33 @@ RULES:
 Before you finish: re-read the PRESCRIPTION and confirm every named file and
 part is covered.
 """
+
+#: How much of the verifier's refusal the fixer is shown. A verifier that
+#: pasted diff hunks into its reason would otherwise smuggle the failed
+#: artifact back into the retry — the exact anchoring this design avoids.
+REJECTION_REASON_MAX = 1500
+
+#: OWNER-LOCKED WORDING (design §4.10): the REASON, never the failed diff. A
+#: model shown its own failed artifact reproduces the near-identical bug in
+#: 33-68 % of retries vs 2-14 % blind (arXiv:2607.26117), while a reasoned
+#: critique is the half that helps (Reflexion 2303.11366, Self-Refine
+#: 2303.17651). The "approach the task fresh" line is part of the mechanism,
+#: not styling.
+_REJECTION_BLOCK = """
+A PREVIOUS ATTEMPT WAS REJECTED by the zero-context verifier. The rejection
+reason — fix exactly this, then re-check the whole prescription:
+{reason}
+You are deliberately NOT shown the failed diff — approach the task fresh; do
+not try to reconstruct the previous attempt.
+"""
+
+
+def _rejection_block(reason: str | None) -> str:
+    """The rejection paragraph, or nothing at all when there is no refusal."""
+    if not reason:
+        return ""
+    return _REJECTION_BLOCK.format(reason=reason[:REJECTION_REASON_MAX])
+
 
 _FINISH_WITH_COMMIT = (
     "- Finish with EXACTLY ONE commit: fix(selfheal repair {repair_id}): <what>"
@@ -296,6 +324,7 @@ def _fixer_prompt(
         prescription=repair.action
         or "(no prescription recorded — treat the red evidence as the full task)",
         probe_body=spec.body,
+        rejection=_rejection_block(repair.verdict_reason),
         paths_note=_paths_block(paths_note, for_fixer=True),
         inoculation=INOCULATION_LINE,
         advisor=_ADVISOR_LINE if with_advisor else "",

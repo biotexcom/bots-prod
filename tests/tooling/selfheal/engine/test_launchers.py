@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from tooling.selfheal.engine.launchers import (
     AUDIT_SCHEMA,
     FIXER_DENY_RULES,
@@ -11,6 +13,7 @@ from tooling.selfheal.engine.launchers import (
     NO_BLANKET_CLAIMS_LINE,
     PASSPORT_AUDIT_MODEL,
     PREFLIGHT_TIMEOUT_S,
+    REJECTION_REASON_MAX,
     PrescriptionFacts,
     build_checkup_launch,
     build_fixer_launch,
@@ -27,7 +30,7 @@ from tooling.selfheal.engine.limits import FROZEN_LIMITS, EngineLimits
 from tooling.selfheal.engine.repair_queue import ProbeSpec, QueuedRepair
 
 
-def _repair(hard: bool = False) -> QueuedRepair:
+def _repair(hard: bool = False, *, verdict_reason: str | None = None) -> QueuedRepair:
     return QueuedRepair(
         repair_id=77,
         artifact_id=1,
@@ -39,6 +42,7 @@ def _repair(hard: bool = False) -> QueuedRepair:
         hard=hard,
         priority_rank=2,
         action="edit BOTH x.md and its guard test",
+        verdict_reason=verdict_reason,
     )
 
 
@@ -578,3 +582,66 @@ def test_the_preflight_launch_matches_the_fixer_flag_skeleton(tmp_path: Path) ->
     assert "--disallowedTools" not in probe.argv
     assert probe.cwd == tmp_path
     assert probe.timeout_s == PREFLIGHT_TIMEOUT_S
+
+
+_BUILDERS = (build_fixer_launch, build_home_fixer_launch)
+
+
+@pytest.mark.parametrize("build", _BUILDERS, ids=["repo", "home"])
+def test_attempt_two_carries_the_stored_rejection_reason(
+    build: object, tmp_path: Path
+) -> None:
+    """Both lanes learn WHY attempt 1 was refused — and never see the diff.
+
+    A model shown its own failed artifact reproduces the near-identical bug;
+    a reasoned critique is the half that helps (design §4.10, owner-locked).
+    """
+    launch = build(  # type: ignore[operator]
+        _repair(verdict_reason="part 2 of the prescription was never touched"),
+        attempt=2,
+        run_id=5,
+        worker_n=0,
+        worktree=tmp_path,
+        limits=FROZEN_LIMITS,
+        budget_left_usd=4.0,
+    )
+    prompt = launch.argv[2]
+
+    assert "A PREVIOUS ATTEMPT WAS REJECTED" in prompt
+    assert "part 2 of the prescription was never touched" in prompt
+    assert "approach the task fresh" in prompt
+
+
+@pytest.mark.parametrize("build", _BUILDERS, ids=["repo", "home"])
+def test_attempt_one_without_a_reason_carries_no_rejection_block(
+    build: object, tmp_path: Path
+) -> None:
+    launch = build(  # type: ignore[operator]
+        _repair(),
+        attempt=1,
+        run_id=5,
+        worker_n=0,
+        worktree=tmp_path,
+        limits=FROZEN_LIMITS,
+        budget_left_usd=4.0,
+    )
+
+    assert "A PREVIOUS ATTEMPT WAS REJECTED" not in launch.argv[2]
+
+
+def test_the_rejection_reason_is_capped(tmp_path: Path) -> None:
+    """A verifier that pastes diff hunks must not smuggle the artifact back."""
+    launch = build_fixer_launch(
+        _repair(verdict_reason="x" * 4000),
+        attempt=2,
+        run_id=5,
+        worker_n=0,
+        worktree=tmp_path,
+        limits=FROZEN_LIMITS,
+        budget_left_usd=4.0,
+    )
+    prompt = launch.argv[2]
+
+    assert "x" * REJECTION_REASON_MAX in prompt
+    assert "x" * (REJECTION_REASON_MAX + 1) not in prompt
+    assert "approach the task fresh" in prompt

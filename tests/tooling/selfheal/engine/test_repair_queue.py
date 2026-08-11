@@ -424,3 +424,32 @@ def test_shape_failures_keep_their_own_reasons() -> None:
 
     assert ready == ()
     assert sorted(s.reason for s in skipped) == ["no_artifact", "unparseable_probe"]
+
+
+async def test_a_queued_row_carries_its_stored_verdict_reason(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    """A row demoted red in a PAST run carries its refusal into the next one."""
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    await store.upsert_artifact(
+        ArtifactSeed(path="x.md", world=World.DEV, kind=Kind.RULE)
+    )
+    repair_id = await store.insert_repair_seed(
+        RepairSeed(
+            seed_key="reason-1",
+            found_by=FoundBy.CHECKER,
+            repair_class="wording",
+            red_evidence="e",
+            status=RepairStatus.OPEN,
+            artifact_path="x.md",
+            probe="cmd: true",
+            action="fix it",
+        )
+    )
+    assert repair_id is not None
+    await store.merge_repair_meta(repair_id, {"verdict_reason": "missing part 2"})
+
+    (repair,) = await fetch_open_repairs(selfheal_pool, limit=4)
+
+    assert repair.verdict_reason == "missing part 2"

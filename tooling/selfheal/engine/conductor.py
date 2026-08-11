@@ -21,7 +21,7 @@ import tempfile
 from collections import Counter
 from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import ExitStack, asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
@@ -846,6 +846,9 @@ async def _process_repair(
     if spec is None:  # pragma: no cover — split_ready already filtered these
         return
     limits = context.config.limits
+    # The verifier's LAST refusal — from a past run at first, then from this
+    # run's own attempt (§4.10). The failed diff is never carried with it.
+    reason = repair.verdict_reason
     for attempt in range(repair.attempts + 1, limits.attempts_per_repair + 1):
         if _budget_exhausted(context):
             context.tally.limit_hit = "budget"
@@ -856,7 +859,11 @@ async def _process_repair(
                 spent_usd=context.tally.cost_usd,
             )
             return
-        outcome = await _attempt_repair(context, repair, spec, attempt, worker_n)
+        # The row carries its own last refusal into the launch — a fresh one
+        # from this run replaces the stored one (§4.10).
+        outcome = await _attempt_repair(
+            context, replace(repair, verdict_reason=reason), spec, attempt, worker_n
+        )
         if outcome.kind == "env_death":
             # The machine never got to try: the row stays exactly as it was.
             await note_env_death(
@@ -871,6 +878,7 @@ async def _process_repair(
         context.tally.env_deaths_in_a_row = 0
         if outcome.kind == "done":
             return
+        reason = outcome.verdict_reason or reason
     await _demote(context, repair, limits.attempts_per_repair)
 
 
