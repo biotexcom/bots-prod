@@ -85,7 +85,13 @@ Before `git merge master → main`, run code-quality audits via the slash comman
 - Subagents FORBIDDEN for the WORK of Design / Plan / Execute (they summarize + lose detail) —
   author and self-review in main context. A PROCESS NORM, not hook-gated: no mechanical signal
   can tell stage work from a sanctioned dispatch, so enforcement IS the EXCEPTIONS list below —
-  fixed, enumerated; a dispatch not named there is forbidden by omission. EXCEPTIONS: read-only
-  RESEARCH agents at Design (`dev-design §3` Discover) · `/pr-review-toolkit:review-pr` at
-  Post-work · the zero-context WORDING READER any stage must dispatch when it edits a rule
-  or root `CLAUDE.md` (door contract: `.claude/rules/selfheal.md`); the reader only asks «что двусмысленно?» and never edits.
+  fixed, enumerated; a dispatch not named there is forbidden by omission — and the wording
+  reader below is named WIDE on purpose, so a skill or command edit's wording read is never
+  forbidden by omission. EXCEPTIONS: read-only RESEARCH agents at Design (`dev-design §3`
+  Discover) · `/pr-review-toolkit:review-pr` at Post-work · the zero-context WORDING READER,
+  dispatchable for ANY estate-text edit — a `.claude/rules/*` rule, root `CLAUDE.md`, a skill
+  or a command file — and MANDATORY exactly where the doors table in `.claude/rules/selfheal.md`
+  says so (rules + root `CLAUDE.md`, the typo-class edit included); for a skill or command file
+  it is PERMITTED, never required (door contract: `.claude/rules/selfheal.md`); the reader only
+  asks «что двусмысленно?» and never edits. Guard:
+  `tests/test_selfheal_guards.py::test_the_wording_reader_exception_covers_skill_and_command_edits`.

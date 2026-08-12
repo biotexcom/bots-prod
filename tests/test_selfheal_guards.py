@@ -589,6 +589,49 @@ def test_the_live_fire_rule_names_the_shadow_ladder_for_machine_repairs() -> Non
         assert token in section, f"the live-fire rule no longer names {token!r}"
 
 
+def test_the_wording_reader_exception_covers_skill_and_command_edits() -> None:
+    """The closed EXCEPTIONS list must not forbid the obvious read (repair 973).
+
+    selfheal.md's doors table makes a fresh zero-context WORDING READER
+    MANDATORY for every `.claude/rules/*` and root `CLAUDE.md` edit, the
+    typo-class edit included. process.md then enumerated that reader as one of
+    three exceptions to the subagent ban and declared the list closed — «a
+    dispatch not named there is forbidden by omission» — so dispatching the
+    SAME reader for a SKILL edit was forbidden by omission while being
+    obviously the same need (found 2026-08-06 at a dev-plan Plan stage). The
+    exception is written wide here; this guard keeps it wide, and keeps the
+    rules + `CLAUDE.md` half MANDATORY, so neither half rots back.
+    """
+    bullet = _process_rule()
+    bullet = bullet[bullet.index("- Subagents FORBIDDEN") :]
+    # Line breaks are cosmetic: match on collapsed whitespace so a reflow of
+    # the paragraph never reds this guard (a false-firing gate is a defect).
+    flat = " ".join(bullet.split())
+
+    for token, why in (
+        ("WORDING READER", "the reader the exception names"),
+        ("ANY estate-text edit", "the widened scope - no longer rules-only"),
+        ("a skill", "the file class that used to be forbidden by omission"),
+        ("command file", "the second such file class"),
+        ("PERMITTED", "the skill/command half - allowed, never required"),
+        ("MANDATORY", "the rules + CLAUDE.md half stays required"),
+        (".claude/rules/selfheal.md", "the doors table that owns that half"),
+        (
+            "never forbidden by omission",
+            "the closed-list sentence's own qualification, without which the "
+            "widened exception is read back as closed against skill edits",
+        ),
+    ):
+        assert token in flat, (
+            f"the subagent bullet no longer names {why} ({token!r}) - a stage "
+            "editing a skill is again forbidden by omission from asking the "
+            "wording reader's one question"
+        )
+    # The other two exceptions are untouched by this widening and stay named.
+    for other in ("RESEARCH agents at Design", "/pr-review-toolkit:review-pr"):
+        assert other in flat, f"the exceptions list lost {other!r}"
+
+
 _SESSION_START = ".claude/hooks/session-start.sh"
 
 
