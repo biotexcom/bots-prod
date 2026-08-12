@@ -635,7 +635,7 @@ def test_attempt_one_without_a_reason_carries_no_rejection_block(
 def test_the_rejection_reason_is_capped(tmp_path: Path) -> None:
     """A verifier that pastes diff hunks must not smuggle the artifact back."""
     launch = build_fixer_launch(
-        _repair(verdict_reason="x" * 4000),
+        _repair(verdict_reason="x" * (REJECTION_REASON_MAX + 2_000)),
         attempt=2,
         run_id=5,
         worker_n=0,
@@ -835,3 +835,28 @@ def test_an_oversized_diff_is_bounded_with_an_honest_marker(tmp_path: Path) -> N
     prompt = launch.argv[2]
     assert len(prompt.encode()) < 200_000
     assert "truncated" in prompt.lower()
+
+
+def test_a_long_rejection_keeps_its_CONCLUSION(tmp_path: Path) -> None:
+    """Run 78: every parked hook's refusal ran 1631-2256 chars against a
+    1500-char cap, and the verifier's verdict is built like a legal opinion —
+    the survey of what IS right first, the missing part named at the END. A
+    head-cut therefore threw away the one sentence attempt 2 needed («part (d)
+    is entirely missing: dev-setup.md is never touched»), and all four hooks
+    re-shipped the same gap. Keep the tail; mark the cut so nothing reads as
+    the whole opinion.
+    """
+    verdict = "SURVEY: " + "x" * 8_000 + " MISSING: part (d), dev-setup.md untouched"
+    launch = build_fixer_launch(
+        _repair(verdict_reason=verdict),
+        attempt=2,
+        run_id=5,
+        worker_n=0,
+        worktree=tmp_path,
+        limits=FROZEN_LIMITS,
+        budget_left_usd=4.0,
+    )
+    prompt = launch.argv[2]
+
+    assert "MISSING: part (d), dev-setup.md untouched" in prompt
+    assert "earlier reasoning trimmed" in prompt

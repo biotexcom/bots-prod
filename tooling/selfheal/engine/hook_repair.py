@@ -71,7 +71,21 @@ _OUTPUT_TAIL = 1500
 async def battery_admits(
     context: _RunContext, repair: QueuedRepair, attempt: int, worktree: Path
 ) -> bool:
-    """A hook change faces MASTER's battery before the verifier ever sees it.
+    """True when the battery admits the change — the boolean face of the gate."""
+    return await battery_refusal(context, repair, attempt, worktree) is None
+
+
+async def battery_refusal(
+    context: _RunContext, repair: QueuedRepair, attempt: int, worktree: Path
+) -> str | None:
+    """The battery's refusal TEXT, or None when it admits the change.
+
+    The text is the point (run 78, repair 791): the loop carries
+    `outcome.verdict_reason` into attempt 2, so a refusal that lives only in
+    the DB row reaches the next RUN but never the next ATTEMPT — the queue
+    snapshot predates it. Same words, both places.
+
+    A hook change faces MASTER's battery before the verifier ever sees it.
 
     Only `kind='hook'` is gated: for every other kind the battery protocol has
     nothing to judge. A non-green verdict fails the attempt WITHOUT merging,
@@ -79,7 +93,7 @@ async def battery_admits(
     rollback.
     """
     if repair.kind != "hook":
-        return True
+        return None
     config = context.config
     # The run's ONE manifest read — same source as `shadow_lane_repair`, so
     # the lane decision and the battery choice can never disagree mid-run.
@@ -88,7 +102,7 @@ async def battery_admits(
     if entry is None:
         # split_ready already refuses a batteryless hook; this is the belt.
         logger.warning("repair_skipped_no_battery", repair_id=repair.repair_id)
-        return False
+        return "this hook has no registered battery, so nothing can admit it"
 
     logger.info("battery_started", repair_id=repair.repair_id, battery=entry.battery)
     if shadow_lane_for(manifest, repair.artifact_path):
@@ -112,7 +126,7 @@ async def battery_admits(
         run_id=context.run_id,
     )
     if verdict == "green":
-        return True
+        return None
 
     await context.store.record_attempt_result(
         repair.repair_id,
@@ -125,15 +139,26 @@ async def battery_admits(
             verdict="red",
         ),
     )
+    tail = output[-_OUTPUT_TAIL:]
+    refusal = f"The hook battery refused this change ({verdict}). Its output:\n{tail}"
     await context.store.merge_repair_meta(
         repair.repair_id,
-        # The tail names WHICH scenario failed — the bare tag alone left a
-        # red undiagnosable once the worktree was gone.
-        {"battery_verdict": verdict, "battery_output_tail": output[-_OUTPUT_TAIL:]},
+        {
+            # The tail names WHICH scenario failed — the bare tag alone left a
+            # red undiagnosable once the worktree was gone.
+            "battery_verdict": verdict,
+            "battery_output_tail": tail,
+            # …and the SAME words become the rejection reason, because that is
+            # the one field the attempt loop carries into attempt 2 (run 78,
+            # repair 791: a battery refusal stored its tail here and nowhere
+            # else, so the second fixer ran blind against a refusal that had
+            # already named the failing scenario, and re-shipped it).
+            "verdict_reason": refusal,
+        },
     )
     if verdict == "battery_infra_red":
         await open_battery_infra_finding(context, entry, output)
-    return False
+    return refusal
 
 
 async def settle_landed_hook(

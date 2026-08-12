@@ -67,7 +67,7 @@ from tooling.selfheal.engine.home_estate import (
     run_home_skill_repairs,
 )
 from tooling.selfheal.engine.hook_repair import (
-    battery_admits,
+    battery_refusal,
     refuse_live_hook_edit,
     settle_landed_hook,
     shadow_lane_repair,
@@ -1231,8 +1231,13 @@ async def _attempt_repair(
         if not shas:
             logger.warning("repair_fixer_made_no_commit", repair_id=repair.repair_id)
             return AttemptOutcome(kind="failed")
-        if not await battery_admits(context, repair, attempt, worktree):
-            return AttemptOutcome(kind="failed")
+        # The refusal TEXT, not just the boolean: it is what attempt 2 of this
+        # same run is shown (run 78, repair 791 — a battery red that named its
+        # failing scenario reached the row and nothing else, so the retry was
+        # blind to a refusal that had already spelled the answer out).
+        refusal = await battery_refusal(context, repair, attempt, worktree)
+        if refusal is not None:
+            return AttemptOutcome(kind="failed", verdict_reason=refusal)
         return await _verify_and_land(
             context,
             repair,

@@ -337,3 +337,70 @@ async def test_a_stamp_on_an_unreadable_bundle_is_reported_not_raised(
         )
         is False
     )
+
+
+async def test_a_battery_red_becomes_the_next_attempts_rejection_reason(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Run 78, repair 791: the battery refused attempt 1 and stored its tag and
+    output tail — but no `verdict_reason`, which is the ONE field the attempt
+    loop carries forward. Attempt 2 therefore ran blind against a mechanical
+    refusal that had already said exactly what was wrong, and re-shipped it.
+
+    A refusal is only feedback if the next worker is shown it: the battery's
+    own words become the rejection reason, exactly like a verifier's.
+    """
+    context, repair_id = await _seeded_context(
+        selfheal_pool,
+        tmp_path,
+        manifest={_HOOK: BatteryEntry(hook_path=_HOOK, battery="b.sh", scenarios=1)},
+    )
+    monkeypatch.setattr(
+        hook_repair_mod,
+        "judge_hook_change",
+        lambda *, repo_root, entry, worktree: (
+            "battery_red",
+            "scenario 4: the tag pin never fired",
+        ),
+    )
+
+    admitted = await hook_repair_mod.battery_admits(
+        context, _queued(repair_id), 1, tmp_path
+    )
+
+    assert admitted is False
+    row = await selfheal_pool.fetchrow(
+        "SELECT meta FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None
+    reason = row["meta"]["verdict_reason"]
+    assert "battery_red" in reason
+    assert "the tag pin never fired" in reason
+
+
+async def test_the_battery_refusal_rides_the_attempt_outcome_too(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The DB row helps the NEXT run; attempt 2 of THIS run reads the outcome.
+
+    The queue snapshot was taken before attempt 1, so a reason written only to
+    the row never reaches the second launch of the same run — the loop carries
+    `outcome.verdict_reason`. The refusal must ride both.
+    """
+    context, repair_id = await _seeded_context(
+        selfheal_pool,
+        tmp_path,
+        manifest={_HOOK: BatteryEntry(hook_path=_HOOK, battery="b.sh", scenarios=1)},
+    )
+    monkeypatch.setattr(
+        hook_repair_mod,
+        "judge_hook_change",
+        lambda *, repo_root, entry, worktree: ("battery_red", "scenario 4 fell over"),
+    )
+
+    refusal = await hook_repair_mod.battery_refusal(
+        context, _queued(repair_id), 1, tmp_path
+    )
+
+    assert refusal is not None
+    assert "scenario 4 fell over" in refusal

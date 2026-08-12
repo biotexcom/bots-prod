@@ -221,7 +221,14 @@ def _shadow_block(kind: str | None, shadow_lane: bool, *, for_fixer: bool) -> st
 #: How much of the verifier's refusal the fixer is shown. A verifier that
 #: pasted diff hunks into its reason would otherwise smuggle the failed
 #: artifact back into the retry — the exact anchoring this design avoids.
-REJECTION_REASON_MAX = 1500
+#: Raised 1500 -> 6000 after run 78: every parked hook's refusal measured
+#: 1631-2256 chars, so the cap cut mid-opinion. 6 KB next to a ~100 KB work
+#: order is nothing, and the anchoring guard is the verifier's own contract
+#: (reason, never hunks), not a length that also amputates the verdict.
+REJECTION_REASON_MAX = 6000
+#: Cut from the FRONT, never the back: a verdict surveys what is right first
+#: and names the missing part last, so the tail is the actionable half.
+_REJECTION_TRIMMED = "[… earlier reasoning trimmed — the conclusion follows]\n"
 
 #: OWNER-LOCKED WORDING (design ee25a8030 §4.10): the REASON, never the failed diff. A
 #: model shown its own failed artifact reproduces the near-identical bug in
@@ -242,7 +249,9 @@ def _rejection_block(reason: str | None) -> str:
     """The rejection paragraph, or nothing at all when there is no refusal."""
     if not reason:
         return ""
-    return _REJECTION_BLOCK.format(reason=reason[:REJECTION_REASON_MAX])
+    if len(reason) > REJECTION_REASON_MAX:
+        reason = _REJECTION_TRIMMED + reason[-REJECTION_REASON_MAX:]
+    return _REJECTION_BLOCK.format(reason=reason)
 
 
 _FINISH_WITH_COMMIT = (
