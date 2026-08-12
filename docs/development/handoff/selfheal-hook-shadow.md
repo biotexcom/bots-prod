@@ -2,193 +2,174 @@
 
 **Backlog row:** `docs/development/backlog.md` → §selfheal → "selfheal-hook-shadow".
 **Design:** `docs/development/plans/2026-08-11-selfheal-hook-shadow-design.md` (READ FIRST — the full spec).
-**Plan:** `docs/development/plans/2026-08-12-selfheal-hook-shadow-plan.md` (READ IN FULL — 17 tasks).
+**Plan:** `docs/development/plans/2026-08-12-selfheal-hook-shadow-plan.md` (READ IN FULL — 17 tasks + 3 Execute amendments).
 
 ## Checklist
 - [x] Design · commit `7642575e8`
 - [x] Plan · commit `391002954`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commits `164a57eb2` … `8f7f91c19` (14 work commits; the first is T1+T2, the last is the twin extraction)
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
-PRE-PHASE 2 before selfheal-ф7 (owner word 2026-08-11): shadow-doubler verification so the
-machine can repair HOOKS itself. The FIXED candidate installs as a full bundle beside the
-still-enforcing old hook; on EVERY real firing both run on the same live input and process
-topology (mechanizes `process.md`'s LIVE-FIRE rule, repair 258); only the old one decides;
-exit codes are compared and logged. The ladder `shadow → warn → enforce` promotes
-automatically on clean real-traffic windows; ONE UNDECLARED disagreement auto-disables the
-candidate on the spot.
+PRE-PHASE 2 before selfheal-ф7: the shadow ladder, so the machine can repair HOOKS itself. A
+fixed candidate installs as a full bundle beside the still-enforcing live hook; on every real
+firing both run on the same live input and process topology; only the OLD one decides; exit
+codes are compared and logged. `shadow → warn → enforce` promotes automatically on clean
+real-traffic windows; ONE undeclared disagreement disables the candidate on the spot.
 
 ## LOCKED decisions
-Carried from Design (unchanged, each already sourced there):
+Carried from Design and Plan (unchanged; each already sourced there):
 - **FULL AUTOMATION** — owner word 2026-08-11 in chat: hooks heal with ZERO owner
   participation; his only touches are the post-hoc veto and reopening a self-closed breaker.
-  Any Execute step that would ask the owner mid-ladder is a design violation.
 - **Option A** — synchronous self-exec shadow dispatch (design §2, matrix 465/500).
-- **Disagreement mechanism** — the declared-tag allowlist lives in `shadow.json`
-  (harness-held, Scientist's model); the candidate emits the tag; only DECLARED tags excuse a
-  divergence; one UNDECLARED disagreement kills; candidate errors/timeouts are never
-  excusable and never kill (budget ≤3/rung); intended share ≤20% (design §2a/§4.4, research
-  verified at source 2026-08-11).
+- **Disagreement mechanism** — the declared-tag allowlist is harness-held (`shadow.json`); the
+  candidate emits the tag but may only spend a DECLARED one; errors/timeouts never excusable
+  and never fatal; intended share ≤20% (design §2a/§4.4, research verified at source).
 - Shadow rides in hook CONTENT + engine; `settings.json` WIRING is never touched.
 - The scenario battery stays NECESSARY, never retired (design driver f).
 - `lib-hook-shadow.sh` never rides its own ladder (verify-the-verifier, design §4.8).
-- Folder layout owner-approved 2026-08-11 in chat: only
-  `.claude/hooks/{lib-hook-shadow.sh,shadows/}` + `tooling/selfheal/{engine/shadow.py,
-  batteries/battery-shadow.sh}`; runtime traces in the common `.git/hook-shadow/`.
-- Row 551 is NOT a pilot (closed `obsolete` at pre-phase-1 T12); rule row 550 stays with the
-  machine's own re-equip lane.
 
-NEW this stage — each measured on this machine 2026-08-12, command + result in the plan:
-- **The dispatch stanza is FIXED, verbatim, in plan §3 C3.** Fork-free (`${0%/*}` /
-  `${0##*/}`) because the `$(dirname)` form costs 12.4 ms per hook invocation against
-  0.44 ms — 99 ms vs 3.5 ms of tax on every Bash tool call across the 8 Bash-matcher hooks.
-  The trailing `|| true` is MANDATORY: without it a hook under `set -e` whose dispatcher
-  RETURNS non-zero exits 1, i.e. the gate silently stops gating (probed both ways).
-- **The decision-hook set is 12 files, not the design's 13** — `checkout-claim-guard.sh` is
-  wired twice and was counted twice. Enumerated in plan §3 C1 against `.claude/settings.json`.
-- **The manifest's `shadow` flag gates the REROUTE, not just the stanza** (C2) — otherwise
-  the six info/lifecycle hooks, the three libs and `commit-ledger-gate.sh` (all explicitly
-  out of scope) become permanently unrepairable.
-- **A changed-behaviour battery scenario must be a TAG PIN** (C4) — a scenario asserting the
-  new behaviour outright is RED against the installed old hook, so `settle_landed_hook` would
-  revert the install commit and the weekly sweep would open a `battery_sweep_red` row.
-- **The shadow lane's probe is `--admit`, never a bare battery run** (C5) — `battery-c.sh`
-  and `battery-git-guards.sh` are GREEN on this tree, so the design's §4.11 probes would trip
-  the vacuous-probe pre-check and park all three pilots without a single attempt.
-- **`selfheal-write-gate.sh` must learn the shadow lease** (C6) — it licenses only
-  `$DECLARED | $DECLARED/* | tests/* | others/*`, so every shadow fixer would be blocked on
-  its first write.
-- **The Saturday leg splits across the doors gate** (C10) — ingest ungated (tokenless, no git
-  writes), settle behind the doors + owner-claim gates, because promote/enforce commit to
-  master.
-- **T1 and T2 share ONE commit** — measured: the lib alone reds
-  `test_every_hook_file_is_wired` until a hook names it in the stanza.
+NEW this stage — each PROVEN by a command run in this session, and each already shipped:
+- **The lib must not arm its caller.** A sourced top-level `set -u` kills the hook that sourced
+  it with exit 1 — a NON-blocking status, i.e. the gate silently stops gating. Options are set
+  inside `hook_shadow_dispatch` and restored via `_opts=$(set +o)` / `eval "$_opts"`. Plan
+  amended `2e518e9dd`; pinned by battery-shadow scenario 14 (control run: the scenario FAILS
+  against a lib whose top level sets the options).
+- **A bundle may never CARRY `lib-hook-shadow.sh`.** Every decision hook's stanza sources the
+  dispatcher, so «carry every lib you source» read literally would put a copy in every bundle —
+  and the enforce swap installs a bundle's `.sh` files at their live names, so that copy would
+  overwrite the live dispatcher. Found by running the shipped `--admit` probe against a real
+  verbatim bundle. Plan amended `5778d1a27`; both directions tested.
+- **`BatteryEntry` carries the manifest's `shadow` flag** (default False = fail-closed). The
+  plan's own `shadow_lane_for(manifest, hook_path)` signature requires it; it is the ONE
+  predicate the lease, both prompts, `battery_admits`, the landing refusal and the stamp read.
+- **`PrescriptionFacts` is the verifier's bundle too.** `build_verifier_launch` breached
+  PLR0913 (9 > 8) with `shadow_lane` added, so both roles now take the same object — which is
+  why the work order and the verdict bar can never disagree about the lane.
 
 ## SCOPE of next step
-Execute stage: implement plan tasks T1–T17 in graph order, one commit per task (T1+T2 share
-one). Nothing in the plan is left for the executor to decide — every ambiguity is closed in
-its §3 Clarify log, both bash snippets and both prompt blocks are given verbatim, and every
-task names its files, its failing test, its run command and its Definition of Done.
+Post-work: the strict sequential quality gate over Execute's diff (54 files, +4446/-100 across
+14 commits, `f4c27dafd..8f7f91c19`). Nothing is left unimplemented — every T1–T17 deliverable
+is committed, and the three pilots are re-equipped and `open` in the live DB.
 
 ## READ-FIRST
-1. `docs/development/plans/2026-08-12-selfheal-hook-shadow-plan.md` — IN FULL. Its §8 baseline
-   before anything else: the suite and the batteries are NOT green on a clean tree, and an
-   executor who does not know that will chase failures it did not cause.
-2. `docs/development/plans/2026-08-11-selfheal-hook-shadow-design.md` — the spec every §4
-   signature comes from.
-3. `.claude/skills/harden-skill/hooks.md` — the hook repair contract (exit codes, the
-   fail-closed law, the scenario battery's RED definitions). Execute edits 13 hook files.
-4. `docs/system/tooling/selfheal.md` — the shipped machine, and the file T16 syncs.
-5. `psql -d selfheal` rows 457/719/776 — RE-READ them at T17 («sync at apply time»); their
-   VERDICT texts are where the division-of-labor wall is quoted.
+1. `docs/development/ledger.md` — this stage's step ledger; its Step 4 records the twin check
+   and why the jscpd radar was legitimately not run, and Step 6 records the two audit-skill
+   findings. Post-work's own gates should CONFIRM those, not rediscover them.
+2. The plan's §8 baseline, before running anything: the suite is 1-failed on a CLEAN tree
+   (`test_skill_size_drift`, repair 815 — `.claude/skills/dev-plan/SKILL.md` at 284 lines
+   against a 250 cap) and `battery-b` scenario 4 is RED (repair 817 — its marker fixture
+   predates the `form:` requirement). Neither belongs to this phase. An executor who does not
+   know this will chase failures it did not cause.
+3. `docs/system/tooling/selfheal.md` §«Hook shadow ladder» — the shipped spec, synced this
+   stage through `spec-template.md`'s 100%-match gate.
+4. `.claude/skills/harden-skill/hooks.md` — the hook repair contract, if Post-work touches any
+   hook.
 
 ## GOTCHAS
-Carried from Design and re-verified this stage:
-- The pilots park on TWO walls: the live-fire wall AND the division-of-labor wall (457's
-  verdict demanded the conductor-owned config re-stamp; 332's demanded battery scenarios
-  outside the fixer's lease). A plan that ships the shadow but drops the §4.6 prompt footer
-  + the lease widening re-parks them — covered by T12 and T14.
-- `lib-config-sha.sh` globs `.claude/hooks -type f -name '*.sh'` RECURSIVELY, so bundle `.sh`
-  files ride the config sha: install, enforce swap, removal and disable each need the
-  conductor re-stamp. `shadow.json` is NOT covered, so engine stage flips need none.
-- Hooks run under `set -u` (`checkout-claim-guard.sh:12`) and `set -uo pipefail`
-  (`config-change-watchman.sh:19`); NO decision hook currently uses `set -e` (verified by
-  `grep -nE '^[[:space:]]*set[[:space:]]+-' .claude/hooks/*.sh` on 2026-08-12), but the
-  stanza is `set -e`-safe anyway and battery-shadow §2 pins it.
-- The hook wire timeout is 5 s per hook (`settings.json`). Measured 2026-08-12: the slowest
-  decision hook is `dev-ledger-gate.sh` at 62 ms on a plain payload, so old + candidate
-  (`timeout 2`) + dispatcher ≈ 2.2 s fits.
-- `events.jsonl` lines must stay well under PIPE_BUF for O_APPEND atomicity —
-  `getconf PIPE_BUF /` = 4096 on this host; the plan caps the line at 1024.
-- `checkout-claim-guard.sh` is wired TWICE (Bash + Edit|Write|NotebookEdit) — one file, one
-  bundle; events carry the `tool` field to tell the surfaces apart.
-- `require-harden-marker.sh` gates `.claude/hooks/**`, `shadows/**` included; fixer worktrees
-  already receive the marker (`worktrees.py::_GOVERNED_RE` matches `.claude/hooks/`), so no
-  new marker logic is needed — but EXECUTE ITSELF must write `others/harden/marker.md`
-  (target · date · docs-fetch · form) before its first hook edit.
-- The immediate `$PPID` of a shadow-executed candidate is the dispatcher shell, not the
-  harness wrapper — ancestry-walking (`lib-checkout-claim.sh::_session_pid`, ≤10 hops,
-  comm=claude) is the required pattern; the fixer footer restates it.
-- Free migration number: `ls tooling/selfheal/db/migrations/` (008 was free when this plan
-  was written — re-derive before creating the file).
+Carried from Design/Plan and RE-VERIFIED this stage (each check re-run, not copied):
+- `lib-config-sha.sh` globs `.claude/hooks -type f -name '*.sh'` RECURSIVELY (read at
+  `lib-config-sha.sh:18`), so bundle `.sh` files ride the config sha: install, enforce swap,
+  removal and disable each need the conductor re-stamp. `shadow.json` is NOT covered, so engine
+  stage flips need none.
+- No decision hook uses `set -e` today (`grep -nE '^[[:space:]]*set[[:space:]]+-'
+  .claude/hooks/*.sh` → only `checkout-claim-guard.sh:12` `set -u` and
+  `config-change-watchman.sh:19` `set -uo pipefail`), but the stanza is `set -e`-safe anyway
+  and battery-shadow scenario 2b pins it.
+- `checkout-claim-guard.sh` is wired TWICE (Bash + Edit|Write|NotebookEdit) — ONE file, ONE
+  bundle; events carry the `tool` field to tell the surfaces apart. The decision-hook set is
+  therefore 12 FILES, not 13.
+- The immediate `$PPID` of a shadow-executed candidate is the dispatcher shell, not the harness
+  wrapper — ancestry-walking is the required pattern, and the fixer footer says so.
+- Free migration number: `ls tooling/selfheal/db/migrations/` (008 is now taken by this phase —
+  re-derive, never assume).
+- `require-harden-marker.sh` gates `.claude/hooks/**`, `shadows/**` included, so ANY session
+  editing a hook writes `others/harden/marker.md` (target · date · docs-fetch · form) first.
 
 NEW this stage:
-- **The suite is NOT green on a clean tree.** `uv run pytest tests/` at HEAD `0a0520bd7`:
-  1 failed / 9851 passed / 7 skipped / 1 xfailed — `test_skill_size_drift` fails because
-  `.claude/skills/dev-plan/SKILL.md` is 284 lines vs the 250 cap (repair 815). Every
-  `EXPECT PASS` in the plan means «that one failure and nothing else».
-- **`battery-b` is RED on a clean tree**, scenario 4 only: its marker fixture writes
-  `target`/`date`/`docs-fetch` while `require-harden-marker.sh` has demanded a `form:` line
-  since 2026-08-03. Proven both ways by probe (no `form:` → rc 2; with it → rc 0). Repair
-  817. Consequence: `lib-config-sha.sh` is currently unrepairable by the machine
-  (`judge_hook_change` reads a master-red battery as `battery_infra_red`).
-- **`mypy tests/` is AT its ceiling: 26 of 26.** This phase's new test files must add ZERO
-  errors — annotate every fixture and helper, and run `uv run mypy tests/tooling/selfheal/`
-  after T6, T8 and T9.
-- **The size ratchets do NOT reach this phase's files.** `test_noqa_counts_do_not_grow` and
-  the 1000-line cap walk `SCAN_ROOTS = ("apps", "libs")` (`tooling/dry/common/paths.py:6`) —
-  that is why the 1426-line `conductor.py` is neither red nor allowlisted. The C14 module
-  split is a house norm, not a gate.
-- **Measured ruff headroom** for the functions Execute grows (caps 50 statements / 12
-  branches): `_run_workload` 34/6 · `_run_repair_loop` 23/4 · `_verify_and_land` 23/6 ·
-  `battery_admits` 14/4 · `_skip_reason` 7/5. No extraction is forced; no `# noqa` is owed.
-- `seed_estate.py`'s `.claude/hooks/**/*.sh` glob DOES catch a bundle — proven by planting
-  one (T15's RED).
+- **`process.md` is nearly full.** The owner cap is 100 lines with NO allowlist
+  (`test_skill_size_drift.py::test_rule_files_within_owner_cap`), and the file sat at exactly
+  100 before this phase. The addition fits only because the LIVE-FIRE bullet was re-wrapped at
+  the file's own width — its existing lines run to 208 chars, so a 95-char wrap was the
+  outlier. It is 91 lines now; the next rule edit has ~9 lines of room, then the file must be
+  split by domain.
+- **A raw `rglob` in a test is banned** (`test_no_raw_tree_walk_outside_helper_or_grandfather`,
+  allowlist SHRINK-ONLY): use `tests.boundary_helpers.iter_repo_files()`, or enumerate the
+  fixture's own files. Two of this phase's tests hit it — and only the FULL suite catches it,
+  never a per-directory run.
+- **The conductor runs against sandboxes with no battery manifest.** Reading it
+  unconditionally in `_run_repair_loop` took the whole repair loop down with
+  `FileNotFoundError` in 23 tests; the shipped read degrades to «no hook is on the lane»
+  (`conductor.py::_read_shadow_manifest`, the `sweep_all_batteries` precedent).
+- **C901 bites three times in this area.** `_verify_and_land`, `enumerate_estate` and (nearly)
+  `_run_workload` each crossed 10 when a branch was added inline. Each was EXTRACTED, never
+  `# noqa`'d — `_shadow_diff_is_out_of_lane`, `_hook_seeds`, `_run_shadow_step`.
+- **`mypy tests/` has ZERO headroom** — 26 of a ceiling of 26. This phase introduced two errors
+  mid-flight and both were fixed before their commit; the next phase must budget for the same.
 
 ## NOT DONE / residual (mandatory)
-- **No code was written.** Plan produced only the plan doc, this hand-off, the ledger and the
-  backlog row. Every task in §5 is unimplemented.
-- **Not read in full, only grepped:** `works.py`, `home_estate.py`, `decoys.py`, `janitor.py`,
-  `miner.py`, `packages.py`. Each was proven irrelevant by a targeted grep for the status
-  literals and lane predicates this phase moves (`grep -rn "AttemptStatus\|status IN (\|
-  'fixed'" tooling/selfheal`), but none was read cover to cover — if Execute finds a status
-  assumption in one of them, that is why.
-- **The `--admit` RED is scheduled, not yet run.** T8 step 3 runs the exact pilot command on
-  the live tree; today only its logical precondition (no bundle exists) is established.
-- **The live-fire probe of T2 step 5 has NOT been run** — it belongs to Execute, after the
-  stanza is installed. `process.md` is explicit that a green battery without it is NOT DONE.
-- **457's `form:`-line interaction is untested.** 457's candidate edits the very hook whose
-  `form:` requirement broke battery-b's scenario 4 (repair 817). If 817 is fixed before T17,
-  re-read battery-c's marker fixtures before writing 457's TAG PIN.
-- **Repairs 815 and 817 were journaled, not fixed** — 815's target is the skill this stage was
-  itself executing, and a Plan session ships no code.
-- **Observations journaled to the selfheal DB this session: 2** — repair 815 (`gate-friction`,
-  dev-plan's SKILL.md over the house cap) and repair 817 (`doc-miss`, battery-b scenario 4
-  rotted, with its proven diagnosis and one-line fix).
-- Test-debt claims carried from Design: none — the Design hand-off recorded no test-debt line
+- **The ladder has never run end to end on real traffic.** Every mechanism is unit-tested and
+  the dispatcher is proven live (Step 3's live-fire probe), but no candidate has yet ridden
+  `shadow → warn → enforce`: that takes ~2 weeks of Saturdays and is the pilots' job, not this
+  phase's. What is proven today is each rung's arithmetic in isolation.
+- **`settle_shadow_ladders` has never run inside a real Saturday run.** Its ten tests drive it
+  directly with a real git sandbox and a real DB; the conductor wiring is tested by its own
+  four tests. The two have not been exercised together on a live run.
+- **The three pilots are re-equipped but unattempted.** 457, 719 and 776 are `open` with
+  `attempts = 0` and the shadow probe (`psql -d selfheal` verified 2026-08-12); the first
+  attempt happens on the next Saturday run, and NOBODY has yet seen a fixer read the new
+  prompt footer. If it misreads the bundle contract, that is where it will show.
+- **Repairs 815 and 817 are still open** — the §8 baseline failures. Journaled at Plan, not
+  fixed here (815's target is the dev-plan skill; 817 is battery-b's rotted marker fixture).
+  Neither is this phase's work, and both were re-confirmed RED at the end of this session.
+- **Two pre-existing ambiguities in `selfheal.md`'s hooks row are journaled, not fixed**
+  (repair 830): «a red one reverts it» (three possible referents) and «the gate that is
+  checking its own edit» (`its` attaches to the gate, not the session). They predate this
+  phase and the row is drift-locked across six sites, so a rewording needs its own change.
+- **`tests/` ruff debt outside this phase is untouched** — `ruff check tests/` reports 31
+  pre-existing findings (E501, PLR0913, F841) in `apps/`-side test files. `/lint` is
+  git-diff-scoped, so they are invisible per-phase; every file THIS phase touched is clean
+  (`ruff check $(git diff --name-only f4c27dafd -- '*.py')` → All checks passed).
+- **Not read in full, only grepped** (carried from Plan and re-checked): `works.py`,
+  `home_estate.py`, `decoys.py`, `janitor.py`, `miner.py`, `packages.py`. None writes a repair
+  status or a lane predicate this phase moved (`grep -rn "AttemptStatus\|status IN (\|'fixed'"
+  tooling/selfheal`), and the full suite passes, but none was read cover to cover.
+- **Test-debt claims carried from Plan: none.** The Plan hand-off recorded no test-debt line
   (re-read 2026-08-12 before writing this).
+- **Observations journaled to the selfheal DB this session: 3** — repair 828 (`owner-correction`,
+  the three pilots re-equipped for the shadow lane), 829 (`rule-gap`, `process.md`'s LIVE-FIRE
+  paragraph had no answer for a machine hook repair) and 830 (`rule-unclear`, the two
+  pre-existing ambiguities above).
 
 ## Self-review (mandatory)
-- **What I MISSED on the first pass:** four self-verify items were written as evidence-shaped
-  sentences without the evidence behind them — invented ruff counters, a ratchet scope that
-  does not bind, two «grep empty» proofs that return 20 and 124 hits, and a property-test
-  sweep naming 2 of 7 files. All four were caught by running the commands and are corrected
-  in the committed plan, with the correction stated in the text rather than quietly patched.
-  The failure had ONE shape: writing the conclusion a check would produce instead of
-  producing it. Repair candidate: dev-plan §6's gate list says «PASS — <proof>» but never
-  says the proof must be a command RUN IN THIS SESSION, which is exactly the gap I fell into.
-- **What I did TWICE:** read the dry card shards in full for a phase that touches no `apps/`
-  or `libs/` file — ~1700 lines for zero matches, the second session in a row to pay it
-  (repair 813 already journals the missing estate-zone carve-out). Not re-journaled; 813
-  covers it.
-- **What could be SIMPLER:** the plan's §3 Clarify log carries 16 entries, six of which are
-  corrections to the design rather than details the design deferred. That is a signal about
-  the Design stage, not about this plan: a design whose §4 is self-consistent on the page can
-  still be wrong against the running machine, and only executing its claims finds it.
-- **Where TIME leaked:** ~25 min re-reading engine modules I had already grepped, because I
-  did not decide up front which files needed a full read versus a targeted grep — the
-  residual list above is that decision, written down after the fact instead of before it.
+- **What I MISSED first:** I ran the §2 twin grep at the END of the phase instead of per task,
+  so `_sha256`/`_sha256_of` and `_git_commit`/`_commit_paths` lived across four commits before
+  extraction. The check itself worked — my timing of it did not. Repair candidate: `dev-execute`
+  §2 states the twin triggers but attaches them to «the task's commit», while the trigger it
+  actually needs is «any task that writes a private helper», which is only visible once two
+  tasks are done.
+- **What I did TWICE:** re-ran the full suite eleven times when a per-directory run would have
+  answered nine of them — except that the two failures I would have missed
+  (`test_no_raw_tree_walk_outside_helper_or_grandfather`, `test_tests_dir_mypy_errors_do_not_grow`)
+  are BOTH repo-wide guards no subdirectory run loads. So the waste was real and the habit was
+  right; what is missing is a cheap «repo-wide guards only» selection between the two.
+- **What could be SIMPLER:** three of this phase's C901 breaches came from adding one branch to
+  an already-long conductor function. The extraction each time was mechanical and obvious —
+  which suggests the plan's LINT-FORECAST should forecast C901 (cyclomatic complexity) and not
+  only PLR0915/PLR0912 (statements/branches); it measured the latter two and neither predicted
+  the breach.
+- **Where TIME leaked:** ~20 minutes on the `process.md` line cap, because I wrapped my
+  addition at 95 chars while the file's own lines run to 208. The cap counts LINES, not
+  characters, and I did not look at the file's existing width before writing.
 
 ## NEXT
-Execute — invoke `dev-execute` → implement `docs/development/plans/2026-08-12-selfheal-hook-shadow-plan.md`
-T1–T17, one commit per task (T1+T2 together), and write `others/harden/marker.md` before the
-first hook edit.
+Post-work — invoke `dev-post-work` → the quality gate over `f4c27dafd..8f7f91c19`
+(`/lint` → `/test-quality` → `/audit` → the reviewer fan-out), then delete this hand-off, the
+plan and the backlog row, and seed the next phase.
 
 ## OUT of scope
 `.claude/settings.json` and hook WIRING · the six info/lifecycle hooks · the three libs as
 SHADOW subjects · the unwired `commit-ledger-gate.sh` · the OOM cause (repair 803) ·
-selfheal-ф7's skills merge · frozen-limit changes beyond the design's shadow knobs · fixing
-repairs 815/817 (journaled; not this phase's work) · bot code (`apps/`, `libs/`, `webapp/`) ·
+selfheal-ф7's skills merge · frozen-limit changes beyond this design's shadow knobs · fixing
+repairs 815/817/830 (journaled; not this phase's work) · bot code (`apps/`, `libs/`, `webapp/`) ·
 deploy / `main` merge.
-</content>
