@@ -82,6 +82,29 @@ async def test_archive_copies_the_transcript_and_stamps_meta(
     assert meta["archived_path"] == str(backups / "records" / "s1.jsonl")
 
 
+async def test_archive_keeps_a_shadowing_repairs_transcript(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    """A mid-ladder repair is unfinished for up to 8 weeks while the CLI's
+    cleanupPeriodDays is 30 — without the copy, a disagreement's diagnosing
+    fixer would find the transcript already gone (hook-shadow C15)."""
+    source = _transcript(tmp_path, "s-shadow")
+    repair_id = await _repair(
+        selfheal_pool, status="shadowing", transcript=source, session_id="s-shadow"
+    )
+    backups = tmp_path / "backups"
+
+    copied = await archive_open_repair_records(
+        selfheal_pool, store, projects_dir=tmp_path, backups_dir=backups
+    )
+
+    assert copied == 1
+    meta = await selfheal_pool.fetchval(
+        "SELECT meta FROM repairs WHERE id = $1", repair_id
+    )
+    assert meta["archived_path"] == str(backups / "records" / "s-shadow.jsonl")
+
+
 async def test_archive_is_idempotent(
     store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
 ) -> None:

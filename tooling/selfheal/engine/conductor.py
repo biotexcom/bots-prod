@@ -1324,12 +1324,11 @@ async def _verify_and_land(
         # and revert it again. The tally's `done` is deliberately NOT
         # incremented — the row reads `reverted` with its reason.
         return AttemptOutcome(kind="done")
-    if shadow_lane and commit_sha is not None:
-        # The candidate is INSTALLED, not enforced: the attempt succeeded, the
-        # repair has not. `shadowing` is that honest in-between (§4.9), and the
-        # three conductor-owned stamps go in now so the rung's clock starts.
-        await stamp_shadow_install(context, repair, commit_sha)
-        context.tally.shadowed += 1
+    parked = await _stamp_shadow_install_or_park(
+        context, repair, attempt, shadow_lane, commit_sha, verifier
+    )
+    if parked is not None:
+        return parked
     await context.store.record_attempt_result(
         repair.repair_id,
         AttemptResult(
@@ -1446,6 +1445,46 @@ def _grants_for(context: _RunContext, repair: QueuedRepair) -> tuple[str, ...]:
     if entry is None or not entry.shadow:
         return grants
     return grants + shadow_lease_roots(repair.artifact_path, entry.battery)
+
+
+async def _stamp_shadow_install_or_park(
+    context: _RunContext,
+    repair: QueuedRepair,
+    attempt: int,
+    shadow_lane: bool,
+    commit_sha: str | None,
+    verifier: ClaudeOutcome,
+) -> AttemptOutcome | None:
+    """Stamp a landed candidate's install; None means carry on to `shadowing`.
+
+    The candidate is INSTALLED, not enforced: the attempt succeeded, the
+    repair has not. `shadowing` is that honest in-between (§4.9), and the
+    three conductor-owned stamps go in now so the rung's clock starts.
+    A bundle whose shadow.json cannot be stamped can never ride — the rung
+    clocks never start and the settle leg skips it forever, so an unstamped
+    `shadowing` row would be invisible until someone tripped over the bundle.
+    That case parks the row `waiting` with the reason on it, so the queue
+    re-equips it instead, and returns the terminal outcome.
+    """
+    if not shadow_lane or commit_sha is None:
+        return None
+    if await stamp_shadow_install(context, repair, commit_sha):
+        context.tally.shadowed += 1
+        return None
+    await context.store.record_attempt_result(
+        repair.repair_id,
+        AttemptResult(
+            attempts=attempt,
+            status="waiting",
+            run_id=context.run_id,
+            tokens=verifier.tokens,
+            cost_usd=verifier.cost_usd,
+        ),
+    )
+    await context.store.merge_repair_meta(
+        repair.repair_id, {"shadow": {"park_reason": "stamp_failed"}}
+    )
+    return AttemptOutcome(kind="done")
 
 
 async def _land_if_not_decoy(

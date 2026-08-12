@@ -63,7 +63,7 @@
     },
     ".claude/hooks/lib-hook-shadow.sh": {
       "battery": "battery-shadow.sh",
-      "scenarios": 16,
+      "scenarios": 18,
       "shadow": false
     },
     ".claude/hooks/pre_compact_snapshot.sh": {

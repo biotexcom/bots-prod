@@ -79,6 +79,12 @@ class AdmitResult:
     battery_verdict: BatteryVerdict | None = None
     battery_output: str = ""
 
+    def __post_init__(self) -> None:
+        if self.ok != (self.reason == ""):
+            raise ValueError(
+                "an admitted candidate carries no reason; a refusal names one"
+            )
+
 
 def shadow_lane_for(
     manifest: Mapping[str, BatteryEntry], hook_path: str | None
@@ -318,7 +324,12 @@ async def _advance_one_ladder(context: _RunContext, bundle: Path) -> str:
 async def _promote_to_warn(
     context: _RunContext, bundle: Path, manifest: ShadowManifest
 ) -> None:
-    """The candidate starts speaking up, still without deciding anything."""
+    """The candidate starts speaking up, still without deciding anything.
+
+    The commit result is deliberately not checked — the same law as
+    `_remove_bundle`: the dispatcher reads `shadow.json` straight off disk, so
+    the promotion has already taken effect; a refused commit costs the git
+    audit trail only, and `engine_commit_failed` is already logged."""
     await asyncio.to_thread(
         write_manifest,
         bundle,
@@ -370,6 +381,20 @@ async def _enforce_swap(
         ),
         also_add=[str(live.relative_to(repo_root))],
     )
+    if swap_sha is None:
+        # git recorded nothing (`engine_commit_failed` is already logged): an
+        # ENVIRONMENT fault, not the candidate's. A `fixed` row must carry its
+        # commit — the evidence law — so undo the byte-swap, bring the bundle
+        # back from git, and leave the rung to retry next Saturday.
+        await asyncio.to_thread(live.write_bytes, old_bytes)
+        await asyncio.to_thread(_restore_bundle_from_git, repo_root, bundle)
+        await asyncio.to_thread(restamp_config_manifest, repo_root, manifest.repair_id)
+        logger.error(
+            "shadow_enforce_commit_failed",
+            hook=bundle.name,
+            repair_id=manifest.repair_id,
+        )
+        return "open"
     entry = load_manifest(repo_root).get(f".claude/hooks/{bundle.name}.sh")
     verdict = "green"
     if entry is not None:
@@ -514,6 +539,25 @@ async def _remove_bundle(
 def _install_over(candidate: Path, live: Path) -> None:
     shutil.copyfile(candidate, live)
     live.chmod(candidate.stat().st_mode)
+
+
+def _restore_bundle_from_git(repo_root: Path, bundle: Path) -> None:
+    """Best-effort un-delete after a refused swap commit: the bundle is still
+    committed, so checkout brings it back; a failure here is the same broken
+    git the refused commit already reported, and is not worth a second log."""
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo_root),
+            "checkout",
+            "--",
+            str(bundle.relative_to(repo_root)),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
 
 
 def _live_bundles(repo_root: Path) -> tuple[Path, ...]:

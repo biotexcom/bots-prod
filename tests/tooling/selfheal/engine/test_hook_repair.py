@@ -46,7 +46,10 @@ def _queued(repair_id: int) -> QueuedRepair:
 
 
 async def _seeded_context(
-    selfheal_pool: asyncpg.Pool, tmp_path: Path
+    selfheal_pool: asyncpg.Pool,
+    tmp_path: Path,
+    *,
+    manifest: dict[str, BatteryEntry] | None = None,
 ) -> tuple[_RunContext, int]:
     await run_selfheal_migrations(selfheal_pool)
     store = SelfhealStore(selfheal_pool)
@@ -77,6 +80,9 @@ async def _seeded_context(
         run_id=run_id,
         tally=_Tally(),
         decoy_ids=frozenset(),
+        # `battery_admits` and `shadow_lane_repair` read the run's ONE
+        # manifest from here, never from disk.
+        shadow_manifest=manifest or {},
     )
     return context, repair_id
 
@@ -160,13 +166,10 @@ async def test_battery_admits_records_the_output_tail(
     selfheal_pool: asyncpg.Pool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A pre-merge red keeps WHICH scenario failed, not just the bare tag."""
-    context, repair_id = await _seeded_context(selfheal_pool, tmp_path)
-    monkeypatch.setattr(
-        hook_repair_mod,
-        "load_manifest",
-        lambda root: {
-            _HOOK: BatteryEntry(hook_path=_HOOK, battery="b.sh", scenarios=1)
-        },
+    context, repair_id = await _seeded_context(
+        selfheal_pool,
+        tmp_path,
+        manifest={_HOOK: BatteryEntry(hook_path=_HOOK, battery="b.sh", scenarios=1)},
     )
     monkeypatch.setattr(
         hook_repair_mod,
@@ -190,16 +193,10 @@ async def test_battery_admits_records_the_output_tail(
 # --- the shadow reroute (selfheal-hook-shadow T11) ---------------------------
 
 
-def _manifest(monkeypatch: pytest.MonkeyPatch, *, shadow: bool) -> None:
-    monkeypatch.setattr(
-        hook_repair_mod,
-        "load_manifest",
-        lambda root: {
-            _HOOK: BatteryEntry(
-                hook_path=_HOOK, battery="b.sh", scenarios=1, shadow=shadow
-            )
-        },
-    )
+def _manifest(*, shadow: bool) -> dict[str, BatteryEntry]:
+    return {
+        _HOOK: BatteryEntry(hook_path=_HOOK, battery="b.sh", scenarios=1, shadow=shadow)
+    }
 
 
 async def test_battery_admits_judges_the_overlay_for_a_shadow_lane_hook(
@@ -208,8 +205,9 @@ async def test_battery_admits_judges_the_overlay_for_a_shadow_lane_hook(
     """On the shadow lane the deliverable is the BUNDLE, so the pre-merge
     battery must judge the candidate overlaid at its live name — judging the
     bare worktree would judge the untouched old hook and pass anything."""
-    context, _ = await _seeded_context(selfheal_pool, tmp_path)
-    _manifest(monkeypatch, shadow=True)
+    context, _ = await _seeded_context(
+        selfheal_pool, tmp_path, manifest=_manifest(shadow=True)
+    )
     seen: dict[str, object] = {}
     monkeypatch.setattr(
         hook_repair_mod,
@@ -234,8 +232,9 @@ async def test_battery_admits_is_unchanged_for_a_shadow_false_hook(
 ) -> None:
     """C2: a hook the manifest does not flag keeps today's flow, byte for byte
     — `judge_hook_change` against the bare worktree, no overlay in sight."""
-    context, _ = await _seeded_context(selfheal_pool, tmp_path)
-    _manifest(monkeypatch, shadow=False)
+    context, _ = await _seeded_context(
+        selfheal_pool, tmp_path, manifest=_manifest(shadow=False)
+    )
     seen: dict[str, object] = {}
 
     def _judge(

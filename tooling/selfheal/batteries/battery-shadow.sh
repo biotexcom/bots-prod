@@ -285,6 +285,37 @@ rc=$(fire "$r" "$(payload 'git status')")
 [ "$rc" = "0" ] && grep -q 'tail=\[\]' "$sandbox/out"
 check "14 no leak: a fast-path return leaves set -u unarmed in the caller (rc=$rc)" $?
 
+# --- 15a warn visibility: old stdout non-empty -> the warning rides stderr ---
+# The warn rung is the ladder's ONE user-visible feature before enforce; a
+# declared (intended) divergence must surface WITHOUT touching the replayed
+# stdout, or the session would read a corrupted hook reply.
+r=$(fresh_repo fifteen_a)
+install_bundle "$r" tagged warn '[{"tag":"demo-tag","description":"declared"}]'
+p=$(payload 'git status')
+bash "$r/.claude/hooks/gate.sh" <<<"$p" > "$sandbox/warn_a.out" 2> "$sandbox/warn_a.err"
+rc=$?
+HOOK_SHADOW_INNER=1 bash "$r/.claude/hooks/gate.sh" <<<"$p" \
+  > "$sandbox/warn_bare.out" 2>/dev/null
+grep -q 'hook-shadow (warn)' "$sandbox/warn_a.err" \
+  && cmp -s "$sandbox/warn_a.out" "$sandbox/warn_bare.out" \
+  && [ "$rc" = "0" ]
+check "15a warn: a non-agree surfaces on stderr, stdout stays the old hook's (rc=$rc)" $?
+
+# --- 15b warn visibility: silent old stdout -> ONE systemMessage line --------
+r=$(fresh_repo fifteen_b)
+{
+  echo '#!/bin/bash'
+  printf '%s\n' "$STANZA"
+  echo 'cat >/dev/null'
+  echo 'exit 0'
+} > "$r/.claude/hooks/gate.sh"
+chmod +x "$r/.claude/hooks/gate.sh"
+install_bundle "$r" tagged warn '[{"tag":"demo-tag","description":"declared"}]'
+out=$(bash "$r/.claude/hooks/gate.sh" <<<"$(payload 'git status')" 2>/dev/null)
+printf '%s\n' "$out" | grep -q '"systemMessage"' \
+  && [ "$(printf '%s\n' "$out" | wc -l)" = "1" ]
+check "15b warn: silent old stdout -> the systemMessage is the only stdout line" $?
+
 echo
 if [ "$fails" -eq 0 ]; then
   echo "battery-shadow: ALL PASS"

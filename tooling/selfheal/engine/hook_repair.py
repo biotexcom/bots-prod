@@ -81,7 +81,9 @@ async def battery_admits(
     if repair.kind != "hook":
         return True
     config = context.config
-    manifest = await asyncio.to_thread(load_manifest, config.repo_root)
+    # The run's ONE manifest read — same source as `shadow_lane_repair`, so
+    # the lane decision and the battery choice can never disagree mid-run.
+    manifest = context.shadow_manifest
     entry = battery_for_hook(manifest, repair.artifact_path)
     if entry is None:
         # split_ready already refuses a batteryless hook; this is the belt.
@@ -225,11 +227,16 @@ async def _admit_shadow(
 
 
 async def shadow_lane_repair(context: _RunContext, repair: QueuedRepair) -> bool:
-    """Does THIS repair ride the shadow ladder? One reader, one answer."""
+    """Does THIS repair ride the shadow ladder? One reader, one answer.
+
+    The answer comes from `context.shadow_manifest` — the run's ONE manifest
+    read — never a fresh disk read: the fixer prompt, the pre-merge gate, the
+    landing check and the verifier prompt all ask this within one attempt, and
+    a mid-run manifest edit must not hand them different answers (Post-work
+    review: this function used to re-read the file on every call)."""
     if repair.kind != "hook":
         return False
-    manifest = await asyncio.to_thread(load_manifest, context.config.repo_root)
-    return shadow_lane_for(manifest, repair.artifact_path)
+    return shadow_lane_for(context.shadow_manifest, repair.artifact_path)
 
 
 async def stamp_shadow_install(

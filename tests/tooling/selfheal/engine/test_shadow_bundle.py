@@ -17,6 +17,7 @@ from tooling.selfheal.engine.shadow_bundle import (
     STANZA_MARKER,
     ExpectedDivergence,
     RungTally,
+    RungVerdict,
     ShadowManifest,
     ShadowStage,
     build_candidate_hooks_dir,
@@ -201,6 +202,27 @@ def test_validate_bundle_refuses_a_bundle_that_is_missing_a_sourced_lib(
     assert any("lib-demo.sh" in problem for problem in problems), problems
 
 
+def test_a_sourced_lib_is_seen_through_the_dirname_idiom(tmp_path: Path) -> None:
+    """Six of the twelve live decision hooks source their libs as
+    `. "$(dirname "$0")/lib-x.sh"` — the quotes EMBEDDED in that idiom must
+    not hide the lib from I8 (Post-work review: the old character class could
+    not cross a quote, so those six hooks' libs were invisible and a bundle
+    missing one was admitted, then errored on every real firing)."""
+    candidate = (
+        f"#!/bin/bash\n{STANZA_MARKER} — do not edit)\n"
+        '. "$(dirname "$0")/lib-classify.sh"\n'
+        '. "$(dirname "$0")"/lib-claim.sh\n'
+        "exit 0\n"
+    )
+    repo = _repo(tmp_path, candidate=candidate, divergences=[], libs=())
+
+    problems = _problems(repo)
+
+    assert len(problems) == 2
+    assert any("lib-classify.sh" in problem for problem in problems)
+    assert any("lib-claim.sh" in problem for problem in problems)
+
+
 def test_a_bundle_never_carries_the_dispatcher_itself(tmp_path: Path) -> None:
     """Invariant I8, mechanical. Every decision hook's stanza sources
     lib-hook-shadow.sh, so "carry every lib you source" would put a copy of the
@@ -375,6 +397,22 @@ def test_a_tally_counts_every_verdict_in_its_own_bucket() -> None:
 
 def test_zero_firings_never_divides_by_zero() -> None:
     assert RungTally().intended_share == 0.0
+
+
+def test_a_tally_that_does_not_partition_its_firings_is_refused() -> None:
+    """`firings` is the sum of the four buckets by construction; a hand-built
+    tally that disagrees would make every rung gate read a different window."""
+    with pytest.raises(ValueError, match="partition"):
+        RungTally(firings=10, agreements=1)
+
+
+def test_a_rung_verdict_reason_must_match_its_cleanliness() -> None:
+    """clean <=> no reason — the sentence IS the unclean signal (it reaches
+    the owner's report verbatim), so the two fields may never disagree."""
+    with pytest.raises(ValueError, match="reason"):
+        RungVerdict(clean=True, reason="but a gate failed")
+    with pytest.raises(ValueError, match="reason"):
+        RungVerdict(clean=False, reason="")
 
 
 @pytest.mark.parametrize(

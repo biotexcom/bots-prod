@@ -784,3 +784,17 @@ async def test_a_third_distinct_day_promotes_an_equipped_row(
         "SELECT status FROM repairs WHERE id = $1", repair_id
     )
     assert status == "open"
+
+
+async def test_a_shadowing_sweep_finding_still_counts_as_live(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    """hook-shadow C15: a sweep finding riding the ladder is LIVE work on its
+    battery — a duplicate seed for the same battery must stay suppressed."""
+    await selfheal_pool.execute(
+        "INSERT INTO repairs (found_by, repair_class, red_evidence, status, meta) "
+        "VALUES ('checker', 'battery_sweep_red', 'e', 'shadowing', "
+        '\'{"battery": "b-x.sh"}\'::jsonb)'
+    )
+
+    assert await store.has_live_sweep_finding("b-x.sh") is True

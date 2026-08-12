@@ -41,7 +41,7 @@ SELECT id, source_session ->> 'transcript_path' AS transcript_path,
        source_session ->> 'session_id' AS session_id,
        meta ->> 'archived_path' AS archived_path
 FROM repairs
-WHERE status IN ('open', 'waiting', 'proposal')
+WHERE status IN ('open', 'waiting', 'proposal', 'shadowing')
   AND source_session ->> 'transcript_path' IS NOT NULL
 ORDER BY id
 """

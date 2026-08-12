@@ -497,7 +497,10 @@ ENFORCE SWAP, which is not an on-disk stage
 but the engine's act, in order: refuse when `sha256(live hook) != old_sha` and park
 `superseded`; else copy the candidate over the live hook, delete the bundle and re-run the
 battery against the INSTALLED set. If that battery is RED the swap is undone — the old bytes
-are restored and the row parks `battery_red`. Only if it is GREEN does the engine re-stamp the
+are restored, the config manifest is re-stamped and the row parks `battery_red`. A swap whose
+COMMIT git refuses is undone the same way — old bytes back, the bundle restored from git, the
+rung left open to retry next Saturday — because a `fixed` row must carry its commit (the
+evidence law). Only if the battery is GREEN and the commit landed does the engine re-stamp the
 config manifest and stamp the row `fixed` with `green_tier='fact'`.
 
 A rung's WINDOW is the firings since that rung began — since `stage_since`, the last stage
@@ -528,12 +531,17 @@ older than `shadow_max_age_weeks` (8).
   refuses that diff before anything merges, and an unreadable `git diff` refuses too.
 - **A landed candidate is `shadowing`, not `fixed`** (migration `008_hook_shadow.sql`): the
   attempt succeeded, the repair has not. The checker's lease, the archive's transcript keep,
-  `mark_report_shown` and `has_live_sweep_finding` all count it as unfinished work.
+  `mark_report_shown` and `has_live_sweep_finding` all count it as unfinished work. A landed
+  bundle whose `shadow.json` cannot be stamped parks the row `waiting` (`stamp_failed`)
+  instead — an unstamped `shadowing` row would ride no clock and reach no report.
+- **The log never rotates while a ladder is live** (`shadow.py::_rotate`): the settle leg
+  re-tallies each rung's WHOLE window from `events.jsonl` in the same run, minutes after
+  ingest — growth stays bounded by the bundles' own lifecycle and the age cap.
 
-`battery-shadow.sh` (16 scenarios) is the lib's own judge: the fast path, the fail-open law
+`battery-shadow.sh` (18 scenarios) is the lib's own judge: the fast path, the fail-open law
 under `set -e`, replay byte-fidelity, each verdict, the kill and its quarantine, the
-slash-less `$0`, the no-recursion count, the no-raw-input event, the jq-absent degrade and the
-option-leak pin.
+slash-less `$0`, the no-recursion count, the no-raw-input event, the jq-absent degrade, the
+option-leak pin and the warn-stage visibility in both its output shapes.
 
 ## Trial mode (D27.2)
 While `state.trial_runs_left > 0` the conductor opens ONE worktree per run on

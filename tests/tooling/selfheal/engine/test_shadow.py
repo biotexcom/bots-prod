@@ -18,6 +18,7 @@ from tooling.selfheal.engine import shadow as shadow_module
 from tooling.selfheal.engine.batteries import BatteryEntry
 from tooling.selfheal.engine.conductor import ConductorConfig, _RunContext, _Tally
 from tooling.selfheal.engine.shadow import (
+    AdmitResult,
     admit_candidate,
     ingest_shadow_events,
     settle_shadow_ladders,
@@ -92,6 +93,15 @@ def _snapshot(repo: Path) -> dict[str, bytes]:
     return {
         name: (repo / name).read_bytes() for name in _PLANTED if (repo / name).is_file()
     }
+
+
+def test_an_admit_result_reason_must_match_ok() -> None:
+    """ok <=> no reason — the refusal sentence is quoted into the fixer's
+    prompt and the row verbatim, so the two fields may never disagree."""
+    with pytest.raises(ValueError, match="reason"):
+        AdmitResult(ok=True, reason="but the battery was red")
+    with pytest.raises(ValueError, match="reason"):
+        AdmitResult(ok=False, reason="")
 
 
 def test_shadow_lane_for_reads_the_manifest_flag() -> None:
@@ -492,6 +502,35 @@ async def test_a_red_battery_after_the_swap_reverts_it(
     assert row["meta"]["shadow"]["park_reason"] == "battery_red"
 
 
+async def test_a_refused_swap_commit_restores_the_swap_and_keeps_the_rung(
+    git_sandbox: Path, selfheal_pool: asyncpg.Pool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`fixed` must carry its commit (the evidence law). When git refuses the
+    swap commit — an ENVIRONMENT fault, not the candidate's — the byte-swap is
+    undone, the bundle comes back from git, and the rung retries next
+    Saturday instead of parking or claiming a fix (Post-work review)."""
+    repo = _ladder_repo(git_sandbox, stage="warn")
+    store = SelfhealStore(selfheal_pool)
+    await run_selfheal_migrations(selfheal_pool)
+    repair_id = await _seed_shadow_repair(store)
+    _events(repo, 60)
+    old_bytes = (repo / _HOOK).read_bytes()
+    monkeypatch.setattr(shadow_module, "judge_hook_change", lambda **_: ("green", ""))
+    monkeypatch.setattr(shadow_module, "commit_paths", lambda *_args: None)
+    context = await _context(repo, store, selfheal_pool)
+
+    summary = await settle_shadow_ladders(context)
+
+    assert (summary.enforced, summary.parked) == (0, 0)
+    assert (repo / _HOOK).read_bytes() == old_bytes
+    assert (repo / ".claude/hooks/shadows/demo-gate/shadow.json").is_file()
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, meta FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None
+    assert row["status"] == "shadowing"
+
+
 async def test_a_red_battery_revert_restamps_the_config_manifest(
     git_sandbox: Path, selfheal_pool: asyncpg.Pool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -623,6 +662,51 @@ async def test_ingest_records_four_metrics_per_hook_and_rotates_by_offset(
         handle.write(f"{_event_line('agree')}\n")
 
     assert await ingest_shadow_events(context) == 1
+
+
+async def test_ingest_starts_over_when_the_log_shrank(
+    git_sandbox: Path, selfheal_pool: asyncpg.Pool
+) -> None:
+    """`state.shadow_log_offset` can outlive a rotation that happened while no
+    ladder was live; seeking past EOF would silently drop every event in the
+    fresh file until it happened to outgrow the stale offset."""
+    repo = _ladder_repo(git_sandbox)
+    store = SelfhealStore(selfheal_pool)
+    await run_selfheal_migrations(selfheal_pool)
+    await _seed_shadow_repair(store)
+    _events(repo, 5)
+    context = await _context(repo, store, selfheal_pool)
+    assert await ingest_shadow_events(context) == 5
+
+    _events(repo, 2)  # a FRESH, shorter file — as after a rotation elsewhere
+
+    assert await ingest_shadow_events(context) == 2
+
+
+async def test_a_stamp_merges_into_existing_shadow_meta(
+    git_sandbox: Path, selfheal_pool: asyncpg.Pool
+) -> None:
+    """Each ladder transition LAYERS keys onto `meta.shadow`; an overwrite
+    would erase the install clock the enforce report reads weeks later."""
+    repo = _ladder_repo(git_sandbox)
+    store = SelfhealStore(selfheal_pool)
+    await run_selfheal_migrations(selfheal_pool)
+    repair_id = await _seed_shadow_repair(store)
+    await store.merge_repair_meta(
+        repair_id, {"shadow": {"stage": "shadow", "installed_at": "2026-08-01"}}
+    )
+    context = await _context(repo, store, selfheal_pool)
+
+    await shadow_module._stamp_shadow_meta(
+        context, repair_id, {"park_reason": "disagreement"}
+    )
+
+    meta = await selfheal_pool.fetchval(
+        "SELECT meta FROM repairs WHERE id = $1", repair_id
+    )
+    assert meta["shadow"]["park_reason"] == "disagreement"
+    assert meta["shadow"]["stage"] == "shadow"
+    assert meta["shadow"]["installed_at"] == "2026-08-01"
 
 
 async def test_quarantine_files_older_than_the_cap_are_pruned(

@@ -41,8 +41,13 @@ DISPATCHER_LIB = "lib-hook-shadow.sh"
 
 #: A `. "<somewhere>/lib-foo.sh"` line in the candidate. The bundle must carry
 #: every lib it sources, or the candidate would read half of itself from the
-#: LIVE hooks dir and its agreement would prove nothing.
-_SOURCED_LIB_RE = re.compile(r"""^\s*[.]\s+["']?[^"'\s]*?/(lib-[\w.-]+\.sh)""", re.M)
+#: LIVE hooks dir and its agreement would prove nothing. The path part is
+#: matched as "anything on the line before /lib-*.sh" because the live hooks
+#: use TWO idioms — `${0%/*}/lib-x.sh` and `$(dirname "$0")/lib-x.sh` — and
+#: the second embeds quotes AND a space that a tighter character class cannot
+#: cross (Post-work review: six of the twelve hooks' libs were invisible to a
+#: quote-excluding class, so an incomplete bundle was admitted).
+_SOURCED_LIB_RE = re.compile(r"""^\s*[.]\s+[^\n]*?/(lib-[\w.-]+\.sh)""", re.M)
 
 
 class ShadowStage(StrEnum):
@@ -110,6 +115,13 @@ class RungTally:
     disagreements: int = 0
     errors: int = 0
 
+    def __post_init__(self) -> None:
+        parts = self.agreements + self.intended + self.disagreements + self.errors
+        if self.firings != parts:
+            raise ValueError(
+                f"a tally must partition its firings: {self.firings} != {parts}"
+            )
+
     @property
     def intended_share(self) -> float:
         """Declared divergences as a share of firings; 0.0 on an empty window."""
@@ -123,6 +135,12 @@ class RungVerdict:
     clean: bool
     #: "" when clean; otherwise ONE sentence naming the gate that stopped it.
     reason: str
+
+    def __post_init__(self) -> None:
+        if self.clean != (self.reason == ""):
+            raise ValueError(
+                "a clean verdict carries no reason; an unclean one names its gate"
+            )
 
 
 def sha256_of(path: Path) -> str | None:
