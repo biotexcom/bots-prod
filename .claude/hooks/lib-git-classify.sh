@@ -103,3 +103,22 @@ is_git_commit() {
 is_git_mutation() {
   _git_classify_strip "$1" | grep -qE '(^|[;&|])[[:space:]]*git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+(commit|add|rm|mv|restore|reset|checkout|switch|stash|clean|am|apply|cherry-pick|rebase|merge|revert)\b'
 }
+
+# git_c_target "<raw command>" -> prints the `-C <dir>` argument of the git invocation
+# `is_git_mutation` recognises, and NOTHING when that invocation has none. Same two
+# disciplines as the matchers above, in the same order: strip the quoted segments and heredoc
+# payloads FIRST, then anchor command-initially — so the `-C` of a git command that merely
+# LIVES in a commit message, a quoted argument or a heredoc body is never mistaken for the
+# checkout being mutated (repair 776: the checkout-claim gate used to `sed` the WHOLE command
+# string, so that payload text became the write TARGET and false-BLOCKED the session).
+# The subcommand list below is is_git_mutation's, character for character, and must stay so:
+# a verb known to only one of them sends a real `git -C <dir> <verb>` at cwd instead of <dir>.
+# Under-matching is otherwise unchanged and deliberate: with two recognised mutations on one
+# line the FIRST `-C` still wins, and the un-classified forms in checkout-claim-guard.sh's
+# header (redirects, `sh -c`, `env git`) stay outside the guarded surface.
+git_c_target() {
+  _git_classify_strip "$1" \
+    | grep -oE '(^|[;&|])[[:space:]]*git[[:space:]]+-C[[:space:]]+[^[:space:]]+[[:space:]]+(commit|add|rm|mv|restore|reset|checkout|switch|stash|clean|am|apply|cherry-pick|rebase|merge|revert)\b' \
+    | head -n1 \
+    | sed -E 's/.*[[:space:]]-C[[:space:]]+([^[:space:]]+).*/\1/'
+}

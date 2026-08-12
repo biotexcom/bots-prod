@@ -173,6 +173,51 @@ state9=$(. "$HOOKS_DIR/lib-checkout-claim.sh"; claim_state "$(gitdir "$r9")" ses
 [ "$had_claim" = "yes" ] && [ "$state9" = "none" ]
 check "9 SessionEnd: claim released (had=$had_claim, now state=$state9)" $?
 
+# --- 10. TAG-PIN payload-text-not-target: a `git -C` that is only PAYLOAD ----
+# (repair 776) The path text sits inside a QUOTED commit message, so it names
+# nothing the command mutates — the write belongs to cwd. TAG-PIN pattern: if
+# the candidate emits the tag, assert the NEW outcome (allowed, cwd claimed);
+# if it does not (the installed hook `sed`s the whole command string and takes
+# the quoted path as its target), assert the OLD one — a block against the
+# foreign claim it mis-attributed the write to. Green against BOTH.
+r10=$(new_repo r10)              # cwd: unclaimed, the session's own checkout
+r10o=$(new_repo r10other)        # merely NAMED in the message: foreign-live
+write_claim "$(gitdir "$r10o")" sess-OTHER "$live_pid" "$live_start"
+q="'"
+payload10=$(printf '{"session_id":"sess-MINE","tool_name":"Bash","tool_input":{"command":"git commit -m %ssee git -C %s for the fix%s"},"cwd":"%s"}' \
+  "$q" "$r10o" "$q" "$r10")
+# HOOK_SHADOW_EXEC=1 so the tag CAN be emitted — without it no candidate ever
+# announces itself and the pin below would silently assert the old outcome twice.
+out10=$(HOOK_SHADOW_EXEC=1 bash "$HOOKS_DIR/checkout-claim-guard.sh" \
+  <<<"$payload10" 2>&1 1>/dev/null)
+rc=$?
+if printf '%s' "$out10" | grep -q 'HOOK_SHADOW_INTENDED: payload-text-not-target'; then
+  check "10 checkout-claim: TAG-PIN quoted payload (candidate) exit=$rc (want 0)" \
+    "$([ "$rc" = 0 ] && echo 0 || echo 1)"
+else
+  check "10 checkout-claim: TAG-PIN quoted payload (installed) exit=$rc (want 2)" \
+    "$([ "$rc" = 2 ] && echo 0 || echo 1)"
+fi
+
+# --- 11. negative control: the SAME -C path, this time REALLY running --------
+# The neighbouring case scenario 10 must not have widened: a command-initial
+# `git -C <dir> add` genuinely mutates <dir>, so it still BLOCKS under both the
+# installed hook and the candidate, and the tag must never fire on it.
+r11=$(new_repo r11)
+r11o=$(new_repo r11other)
+write_claim "$(gitdir "$r11o")" sess-OTHER "$live_pid" "$live_start"
+payload11=$(printf '{"session_id":"sess-MINE","tool_name":"Bash","tool_input":{"command":"git -C %s add -A"},"cwd":"%s"}' \
+  "$r11o" "$r11")
+# HOOK_SHADOW_EXEC=1 so the tag CAN be emitted — without it no candidate ever
+# announces itself and the pin below would silently assert the old outcome twice.
+out11=$(HOOK_SHADOW_EXEC=1 bash "$HOOKS_DIR/checkout-claim-guard.sh" \
+  <<<"$payload11" 2>&1 1>/dev/null)
+rc=$?
+tag_absent=1
+printf '%s' "$out11" | grep -q 'HOOK_SHADOW_INTENDED: payload-text-not-target' && tag_absent=0
+[ "$tag_absent" = 1 ] && [ "$rc" = 2 ]
+check "11 checkout-claim: negative control real -C target blocked (rc=$rc, want 2), tag absent" $?
+
 kill "$live_pid" 2>/dev/null
 wait "$live_pid" 2>/dev/null
 

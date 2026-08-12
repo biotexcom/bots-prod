@@ -1,0 +1,10 @@
+{
+  "stage": "shadow",
+  "repair_id": 776,
+  "expected_divergences": [
+    {
+      "tag": "payload-text-not-target",
+      "description": "a git command whose PATH TEXT lives inside a quoted argument or a heredoc payload no longer false-blocks: exit 2 -> 0"
+    }
+  ]
+}
