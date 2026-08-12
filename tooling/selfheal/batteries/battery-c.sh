@@ -344,6 +344,68 @@ rc=$(printf '{"tool_input":{"file_path":"%s"},"cwd":"%s"}' "$gated" "$r16" \
   | PATH="$noJqPath2" bash "$HM" >/dev/null 2>&1; echo $?)
 check "16 harden-marker: jq missing exit=$rc (want 2, fail-closed)" "$([ "$rc" = 2 ] && echo 0 || echo 1)"
 
+# --- 16b. TAG-PIN stale-marker-expiry: marker complete but >24h old ----------
+# (repair 457) TAG-PIN pattern: if the candidate emits the tag, assert the NEW
+# outcome; if it doesn't (the still-installed hook has no expiry logic), assert
+# the OLD one. Green against BOTH the installed hook and the repaired candidate.
+r16b=$(new_repo hm16b)
+gated16b="$r16b/.claude/skills/s/SKILL.md"; mkdir -p "$(dirname "$gated16b")"
+mkdir -p "$r16b/others/harden"
+printf 'target: x\ndate: 2026-01-01\ndocs-fetch: https://example.test\nform: test — reason\n' \
+  > "$r16b/others/harden/marker.md"
+touch -d '25 hours ago' "$r16b/others/harden/marker.md"
+out=$(printf '{"tool_input":{"file_path":"%s"},"cwd":"%s"}' "$gated16b" "$r16b" \
+  | HOOK_SHADOW_EXEC=1 bash "$HM" 2>&1 1>/dev/null); rc=$?
+if printf '%s' "$out" | grep -q 'HOOK_SHADOW_INTENDED: stale-marker-expiry'; then
+  check "16b harden-marker: TAG-PIN stale marker (candidate) exit=$rc (want 2)" \
+    "$([ "$rc" = 2 ] && echo 0 || echo 1)"
+else
+  check "16b harden-marker: TAG-PIN stale marker (installed) exit=$rc (want 0)" \
+    "$([ "$rc" = 0 ] && echo 0 || echo 1)"
+fi
+
+# --- 16c. negative control: SAME complete marker, FRESH mtime -> tag absent -
+r16c=$(new_repo hm16c)
+gated16c="$r16c/.claude/skills/s/SKILL.md"; mkdir -p "$(dirname "$gated16c")"
+mkdir -p "$r16c/others/harden"
+printf 'target: x\ndate: 2026-01-01\ndocs-fetch: https://example.test\nform: test — reason\n' \
+  > "$r16c/others/harden/marker.md"
+out=$(printf '{"tool_input":{"file_path":"%s"},"cwd":"%s"}' "$gated16c" "$r16c" \
+  | HOOK_SHADOW_EXEC=1 bash "$HM" 2>&1 1>/dev/null); rc=$?
+tag_absent=1
+printf '%s' "$out" | grep -q 'HOOK_SHADOW_INTENDED: stale-marker-expiry' && tag_absent=0
+[ "$tag_absent" = 1 ] && [ "$rc" = 0 ]
+check "16c harden-marker: negative control fresh marker, tag absent, exit=$rc (want 0)" $?
+
+# --- 16d. TAG-PIN marker-bypass-wording: gated edit, marker fully absent ----
+# (repair 457) NOT declared in shadow.json — the exit code (2) never moves, so
+# this pin checks WORDING, not outcome: NEW wording when the tag fires, OLD
+# wording when it doesn't. An undeclared exit-code move here stays killable.
+r16d=$(new_repo hm16d)
+gated16d="$r16d/.claude/skills/s/SKILL.md"; mkdir -p "$(dirname "$gated16d")"
+out=$(printf '{"tool_input":{"file_path":"%s"},"cwd":"%s"}' "$gated16d" "$r16d" \
+  | HOOK_SHADOW_EXEC=1 bash "$HM" 2>&1 1>/dev/null); rc=$?
+if printf '%s' "$out" | grep -q 'HOOK_SHADOW_INTENDED: marker-bypass-wording'; then
+  [ "$rc" = 2 ] && printf '%s' "$out" | grep -q 'CONTENT-FREE restructure'
+  check "16d harden-marker: TAG-PIN bypass wording (candidate) exit=$rc, new wording" $?
+else
+  [ "$rc" = 2 ] && printf '%s' "$out" | grep -q 'create the marker manually, citing the authorization'
+  check "16d harden-marker: TAG-PIN bypass wording (installed) exit=$rc, old wording" $?
+fi
+
+# --- 16e. negative control: marker present w/ docs-fetch, no form -> no tag -
+r16e=$(new_repo hm16e)
+gated16e="$r16e/.claude/skills/s/SKILL.md"; mkdir -p "$(dirname "$gated16e")"
+mkdir -p "$r16e/others/harden"
+printf 'target: x\ndate: 2026-01-01\ndocs-fetch: https://example.test\n' \
+  > "$r16e/others/harden/marker.md"
+out=$(printf '{"tool_input":{"file_path":"%s"},"cwd":"%s"}' "$gated16e" "$r16e" \
+  | HOOK_SHADOW_EXEC=1 bash "$HM" 2>&1 1>/dev/null); rc=$?
+tag_absent=1
+printf '%s' "$out" | grep -q 'HOOK_SHADOW_INTENDED: marker-bypass-wording' && tag_absent=0
+[ "$tag_absent" = 1 ] && [ "$rc" = 2 ] && printf '%s' "$out" | grep -q "no 'form:' line"
+check "16e harden-marker: negative control missing-form branch, no bypass tag, exit=$rc" $?
+
 # ============================== dev-ledger-gate ================================
 DLG="$HOOKS_DIR/dev-ledger-gate.sh"
 

@@ -1,0 +1,10 @@
+{
+  "stage": "shadow",
+  "repair_id": 457,
+  "expected_divergences": [
+    {
+      "tag": "stale-marker-expiry",
+      "description": "a marker older than 24h now blocks where the old hook passed"
+    }
+  ]
+}
