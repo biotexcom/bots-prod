@@ -12,14 +12,19 @@ from pathlib import Path
 
 import pytest
 
+from tooling.selfheal.engine.limits import FROZEN_LIMITS
 from tooling.selfheal.engine.shadow_bundle import (
     STANZA_MARKER,
     ExpectedDivergence,
+    RungTally,
     ShadowManifest,
     ShadowStage,
     build_candidate_hooks_dir,
     bundle_dir,
+    evaluate_rung,
+    parse_shadow_events,
     read_manifest,
+    tally_rung,
     validate_bundle,
     write_manifest,
 )
@@ -235,3 +240,136 @@ def test_build_candidate_hooks_dir_leaves_the_source_untouched(tmp_path: Path) -
 
 def test_bundle_dir_is_named_after_the_hook(tmp_path: Path) -> None:
     assert bundle_dir(tmp_path, _HOOK) == tmp_path / "shadows/demo-gate"
+
+
+# --- the event log and the rung evaluator (T7) -------------------------------
+
+
+def _event(
+    verdict: str, *, hook: str = "demo-gate", ts: str = "2026-08-15T03:20:00Z"
+) -> str:
+    return json.dumps(
+        {
+            "ts": ts,
+            "hook": hook,
+            "stage": "shadow",
+            "old_exit": 0,
+            "cand_exit": 0,
+            "verdict": verdict,
+            "tag": "",
+            "cand_ms": 40,
+            "input_sha": "a1b2c3d4e5f6",
+            "tool": "Bash",
+            "sid": "s-1",
+        }
+    )
+
+
+def test_a_malformed_line_is_skipped_not_fatal() -> None:
+    """Concurrent O_APPEND writers can in principle tear a line; one torn line
+    must cost one event, never the whole window."""
+    lines = [_event("agree"), '{"ts":"2026-08-15T0', _event("intended")]
+
+    events = parse_shadow_events(lines, hook="demo-gate")
+
+    assert [e.verdict for e in events] == ["agree", "intended"]
+
+
+def test_events_of_another_hook_are_not_counted() -> None:
+    """One log holds every hook's firings; a rung is judged per hook."""
+    lines = [_event("agree"), _event("disagree", hook="other-gate")]
+
+    events = parse_shadow_events(lines, hook="demo-gate")
+
+    assert [e.hook for e in events] == ["demo-gate"]
+
+
+def test_events_before_the_window_are_not_counted() -> None:
+    """The window opens at the LAST stage transition, so the rung a candidate
+    already spent cannot be re-spent on the next one."""
+    lines = [
+        _event("agree", ts="2026-08-01T00:00:00Z"),
+        _event("agree", ts="2026-08-20T00:00:00Z"),
+    ]
+
+    tally = tally_rung(
+        parse_shadow_events(lines, hook="demo-gate"),
+        since=datetime(2026, 8, 10, tzinfo=UTC),
+    )
+
+    assert tally.firings == 1
+
+
+def test_a_tally_counts_every_verdict_in_its_own_bucket() -> None:
+    lines = [
+        _event("agree"),
+        _event("intended"),
+        _event("disagree"),
+        _event("cand_error"),
+        _event("cand_timeout"),
+    ]
+
+    tally = tally_rung(
+        parse_shadow_events(lines, hook="demo-gate"),
+        since=datetime(2026, 8, 1, tzinfo=UTC),
+    )
+
+    assert tally.firings == 5
+    assert (tally.agreements, tally.intended) == (1, 1)
+    assert (tally.disagreements, tally.errors) == (1, 2)
+
+
+def test_zero_firings_never_divides_by_zero() -> None:
+    assert RungTally().intended_share == 0.0
+
+
+@pytest.mark.parametrize(
+    ("tally", "age_days", "clean", "gate"),
+    [
+        (RungTally(firings=49, agreements=49), 30.0, False, "firings"),
+        (RungTally(firings=50, agreements=50), 30.0, True, ""),
+        (RungTally(firings=50, agreements=50), 6.9, False, "days"),
+        (RungTally(firings=50, agreements=50), 7.0, True, ""),
+        (
+            RungTally(firings=99, agreements=98, disagreements=1),
+            30.0,
+            False,
+            "disagree",
+        ),
+        (RungTally(firings=50, agreements=47, errors=3), 30.0, True, ""),
+        (RungTally(firings=50, agreements=46, errors=4), 30.0, False, "error"),
+        (RungTally(firings=50, agreements=40, intended=10), 30.0, True, ""),
+        (RungTally(firings=50, agreements=39, intended=11), 30.0, False, "declared"),
+    ],
+)
+def test_every_rung_gate_is_pinned_on_both_sides(
+    tally: RungTally, age_days: float, clean: bool, gate: str
+) -> None:
+    """Each threshold, one step either side of it — the numbers are derived
+    from the tallies beside them (intended 10/50 = 0.20 clean, 11/50 = 0.22)."""
+    verdict = evaluate_rung(tally, age_days=age_days, limits=FROZEN_LIMITS)
+
+    assert verdict.clean is clean
+    assert gate in verdict.reason
+
+
+def test_a_clean_verdict_carries_no_reason() -> None:
+    verdict = evaluate_rung(
+        RungTally(firings=50, agreements=50), age_days=30.0, limits=FROZEN_LIMITS
+    )
+
+    assert (verdict.clean, verdict.reason) == (True, "")
+
+
+def test_an_unclean_verdict_names_exactly_one_failing_gate() -> None:
+    """The reason is what the report and `meta.shadow` show the owner, so it
+    is ONE sentence about the gate that actually stopped the promotion."""
+    verdict = evaluate_rung(
+        RungTally(firings=3, agreements=2, disagreements=1),
+        age_days=0.5,
+        limits=FROZEN_LIMITS,
+    )
+
+    assert verdict.clean is False
+    assert verdict.reason.count(".") <= 1
+    assert "disagree" in verdict.reason

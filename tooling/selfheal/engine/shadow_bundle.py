@@ -21,6 +21,13 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
+from typing import Literal, get_args
+
+import structlog
+
+from tooling.selfheal.engine.limits import EngineLimits
+
+logger = structlog.get_logger(__name__)
 
 #: The drift-locked comment every decision hook — and therefore every
 #: candidate, since the candidate BECOMES the live hook at the enforce swap —
@@ -68,6 +75,49 @@ class ShadowManifest:
     old_sha: str | None = None
     installed_at: datetime | None = None
     stage_since: datetime | None = None
+
+
+#: What the dispatcher wrote about one real firing (design §4.4). `agree` is
+#: the guardrail surface; `intended` is a DECLARED exit-code change; only
+#: `disagree` kills; the two error verdicts are noise, budgeted but never fatal.
+ShadowVerdict = Literal["agree", "intended", "disagree", "cand_error", "cand_timeout"]
+_VERDICTS = frozenset(get_args(ShadowVerdict))
+
+
+@dataclass(frozen=True, slots=True)
+class ShadowEvent:
+    """One real firing, as the dispatcher logged it."""
+
+    ts: datetime
+    hook: str
+    stage: ShadowStage
+    verdict: ShadowVerdict
+    tag: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class RungTally:
+    """One rung's window, counted."""
+
+    firings: int = 0
+    agreements: int = 0
+    intended: int = 0
+    disagreements: int = 0
+    errors: int = 0
+
+    @property
+    def intended_share(self) -> float:
+        """Declared divergences as a share of firings; 0.0 on an empty window."""
+        return self.intended / self.firings if self.firings else 0.0
+
+
+@dataclass(frozen=True, slots=True)
+class RungVerdict:
+    """Whether the rung may promote, and — when it may not — why not."""
+
+    clean: bool
+    #: "" when clean; otherwise ONE sentence naming the gate that stopped it.
+    reason: str
 
 
 def bundle_dir(hooks_dir: Path, hook_path: str) -> Path:
@@ -172,6 +222,123 @@ def build_candidate_hooks_dir(*, hooks_dir: Path, hook_path: str, dest: Path) ->
     for file in sorted(bundle_dir(hooks_dir, hook_path).glob("*.sh")):
         shutil.copy2(file, overlay / file.name)
     return overlay
+
+
+def parse_shadow_events(lines: Iterable[str], *, hook: str) -> tuple[ShadowEvent, ...]:
+    """Read one hook's events out of the shared JSONL log.
+
+    A line that will not parse is SKIPPED and counted, never fatal: parallel
+    sessions append concurrently, and while every line is written far under
+    PIPE_BUF a torn line must cost one event rather than the whole window.
+    """
+    events: list[ShadowEvent] = []
+    unparseable = 0
+    for line in lines:
+        if not line.strip():
+            continue
+        try:
+            event = _parse_event(line)
+        except (json.JSONDecodeError, KeyError, ValueError, TypeError):
+            unparseable += 1
+            continue
+        if event is not None and event.hook == hook:
+            events.append(event)
+    if unparseable:
+        logger.warning("shadow_events_unparseable", hook=hook, count=unparseable)
+    return tuple(events)
+
+
+def tally_rung(events: Iterable[ShadowEvent], *, since: datetime) -> RungTally:
+    """Count the verdicts of one rung — the events since its last transition."""
+    firings = agreements = intended = disagreements = errors = 0
+    for event in events:
+        if event.ts < since:
+            continue
+        firings += 1
+        if event.verdict == "agree":
+            agreements += 1
+        elif event.verdict == "intended":
+            intended += 1
+        elif event.verdict == "disagree":
+            disagreements += 1
+        else:
+            errors += 1
+    return RungTally(
+        firings=firings,
+        agreements=agreements,
+        intended=intended,
+        disagreements=disagreements,
+        errors=errors,
+    )
+
+
+def evaluate_rung(
+    tally: RungTally, *, age_days: float, limits: EngineLimits
+) -> RungVerdict:
+    """Is this rung's window clean enough to promote? (design §4.7)
+
+    A flat sequence of guard clauses, most decisive first, so an unclean
+    verdict names exactly ONE gate — the sentence the owner reads in the
+    report and in `meta.shadow`.
+    """
+    if tally.disagreements:
+        return RungVerdict(
+            clean=False,
+            reason=f"{tally.disagreements} undeclared disagreement(s) in the window",
+        )
+    if age_days < limits.shadow_min_days_per_rung:
+        return RungVerdict(
+            clean=False,
+            reason=(
+                f"{age_days:.1f} days on this rung, "
+                f"fewer than {limits.shadow_min_days_per_rung}"
+            ),
+        )
+    if tally.firings < limits.shadow_min_firings_per_rung:
+        return RungVerdict(
+            clean=False,
+            reason=(
+                f"{tally.firings} firings, "
+                f"fewer than {limits.shadow_min_firings_per_rung}"
+            ),
+        )
+    if tally.errors > limits.shadow_error_budget:
+        return RungVerdict(
+            clean=False,
+            reason=(
+                f"{tally.errors} candidate errors or timeouts, "
+                f"over the budget of {limits.shadow_error_budget}"
+            ),
+        )
+    if tally.intended_share > limits.shadow_intended_share_max:
+        return RungVerdict(
+            clean=False,
+            reason=(
+                f"declared divergences are {tally.intended_share:.0%} of firings, "
+                f"over the {limits.shadow_intended_share_max:.0%} ceiling"
+            ),
+        )
+    return RungVerdict(clean=True, reason="")
+
+
+def _parse_event(line: str) -> ShadowEvent | None:
+    payload = json.loads(line)
+    if not isinstance(payload, dict):
+        raise ValueError("an event line must hold a JSON object")
+    verdict = payload["verdict"]
+    if verdict not in _VERDICTS:
+        raise ValueError(f"unknown verdict {verdict!r}")
+    stage = payload["stage"]
+    if stage not in tuple(ShadowStage):
+        raise ValueError(f"unknown stage {stage!r}")
+    tag = payload.get("tag")
+    return ShadowEvent(
+        ts=datetime.fromisoformat(str(payload["ts"]).replace("Z", "+00:00")),
+        hook=str(payload["hook"]),
+        stage=ShadowStage(stage),
+        verdict=verdict,
+        tag=tag if isinstance(tag, str) and tag else None,
+    )
 
 
 def _read_divergences(raw: object) -> tuple[ExpectedDivergence, ...]:
