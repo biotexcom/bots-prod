@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # hook-shadow dispatcher (selfheal-hook-shadow design §4.1) — sourced by every
-# DECISION hook through the drift-locked stanza at the top of its file.
+# DECISION hook through the drift-locked stanza near the top of its file
+# (after the shebang and the hook's own header, before its business logic).
 #
 # WHAT IT IS FOR. A machine-authored hook fix cannot be proven by its scenario
 # battery alone: the battery feeds fake stdin to a shell the real event never
@@ -35,9 +36,13 @@
 # Saturday removes it, so every firing in that window returns through the
 # source. Pinned by battery-shadow scenario 14. `set -e` is never used at all.
 #
-# EXTERNAL TOOLS: jq, git, timeout, sha256sum, mktemp, cat, date. Each absent
-# one degrades to the fast path (`command -v jq` is checked first because the
-# event, the stage read and the allowlist all need it).
+# EXTERNAL TOOLS: jq, git and mktemp are checked BEFORE stdin is read, so
+# their absence degrades to the fast path (`command -v jq` first because the
+# event, the stage read and the allowlist all need it). cat, timeout,
+# sha256sum and date are used AFTER that point: a missing cat while buffering
+# stdin is the ONE fail-closed case of the law above; a missing timeout makes
+# the candidate's run a `cand_error` (budgeted, never a kill); sha256sum and
+# date only degrade a field inside the event/quarantine writers.
 #
 # HOUSE RULE (design §4.8, invariant I8): this lib NEVER rides its own ladder —
 # its manifest entry carries `shadow: false`. A mechanism must not verify its
