@@ -251,7 +251,7 @@ def test_paths_note_reaches_fixer_and_both_verifier_tiers() -> None:
             cwd=Path("/tmp"),
             limits=EngineLimits(),
             prescription="do the thing",
-            paths_note=note,
+            facts=PrescriptionFacts(paths_note=note),
         )
         vp = launch.argv[launch.argv.index("-p") + 1]
         assert "PATHS the prescription names" in vp
@@ -670,3 +670,122 @@ def test_a_freshness_class_repair_is_taught_the_pointer_policy(
     assert "FRESHNESS POLICY" in taught
     assert "POINTER" in taught
     assert "FRESHNESS POLICY" not in untaught
+
+
+# --- the shadow lane's two contracts (selfheal-hook-shadow T14) --------------
+
+
+def _shadow_repair(kind: str = "hook") -> QueuedRepair:
+    return QueuedRepair(
+        repair_id=457,
+        artifact_id=1,
+        artifact_path=".claude/hooks/require-harden-marker.sh",
+        repair_class="hook_defect",
+        probe="cmd: true",
+        red_evidence="the marker gate passes a stale marker",
+        attempts=0,
+        hard=False,
+        priority_rank=2,
+        action="fix the expiry branch",
+        kind=kind,
+        world="dev",
+        has_battery=True,
+    )
+
+
+def _fixer_prompt_for(*, shadow_lane: bool, kind: str = "hook") -> str:
+    return build_fixer_launch(
+        _shadow_repair(kind),
+        attempt=1,
+        run_id=1,
+        worker_n=0,
+        worktree=Path("/tmp/wt"),
+        limits=FROZEN_LIMITS,
+        budget_left_usd=10.0,
+        facts=PrescriptionFacts(shadow_lane=shadow_lane),
+    ).argv[2]
+
+
+def test_a_shadow_lane_fixer_is_told_never_to_edit_the_live_hook() -> None:
+    """The landing check refuses that diff mechanically (I5); the prompt says
+    so first, because a rejected attempt costs one of only two."""
+    prompt = _fixer_prompt_for(shadow_lane=True)
+
+    assert "NEVER edit the live hook file" in prompt
+    assert ".claude/hooks/shadows/<hook>/" in prompt
+
+
+def test_a_shadow_lane_fixer_is_told_the_conductor_owns_the_restamp() -> None:
+    """The 457-class refusal: the last attempt was redded for NOT re-stamping
+    .claude/approved-config.sha256 — a file the fixer structurally cannot
+    reach. Their absence from the diff is CORRECT, and both sides are told."""
+    prompt = _fixer_prompt_for(shadow_lane=True)
+
+    assert ".claude/approved-config.sha256" in prompt
+    assert "Their absence from your diff is CORRECT" in prompt
+
+
+def test_a_shadow_lane_fixer_is_told_where_battery_scenarios_go() -> None:
+    """The 332-class refusal: scenarios were placed outside the fixer's lease
+    and the diff was rejected for it. The prompt names the one right home and
+    the one right SHAPE (a TAG PIN)."""
+    prompt = _fixer_prompt_for(shadow_lane=True)
+
+    assert "tooling/selfheal/batteries/" in prompt
+    assert "TAG PIN" in prompt
+
+
+def test_a_shadow_lane_fixer_is_told_to_ancestry_walk() -> None:
+    """Grill 4: under the dispatcher a bare $PPID measures the dispatcher
+    shell, not the harness — the one topology fact a candidate can get wrong
+    in a way no battery would catch."""
+    prompt = _fixer_prompt_for(shadow_lane=True)
+
+    assert "ancestry-walk" in prompt
+    assert "$PPID" in prompt
+
+
+def test_a_non_shadow_hook_prompt_carries_no_shadow_block() -> None:
+    """C2: a `shadow: false` hook keeps today's work order, byte for byte."""
+    assert "SHADOW LANE" not in _fixer_prompt_for(shadow_lane=False)
+
+
+def test_a_non_hook_prompt_is_byte_identical_to_today() -> None:
+    """The block can never leak into another lane — a golden comparison of the
+    whole prompt, not a substring probe."""
+    without = _fixer_prompt_for(shadow_lane=False, kind="rule")
+    declared = _fixer_prompt_for(shadow_lane=True, kind="rule")
+
+    assert without == declared
+
+
+def test_a_shadow_lane_verifier_is_told_the_conductor_owns_the_restamp() -> None:
+    """The other half of the 457-class refusal: the VERIFIER must not red a
+    diff for steps the fixer structurally cannot perform."""
+    launch = build_verifier_launch(
+        spec=ProbeSpec(tier="fact", body="check"),
+        rerun_output="ok",
+        diff="",
+        red_evidence_present=False,
+        cwd=Path("/tmp"),
+        limits=FROZEN_LIMITS,
+        facts=PrescriptionFacts(shadow_lane=True),
+    )
+
+    prompt = launch.argv[2]
+    assert "SHADOW LANE" in prompt
+    assert "are NOT missing parts" in prompt
+    assert "CORRECT, not incomplete" in prompt
+
+
+def test_a_verifier_off_the_lane_carries_no_shadow_block() -> None:
+    launch = build_verifier_launch(
+        spec=ProbeSpec(tier="fact", body="check"),
+        rerun_output="ok",
+        diff="",
+        red_evidence_present=False,
+        cwd=Path("/tmp"),
+        limits=FROZEN_LIMITS,
+    )
+
+    assert "SHADOW LANE" not in launch.argv[2]

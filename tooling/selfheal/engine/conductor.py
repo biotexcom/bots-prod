@@ -1193,7 +1193,11 @@ async def _attempt_repair(
                 worktree=worktree,
                 limits=config.limits,
                 budget_left_usd=budget_left,
-                facts=PrescriptionFacts(paths_note=paths_note, extra_roots=grants),
+                facts=PrescriptionFacts(
+                    paths_note=paths_note,
+                    extra_roots=grants,
+                    shadow_lane=await shadow_lane_repair(context, repair),
+                ),
             ),
             claude_bin=config.claude_bin,
         )
@@ -1568,7 +1572,10 @@ async def _ask_verifier(
                 cwd=sandbox,
                 limits=context.config.limits,
                 prescription=repair.action,
-                paths_note=paths_note,
+                facts=PrescriptionFacts(
+                    paths_note=paths_note,
+                    shadow_lane=await shadow_lane_repair(context, repair),
+                ),
             ),
             claude_bin=context.config.claude_bin,
         )

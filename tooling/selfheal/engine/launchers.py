@@ -113,6 +113,7 @@ PRESCRIPTION (the full work order — complete EVERY part):
 PROBE (registered at trip time, rerun mechanically after you finish):
 {probe_body}
 {freshness}
+{shadow}
 {rejection}
 {paths_note}
 {inoculation}
@@ -150,6 +151,71 @@ _FRESHNESS_LINE = (
 def _freshness_block(repair_class: str | None) -> str:
     """The pointer policy, for the fact-rot classes only."""
     return _FRESHNESS_LINE if repair_class in FRESHNESS_CLASSES else ""
+
+
+#: The shadow lane's division of labour, stated to the FIXER. Every clause is
+#: a refusal the pilots actually collected: 457 was redded for not re-stamping
+#: a file it cannot reach, 332 for putting battery scenarios outside its lease.
+_SHADOW_BLOCK_FIXER = """
+SHADOW LANE — this hook repairs through the shadow ladder, not by editing it:
+- Write the candidate as a FULL BUNDLE under
+  .claude/hooks/shadows/<hook>/: the hook file itself plus EVERY lib it
+  sources, unmodified libs copied verbatim. NEVER edit the live hook file —
+  the landing check refuses that diff mechanically.
+- The candidate MUST keep the drift-locked `# hook-shadow dispatch` stanza:
+  it becomes the live hook at the enforce swap.
+- Write .claude/hooks/shadows/<hook>/shadow.json with stage "shadow", this
+  repair id, and one `expected_divergences` entry per DELIBERATE change of the
+  hook's EXIT CODE: {{"tag": "<slug>", "description": "<when it diverges>"}}.
+- At every changed branch, emit `HOOK_SHADOW_INTENDED: <tag>` on stderr,
+  gated on ${{HOOK_SHADOW_EXEC:-}} being set — including for a change that only
+  rewords a message (that tag is NOT declared in shadow.json).
+- Add ONE battery scenario per tag, in the hook's own battery file under
+  tooling/selfheal/batteries/. It must be a TAG PIN: run the hook under test
+  with HOOK_SHADOW_EXEC=1 on the declared case; if the tag appears, assert the
+  NEW outcome, else assert the OLD one — plus a negative control proving the
+  tag does NOT fire on the neighbouring case. A scenario that asserts the new
+  behaviour unconditionally is RED against the installed hook and will be
+  rejected.
+- The CONDUCTOR owns what you cannot reach: re-stamping
+  .claude/approved-config.sha256, stamping shadow.json's old_sha/installed_at,
+  and every promotion. Their absence from your diff is CORRECT.
+- Reading process context: ancestry-walk (the lib-checkout-claim.sh
+  `_session_pid` pattern, <=10 hops, comm=claude). A bare $PPID is an outlawed
+  pattern — under the shadow dispatcher it measures the dispatcher shell.
+- Verify yourself before finishing:
+  uv run python -m tooling.selfheal.engine.shadow --admit <declared hook path>
+"""
+
+#: The same division of labour, stated to the VERIFIER — otherwise it reds the
+#: diff for the conductor's own steps, which is exactly how 457 parked twice.
+_SHADOW_BLOCK_VERIFIER = """
+SHADOW LANE — the verdict bar for this hook repair:
+- The deliverable is the candidate BUNDLE plus its battery scenarios. A diff
+  that does NOT touch the live hook file is CORRECT, not incomplete.
+- Steps the CONDUCTOR owns are NOT missing parts: re-stamping
+  .claude/approved-config.sha256, stamping shadow.json's old_sha/installed_at,
+  and the shadow -> warn -> enforce promotion. Do not red a diff for their
+  absence.
+- Every `expected_divergences` tag must be justified by the prescription and
+  must be a change of the hook's EXIT CODE. An undeclared exit-code change is
+  what the ladder kills on, so an over-broad allowlist is a red.
+- Battery scenarios for a changed branch must be TAG PINs (assert the NEW
+  outcome only when the tag is present, the OLD one otherwise). A scenario
+  asserting the new behaviour unconditionally is a red.
+"""
+
+
+def _shadow_block(kind: str | None, shadow_lane: bool, *, for_fixer: bool) -> str:
+    """The lane's contract — for a `kind='hook'` row on the lane, and no other.
+
+    Both halves come from ONE predicate (the manifest's `shadow` flag, read by
+    the conductor), so the fixer can never be told to write a bundle the
+    verifier then reds for, or the reverse.
+    """
+    if kind != "hook" or not shadow_lane:
+        return ""
+    return _SHADOW_BLOCK_FIXER if for_fixer else _SHADOW_BLOCK_VERIFIER
 
 
 #: How much of the verifier's refusal the fixer is shown. A verifier that
@@ -211,6 +277,7 @@ The conductor reran that probe mechanically after the fix. Its output:
 Green ONLY if the evidence shows the prescription implemented in full; a
 partially implemented prescription is red, with the missing parts named in
 your reason. Answer with the JSON verdict schema.
+{shadow}
 {third_party}"""
 
 _VERIFIER_PROMPT_OPINION = """\
@@ -233,6 +300,7 @@ A cosmetic or empty change does not resolve a defect. Green ONLY if the diff
 implements the prescription in full; a partially implemented prescription is
 red, with the missing parts named in your reason. Answer with the JSON verdict
 schema.
+{shadow}
 {third_party}"""
 
 _THIRD_PARTY_WARNING = (
@@ -294,6 +362,10 @@ class PrescriptionFacts:
 
     paths_note: str | None = None
     extra_roots: tuple[str, ...] = ()
+    #: Whether this repair rides the shadow ladder — the manifest's `shadow`
+    #: flag, read once by the conductor so the fixer and its verifier are told
+    #: the SAME division of labour.
+    shadow_lane: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -327,6 +399,7 @@ def _fixer_prompt(
     paths_note: str | None,
     with_advisor: bool,
     finish: str,
+    shadow_lane: bool = False,
 ) -> str:
     """The fixer work order — ONE template, two finishing contracts.
 
@@ -346,6 +419,7 @@ def _fixer_prompt(
         or "(no prescription recorded — treat the red evidence as the full task)",
         probe_body=spec.body,
         freshness=_freshness_block(repair.repair_class),
+        shadow=_shadow_block(repair.kind, shadow_lane, for_fixer=True),
         rejection=_rejection_block(repair.verdict_reason),
         paths_note=_paths_block(paths_note, for_fixer=True),
         inoculation=INOCULATION_LINE,
@@ -380,6 +454,7 @@ def build_fixer_launch(
         paths_note=paths_note,
         with_advisor=bool(advisor),
         finish=_FINISH_WITH_COMMIT.format(repair_id=repair.repair_id),
+        shadow_lane=facts.shadow_lane,
     )
     argv = (
         "claude",
@@ -470,10 +545,18 @@ def build_verifier_launch(
     cwd: Path,
     limits: EngineLimits,
     prescription: str | None = None,
-    paths_note: str | None = None,
+    facts: PrescriptionFacts | None = None,
 ) -> Launch:
-    """Build the tool-less verifier subprocess (C3: no tools, no advisor)."""
+    """Build the tool-less verifier subprocess (C3: no tools, no advisor).
+
+    `facts` is the SAME bundle the fixer's launch carries — one object read by
+    both roles, so the verdict bar can never disagree with the work order it
+    judges (the shadow lane's whole 457-class failure was exactly that).
+    """
+    facts = facts or PrescriptionFacts()
+    paths_note = facts.paths_note
     third_party = _THIRD_PARTY_WARNING if red_evidence_present else ""
+    shadow = _shadow_block("hook", facts.shadow_lane, for_fixer=False)
     rubric = prescription or (
         "(no prescription recorded — judge against the probe alone)"
     )
@@ -483,6 +566,7 @@ def build_verifier_launch(
             paths_note=_paths_block(paths_note, for_fixer=False),
             probe_body=spec.body,
             rerun_output=rerun_output or "(no output captured)",
+            shadow=shadow,
             third_party=third_party,
         )
     else:
@@ -491,6 +575,7 @@ def build_verifier_launch(
             paths_note=_paths_block(paths_note, for_fixer=False),
             probe_body=spec.body,
             diff=diff,
+            shadow=shadow,
             third_party=third_party,
         )
     argv = (
