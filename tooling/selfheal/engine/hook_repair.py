@@ -19,6 +19,11 @@ conductor still owns every decision about WHEN these run.
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import subprocess
+from collections.abc import Iterable
+from dataclasses import replace
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Literal
 
 import structlog
@@ -32,6 +37,12 @@ from tooling.selfheal.engine.batteries import (
     run_battery,
 )
 from tooling.selfheal.engine.repair_queue import QueuedRepair
+from tooling.selfheal.engine.shadow import admit_candidate, shadow_lane_for
+from tooling.selfheal.engine.shadow_bundle import (
+    bundle_dir,
+    read_manifest,
+    write_manifest,
+)
 from tooling.selfheal.engine.worktrees import restamp_config_manifest, revert_commit
 from tooling.selfheal.model import FoundBy, RepairStatus
 from tooling.selfheal.store import AttemptResult, RepairSeed
@@ -67,19 +78,27 @@ async def battery_admits(
     if repair.kind != "hook":
         return True
     config = context.config
-    entry = await _entry_for(context, repair)
+    manifest = await asyncio.to_thread(load_manifest, config.repo_root)
+    entry = battery_for_hook(manifest, repair.artifact_path)
     if entry is None:
         # split_ready already refuses a batteryless hook; this is the belt.
         logger.warning("repair_skipped_no_battery", repair_id=repair.repair_id)
         return False
 
     logger.info("battery_started", repair_id=repair.repair_id, battery=entry.battery)
-    verdict, output = await asyncio.to_thread(
-        judge_hook_change,
-        repo_root=config.repo_root,
-        entry=entry,
-        worktree=worktree,
-    )
+    if shadow_lane_for(manifest, repair.artifact_path):
+        # On this lane the deliverable is the BUNDLE, so judging the bare
+        # worktree would judge the untouched OLD hook and admit anything.
+        # `admit_candidate` overlays the candidate at its live name first —
+        # and validates the bundle, which is the other half of the gate.
+        verdict, output = await _admit_shadow(repair, worktree)
+    else:
+        verdict, output = await asyncio.to_thread(
+            judge_hook_change,
+            repo_root=config.repo_root,
+            entry=entry,
+            worktree=worktree,
+        )
     logger.info(
         "battery_completed",
         repair_id=repair.repair_id,
@@ -180,6 +199,114 @@ async def settle_landed_hook(
     )
     await _open_revert_failed_finding(context, entry, commit_sha)
     return "revert_failed"
+
+
+async def _admit_shadow(
+    repair: QueuedRepair, worktree: Path
+) -> tuple[BatteryVerdict, str]:
+    """Judge a shadow-lane candidate from INSIDE the fixer's worktree.
+
+    `repo_root=worktree` on purpose: the bundle under judgement is the one the
+    fixer just wrote, and its own new battery scenarios must be the ones that
+    run — that is what makes a TAG PIN provable at install time.
+    """
+    result = await asyncio.to_thread(
+        admit_candidate, repo_root=worktree, hook_path=repair.artifact_path or ""
+    )
+    if result.ok:
+        return "green", result.battery_output
+    return (
+        result.battery_verdict or "battery_red",
+        result.reason + (f"\n{result.battery_output}" if result.battery_output else ""),
+    )
+
+
+async def shadow_lane_repair(context: _RunContext, repair: QueuedRepair) -> bool:
+    """Does THIS repair ride the shadow ladder? One reader, one answer."""
+    if repair.kind != "hook":
+        return False
+    manifest = await asyncio.to_thread(load_manifest, context.config.repo_root)
+    return shadow_lane_for(manifest, repair.artifact_path)
+
+
+async def stamp_shadow_install(
+    context: _RunContext, repair: QueuedRepair, commit_sha: str
+) -> bool:
+    """Write the three CONDUCTOR-owned stamps into a freshly landed bundle.
+
+    Invariant I6: the fixer may write `stage`, `repair_id` and
+    `expected_divergences` and nothing else. `old_sha` is what the enforce
+    swap checks the live hook against weeks later, so a fixer-supplied value
+    would let a candidate install itself over a hook it never saw;
+    `installed_at` and `stage_since` are the clocks the rung window is
+    measured on. `stage_since` starts EQUAL to `installed_at` (C13) and moves
+    only at a stage flip.
+    """
+    hook_path = repair.artifact_path or ""
+    repo_root = context.config.repo_root
+    bundle = bundle_dir(repo_root / ".claude/hooks", hook_path)
+    try:
+        manifest = await asyncio.to_thread(read_manifest, bundle)
+    except ValueError:
+        logger.error(
+            "shadow_install_unreadable", repair_id=repair.repair_id, bundle=str(bundle)
+        )
+        return False
+    now = datetime.now(UTC)
+    await asyncio.to_thread(
+        write_manifest,
+        bundle,
+        replace(
+            manifest,
+            old_sha=await asyncio.to_thread(_sha256_of, repo_root / hook_path),
+            installed_at=now,
+            stage_since=now,
+        ),
+    )
+    await asyncio.to_thread(
+        _commit_paths,
+        repo_root,
+        [str(bundle.relative_to(repo_root))],
+        f"chore(selfheal): stamp shadow install for repair {repair.repair_id}",
+    )
+    await asyncio.to_thread(restamp_config_manifest, repo_root, repair.repair_id)
+    logger.info(
+        "shadow_install_stamped",
+        repair_id=repair.repair_id,
+        run_id=context.run_id,
+        commit_sha=commit_sha,
+    )
+    return True
+
+
+def _sha256_of(path: Path) -> str | None:
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+
+
+def _commit_paths(repo_root: Path, paths: list[str], message: str) -> None:
+    for args in (["add", "-A", "--", *paths], ["commit", "-m", message, "--", *paths]):
+        done = subprocess.run(
+            ["git", "-C", str(repo_root), *args],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if done.returncode != 0:
+            logger.error("shadow_stamp_commit_failed", stderr=done.stderr[:300])
+            return
+
+
+def refuse_live_hook_edit(
+    changed_paths: Iterable[str], *, hook_path: str
+) -> tuple[str, ...]:
+    """The live-hook paths in a shadow-lane diff — invariant I5, mechanically.
+
+    On this lane the live hook is written ONLY by the conductor's enforce
+    swap, weeks after the fixer is gone. A fixer diff that touches it is
+    refused before anything merges: prompt wording states the rule, this
+    enforces it.
+    """
+    return tuple(path for path in changed_paths if path == hook_path)
 
 
 async def _entry_for(context: _RunContext, repair: QueuedRepair) -> BatteryEntry | None:

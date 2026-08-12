@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 import asyncpg
@@ -17,10 +18,15 @@ from tooling.selfheal.engine import home_estate as home_estate_mod
 from tooling.selfheal.engine import preflight as preflight_mod
 from tooling.selfheal.engine import works as works_mod
 from tooling.selfheal.engine.claude_proc import ClaudeOutcome
-from tooling.selfheal.engine.conductor import ConductorConfig, run_conductor
+from tooling.selfheal.engine.conductor import (
+    ConductorConfig,
+    _RunContext,
+    run_conductor,
+)
 from tooling.selfheal.engine.interlocks import RETRY_SCHEDULED_AT_KEY, run_lock
 from tooling.selfheal.engine.launchers import PREFLIGHT_PROMPT
 from tooling.selfheal.engine.limits import EngineLimits
+from tooling.selfheal.engine.repair_queue import QueuedRepair
 from tooling.selfheal.model import FoundBy, Kind, RepairStatus, World
 from tooling.selfheal.store import ArtifactSeed, RepairSeed, SelfhealStore
 
@@ -2326,3 +2332,184 @@ async def test_the_run_meta_carries_the_shadow_counters(
         "SELECT meta FROM runs WHERE id = $1", summary.run_id
     )
     assert (meta["shadow_transitions"], meta["shadowed"]) == (2, 1)
+
+
+def _async_result(value: object) -> Callable[..., Awaitable[object]]:
+    """A stub coroutine function returning `value` for any arguments."""
+
+    async def _stub(*args: object, **kwargs: object) -> object:
+        return value
+
+    return _stub
+
+
+def _hook_repair_row(repair_id: int) -> QueuedRepair:
+    return QueuedRepair(
+        repair_id=repair_id,
+        artifact_id=None,
+        artifact_path=".claude/hooks/x.sh",
+        repair_class="hook_fix",
+        probe="cmd: true",
+        red_evidence="e",
+        attempts=0,
+        hard=False,
+        priority_rank=2,
+        kind="hook",
+        world="dev",
+        has_battery=True,
+    )
+
+
+async def test_a_landed_shadow_bundle_stamps_the_row_shadowing_not_fixed(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C12/§4.9: a landed candidate is `shadowing`, not `fixed` — the ATTEMPT
+    succeeded (a real commit, a green verdict) while the REPAIR has not. It
+    still counts in `done`, because the honest remainder
+    `planned = done + skipped + demoted + open` has no other bucket for it."""
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    await selfheal_pool.execute(
+        "INSERT INTO artifacts (path, world, kind) "
+        "VALUES ('.claude/hooks/x.sh', 'dev', 'hook')"
+    )
+    repair_id = await selfheal_pool.fetchval(
+        "INSERT INTO repairs (found_by, repair_class, red_evidence, status, "
+        "artifact_id, action, probe) VALUES ('checker', 'hook_fix', 'e', 'open', "
+        "(SELECT id FROM artifacts WHERE path = '.claude/hooks/x.sh'), 'fix', "
+        "'cmd: true') RETURNING id"
+    )
+    outcome = ClaudeOutcome(
+        ok=True,
+        session_id="s",
+        cost_usd=0.0,
+        tokens=10,
+        num_turns=1,
+        result_text="VERDICT: green",
+        raw=None,
+        error=None,
+    )
+    stamped: list[str] = []
+    monkeypatch.setattr(
+        conductor_mod, "_rerun_probe", _async_result(("probe ok", True))
+    )
+    monkeypatch.setattr(
+        conductor_mod, "_ask_verifier", _async_result(("green", None, outcome))
+    )
+    monkeypatch.setattr(conductor_mod, "shadow_lane_repair", _async_result(True))
+    monkeypatch.setattr(
+        conductor_mod, "_shadow_diff_is_out_of_lane", _async_result(False)
+    )
+    monkeypatch.setattr(conductor_mod, "_land_if_not_decoy", _async_result("cafe1234"))
+    monkeypatch.setattr(conductor_mod, "settle_landed_hook", _async_result("stood"))
+
+    async def _stamp(context: object, repair: object, sha: str) -> bool:
+        stamped.append(sha)
+        return True
+
+    monkeypatch.setattr(conductor_mod, "stamp_shadow_install", _stamp)
+    run_id = await store.insert_run(run_type="test", triggered_by="test")
+    tally = conductor_mod._Tally()
+    context = _RunContext(
+        config=ConductorConfig(
+            run_type="test", triggered_by="test", repo_root=tmp_path
+        ),
+        store=store,
+        pool=selfheal_pool,
+        run_id=run_id,
+        tally=tally,
+        decoy_ids=frozenset(),
+    )
+
+    result = await conductor_mod._verify_and_land(
+        context,
+        _hook_repair_row(repair_id),
+        1,
+        tmp_path,
+        "selfheal/fix-1-0",
+        ("cafe1234",),
+        "fix the hook",
+    )
+
+    assert result.kind == "done"
+    assert stamped == ["cafe1234"]
+    assert (tally.done, tally.shadowed) == (1, 1)
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, commit_sha, verdict, meta FROM repairs WHERE id = $1",
+        repair_id,
+    )
+    assert row is not None
+    assert (row["status"], row["verdict"]) == ("shadowing", "green")
+    assert row["commit_sha"] == "cafe1234"
+    assert row["meta"]["shadow"]["stage"] == "shadow"
+
+
+async def test_a_landed_non_shadow_hook_is_still_stamped_fixed(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C2, the other side: a `shadow: false` artifact keeps today's flow — the
+    row is `fixed` and nothing is stamped into a bundle that does not exist."""
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    await selfheal_pool.execute(
+        "INSERT INTO artifacts (path, world, kind) "
+        "VALUES ('.claude/hooks/x.sh', 'dev', 'hook')"
+    )
+    repair_id = await selfheal_pool.fetchval(
+        "INSERT INTO repairs (found_by, repair_class, red_evidence, status, "
+        "artifact_id, action, probe) VALUES ('checker', 'hook_fix', 'e', 'open', "
+        "(SELECT id FROM artifacts WHERE path = '.claude/hooks/x.sh'), 'fix', "
+        "'cmd: true') RETURNING id"
+    )
+    outcome = ClaudeOutcome(
+        ok=True,
+        session_id="s",
+        cost_usd=0.0,
+        tokens=10,
+        num_turns=1,
+        result_text="VERDICT: green",
+        raw=None,
+        error=None,
+    )
+    monkeypatch.setattr(
+        conductor_mod, "_rerun_probe", _async_result(("probe ok", True))
+    )
+    monkeypatch.setattr(
+        conductor_mod, "_ask_verifier", _async_result(("green", None, outcome))
+    )
+    monkeypatch.setattr(conductor_mod, "shadow_lane_repair", _async_result(False))
+    monkeypatch.setattr(conductor_mod, "_land_if_not_decoy", _async_result("cafe1234"))
+    monkeypatch.setattr(conductor_mod, "settle_landed_hook", _async_result("stood"))
+
+    async def _never(*args: object, **kwargs: object) -> bool:
+        pytest.fail("a shadow:false repair must never be stamped")
+
+    monkeypatch.setattr(conductor_mod, "stamp_shadow_install", _never)
+    run_id = await store.insert_run(run_type="test", triggered_by="test")
+    tally = conductor_mod._Tally()
+    context = _RunContext(
+        config=ConductorConfig(
+            run_type="test", triggered_by="test", repo_root=tmp_path
+        ),
+        store=store,
+        pool=selfheal_pool,
+        run_id=run_id,
+        tally=tally,
+        decoy_ids=frozenset(),
+    )
+
+    await conductor_mod._verify_and_land(
+        context,
+        _hook_repair_row(repair_id),
+        1,
+        tmp_path,
+        "selfheal/fix-1-0",
+        ("cafe1234",),
+        "fix the hook",
+    )
+
+    status = await selfheal_pool.fetchval(
+        "SELECT status FROM repairs WHERE id = $1", repair_id
+    )
+    assert status == "fixed"
+    assert tally.shadowed == 0

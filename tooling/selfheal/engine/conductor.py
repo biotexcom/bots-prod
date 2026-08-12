@@ -61,7 +61,13 @@ from tooling.selfheal.engine.home_estate import (
     rerun_probe,
     run_home_skill_repairs,
 )
-from tooling.selfheal.engine.hook_repair import battery_admits, settle_landed_hook
+from tooling.selfheal.engine.hook_repair import (
+    battery_admits,
+    refuse_live_hook_edit,
+    settle_landed_hook,
+    shadow_lane_repair,
+    stamp_shadow_install,
+)
 from tooling.selfheal.engine.interlocks import (
     DEFAULT_LOCK_PATH,
     RETRY_SCHEDULED_AT_KEY,
@@ -1240,6 +1246,19 @@ async def _verify_and_land(
             context, repair, attempt, verifier, action, verdict_reason
         )
 
+    shadow_lane = await shadow_lane_repair(context, repair)
+    if shadow_lane and await _shadow_diff_is_out_of_lane(
+        config.repo_root, repair, branch
+    ):
+        return await _record_red(
+            context,
+            repair,
+            attempt,
+            verifier,
+            action,
+            "the diff edits the LIVE hook; a shadow-lane repair writes the "
+            "candidate BUNDLE only",
+        )
     commit_sha = await _land_if_not_decoy(context, repair, shas)
     if commit_sha is None and repair.repair_id not in context.decoy_ids:
         logger.warning("repair_merge_refused", repair_id=repair.repair_id)
@@ -1272,11 +1291,17 @@ async def _verify_and_land(
         # and revert it again. The tally's `done` is deliberately NOT
         # incremented — the row reads `reverted` with its reason.
         return AttemptOutcome(kind="done")
+    if shadow_lane and commit_sha is not None:
+        # The candidate is INSTALLED, not enforced: the attempt succeeded, the
+        # repair has not. `shadowing` is that honest in-between (§4.9), and the
+        # three conductor-owned stamps go in now so the rung's clock starts.
+        await stamp_shadow_install(context, repair, commit_sha)
+        context.tally.shadowed += 1
     await context.store.record_attempt_result(
         repair.repair_id,
         AttemptResult(
             attempts=attempt,
-            status="fixed",
+            status="shadowing" if shadow_lane else "fixed",
             run_id=context.run_id,
             tokens=verifier.tokens,
             cost_usd=verifier.cost_usd,
@@ -1290,6 +1315,16 @@ async def _verify_and_land(
             ),
         ),
     )
+    if shadow_lane:
+        await context.store.merge_repair_meta(
+            repair.repair_id,
+            {
+                "shadow": {
+                    "stage": "shadow",
+                    "installed_at": datetime.now(UTC).isoformat(),
+                }
+            },
+        )
     if repair.repair_id not in context.decoy_ids:
         # A green decoy is a breaker event, not a completed repair — `done`
         # counts only real fixes that actually landed.
@@ -1393,6 +1428,48 @@ async def _rerun_probe(spec: ProbeSpec, worktree: Path) -> tuple[str | None, boo
     lanes share ONE subprocess contract instead of two copies that drift.
     """
     return await rerun_probe(spec, worktree, timeout_s=_PROBE_RERUN_TIMEOUT_S)
+
+
+async def _shadow_diff_is_out_of_lane(
+    repo_root: Path, repair: QueuedRepair, branch: str
+) -> bool:
+    """Invariant I5, checked BEFORE anything merges.
+
+    On the shadow lane the live hook is written only by the conductor's own
+    enforce swap, weeks later, so a fixer diff that touches it is refused
+    mechanically — no prompt wording is relied on. A git failure refuses too
+    (fail-closed): an unreadable diff must never read as a clean one.
+    """
+    changed = await _branch_paths(repo_root, branch)
+    if changed is None:
+        return True
+    return bool(refuse_live_hook_edit(changed, hook_path=repair.artifact_path or ""))
+
+
+async def _branch_paths(repo_root: Path, branch: str) -> tuple[str, ...] | None:
+    """Every repo-relative path the branch touches; None when git could not say.
+
+    The distinction is the whole point: a FAILED `diff --name-only` yields an
+    empty list, which reads exactly like "this diff touches nothing forbidden"
+    and would wave a live-hook edit straight through. The caller refuses on
+    None (fail-closed, the repair-31 law this estate already follows).
+    """
+    result = await asyncio.to_thread(
+        subprocess.run,
+        ["git", "-C", str(repo_root), "diff", "--name-only", f"master..{branch}"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        logger.warning(
+            "branch_paths_failed",
+            branch=branch,
+            returncode=result.returncode,
+            stderr=result.stderr[:500],
+        )
+        return None
+    return tuple(line for line in result.stdout.splitlines() if line)
 
 
 async def _branch_diff(repo_root: Path, branch: str) -> str:
