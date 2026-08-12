@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import replace
-
 from pathlib import Path
 
 import asyncpg
@@ -14,7 +13,6 @@ from tooling.selfheal.engine.interlocks import DOOR_KEYS
 from tooling.selfheal.engine.repair_queue import (
     QueuedRepair,
     conflict_paths,
-    shadow_lease_roots,
     extract_prescription_paths,
     fetch_artifact_registry,
     fetch_home_skill_repairs,
@@ -25,6 +23,7 @@ from tooling.selfheal.engine.repair_queue import (
     parse_probe,
     paths_report,
     pick_next_ready,
+    shadow_lease_roots,
     split_ready,
 )
 from tooling.selfheal.model import FoundBy, Kind, RepairStatus, World

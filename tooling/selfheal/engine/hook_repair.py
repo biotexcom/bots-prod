@@ -19,8 +19,6 @@ conductor still owns every decision about WHEN these run.
 from __future__ import annotations
 
 import asyncio
-import hashlib
-import subprocess
 from collections.abc import Iterable
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -41,9 +39,14 @@ from tooling.selfheal.engine.shadow import admit_candidate, shadow_lane_for
 from tooling.selfheal.engine.shadow_bundle import (
     bundle_dir,
     read_manifest,
+    sha256_of,
     write_manifest,
 )
-from tooling.selfheal.engine.worktrees import restamp_config_manifest, revert_commit
+from tooling.selfheal.engine.worktrees import (
+    commit_paths,
+    restamp_config_manifest,
+    revert_commit,
+)
 from tooling.selfheal.model import FoundBy, RepairStatus
 from tooling.selfheal.store import AttemptResult, RepairSeed
 
@@ -258,13 +261,13 @@ async def stamp_shadow_install(
         bundle,
         replace(
             manifest,
-            old_sha=await asyncio.to_thread(_sha256_of, repo_root / hook_path),
+            old_sha=await asyncio.to_thread(sha256_of, repo_root / hook_path),
             installed_at=now,
             stage_since=now,
         ),
     )
     await asyncio.to_thread(
-        _commit_paths,
+        commit_paths,
         repo_root,
         [str(bundle.relative_to(repo_root))],
         f"chore(selfheal): stamp shadow install for repair {repair.repair_id}",
@@ -277,23 +280,6 @@ async def stamp_shadow_install(
         commit_sha=commit_sha,
     )
     return True
-
-
-def _sha256_of(path: Path) -> str | None:
-    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
-
-
-def _commit_paths(repo_root: Path, paths: list[str], message: str) -> None:
-    for args in (["add", "-A", "--", *paths], ["commit", "-m", message, "--", *paths]):
-        done = subprocess.run(
-            ["git", "-C", str(repo_root), *args],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if done.returncode != 0:
-            logger.error("shadow_stamp_commit_failed", stderr=done.stderr[:300])
-            return
 
 
 def refuse_live_hook_edit(

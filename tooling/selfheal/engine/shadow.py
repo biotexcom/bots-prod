@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import hashlib
 import shutil
 import subprocess
 import sys
@@ -46,11 +45,12 @@ from tooling.selfheal.engine.shadow_bundle import (
     evaluate_rung,
     parse_shadow_events,
     read_manifest,
+    sha256_of,
     tally_rung,
     validate_bundle,
     write_manifest,
 )
-from tooling.selfheal.engine.worktrees import restamp_config_manifest
+from tooling.selfheal.engine.worktrees import commit_paths, restamp_config_manifest
 from tooling.selfheal.store import AttemptResult
 
 if TYPE_CHECKING:  # pragma: no cover — the conductor imports THIS module
@@ -324,7 +324,7 @@ async def _promote_to_warn(
         replace(manifest, stage=ShadowStage.WARN, stage_since=_now()),
     )
     await asyncio.to_thread(
-        _git_commit,
+        commit_paths,
         context.config.repo_root,
         [str(bundle.relative_to(context.config.repo_root))],
         f"chore(selfheal): promote shadow {bundle.name} to warn "
@@ -344,7 +344,7 @@ async def _enforce_swap(
     """The end of the ladder — mechanical, and guarded three ways."""
     repo_root = context.config.repo_root
     live = repo_root / ".claude/hooks" / f"{bundle.name}.sh"
-    if manifest.old_sha != await asyncio.to_thread(_sha256, live):
+    if manifest.old_sha != await asyncio.to_thread(sha256_of, live):
         # Grill 6: master moved under the candidate. Installing it now would
         # silently revert whatever landed in between.
         await _remove_bundle(
@@ -360,7 +360,7 @@ async def _enforce_swap(
     old_bytes = await asyncio.to_thread(live.read_bytes)
     candidate = bundle / f"{bundle.name}.sh"
     await asyncio.to_thread(_install_over, candidate, live)
-    await _remove_bundle(
+    swap_sha = await _remove_bundle(
         context,
         bundle,
         message=(
@@ -378,7 +378,7 @@ async def _enforce_swap(
     if verdict != "green":
         await asyncio.to_thread(live.write_bytes, old_bytes)
         await asyncio.to_thread(
-            _git_commit,
+            commit_paths,
             repo_root,
             [str(live.relative_to(repo_root))],
             f"revert(selfheal): the enforced candidate for repair "
@@ -402,7 +402,7 @@ async def _enforce_swap(
             cost_usd=0.0,
             verdict="green",
             green_tier="fact",
-            commit_sha=await asyncio.to_thread(_head_sha, repo_root),
+            commit_sha=swap_sha,
             result_summary=(
                 f"shadow ladder: {tally.firings} firings over "
                 f"{_age_days(manifest.installed_at):.0f} days, {tally.intended} "
@@ -489,7 +489,7 @@ async def _remove_bundle(
     *,
     message: str,
     also_add: list[str] | None = None,
-) -> None:
+) -> str | None:
     """Delete a bundle and commit it — C9: a `git rm`, never a revert.
 
     A revert of the install commit would conflict with the conductor's own
@@ -498,49 +498,17 @@ async def _remove_bundle(
     """
     repo_root = context.config.repo_root
     if not bundle.exists():
-        return
+        return None
     await asyncio.to_thread(shutil.rmtree, bundle, True)
     paths = [str(bundle.relative_to(repo_root)), *(also_add or [])]
-    await asyncio.to_thread(_git_commit, repo_root, paths, message)
+    sha = await asyncio.to_thread(commit_paths, repo_root, paths, message)
     await asyncio.to_thread(restamp_config_manifest, repo_root, 0)
+    return sha
 
 
 def _install_over(candidate: Path, live: Path) -> None:
     shutil.copyfile(candidate, live)
     live.chmod(candidate.stat().st_mode)
-
-
-def _git_commit(repo_root: Path, paths: list[str], message: str) -> str | None:
-    """Stage the named paths and commit; None when git refused or had nothing."""
-    add = subprocess.run(
-        ["git", "-C", str(repo_root), "add", "-A", "--", *paths],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if add.returncode != 0:
-        logger.error("shadow_stage_failed", stderr=add.stderr[:300])
-        return None
-    done = subprocess.run(
-        ["git", "-C", str(repo_root), "commit", "-m", message, "--", *paths],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if done.returncode != 0:
-        logger.error("shadow_commit_failed", message=message, stderr=done.stderr[:300])
-        return None
-    return _head_sha(repo_root)
-
-
-def _head_sha(repo_root: Path) -> str | None:
-    done = subprocess.run(
-        ["git", "-C", str(repo_root), "rev-parse", "HEAD"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    return done.stdout.strip() if done.returncode == 0 else None
 
 
 def _live_bundles(repo_root: Path) -> tuple[Path, ...]:
@@ -614,12 +582,6 @@ def _run_dir(repo_root: Path) -> Path:
     )
     common = done.stdout.strip() if done.returncode == 0 else ""
     return Path(common or repo_root / ".git") / "hook-shadow"
-
-
-def _sha256(path: Path) -> str | None:
-    if not path.is_file():
-        return None
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def _age_days(since: datetime | None) -> float:

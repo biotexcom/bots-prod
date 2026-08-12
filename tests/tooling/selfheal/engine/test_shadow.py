@@ -361,7 +361,7 @@ async def test_a_disable_with_a_failed_commit_still_parks_the_row(
     await run_selfheal_migrations(selfheal_pool)
     repair_id = await _seed_shadow_repair(store)
     _install_flag(repo, repair_id)
-    monkeypatch.setattr(shadow_module, "_git_commit", lambda *a, **k: None)
+    monkeypatch.setattr(shadow_module, "commit_paths", lambda *a, **k: None)
     context = await _context(repo, store, selfheal_pool)
 
     summary = await settle_shadow_ladders(context)

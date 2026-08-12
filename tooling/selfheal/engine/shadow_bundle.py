@@ -13,6 +13,7 @@ battery judge, the CLI) lives in `shadow.py`.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
@@ -122,6 +123,19 @@ class RungVerdict:
     clean: bool
     #: "" when clean; otherwise ONE sentence naming the gate that stopped it.
     reason: str
+
+
+def sha256_of(path: Path) -> str | None:
+    """A file's sha256 hex digest; None when the file is not there.
+
+    The ONE reader of a hook's bytes on this lane: `stamp_shadow_install`
+    records it as `old_sha` at install and the enforce swap compares against
+    it weeks later. Two implementations of that would be two answers to
+    "did the world move?".
+    """
+    if not path.is_file():
+        return None
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def bundle_dir(hooks_dir: Path, hook_path: str) -> Path:

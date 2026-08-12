@@ -132,6 +132,25 @@ def _write_harden_marker(
     )
 
 
+def commit_paths(repo_root: Path, paths: list[str], message: str) -> str | None:
+    """Stage exactly `paths` and commit them; None when git refused.
+
+    An EXPLICIT pathspec on both halves, never `git add -u`: the conductor
+    commits while a run is live, and a bare add would sweep whatever else sat
+    in the tree into the machine's own commit. A refusal is logged, never
+    raised — every caller has already done the thing the commit records, so
+    losing the commit costs housekeeping, not safety.
+    """
+    for args in (["add", "-A", "--", *paths], ["commit", "-m", message, "--", *paths]):
+        done = _git(repo_root, *args, check=False)
+        if done.returncode != 0:
+            logger.error(
+                "engine_commit_failed", message=message, stderr=done.stderr[:300]
+            )
+            return None
+    return _git(repo_root, "rev-parse", "HEAD", check=False).stdout.strip() or None
+
+
 def commits_ahead(repo_root: Path, branch: str) -> tuple[str, ...]:
     """The branch's own commits, oldest first — empty means the fixer did nothing."""
     result = _git(repo_root, "rev-list", "--reverse", f"master..{branch}")
