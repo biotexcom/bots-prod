@@ -2402,6 +2402,7 @@ async def test_a_landed_shadow_bundle_stamps_the_row_shadowing_not_fixed(
     monkeypatch.setattr(
         conductor_mod, "_shadow_diff_is_out_of_lane", _async_result(False)
     )
+    monkeypatch.setattr(conductor_mod, "validate_diff_scope", lambda *a, **k: ())
     monkeypatch.setattr(conductor_mod, "_land_if_not_decoy", _async_result("cafe1234"))
     monkeypatch.setattr(conductor_mod, "settle_landed_hook", _async_result("stood"))
 
@@ -2485,6 +2486,7 @@ async def test_a_failed_install_stamp_parks_the_row_instead_of_shadowing(
     monkeypatch.setattr(
         conductor_mod, "_shadow_diff_is_out_of_lane", _async_result(False)
     )
+    monkeypatch.setattr(conductor_mod, "validate_diff_scope", lambda *a, **k: ())
     monkeypatch.setattr(conductor_mod, "_land_if_not_decoy", _async_result("cafe1234"))
     monkeypatch.setattr(conductor_mod, "settle_landed_hook", _async_result("stood"))
     monkeypatch.setattr(conductor_mod, "stamp_shadow_install", _async_result(False))
@@ -2555,6 +2557,7 @@ async def test_a_landed_non_shadow_hook_is_still_stamped_fixed(
         conductor_mod, "_ask_verifier", _async_result(("green", None, outcome))
     )
     monkeypatch.setattr(conductor_mod, "shadow_lane_repair", _async_result(False))
+    monkeypatch.setattr(conductor_mod, "validate_diff_scope", lambda *a, **k: ())
     monkeypatch.setattr(conductor_mod, "_land_if_not_decoy", _async_result("cafe1234"))
     monkeypatch.setattr(conductor_mod, "settle_landed_hook", _async_result("stood"))
 
@@ -2821,3 +2824,65 @@ async def test_a_deferred_run_reports_the_live_doors_state(
 
     assert summary.status == "deferred"
     assert summary.doors == "open"
+
+
+async def test_an_out_of_lease_diff_is_refused_before_the_verifier_is_paid(
+    selfheal_pool: asyncpg.Pool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Run 79: a fixer's diff deleted a SIBLING repair's freshly-landed bundle,
+    stripped a function from a shared lib its prescription never named, and
+    removed another repair's battery scenarios. `validate_diff_scope` would
+    have refused all of it — but it runs at LANDING, and the verifier (paid,
+    fallible) reached the diff first. It caught the vandalism that night by
+    the luck of a careful judge; that is not a safety mechanism.
+
+    The mechanical gate is cheap and deterministic, so it runs FIRST: an
+    out-of-lease path fails the attempt with a named refusal and no LLM is
+    consulted at all.
+    """
+    repair_id = await _seed_repair(selfheal_pool, probe="cmd: true")
+    store = SelfhealStore(selfheal_pool)
+
+    async def _never(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("the verifier must not be paid for an out-of-lease diff")
+
+    monkeypatch.setattr(conductor_mod, "_ask_verifier", _never)
+    monkeypatch.setattr(conductor_mod, "_rerun_probe", _async_result(("ok", True)))
+    monkeypatch.setattr(conductor_mod, "_branch_diff", _async_result("diff"))
+    monkeypatch.setattr(
+        conductor_mod,
+        "validate_diff_scope",
+        lambda *a, **k: (".claude/hooks/shadows/someone-else/x.sh",),
+    )
+    run_id = await store.insert_run(run_type="test", triggered_by="test")
+    context = _RunContext(
+        config=ConductorConfig(
+            run_type="test", triggered_by="test", repo_root=tmp_path
+        ),
+        store=store,
+        pool=selfheal_pool,
+        run_id=run_id,
+        tally=conductor_mod._Tally(),
+        decoy_ids=frozenset(),
+    )
+
+    result = await conductor_mod._verify_and_land(
+        context,
+        _hook_repair_row(repair_id),
+        1,
+        tmp_path,
+        "selfheal/fix-1-0",
+        ("cafe1234",),
+        "fix the thing",
+    )
+
+    assert result.kind == "failed"
+    assert result.verdict_reason is not None
+    assert "someone-else" in result.verdict_reason
+    row = await selfheal_pool.fetchrow(
+        "SELECT meta FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None
+    assert "OUTSIDE" in row["meta"]["verdict_reason"]

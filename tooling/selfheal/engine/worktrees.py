@@ -14,6 +14,7 @@ Calls are synchronous `subprocess.run`; the conductor drives them through
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 from datetime import UTC, datetime
@@ -93,6 +94,7 @@ def create_fixer_worktree(
     relative = f"{_WORKTREE_ROOT}/selfheal-fixer-{run_id}-{worker_n}"
     worktree = repo_root / relative
     _add_worktree_from_master(repo_root, branch=branch, worktree=worktree)
+    _write_lease_permissions(worktree, artifact_path, extra_roots)
     if any(_GOVERNED_RE.search(root) for root in (artifact_path, *extra_roots)):
         _write_harden_marker(
             worktree,
@@ -108,6 +110,43 @@ def create_fixer_worktree(
         worktree=str(worktree),
     )
     return worktree
+
+
+def _write_lease_permissions(
+    worktree: Path, artifact_path: str, extra_roots: tuple[str, ...]
+) -> None:
+    """Deny every write but the lease's, in the worktree the fixer runs in.
+
+    The THIRD layer, and the only one that acts before the damage exists
+    (run 79): the diff-scope gate refuses an out-of-lease change at judgement
+    and the landing gate refuses it at merge, but both arrive after a fixer
+    has already deleted a sibling's work in its tree. A per-worktree
+    permission file makes the write itself impossible.
+
+    `tests/**` rides along because every repair owes its guard test, and
+    `others/**` because the harden marker is written there. The file is local
+    to the worktree, which is thrown away after the attempt — master never
+    sees it.
+    """
+    leases = [root for root in (artifact_path, *extra_roots) if root]
+    allow: list[str] = []
+    for root in leases:
+        for tool in ("Edit", "Write"):
+            allow.append(f"{tool}({root})")
+            allow.append(f"{tool}({root}/**)")
+    for shared in ("tests/**", "others/**"):
+        allow.extend((f"Edit({shared})", f"Write({shared})"))
+    settings = {
+        "permissions": {
+            "allow": allow,
+            # The blanket deny is what makes the allow-list load-bearing: with
+            # only an allow-list, everything unnamed stays permitted.
+            "deny": ["Edit(**)", "Write(**)"],
+        }
+    }
+    target = worktree / ".claude" / "settings.local.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
 
 
 def _write_harden_marker(
@@ -168,6 +207,32 @@ def _in_scope(path: str, declared_path: str, extra_roots: tuple[str, ...] = ()) 
     if _under(path, declared_path) or path.startswith("tests/"):
         return True
     return any(_under(path, root) for root in extra_roots)
+
+
+def base_is_stale(repo_root: Path, branch: str) -> bool:
+    """True when master has moved past the branch's base — or git cannot say.
+
+    Run 79's collateral is invisible to git: a cherry-pick is a textual
+    three-way merge against the COMMIT'S OWN parent, so a branch built on an
+    older master can delete a path a sibling added since, and the patch
+    applies cleanly. No conflict is raised, so "it merged" proves nothing
+    about what it destroyed. The base's freshness is therefore its own
+    question — `master` must still be an ancestor of the branch — asked
+    immediately before landing, and fail-closed when git will not answer.
+    """
+    answered = _git(
+        repo_root, "merge-base", "--is-ancestor", "master", branch, check=False
+    )
+    if answered.returncode == 0:
+        return False
+    if answered.returncode != 1:  # 1 = "not an ancestor"; anything else = broken
+        logger.warning(
+            "base_freshness_unreadable",
+            branch=branch,
+            returncode=answered.returncode,
+            stderr=answered.stderr[:300],
+        )
+    return True
 
 
 def validate_diff_scope(
@@ -241,6 +306,18 @@ def cherry_pick_into(
         return None
     repo_root = target_root
     scope_root = source_root or target_root
+    if base_is_stale(scope_root, shas[-1]):
+        # Run 79: master moved while this branch worked, so its diff was
+        # computed against a tree that no longer exists — and a deletion of a
+        # path the sibling just added applies as a CLEAN patch. Refuse; the
+        # attempt is redone on the current tip rather than landed on faith.
+        logger.warning(
+            "merge_refused_stale_base",
+            declared_path=declared_path,
+            sha=shas[-1],
+            reason="master advanced past this branch's base since it was cut",
+        )
+        return None
     outside = validate_diff_scope(scope_root, shas[-1], declared_path, extra_roots)
     if outside:
         logger.warning(

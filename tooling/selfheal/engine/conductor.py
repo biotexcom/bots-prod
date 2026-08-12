@@ -120,6 +120,7 @@ from tooling.selfheal.engine.worktrees import (
     commits_ahead,
     create_fixer_worktree,
     remove_fixer_worktree,
+    validate_diff_scope,
 )
 from tooling.selfheal.home_files import HOME_CLAUDE_DIR
 from tooling.selfheal.miner import mine_window
@@ -1268,6 +1269,49 @@ async def _verify_and_land(
     config = context.config
     spec = parse_probe(repair.probe)
     assert spec is not None  # split_ready admitted only parseable probes
+    # THE CHEAP GATE FIRST (run 79): a fixer diff that deleted a sibling
+    # repair's freshly-landed bundle, stripped a function from a shared lib
+    # its prescription never named and removed another row's battery
+    # scenarios reached the VERIFIER, which refused it — by the luck of a
+    # careful judge. `validate_diff_scope` already knew; it just ran at
+    # landing, behind the paid, fallible judgement. Deterministic, free, and
+    # first: an out-of-lease path fails the attempt with a named refusal and
+    # no model is consulted at all. The verifier stays the last line, never
+    # the only one.
+    outside = await asyncio.to_thread(
+        validate_diff_scope,
+        config.repo_root,
+        branch,
+        repair.artifact_path or "",
+        _grants_for(context, repair),
+    )
+    if outside:
+        refusal = (
+            "The diff touches paths OUTSIDE this repair's lease: "
+            f"{', '.join(outside)}. A repair writes its declared artifact, its "
+            "granted roots and tests/** — nothing else, and it never removes "
+            "another repair's work. Redo the change inside the lease."
+        )
+        logger.warning(
+            "repair_diff_out_of_lease",
+            repair_id=repair.repair_id,
+            outside=list(outside),
+        )
+        await context.store.record_attempt_result(
+            repair.repair_id,
+            AttemptResult(
+                attempts=attempt,
+                status="open",
+                run_id=context.run_id,
+                tokens=0,
+                cost_usd=0.0,
+                verdict="red",
+            ),
+        )
+        await context.store.merge_repair_meta(
+            repair.repair_id, {"verdict_reason": refusal}
+        )
+        return AttemptOutcome(kind="failed", verdict_reason=refusal)
     rerun_output, fact_green = await _rerun_probe(spec, worktree)
     # BOTH tiers (run 77): the fact tier used to send the rerun transcript
     # alone, and every shadow-lane hook verdict died on it — a green check

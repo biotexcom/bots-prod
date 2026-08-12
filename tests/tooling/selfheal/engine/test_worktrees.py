@@ -6,6 +6,7 @@ never touched.
 
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -446,3 +447,104 @@ def test_cherry_pick_into_refuses_an_out_of_scope_branch(sandbox_repo: Path) -> 
 
     landed = cherry_pick_into(trial, shas, "art/x.md", source_root=sandbox_repo)
     assert landed is None
+
+
+def test_a_branch_whose_base_master_left_behind_is_stale(sandbox_repo: Path) -> None:
+    """Run 79: agent B branched from master, agent A landed while B worked, and
+    B's diff — computed against the OLD master — deleted A's freshly-landed
+    files. Git applied it without a whisper: cherry-pick is a textual 3-way
+    merge against the commit's own parent, so a deletion of a path that only
+    exists on the NEW master is a clean patch, never a conflict.
+
+    Therefore "no conflict" can never mean "safe" here. The base's freshness
+    is its own question, asked in git, immediately before landing.
+    """
+    from tooling.selfheal.engine.worktrees import base_is_stale
+
+    _git(sandbox_repo, "checkout", "-q", "-b", "worker", "master")
+    (sandbox_repo / "worker.md").write_text("worker work\n")
+    _git(sandbox_repo, "add", "-A")
+    _git(sandbox_repo, "commit", "-qm", "worker commit")
+
+    assert base_is_stale(sandbox_repo, "worker") is False
+
+    _git(sandbox_repo, "checkout", "-q", "master")
+    (sandbox_repo / "sibling.md").write_text("a sibling landed\n")
+    _git(sandbox_repo, "add", "-A")
+    _git(sandbox_repo, "commit", "-qm", "sibling landed while worker worked")
+
+    assert base_is_stale(sandbox_repo, "worker") is True
+
+
+def test_an_unreadable_base_reads_as_stale(sandbox_repo: Path) -> None:
+    """Fail-closed, the repair-31 law: git could not answer, so nothing lands."""
+    from tooling.selfheal.engine.worktrees import base_is_stale
+
+    assert base_is_stale(sandbox_repo, "no-such-branch") is True
+
+
+def test_a_stale_based_commit_is_never_landed(sandbox_repo: Path) -> None:
+    """The freshness gate at the LANDING choke point (run 79).
+
+    A branch built before a sibling landed may delete that sibling's files
+    with a patch git applies cleanly. The pick is refused until the work is
+    rebuilt on the current master, because the alternative — landing it and
+    hoping the verifier noticed — is exactly what failed that night.
+    """
+    _git(sandbox_repo, "checkout", "-q", "-b", "worker", "master")
+    (sandbox_repo / "art").mkdir(exist_ok=True)
+    (sandbox_repo / "art" / "x.md").write_text("worker edit\n")
+    _git(sandbox_repo, "add", "-A")
+    _git(sandbox_repo, "commit", "-qm", "worker edit")
+    worker_sha = _git(sandbox_repo, "rev-parse", "HEAD").strip()
+
+    _git(sandbox_repo, "checkout", "-q", "master")
+    (sandbox_repo / "sibling.md").write_text("landed meanwhile\n")
+    _git(sandbox_repo, "add", "-A")
+    _git(sandbox_repo, "commit", "-qm", "sibling landed")
+
+    landed = cherry_pick_into(sandbox_repo, (worker_sha,), "art/x.md")
+
+    assert landed is None
+    assert (sandbox_repo / "sibling.md").exists()
+
+
+def test_a_fixer_worktree_denies_edits_outside_its_lease(tmp_path: Path) -> None:
+    """The third layer, and the only one that acts BEFORE the damage exists.
+
+    Layers one and two catch an out-of-lease diff at judgement and at landing;
+    both are after the fact. A per-worktree permission file makes the write
+    itself impossible: the harness refuses the Edit before the model's
+    intention becomes a change (run 79 — a fixer deleted a sibling's bundle,
+    a shared lib's function and another row's battery scenarios).
+    """
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "master")
+    _git(repo, "config", "user.email", "t@t")
+    _git(repo, "config", "user.name", "t")
+    (repo / "seed.md").write_text("seed\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "seed")
+
+    worktree = create_fixer_worktree(
+        repo,
+        run_id=9,
+        worker_n=0,
+        artifact_path=".claude/hooks/block-git-push.sh",
+        extra_roots=(".claude/hooks/shadows/block-git-push",),
+    )
+
+    settings = json.loads(
+        (worktree / ".claude" / "settings.local.json").read_text()
+    )
+    deny = settings["permissions"]["deny"]
+    allow = settings["permissions"]["allow"]
+    # Everything is denied…
+    assert "Edit(**)" in deny and "Write(**)" in deny
+    # …except the lease: the declared artifact, its grants, tests and the
+    # scratch the harden marker lives in.
+    assert "Edit(.claude/hooks/block-git-push.sh)" in allow
+    assert "Edit(.claude/hooks/shadows/block-git-push/**)" in allow
+    assert "Edit(tests/**)" in allow
+    assert "Edit(others/**)" in allow
