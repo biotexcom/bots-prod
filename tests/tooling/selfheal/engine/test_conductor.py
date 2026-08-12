@@ -2210,3 +2210,119 @@ async def test_a_clean_week_records_the_metric_and_leaves_the_doors_open(
         )
         == 0
     )
+
+
+# --- the shadow leg (selfheal-hook-shadow T10) --------------------------------
+
+
+async def test_the_shadow_ingest_runs_with_the_doors_closed(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C10: ingest is tokenless and writes nothing to git, so a dormant week
+    still records what the live shadows did — the numbers must not go dark
+    just because the repair machine is stopped."""
+    seen: list[str] = []
+
+    async def _ingest(context: object) -> int:
+        seen.append("ingested")
+        return 7
+
+    monkeypatch.setattr(conductor_mod, "ingest_shadow_events", _ingest)
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    await store.set_state("doors", "closed", reason="test", changed_by="test")
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, limits=_WORKS_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    assert summary.doors == "closed"
+    assert seen == ["ingested"]
+
+
+async def test_the_shadow_settle_never_runs_with_the_doors_closed(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The settle leg commits to master, so it belongs strictly behind the
+    doors gate — a closed-doors run completes without ever calling it."""
+
+    async def _boom(context: object) -> object:
+        raise AssertionError("settle ran with the doors closed")
+
+    monkeypatch.setattr(conductor_mod, "settle_shadow_ladders", _boom)
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    await store.set_state("doors", "closed", reason="test", changed_by="test")
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, limits=_WORKS_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    assert summary.status == "completed"
+
+
+async def test_a_promotion_only_saturday_raises_the_report_flag(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    """C11: a Saturday whose ONLY work was moving a shadow up a rung still
+    owes the owner a report — the transition cleared `reported_at`, and
+    without this the row would never reach him."""
+    tally = conductor_mod._Tally()
+
+    assert tally.did_something is False
+
+    tally.shadow_transitions = 1
+
+    assert tally.did_something is True
+
+
+async def test_the_run_meta_carries_the_shadow_counters(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C12: `planned = done + skipped + demoted + open` is the arithmetic the
+    owner reads, so a landed candidate counts in `done` and `meta.shadowed`
+    carries the distinction."""
+
+    async def _ingest(context: object) -> int:
+        return 0
+
+    monkeypatch.setattr(conductor_mod, "ingest_shadow_events", _ingest)
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    await store.set_state("doors", "closed", reason="test", changed_by="test")
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, limits=_WORKS_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    row = await selfheal_pool.fetchrow(
+        "SELECT meta FROM runs WHERE id = $1", summary.run_id
+    )
+    assert row is not None
+    # zero transitions stay OFF the meta (the `crashed` precedent)
+    assert "shadow_transitions" not in row["meta"]
+
+    # ...and a run that DID touch a ladder carries both counters
+    tally = conductor_mod._Tally(shadow_transitions=2, shadowed=1)
+    await conductor_mod._finish_run_row(
+        SelfhealStore(selfheal_pool), summary.run_id, "completed", tally
+    )
+    meta = await selfheal_pool.fetchval(
+        "SELECT meta FROM runs WHERE id = $1", summary.run_id
+    )
+    assert (meta["shadow_transitions"], meta["shadowed"]) == (2, 1)

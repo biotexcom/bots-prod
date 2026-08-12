@@ -22,7 +22,7 @@ import shutil
 import subprocess
 import tempfile
 from collections import Counter
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Coroutine, Mapping, Sequence
 from contextlib import ExitStack, asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
@@ -95,6 +95,10 @@ from tooling.selfheal.engine.repair_queue import (
     split_ready,
 )
 from tooling.selfheal.engine.scheduler import run_ready_queue
+from tooling.selfheal.engine.shadow import (
+    ingest_shadow_events,
+    settle_shadow_ladders,
+)
 from tooling.selfheal.engine.trial import close_trial, open_trial_if_owed
 from tooling.selfheal.engine.works import run_works
 from tooling.selfheal.engine.worktrees import (
@@ -244,6 +248,15 @@ class _Tally:
     #: Findings the weekly battery sweep opened — part of "the run did
     #: something", so it feeds the report flag (T18).
     sweep_findings: int = 0
+    #: Shadow-ladder state changes this run made (kill / promote / enforce /
+    #: park). They feed `did_something` (C11): a Saturday whose only work was
+    #: moving a candidate up a rung still owes the owner that line, and the
+    #: transition has already cleared the row's `reported_at` to make room.
+    shadow_transitions: int = 0
+    #: Candidates INSTALLED this run. They count in `done` (C12 — the honest
+    #: remainder `planned = done + skipped + demoted + open` has no other
+    #: bucket for them); this carries the distinction into the run meta.
+    shadowed: int = 0
     limit_hit: LimitHit | None = None
     breaker_tripped: bool = False
     doors: str = "closed"
@@ -316,7 +329,13 @@ class _Tally:
         """
         if self.deferred_reason is not None:
             return True
-        return (self.planned + self.skipped + self.demoted + self.sweep_findings) > 0
+        return (
+            self.planned
+            + self.skipped
+            + self.demoted
+            + self.sweep_findings
+            + self.shadow_transitions
+        ) > 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -570,6 +589,14 @@ async def _finish_run_row(
                 # attempted-and-failed-out is part of the honest
                 # remainder: planned = done + skipped + demoted + open.
                 "demoted": tally.demoted,
+                # Zero stays OFF the meta (the `crashed` precedent): a run that
+                # touched no ladder says nothing about ladders.
+                **(
+                    {"shadow_transitions": tally.shadow_transitions}
+                    if tally.shadow_transitions
+                    else {}
+                ),
+                **({"shadowed": tally.shadowed} if tally.shadowed else {}),
                 **({"crashed": tally.crashed} if tally.crashed else {}),
             },
         ),
@@ -759,6 +786,23 @@ async def _run_workload(
         store, repo_root=config.repo_root, run_id=run_id
     )
     tally.sweep_findings += sweep_findings
+    # Step 3c — tokenless and git-free, so it sits OUTSIDE the doors gate with
+    # the other deterministic legs (C10): the live shadows' numbers must stay
+    # honest even in a dormant week.
+    await _run_shadow_step(
+        "ingest",
+        ingest_shadow_events(
+            _RunContext(
+                config=config,
+                store=store,
+                pool=pool,
+                run_id=run_id,
+                tally=tally,
+                decoy_ids=frozenset(),
+            )
+        ),
+        tally,
+    )
     await mine_window(
         pool,
         store,
@@ -797,6 +841,14 @@ async def _run_workload(
     tally.trial_root, tally.trial_branch = await open_trial_if_owed(
         config, store, run_id
     )
+    # Step 8a — INSIDE the doors + owner-claim gates (C10): every branch of the
+    # settle leg that changes anything commits to master. Before the decoys, so
+    # a kill or a promotion is settled before new hook repairs launch.
+    await _run_shadow_step(
+        "settle",
+        _settle_and_count(config, store, pool, run_id, tally),
+        tally,
+    )
 
     planted = await plant_decoys(
         store,
@@ -821,6 +873,48 @@ async def _run_workload(
     # lane spends from its own cap, so a passport sweep can never eat the
     # budget Saturday's repo repairs are metered by.
     await _run_home_lane(config, store, pool, run_id, tally, decoy_ids)
+
+
+async def _run_shadow_step(
+    name: str, coro: Coroutine[object, object, object], tally: _Tally
+) -> None:
+    """Run one shadow leg under the legs' SHARED failure contract.
+
+    Both legs are guarded through here rather than through two inline
+    try/excepts — not for size (`_run_workload` sits at 34 statements against
+    a cap of 50) but because they share ONE contract, and a contract with two
+    homes drifts: a shadow failure marks the run `failed` and is never allowed
+    to mask the repair loop's own outcome (design §4.5, closing line).
+    """
+    try:
+        await coro
+    except Exception:
+        # `crashed` is the counter `_final_status` reads to mark the run
+        # `failed` — which is exactly the contract: a shadow failure is a
+        # failed Saturday, and it still never masks the repair loop's outcome.
+        logger.exception("shadow_leg_failed", leg=name)
+        tally.crashed += 1
+
+
+async def _settle_and_count(
+    config: ConductorConfig,
+    store: SelfhealStore,
+    pool: asyncpg.Pool,
+    run_id: int,
+    tally: _Tally,
+) -> None:
+    """Run the settle leg and fold its counters into the run's accounting."""
+    summary = await settle_shadow_ladders(
+        _RunContext(
+            config=config,
+            store=store,
+            pool=pool,
+            run_id=run_id,
+            tally=tally,
+            decoy_ids=frozenset(),
+        )
+    )
+    tally.shadow_transitions += summary.transitions
 
 
 async def _run_home_lane(
