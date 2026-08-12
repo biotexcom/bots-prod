@@ -96,6 +96,25 @@ Before proposing ANY new component: Read every `cards-*.md` shard beside this
 skill (at Design/Plan — ALL of them; they are small). A concept that already
 has a card is extended or composed per its card — never re-invented.
 
+**Zone-scope carve-out (this file is the single source — dev-plan §3's
+catalog check and the Design-stage reuse gate both point HERE instead of
+restating the rule).** Every card below is bot-domain: the registry's own
+`SCAN_ROOTS = ('apps', 'libs')` (`tooling/dry/common/paths.py:6`), and
+`docs/system/dry-registry.md` holds zero `tooling.*` rows. When a phase's
+WHOLE zone lies OUTSIDE `apps/` and `libs/` (e.g. a `tooling/selfheal`-only
+phase, or an estate-zone design touching only hooks + `tooling/`), the
+session still runs the mechanical reuse probe over its concepts — that step
+NEVER becomes optional:
+`uv run python -m tooling.dry.probe.reuse_probe "<concepts>" --area <folder>`.
+ONLY when the probe comes back with NO relevant matches (an empty "duplicate
+families" report / zero hits) MAY the session skip reading the `cards-*.md`
+shards below — and it records the probe's OWN output, not its opinion, in the
+exact spot the shard-read note would have gone (e.g. "catalog checked: cards
+SKIPPED — zone `tooling/selfheal` outside SCAN_ROOTS; probe: `families in your
+area: 0`"). A phase whose zone touches `apps/` or `libs/` at all — even
+partially — still reads every shard unconditionally; this carve-out never
+applies there.
+
 - [cards-doctor.md](cards-doctor.md) — `apps/doctor` components: the analyses
   category map, the delivered-file naming source (`panel_filename`).
 - [cards-lab.md](cards-lab.md) — `apps/lab` components: board card post/edit
