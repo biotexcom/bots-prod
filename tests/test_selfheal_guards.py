@@ -3,6 +3,7 @@ scanner, settings/hooks owner-sha lock."""
 
 from __future__ import annotations
 
+import json
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
@@ -403,6 +404,47 @@ def test_every_wired_hook_has_a_battery_or_is_allowlisted() -> None:
     assert stale == [], (
         "manifest.json `uncovered` names a hook that is not wired:\n" + "\n".join(stale)
     )
+
+
+_SHADOW_MARKER = "# hook-shadow dispatch (selfheal-hook-shadow; drift-locked"
+
+
+def _manifest_entries() -> dict[str, dict[str, object]]:
+    raw = json.loads(
+        (_REPO_ROOT / "tooling/selfheal/batteries/manifest.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    return dict(raw["batteries"])
+
+
+def test_every_shadow_hook_carries_the_dispatch_stanza() -> None:
+    """A `shadow: true` hook with no stanza never runs its candidate.
+
+    Design §4.2 grill 7 (stanza rot): the manifest flag is the ground truth of
+    which hooks the ladder may shadow, so a hook that claims the flag and lacks
+    the marker is a silently dead shadow — the engine's install-time refusal
+    would catch it later, this catches it now.
+    """
+    entries = _manifest_entries()
+    flagged = sorted(p for p, e in entries.items() if e.get("shadow"))
+    assert len(flagged) == 12, f"the decision-hook set moved: {flagged}"
+    missing = [
+        path
+        for path in flagged
+        if _SHADOW_MARKER not in (_REPO_ROOT / path).read_text(encoding="utf-8")
+    ]
+    assert missing == [], (
+        "a `shadow: true` hook has no dispatch stanza — its candidate would "
+        "never run:\n" + "\n".join(missing)
+    )
+
+
+def test_every_manifest_entry_declares_its_shadow_flag() -> None:
+    """No entry may be silent about it — an absent flag reads as false and
+    would quietly make a decision hook unshadowable."""
+    silent = sorted(p for p, e in _manifest_entries().items() if "shadow" not in e)
+    assert silent == [], "manifest entries with no `shadow` flag:\n" + "\n".join(silent)
 
 
 #: Every place the estate states the HOOKS door's verdict. They drifted apart

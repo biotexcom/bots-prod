@@ -7,6 +7,12 @@
 # agent-* pattern the reviewer fan-out produces.
 # Never auto-delete: a copy may hold unharvested reviewer work (the §9
 # never-silent-delete principle) — the gate tells the session to sweep it.
+# hook-shadow dispatch (selfheal-hook-shadow; drift-locked — do not edit)
+_hook_shadow_name=${0##*/}; _hook_shadow_name=${_hook_shadow_name%.sh}
+if [ -z "${HOOK_SHADOW_INNER:-}${HOOK_SHADOW_SKIP:-}" ] \
+   && [ -d "${0%/*}/shadows/$_hook_shadow_name" ]; then
+  . "${0%/*}/lib-hook-shadow.sh" 2>/dev/null && hook_shadow_dispatch "$0" || true
+fi
 INPUT=$(cat)
 . "$(dirname "$0")/lib-git-classify.sh"
 is_git_commit "$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty')" || exit 0

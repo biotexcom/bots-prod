@@ -17,6 +17,12 @@
 # computation — waved the change through when that digest happened to match, and
 # advertised "regenerate the stamp" with a garbage digest when it did not.
 set -uo pipefail
+# hook-shadow dispatch (selfheal-hook-shadow; drift-locked — do not edit)
+_hook_shadow_name=${0##*/}; _hook_shadow_name=${_hook_shadow_name%.sh}
+if [ -z "${HOOK_SHADOW_INNER:-}${HOOK_SHADOW_SKIP:-}" ] \
+   && [ -d "${0%/*}/shadows/$_hook_shadow_name" ]; then
+  . "${0%/*}/lib-hook-shadow.sh" 2>/dev/null && hook_shadow_dispatch "$0" || true
+fi
 
 ROOT=$(git -C "${CLAUDE_PROJECT_DIR:-$(pwd)}" rev-parse --show-toplevel 2>/dev/null) \
   || ROOT="${CLAUDE_PROJECT_DIR:-$(pwd)}"

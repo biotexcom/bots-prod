@@ -3,6 +3,12 @@
 # the self-check stamp others/harden/selfcheck-pass (written by the battery's close step in
 # self-check.md). Accountability bar, same class as the ledger: skipping the repairman's own
 # battery cannot be SILENT — hand-faking the stamp is a conscious act with a trail.
+# hook-shadow dispatch (selfheal-hook-shadow; drift-locked — do not edit)
+_hook_shadow_name=${0##*/}; _hook_shadow_name=${_hook_shadow_name%.sh}
+if [ -z "${HOOK_SHADOW_INNER:-}${HOOK_SHADOW_SKIP:-}" ] \
+   && [ -d "${0%/*}/shadows/$_hook_shadow_name" ]; then
+  . "${0%/*}/lib-hook-shadow.sh" 2>/dev/null && hook_shadow_dispatch "$0" || true
+fi
 INPUT=$(cat)
 . "$(dirname "$0")/lib-git-classify.sh"
 is_git_commit "$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty')" || exit 0

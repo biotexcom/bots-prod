@@ -10,6 +10,12 @@
 # tooling failure BLOCKS. A git that answers `rev-parse` but fails on `diff`/`show`
 # used to hand every check an EMPTY staged list, so the gate passed the commit it
 # exists to stop — each read below now carries its own fail-closed guard.
+# hook-shadow dispatch (selfheal-hook-shadow; drift-locked — do not edit)
+_hook_shadow_name=${0##*/}; _hook_shadow_name=${_hook_shadow_name%.sh}
+if [ -z "${HOOK_SHADOW_INNER:-}${HOOK_SHADOW_SKIP:-}" ] \
+   && [ -d "${0%/*}/shadows/$_hook_shadow_name" ]; then
+  . "${0%/*}/lib-hook-shadow.sh" 2>/dev/null && hook_shadow_dispatch "$0" || true
+fi
 command -v jq >/dev/null 2>&1 \
   || { echo "BLOCKED - ledger gate: jq unavailable (fail-closed)" >&2; exit 2; }
 command -v git >/dev/null 2>&1 \

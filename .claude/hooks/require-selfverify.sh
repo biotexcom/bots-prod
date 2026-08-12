@@ -8,6 +8,12 @@
 # un-enumerated DI construction sites survived the same pass).
 # plus REUSE-CATALOG, owner-authorized 2026-07-08 (dry design §4.8 — Plan catalog-check gate).
 # exit 2 is the only mechanism immune to the git-commit allow-list bypass.
+# hook-shadow dispatch (selfheal-hook-shadow; drift-locked — do not edit)
+_hook_shadow_name=${0##*/}; _hook_shadow_name=${_hook_shadow_name%.sh}
+if [ -z "${HOOK_SHADOW_INNER:-}${HOOK_SHADOW_SKIP:-}" ] \
+   && [ -d "${0%/*}/shadows/$_hook_shadow_name" ]; then
+  . "${0%/*}/lib-hook-shadow.sh" 2>/dev/null && hook_shadow_dispatch "$0" || true
+fi
 REQUIRED_GATES="OBSERVABILITY ERROR-SURFACING GROUND-TRUTH CROSS-REFS RED-FIXTURES PATH-PIN BLAST-GREP REUSE-CATALOG"
 # Birth-date clause (repair 368): a gate is demanded only of plans first committed AFTER
 # that gate existed — a plan born earlier is judged by the bar of its own day. The epochs

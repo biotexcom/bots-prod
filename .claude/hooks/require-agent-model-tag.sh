@@ -3,6 +3,12 @@
 # (.claude/rules/agent-models.md, owner policy): the description must END with
 # [sonnet]|[opus]|[haiku]|[fable], and when an explicit model param is present the tag must
 # MATCH it. Keeps the live agent line honest about which model burns the tokens.
+# hook-shadow dispatch (selfheal-hook-shadow; drift-locked — do not edit)
+_hook_shadow_name=${0##*/}; _hook_shadow_name=${_hook_shadow_name%.sh}
+if [ -z "${HOOK_SHADOW_INNER:-}${HOOK_SHADOW_SKIP:-}" ] \
+   && [ -d "${0%/*}/shadows/$_hook_shadow_name" ]; then
+  . "${0%/*}/lib-hook-shadow.sh" 2>/dev/null && hook_shadow_dispatch "$0" || true
+fi
 INPUT=$(cat)
 DESC=$(printf '%s' "$INPUT" | jq -r '.tool_input.description // empty')
 [ -z "$DESC" ] && exit 0

@@ -19,6 +19,12 @@
 #     is blocked like a malformed id (fail-closed, repair-31 law). Recorded
 #     RED: battery-c 2026-07-28 — an empty id made the want-0 scenarios pass
 #     VACUOUSLY while unlicensed writes went through ungated.
+# hook-shadow dispatch (selfheal-hook-shadow; drift-locked — do not edit)
+_hook_shadow_name=${0##*/}; _hook_shadow_name=${_hook_shadow_name%.sh}
+if [ -z "${HOOK_SHADOW_INNER:-}${HOOK_SHADOW_SKIP:-}" ] \
+   && [ -d "${0%/*}/shadows/$_hook_shadow_name" ]; then
+  . "${0%/*}/lib-hook-shadow.sh" 2>/dev/null && hook_shadow_dispatch "$0" || true
+fi
 [ -z "${SELFHEAL_REPAIR_ID+set}" ] && exit 0
 [ -n "$SELFHEAL_REPAIR_ID" ] \
   || { echo "BLOCKED - write-gate: SELFHEAL_REPAIR_ID is set but EMPTY - no lease (fail-closed)" >&2; exit 2; }

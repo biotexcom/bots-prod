@@ -20,6 +20,12 @@
 # stdin, must never be read as "nothing to gate" — that silently passes the edit it exists to
 # block. Every tool this hook depends on is checked present up front; every later failure of
 # one exits 2. (The marker grep at the bottom already falls through to BLOCKED on error.)
+# hook-shadow dispatch (selfheal-hook-shadow; drift-locked — do not edit)
+_hook_shadow_name=${0##*/}; _hook_shadow_name=${_hook_shadow_name%.sh}
+if [ -z "${HOOK_SHADOW_INNER:-}${HOOK_SHADOW_SKIP:-}" ] \
+   && [ -d "${0%/*}/shadows/$_hook_shadow_name" ]; then
+  . "${0%/*}/lib-hook-shadow.sh" 2>/dev/null && hook_shadow_dispatch "$0" || true
+fi
 for _tool in jq git grep; do
   command -v "$_tool" >/dev/null 2>&1 \
     || { echo "BLOCKED - harden gate: $_tool unavailable (fail-closed)" >&2; exit 2; }
