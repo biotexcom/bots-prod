@@ -67,17 +67,8 @@ Before `git merge master → main`, run code-quality audits via the slash comman
 ## Hard boundaries (MANDATORY)
 - `.claude/settings.json` is READ-ONLY — owner's button, always. `.claude/hooks/*` are OPEN
   behind their battery (battery-gated; the doors table in `.claude/rules/selfheal.md`).
-- **LIVE-FIRE probe — hooks that read their own process context.** A hook inspecting the
-  process it runs INSIDE — `$PPID`, `/proc/*/cmdline`, the ancestor tree, its own path/`$0` —
-  is NOT proven repaired by a green scenario battery: the battery feeds fake stdin to a shell
-  the real event never spawns, so the one thing the hook reads is the one thing the battery
-  fakes. Such a repair needs, in the SAME change, ≥1 LIVE-FIRE probe — trigger the real event
-  in a real session on the real topology, read the real outcome. Green battery + no live-fire
-  probe = NOT DONE. This binds `harden-skill`'s hook reference (`hooks.md` § RED definitions —
-  the scenario battery): for this hook class that battery stays NECESSARY, never SUFFICIENT.
-  Evidence: the `checkout-claim` gate passed 27 green battery scenarios and failed live TWICE —
-  `$PPID` was an ephemeral wrapper, and a cmdline substring false-matched the hook's own
-  `.claude/hooks` path (repair 258).
+- **LIVE-FIRE probe — hooks that read their own process context.** A hook inspecting the process it runs INSIDE — `$PPID`, `/proc/*/cmdline`, the ancestor tree, its own path/`$0` — is NOT proven repaired by a green scenario battery: the battery feeds fake stdin to a shell the real event never spawns, so the process context THE HOOK reads is the very thing the battery fakes. Such a repair needs, in the SAME COMMIT, ≥1 LIVE-FIRE probe — trigger the real event yourself, in a live session on the real topology, and read the real outcome. Green battery + no live-fire probe = NOT DONE. This ADDS a requirement to `harden-skill`'s hook reference (`hooks.md` § RED definitions): for this hook class THAT HOOK'S OWN battery stays NECESSARY, never SUFFICIENT. Evidence: the `checkout-claim` gate passed 27 green battery scenarios and failed live TWICE — `$PPID` was an ephemeral wrapper, and a cmdline substring false-matched the hook's own `.claude/hooks` path (repair 258).
+  When the MACHINE repairs a hook (the Saturday engine, never a live session) the shadow ladder IS that probe, mechanized: the candidate runs beside the still-enforcing live hook on every real firing, on the real topology, and its evidence is the events log `.git/hook-shadow/events.jsonl`. The scenario battery is unchanged for a HAND repair. Guard: `test_selfheal_guards.py::test_the_live_fire_rule_names_the_shadow_ladder_for_machine_repairs`.
 - `.claude/rules/*` and root `CLAUDE.md` are OPEN to the cycle (selfheal ф2/ф5 opened them;
   the `state` table in the selfheal DB holds the live door values; the doors table in
   `.claude/rules/selfheal.md` mirrors them and is drift-locked to its keys).

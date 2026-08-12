@@ -381,8 +381,9 @@ already-fixed defect is a new row and reopens at 1. Journaling the same thing tw
 
 ## Batteries — the hooks door's judge
 A battery is a bash scenario script asserting a gate still BLOCKS what it must and PASSES what
-it must. Seven live in `tooling/selfheal/batteries/`; `manifest.json` maps every wired hook to
-the battery that judges it and how many scenarios it has.
+it must. Eight live in `tooling/selfheal/batteries/`; `manifest.json` maps every wired hook to
+the battery that judges it, how many scenarios it has, and whether a MACHINE repair of it
+rides the shadow ladder (`shadow`, see below).
 
 | Battery | Judges |
 |---|---|
@@ -393,6 +394,7 @@ the battery that judges it and how many scenarios it has.
 | `battery-git-guards.sh` | `block-git-push` · `block-dangerous-git` · `block-commit-on-reviewer-worktrees` |
 | `battery-gates.sh` | `require-selfverify` · `require-selfcheck-stamp` · `require-agent-model-tag` |
 | `battery-info.sh` | `skill-eval.sh` (smoke: it decides nothing, so its failure mode is silent death) |
+| `battery-shadow.sh` | `lib-hook-shadow.sh` (the shadow dispatcher — see «Hook shadow ladder») |
 
 Three rules make a battery a JUDGE rather than a witness:
 
@@ -422,6 +424,116 @@ Merge-time **diff-scope validation** applies to ALL repairs, not just hooks
 (`worktrees.py::validate_diff_scope`): the branch's diff must be ⊆ {declared path, `tests/**`},
 so whatever a fixer wrote outside its lease can never land — closing the write-gate's own
 documented bash-redirect hole post-hoc.
+
+## Hook shadow ladder
+A hook that reads its own process context cannot be proven by its scenario battery: the
+battery feeds fake stdin to a shell the real event never spawns, so the process context THE
+HOOK reads is the very thing the battery fakes (`.claude/rules/process.md` §Hard boundaries —
+LIVE-FIRE, repair 258). A HAND repair answers that with its own live-fire probe; when the
+MACHINE repairs a hook (the Saturday engine, never a live session) this ladder supplies the
+same proof mechanically, and it is the ONLY route the machine has. The FIXED
+candidate is installed as a full bundle BESIDE the still-enforcing live hook; on every real
+firing both run on the same live input and the same process topology; only the OLD one
+decides; the exit codes are compared and one short JSONL event is logged.
+
+HOUSE RULE: `lib-hook-shadow.sh` NEVER rides its own ladder — its manifest row carries
+`shadow: false`, and `shadow_bundle.py::validate_bundle` refuses any bundle that carries the
+dispatcher (the enforce swap would install it over the live one). A mechanism must not verify
+its own repair, so this lib is repaired the way the gate scripts that check the OTHER doors
+are: its battery, plus a live-fire probe run by hand.
+
+| Surface | File · symbol |
+|---|---|
+| The dispatch itself (fast path, live path, verdicts, replay, warn-stage visibility) | `.claude/hooks/lib-hook-shadow.sh::hook_shadow_dispatch` |
+| The stanza the 12 decision hooks carry | each hook's `# hook-shadow dispatch` block; drift-lock `tests/test_selfheal_guards.py::test_every_shadow_hook_carries_the_dispatch_stanza` |
+| Which hooks may ride | `manifest.json`'s `shadow` flag → `engine/shadow.py::shadow_lane_for` |
+| The bundle's shape and admissibility | `engine/shadow_bundle.py::validate_bundle` |
+| The rung arithmetic | `engine/shadow_bundle.py::evaluate_rung` |
+| The install-time judge, and the row's `cmd:` probe | `engine/shadow.py::admit_candidate` · `engine/shadow.py::_main` (`--admit` / `--list`) |
+| Saturday step 3c — ingest, metrics, rotation | `engine/shadow.py::ingest_shadow_events` |
+| Saturday step 8a — kill, promote, enforce, expire, prune | `engine/shadow.py::settle_shadow_ladders` |
+| The conductor-owned install stamps | `engine/hook_repair.py::stamp_shadow_install` |
+| The live-hook landing refusal | `engine/hook_repair.py::refuse_live_hook_edit` |
+| The two prompt contracts | `engine/launchers.py::_SHADOW_BLOCK_FIXER` / `_SHADOW_BLOCK_VERIFIER` |
+| The lane's lease | `engine/repair_queue.py::shadow_lease_roots` |
+
+### The bundle and the runtime records
+`.claude/hooks/shadows/<hook>/` holds the FULL candidate — the hook file plus every lib it
+sources, unmodified libs copied verbatim — and `shadow.json`. The fixer writes `stage`,
+`repair_id` and `expected_divergences`; `old_sha`, `installed_at` and `stage_since` are
+CONDUCTOR stamps (`hook_repair.py::stamp_shadow_install`). The bundle's `.sh` files ride
+`lib-config-sha.sh`'s recursive glob, so install, enforce and removal each carry a re-stamp;
+`shadow.json` does not, so a stage flip needs none. `seed_estate.py::_hook_seeds` skips
+`shadows/**`: a candidate is its repair row's artifact, never an estate row.
+
+Runtime records live in the COMMON git dir — one home for the main checkout and every linked
+worktree, so a kill flag is honoured park-wide: `.git/hook-shadow/events.jsonl` (ts, hook,
+stage, both exit codes, verdict, tag, cand_ms, input SHA prefix, tool, session id — NEVER the
+raw input), `.git/hook-shadow/<hook>.disabled` (the kill flag) and
+`.git/hook-shadow/disagree-<ts>-<hook>.json` (the quarantined input and both outputs, read as
+a foreign file, never spliced into a prompt, pruned at the age cap).
+
+### The five verdicts
+Given the old hook exited `o` and the candidate `c` (`lib-hook-shadow.sh::_hook_shadow_verdict`):
+
+| Verdict | When | What follows |
+|---|---|---|
+| `agree` | `o == c` | the guardrail surface; counted |
+| `intended` | `o != c`, the candidate printed `HOOK_SHADOW_INTENDED: <tag>` on stderr, and `<tag>` is in `shadow.json.expected_divergences` | counted, reported, never a kill |
+| `disagree` | `o != c` with no tag or an UNDECLARED one | the flag is written ON THE SPOT, the input is quarantined, and Saturday removes the bundle and parks the row |
+| `cand_timeout` | the candidate exceeded `timeout 2` | budgeted, never a kill (noise, not semantics) |
+| `cand_error` | the candidate exited anything outside {0, 2} | budgeted, never a kill |
+
+The allowlist is HARNESS-held: the candidate emits the tag because only it knows the state,
+but it can only spend a DECLARED one. Three belts keep the declaration honest — every declared
+tag must appear in the candidate's text AND in the hook's battery file, duplicates are refused
+(`shadow_bundle.py::_tag_problems`), and the intended share is capped per rung.
+
+### The stages, and what promotes
+`shadow` (always silent) → `warn` (a non-agreement is surfaced to the session ONCE: as a
+`{"systemMessage": …}` line when the old hook printed nothing to stdout — then it is the only
+thing on stdout — and on the hook's stderr otherwise, so the replayed stdout stays pure) → the
+ENFORCE SWAP, which is not an on-disk stage
+but the engine's act, in order: refuse when `sha256(live hook) != old_sha` and park
+`superseded`; else copy the candidate over the live hook, delete the bundle and re-run the
+battery against the INSTALLED set. If that battery is RED the swap is undone — the old bytes
+are restored and the row parks `battery_red`. Only if it is GREEN does the engine re-stamp the
+config manifest and stamp the row `fixed` with `green_tier='fact'`.
+
+A rung's WINDOW is the firings since that rung began — since `stage_since`, the last stage
+transition. It promotes only when ALL of these hold of that window
+(`shadow_bundle.py::evaluate_rung`, limits in `engine/limits.py`): ≥
+`shadow_min_days_per_rung` (7) days · ≥ `shadow_min_firings_per_rung` (50) firings · 0
+disagreements · ≤ `shadow_error_budget` (3) candidate errors · declared-divergence share ≤
+`shadow_intended_share_max` (0.20). PARK-WIDE, across every hook, at most `shadow_max_live` (4)
+candidates ride at once (`repair_queue.py::_skip_reason` skips the fifth as `shadow_cap`); a
+candidate whose window never fills is removed and parked `insufficient_traffic` once it is
+older than `shadow_max_age_weeks` (8).
+
+### Invariants
+- **The shadow can never block or break a session.** Any problem BEFORE stdin is read returns
+  to the hook's own body with stdin untouched; once stdin HAS been read the old hook's result
+  is authoritative, whatever the candidate does; a logging failure is swallowed. The one
+  fail-closed case is the law every gated hook already follows for its own tool failures: if
+  the old hook cannot be re-executed after stdin was consumed, exit 2 rather than let an
+  ungated write through.
+- **The lib never arms its caller.** Shell options are set inside `hook_shadow_dispatch` and
+  restored before every return — a sourced top-level `set -u` kills the hook that sourced it
+  with exit 1, i.e. the gate silently stops gating (battery-shadow scenario 14).
+- **Synthetic traffic never reaches the real-traffic log.** `batteries.py::_base_env` exports
+  `HOOK_SHADOW_SKIP=1`, and each of the seven battery scripts exports it itself, because a
+  hand run never passes through the runner. `battery-shadow.sh` is the one exception: the
+  variable is what it tests.
+- **The live hook is never edited by a shadow-lane fixer** — `hook_repair.py::refuse_live_hook_edit`
+  refuses that diff before anything merges, and an unreadable `git diff` refuses too.
+- **A landed candidate is `shadowing`, not `fixed`** (migration `008_hook_shadow.sql`): the
+  attempt succeeded, the repair has not. The checker's lease, the archive's transcript keep,
+  `mark_report_shown` and `has_live_sweep_finding` all count it as unfinished work.
+
+`battery-shadow.sh` (16 scenarios) is the lib's own judge: the fast path, the fail-open law
+under `set -e`, replay byte-fidelity, each verdict, the kill and its quarantine, the
+slash-less `$0`, the no-recursion count, the no-raw-input event, the jq-absent degrade and the
+option-leak pin.
 
 ## Trial mode (D27.2)
 While `state.trial_runs_left > 0` the conductor opens ONE worktree per run on
@@ -503,7 +615,9 @@ uv run python -m tooling.selfheal.engine.conductor --run-type manual --skip-work
   runner, the judge, the sweep) · `hook_repair.py` (the two hook belts) · `trial.py` ·
   `home_estate.py` (the out-of-repo lane: audit + content fix + its CLI) ·
   `preflight.py` (the launch-path smoke probe) · `janitor.py` (the startup reaper) ·
-  `scheduler.py` (the ready queue) · `env_deaths.py` (what both lanes do after one)
+  `scheduler.py` (the ready queue) · `env_deaths.py` (what both lanes do after one) ·
+  `shadow.py` (the hook shadow ladder: the judge, the Saturday leg, the `--admit` CLI) ·
+  `shadow_bundle.py` (its pure half: the bundle, the events, the rung evaluator)
 - Modules: `tooling/selfheal/` — `store.py` · `model.py` · `sanitize.py` · `checker.py` ·
   `packages.py` · `miner.py` · `retro.py` · `archive.py` · `journal.py` ·
   `journal_meta.py` (the pure friction counter) · `migrate_observations.py` ·
@@ -512,8 +626,10 @@ uv run python -m tooling.selfheal.engine.conductor --run-type manual --skip-work
   `seed_passport_findings.py` (the f6 parked-findings backfill)
 - Schema: `tooling/selfheal/db/migrations/` — `001_init.sql` · `002_f5a_expand.sql` ·
   `003_f5a_contract.sql` · `004_f5a_null_holes.sql` · `005_decoy_status.sql` ·
-  `006_tool_kind.sql` · `007_engine_hardening.sql`
-- Batteries: `tooling/selfheal/batteries/` — `manifest.json` + seven `battery-*.sh`
+  `006_tool_kind.sql` · `007_engine_hardening.sql` · `008_hook_shadow.sql`
+- Batteries: `tooling/selfheal/batteries/` — `manifest.json` + eight `battery-*.sh`
+- Estate side: `.claude/hooks/lib-hook-shadow.sh` + the candidate bundles under
+  `.claude/hooks/shadows/<hook>/`; runtime traces in the common `.git/hook-shadow/`
 - Trigger: `tooling/selfheal/systemd/selfheal-saturday.{timer,service}`
 - Guards: `tests/test_selfheal_guards.py` · `tests/tooling/selfheal/`
 - Cross-links: `.claude/rules/selfheal.md` (the ruler + the doors table) ·

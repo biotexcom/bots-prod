@@ -577,6 +577,19 @@ def test_process_context_hooks_require_a_live_fire_probe() -> None:
     )
 
 
+
+def test_the_live_fire_rule_names_the_shadow_ladder_for_machine_repairs() -> None:
+    """The ladder IS the mechanized live-fire for a MACHINE hook repair — and
+    the scenario battery stays NECESSARY, never sufficient, for both hands.
+    Without this the paragraph could rot back to «battery only», which is the
+    wall that parked every hook repair (repairs 457/719/776)."""
+    text = _process_rule()
+    section = text[text.index("**LIVE-FIRE probe") :]
+    section = section[: section.index("\n- ")] if "\n- " in section else section
+    for token in ("shadow ladder", "MACHINE", "events log", "NECESSARY"):
+        assert token in section, f"the live-fire rule no longer names {token!r}"
+
+
 _SESSION_START = ".claude/hooks/session-start.sh"
 
 
