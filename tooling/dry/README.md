@@ -175,11 +175,24 @@ NEVER call bare `sg` — `/usr/bin/sg` is util-linux setgroups; always
 - **Shrink-only, automatic:** the gate auto-removes baseline entries that healed
   and lowers noqa counts that dropped; it REFUSES to add entries. New debt is
   fixed, never legalized; manual additions are forbidden (frozen-judge principle).
+- **Shrink is DEFERRED while anything is new** — a stale entry is often the
+  PRE-rotation twin of a fingerprint the SAME run reports as new (the phase
+  deleted the clone's closer copy, or edited lines near it, so the content hash
+  moved). Removing it there would make that false "new" permanent after one run.
+  The gate keeps stale entries until a run reports zero new fingerprints — accept
+  the rotated ones, fix the real ones — and shrinks them then.
 - **`waived: <reason>`** — the sole legal manual edit on a baseline entry
-  (informational metadata, visible in the commit diff for owner review).
+  (informational metadata, visible in the commit diff for owner review); the
+  gate stamps it for you when `--accept-pair` is given `--reason <text>`.
 - **Two escape hatches** (without them the ratchet deadlocks):
-  (a) touching one copy of an old clone diverges its fingerprint — the entry may
-  be REWRITTEN (old hash → diverged hash) in the same commit, diff-visible;
+  (a) touching one copy of an old clone diverges its fingerprint — the entry is
+  REKEYED (old hash → diverged hash) by the gate itself, in one diff-visible
+  write, NEVER by hand-editing `baseline.json`:
+  `uv run python -m tooling.dry.jscpd.gate <report.json> --accept-pair '<key>'
+  [--reason <text>]` (repeatable). The key is the `key:` line the gate prints
+  under its NEW clone; a key absent from the current scan is refused, so the
+  hatch cannot legalize debt the radar does not see, and the now-stale entry is
+  dropped in the same write;
   (b) engine upgrade (or fingerprint-algorithm change — the `schema` field) →
   owner-reviewed one-commit rebaseline: DELETE the baseline file first, then
   `--snapshot` (snapshot refuses to overwrite an existing file).

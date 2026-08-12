@@ -7,6 +7,7 @@ import pytest
 
 from tooling.dry.jscpd.gate import (
     Pair,
+    _accept_pairs,
     _Side,
     _side_key,
     apply_gate,
@@ -90,9 +91,13 @@ def test_clone_classes_union_find_three_locations() -> None:
     assert sizes == [2, 3]  # a+b+c merged via overlapping b intervals; d+e separate
 
 
-def test_gate_red_on_new_debt_and_shrinks_stale(
-    tmp_path: Path, two_clones: tuple[Path, Pair]
+def test_gate_red_on_new_debt_and_defers_the_shrink(
+    tmp_path: Path, two_clones: tuple[Path, Pair], capsys: pytest.CaptureFixture[str]
 ) -> None:
+    # A stale key is often the PRE-rotation twin of the very fingerprint reported
+    # as new (its twin was deleted, or lines near it moved, so the content hash
+    # changed). Shrinking it on THIS run makes the false "new" permanent after one
+    # run — the gate must keep it until a run has nothing new.
     root, pair = two_clones
     baseline = tmp_path / "baseline.json"
     stale_key = "gone.py@0f|gone2.py@0f"
@@ -100,7 +105,139 @@ def test_gate_red_on_new_debt_and_shrinks_stale(
     rc = apply_gate([pair], baseline, root)
     assert rc == 1  # new fingerprint → red
     data = json.loads(baseline.read_text())
-    assert stale_key not in data["entries"]  # ratchet auto-shrank
+    assert stale_key in data["entries"]  # shrink deferred, not applied
+    out = capsys.readouterr().out
+    assert "shrink deferred" in out
+    assert "--accept-pair" in out  # and the run says how to accept the rotation
+
+
+def test_gate_shrinks_stale_once_nothing_is_new(
+    tmp_path: Path, two_clones: tuple[Path, Pair]
+) -> None:
+    # The deferral is a delay, not a cancellation: the first run with zero new
+    # fingerprints applies the shrink-only ratchet as before.
+    root, pair = two_clones
+    baseline = tmp_path / "baseline.json"
+    stale_key = "gone.py@0f|gone2.py@0f"
+    key = fingerprint(pair, root)
+    baseline.write_text(json.dumps({"schema": 1, "entries": {stale_key: {}, key: {}}}))
+    assert apply_gate([pair], baseline, root) == 0
+    entries = json.loads(baseline.read_text())["entries"]
+    assert stale_key not in entries and key in entries
+
+
+def test_new_clone_print_carries_the_accept_key(
+    tmp_path: Path, two_clones: tuple[Path, Pair], capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Without the key on screen, accepting a rotated pair means hand-computing a
+    # sha — which is why two Post-works hand-edited baseline.json instead.
+    root, pair = two_clones
+    baseline = tmp_path / "baseline.json"
+    baseline.write_text(json.dumps({"schema": 1, "entries": {}}))
+    assert apply_gate([pair], baseline, root) == 1
+    out = capsys.readouterr().out
+    key = fingerprint(pair, root)
+    assert f"key: {key}" in out
+    assert f"--accept-pair '{key}'" in out
+
+
+def test_accept_pair_rekeys_and_drops_the_stale_twin_in_one_write(
+    tmp_path: Path, two_clones: tuple[Path, Pair]
+) -> None:
+    # The mechanized README hatch (a): old hash out, rotated hash in, ONE write,
+    # zero hand-editing of baseline.json.
+    root, pair = two_clones
+    baseline = tmp_path / "baseline.json"
+    stale_key = "gone.py@0f|gone2.py@0f"
+    baseline.write_text(json.dumps({"schema": 1, "entries": {stale_key: {}}}))
+    key = fingerprint(pair, root)
+    assert _accept_pairs([pair], baseline, root, [key], None) == 0
+    assert json.loads(baseline.read_text())["entries"] == {key: {}}
+    assert apply_gate([pair], baseline, root) == 0  # and the gate is green after
+
+
+def test_accept_pair_stamps_the_reason_as_waived(
+    tmp_path: Path, two_clones: tuple[Path, Pair]
+) -> None:
+    root, pair = two_clones
+    baseline = tmp_path / "baseline.json"
+    baseline.write_text(json.dumps({"schema": 1, "entries": {}}))
+    key = fingerprint(pair, root)
+    assert _accept_pairs([pair], baseline, root, [key], "twin deleted in f3") == 0
+    entries = json.loads(baseline.read_text())["entries"]
+    assert entries[key] == {"waived": "twin deleted in f3"}
+
+
+def test_accept_pair_refuses_a_key_absent_from_the_scan(
+    tmp_path: Path, two_clones: tuple[Path, Pair], capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The hatch may only re-key debt the radar currently sees — otherwise it is a
+    # back door for legalizing arbitrary entries (the ratchet never ADDS).
+    root, pair = two_clones
+    baseline = tmp_path / "baseline.json"
+    baseline.write_text(json.dumps({"schema": 1, "entries": {}}))
+    assert _accept_pairs([pair], baseline, root, ["made.py@ff|up.py@ff"], None) == 1
+    assert json.loads(baseline.read_text())["entries"] == {}  # untouched
+    assert "not in this scan" in capsys.readouterr().out
+
+
+def test_accept_pair_keeps_stale_while_another_new_pair_stands(
+    tmp_path: Path, two_clones: tuple[Path, Pair]
+) -> None:
+    # Accepting one rotation must not wipe the twin of the OTHER new fingerprint —
+    # the same defect one level down.
+    root, pair = two_clones
+    body = b"p = 7\nq = 8\nr = p * q\n"
+    (tmp_path / "c.py").write_bytes(body)
+    (tmp_path / "d.py").write_bytes(body + b"# tail\n")
+    other = _pair(
+        str(tmp_path / "c.py"),
+        1,
+        3,
+        (0, len(body)),
+        str(tmp_path / "d.py"),
+        1,
+        3,
+        (0, len(body)),
+    )
+    baseline = tmp_path / "baseline.json"
+    stale_key = "gone.py@0f|gone2.py@0f"
+    baseline.write_text(json.dumps({"schema": 1, "entries": {stale_key: {}}}))
+    key = fingerprint(pair, root)
+    assert _accept_pairs([pair, other], baseline, root, [key], None) == 0
+    entries = json.loads(baseline.read_text())["entries"]
+    assert entries.keys() == {stale_key, key}  # stale survives the unaccepted new
+
+
+def test_main_routes_accept_pair(
+    tmp_path: Path,
+    two_clones: tuple[Path, Pair],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from tooling.dry.jscpd import gate
+
+    root, pair = two_clones
+    monkeypatch.setattr(gate, "REPO_ROOT", root)
+    report = tmp_path / "jscpd-report.json"
+    report.write_text(json.dumps({"duplicates": [pair]}))
+    baseline = tmp_path / "baseline.json"
+    baseline.write_text(json.dumps({"schema": 1, "entries": {}}))
+    key = fingerprint(pair, root)
+    rc = gate.main(
+        [
+            str(report),
+            "--baseline",
+            str(baseline),
+            "--accept-pair",
+            key,
+            "--reason",
+            "rotated by the phase",
+        ]
+    )
+    assert rc == 0
+    assert json.loads(baseline.read_text())["entries"] == {
+        key: {"waived": "rotated by the phase"}
+    }
 
 
 def test_gate_green_when_baselined_and_waived_preserved(

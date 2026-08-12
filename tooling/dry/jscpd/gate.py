@@ -12,6 +12,16 @@ never adds), old debt never blocks. A scan that yields 0 pairs while the baselin
 non-empty is treated as a broken radar (RED, baseline left intact), never as a mass
 heal. Clone classes come from union-find over locations; a class with ≥3 distinct
 locations prints as a rule-of-three candidate (report-only).
+
+Two valves keep a ROTATED fingerprint from turning into permanent false debt. A
+key rotates when the phase deletes the clone's closer twin, or edits lines near
+it: the content hash moves, so the SAME debt reads stale under its old key and
+new under the rotated one. (1) Auto-shrink is DEFERRED on any run that reports a
+new fingerprint — the stale key survives, so the rotation is still repairable on
+the next run instead of being wiped on the first. (2) ``--accept-pair <key>``
+(repeatable, optional ``--reason``) accepts one re-keyed pair: the key must be
+present in the CURRENT scan, and the accept plus the now-stale entry's removal
+land in a single write — ``baseline.json`` is never hand-edited.
 """
 
 import argparse
@@ -165,7 +175,8 @@ def _write_baseline(baseline_path: Path, entries: dict[str, dict[str, str]]) -> 
 
 def _print_new(pairs: list[Pair], fresh: set[str], repo_root: Path) -> None:
     for pair in pairs:
-        if fingerprint(pair, repo_root) not in fresh:
+        key = fingerprint(pair, repo_root)
+        if key not in fresh:
             continue
         first, second = pair["firstFile"], pair["secondFile"]
         print(
@@ -173,6 +184,8 @@ def _print_new(pairs: list[Pair], fresh: set[str], repo_root: Path) -> None:
             f"{first['start']}-{first['end']} == "
             f"{_rel(second['name'], repo_root)}:{second['start']}-{second['end']}"
         )
+        print(f"    key: {key}")
+        print(f"    (rotated, not new? accept it: --accept-pair '{key}')")
 
 
 def apply_gate(pairs: list[Pair], baseline_path: Path, repo_root: Path) -> int:
@@ -193,9 +206,22 @@ def apply_gate(pairs: list[Pair], baseline_path: Path, repo_root: Path) -> int:
     current = {fingerprint(pair, repo_root) for pair in pairs}
     fresh = current - entries.keys()
     healed = entries.keys() - current
-    if healed:
+    if healed and not fresh:
         _write_baseline(
             baseline_path, {k: v for k, v in entries.items() if k not in healed}
+        )
+    elif healed:
+        # A stale key is frequently the PRE-rotation twin of a fingerprint this
+        # very run reports as new (the phase deleted the closer copy, or edited
+        # lines near it, so the content hash moved). Deleting it here would make
+        # that false "new" permanent after ONE run, leaving hand-editing
+        # baseline.json as the only repair. Keep it until a run is clean.
+        print(
+            f"jscpd gate: shrink deferred — {len(healed)} stale baseline "
+            f"entr{'y' if len(healed) == 1 else 'ies'} kept while {len(fresh)} "
+            "new fingerprint(s) stand; a stale key may be the pre-rotation twin "
+            "of one of them. Accept those first via --accept-pair <key> (or fix "
+            "the real clones); the next run with nothing new shrinks the rest."
         )
     candidates = [c for c in clone_classes(pairs) if len(c) >= 3]
     if candidates:
@@ -204,13 +230,66 @@ def apply_gate(pairs: list[Pair], baseline_path: Path, repo_root: Path) -> int:
             for loc in sorted(members, key=lambda m: (m.file, m.start)):
                 print(f"  {_rel(loc.file, repo_root)}:{loc.start}-{loc.end}")
             print("  --")
+    shrunk = 0 if fresh else len(healed)
     print(
         f"jscpd gate: {len(pairs)} pairs, {len(fresh)} new, "
-        f"{len(healed)} healed (shrunk), {len(candidates)} rule-of-three candidates"
+        f"{shrunk} healed (shrunk), {len(candidates)} rule-of-three candidates"
     )
     if fresh:
         _print_new(pairs, fresh, repo_root)
         return 1
+    return 0
+
+
+def _accept_pairs(
+    pairs: list[Pair],
+    baseline_path: Path,
+    repo_root: Path,
+    keys: list[str],
+    reason: str | None,
+) -> int:
+    """Accept named re-keyed pairs — the mechanized form of README hatch (a).
+
+    Same old debt under a moved fingerprint: the pair is added BY KEY instead of
+    by hand-editing ``baseline.json``. Guard rails keep it from becoming a way to
+    legalize new debt — every key must be present in the current scan, and the
+    stale entries are dropped in the SAME write, but only once nothing new is
+    left standing (otherwise another rotation would be wiped on this run).
+    """
+    entries = _load_baseline(baseline_path)
+    if entries is None:
+        print("jscpd gate: RED — unknown baseline schema (rebaseline event)")
+        return 1
+    current = {fingerprint(pair, repo_root) for pair in pairs}
+    unknown = [key for key in keys if key not in current]
+    if unknown:
+        for key in unknown:
+            print(f"jscpd gate: RED — --accept-pair key not in this scan: {key}")
+        print(
+            "  keys are the gate's own `key:` line under a NEW clone — run the "
+            "gate first and copy one verbatim."
+        )
+        return 1
+    merged = dict(entries)
+    added = [key for key in keys if key not in merged]
+    for key in added:
+        merged[key] = {"waived": reason} if reason else {}
+    stale = merged.keys() - current
+    fresh_left = current - merged.keys()
+    dropped = sorted(stale) if stale and not fresh_left else []
+    if dropped:
+        merged = {k: v for k, v in merged.items() if k not in stale}
+    _write_baseline(baseline_path, merged)
+    print(
+        f"jscpd gate: accepted {len(added)} pair(s) "
+        f"({len(keys) - len(added)} already baselined), dropped "
+        f"{len(dropped)} stale entr{'y' if len(dropped) == 1 else 'ies'}"
+    )
+    if fresh_left:
+        print(
+            f"  shrink still deferred — {len(fresh_left)} new fingerprint(s) "
+            "remain; accept or fix those, then a clean run shrinks the rest."
+        )
     return 0
 
 
@@ -229,7 +308,34 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
     parser.add_argument("--baseline", type=Path, default=_DEFAULT_BASELINE)
-    parser.add_argument("--snapshot", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--snapshot",
+        action="store_true",
+        help=(
+            "write a fresh baseline from this report; refuses while a baseline "
+            "exists (rebaseline is an owner-reviewed, delete-first commit)"
+        ),
+    )
+    mode.add_argument(
+        "--accept-pair",
+        action="append",
+        metavar="KEY",
+        default=[],
+        help=(
+            "accept ONE re-keyed clone pair by the `key:` the gate printed under "
+            "its NEW clone line — for a fingerprint that ROTATED (its closer twin "
+            "was deleted, or lines near it changed), never for real new debt. "
+            "Repeatable. The key must be in the current scan; the accept and the "
+            "removal of the now-stale entry land in one write, so baseline.json "
+            "is never hand-edited. Note the gate also DEFERS its auto-shrink "
+            "while anything is new, so the stale twin is still there to accept."
+        ),
+    )
+    parser.add_argument(
+        "--reason",
+        help="`waived: <reason>` metadata stamped on each --accept-pair key",
+    )
     args = parser.parse_args(argv)
     repo_root = REPO_ROOT
     report = json.loads(args.report.read_text(encoding="utf-8"))
@@ -242,6 +348,10 @@ def main(argv: list[str] | None = None) -> int:
     pairs: list[Pair] = duplicates
     if args.snapshot:
         return _snapshot(pairs, args.baseline, repo_root)
+    if args.accept_pair:
+        return _accept_pairs(
+            pairs, args.baseline, repo_root, args.accept_pair, args.reason
+        )
     return apply_gate(pairs, args.baseline, repo_root)
 
 
