@@ -20,6 +20,14 @@ with evals.
    labels — pass verbatim from the locked table/code, never translated; inject only the relevant
    glossary slice ("use X, not Y"). Uzbek is 100% Latin (zero Cyrillic). Cross-side translation
    follows `ai/common/rules/messaging.md`.
+   - **(a) Mimicry trap** — when you edit a legacy brain file whose surrounding text is Russian, every
+     block you add or touch is still English; the legacy Russian text is debt, never a style to match.
+     Live case: new rule blocks were written in Russian inside a Russian file, the owner interrupted
+     twice, fixed in `ac531983`.
+   - **(b) Shared vocabulary** — any token the code and the brain both use (speaker roles, statuses) is
+     imported from the code enum, e.g. `SpeakerRole` with its English values, and every member the code
+     can emit is represented in the brain; never re-type such a token as a string literal. Live case: the
+     owner role was absent and fell through to `manager`.
 2. **Separation of concerns** — the surface does ONLY its own job (reader reads, operator slots &
    relays, doctor judges); it never crosses into another surface's decision.
 3. **Enforce in the harness, not the prose** — tool scope is set by `disallowed_tools` (removes the
