@@ -77,6 +77,23 @@ def _repo(tmp_path: Path, *, bundle: bool = True, shadow: bool = True) -> Path:
     return tmp_path
 
 
+#: Every file `_repo` plants — enumerated rather than walked, because a raw
+#: tree walk in tests is banned (tests/test_tree_walk_helper_drift.py).
+_PLANTED = (
+    ".claude/hooks/demo-gate.sh",
+    ".claude/hooks/shadows/demo-gate/demo-gate.sh",
+    ".claude/hooks/shadows/demo-gate/shadow.json",
+    "tooling/selfheal/batteries/battery-demo.sh",
+    "tooling/selfheal/batteries/manifest.json",
+)
+
+
+def _snapshot(repo: Path) -> dict[str, bytes]:
+    return {
+        name: (repo / name).read_bytes() for name in _PLANTED if (repo / name).is_file()
+    }
+
+
 def test_shadow_lane_for_reads_the_manifest_flag() -> None:
     """The flag is the ONE predicate (C2), and an unknown path is fail-closed:
     a hook nobody declared keeps today's direct-edit flow."""
@@ -202,20 +219,11 @@ def test_admit_leaves_the_repo_root_untouched(
     monkeypatch.setattr(
         shadow_module, "judge_hook_change", lambda **_: ("green", "ALL PASS")
     )
-    before = {
-        path.relative_to(repo): path.read_bytes()
-        for path in sorted(repo.rglob("*"))
-        if path.is_file()
-    }
+    before = _snapshot(repo)
 
     admit_candidate(repo_root=repo, hook_path=_HOOK)
 
-    after = {
-        path.relative_to(repo): path.read_bytes()
-        for path in sorted(repo.rglob("*"))
-        if path.is_file()
-    }
-    assert after == before
+    assert _snapshot(repo) == before
 
 
 # --- the Saturday leg (T9) ---------------------------------------------------

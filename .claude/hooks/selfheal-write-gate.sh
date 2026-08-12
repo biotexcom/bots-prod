@@ -56,6 +56,21 @@ REL=${FILE#"$ROOT"/}
 case "$REL" in
   "$DECLARED" | "$DECLARED"/* | tests/* | others/*) exit 0 ;;
 esac
+# hook-shadow lane (selfheal-hook-shadow §4.6): a kind='hook' repair writes its
+# candidate BUNDLE and the battery that judges it — never the live hook, which
+# the LANDING check refuses mechanically. Both paths are DERIVED from $DECLARED,
+# the DB's own value: an env-supplied lease would let a caller widen its own.
+case "$DECLARED" in
+  .claude/hooks/*.sh)
+    HOOK=$(basename "$DECLARED" .sh)
+    BATT=$(jq -r --arg h "$DECLARED" '.batteries[$h].battery // empty' \
+      "$ROOT/tooling/selfheal/batteries/manifest.json" 2>/dev/null) || BATT=""
+    case "$REL" in
+      ".claude/hooks/shadows/$HOOK/"*) exit 0 ;;
+    esac
+    [ -n "$BATT" ] && [ "$REL" = "tooling/selfheal/batteries/$BATT" ] && exit 0
+    ;;
+esac
 { echo "BLOCKED - write-gate: repair $ID is declared for '$DECLARED'"
   echo "(+ tests/**, others/**); writing '$REL' is outside the lease."
   echo "A wider fix belongs in a NEW repair row with its own declared path."; } >&2

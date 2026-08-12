@@ -77,6 +77,24 @@ def _repo(
     return tmp_path
 
 
+#: Every file `_repo` plants — enumerated rather than walked, because a raw
+#: tree walk in tests is banned (it would also scan leftover worktree copies:
+#: tests/test_tree_walk_helper_drift.py).
+_PLANTED = (
+    ".claude/hooks/demo-gate.sh",
+    ".claude/hooks/lib-demo.sh",
+    ".claude/hooks/shadows/demo-gate/demo-gate.sh",
+    ".claude/hooks/shadows/demo-gate/lib-demo.sh",
+    ".claude/hooks/shadows/demo-gate/shadow.json",
+)
+
+
+def _hooks_snapshot(repo: Path) -> dict[str, bytes]:
+    return {
+        name: (repo / name).read_bytes() for name in _PLANTED if (repo / name).is_file()
+    }
+
+
 def _problems(repo_root: Path) -> tuple[str, ...]:
     return validate_bundle(
         repo_root=repo_root,
@@ -251,22 +269,13 @@ def test_build_candidate_hooks_dir_leaves_the_source_untouched(tmp_path: Path) -
     """A judge that mutated the tree it judges would be no judge at all."""
     repo = _repo(tmp_path)
     live = repo / ".claude/hooks/demo-gate.sh"
-    before = {
-        path.relative_to(repo): path.read_bytes()
-        for path in sorted((repo / ".claude/hooks").rglob("*"))
-        if path.is_file()
-    }
+    before = _hooks_snapshot(repo)
 
     build_candidate_hooks_dir(
         hooks_dir=repo / ".claude/hooks", hook_path=_HOOK, dest=tmp_path / "overlay"
     )
 
-    after = {
-        path.relative_to(repo): path.read_bytes()
-        for path in sorted((repo / ".claude/hooks").rglob("*"))
-        if path.is_file()
-    }
-    assert after == before
+    assert _hooks_snapshot(repo) == before
     assert live.read_text(encoding="utf-8") == "#!/bin/bash\nexit 0\n"
 
 

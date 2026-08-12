@@ -251,8 +251,47 @@ if psql -d selfheal -tAc 'select 1' >/dev/null 2>&1; then
     | SELFHEAL_REPAIR_ID="$REP_ID" bash "$WG" >/dev/null 2>&1; echo $?)
   psql -d selfheal -c "UPDATE repairs SET status='open' WHERE id=$REP_ID" >/dev/null 2>&1
   check "13d write-gate: closed repair id keeps no lease exit=$rc (want 2)" "$([ "$rc" = 2 ] && echo 0 || echo 1)"
+  # --- 13e/13f: the SHADOW LANE's lease (selfheal-hook-shadow §4.6/C6) ------
+  # A kind='hook' repair on the shadow lane writes its candidate BUNDLE and
+  # the ONE battery that judges it — never the live hook, which the LANDING
+  # check refuses. Both arms are DERIVED from $DECLARED, the DB's own value.
+  HOOK_PATH=".claude/hooks/demo-gate.sh"
+  psql -d selfheal -c "DELETE FROM repairs WHERE artifact_id IN (SELECT id FROM artifacts WHERE path='$HOOK_PATH')" >/dev/null 2>&1
+  psql -d selfheal -c "DELETE FROM artifacts WHERE path='$HOOK_PATH'" >/dev/null 2>&1
+  HOOK_ART=$(psql -d selfheal -tA -c \
+    "INSERT INTO artifacts (path, world, kind) VALUES
+     ('$HOOK_PATH', 'dev', 'hook') RETURNING id" | head -1)
+  HOOK_REP=$(psql -d selfheal -tA -c \
+    "INSERT INTO repairs (found_by, artifact_id, status, action, probe) VALUES
+     ('checker', $HOOK_ART, 'open', 'battery-c shadow fixture',
+      'cmd: true') RETURNING id" | head -1)
+  cleanup_db() {
+    psql -d selfheal -c "DELETE FROM repairs WHERE id=$REP_ID" >/dev/null 2>&1
+    psql -d selfheal -c "DELETE FROM artifacts WHERE id=$ART_ID" >/dev/null 2>&1
+    psql -d selfheal -c "DELETE FROM repairs WHERE id=$HOOK_REP" >/dev/null 2>&1
+    psql -d selfheal -c "DELETE FROM artifacts WHERE id=$HOOK_ART" >/dev/null 2>&1
+  }
+  mkdir -p "$r10/tooling/selfheal/batteries"
+  printf '{"version":1,"batteries":{"%s":{"battery":"battery-demo.sh","scenarios":1,"shadow":true}},"uncovered":[]}\n' \
+    "$HOOK_PATH" > "$r10/tooling/selfheal/batteries/manifest.json"
+
+  bundle="$r10/.claude/hooks/shadows/demo-gate/demo-gate.sh"
+  mkdir -p "$(dirname "$bundle")"
+  rc=$(printf '{"tool_input":{"file_path":"%s"},"cwd":"%s"}' "$bundle" "$r10" \
+    | SELFHEAL_REPAIR_ID="$HOOK_REP" bash "$WG" >/dev/null 2>&1; echo $?)
+  check "13e write-gate: a hook lease admits its shadow bundle exit=$rc (want 0)" \
+    "$([ "$rc" = 0 ] && echo 0 || echo 1)"
+
+  mine="$r10/tooling/selfheal/batteries/battery-demo.sh"
+  rc_mine=$(printf '{"tool_input":{"file_path":"%s"},"cwd":"%s"}' "$mine" "$r10" \
+    | SELFHEAL_REPAIR_ID="$HOOK_REP" bash "$WG" >/dev/null 2>&1; echo $?)
+  theirs="$r10/tooling/selfheal/batteries/battery-info.sh"
+  rc_theirs=$(printf '{"tool_input":{"file_path":"%s"},"cwd":"%s"}' "$theirs" "$r10" \
+    | SELFHEAL_REPAIR_ID="$HOOK_REP" bash "$WG" >/dev/null 2>&1; echo $?)
+  [ "$rc_mine" = "0" ] && [ "$rc_theirs" = "2" ]
+  check "13f write-gate: a hook lease admits ONLY its own battery exit=$rc_mine/$rc_theirs (want 0/2)" $?
 else
-  echo "SKIP  10-13d live selfheal DB absent"
+  echo "SKIP  10-13f live selfheal DB absent"
 fi
 
 # ================================ watchman =====================================
