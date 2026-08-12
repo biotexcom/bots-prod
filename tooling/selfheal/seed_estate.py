@@ -124,6 +124,31 @@ def _tool_seeds(repo_root: Path) -> list[ArtifactSeed]:
     ]
 
 
+def _hook_seeds(repo_root: Path, covered: set[str]) -> list[ArtifactSeed]:
+    """One passport per INSTALLED hook — never a shadow candidate.
+
+    A candidate is its REPAIR ROW's artifact (selfheal-hook-shadow §3 row 3):
+    registered as a hook it would collect its own rot clock, its own TTL
+    repairs and its own door check for the two weeks it exists — and then
+    vanish at the enforce swap, leaving a dangling passport behind.
+    """
+    seeds: list[ArtifactSeed] = []
+    for hook in sorted(repo_root.glob(".claude/hooks/**/*.sh")):
+        rel = hook.relative_to(repo_root).as_posix()
+        if "shadows/" in rel:
+            continue
+        seeds.append(
+            _repo_seed(
+                repo_root,
+                hook,
+                world=World.DEV,
+                kind=Kind.HOOK,
+                has_battery=rel in covered,
+            )
+        )
+    return seeds
+
+
 def enumerate_estate(repo_root: Path, home: Path) -> tuple[ArtifactSeed, ...]:
     """Walk the instruction estate and build one passport seed per artifact."""
     seeds: list[ArtifactSeed] = []
@@ -137,16 +162,7 @@ def enumerate_estate(repo_root: Path, home: Path) -> tuple[ArtifactSeed, ...]:
         seeds.append(_repo_seed(repo_root, rule, world=World.DEV, kind=Kind.RULE))
     for command in sorted(repo_root.glob(".claude/commands/*.md")):
         seeds.append(_repo_seed(repo_root, command, world=World.DEV, kind=Kind.COMMAND))
-    for hook in sorted(repo_root.glob(".claude/hooks/**/*.sh")):
-        seeds.append(
-            _repo_seed(
-                repo_root,
-                hook,
-                world=World.DEV,
-                kind=Kind.HOOK,
-                has_battery=hook.relative_to(repo_root).as_posix() in covered,
-            )
-        )
+    seeds.extend(_hook_seeds(repo_root, covered))
     for skill in sorted(repo_root.glob(".claude/skills/*/SKILL.md")):
         seeds.append(
             _repo_seed(

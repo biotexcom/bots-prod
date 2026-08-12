@@ -185,3 +185,23 @@ async def test_the_per_kind_doors_are_seeded_once(
         value = await store.get_state(key)
         assert value is not None, f"{key} was never seeded"
         assert value == ("closed" if key == "door_hook" else default)
+
+
+def test_a_shadow_bundle_is_not_an_estate_artifact(tmp_path: Path) -> None:
+    """A candidate is its repair row's artifact, never an estate row: a bundle
+    registered as a hook would collect its own rot clock, its own TTL repairs
+    and its own door check for the two weeks it exists (design §3 row 3).
+
+    RED PROVEN on the live tree 2026-08-12: the pre-fix glob
+    `.claude/hooks/**/*.sh` returned a planted
+    `.claude/hooks/shadows/demo/demo.sh`.
+    """
+    repo, home = _fixture_tree(tmp_path)
+    _write(repo / ".claude/hooks/demo-gate.sh")
+    _write(repo / ".claude/hooks/shadows/demo-gate/demo-gate.sh")
+    _write(repo / ".claude/hooks/shadows/demo-gate/lib-demo.sh")
+
+    paths = {seed.path for seed in enumerate_estate(repo, home)}
+
+    assert ".claude/hooks/demo-gate.sh" in paths
+    assert not any("shadows/" in path for path in paths)
