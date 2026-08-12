@@ -1,0 +1,237 @@
+"""The shadow bundle: its manifest, what makes it admissible, and the overlay.
+
+Pure unit tests — no DB, no git, no subprocess. Everything the ladder decides
+BEFORE anything runs lives here (selfheal-hook-shadow §4.3/§4.4).
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+from tooling.selfheal.engine.shadow_bundle import (
+    STANZA_MARKER,
+    ExpectedDivergence,
+    ShadowManifest,
+    ShadowStage,
+    build_candidate_hooks_dir,
+    bundle_dir,
+    read_manifest,
+    validate_bundle,
+    write_manifest,
+)
+
+_HOOK = ".claude/hooks/demo-gate.sh"
+_BATTERY = "battery-demo.sh"
+_CANDIDATE = f"""#!/bin/bash
+{STANZA_MARKER} — do not edit)
+. "${{0%/*}}/lib-demo.sh"
+[ -n "${{HOOK_SHADOW_EXEC:-}}" ] && echo "HOOK_SHADOW_INTENDED: demo-tag" >&2
+exit 0
+"""
+
+
+def _repo(
+    tmp_path: Path,
+    *,
+    candidate: str = _CANDIDATE,
+    divergences: list[dict[str, str]] | None = None,
+    battery_text: str = "demo-tag",
+    libs: tuple[str, ...] = ("lib-demo.sh",),
+) -> Path:
+    """A repo_root holding one live hook, one battery and one full bundle."""
+    hooks = tmp_path / ".claude/hooks"
+    (hooks / "shadows/demo-gate").mkdir(parents=True)
+    (hooks / "demo-gate.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+    (hooks / "lib-demo.sh").write_text("#!/bin/bash\n", encoding="utf-8")
+    (hooks / "shadows/demo-gate/demo-gate.sh").write_text(candidate, encoding="utf-8")
+    for lib in libs:
+        (hooks / "shadows/demo-gate" / lib).write_text(
+            "#!/bin/bash\n", encoding="utf-8"
+        )
+    (hooks / "shadows/demo-gate/shadow.json").write_text(
+        json.dumps(
+            {
+                "stage": "shadow",
+                "repair_id": 457,
+                "expected_divergences": (
+                    [{"tag": "demo-tag", "description": "why"}]
+                    if divergences is None
+                    else divergences
+                ),
+            }
+        ),
+        encoding="utf-8",
+    )
+    batteries = tmp_path / "tooling/selfheal/batteries"
+    batteries.mkdir(parents=True)
+    (batteries / _BATTERY).write_text(battery_text, encoding="utf-8")
+    return tmp_path
+
+
+def _problems(repo_root: Path) -> tuple[str, ...]:
+    return validate_bundle(
+        repo_root=repo_root,
+        hook_path=_HOOK,
+        battery_file=_BATTERY,
+        stanza_marker=STANZA_MARKER,
+    )
+
+
+def test_read_manifest_rejects_an_unknown_stage(tmp_path: Path) -> None:
+    """`enforce` is not an on-disk stage: the ENGINE swaps, the bundle only
+    ever claims one of the two pre-enforce rungs."""
+    bundle = tmp_path / "shadows/demo-gate"
+    bundle.mkdir(parents=True)
+    (bundle / "shadow.json").write_text(
+        json.dumps({"stage": "enforce", "repair_id": 1}), encoding="utf-8"
+    )
+
+    with pytest.raises(ValueError, match="stage"):
+        read_manifest(bundle)
+
+
+def test_write_manifest_round_trips_every_conductor_stamp(tmp_path: Path) -> None:
+    """The stamps only the conductor writes (I6) must survive a rewrite —
+    a stage flip that dropped `old_sha` would disarm the enforce-swap check."""
+    bundle = tmp_path / "shadows/demo-gate"
+    bundle.mkdir(parents=True)
+    written = ShadowManifest(
+        stage=ShadowStage.WARN,
+        repair_id=457,
+        expected_divergences=(ExpectedDivergence(tag="t", description="d"),),
+        old_sha="a" * 64,
+        installed_at=datetime(2026, 8, 15, 3, 20, tzinfo=UTC),
+        stage_since=datetime(2026, 8, 22, 3, 20, tzinfo=UTC),
+    )
+
+    write_manifest(bundle, written)
+
+    assert read_manifest(bundle) == written
+
+
+def test_validate_bundle_refuses_a_candidate_without_the_stanza(
+    tmp_path: Path,
+) -> None:
+    """The candidate BECOMES the live hook at the enforce swap, and a
+    stanza-less live hook can never be shadowed again (§4.2 grill 7)."""
+    repo = _repo(tmp_path, candidate='#!/bin/bash\n. "${0%/*}/lib-demo.sh"\nexit 0\n')
+
+    problems = _problems(repo)
+
+    assert any("stanza" in problem for problem in problems), problems
+
+
+def test_validate_bundle_refuses_a_declared_tag_the_candidate_never_emits(
+    tmp_path: Path,
+) -> None:
+    """The anti-tag-spray belt (§4.4): a declaration the code cannot spend is
+    a widened allowlist, not a divergence."""
+    repo = _repo(tmp_path, divergences=[{"tag": "ghost-tag", "description": "d"}])
+
+    problems = _problems(repo)
+
+    assert any("ghost-tag" in problem for problem in problems), problems
+
+
+def test_validate_bundle_refuses_a_declared_tag_with_no_battery_scenario(
+    tmp_path: Path,
+) -> None:
+    """Every declared tag needs a scenario proving it fires exactly on its
+    declared case — the `raise_on_mismatches` analog (§2a-3)."""
+    repo = _repo(tmp_path, battery_text="nothing about the tag here")
+
+    problems = _problems(repo)
+
+    assert any("battery" in problem for problem in problems), problems
+
+
+def test_validate_bundle_refuses_duplicate_tags(tmp_path: Path) -> None:
+    """Two rows for one tag make the allowlist unreadable and let a second,
+    unreviewed description ride in under a reviewed name."""
+    repo = _repo(
+        tmp_path,
+        divergences=[
+            {"tag": "demo-tag", "description": "one"},
+            {"tag": "demo-tag", "description": "two"},
+        ],
+    )
+
+    problems = _problems(repo)
+
+    assert any("duplicate" in problem for problem in problems), problems
+
+
+def test_validate_bundle_refuses_a_bundle_that_is_missing_a_sourced_lib(
+    tmp_path: Path,
+) -> None:
+    """The bundle is the FULL candidate (design §3 row 3): a lib it sources but
+    does not carry would be read from the LIVE hooks dir, so the candidate
+    would run half-old code and its agreement would prove nothing."""
+    repo = _repo(tmp_path, libs=())
+
+    problems = _problems(repo)
+
+    assert any("lib-demo.sh" in problem for problem in problems), problems
+
+
+def test_validate_bundle_accepts_a_complete_bundle(tmp_path: Path) -> None:
+    """Non-vacuity: the happy path returns no problems at all."""
+    assert _problems(_repo(tmp_path)) == ()
+
+
+def test_validate_bundle_refuses_a_bundle_that_is_not_there(tmp_path: Path) -> None:
+    """The probe's RED before any fixer has run."""
+    (tmp_path / ".claude/hooks").mkdir(parents=True)
+
+    problems = _problems(tmp_path)
+
+    assert any("no candidate bundle" in problem for problem in problems), problems
+
+
+def test_build_candidate_hooks_dir_overlays_at_live_names(tmp_path: Path) -> None:
+    """The battery must judge the candidate AS IF INSTALLED, so every bundle
+    file lands at its live name and everything else is the real hooks dir."""
+    repo = _repo(tmp_path)
+    dest = tmp_path / "overlay"
+
+    hooks_dir = build_candidate_hooks_dir(
+        hooks_dir=repo / ".claude/hooks", hook_path=_HOOK, dest=dest
+    )
+
+    assert hooks_dir == dest / ".claude/hooks"
+    assert (hooks_dir / "demo-gate.sh").read_text(encoding="utf-8") == _CANDIDATE
+    # an untouched neighbour rides through unchanged...
+    assert (hooks_dir / "lib-demo.sh").exists()
+    # ...and so does the bundle itself, so a battery can still reach it.
+    assert (hooks_dir / "shadows/demo-gate/shadow.json").exists()
+
+
+def test_build_candidate_hooks_dir_leaves_the_source_untouched(tmp_path: Path) -> None:
+    """A judge that mutated the tree it judges would be no judge at all."""
+    repo = _repo(tmp_path)
+    live = repo / ".claude/hooks/demo-gate.sh"
+    before = {
+        path.relative_to(repo): path.read_bytes()
+        for path in sorted((repo / ".claude/hooks").rglob("*"))
+        if path.is_file()
+    }
+
+    build_candidate_hooks_dir(
+        hooks_dir=repo / ".claude/hooks", hook_path=_HOOK, dest=tmp_path / "overlay"
+    )
+
+    after = {
+        path.relative_to(repo): path.read_bytes()
+        for path in sorted((repo / ".claude/hooks").rglob("*"))
+        if path.is_file()
+    }
+    assert after == before
+    assert live.read_text(encoding="utf-8") == "#!/bin/bash\nexit 0\n"
+
+
+def test_bundle_dir_is_named_after_the_hook(tmp_path: Path) -> None:
+    assert bundle_dir(tmp_path, _HOOK) == tmp_path / "shadows/demo-gate"
