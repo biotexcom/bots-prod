@@ -50,6 +50,11 @@ Classify the failure BEFORE choosing what to do: **transient** (retry, nothing t
   A helper agent works in its OWN worktree and must have a machine-checkable done-condition
   (a test/probe goes green) — otherwise it is Tier 3.
 - **Tier 3 — journal:** everything big, cross-cutting, door-closed or over budget.
+- **Inherited RED** — when a stage's baseline or gate is red for debt the stage did not create,
+  it never gets silently absorbed: prove the red pre-existed by running the same check on the
+  pre-phase commit, record that evidence, journal a selfheal row against the change that armed
+  it, then proceed with the stage's own work. Fixing it on the spot is allowed only inside the
+  Tier-1 budget above (≤5 min, ≤3 files).
 - **Budget: 1 on-the-spot + 1 background repair per session.** You were sent to build a feature, not to become a janitor.
 - **BOOKMARK then fix** — write "what I was doing, what is next" down BEFORE touching anything
   (journal-then-fix, never fix-then-remember); after the repair, re-read it and restate the next
