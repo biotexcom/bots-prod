@@ -199,7 +199,8 @@ other close-out leg (its failure marks the run `failed`, never masks the repair 
 catches only: `OSError`, `json.JSONDecodeError`, `KeyError`, `ValueError`, `asyncpg.PostgresError`.
 Never `except Exception` outside the existing conductor boundary.
 
-**Bash house style** — `set -uo pipefail` in the lib; every `$(...)` quoted; `[ ]` not `[[ ]]`
+**Bash house style** — `set -uo pipefail` INSIDE the lib's function, snapshot-restored, never
+at its top level (Execute amendment 2026-08-12 — see T1 step 2); every `$(...)` quoted; `[ ]` not `[[ ]]`
 except where a regex is needed; every failure path documented in a comment as either
 "feature absent → degrade" or "tooling broken → fail closed" (`hooks.md` §Fail-closed law).
 
@@ -461,12 +462,29 @@ hook_shadow_dispatch <hook-file-path>
    12. the event line is < 1024 bytes and contains no substring of the raw input (feed a
        payload containing the literal `SECRETVALUE` and grep the log for it);
    13. `jq` absent from PATH with a live bundle → falls through, hook still decides, no
-       event (feature-absent degrade, never a block).
+       event (feature-absent degrade, never a block);
+   14. **option leak (added at Execute 2026-08-12, see step 2):** a hook that sources the lib,
+       takes a fast-path return (a live bundle whose `<hook>.disabled` flag is set) and THEN
+       references an unguarded variable still reaches its own decision — the lib must not
+       leave `set -u`/`pipefail` armed in the caller.
    Run: `bash tooling/selfheal/batteries/battery-shadow.sh` → EXPECT FAIL
    (`battery-shadow: N FAILED`, exit 1) — the lib does not exist yet.
 2. Write `.claude/hooks/lib-hook-shadow.sh`. Structure (one public function, helpers
    prefixed `_hook_shadow_`):
-   - `set -uo pipefail` at the top, NEVER `set -e` (a sourced lib must not arm the caller).
+   - **Shell options are set INSIDE `hook_shadow_dispatch` and restored on every return —
+     NEVER at the lib's top level.** AMENDED AT EXECUTE 2026-08-12 (the plan as written said
+     «`set -uo pipefail` at the top, NEVER `set -e` (a sourced lib must not arm the caller)»
+     — its own reason condemns its own instruction: `.` runs in the CALLER's shell, so a
+     top-level `set -u` arms the caller just as `set -e` would). PROVEN: a gate sourcing a
+     lib whose top level runs `set -uo pipefail`, then referencing one unguarded variable,
+     died with `SOME_OTHER_UNSET: unbound variable` and **exit 1** instead of reaching its own
+     decision — the same silent-degating shape as the C3(a) RED, and a direct violation of
+     invariant I1. This is not a theoretical path: after a `disagree` kill the bundle stays on
+     disk with `<hook>.disabled` set until Saturday removes it, so for up to a week EVERY
+     firing of that hook takes a fast-path return AFTER the source. The form:
+     `local _opts; _opts=$(set +o); set -uo pipefail; …; eval "$_opts"` before returning
+     (`set +o` prints a restore script for exactly the caller's option set). `set -e` is never
+     used at all. Pinned by battery-shadow §14.
    - FAST-PATH returns (each `return 0`, so the caller's `&& … || true` is a no-op):
      `HOOK_SHADOW_INNER`/`HOOK_SHADOW_SKIP` set; `jq` absent; the bundle dir missing; the
      candidate file `<bundle>/<name>.sh` missing; the common git dir unreadable; the
@@ -502,8 +520,9 @@ hook_shadow_dispatch <hook-file-path>
    Run: `bash tooling/selfheal/batteries/battery-shadow.sh` → EXPECT PASS
    (`battery-shadow: ALL PASS`, exit 0).
 3. Add the manifest row (keep the file's alphabetical key order):
-   `".claude/hooks/lib-hook-shadow.sh": {"battery": "battery-shadow.sh", "scenarios": 13,
-   "shadow": false}` — `shadow:false` IS invariant I8 in mechanical form.
+   `".claude/hooks/lib-hook-shadow.sh": {"battery": "battery-shadow.sh", "scenarios": 14,
+   "shadow": false}` — `shadow:false` IS invariant I8 in mechanical form. (13 → 14 at
+   Execute: step 1's scenario 14, the option-leak pin.)
 4. `chmod +x` both new files (drift-lock
    `test_every_registration_resolves_to_an_executable_file` covers registrations; the house
    keeps every hook executable).
@@ -1642,7 +1661,8 @@ headroom at all. Annotate every fixture and every helper; run
   the `jq`-failure fallback (`|| BATT=""`); (c) every hand-written count was recomputed from
   the prose beside it: 12 decision hooks (8 Bash + 2 Edit|Write + 1 Agent + 1 ConfigChange,
   with `checkout-claim-guard.sh` counted ONCE — recomputed from `.claude/settings.json`),
-  23 manifest entries (22 today + `lib-hook-shadow.sh`), 13 battery-shadow scenarios (the
+  23 manifest entries (22 today + `lib-hook-shadow.sh`), 14 battery-shadow scenarios (13 at
+  Plan + the option-leak pin added at Execute 2026-08-12) (the
   enumerated list in T1 step 1), 8 migrations (7 today + 008).
 - [x] COMPLETENESS: PASS — §6 has no orphan; every verdict, every park reason, every rung
   gate and every failure path has a task + a named test; the Clarify log ends with nothing
