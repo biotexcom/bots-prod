@@ -380,6 +380,36 @@ def test_attempt_status_is_a_subset_of_repair_status() -> None:
     assert set(get_args(AttemptStatus)) <= {m.value for m in RepairStatus}
 
 
+def test_a_shadowing_row_keeps_its_commit_and_its_green_verdict() -> None:
+    """A landed candidate is neither fixed nor failed: the ATTEMPT succeeded
+    (a green verdict, a real commit) while the REPAIR has not (the ladder still
+    rides). The one-directional guards must admit exactly that shape."""
+    result = AttemptResult(
+        attempts=1,
+        status="shadowing",
+        run_id=1,
+        tokens=0,
+        cost_usd=0.0,
+        verdict="green",
+        commit_sha="deadbeef",
+    )
+
+    assert result.status == "shadowing"
+
+
+def test_a_red_verdict_still_cannot_claim_the_shadow_status() -> None:
+    """A candidate the verifier redded never rides the ladder."""
+    with pytest.raises(ValueError, match="red verdict"):
+        AttemptResult(
+            attempts=1,
+            status="shadowing",
+            run_id=1,
+            tokens=0,
+            cost_usd=0.0,
+            verdict="red",
+        )
+
+
 def test_attempt_result_guards_refuse_inconsistent_rows() -> None:
     """The __post_init__ one-way implications stay enforced (type-review #5)."""
     with pytest.raises(ValueError, match="commit_sha"):

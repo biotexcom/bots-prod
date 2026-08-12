@@ -19,8 +19,8 @@ _TABLES = (
 
 
 #: How many migration files ship today — a hardcoded inventory, bumped by the
-#: phase that adds a file (007: engine hardening).
-_MIGRATION_FILES = 7
+#: phase that adds a file (008: the hook-shadow `shadowing` status).
+_MIGRATION_FILES = 8
 
 
 async def test_fresh_migrate_creates_six_tables(

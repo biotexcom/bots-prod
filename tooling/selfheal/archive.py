@@ -32,7 +32,10 @@ DEFAULT_KEEP_DUMPS = 8
 _DUMP_TIMEOUT_S = 300
 
 # Only UNFINISHED repairs need their evidence preserved: a fixed row has
-# already been judged, and its transcript may age out freely.
+# already been judged, and its transcript may age out freely. `shadowing` is
+# unfinished BY DEFINITION — the candidate rides for ~2 weeks before the
+# enforce swap, and a disagreement sends a diagnosing fixer back to the
+# transcript (selfheal-hook-shadow §4.9).
 _UNFINISHED_WITH_TRANSCRIPT = """\
 SELECT id, source_session ->> 'transcript_path' AS transcript_path,
        source_session ->> 'session_id' AS session_id,

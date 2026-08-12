@@ -92,7 +92,11 @@ LimitHit = Literal["time", "budget", "attempts", "env"]
 #: `state` key naming the run whose report the owner has not seen yet.
 REPORT_PENDING_KEY = "report_pending_run"
 
-AttemptStatus = Literal["open", "fixed", "reverted", "waiting"]
+AttemptStatus = Literal["open", "fixed", "reverted", "waiting", "shadowing"]
+#: The statuses a LANDED attempt may claim — it has a commit and a green
+#: verdict. `shadowing` is the candidate half of that pair: the attempt landed,
+#: the repair waits out the ladder (selfheal-hook-shadow §4.9).
+_LANDED_STATUSES = frozenset({"fixed", "shadowing"})
 Verdict = Literal["green", "red"]
 GreenTier = Literal["fact", "model_opinion"]
 Outcome = Literal["holding", "recurred"]
@@ -139,12 +143,16 @@ class AttemptResult:
     provisional_until_uses: int | None = None
 
     def __post_init__(self) -> None:
-        if self.commit_sha is not None and self.status != "fixed":
-            raise ValueError("commit_sha only lands on a fixed repair")
-        if self.verdict == "green" and self.status != "fixed":
-            raise ValueError("a green verdict must record status='fixed'")
-        if self.verdict == "red" and self.status == "fixed":
-            raise ValueError("a red verdict cannot record status='fixed'")
+        # `shadowing` shares every landed-attempt property with `fixed` — a real
+        # commit and a green verdict — and differs only in what it claims about
+        # the REPAIR (selfheal-hook-shadow §4.9). So it joins each set below,
+        # and the messages stay one-directional.
+        if self.commit_sha is not None and self.status not in _LANDED_STATUSES:
+            raise ValueError("commit_sha only lands on a fixed or shadowing repair")
+        if self.verdict == "green" and self.status not in _LANDED_STATUSES:
+            raise ValueError("a green verdict must record status='fixed'/'shadowing'")
+        if self.verdict == "red" and self.status in _LANDED_STATUSES:
+            raise ValueError("a red verdict cannot record status='fixed'/'shadowing'")
 
 
 def _clean(value: str | None) -> str | None:
@@ -631,7 +639,11 @@ class SelfhealStore:
                 "    jsonb_build_object('reported_at', now()::text) "
                 "  WHERE meta ->> 'reported_at' IS NULL "
                 "    AND jsonb_typeof(meta) = 'object' "
-                "    AND status IN ('fixed','reverted','waiting','closed','decoy') "
+                # `shadowing` is here so a mid-ladder row is REPORTABLE: every
+                # stage transition clears `reported_at`, and the row must be
+                # re-stampable each time it is rendered (hook-shadow §4.5).
+                "    AND status IN "
+                "        ('fixed','reverted','waiting','closed','decoy','shadowing') "
                 "    AND (run_id IS NOT NULL OR status = 'fixed') "
                 "  RETURNING id, run_id"
                 ") SELECT count(*) AS stamped, "
@@ -657,7 +669,9 @@ class SelfhealStore:
             "SELECT EXISTS(SELECT 1 FROM repairs "
             "WHERE repair_class IN ('battery_sweep_red', 'battery_sweep_manifest') "
             "AND meta ->> 'battery' = $1 "
-            "AND status IN ('open', 'proposal', 'waiting'))",
+            # `shadowing`: a sweep finding that entered the shadow lane is
+            # still LIVE work on that battery (hook-shadow C15).
+            "AND status IN ('open', 'proposal', 'waiting', 'shadowing'))",
             sanitize_for_db(battery),
         )
         return exists

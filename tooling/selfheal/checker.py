@@ -64,10 +64,12 @@ ORDER BY id
 
 # The lease: `open` and `waiting` are unfinished work ON that artifact, so a
 # new rot row would only add noise. `proposal` rows sit in the owner's queue
-# and never block detection.
+# and never block detection. `shadowing` joins them: a hook mid-ladder is
+# unfinished work on that artifact for the ~2 weeks the ladder runs, and a rot
+# row would double-queue it every Saturday (selfheal-hook-shadow §4.9).
 _LEASED_ARTIFACT_IDS = """\
 SELECT DISTINCT artifact_id FROM repairs
-WHERE artifact_id IS NOT NULL AND status IN ('open', 'waiting')
+WHERE artifact_id IS NOT NULL AND status IN ('open', 'waiting', 'shadowing')
 """
 
 

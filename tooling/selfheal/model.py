@@ -47,6 +47,10 @@ class RepairStatus(StrEnum):
     #: Caught planted decoy — its own terminal status so 'reverted' means a
     #: REAL revert in every counter (owner 2026-08-03, migration 005).
     DECOY = "decoy"
+    #: The fix landed as a CANDIDATE riding the shadow ladder: the attempt
+    #: succeeded, the repair has not. Neither launchable nor terminal until the
+    #: enforce swap or the kill (selfheal-hook-shadow §4.9, migration 008).
+    SHADOWING = "shadowing"
 
 
 class CloseLabel(StrEnum):

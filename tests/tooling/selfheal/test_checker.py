@@ -417,6 +417,40 @@ async def test_run_checker_skips_leased_artifacts(
     assert await selfheal_pool.fetchval("SELECT count(*) FROM repairs") == 1
 
 
+async def test_a_shadowing_repair_leases_its_artifact(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    """A candidate riding the ladder for two weeks must not collect a fresh rot
+    row every Saturday — the lease covers `shadowing` exactly as it covers
+    `open` and `waiting`."""
+    _write(tmp_path, ".claude/rules/a.md", "the truth lives in tooling/gone/nope.py")
+    await store.upsert_artifact(
+        ArtifactSeed(path=".claude/rules/a.md", world=World.DEV, kind=Kind.RULE)
+    )
+    await store.insert_repair_seed(
+        RepairSeed(
+            seed_key="riding-the-ladder",
+            found_by=FoundBy.CHECKER,
+            repair_class="rule_text_stale",
+            red_evidence="the candidate for this artifact is live on the ladder",
+            status=RepairStatus.SHADOWING,
+            artifact_path=".claude/rules/a.md",
+            probe="cmd: true",
+            action="fix the thing",
+        )
+    )
+    await _age_artifacts(selfheal_pool)
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+
+    summary = await run_checker(
+        selfheal_pool, store, repo_root=tmp_path, run_id=run_id, today=TODAY
+    )
+
+    assert summary.findings == 0
+    assert summary.skipped_leased == 1
+    assert await selfheal_pool.fetchval("SELECT count(*) FROM repairs") == 1
+
+
 async def test_run_checker_skips_package_and_memory_kinds(
     store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
 ) -> None:
