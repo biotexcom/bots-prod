@@ -502,7 +502,11 @@ def build_fixer_launch(
 #: the answer text is never asserted — only that the session came back ok.
 PREFLIGHT_PROMPT = "Health probe. Reply with exactly: OK"
 PREFLIGHT_TIMEOUT_S = 180
-PREFLIGHT_BUDGET_USD = 0.25
+#: Must sit ABOVE the real cost of one probe turn or the probe dies of its own
+#: cap: run 76 deferred healthy — a single Sonnet turn on this box costs ~$0.46
+#: (A/B live 2026-08-12: $0.25 cap → is_error at $0.47 spent; $1.00 cap → ok at
+#: $0.46), so the cap is a runaway guard, not a cost target.
+PREFLIGHT_BUDGET_USD = 1.00
 
 
 def build_preflight_launch(*, repo_root: Path) -> Launch:

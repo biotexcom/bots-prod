@@ -575,7 +575,9 @@ def test_the_preflight_launch_matches_the_fixer_flag_skeleton(tmp_path: Path) ->
     assert probe.argv[probe.argv.index("--max-turns") :][:2] == ("--max-turns", "1")
     assert probe.argv[probe.argv.index("--max-budget-usd") :][:2] == (
         "--max-budget-usd",
-        "0.25",
+        # run 76: one Sonnet turn costs ~$0.46 here — a cap below that defers
+        # every healthy Saturday; $1.00 is a runaway guard, not a cost target.
+        "1.00",
     )
     assert probe.env_extra["IS_SANDBOX"] == fixer.env_extra["IS_SANDBOX"] == "1"
     # The probe edits nothing, so it claims no repair lease and needs no denies.
