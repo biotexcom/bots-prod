@@ -4,6 +4,8 @@
 # Runs against the INSTALLED hooks in .claude/hooks/ (the f1 staging dir is gone;
 # git log is the archive). Run: bash tooling/selfheal/batteries/battery-compaction.sh
 set -uo pipefail
+# a battery is SYNTHETIC traffic whoever starts it — never a real-traffic shadow event
+export HOOK_SHADOW_SKIP=1
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(git -C "$here" rev-parse --show-toplevel)"

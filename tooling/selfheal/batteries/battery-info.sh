@@ -13,6 +13,8 @@
 #   bash tooling/selfheal/batteries/battery-info.sh
 #   HOOKS_DIR=<dir> bash tooling/selfheal/batteries/battery-info.sh
 set -uo pipefail
+# a battery is SYNTHETIC traffic whoever starts it — never a real-traffic shadow event
+export HOOK_SHADOW_SKIP=1
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(git -C "$here" rev-parse --show-toplevel)"

@@ -61,6 +61,22 @@ def test_run_battery_green_on_exit_zero(tmp_path: Path) -> None:
     assert "ok" in result.output
 
 
+def test_run_battery_marks_its_traffic_synthetic(tmp_path: Path) -> None:
+    """Grill finding 2: a battery executes INSTALLED hooks with fake stdin, so
+    without this flag every battery run, the weekly sweep and settle_landed_hook
+    would write synthetic agreements into the real-traffic log and inflate the
+    promotion streak — the exact battery-is-not-live-fire confusion this phase
+    cures."""
+    repo = _stub_repo(
+        tmp_path,
+        '#!/usr/bin/env bash\nprintf "%s" "${HOOK_SHADOW_SKIP:-unset}"\n',
+    )
+
+    result = run_battery(repo_root=repo, entry=_entry(), hooks_dir=tmp_path)
+
+    assert result.output.strip() == "1"
+
+
 def test_run_battery_red_on_exit_one(tmp_path: Path) -> None:
     repo = _stub_repo(tmp_path, "#!/usr/bin/env bash\necho nope\nexit 1\n")
 

@@ -155,6 +155,14 @@ def _base_env() -> dict[str, str]:
     env = dict(os.environ)
     # A caller's HOOKS_DIR must never leak past the explicit one below.
     env.pop("HOOKS_DIR", None)
+    # Grill finding 2 (selfheal-hook-shadow §4.8): a battery executes INSTALLED
+    # hooks with FAKE stdin, so its firings are synthetic by definition. Without
+    # this flag every battery run, the weekly sweep and settle_landed_hook would
+    # write synthetic agreements into the real-traffic event log and inflate the
+    # promotion streak — the exact battery-is-not-live-fire confusion the shadow
+    # ladder exists to cure. Belt AND braces: each battery script exports it too,
+    # because a HAND run is the common case and never passes through here.
+    env["HOOK_SHADOW_SKIP"] = "1"
     return env
 
 
