@@ -136,8 +136,13 @@ and run its self-review gate; never sync docs from memory.** Read each that appl
 into a brain, bare-RU quotes into specs, one manager skill left stale); the ledger names each
 template read.
 **Retired-behaviour sweep — runs whenever the phase retired or replaced a behaviour:**
-(1) list the OLD behaviour's marker phrases — the words comments/docs used for it (e.g.
-«deleted at the press», «✏️/◀», retired event/method names); (2) grep EACH across the whole
+(1) build the marker-phrase list MECHANICALLY from the phase's OWN diff — no reader dispatch and
+no judgment call gates the list: every user-facing string, button label, symbol name and enum
+value the phase's commits REMOVED or RENAMED (the `-` side of `git diff <pre-phase commit>..HEAD`)
+is a phrase, and each enters the list together with its singular/plural form and its RU/UZ
+counterpart (a removed `_t(ru, uz)` contributes BOTH sides), every one searched
+case-insensitively — that is how «deleted at the press», «✏️/◀» and retired event/method names
+reach the list without anyone judging what belongs on it; (2) grep EACH across the whole
 diff, `docs/system/`, and every touched file's comments/docstrings; (3) rewrite every hit to
 the new truth or mark it RETIRED, in this phase; (4) the ledger records the phrase list + hit
 count. The templates' symbol re-grep checks that NAMES exist, not what prose CLAIMS — only
