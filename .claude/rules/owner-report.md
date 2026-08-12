@@ -32,6 +32,19 @@ one-sentence content inline — the owner reads only the chat and cannot open th
 id is meaningless to him. Format: content sentence first, id in parentheses last, e.g. "Fixed
 the stale webhook retry check (repair 62)."
 
+## Cutting findings into phases — the owner's call, never the session's
+HOW findings become work — one phase or several — is HIS decision, filed as a 🟡
+decision-by-word row: a session may NEVER split findings into more than one backlog phase
+without his word. Until he answers, the session does exactly two things: it puts ONE findings
+row naming BOTH shapes — the candidate split (each proposed phase named) AND the single-phase
+alternative, in that same row — and it creates AT MOST ONE backlog row for the whole batch. He
+merges or splits from there; the parked findings wait in that row, so nothing is lost.
+Evidence: the 2026-08-01 acceptance session cut his findings into FOUR backlog phases
+(primary-and-transition, lab-topic-dialog, lab-intake-speed, identity-findings) without asking,
+and two days later he merged three back into one row (lab-one) — his words 2026-08-03: "I did
+not order 4 phases, nobody asked me · I think they should be merged into one · this could have
+been done as one phase" (RU verbatim kept in memory `project_lab_one_postwork_closed`).
+
 ## Honest ceiling
 Chat-output behaviour has no mechanical guard — this is guidance enforced by owner feedback,
 not a hook. A session that skips the table is not blocked by anything but the next correction.

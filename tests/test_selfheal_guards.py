@@ -723,3 +723,29 @@ def test_the_timezone_registry_carries_the_selfheal_retry_clause() -> None:
 
     assert "systemd-run" in text and "Europe/Kyiv" in text
     assert "next_retry_at" in text
+
+
+def test_the_owner_report_rule_reserves_phase_cutting_for_the_owner() -> None:
+    """HOW findings are cut into phases is the owner's word, not the session's.
+
+    2026-08-01: an acceptance session split his findings into FOUR backlog
+    phases without asking; on 2026-08-03 he merged three back into one row
+    («I did not order 4 phases, nobody asked me»). The rule must keep saying
+    the split is a 🟡 decision-by-word row, and must keep naming what the
+    session does meanwhile — propose BOTH shapes in one findings row, create at
+    most ONE backlog row (repair 971).
+    """
+    text = (_REPO_ROOT / ".claude/rules/owner-report.md").read_text(encoding="utf-8")
+
+    assert "🟡" in text and "decision-by-word" in text
+    assert "may NEVER split findings into more than one backlog phase" in text, (
+        "owner-report.md lost the rule that phase-cutting needs the owner's word"
+    )
+    assert "AT MOST ONE backlog row" in text, (
+        "owner-report.md no longer says what the session does while it waits"
+    )
+    assert "the candidate split" in text and "single-phase" in text, (
+        "the findings row must offer BOTH shapes — the split AND one phase"
+    )
+    # Sessions read this file whole; it stays short enough that they still do.
+    assert len(text.splitlines()) <= 100
