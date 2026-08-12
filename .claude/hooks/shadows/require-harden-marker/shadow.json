@@ -6,5 +6,8 @@
       "tag": "stale-marker-expiry",
       "description": "a marker older than 24h now blocks where the old hook passed"
     }
-  ]
+  ],
+  "old_sha": "2a253690a30d9292d1454f975b7a49a5edc07c2df1dad68b4df8efeff043d613",
+  "installed_at": "2026-08-12T22:16:55.287021+00:00",
+  "stage_since": "2026-08-12T22:16:55.287021+00:00"
 }
