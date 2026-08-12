@@ -181,7 +181,7 @@ function) · `shadow_lane_for` (map value→value: manifest+path → bool) · `b
 | I5 | The live hook file is never edited by a shadow-lane fixer | T10 step 4 (mechanical landing refusal) |
 | I6 | Only the CONDUCTOR writes `old_sha`/`installed_at`/`stage_since`, re-stamps the config sha and flips a stage | T10 step 5, T8 |
 | I7 | Raw hook input never enters the event log; quarantine files are foreign-file reads | T1 step 6, T8 step 5 |
-| I8 | `lib-hook-shadow.sh` never rides its own ladder | T2 step 1 (`shadow:false` in the manifest) + T15 (house rule in the spec) |
+| I8 | `lib-hook-shadow.sh` never rides its own ladder | T2 step 1 (`shadow:false` in the manifest) + T6 (a bundle may not CARRY the dispatcher — Execute 2026-08-12) + T15 (house rule in the spec) |
 | I9 | Every battery stays GREEN against the installed set at EVERY rung and after the swap | T7's TAG-PIN contract + T16's scenarios |
 
 **Logging** — every new Python path emits structured events at INFO with `run_id` bound
@@ -441,8 +441,17 @@ hook_shadow_dispatch <hook-file-path>
    sandbox — it must NEVER install anything into `.claude/hooks/`. Scenarios:
    1. no bundle → the hook body decides, stdin arrives INTACT, and no file is created under
       the sandbox's git-common dir (the fast path touches nothing);
-   2. the hook carries `set -euo pipefail` and the lib is MISSING → the body still decides
-      (exit 2 on its block case) — the C3(a) RED;
+   2. **SPLIT IN TWO at Execute 2026-08-12 — as written this scenario did not pin what its
+      Definition of Done claims.** `2a` the hook carries `set -euo pipefail` and the lib is
+      MISSING → the body still decides (exit 2 on its block case); PROVEN not to be the
+      C3(a) RED: a failing `.` is not the LAST command of the `&&` list, so `set -e` exempts
+      it, and 2a passes with the `|| true` removed. `2b` IS the C3(a) RED and the only pin of
+      the trailing `|| true`: the same `set -euo pipefail` hook against a STUB lib whose
+      `hook_shadow_dispatch` RETURNS 1 — the last command of the list — must still block
+      (exit 2); with the `|| true` removed it exits **1**, a non-blocking status, i.e. the
+      gate silently stops gating. A stub is correct here: the subject is the STANZA the 12
+      hooks carry, which must stay safe against any future return, and the lib as shipped
+      returns 0 on every fast path;
    3. `HOOK_SHADOW_SKIP=1` with a live bundle → no event line is written;
    4. replay fidelity: with a live bundle, the dispatcher's stdout, stderr and exit code are
       byte-identical to the same payload run with `HOOK_SHADOW_INNER=1` (compare with `cmp`);
@@ -520,9 +529,9 @@ hook_shadow_dispatch <hook-file-path>
    Run: `bash tooling/selfheal/batteries/battery-shadow.sh` → EXPECT PASS
    (`battery-shadow: ALL PASS`, exit 0).
 3. Add the manifest row (keep the file's alphabetical key order):
-   `".claude/hooks/lib-hook-shadow.sh": {"battery": "battery-shadow.sh", "scenarios": 14,
-   "shadow": false}` — `shadow:false` IS invariant I8 in mechanical form. (13 → 14 at
-   Execute: step 1's scenario 14, the option-leak pin.)
+   `".claude/hooks/lib-hook-shadow.sh": {"battery": "battery-shadow.sh", "scenarios": 16,
+   "shadow": false}` — `shadow:false` IS invariant I8 in mechanical form. (13 → 16 at
+   Execute: scenario 14, the option-leak pin, plus the 2a/2b split.)
 4. `chmod +x` both new files (drift-lock
    `test_every_registration_resolves_to_an_executable_file` covers registrations; the house
    keeps every hook executable).
@@ -894,7 +903,17 @@ def build_candidate_hooks_dir(*, hooks_dir: Path, hook_path: str, dest: Path) ->
    - `test_validate_bundle_refuses_duplicate_tags`;
    - `test_validate_bundle_refuses_a_bundle_that_is_missing_a_sourced_lib` — every
      `. "…/lib-*.sh"` the candidate sources must exist inside the bundle (design §3 row 3:
-     the FULL candidate, unmodified libs copied verbatim);
+     the FULL candidate, unmodified libs copied verbatim) — **with ONE carve-out, added at
+     Execute 2026-08-12 after the shipped `--admit` probe hit it on a real bundle:
+     `lib-hook-shadow.sh` is EXCLUDED, and a bundle that carries it is REFUSED.** Every
+     decision hook's stanza sources the dispatcher, so the rule as written demanded that
+     every bundle ship a copy of it — and since the enforce swap installs the bundle's `.sh`
+     files at their live names, that copy would overwrite the LIVE dispatcher. That is
+     invariant I8 (`lib-hook-shadow.sh` never rides its own ladder) breached through the back
+     door, by a candidate for some OTHER hook. It is also harmless to exclude: the candidate
+     always runs with `HOOK_SHADOW_INNER=1`, so its own stanza never sources anything. Two
+     tests: `test_a_bundle_never_carries_the_dispatcher_itself` (I8, mechanical) and the
+     carve-out arm of the missing-lib test;
    - `test_validate_bundle_accepts_a_complete_bundle` (non-vacuity: the happy path returns
      `()`);
    - `test_build_candidate_hooks_dir_overlays_at_live_names` — the destination holds every
@@ -1661,8 +1680,8 @@ headroom at all. Annotate every fixture and every helper; run
   the `jq`-failure fallback (`|| BATT=""`); (c) every hand-written count was recomputed from
   the prose beside it: 12 decision hooks (8 Bash + 2 Edit|Write + 1 Agent + 1 ConfigChange,
   with `checkout-claim-guard.sh` counted ONCE — recomputed from `.claude/settings.json`),
-  23 manifest entries (22 today + `lib-hook-shadow.sh`), 14 battery-shadow scenarios (13 at
-  Plan + the option-leak pin added at Execute 2026-08-12) (the
+  23 manifest entries (22 today + `lib-hook-shadow.sh`), 16 battery-shadow scenarios (13 at
+  Plan + the option-leak pin and the 2a/2b split added at Execute 2026-08-12) (the
   enumerated list in T1 step 1), 8 migrations (7 today + 008).
 - [x] COMPLETENESS: PASS — §6 has no orphan; every verdict, every park reason, every rung
   gate and every failure path has a task + a named test; the Clarify log ends with nothing
