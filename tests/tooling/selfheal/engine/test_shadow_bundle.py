@@ -341,6 +341,19 @@ def test_events_before_the_window_are_not_counted() -> None:
     assert tally.firings == 1
 
 
+def test_an_event_at_the_stage_transition_instant_is_in_the_new_window() -> None:
+    """`since` is the stage flip's own stamp; a firing logged at that exact
+    instant belongs to the NEW rung, not the spent one."""
+    lines = [_event("agree", ts="2026-08-10T00:00:00+00:00")]
+
+    tally = tally_rung(
+        parse_shadow_events(lines, hook="demo-gate"),
+        since=datetime(2026, 8, 10, tzinfo=UTC),
+    )
+
+    assert tally.firings == 1
+
+
 def test_a_tally_counts_every_verdict_in_its_own_bucket() -> None:
     lines = [
         _event("agree"),

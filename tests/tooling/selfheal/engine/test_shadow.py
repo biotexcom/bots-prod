@@ -492,6 +492,74 @@ async def test_a_red_battery_after_the_swap_reverts_it(
     assert row["meta"]["shadow"]["park_reason"] == "battery_red"
 
 
+async def test_a_red_battery_revert_restamps_the_config_manifest(
+    git_sandbox: Path, selfheal_pool: asyncpg.Pool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The revert is a hook-content change like any other: without a re-stamp
+    the approved-config sha stays at the SWAPPED tree and the config watchman
+    false-fires on every later session."""
+    repo = _ladder_repo(git_sandbox, stage="warn")
+    store = SelfhealStore(selfheal_pool)
+    await run_selfheal_migrations(selfheal_pool)
+    await _seed_shadow_repair(store)
+    _events(repo, 60)
+    restamped: list[int] = []
+    monkeypatch.setattr(
+        shadow_module,
+        "restamp_config_manifest",
+        lambda _root, repair_id: restamped.append(repair_id),
+    )
+    monkeypatch.setattr(
+        shadow_module, "judge_hook_change", lambda **_: ("battery_red", "FAIL 3")
+    )
+    context = await _context(repo, store, selfheal_pool)
+
+    await settle_shadow_ladders(context)
+
+    # the LAST stamp lands after the revert, over the restored bytes
+    assert restamped and restamped[-1] == 1
+
+
+async def test_the_log_is_never_rotated_while_a_ladder_is_live(
+    git_sandbox: Path, selfheal_pool: asyncpg.Pool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Settle re-tallies each rung's WHOLE window from this file every
+    Saturday; rotating it mid-ladder would wipe the window's evidence right
+    before the rung is judged."""
+    repo = _ladder_repo(git_sandbox)
+    store = SelfhealStore(selfheal_pool)
+    await run_selfheal_migrations(selfheal_pool)
+    await _seed_shadow_repair(store)
+    _events(repo, 5)
+    monkeypatch.setattr(shadow_module, "_ROTATE_AT_BYTES", 1)
+    context = await _context(repo, store, selfheal_pool)
+
+    assert await ingest_shadow_events(context) == 5
+
+    log = repo / ".git/hook-shadow/events.jsonl"
+    assert log.is_file()
+    assert not log.with_suffix(".jsonl.1").exists()
+
+
+async def test_the_fully_ingested_log_rotates_once_no_ladder_is_live(
+    git_sandbox: Path, selfheal_pool: asyncpg.Pool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The growth bound still holds: with every ladder settled, the ingested
+    log moves to its ONE kept generation."""
+    repo = _repo(git_sandbox, bundle=False)
+    store = SelfhealStore(selfheal_pool)
+    await run_selfheal_migrations(selfheal_pool)
+    _events(repo, 5)
+    monkeypatch.setattr(shadow_module, "_ROTATE_AT_BYTES", 1)
+    context = await _context(repo, store, selfheal_pool)
+
+    await ingest_shadow_events(context)
+
+    log = repo / ".git/hook-shadow/events.jsonl"
+    assert not log.is_file()
+    assert log.with_suffix(".jsonl.1").is_file()
+
+
 async def test_an_aged_out_shadow_parks_with_insufficient_traffic(
     git_sandbox: Path, selfheal_pool: asyncpg.Pool
 ) -> None:

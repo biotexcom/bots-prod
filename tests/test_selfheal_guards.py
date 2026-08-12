@@ -577,7 +577,6 @@ def test_process_context_hooks_require_a_live_fire_probe() -> None:
     )
 
 
-
 def test_the_live_fire_rule_names_the_shadow_ladder_for_machine_repairs() -> None:
     """The ladder IS the mechanized live-fire for a MACHINE hook repair — and
     the scenario battery stays NECESSARY, never sufficient, for both hands.

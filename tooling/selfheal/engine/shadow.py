@@ -183,7 +183,8 @@ async def ingest_shadow_events(context: _RunContext) -> int:
         return 0
     lines = text.splitlines()
     total = 0
-    for bundle in await asyncio.to_thread(_live_bundles, repo_root):
+    bundles = await asyncio.to_thread(_live_bundles, repo_root)
+    for bundle in bundles:
         manifest = _safe_manifest(bundle)
         if manifest is None:
             continue
@@ -199,7 +200,7 @@ async def ingest_shadow_events(context: _RunContext) -> int:
         reason="hook-shadow events ingested up to this byte",
         changed_by="conductor",
     )
-    await asyncio.to_thread(_rotate, log, new_offset)
+    await asyncio.to_thread(_rotate, log, new_offset, bool(bundles))
     logger.info("shadow_events_ingested", events=len(lines), offset=new_offset)
     return total
 
@@ -384,6 +385,10 @@ async def _enforce_swap(
             f"revert(selfheal): the enforced candidate for repair "
             f"{manifest.repair_id} is {verdict}",
         )
+        # The revert is a hook-content change like any other: without this
+        # re-stamp the approved-config sha stays at the SWAPPED tree and the
+        # config watchman false-fires on every later session.
+        await asyncio.to_thread(restamp_config_manifest, repo_root, manifest.repair_id)
         await _park(
             context,
             manifest.repair_id,
@@ -548,9 +553,19 @@ def _read_from(log: Path, offset: int) -> tuple[str, int]:
         return handle.read(), size
 
 
-def _rotate(log: Path, offset: int) -> None:
+def _rotate(log: Path, offset: int, live_ladders: bool) -> None:
     """Keep ONE generation of the ingested prefix, and only when it is the
-    whole file — a concurrent appender's bytes are never dropped."""
+    whole file — a concurrent appender's bytes are never dropped.
+
+    Never while a ladder is live: `settle_shadow_ladders` re-tallies each
+    rung's WHOLE window from this file in the SAME run, minutes after ingest —
+    a rotation here would wipe the window's evidence right before the rung is
+    judged, so under real traffic nothing could ever promote. Growth stays
+    bounded by the ladders themselves: a bundle leaves the tree at enforce,
+    park or kill, and the age cap parks it after `shadow_max_age_weeks`.
+    """
+    if live_ladders:
+        return
     if log.stat().st_size != offset or offset < _ROTATE_AT_BYTES:
         return
     log.replace(log.with_suffix(".jsonl.1"))
