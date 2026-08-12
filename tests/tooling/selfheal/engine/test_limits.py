@@ -52,3 +52,21 @@ def test_works_caps_never_silently_consume_the_owner_repair_budget() -> None:
     # the repair loop meters, so raising one can never shrink the other.
     assert FROZEN_LIMITS.run_budget_usd == 70.0
     assert FROZEN_LIMITS.retro_budget_usd < FROZEN_LIMITS.run_budget_usd
+
+
+def test_shadow_ladder_knobs_are_engineering_defaults() -> None:
+    # Engineering picks born with the selfheal-hook-shadow design (§4.7), NOT
+    # owner numbers: one Saturday cadence gives install -> warn -> enforce in
+    # ~2 weeks. Changing one needs evidence, not the owner's word.
+    assert FROZEN_LIMITS.shadow_min_days_per_rung == 7
+    assert FROZEN_LIMITS.shadow_min_firings_per_rung == 50
+    assert FROZEN_LIMITS.shadow_error_budget == 3
+    assert FROZEN_LIMITS.shadow_intended_share_max == 0.20
+    assert FROZEN_LIMITS.shadow_max_live == 4
+    assert FROZEN_LIMITS.shadow_max_age_weeks == 8
+
+
+def test_a_rung_cannot_be_shorter_than_the_saturday_cadence() -> None:
+    # A rung shorter than 7 days could promote twice in one week off ONE window.
+    assert FROZEN_LIMITS.shadow_min_days_per_rung >= 7
+    assert FROZEN_LIMITS.shadow_max_live <= FROZEN_LIMITS.concurrent_fixers

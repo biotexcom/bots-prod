@@ -49,6 +49,27 @@ class EngineLimits:
     retro_budget_usd: float = 8.0
     mock_sync_budget_usd: float = 3.0
     checkup_budget_usd: float = 2.0
+    # --- engineering defaults (selfheal-hook-shadow §4.7): the shadow ladder's
+    # promotion window. A rung is clean only when ALL of the first four hold,
+    # and one Saturday cadence then gives install -> warn -> enforce in ~2
+    # weeks, fully automatic.
+    #: Days since the LAST stage transition before a rung may promote — never
+    #: below the weekly cadence, or one window could promote twice.
+    shadow_min_days_per_rung: int = 7
+    #: Real firings in the window. Below this the sample says nothing.
+    shadow_min_firings_per_rung: int = 50
+    #: Candidate errors/timeouts tolerated per rung. They are noise, not
+    #: semantics (§4.4), so they block promotion instead of killing.
+    shadow_error_budget: int = 3
+    #: Ceiling on the DECLARED-divergence share of a rung's firings: the
+    #: defects this lane repairs are edge-shaped, so an "expected" divergence
+    #: that dominates real traffic means the declaration is too broad.
+    shadow_intended_share_max: float = 0.20
+    #: Live shadows at once — latency is paid only on shadowed hooks.
+    shadow_max_live: int = 4
+    #: A candidate that never fills its window ages out and parks honestly
+    #: rather than riding forever (grill 8, zombie shadows).
+    shadow_max_age_weeks: int = 8
 
     def __post_init__(self) -> None:
         if self.concurrent_fixers > self.concurrent_fixers_ceiling:
