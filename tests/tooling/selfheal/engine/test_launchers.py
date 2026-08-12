@@ -860,3 +860,52 @@ def test_a_long_rejection_keeps_its_CONCLUSION(tmp_path: Path) -> None:
 
     assert "MISSING: part (d), dev-setup.md untouched" in prompt
     assert "earlier reasoning trimmed" in prompt
+
+
+def test_a_multi_part_prescription_is_rendered_as_a_checklist(tmp_path: Path) -> None:
+    """Runs 78-79: every multi-part prescription failed, every single-part one
+    passed, and the missing item was the LAST one both times — the shape a
+    dense instruction list produces (models over-serve early items). The
+    prose «(a)…(b)…(c)…» is therefore restated as a numbered checklist the
+    fixer ticks: the same words, given the structure that measurably lifts
+    multi-step compliance.
+    """
+    repair = _repair()
+    repair = replace(
+        repair,
+        action=(
+            "Make the guard honest. (a) extend the refusal message; "
+            "(b) let a dot-remote through; (c) add two battery scenarios; "
+            "(d) update rules/dev-setup.md."
+        ),
+    )
+    launch = build_fixer_launch(
+        repair,
+        attempt=1,
+        run_id=5,
+        worker_n=0,
+        worktree=tmp_path,
+        limits=FROZEN_LIMITS,
+        budget_left_usd=4.0,
+    )
+    prompt = launch.argv[2]
+
+    assert "PARTS CHECKLIST (4)" in prompt
+    assert "[ ] (a) extend the refusal message" in prompt
+    assert "[ ] (d) update rules/dev-setup.md" in prompt
+
+
+def test_a_single_part_prescription_gets_no_checklist(tmp_path: Path) -> None:
+    """One deliverable needs no ceremony — the checklist appears only where a
+    prescription actually carries several parts."""
+    launch = build_fixer_launch(
+        _repair(),
+        attempt=1,
+        run_id=5,
+        worker_n=0,
+        worktree=tmp_path,
+        limits=FROZEN_LIMITS,
+        budget_left_usd=4.0,
+    )
+
+    assert "PARTS CHECKLIST" not in launch.argv[2]

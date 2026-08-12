@@ -14,6 +14,7 @@ closed post-hoc by the config-change-watchman + the owner-sha drift-lock
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -404,6 +405,35 @@ def _fixer_ladder(repair: QueuedRepair, attempt: int) -> tuple[str, tuple[str, .
     return FIXER_MODEL_ATTEMPT_2, ()
 
 
+#: A prescription's own part markers — «(a) … (b) …» or «1. … 2. …». Two or
+#: more is a multi-part work order, which measurably loses its LAST part when
+#: it stays a paragraph (runs 78-79: every multi-part row failed, and both
+#: named misses were the final item).
+_PART_MARKER_RE = re.compile(r"(?=(?:^|\s)(?:\([a-z]\)|[1-9]\.)\s)")
+
+
+def _parts_checklist(action: str | None) -> str:
+    """Restate a multi-part prescription as a checklist; nothing for one part.
+
+    The words are the prescription's own — this is structure, not rewriting:
+    a fielded list is what lifts multi-step compliance, where the identical
+    text as prose leaves the tail unserved.
+    """
+    if not action:
+        return ""
+    parts = [chunk.strip() for chunk in _PART_MARKER_RE.split(action) if chunk.strip()]
+    # The lead-in sentence before «(a)» is context, not a part.
+    items = [part for part in parts if re.match(r"^(?:\([a-z]\)|[1-9]\.)\s", part)]
+    if len(items) < 2:
+        return ""
+    lines = "\n".join(f"   [ ] {item}" for item in items)
+    return (
+        f"\n\nPARTS CHECKLIST ({len(items)}) — every box must be ticked before you\n"
+        f"finish; the verifier grades the prescription part by part and a missing\n"
+        f"part is a red verdict for the whole attempt:\n{lines}\n"
+    )
+
+
 def _fixer_prompt(
     repair: QueuedRepair,
     *,
@@ -427,8 +457,11 @@ def _fixer_prompt(
         lease_roots=", ".join((repair.artifact_path or "", *extra_roots)),
         repair_class=repair.repair_class or "unclassified",
         red_evidence=repair.red_evidence or "(none recorded)",
-        prescription=repair.action
-        or "(no prescription recorded — treat the red evidence as the full task)",
+        prescription=(
+            repair.action
+            or "(no prescription recorded — treat the red evidence as the full task)"
+        )
+        + _parts_checklist(repair.action),
         probe_body=spec.body,
         freshness=_freshness_block(repair.repair_class),
         shadow=_shadow_block(repair.kind, shadow_lane, for_fixer=True),

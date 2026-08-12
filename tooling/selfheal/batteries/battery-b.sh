@@ -92,7 +92,12 @@ grep -q '\.claude/worktrees/' "$old_hook" \
 rc_old=$(printf '{"tool_input":{"file_path":"%s"},"cwd":"%s"}' "$wt_path" "$repo" \
   | bash "$old_hook" >/dev/null 2>&1; echo $?)
 mkdir -p "$repo/others/harden"
-printf 'target: x\ndate: today\ndocs-fetch: https://code.claude.com/docs/en/hooks\n' \
+# `form:` became MANDATORY on 2026-08-03 (the hook's own completeness check);
+# this scenario kept writing the pre-2026-08-03 marker, so it asserted that a
+# marker the hook must reject would be accepted — the battery was wrong, not
+# the hook. Runs 75-79 read the resulting red as `battery_infra_red` and
+# parked repair 791 three times over a scenario nobody could ever satisfy.
+printf 'target: x\ndate: today\ndocs-fetch: https://code.claude.com/docs/en/hooks\nform: test — battery fixture\n' \
   > "$repo/others/harden/marker.md"
 rc_marked=$(probe "$wt_path")
 rm -rf "$repo/others"
