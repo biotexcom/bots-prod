@@ -88,6 +88,9 @@ REPORT it; NEVER fall back to a single-context self-review (confirmation bias).
 Dispatch rules (retro-P13):
 - BEFORE dispatch, commit any uncommitted step-1..5 fixes (pre-authorized; no-op when clean) —
   worktree agents branch from HEAD and would otherwise review stale files.
+- Tell every reviewer its expected HEAD sha (the phase's last commit) and instruct it to
+  fast-forward its own worktree to that sha BEFORE reviewing — a reviewer that starts on a
+  worktree tip behind that sha judges code that no longer exists.
 - Reviewers that WRITE or MUTATE files (code-simplifier applies edits; pr-test-analyzer /
   mutation probes break code to prove tests catch it) run with `isolation: "worktree"`, and any
   pytest they run exports `PG_TEST_NS=<agent-name>` (per-run test-DB namespace,
@@ -95,6 +98,11 @@ Dispatch rules (retro-P13):
   databases). Read-only reviewers stay in the shared tree; NOBODY mutates the tree others are
   reading (proven: a mutating reviewer triggered a phantom «files are being rewritten» alarm and
   burned a reviewer's budget). Isolation unavailable → two waves: read-only first, mutators after.
+  A MUTATING reviewer MUST commit its edits on its own worktree branch before it returns — the
+  harness auto-removes the worktree the moment the agent completes, so an uncommitted diff is
+  destroyed (live: both reviewer worktrees were cleaned before the orchestrator could
+  cherry-pick, and the simplifier's diff had to be re-applied by hand from its prose report); the
+  orchestrator then harvests by cherry-picking that commit, never by re-typing a report.
 - Dispatch every reviewer with `model: "sonnet"` (Sonnet 5 ≈ 93–96% of Opus-tier on coding
   benchmarks at 40–60% less; diff review is terminal-workflow-shaped work where Sonnet leads).
   REVERT criterion: a Post-work whose step-6 finding yield collapses vs the scoreboard baseline
