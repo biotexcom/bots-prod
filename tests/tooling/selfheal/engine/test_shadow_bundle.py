@@ -183,6 +183,38 @@ def test_validate_bundle_refuses_a_bundle_that_is_missing_a_sourced_lib(
     assert any("lib-demo.sh" in problem for problem in problems), problems
 
 
+def test_a_bundle_never_carries_the_dispatcher_itself(tmp_path: Path) -> None:
+    """Invariant I8, mechanical. Every decision hook's stanza sources
+    lib-hook-shadow.sh, so "carry every lib you source" would put a copy of the
+    dispatcher in EVERY bundle — and the enforce swap installs a bundle's .sh
+    files at their live names, so that copy would overwrite the live
+    dispatcher. The lib never rides its own ladder, not even through a
+    candidate for another hook."""
+    repo = _repo(tmp_path)
+    (repo / ".claude/hooks/shadows/demo-gate/lib-hook-shadow.sh").write_text(
+        "#!/bin/bash\n", encoding="utf-8"
+    )
+
+    problems = _problems(repo)
+
+    assert any("lib-hook-shadow.sh" in problem for problem in problems), problems
+
+
+def test_the_dispatcher_is_not_a_lib_the_bundle_must_carry(tmp_path: Path) -> None:
+    """The other side of the carve-out: a candidate carrying the stanza (and
+    every candidate must) sources the dispatcher, and that is never a problem —
+    it runs with HOOK_SHADOW_INNER=1, so its own stanza sources nothing."""
+    candidate = (
+        f"#!/bin/bash\n{STANZA_MARKER} — do not edit)\n"
+        '. "${0%/*}/lib-hook-shadow.sh"\n'
+        '[ -n "${HOOK_SHADOW_EXEC:-}" ] && echo "HOOK_SHADOW_INTENDED: demo-tag" >&2\n'
+        "exit 0\n"
+    )
+    repo = _repo(tmp_path, candidate=candidate, libs=())
+
+    assert _problems(repo) == ()
+
+
 def test_validate_bundle_accepts_a_complete_bundle(tmp_path: Path) -> None:
     """Non-vacuity: the happy path returns no problems at all."""
     assert _problems(_repo(tmp_path)) == ()

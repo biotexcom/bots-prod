@@ -34,6 +34,10 @@ logger = structlog.get_logger(__name__)
 #: carries as the first line of its dispatch stanza.
 STANZA_MARKER = "# hook-shadow dispatch (selfheal-hook-shadow; drift-locked"
 
+#: The dispatcher itself — the one lib a bundle may neither be missing nor
+#: carry (invariant I8; see `_lib_problems`).
+DISPATCHER_LIB = "lib-hook-shadow.sh"
+
 #: A `. "<somewhere>/lib-foo.sh"` line in the candidate. The bundle must carry
 #: every lib it sources, or the candidate would read half of itself from the
 #: LIVE hooks dir and its agreement would prove nothing.
@@ -380,7 +384,21 @@ def _read_stamp(payload: dict[str, object], key: str) -> datetime | None:
 
 
 def _lib_problems(candidate_text: str, bundle: Path) -> Iterable[str]:
+    # I8, both directions. Every decision hook's STANZA sources the dispatcher,
+    # so "carry every lib you source" would make every bundle ship a copy of it
+    # — and the enforce swap installs a bundle's .sh files at their live names,
+    # so that copy would overwrite the LIVE dispatcher: `lib-hook-shadow.sh`
+    # riding its own ladder through a candidate for some other hook. Excluding
+    # it costs nothing (a candidate always runs with HOOK_SHADOW_INNER=1, so
+    # its own stanza never sources anything), and carrying it is refused.
+    if (bundle / DISPATCHER_LIB).exists():
+        yield (
+            f"the bundle carries {DISPATCHER_LIB}; the enforce swap would install "
+            "it over the live dispatcher, which never rides its own ladder"
+        )
     for lib in sorted(set(_SOURCED_LIB_RE.findall(candidate_text))):
+        if lib == DISPATCHER_LIB:
+            continue
         if not (bundle / lib).is_file():
             yield (
                 f"the candidate sources {lib} but the bundle does not carry it; "

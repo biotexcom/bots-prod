@@ -60,6 +60,11 @@ class BatteryEntry:
     hook_path: str
     battery: str
     scenarios: int
+    #: Whether a MACHINE repair of this hook must ride the shadow ladder
+    #: instead of editing the live file (selfheal-hook-shadow C2). The manifest
+    #: is the ONE ground truth of that, and the default is fail-closed: an
+    #: entry that says nothing keeps today's direct-edit flow, byte-identical.
+    shadow: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +84,7 @@ def load_manifest(repo_root: Path) -> dict[str, BatteryEntry]:
             hook_path=path,
             battery=str(entry["battery"]),
             scenarios=int(entry["scenarios"]),
+            shadow=bool(entry.get("shadow", False)),
         )
         for path, entry in raw["batteries"].items()
     }
