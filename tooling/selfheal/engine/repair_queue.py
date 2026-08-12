@@ -191,7 +191,14 @@ class QueuedRepair:
 #: twelve skips were all reported as "unparseable probe" and two of them
 #: were not.
 SkipReason = Literal[
-    "no_artifact", "bot_code", "unparseable_probe", "door_closed", "no_battery"
+    "no_artifact",
+    "bot_code",
+    "unparseable_probe",
+    "door_closed",
+    "no_battery",
+    #: Four shadows already ride; a fifth waits its turn (design §4.7). It is
+    #: a NAMED reason because a silent skip reads as a broken row.
+    "shadow_cap",
 ]
 
 
@@ -271,7 +278,12 @@ async def fetch_home_skill_repairs(
 
 
 def split_ready(
-    repairs: tuple[QueuedRepair, ...], *, doors: Mapping[str, str]
+    repairs: tuple[QueuedRepair, ...],
+    *,
+    doors: Mapping[str, str],
+    live_shadows: int = 0,
+    shadow_hooks: frozenset[str] = frozenset(),
+    shadow_cap: int = 0,
 ) -> tuple[tuple[QueuedRepair, ...], tuple[SkippedRepair, ...]]:
     """Split into (launchable, skipped) — skipped carries WHY, per row.
 
@@ -279,11 +291,20 @@ def split_ready(
     AND, for a hook, a battery to judge it by. The per-kind doors are an
     ADDITIONAL, narrower gate: the global `doors` breaker still
     short-circuits the whole loop before this is ever called.
+
+    The three shadow arguments default to a cap of ZERO shadow hooks, so a
+    caller that knows nothing about the ladder behaves exactly as before.
     """
     ready: list[QueuedRepair] = []
     skipped: list[SkippedRepair] = []
     for repair in repairs:
-        reason = _skip_reason(repair, doors)
+        reason = _skip_reason(
+            repair,
+            doors,
+            live_shadows=live_shadows,
+            shadow_hooks=shadow_hooks,
+            shadow_cap=shadow_cap,
+        )
         if reason is None:
             ready.append(repair)
         else:
@@ -291,7 +312,14 @@ def split_ready(
     return tuple(ready), tuple(skipped)
 
 
-def _skip_reason(repair: QueuedRepair, doors: Mapping[str, str]) -> SkipReason | None:
+def _skip_reason(
+    repair: QueuedRepair,
+    doors: Mapping[str, str],
+    *,
+    live_shadows: int = 0,
+    shadow_hooks: frozenset[str] = frozenset(),
+    shadow_cap: int = 0,
+) -> SkipReason | None:
     """The FIRST reason this row cannot launch; None when it can."""
     if repair.artifact_path is None:
         return "no_artifact"
@@ -305,12 +333,30 @@ def _skip_reason(repair: QueuedRepair, doors: Mapping[str, str]) -> SkipReason |
         return "door_closed"
     if repair.kind == "hook" and not repair.has_battery:
         return "no_battery"
+    if repair.artifact_path in shadow_hooks and live_shadows >= shadow_cap:
+        return "shadow_cap"
     return None
 
 
 def overlaps(a: str, b: str) -> bool:
     """True when two declared paths are the same file or nested."""
     return a == b or a.startswith(b + "/") or b.startswith(a + "/")
+
+
+def shadow_lease_roots(hook_path: str, battery_file: str | None) -> tuple[str, ...]:
+    """What a SHADOW-lane hook repair writes, beyond its declared artifact.
+
+    Two paths, both DERIVED — never env-supplied, which would let a caller
+    widen its own lease: the candidate bundle named after the hook, and the
+    ONE battery the manifest maps that hook to. They are spliced into
+    `conflict_paths` AND into the worktree grants in lockstep, so the ready
+    queue, the prompt line, the worktree marker and `validate_diff_scope`
+    can never disagree about what this row may touch (the `grant_roots` law).
+    """
+    roots = [f".claude/hooks/shadows/{Path(hook_path).stem}"]
+    if battery_file:
+        roots.append(f"tooling/selfheal/batteries/{battery_file}")
+    return tuple(roots)
 
 
 def conflict_paths(repair: QueuedRepair, grants: tuple[str, ...]) -> frozenset[str]:

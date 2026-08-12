@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import shutil
 import subprocess
 import tempfile
@@ -42,7 +43,11 @@ from tooling.selfheal.backfill_metrics import default_project_dirs
 from tooling.selfheal.checker import find_unreported_runs, run_checker
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.db.pool import open_selfheal_pool
-from tooling.selfheal.engine.batteries import sweep_all_batteries
+from tooling.selfheal.engine.batteries import (
+    BatteryEntry,
+    load_manifest,
+    sweep_all_batteries,
+)
 from tooling.selfheal.engine.claude_proc import (
     ClaudeOutcome,
     is_env_death,
@@ -98,6 +103,7 @@ from tooling.selfheal.engine.repair_queue import (
     grant_roots,
     parse_probe,
     paths_report,
+    shadow_lease_roots,
     split_ready,
 )
 from tooling.selfheal.engine.scheduler import run_ready_queue
@@ -359,6 +365,10 @@ class _RunContext:
     #: (run 20: repairs 19/232 were fenced out of their own work orders).
     doors: Mapping[str, str] = field(default_factory=dict)
     registry: Mapping[str, tuple[str | None, str | None]] = field(default_factory=dict)
+    #: The battery manifest, read ONCE per run. Its `shadow` flag is the one
+    #: predicate the lane is decided by, so carrying it here keeps the lease,
+    #: the prompts and the landing check reading the same answer all run.
+    shadow_manifest: Mapping[str, BatteryEntry] = field(default_factory=dict)
     merge_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
@@ -963,7 +973,25 @@ async def _run_repair_loop(
 ) -> None:
     queued = await fetch_open_repairs(pool, limit=config.limits.repairs_per_run)
     doors = await load_door_map(store)
-    ready, skipped = split_ready(queued, doors=doors)
+    # The ladder's two live numbers, read ONCE: which hooks ride it, and how
+    # many candidates already do. A fifth would pay the dispatch cost on a
+    # fifth hook for nothing (design §4.7). An unreadable manifest DEGRADES to
+    # "no hook is on the lane" — the sweep's precedent: the ladder is additive,
+    # and taking the run down would also cost the repairs it never touches.
+    shadow_manifest = await asyncio.to_thread(_read_shadow_manifest, config.repo_root)
+    live_shadows = int(
+        await pool.fetchval("SELECT count(*) FROM repairs WHERE status = 'shadowing'")
+        or 0
+    )
+    ready, skipped = split_ready(
+        queued,
+        doors=doors,
+        live_shadows=live_shadows,
+        shadow_hooks=frozenset(
+            path for path, entry in shadow_manifest.items() if entry.shadow
+        ),
+        shadow_cap=config.limits.shadow_max_live,
+    )
     tally.planned = len(ready)
     tally.skipped = len(skipped)
     # One line PER REASON, never lumped: run 3 reported all twelve of its
@@ -1006,6 +1034,7 @@ async def _run_repair_loop(
         decoy_ids=decoy_ids,
         doors=doors,
         registry=await fetch_artifact_registry(pool),
+        shadow_manifest=shadow_manifest,
     )
 
     def lease_of(repair: QueuedRepair) -> frozenset[str]:
@@ -1380,14 +1409,39 @@ async def _record_red(
     return AttemptOutcome(kind="failed", verdict_reason=verdict_reason or None)
 
 
+def _read_shadow_manifest(repo_root: Path) -> Mapping[str, BatteryEntry]:
+    """The battery manifest, or an EMPTY map when it cannot be read.
+
+    Degrade, never kill (the `sweep_all_batteries` precedent): with no
+    manifest no hook is on the shadow lane, which is exactly the pre-ladder
+    behaviour, and the repairs this run could still do are not lost with it.
+    """
+    try:
+        return load_manifest(repo_root)
+    except (OSError, json.JSONDecodeError, KeyError) as exc:
+        logger.warning("shadow_manifest_unreadable", error=str(exc))
+        return {}
+
+
 def _grants_for(context: _RunContext, repair: QueuedRepair) -> tuple[str, ...]:
-    """The prescription grants for one repair — pure, recomputed per use."""
-    return grant_roots(
+    """The prescription grants for one repair — pure, recomputed per use.
+
+    The shadow lane's two roots ride HERE, not at any one call site, so the
+    ready-queue lease, the worktree grants, the prompt's paths line and
+    `validate_diff_scope` all widen together — the `grant_roots` law.
+    """
+    grants = grant_roots(
         repair.action,
         declared_path=repair.artifact_path or "",
         registry=context.registry,
         doors=context.doors,
     )
+    if repair.kind != "hook" or repair.artifact_path is None:
+        return grants
+    entry = context.shadow_manifest.get(repair.artifact_path)
+    if entry is None or not entry.shadow:
+        return grants
+    return grants + shadow_lease_roots(repair.artifact_path, entry.battery)
 
 
 async def _land_if_not_decoy(

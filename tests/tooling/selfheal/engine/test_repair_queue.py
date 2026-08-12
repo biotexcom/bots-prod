@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from pathlib import Path
 
 import asyncpg
@@ -12,6 +14,7 @@ from tooling.selfheal.engine.interlocks import DOOR_KEYS
 from tooling.selfheal.engine.repair_queue import (
     QueuedRepair,
     conflict_paths,
+    shadow_lease_roots,
     extract_prescription_paths,
     fetch_artifact_registry,
     fetch_home_skill_repairs,
@@ -50,6 +53,11 @@ def _qr(
         kind="rule",
         world="dev",
     )
+
+
+def _hook_qr(i: int, path: str) -> QueuedRepair:
+    """A `kind='hook'` row with a battery — what the shadow lane acts on."""
+    return replace(_qr(i, path), kind="hook", has_battery=True)
 
 
 def test_extract_prescription_paths_catches_dot_prefixed_and_globs() -> None:
@@ -453,3 +461,91 @@ async def test_a_queued_row_carries_its_stored_verdict_reason(
     (repair,) = await fetch_open_repairs(selfheal_pool, limit=4)
 
     assert repair.verdict_reason == "missing part 2"
+
+
+# --- the shadow lane's lease and its live cap (selfheal-hook-shadow T12) -----
+
+
+def test_a_shadow_lane_lease_covers_the_bundle_and_the_battery() -> None:
+    """The lease must reach everything a shadow-lane fixer WRITES, or it is
+    fenced out of its own work order (the run-20 lesson): the candidate bundle
+    and the ONE battery the manifest maps that hook to."""
+    roots = shadow_lease_roots(".claude/hooks/x.sh", "battery-c.sh")
+
+    assert roots == (
+        ".claude/hooks/shadows/x",
+        "tooling/selfheal/batteries/battery-c.sh",
+    )
+
+
+def test_a_shadow_lease_without_a_battery_still_grants_the_bundle() -> None:
+    """A hook the manifest maps to nothing still gets its bundle — the battery
+    arm is derived, so its absence narrows the lease instead of erasing it."""
+    assert shadow_lease_roots(".claude/hooks/x.sh", None) == (
+        ".claude/hooks/shadows/x",
+    )
+
+
+def test_two_hook_repairs_sharing_a_battery_never_run_together() -> None:
+    """battery-c alone covers eight hooks, so this is the common case, not an
+    edge: two rows whose leases overlap on that one file must serialize."""
+    first = conflict_paths(
+        _hook_qr(1, ".claude/hooks/a.sh"),
+        shadow_lease_roots(".claude/hooks/a.sh", "battery-c.sh"),
+    )
+    second = conflict_paths(
+        _hook_qr(2, ".claude/hooks/b.sh"),
+        shadow_lease_roots(".claude/hooks/b.sh", "battery-c.sh"),
+    )
+
+    assert pick_next_ready([second], first) is None
+    # ...while a row on a DIFFERENT battery is free to run beside it
+    third = conflict_paths(
+        _hook_qr(3, ".claude/hooks/c.sh"),
+        shadow_lease_roots(".claude/hooks/c.sh", "battery-gates.sh"),
+    )
+    assert pick_next_ready([third], first) == 0
+
+
+def test_a_fifth_shadow_is_skipped_with_a_named_reason() -> None:
+    """Design §4.7 caps live shadows at four. The fifth waits its turn with a
+    reason of its own — a silent skip would read as a broken row."""
+    hook = _hook_qr(1, ".claude/hooks/a.sh")
+    other = _qr(2, "art/x.md")
+
+    ready, skipped = split_ready(
+        (hook, other),
+        doors=_ALL_OPEN,
+        live_shadows=4,
+        shadow_hooks=frozenset({".claude/hooks/a.sh"}),
+        shadow_cap=4,
+    )
+
+    assert [s.reason for s in skipped] == ["shadow_cap"]
+    assert [r.repair_id for r in ready] == [2]
+
+
+def test_the_cap_does_not_touch_a_shadow_false_hook() -> None:
+    """C2: a hook off the lane installs no bundle, so the live-shadow count
+    has nothing to say about it."""
+    hook = _hook_qr(1, ".claude/hooks/a.sh")
+
+    ready, skipped = split_ready(
+        (hook,),
+        doors=_ALL_OPEN,
+        live_shadows=99,
+        shadow_hooks=frozenset(),
+        shadow_cap=4,
+    )
+
+    assert (len(ready), len(skipped)) == (1, 0)
+
+
+def test_the_cap_defaults_leave_every_existing_caller_untouched() -> None:
+    """The four new keyword arguments default to a cap of zero shadows, so
+    every call site that knows nothing about the ladder behaves as before."""
+    hook = _hook_qr(1, ".claude/hooks/a.sh")
+
+    ready, skipped = split_ready((hook,), doors=_ALL_OPEN)
+
+    assert (len(ready), len(skipped)) == (1, 0)
