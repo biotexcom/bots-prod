@@ -244,6 +244,11 @@ JSON
   hang) sleep "${CLAUDE_SHIM_HANG_S:-3671}"; exit 0 ;;
   garbage) printf 'not json at all\n' ;;
   crash) printf 'segfault-ish stderr\n' >&2; exit 3 ;;
+  # The CLI's own budget-cap shape (run 77): nonzero exit, is_error envelope on
+  # stdout, REAL cost and turns, and the token counters left at zero.
+  budget) printf '%s\n' '{"is_error":true,"subtype":"error_max_budget_usd",' \
+    '"num_turns":16,"total_cost_usd":1.77,' \
+    '"usage":{"input_tokens":0,"output_tokens":0}}' | tr -d '\n'; printf '\n'; exit 1 ;;
 esac
 exit 0
 """

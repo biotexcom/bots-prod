@@ -12,6 +12,7 @@ Every finding carries the probe that will re-prove it (C3): drift gets a
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -24,7 +25,7 @@ import structlog
 
 from tooling.selfheal.engine.home_estate import passport_audit_seed
 from tooling.selfheal.engine.repair_queue import is_home_skill
-from tooling.selfheal.model import FoundBy, RepairStatus
+from tooling.selfheal.model import CloseLabel, FoundBy, RepairStatus
 from tooling.selfheal.store import RepairSeed, SelfhealStore
 
 logger = structlog.get_logger(__name__)
@@ -333,6 +334,10 @@ async def run_checker(
 #: A run whose report nobody rendered for this long re-escalates itself.
 UNREPORTED_RUN_DAYS = 7
 
+#: ONE dedup key for the whole condition (Alertmanager `group_by` /
+#: PagerDuty `dedup_key`): the offending runs ride inside the row.
+_REPORT_DEBT_KEY = "unreported-reports"
+
 _UNREPORTED_RUNS = """\
 SELECT r.id, (r.finished_at IS NULL) AS never_finished FROM runs r
 WHERE ((r.finished_at IS NOT NULL
@@ -368,54 +373,95 @@ async def find_unreported_runs(
     now: datetime,
     days: int = UNREPORTED_RUN_DAYS,
 ) -> int:
-    """Queue a repair for every run whose report was never rendered.
+    """Keep ONE self-resolving finding for «reports the owner never saw».
 
-    PagerDuty's law: an ack must never permanently silence an unresolved
-    thing. The report flag can be cleared only by the store call that also
-    stamps `report_shown`, so a MISSING metric means the report genuinely
-    never happened — and a skipped report becomes a repair the machine queues
-    against itself (S4).
+    An alert is a LIVE query, not a record of a past event (Alertmanager's
+    `resolved`, PagerDuty's resolve, Jira's condition-close): the condition is
+    re-evaluated every pass, one row carries every offending run inside it, and
+    the row closes ITSELF the moment the query goes empty. Never by a timer —
+    that is the stale-bot anti-pattern, which hides debt instead of paying it.
+
+    Run 77 taught this the expensive way: three per-run rows (741/742/743)
+    burned six fixer sessions on a task no headless fixer can do — rendering
+    the report is the ATTENDED session's job, and «run 5 finished unreported
+    nine days ago» is a frozen past fact no edit can ever make false.
+
+    PagerDuty's law still holds underneath: an ack must never permanently
+    silence an unresolved thing. The report flag is cleared only by the store
+    call that also stamps `report_shown`, so a MISSING metric means the report
+    genuinely never happened.
     """
-    opened = 0
-    for row in await pool.fetch(_UNREPORTED_RUNS, now, days):
-        stale_run = row["id"]
-        if row["never_finished"]:
-            evidence = (
-                f"Run {stale_run} started more than {days} days ago and never "
-                f"finished — the close-out crashed or the process died, so its "
-                f"outcome never reached the owner."
-            )
-            action = (
-                f"Investigate why run {stale_run} never closed (journalctl), "
-                f"close the row by hand (status='failed', finished_at=now()), "
-                f"then render whatever report its repair rows support."
-            )
-        else:
-            evidence = (
-                f"Run {stale_run} finished more than {days} days ago and no "
-                f"`report_shown` metric exists for it, so its outcome never "
-                f"reached the owner. The chat report is his only channel."
-            )
-            action = (
-                f"Render the pending report for run {stale_run} per "
-                f"selfheal.md §Report, then call mark_report_shown({stale_run})."
-            )
-        inserted = await store.insert_repair_seed(
-            RepairSeed(
-                seed_key=f"unreported-run-{stale_run}",
-                found_by=FoundBy.CHECKER,
-                repair_class="report_missing",
-                red_evidence=evidence,
-                status=RepairStatus.OPEN,
-                artifact_path=".claude/rules/selfheal.md",
-                probe=_report_probe(stale_run),
-                action=action,
-                meta={"run_id": run_id, "unreported_run": stale_run},
-            )
+    stale = await pool.fetch(_UNREPORTED_RUNS, now, days)
+    if not stale:
+        return await _resolve_report_finding(pool, store, run_id=run_id)
+    ids = [int(row["id"]) for row in stale]
+    stuck = [int(row["id"]) for row in stale if row["never_finished"]]
+    evidence = (
+        f"Reports the owner never saw: run(s) {_id_list(ids)} finished (or died) "
+        f"more than {days} days ago with no `report_shown` metric, so their "
+        f"outcome never reached him — the chat report is his only channel."
+        + (
+            f" Of these, run(s) {_id_list(stuck)} never closed at all: the "
+            f"close-out crashed or the process died."
+            if stuck
+            else ""
         )
-        if inserted is not None:
-            opened += 1
-            logger.info(
-                "unreported_run_queued", run_id=run_id, unreported_run=stale_run
-            )
-    return opened
+    )
+    action = (
+        "ATTENDED SESSION ONLY — a headless fixer cannot render a chat report. "
+        "Render one catch-up report covering every run listed above per "
+        "selfheal.md §Report, then call mark_report_shown for each. This row "
+        "closes itself on the next checker pass once the metrics exist."
+    )
+    inserted = await store.insert_repair_seed(
+        RepairSeed(
+            seed_key=_REPORT_DEBT_KEY,
+            found_by=FoundBy.CHECKER,
+            repair_class="report_missing",
+            red_evidence=evidence,
+            # PROPOSAL, not open: the fixer queue reads `open`, and paging an
+            # agent for work only a human-facing session can do is the alert
+            # every SRE guide says to delete rather than re-attempt.
+            status=RepairStatus.PROPOSAL,
+            artifact_path=".claude/rules/selfheal.md",
+            probe=_report_probe(ids[0]),
+            action=action,
+            meta={"run_id": run_id, "unreported_runs": ids},
+        )
+    )
+    if inserted is None:
+        # Already firing: refresh the instance list, never file a second row.
+        await pool.execute(
+            "UPDATE repairs SET red_evidence = $2, "
+            "meta = meta || jsonb_build_object('unreported_runs', $3::jsonb), "
+            "updated_at = now() "
+            "WHERE meta ->> 'seed_key' = $1 AND status <> 'closed'",
+            _REPORT_DEBT_KEY,
+            evidence,
+            json.dumps(ids),
+        )
+        return 0
+    logger.info("unreported_runs_queued", run_id=run_id, unreported=ids)
+    return 1
+
+
+def _id_list(ids: list[int]) -> str:
+    return ", ".join(str(i) for i in ids)
+
+
+async def _resolve_report_finding(
+    pool: asyncpg.Pool, store: SelfhealStore, *, run_id: int
+) -> int:
+    """Close the open finding when the condition no longer holds."""
+    rows = await pool.fetch(
+        "SELECT id FROM repairs WHERE meta ->> 'seed_key' = $1 AND status <> 'closed'",
+        _REPORT_DEBT_KEY,
+    )
+    for row in rows:
+        await store.close_repair(
+            int(row["id"]),
+            label=CloseLabel.OBSOLETE,
+            reason="every run's report is stamped — the condition cleared itself",
+        )
+        logger.info("unreported_runs_resolved", run_id=run_id, repair_id=row["id"])
+    return 0

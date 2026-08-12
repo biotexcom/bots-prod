@@ -750,6 +750,12 @@ async def _run_workload(
     tally: _Tally,
 ) -> None:
     doors = await store.get_state("doors") or "unset"
+    # Stamped the moment it is READ, not at the end of the happy path: the
+    # defer branch below returns early, and run 76 printed the dataclass
+    # default `doors=closed` at the owner while the state read `open` — a
+    # false "the machine is stopped" in the one line he reads. One source of
+    # truth for the summary, never a local default.
+    tally.doors = doors
     if doors == "open":
         # ONLY with the doors open: a dormant run spawns no fixers, so
         # probing the fixer launch path would be pure noise.
@@ -1258,9 +1264,11 @@ async def _verify_and_land(
     spec = parse_probe(repair.probe)
     assert spec is not None  # split_ready admitted only parseable probes
     rerun_output, fact_green = await _rerun_probe(spec, worktree)
-    diff = ""
-    if spec.tier == "model_opinion":
-        diff = await _branch_diff(config.repo_root, branch)
+    # BOTH tiers (run 77): the fact tier used to send the rerun transcript
+    # alone, and every shadow-lane hook verdict died on it — a green check
+    # proves the check passed, never that the prescription was implemented.
+    # The diff is the evidence; the transcript is its companion.
+    diff = await _branch_diff(config.repo_root, branch)
 
     verdict, verdict_reason, verifier = await _ask_verifier(
         context, spec, rerun_output, diff, repair, paths_note=paths_note

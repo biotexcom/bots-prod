@@ -105,11 +105,19 @@ def is_env_death(outcome: ClaudeOutcome) -> bool:
     """The process died without doing ANY paid work (design ee25a8030 §4.3).
 
     Covers run 71's root-check exit-1, run 73's argv spawn death and run 74's
-    OOM SIGKILL by construction: a real attempt always burns tokens. A TIMEOUT
-    is deliberately excluded — 45 minutes of work happened, so it stays a real
-    attempt (conservative in the direction that never hides a bad fixer).
+    OOM SIGKILL by construction. A TIMEOUT is deliberately excluded — 45
+    minutes of work happened, so it stays a real attempt (conservative in the
+    direction that never hides a bad fixer).
+
+    EVERY progress signal counts, not just tokens (run 77): repairs 772/773
+    ran 16 and 25 turns for ~$1.7 each and then hit their own budget cap, and
+    the CLI's error envelope leaves the token counters at zero on that path —
+    so a tokens-only test read two real attempts as spawn deaths and aborted a
+    healthy run. Reading death out of an unfilled counter is the sentinel-value
+    trap; cost and turns are the explicit signals the envelope does carry.
     """
-    return not outcome.ok and outcome.tokens == 0 and outcome.error != "timeout"
+    did_work = outcome.tokens > 0 or outcome.cost_usd > 0 or outcome.num_turns > 0
+    return not outcome.ok and not did_work and outcome.error != "timeout"
 
 
 async def run_claude(launch: Launch, *, claude_bin: str = "claude") -> ClaudeOutcome:
@@ -166,7 +174,12 @@ async def run_claude(launch: Launch, *, claude_bin: str = "claude") -> ClaudeOut
             # The text rides ON the outcome, not only in the log: the preflight
             # classifier reads `error` to tell a rate limit from a dead
             # environment, and a bare "exit 1" says neither (design ee25a8030 §4.1).
-            return _failed(f"exit {proc.returncode}: {err} {out}".strip())
+            failure = _failed(f"exit {proc.returncode}: {err} {out}".strip())
+            # …and so does the WORK the dead session had already done: the
+            # budget-cap envelope carries real `total_cost_usd`/`num_turns`
+            # while leaving the token counters at zero, and `is_env_death`
+            # must see them or it calls a real attempt a spawn death (run 77).
+            return _with_progress(failure, stdout.decode(errors="replace"))
         return _parse_outcome(stdout.decode(errors="replace"))
     finally:
         for path in spilled:
@@ -185,6 +198,28 @@ def _kill_process_group(pid: int) -> None:
 def _failed(error: str) -> ClaudeOutcome:
     """The shared failure shape, distinguished only by its `error` reason."""
     return replace(_FAILED, error=error)
+
+
+def _with_progress(failure: ClaudeOutcome, stdout: str) -> ClaudeOutcome:
+    """Carry any progress the dead session's envelope still reports.
+
+    Best-effort by design: a crash with no JSON on stdout leaves the zeros
+    (a true spawn death), so the fail-closed shape is unchanged.
+    """
+    try:
+        raw = json.loads(stdout)
+    except (json.JSONDecodeError, ValueError):
+        return failure
+    if not isinstance(raw, dict):
+        return failure
+    cost = raw.get("total_cost_usd")
+    turns = raw.get("num_turns")
+    return replace(
+        failure,
+        cost_usd=float(cost) if isinstance(cost, int | float) else 0.0,
+        num_turns=int(turns) if isinstance(turns, int) else 0,
+        raw=raw,
+    )
 
 
 def _parse_outcome(stdout: str) -> ClaudeOutcome:

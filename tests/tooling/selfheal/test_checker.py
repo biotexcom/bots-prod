@@ -576,8 +576,11 @@ async def test_a_run_stuck_running_for_seven_days_becomes_a_finding(
         "SELECT status, red_evidence FROM repairs WHERE repair_class = 'report_missing'"
     )
     assert row is not None
-    assert row["status"] == "open"
-    assert "never finished" in row["red_evidence"]
+    # PROPOSAL, not open (run 77): the fixer queue reads `open`, and only an
+    # ATTENDED session can render a chat report — paging an agent for it burned
+    # six sessions across three rows before this changed.
+    assert row["status"] == "proposal"
+    assert "never closed at all" in row["red_evidence"]
 
 
 def test_the_report_probe_is_valid_bash(tmp_path: Path) -> None:
@@ -606,12 +609,15 @@ async def test_a_run_unreported_for_seven_days_becomes_a_finding(
 
     assert opened == 1
     row = await selfheal_pool.fetchrow(
-        "SELECT status, action, probe FROM repairs "
+        "SELECT status, action, red_evidence, probe FROM repairs "
         "WHERE repair_class = 'report_missing'"
     )
     assert row is not None
-    assert row["status"] == "open"
-    assert str(stale) in row["action"]
+    assert row["status"] == "proposal"
+    # The offending run rides in the EVIDENCE now; the action names the human
+    # who can act, because the row is one grouped condition, not one per run.
+    assert str(stale) in row["red_evidence"]
+    assert "ATTENDED SESSION ONLY" in row["action"]
 
 
 async def test_a_reported_run_produces_no_finding(
@@ -699,3 +705,68 @@ def test_the_fixed_regex_only_ever_loses_phantoms() -> None:
             assert re.search(re.escape(lost) + r"\w", text), (
                 f"{lost} disappeared and is no phantom"
             )
+
+
+async def test_many_unreported_runs_become_ONE_grouped_finding(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    """Run 77: three stale runs became three rows (741/742/743), each burning
+    two fixer attempts before parking.
+
+    One CONDITION is one alert: Alertmanager groups by labels, PagerDuty
+    dedups by key — the offending instances ride INSIDE the single row.
+    """
+    first = await _finished_run(selfheal_pool, days_ago=9)
+    second = await _finished_run(selfheal_pool, days_ago=11)
+    await store.upsert_artifact(
+        ArtifactSeed(path=".claude/rules/selfheal.md", world=World.DEV, kind=Kind.RULE)
+    )
+
+    opened = await find_unreported_runs(
+        selfheal_pool, store, run_id=second, now=datetime.now(UTC)
+    )
+
+    assert opened == 1
+    rows = await selfheal_pool.fetch(
+        "SELECT red_evidence, status FROM repairs WHERE repair_class = 'report_missing'"
+    )
+    assert len(rows) == 1
+    assert str(first) in rows[0]["red_evidence"]
+    assert str(second) in rows[0]["red_evidence"]
+
+
+async def test_the_finding_resolves_itself_when_the_debt_is_paid(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    """An alert is a LIVE query, not a record of a past event: when the
+    condition stops holding it closes itself (Alertmanager `resolved`,
+    PagerDuty resolve, Jira condition-close) — never by a timer, which would
+    hide real debt (the stale-bot anti-pattern), and never by an agent
+    attempt, because no headless fixer can render a chat report to the owner.
+    """
+    stale = await _finished_run(selfheal_pool, days_ago=9)
+    await store.upsert_artifact(
+        ArtifactSeed(path=".claude/rules/selfheal.md", world=World.DEV, kind=Kind.RULE)
+    )
+    await find_unreported_runs(
+        selfheal_pool, store, run_id=stale, now=datetime.now(UTC)
+    )
+    await store.insert_metric(
+        scope="estate",
+        name="report_shown",
+        value=1.0,
+        recorded_at=datetime.now(UTC),
+        meta={"run_id": str(stale)},
+    )
+
+    opened = await find_unreported_runs(
+        selfheal_pool, store, run_id=stale, now=datetime.now(UTC)
+    )
+
+    assert opened == 0
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, close_label FROM repairs WHERE repair_class = 'report_missing'"
+    )
+    assert row is not None
+    assert row["status"] == "closed"
+    assert row["close_label"] == "obsolete"

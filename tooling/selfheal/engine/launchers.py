@@ -274,6 +274,9 @@ The probe registered for this repair:
 The conductor reran that probe mechanically after the fix. Its output:
 {rerun_output}
 
+The unified diff of the proposed fix:
+{diff}
+
 Green ONLY if the evidence shows the prescription implemented in full; a
 partially implemented prescription is red, with the missing parts named in
 your reason. Answer with the JSON verdict schema.
@@ -540,6 +543,27 @@ def build_preflight_launch(*, repo_root: Path) -> Launch:
     )
 
 
+#: The diff's own share of the verifier prompt. Bounded per COMPONENT (the
+#: practitioner standard for feeding diffs to a model), never blind-cut: an
+#: unmarked truncation reads to the judge as work that was never done.
+DIFF_BUDGET_BYTES = 60_000
+_DIFF_TRUNCATED = (
+    "\n… [diff truncated at {kept} of {total} bytes — judge the hunks shown; "
+    "their absence below is TRUNCATION, not missing work]"
+)
+
+
+def _bounded_diff(diff: str) -> str:
+    """Fit the diff into its budget, and SAY SO when it does not fit."""
+    if not diff:
+        return "(no diff captured)"
+    raw = diff.encode()
+    if len(raw) <= DIFF_BUDGET_BYTES:
+        return diff
+    kept = raw[:DIFF_BUDGET_BYTES].decode(errors="ignore")
+    return kept + _DIFF_TRUNCATED.format(kept=DIFF_BUDGET_BYTES, total=len(raw))
+
+
 def build_verifier_launch(
     *,
     spec: ProbeSpec,
@@ -570,6 +594,15 @@ def build_verifier_launch(
             paths_note=_paths_block(paths_note, for_fixer=False),
             probe_body=spec.body,
             rerun_output=rerun_output or "(no output captured)",
+            # Run 77: the fact tier shipped the transcript ALONE and every
+            # shadow-lane hook verdict came back red for it — «a green admit
+            # shows the battery passes against the candidate; it does not show
+            # the prescription was implemented in full». The diff is the
+            # evidence unit everywhere (SWE-bench grades the patch; the
+            # GitHub/Gerrit review models carry diff hunks); a passing check is
+            # a proxy, and judging a proxy alone is Goodhart's law with a
+            # verdict attached.
+            diff=_bounded_diff(diff),
             shadow=shadow,
             third_party=third_party,
         )
@@ -578,7 +611,7 @@ def build_verifier_launch(
             prescription=rubric,
             paths_note=_paths_block(paths_note, for_fixer=False),
             probe_body=spec.body,
-            diff=diff,
+            diff=_bounded_diff(diff),
             shadow=shadow,
             third_party=third_party,
         )

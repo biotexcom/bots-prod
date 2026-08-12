@@ -791,3 +791,47 @@ def test_a_verifier_off_the_lane_carries_no_shadow_block() -> None:
     )
 
     assert "SHADOW LANE" not in launch.argv[2]
+
+
+def test_the_fact_tier_verifier_also_sees_the_diff(tmp_path: Path) -> None:
+    """Run 77: four hook verdicts died on transcript-only evidence.
+
+    The shadow lane's repairs carry a `cmd:` probe, so they judge on the FACT
+    tier — which shipped the rerun transcript and nothing else. The verifier
+    refused, verbatim and correctly: «a green admit shows the battery passes
+    against the candidate; it does not show the prescription was implemented
+    in full». Industry practice is unanimous (SWE-bench grades the unified
+    diff; GitHub/Gerrit review models carry diff hunks; Google's reviewer
+    guide says the changed lines alone are not enough): the diff is the
+    evidence, the test output is its companion — never its replacement.
+    """
+    launch = build_verifier_launch(
+        spec=ProbeSpec(tier="fact", body="selfheal-shadow --admit"),
+        rerun_output="ADMITTED — battery is green against the candidate",
+        diff="--- a/.claude/hooks/x.sh\n+++ b/.claude/hooks/x.sh\n+the candidate line",
+        red_evidence_present=False,
+        cwd=tmp_path,
+        limits=FROZEN_LIMITS,
+        prescription="do the thing",
+    )
+    prompt = launch.argv[2]
+    assert "the candidate line" in prompt
+    assert "ADMITTED" in prompt
+
+
+def test_an_oversized_diff_is_bounded_with_an_honest_marker(tmp_path: Path) -> None:
+    """A budget per component, never a blind cut: the verifier must SEE that
+    it is judging a truncated diff, or it reads the tail's absence as absence
+    of work."""
+    launch = build_verifier_launch(
+        spec=ProbeSpec(tier="fact", body="selfheal-shadow --admit"),
+        rerun_output="ok",
+        diff="+x" * 200_000,
+        red_evidence_present=False,
+        cwd=tmp_path,
+        limits=FROZEN_LIMITS,
+        prescription="do the thing",
+    )
+    prompt = launch.argv[2]
+    assert len(prompt.encode()) < 200_000
+    assert "truncated" in prompt.lower()

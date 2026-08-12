@@ -2795,3 +2795,29 @@ async def test_a_shadow_rider_is_planned_when_the_cap_has_room(
 
     assert tally.planned == 1
     assert attempted[:1] == [repair_id]
+
+
+async def test_a_deferred_run_reports_the_live_doors_state(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Run 76 printed `doors=closed` while state.doors read `open`.
+
+    The defer path returned before the tally ever read the live value, so the
+    owner-facing summary rendered the dataclass default — a false "the machine
+    is stopped" in the ONE line he reads. The summary must read the same state
+    every other path reads (single source of truth), never a local default.
+    """
+    await _seed_repair(selfheal_pool, probe="cmd: true")
+    await _open_doors(selfheal_pool)
+    monkeypatch.setattr(conductor_mod, "run_preflight", _defer_next_run)
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, skip_works=True), pool=selfheal_pool
+    )
+
+    assert summary.status == "deferred"
+    assert summary.doors == "open"

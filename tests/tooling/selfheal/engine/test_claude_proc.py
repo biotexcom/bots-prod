@@ -181,3 +181,48 @@ def test_is_env_death_truth_table(
     )
 
     assert is_env_death(outcome) is expected
+
+
+@pytest.mark.parametrize(
+    ("cost", "turns", "expected"),
+    [(1.77, 16, False), (0.0, 3, False), (0.0, 0, True)],
+    ids=["spent-money", "took-turns", "truly-dead"],
+)
+def test_partial_progress_outranks_the_empty_token_counter(
+    cost: float, turns: int, expected: bool
+) -> None:
+    """Run 77: repairs 772/773 ran 16 and 25 turns and spent ~$1.7 each, then
+    hit their own budget cap mid tool_use. The CLI's error envelope leaves the
+    TOKEN counter at 0 on that path, so `tokens == 0` read two real attempts as
+    spawn deaths and two-in-a-row aborted a healthy run.
+
+    Classify on explicit signals (Kubernetes podFailurePolicy reads the exit
+    code/reason; Temporal separates application from platform failure), never
+    on an absent metric — that is the sentinel-value trap: 0 means both «spent
+    nothing» and «never filled in».
+    """
+    outcome = ClaudeOutcome(
+        ok=False,
+        session_id=None,
+        cost_usd=cost,
+        tokens=0,
+        num_turns=turns,
+        result_text="",
+        raw=None,
+        error="exit 1: budget",
+    )
+
+    assert is_env_death(outcome) is expected
+
+
+async def test_a_nonzero_exit_keeps_the_envelopes_cost_and_turns(
+    claude_shim: Path, tmp_path: Path
+) -> None:
+    """The CLI ships cost/turns in its error envelope — read them instead of
+    inferring death from the token field it never fills on that path."""
+    outcome = await run_claude(_launch(tmp_path, "budget"), claude_bin=str(claude_shim))
+
+    assert outcome.ok is False
+    assert outcome.cost_usd > 0
+    assert outcome.num_turns > 0
+    assert is_env_death(outcome) is False
