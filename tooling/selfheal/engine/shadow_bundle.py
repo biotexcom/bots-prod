@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import Literal, get_args
+from typing import Literal, TypeIs, get_args
 
 import structlog
 
@@ -242,10 +242,15 @@ def parse_shadow_events(lines: Iterable[str], *, hook: str) -> tuple[ShadowEvent
             continue
         try:
             event = _parse_event(line)
-        except (json.JSONDecodeError, KeyError, ValueError, TypeError):
+        except ValueError:
+            # ValueError ONLY — `json.JSONDecodeError` is one, and `_parse_event`
+            # raises it for every malformed shape. `KeyError`/`TypeError` are
+            # deliberately NOT caught: those would be bugs in the parser itself,
+            # and counting them as torn lines would silently shrink the rung's
+            # window instead of failing loudly.
             unparseable += 1
             continue
-        if event is not None and event.hook == hook:
+        if event.hook == hook:
             events.append(event)
     if unparseable:
         logger.warning("shadow_events_unparseable", hook=hook, count=unparseable)
@@ -325,20 +330,38 @@ def evaluate_rung(
     return RungVerdict(clean=True, reason="")
 
 
-def _parse_event(line: str) -> ShadowEvent | None:
+def _is_verdict(value: object) -> TypeIs[ShadowVerdict]:
+    """Narrow a foreign JSON value to the closed verdict set."""
+    return value in _VERDICTS
+
+
+def _parse_event(line: str) -> ShadowEvent:
+    """One event line, or ValueError — the ONE failure this parser reports.
+
+    Every missing or wrong-shaped field is a `.get()` plus an explicit guard,
+    never a `KeyError` the caller has to catch: a bare KeyError could just as
+    well come from a bug in here, and the caller must be able to tell a torn
+    line from a broken parser.
+    """
     payload = json.loads(line)
     if not isinstance(payload, dict):
         raise ValueError("an event line must hold a JSON object")
-    verdict = payload["verdict"]
-    if verdict not in _VERDICTS:
+    verdict = payload.get("verdict")
+    if not _is_verdict(verdict):
         raise ValueError(f"unknown verdict {verdict!r}")
-    stage = payload["stage"]
+    stage = payload.get("stage")
     if stage not in tuple(ShadowStage):
         raise ValueError(f"unknown stage {stage!r}")
+    hook = payload.get("hook")
+    if not isinstance(hook, str) or not hook:
+        raise ValueError(f"an event line has no hook: {hook!r}")
+    raw_ts = payload.get("ts")
+    if not isinstance(raw_ts, str):
+        raise ValueError(f"an event line has no timestamp: {raw_ts!r}")
     tag = payload.get("tag")
     return ShadowEvent(
-        ts=datetime.fromisoformat(str(payload["ts"]).replace("Z", "+00:00")),
-        hook=str(payload["hook"]),
+        ts=datetime.fromisoformat(raw_ts.replace("Z", "+00:00")),
+        hook=hook,
         stage=ShadowStage(stage),
         verdict=verdict,
         tag=tag if isinstance(tag, str) and tag else None,

@@ -148,7 +148,6 @@ def admit_candidate(*, repo_root: Path, hook_path: str) -> AdmitResult:
 class ShadowLegSummary:
     """What one Saturday did to the live ladders."""
 
-    ingested: int = 0
     disabled: int = 0
     promoted: int = 0
     enforced: int = 0
