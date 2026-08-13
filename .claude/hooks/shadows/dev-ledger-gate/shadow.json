@@ -1,0 +1,14 @@
+{
+  "stage": "shadow",
+  "repair_id": 1001,
+  "expected_divergences": [
+    {
+      "tag": "brain-sync-message-from-file",
+      "description": "a commit whose message comes from -F/--file and carries the 'brain-sync:' token THERE — never on the command line — now passes: exit 2 -> 0"
+    },
+    {
+      "tag": "brain-sync-token-outside-message",
+      "description": "a 'brain-sync:' token that sits on the command line but not in the resolved message — including when the message file cannot be read — no longer passes: exit 0 -> 2"
+    }
+  ]
+}

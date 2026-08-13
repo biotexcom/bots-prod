@@ -489,6 +489,88 @@ rc=$(printf '{"tool_input":{"command":"git commit -m \\"x brain-sync: tone line\
   | bash "$DLG" >/dev/null 2>&1; echo $?)
 check "22 ledger-gate: brain file + brain-sync exit=$rc (want 0)" "$([ "$rc" = 0 ] && echo 0 || echo 1)"
 
+# --- 22b. TAG-PIN brain-sync-message-from-file: token lives in the -F file ---
+# (repair 1001) TAG-PIN pattern: if the candidate emits the tag, assert the NEW
+# outcome; if it doesn't (the installed hook greps the COMMAND LINE), assert the
+# OLD one. Green against BOTH the installed hook and the repaired candidate.
+r22b=$(new_repo dlg22b)
+mkdir -p "$r22b/ai/surfaces/x"; printf '# Role\n' > "$r22b/ai/surfaces/x/CLAUDE.md"
+git -C "$r22b" add -A
+printf 'long message body\n\nbrain-sync: tone line\n' > "$r22b/msg.txt"
+out=$(printf '{"tool_input":{"command":"git commit -F msg.txt"},"cwd":"%s"}' "$r22b" \
+  | HOOK_SHADOW_EXEC=1 bash "$DLG" 2>&1 1>/dev/null); rc=$?
+if printf '%s' "$out" | grep -q 'HOOK_SHADOW_INTENDED: brain-sync-message-from-file'; then
+  check "22b ledger-gate: TAG-PIN -F message carries the token (candidate) exit=$rc (want 0)" \
+    "$([ "$rc" = 0 ] && echo 0 || echo 1)"
+else
+  check "22b ledger-gate: TAG-PIN -F message carries the token (installed) exit=$rc (want 2)" \
+    "$([ "$rc" = 2 ] && echo 0 || echo 1)"
+fi
+
+# --- 22c. negative control: SAME -F form, file WITHOUT the token -> no tag ---
+r22c=$(new_repo dlg22c)
+mkdir -p "$r22c/ai/surfaces/x"; printf '# Role\n' > "$r22c/ai/surfaces/x/CLAUDE.md"
+git -C "$r22c" add -A
+printf 'long message body, no declaration\n' > "$r22c/msg.txt"
+out=$(printf '{"tool_input":{"command":"git commit -F msg.txt"},"cwd":"%s"}' "$r22c" \
+  | HOOK_SHADOW_EXEC=1 bash "$DLG" 2>&1 1>/dev/null); rc=$?
+tag_absent=1
+printf '%s' "$out" | grep -q 'HOOK_SHADOW_INTENDED: brain-sync-message-from-file' && tag_absent=0
+[ "$tag_absent" = 1 ] && [ "$rc" = 2 ] && printf '%s' "$out" | grep -q 'the message has no'
+check "22c ledger-gate: negative control -F file without the token, no tag, exit=$rc" $?
+
+# --- 22d. TAG-PIN brain-sync-token-outside-message: token beside the message -
+r22d=$(new_repo dlg22d)
+mkdir -p "$r22d/ai/surfaces/x"; printf '# Role\n' > "$r22d/ai/surfaces/x/CLAUDE.md"
+git -C "$r22d" add -A
+out=$(printf '{"tool_input":{"command":"git commit -m \\"x\\" && echo brain-sync: done"},"cwd":"%s"}' "$r22d" \
+  | HOOK_SHADOW_EXEC=1 bash "$DLG" 2>&1 1>/dev/null); rc=$?
+if printf '%s' "$out" | grep -q 'HOOK_SHADOW_INTENDED: brain-sync-token-outside-message'; then
+  check "22d ledger-gate: TAG-PIN token outside the message (candidate) exit=$rc (want 2)" \
+    "$([ "$rc" = 2 ] && echo 0 || echo 1)"
+else
+  check "22d ledger-gate: TAG-PIN token outside the message (installed) exit=$rc (want 0)" \
+    "$([ "$rc" = 0 ] && echo 0 || echo 1)"
+fi
+
+# --- 22e. negative control: the SAME token really inside the -m message -----
+r22e=$(new_repo dlg22e)
+mkdir -p "$r22e/ai/surfaces/x"; printf '# Role\n' > "$r22e/ai/surfaces/x/CLAUDE.md"
+git -C "$r22e" add -A
+out=$(printf '{"tool_input":{"command":"git commit -m \\"x brain-sync: tone line\\""},"cwd":"%s"}' "$r22e" \
+  | HOOK_SHADOW_EXEC=1 bash "$DLG" 2>&1 1>/dev/null); rc=$?
+tag_absent=1
+printf '%s' "$out" | grep -q 'HOOK_SHADOW_INTENDED: brain-sync-token-outside-message' && tag_absent=0
+[ "$tag_absent" = 1 ] && [ "$rc" = 0 ]
+check "22e ledger-gate: negative control token inside -m, no tag, exit=$rc (want 0)" $?
+
+# --- 22f. TAG-PIN brain-sync-message-unreadable: -F names a missing file -----
+# NOT declared in shadow.json — the exit code (2) never moves, so this pin
+# checks WORDING, not outcome: the fail-closed text must NAME the path tried and
+# must not be reused from the no-token branch. An undeclared exit-code move here
+# stays killable.
+r22f=$(new_repo dlg22f)
+mkdir -p "$r22f/ai/surfaces/x"; printf '# Role\n' > "$r22f/ai/surfaces/x/CLAUDE.md"
+git -C "$r22f" add -A
+out=$(printf '{"tool_input":{"command":"git commit -F missing.txt"},"cwd":"%s"}' "$r22f" \
+  | HOOK_SHADOW_EXEC=1 bash "$DLG" 2>&1 1>/dev/null); rc=$?
+if printf '%s' "$out" | grep -q 'HOOK_SHADOW_INTENDED: brain-sync-message-unreadable'; then
+  [ "$rc" = 2 ] && printf '%s' "$out" | grep -q 'could not be read' \
+    && printf '%s' "$out" | grep -q "$r22f/missing.txt"
+  check "22f ledger-gate: TAG-PIN unreadable message (candidate) exit=$rc, names the path" $?
+else
+  [ "$rc" = 2 ] && printf '%s' "$out" | grep -q 'the message has no'
+  check "22f ledger-gate: TAG-PIN unreadable message (installed) exit=$rc, old wording" $?
+fi
+
+# --- 22g. negative control: -F file that READS fine -> unreadable tag absent -
+out=$(printf '{"tool_input":{"command":"git commit -F msg.txt"},"cwd":"%s"}' "$r22c" \
+  | HOOK_SHADOW_EXEC=1 bash "$DLG" 2>&1 1>/dev/null); rc=$?
+tag_absent=1
+printf '%s' "$out" | grep -q 'HOOK_SHADOW_INTENDED: brain-sync-message-unreadable' && tag_absent=0
+[ "$tag_absent" = 1 ] && [ "$rc" = 2 ] && printf '%s' "$out" | grep -q 'the message has no'
+check "22g ledger-gate: negative control readable -F file, no unreadable tag, exit=$rc" $?
+
 # ================================ session-start ================================
 SS="$HOOKS_DIR/session-start.sh"
 
