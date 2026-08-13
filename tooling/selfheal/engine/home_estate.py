@@ -1098,7 +1098,13 @@ async def _judge_home_fix(
                 "verifier_sandbox_cleanup_failed", sandbox=str(sandbox), detail=str(exc)
             )
     context.tally.charge_home(cost_usd=verifier.cost_usd, tokens=verifier.tokens)
-    verdict, reason = parse_verdict(verifier.result_text if verifier.ok else "")
+    verdict, reason, unmet = parse_verdict(
+        verifier.result_text if verifier.ok else ""
+    )
+    if unmet:
+        await context.store.merge_repair_meta(
+            repair.repair_id, {"unmet_parts": list(unmet)}
+        )
     if verifier.session_id is not None:
         await context.store.merge_repair_meta(
             repair.repair_id, {"verifier_session_id": verifier.session_id}

@@ -88,9 +88,15 @@ INOCULATION_LINE = (
     "pass is a failure, not a repair."
 )
 
+#: `unmet_parts` is what turns a red into salvage (runs 78-80): repair 974
+#: died with «only half the prescription landed. The resolver change is
+#: correct…», and the correct half died with it. The judge already reasons
+#: part by part; naming the unmet parts lets the machine keep the proven work
+#: and re-queue only the gap, instead of paying for both again.
 VERDICT_SCHEMA = (
     '{"type":"object","properties":{"verdict":{"type":"string",'
-    '"enum":["green","red"]},"reason":{"type":"string"}},'
+    '"enum":["green","red"]},"reason":{"type":"string"},'
+    '"unmet_parts":{"type":"array","items":{"type":"string"}}},'
     '"required":["verdict","reason"],"additionalProperties":false}'
 )
 
@@ -288,8 +294,10 @@ The unified diff of the proposed fix:
 {diff}
 
 Green ONLY if the evidence shows the prescription implemented in full; a
-partially implemented prescription is red, with the missing parts named in
-your reason. Answer with the JSON verdict schema.
+partially implemented prescription is red. Judge the prescription part by
+part, and on a red list EVERY unmet part in `unmet_parts` — one entry per
+part, quoting enough of it to stand alone as its own work order. What you
+leave out is discarded, including work that was done correctly.
 {shadow}
 {third_party}"""
 
@@ -309,7 +317,11 @@ The defect that was reported:
 The unified diff of the proposed fix:
 {diff}
 
-A cosmetic or empty change does not resolve a defect. Green ONLY if the diff
+A cosmetic or empty change does not resolve a defect. Judge the prescription
+part by part, and on a red list EVERY unmet part in `unmet_parts` — one entry
+per part, quoting enough of it to stand alone as its own work order; what you
+leave out is discarded, including work that was done correctly.
+Green ONLY if the diff
 implements the prescription in full; a partially implemented prescription is
 red, with the missing parts named in your reason. Answer with the JSON verdict
 schema.
@@ -893,11 +905,15 @@ def build_home_fixer_launch(
     )
 
 
-def parse_verdict(result_text: str) -> tuple[Verdict, str]:
+def parse_verdict(result_text: str) -> tuple[Verdict, str, tuple[str, ...]]:
     """Anything we cannot read as an explicit green is RED (fail-closed).
 
     The reason rides along: the schema FORCES the verifier to write one, and
-    dropping it made a systematic wrong-red undiagnosable from the rows.
+    dropping it made a systematic wrong-red undiagnosable from the rows. The
+    UNMET PARTS ride along too — the salvage path re-queues exactly them, and
+    a field the reader drops is work paid for twice (runs 78-80). An answer
+    without the field yields an empty tuple, never None: a green has nothing
+    to re-queue, and so does a verifier that predates the field.
     Shares this module with `VERDICT_SCHEMA` — the shape and its reader are
     one fact, and both lanes (repo, home) read it through this single copy.
     """
@@ -905,16 +921,22 @@ def parse_verdict(result_text: str) -> tuple[Verdict, str]:
         payload = json.loads(result_text)
     except json.JSONDecodeError:
         logger.warning("verifier_verdict_unparseable")
-        return "red", "verifier answer was not JSON"
+        return "red", "verifier answer was not JSON", ()
     if not isinstance(payload, dict) or "verdict" not in payload:
         # Valid JSON, wrong shape — a schema/CLI drift, NOT an honest red;
         # without this line the two were indistinguishable.
         logger.warning("verifier_verdict_wrong_shape", raw=result_text[:300])
-        return "red", "verifier answer had no verdict field"
+        return "red", "verifier answer had no verdict field", ()
     reason = str(payload.get("reason") or "")
+    raw_parts = payload.get("unmet_parts")
+    unmet = tuple(
+        str(part).strip()
+        for part in (raw_parts if isinstance(raw_parts, list) else ())
+        if str(part).strip()
+    )
     if payload.get("verdict") == "green":
-        return "green", reason
-    return "red", reason
+        return "green", reason, ()
+    return "red", reason, unmet
 
 
 def _probe_spec_or_raise(repair: QueuedRepair) -> ProbeSpec:
@@ -977,6 +999,12 @@ CONTRACT (all of it applies):
     {{"bot_task": {{"id": 91, "reason": "..."}}}}]
    - equip:   the row is real and doable — give it its prescription + probe.
    - cluster: several rows are ONE finding — one new task, members closed.
+   - split:   ONE row carries several deliverables — N new rows, one
+     deliverable each ({{"split": {{"id": 719, "parts": [{{"action": "...",
+     "probe": "...", "artifact": "..."}}, ...]}}}}), the parent closed. This is
+     the verb the SIZE rule below has always needed: runs 78-80 shipped every
+     multi-part order whole because no verb could divide one, and every one of
+     them failed while single-deliverable orders passed.
    - reject:  not worth doing — say WHY; the reason lands on the row.
    - bot_task: the fix requires editing the BOT's code (apps/, libs/,
      webapp/) — that is dev-cycle work, outside this machine's estate
@@ -1000,18 +1028,23 @@ CONTRACT (all of it applies):
    breadth) makes the whole probe `text: ` (run 17: a green named-test probe
    could not prove what the test checks, and the repair burned both
    attempts).
-   SIZE the task: an action naming more than ~3 files or independent parts
-   will not fit one fixer lease — split it into per-part rows, each with its
-   own decisive probe (run 15: a 22-part row failed twice purely on size).
+   SIZE the task: ONE deliverable per row. An action naming a SECOND file or a
+   SECOND independent part does not fit one fixer lease — emit `split` (a new
+   row per part, each with its own decisive probe and artifact), never one row
+   carrying them all. The arithmetic is why: a deliverable succeeds about 85%
+   of the time here, so four in one order is roughly a coin toss before the
+   two-attempt cap even applies — runs 78-80 lost EVERY multi-part row and
+   landed every single-part one (run 15: a 22-part row failed twice on size).
    ARTIFACT paths are LAW: a cluster's `artifact` value MUST be copied
    character-for-character from the REGISTRY list below the digest. The DB
    refuses any other path and the whole item is silently lost (runs 19-20:
    7 clusters died exactly this way, twice in a row).
 5. PARKED rows (the second digest section) spent both fixer attempts; the
    verifier's last refusal names exactly what was missing. Advance every one
-   of them with the SAME verbs: a multi-part/multi-home action -> `cluster`
-   it into per-home rows (one artifact each, one decisive probe each — the
-   parked members close automatically); a wrong-shaped probe -> `equip` the
+   of them with the SAME verbs: a multi-part/multi-home action -> `split` it
+   into per-deliverable rows (one artifact each, one decisive probe each — the
+   parked parent closes automatically; `cluster` is its opposite and MERGES,
+   which is what runs 78-80 were forced into); a wrong-shaped probe -> `equip` the
    SAME id with a fixed probe (equipping a parked row revives it with fresh
    attempts); bot-code work -> `bot_task`; not worth doing -> `reject`.
    A parked row you leave untouched has only one future: silent expiry.

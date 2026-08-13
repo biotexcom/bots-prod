@@ -292,3 +292,91 @@ def test_ingest_retro_never_raises_on_arbitrary_shapes(items: list[object]) -> N
         works_mod.ingest_retro(store, items, run_id=1)  # type: ignore[arg-type]
     )
     assert 0 <= written <= len(items)
+
+
+async def test_split_verb_turns_one_bundle_into_one_row_per_deliverable() -> None:
+    """The verb the retro never had (runs 78-80).
+
+    Its prompt has ordered splitting since f3 — «an action naming more than ~3
+    files or independent parts will not fit one fixer lease» — but the verb
+    table offered only `cluster`, which MERGES. The retro could not comply
+    with its own instruction, so every multi-part work order went out whole
+    and every one of them failed: 0.85 per deliverable compounds to ~0.5 over
+    four, and two attempts cannot beat that.
+
+    One parent row becomes N rows, each with ONE deliverable, its own probe
+    and its own artifact; the parent closes as `became_task`, like a cluster's
+    members do.
+    """
+    store = _RecordingStore()
+
+    written = await works_mod.ingest_retro(
+        store,
+        [
+            {
+                "split": {
+                    "id": 719,
+                    "parts": [
+                        {
+                            "action": "extend the refusal message with the route",
+                            "probe": "cmd: true",
+                            "artifact": ".claude/hooks/block-git-push.sh",
+                        },
+                        {
+                            "action": "let a dot-remote through, declare the tag",
+                            "probe": "cmd: true",
+                            "artifact": ".claude/hooks/block-git-push.sh",
+                        },
+                        {
+                            "action": "state the merge route in the sessions block",
+                            "probe": "text: dev-setup.md names the route",
+                            "artifact": ".claude/rules/dev-setup.md",
+                        },
+                    ],
+                }
+            }
+        ],
+        run_id=7,
+    )
+
+    assert written == 1
+    assert len(store.seeds) == 3
+    # Each child carries ONE deliverable and its own home.
+    assert [s.artifact_path for s in store.seeds] == [
+        ".claude/hooks/block-git-push.sh",
+        ".claude/hooks/block-git-push.sh",
+        ".claude/rules/dev-setup.md",
+    ]
+    assert all(s.status.value == "open" for s in store.seeds)
+    # Seed keys must differ, or the second child is silently dropped.
+    assert len({s.seed_key for s in store.seeds}) == 3
+    # The parent is retired exactly like a cluster's members.
+    assert [c[0] for c in store.closed] == [719]
+    assert store.closed[0][1] == "became_task"
+    assert "split into 3" in store.closed[0][2]
+
+
+async def test_a_split_with_one_part_is_refused() -> None:
+    """A split that splits nothing is a mis-shaped payload, not a no-op: it
+    would retire the parent and hand its work to a single child, losing the
+    parent's attempt history for no gain."""
+    store = _RecordingStore()
+
+    written = await works_mod.ingest_retro(
+        store,
+        [
+            {
+                "split": {
+                    "id": 5,
+                    "parts": [
+                        {"action": "do the one thing", "probe": "cmd: true",
+                         "artifact": ".claude/rules/x.md"}
+                    ],
+                }
+            }
+        ],
+        run_id=7,
+    )
+
+    assert written == 0
+    assert store.seeds == [] and store.closed == []

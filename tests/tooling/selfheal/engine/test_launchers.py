@@ -26,6 +26,7 @@ from tooling.selfheal.engine.launchers import (
     build_verifier_launch,
     deny_rules_for,
     parse_json_result,
+    parse_verdict,
 )
 from tooling.selfheal.engine.limits import FROZEN_LIMITS, EngineLimits
 from tooling.selfheal.engine.repair_queue import ProbeSpec, QueuedRepair
@@ -313,7 +314,11 @@ def test_retro_launch_is_read_only_and_carries_the_data_warning() -> None:
     # Equip rules from run 15: a cmd probe must be SHOWN red before it is
     # registered, and an action naming many parts must be split into rows.
     assert "PROVE the red" in prompt and "non-zero on the current tree" in prompt
-    assert "SIZE the task" in prompt and "split it into per-part rows" in prompt
+    # The SIZE rule now has a VERB behind it (runs 78-80): it orders one
+    # deliverable per row and names `split`, the verb whose absence made the
+    # old wording unfollowable.
+    assert "SIZE the task: ONE deliverable per row" in prompt
+    assert '"split"' in prompt
     # Run 16: bot-code findings leave the machine via their own verb.
     assert "Exactly four verbs exist" in prompt
     assert '"bot_task"' in prompt and "repairs the ESTATE only" in prompt
@@ -909,3 +914,50 @@ def test_a_single_part_prescription_gets_no_checklist(tmp_path: Path) -> None:
     )
 
     assert "PARTS CHECKLIST" not in launch.argv[2]
+
+
+def test_the_verdict_schema_carries_the_unmet_parts(tmp_path: Path) -> None:
+    """Partial completion must not throw away the completed part (runs 78-80).
+
+    Repair 974's refusal reads «only half the prescription landed. The
+    resolver change is correct…» — and the whole attempt died, taking the
+    correct half with it. The judge already reasons part by part; the schema
+    now COLLECTS that reasoning, so the machine can keep what was proven and
+    re-queue only what was missed, instead of discarding both.
+    """
+    launch = build_verifier_launch(
+        spec=ProbeSpec(tier="model_opinion", body="the rule reads wrong"),
+        rerun_output=None,
+        diff="--- a/x\n+++ b/x\n+fixed\n",
+        red_evidence_present=False,
+        cwd=tmp_path,
+        limits=FROZEN_LIMITS,
+        prescription="(a) do this; (b) do that",
+    )
+    schema = launch.argv[launch.argv.index("--json-schema") + 1]
+    prompt = launch.argv[2]
+
+    assert "unmet_parts" in schema
+    # Named parts only — a free-text grumble is not a re-queueable deliverable.
+    assert "unmet_parts" in prompt
+    assert "part by part" in prompt
+
+
+def test_parse_verdict_returns_the_unmet_parts() -> None:
+    """The reader must surface what the schema now collects, or the salvage
+    path has nothing to salvage."""
+    verdict, reason, unmet = parse_verdict(
+        '{"verdict":"red","reason":"half landed",'
+        '"unmet_parts":["(d) state the route in dev-setup.md"]}'
+    )
+
+    assert verdict == "red"
+    assert reason == "half landed"
+    assert unmet == ("(d) state the route in dev-setup.md",)
+
+
+def test_parse_verdict_without_unmet_parts_is_empty_not_none() -> None:
+    """A green, and an older verifier that never learned the field, both read
+    as «nothing to re-queue» — never as a crash at the call site."""
+    assert parse_verdict('{"verdict":"green","reason":"all of it"}')[2] == ()
+    assert parse_verdict("not json at all")[2] == ()

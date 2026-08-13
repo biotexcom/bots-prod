@@ -225,6 +225,75 @@ async def _verb_cluster(
     return True
 
 
+async def _verb_split(
+    store: RetroStore, payload: dict[str, object], run_id: int
+) -> bool:
+    """One bundled row becomes N rows, one deliverable each (runs 78-80).
+
+    The mirror of `cluster`, and the verb whose absence made the prompt's own
+    SIZE rule unfollowable: it ordered splitting while the vocabulary offered
+    only merging. Every multi-part work order therefore shipped whole, and
+    every one failed — a per-deliverable success rate near 0.85 compounds to
+    about half over four parts, which two attempts cannot recover.
+
+    Each part carries its own action, probe and artifact, so each child is a
+    lease the fixer can actually hold. The parent retires as `became_task`,
+    exactly as a cluster's members do.
+    """
+    parent_ids = _as_ids(payload.get("id"))
+    parts = payload.get("parts")
+    if not parent_ids or not isinstance(parts, list) or len(parts) < 2:
+        # One part is not a split: it would retire the parent and lose its
+        # attempt history to buy nothing.
+        logger.warning("retro_split_malformed", payload=str(payload)[:200])
+        return False
+    parent = parent_ids[0]
+    seeds: list[RepairSeed] = []
+    for index, raw in enumerate(parts):
+        if not isinstance(raw, dict):
+            logger.warning("retro_split_malformed", payload=str(payload)[:200])
+            return False
+        action, probe = _as_text(raw, "action"), _as_text(raw, "probe")
+        artifact = _as_text(raw, "artifact")
+        if not action or not _probe_shaped(probe) or not artifact:
+            logger.warning("retro_split_part_malformed", payload=str(raw)[:200])
+            return False
+        seeds.append(
+            RepairSeed(
+                # The index is what keeps the children distinct: one seed key
+                # for all of them would silently drop every child but the first.
+                seed_key=f"retro-split-{run_id}-{parent}-{index}",
+                found_by=FoundBy.SELF_REVIEW,
+                repair_class="retro_split",
+                red_evidence=(
+                    f"Part {index + 1} of {len(parts)} of repair {parent}, which "
+                    f"the retro split into one row per deliverable."
+                ),
+                status=RepairStatus.OPEN,
+                artifact_path=artifact,
+                probe=probe,
+                action=action,
+                meta={"run_id": run_id, "split_from": parent, "part": index + 1},
+            )
+        )
+    written = 0
+    for seed in seeds:
+        if await store.insert_repair_seed(seed) is not None:
+            written += 1
+    if written == 0:
+        logger.warning("retro_split_not_inserted", parent=parent)
+        return False
+    await store.close_repair(
+        parent,
+        label=CloseLabel.BECAME_TASK,
+        reason=(
+            f"split into {written} per-deliverable rows by the retro "
+            f"(run {run_id})"
+        ),
+    )
+    return True
+
+
 async def _verb_reject(
     store: RetroStore, payload: dict[str, object], run_id: int
 ) -> bool:
@@ -263,6 +332,7 @@ async def _verb_bot_task(
 _VERBS: dict[str, RetroVerb] = {
     "equip": _verb_equip,
     "cluster": _verb_cluster,
+    "split": _verb_split,
     "reject": _verb_reject,
     "bot_task": _verb_bot_task,
 }

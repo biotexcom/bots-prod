@@ -1693,7 +1693,17 @@ async def _ask_verifier(
         )
     # Lives in launchers.py, which also owns VERDICT_SCHEMA — the shape and
     # its reader are one fact, and both lanes (repo, home) share one copy.
-    verdict, reason = parse_verdict(outcome.result_text if outcome.ok else "")
+    verdict, reason, unmet = parse_verdict(
+        outcome.result_text if outcome.ok else ""
+    )
+    if unmet:
+        # The salvage record: the judge named exactly what is missing, so the
+        # gap can become its own row instead of the whole attempt (and the
+        # part that WAS done) being paid for again — run 78-80's repair 974
+        # died with «the resolver change is correct» inside its own refusal.
+        await context.store.merge_repair_meta(
+            repair.repair_id, {"unmet_parts": list(unmet)}
+        )
     return verdict, reason, outcome
 
 
