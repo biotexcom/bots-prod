@@ -1303,7 +1303,7 @@ async def _attempt_repair(
             worktree,
             branch,
             shas,
-            fixer.result_text,
+            fixer=fixer,
             paths_note=paths_note,
         )
     finally:
@@ -1312,8 +1312,27 @@ async def _attempt_repair(
         )
 
 
+def _attempt_spend(*calls: ClaudeOutcome | None) -> tuple[int, float]:
+    """Tokens and dollars of ONE attempt — every model call it actually paid.
+
+    Run 81 measured the cost of getting this wrong: the run's repair rows
+    summed to $0.47 while its own log showed $50.47 across 19 calls, because
+    only the verifier's fee ever reached a row. The run TALLY was always
+    honest (both halves are charged to it), so the budget never drifted — but
+    every per-repair question was asked of the judge's fee alone.
+    """
+    return (
+        sum(call.tokens for call in calls if call is not None),
+        sum(call.cost_usd for call in calls if call is not None),
+    )
+
+
 async def _refuse_out_of_lease(
-    context: _RunContext, repair: QueuedRepair, attempt: int, branch: str
+    context: _RunContext,
+    repair: QueuedRepair,
+    attempt: int,
+    branch: str,
+    fixer: ClaudeOutcome,
 ) -> AttemptOutcome | None:
     """THE CHEAP GATE FIRST (run 79) — None when the diff stayed in its lease.
 
@@ -1346,14 +1365,15 @@ async def _refuse_out_of_lease(
         repair_id=repair.repair_id,
         outside=list(outside),
     )
+    tokens, cost_usd = _attempt_spend(fixer)
     await context.store.record_attempt_result(
         repair.repair_id,
         AttemptResult(
             attempts=attempt,
             status="open",
             run_id=context.run_id,
-            tokens=0,
-            cost_usd=0.0,
+            tokens=tokens,
+            cost_usd=cost_usd,
             verdict="red",
         ),
     )
@@ -1368,10 +1388,13 @@ async def _verify_and_land(
     worktree: Path,
     branch: str,
     shas: tuple[str, ...],
-    action: str,
     *,
+    fixer: ClaudeOutcome,
     paths_note: str | None = None,
 ) -> AttemptOutcome:
+    # The fixer's own text IS the action summary — one source, so the row can
+    # never describe work by a report the attempt did not produce.
+    action = fixer.result_text
     config = context.config
     spec = parse_probe(repair.probe)
     assert spec is not None  # split_ready admitted only parseable probes
@@ -1384,7 +1407,7 @@ async def _verify_and_land(
     # first: an out-of-lease path fails the attempt with a named refusal and
     # no model is consulted at all. The verifier stays the last line, never
     # the only one.
-    out_of_lease = await _refuse_out_of_lease(context, repair, attempt, branch)
+    out_of_lease = await _refuse_out_of_lease(context, repair, attempt, branch, fixer)
     if out_of_lease is not None:
         return out_of_lease
     rerun_output, fact_green = await _rerun_probe(spec, worktree)
@@ -1413,7 +1436,7 @@ async def _verify_and_land(
     green = verdict == "green" and (spec.tier != "fact" or fact_green)
     if not green:
         return await _record_red(
-            context, repair, attempt, verifier, action, verdict_reason, diff
+            context, repair, attempt, verifier, action, verdict_reason, diff, fixer
         )
 
     shadow_lane = await shadow_lane_repair(context, repair)
@@ -1428,6 +1451,7 @@ async def _verify_and_land(
             action,
             "the diff edits the LIVE hook; a shadow-lane repair writes the "
             "candidate BUNDLE only",
+            fixer=fixer,
         )
     return await _land_and_record(
         context,
@@ -1435,9 +1459,9 @@ async def _verify_and_land(
         attempt,
         spec,
         shas,
-        action,
         shadow_lane=shadow_lane,
         verifier=verifier,
+        fixer=fixer,
     )
 
 
@@ -1447,10 +1471,10 @@ async def _land_and_record(
     attempt: int,
     spec: ProbeSpec,
     shas: tuple[str, ...],
-    action: str,
     *,
     shadow_lane: bool,
     verifier: ClaudeOutcome,
+    fixer: ClaudeOutcome,
 ) -> AttemptOutcome:
     """Merge the accepted work and stamp the row — the half after judgement.
 
@@ -1458,6 +1482,7 @@ async def _land_and_record(
     above decides WHETHER the work is accepted, everything here decides what
     the tree and the row look like once it is.
     """
+    action = fixer.result_text
     commit_sha = await _land_if_not_decoy(context, repair, shas)
     if commit_sha is None and repair.repair_id not in context.decoy_ids:
         logger.warning("repair_merge_refused", repair_id=repair.repair_id)
@@ -1470,6 +1495,7 @@ async def _land_and_record(
         if commit_sha is not None
         else "stood"
     )
+    tokens, cost_usd = _attempt_spend(fixer, verifier)
     if settled != "stood":
         await context.store.record_attempt_result(
             repair.repair_id,
@@ -1480,8 +1506,8 @@ async def _land_and_record(
                 # escalation row settle opened carries the urgent work.
                 status="reverted" if settled == "reverted" else "waiting",
                 run_id=context.run_id,
-                tokens=verifier.tokens,
-                cost_usd=verifier.cost_usd,
+                tokens=tokens,
+                cost_usd=cost_usd,
                 verdict="red",
                 verifier_model=VERIFIER_MODEL,
             ),
@@ -1491,7 +1517,7 @@ async def _land_and_record(
         # incremented — the row reads `reverted` with its reason.
         return AttemptOutcome(kind="done")
     parked = await _stamp_shadow_install_or_park(
-        context, repair, attempt, shadow_lane, commit_sha, verifier
+        context, repair, attempt, shadow_lane, commit_sha, verifier, fixer
     )
     if parked is not None:
         return parked
@@ -1501,8 +1527,8 @@ async def _land_and_record(
             attempts=attempt,
             status="shadowing" if shadow_lane else "fixed",
             run_id=context.run_id,
-            tokens=verifier.tokens,
-            cost_usd=verifier.cost_usd,
+            tokens=tokens,
+            cost_usd=cost_usd,
             verdict="green",
             verifier_model=VERIFIER_MODEL,
             green_tier=spec.tier,
@@ -1570,6 +1596,7 @@ async def _record_red(
     action: str,
     verdict_reason: str,
     diff: str = "",
+    fixer: ClaudeOutcome | None = None,
 ) -> AttemptOutcome:
     """Book one refused attempt, keeping WHY on the row (extracted from
     design ee25a8030 §4.3).
@@ -1577,15 +1604,20 @@ async def _record_red(
     `result_summary` is the FIXER's own text and was actively misleading on a
     red, so the verifier's reason rides in meta — and from design ee25a8030
     §4.10 it is also what attempt 2 is shown.
+
+    A red is the attempt whose price most needs to be honest: refusals are
+    where the money goes, and run 81's shelved rows each recorded $0.00 while
+    repair 946 alone burned 74 turns and $6.78 on its first round.
     """
+    tokens, cost_usd = _attempt_spend(fixer, verifier)
     await context.store.record_attempt_result(
         repair.repair_id,
         AttemptResult(
             attempts=attempt,
             status="open",
             run_id=context.run_id,
-            tokens=verifier.tokens,
-            cost_usd=verifier.cost_usd,
+            tokens=tokens,
+            cost_usd=cost_usd,
             verdict="red",
             verifier_model=VERIFIER_MODEL,
             result_summary=action,
@@ -1655,6 +1687,7 @@ async def _stamp_shadow_install_or_park(
     shadow_lane: bool,
     commit_sha: str | None,
     verifier: ClaudeOutcome,
+    fixer: ClaudeOutcome,
 ) -> AttemptOutcome | None:
     """Stamp a landed candidate's install; None means carry on to `shadowing`.
 
@@ -1672,14 +1705,15 @@ async def _stamp_shadow_install_or_park(
     if await stamp_shadow_install(context, repair, commit_sha):
         context.tally.shadowed += 1
         return None
+    tokens, cost_usd = _attempt_spend(fixer, verifier)
     await context.store.record_attempt_result(
         repair.repair_id,
         AttemptResult(
             attempts=attempt,
             status="waiting",
             run_id=context.run_id,
-            tokens=verifier.tokens,
-            cost_usd=verifier.cost_usd,
+            tokens=tokens,
+            cost_usd=cost_usd,
         ),
     )
     await context.store.merge_repair_meta(

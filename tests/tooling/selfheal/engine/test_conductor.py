@@ -2442,7 +2442,7 @@ async def test_a_landed_shadow_bundle_stamps_the_row_shadowing_not_fixed(
         tmp_path,
         "selfheal/fix-1-0",
         ("cafe1234",),
-        "fix the hook",
+        fixer=_paid(1.0, 10),
     )
 
     assert result.kind == "done"
@@ -2526,7 +2526,7 @@ async def test_a_failed_install_stamp_parks_the_row_instead_of_shadowing(
         tmp_path,
         "selfheal/fix-1-0",
         ("cafe1234",),
-        "fix the hook",
+        fixer=_paid(1.0, 10),
     )
 
     assert result.kind == "done"
@@ -2606,7 +2606,7 @@ async def test_a_landed_non_shadow_hook_is_still_stamped_fixed(
         tmp_path,
         "selfheal/fix-1-0",
         ("cafe1234",),
-        "fix the hook",
+        fixer=_paid(1.0, 10),
     )
 
     status = await selfheal_pool.fetchval(
@@ -2896,7 +2896,7 @@ async def test_an_out_of_lease_diff_is_refused_before_the_verifier_is_paid(
         tmp_path,
         "selfheal/fix-1-0",
         ("cafe1234",),
-        "fix the thing",
+        fixer=_paid(1.0, 10),
     )
 
     assert result.kind == "failed"
@@ -2968,7 +2968,7 @@ async def test_a_red_attempt_keeps_its_diff_as_labelled_ground_truth(
         tmp_path,
         "selfheal/fix-1-0",
         ("cafe1234",),
-        "fix the thing",
+        fixer=_paid(1.0, 10),
     )
 
     assert result.kind == "failed"
@@ -3185,3 +3185,127 @@ async def test_endless_infrastructure_failure_stops_without_demoting_the_row(
 
     assert calls == conductor_mod.INFRA_RETRIES_PER_REPAIR + 1
     assert demoted == [], "an unjudged row is never shelved as a quality failure"
+
+
+def _paid(cost: float, tokens: int) -> ClaudeOutcome:
+    return ClaudeOutcome(
+        ok=True,
+        session_id="s",
+        cost_usd=cost,
+        tokens=tokens,
+        num_turns=1,
+        result_text="",
+        raw=None,
+        error=None,
+    )
+
+
+async def test_a_green_row_records_what_the_whole_attempt_cost(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The row states the attempt's price, not the judge's fee (run 81).
+
+    Measured that day: the run's repair rows summed to $0.47 while the engine's
+    own log showed $50.47 across 19 calls — the FIXER, the large half, was
+    charged to the run tally and written nowhere near the row it belonged to.
+    Every per-repair question (which class is expensive, whether splitting
+    costs less, what a second parallel fixer would add) was asked of that.
+    """
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    repair_id = await _seed_repair(selfheal_pool, probe="cmd: true")
+    monkeypatch.setattr(
+        conductor_mod, "_rerun_probe", _async_result(("probe ok", True))
+    )
+    monkeypatch.setattr(
+        conductor_mod, "_branch_diff", _async_result("diff --git a/x b/x\n")
+    )
+    monkeypatch.setattr(
+        conductor_mod, "_ask_verifier", _async_result(("green", None, _paid(0.5, 20)))
+    )
+    monkeypatch.setattr(conductor_mod, "shadow_lane_repair", _async_result(False))
+    monkeypatch.setattr(conductor_mod, "validate_diff_scope", lambda *a, **k: ())
+    monkeypatch.setattr(conductor_mod, "_land_if_not_decoy", _async_result("cafe1234"))
+    monkeypatch.setattr(conductor_mod, "settle_landed_hook", _async_result("stood"))
+    run_id = await store.insert_run(run_type="test", triggered_by="test")
+    context = _RunContext(
+        config=ConductorConfig(
+            run_type="test", triggered_by="test", repo_root=tmp_path
+        ),
+        store=store,
+        pool=selfheal_pool,
+        run_id=run_id,
+        tally=conductor_mod._Tally(),
+        decoy_ids=frozenset(),
+    )
+
+    await conductor_mod._verify_and_land(
+        context,
+        _hook_repair_row(repair_id),
+        1,
+        tmp_path,
+        "selfheal/fix-1-0",
+        ("cafe1234",),
+        fixer=_paid(4.0, 100),
+    )
+
+    row = await selfheal_pool.fetchrow(
+        "SELECT cost_usd, tokens FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None
+    assert float(row["cost_usd"]) == pytest.approx(4.5)
+    assert row["tokens"] == 120
+
+
+async def test_a_refused_row_records_what_the_whole_attempt_cost(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A red attempt is the one whose price most needs to be honest.
+
+    The refusals are where the money goes: the shelved rows of run 81 recorded
+    $0.00 each while repair 946 alone burned 74 turns and $6.78 on its first
+    round — the most expensive failures of the day read as free.
+    """
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    repair_id = await _seed_repair(selfheal_pool, probe="cmd: true")
+    monkeypatch.setattr(
+        conductor_mod, "_rerun_probe", _async_result(("probe failed", False))
+    )
+    monkeypatch.setattr(
+        conductor_mod, "_branch_diff", _async_result("diff --git a/x b/x\n")
+    )
+    monkeypatch.setattr(
+        conductor_mod, "_ask_verifier", _async_result(("red", "nope", _paid(0.3, 10)))
+    )
+    monkeypatch.setattr(conductor_mod, "shadow_lane_repair", _async_result(False))
+    monkeypatch.setattr(conductor_mod, "validate_diff_scope", lambda *a, **k: ())
+    run_id = await store.insert_run(run_type="test", triggered_by="test")
+    context = _RunContext(
+        config=ConductorConfig(
+            run_type="test", triggered_by="test", repo_root=tmp_path
+        ),
+        store=store,
+        pool=selfheal_pool,
+        run_id=run_id,
+        tally=conductor_mod._Tally(),
+        decoy_ids=frozenset(),
+    )
+
+    result = await conductor_mod._verify_and_land(
+        context,
+        _hook_repair_row(repair_id),
+        1,
+        tmp_path,
+        "selfheal/fix-1-0",
+        ("cafe1234",),
+        fixer=_paid(6.78, 200),
+    )
+
+    assert result.kind == "failed"
+    row = await selfheal_pool.fetchrow(
+        "SELECT cost_usd, tokens FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None
+    assert float(row["cost_usd"]) == pytest.approx(7.08)
+    assert row["tokens"] == 210
