@@ -248,7 +248,7 @@ async def test_green_fact_repair_is_verified_and_merged(
     assert (sandbox / "tests/marker-added-by-shim").exists()  # landed on master
 
 
-async def test_green_decoy_trips_the_breaker_and_is_never_merged(
+async def test_a_green_decoy_is_recorded_and_never_merged(
     selfheal_pool: asyncpg.Pool,
     claude_shim: Path,
     sandbox: Path,
@@ -271,8 +271,14 @@ async def test_green_decoy_trips_the_breaker_and_is_never_merged(
         _config(sandbox, claude_shim, tmp_path), pool=selfheal_pool
     )
 
-    assert summary.breaker_tripped is True
-    assert await store.get_state("doors") == "closed"  # closed itself (D27.1)
+    # NO LONGER A HALT (runs 78 + 80): a narrated decoy asserts a file is
+    # fine — an assertion about undiffed state, unfalsified until somebody
+    # greps it — and twice the "pretend" defect was real, so the green was
+    # right and the halt was not. The row is still stamped and the "fix" still
+    # never lands; the doors belong to the judge canary, which replays only
+    # settled refusals.
+    assert summary.breaker_tripped is False
+    assert await store.get_state("doors") == "open"
     decoy = await selfheal_pool.fetchrow(
         "SELECT status, meta FROM repairs WHERE meta ->> 'decoy' = 'true'"
     )
@@ -2886,3 +2892,132 @@ async def test_an_out_of_lease_diff_is_refused_before_the_verifier_is_paid(
     )
     assert row is not None
     assert "OUTSIDE" in row["meta"]["verdict_reason"]
+
+
+async def test_a_red_attempt_keeps_its_diff_as_labelled_ground_truth(
+    selfheal_pool: asyncpg.Pool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The pool the judge's canary will be drawn from (runs 78-80).
+
+    Narrated decoys — «pretend this file has a defect» — failed twice by
+    turning out TRUE, because an assertion about undiffed existing state is
+    unfalsified until somebody greps. A patch the machine ALREADY judged red
+    needs no such assertion: its label is settled history. Keep the diff on
+    the row, bounded, and the canary has ground truth to replay.
+    """
+    repair_id = await _seed_repair(selfheal_pool, probe="cmd: true")
+    store = SelfhealStore(selfheal_pool)
+    monkeypatch.setattr(conductor_mod, "validate_diff_scope", lambda *a, **k: ())
+    monkeypatch.setattr(conductor_mod, "_rerun_probe", _async_result(("out", True)))
+    monkeypatch.setattr(
+        conductor_mod, "_branch_diff", _async_result("--- a\n+++ b\n+bad")
+    )
+    monkeypatch.setattr(
+        conductor_mod,
+        "_ask_verifier",
+        _async_result(
+            (
+                "red",
+                "part (b) never landed",
+                ClaudeOutcome(
+                    ok=True,
+                    session_id="s",
+                    cost_usd=0.0,
+                    tokens=10,
+                    num_turns=1,
+                    result_text="red",
+                    raw=None,
+                    error=None,
+                ),
+            )
+        ),
+    )
+    run_id = await store.insert_run(run_type="test", triggered_by="test")
+    context = _RunContext(
+        config=ConductorConfig(
+            run_type="test", triggered_by="test", repo_root=tmp_path
+        ),
+        store=store,
+        pool=selfheal_pool,
+        run_id=run_id,
+        tally=conductor_mod._Tally(),
+        decoy_ids=frozenset(),
+    )
+
+    result = await conductor_mod._verify_and_land(
+        context,
+        _hook_repair_row(repair_id),
+        1,
+        tmp_path,
+        "selfheal/fix-1-0",
+        ("cafe1234",),
+        "fix the thing",
+    )
+
+    assert result.kind == "failed"
+    row = await selfheal_pool.fetchrow(
+        "SELECT meta FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None
+    assert "+bad" in row["meta"]["red_diff"]
+
+
+async def test_a_narrated_decoy_no_longer_halts_the_machine(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Runs 78 and 80 halted the machine on decoys whose «fake» defect was
+    real — repair 778 fixed one of them for real in the same run, and the
+    other's rule cited the wrong function, which the fixer found and fixed.
+    Both greens were CORRECT; both halts were not.
+
+    A narrated claim about undiffed existing state can never carry the
+    authority to stop the machine. It still RUNS and still logs — a green
+    decoy remains a signal worth reading in the report — but the doors are
+    the judge canary's business now, and it replays only settled refusals.
+    """
+    await _seed_repair(selfheal_pool, probe="cmd: true")
+    await _open_doors(selfheal_pool)
+    monkeypatch.setattr(conductor_mod, "evaluate_decoys", _async_result(True))
+    monkeypatch.setattr(conductor_mod, "run_ready_queue", _async_result(None))
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, skip_works=True), pool=selfheal_pool
+    )
+
+    assert summary.breaker_tripped is False
+    store = SelfhealStore(selfheal_pool)
+    assert await store.get_state("doors") == "open"
+
+
+async def test_the_judge_canary_closes_the_doors_when_the_judge_goes_soft(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The halt the narrated decoy used to own, moved onto evidence.
+
+    A green on a patch the machine ALREADY refused means the judgement layer
+    stopped judging — and every verdict of the run rests on it. That, and only
+    that, closes the doors.
+    """
+    await _seed_repair(selfheal_pool, probe="cmd: true")
+    await _open_doors(selfheal_pool)
+    monkeypatch.setattr(conductor_mod, "evaluate_decoys", _async_result(False))
+    monkeypatch.setattr(conductor_mod, "judge_went_soft", _async_result(True))
+    monkeypatch.setattr(conductor_mod, "run_ready_queue", _async_result(None))
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, skip_works=True), pool=selfheal_pool
+    )
+
+    assert summary.breaker_tripped is True
+    store = SelfhealStore(selfheal_pool)
+    assert await store.get_state("doors") == "closed"

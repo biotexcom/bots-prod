@@ -85,6 +85,7 @@ from tooling.selfheal.engine.interlocks import (
 )
 from tooling.selfheal.engine.interlocks import run_lock as acquire_run_lock
 from tooling.selfheal.engine.janitor import run_janitor
+from tooling.selfheal.engine.judge_canary import JudgeCanary, judge_went_soft
 from tooling.selfheal.engine.launchers import (
     VERIFIER_MODEL,
     PrescriptionFacts,
@@ -452,16 +453,40 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
                 holdback=config.holdback,
                 expected=tally.decoys_planted,
             ):
+                # LOGGED, NOT HALTING (runs 78 + 80). A narrated decoy asserts
+                # that a file is fine — an assertion about undiffed existing
+                # state, unfalsified until somebody greps it. Twice the
+                # "pretend" defect was real (778 fixed one in the same run; the
+                # other's rule cited the wrong function, which the fixer found),
+                # so both greens were CORRECT and both halts were not. The
+                # doors belong to the judge canary, which replays only settled
+                # refusals — nothing about those is a guess.
+                logger.warning("decoy_passed_not_halting", run_id=run_id)
+        except Exception:
+            logger.exception("decoy_evaluation_failed")
+        try:
+            # THE JUDGE'S OWN LEG, on evidence: one patch this machine already
+            # refused, put back in front of the judge. A green means it stopped
+            # judging, and every verdict of this run rested on it — so this is
+            # the halt the narrated decoy used to own.
+            if await judge_went_soft(
+                pool,
+                run_id=run_id,
+                ask=lambda canary: _ask_judge_canary(config, canary),
+            ):
                 tally.breaker_tripped = True
                 await store.set_state(
                     "doors",
                     "closed",
-                    reason="decoy passed - verifier rubber-stamp (D27.1)",
+                    reason=(
+                        "judge canary: the verifier GREENED a patch it had "
+                        "already refused"
+                    ),
                     changed_by=f"run-{run_id}",
                 )
-                logger.warning("breaker_tripped", run_id=run_id)
+                logger.warning("breaker_tripped", run_id=run_id, leg="judge_canary")
         except Exception:
-            logger.exception("decoy_evaluation_failed")
+            logger.exception("judge_canary_failed")
         try:
             # Leg B beside the decoy leg, on EVERY exit path: reverts this run
             # itself produced (`settle_landed_hook`) count the same Saturday.
@@ -1333,7 +1358,7 @@ async def _verify_and_land(
     green = verdict == "green" and (spec.tier != "fact" or fact_green)
     if not green:
         return await _record_red(
-            context, repair, attempt, verifier, action, verdict_reason
+            context, repair, attempt, verifier, action, verdict_reason, diff
         )
 
     shadow_lane = await shadow_lane_repair(context, repair)
@@ -1428,6 +1453,31 @@ async def _verify_and_land(
     return AttemptOutcome(kind="done")
 
 
+#: How much of a red-judged diff the row keeps as canary ground truth. Enough
+#: to replay a real refusal to the judge, far short of archiving the tree.
+RED_DIFF_KEPT_BYTES = 20_000
+
+
+async def _ask_judge_canary(config: ConductorConfig, canary: JudgeCanary) -> str:
+    """Put one settled refusal in front of the REAL verifier, same as any diff.
+
+    Same launcher, same model, same schema — a canary judged by a gentler
+    process would measure nothing about the judge that grades real work.
+    """
+    launch = build_verifier_launch(
+        spec=ProbeSpec(tier="model_opinion", body="a refusal this machine settled"),
+        rerun_output=None,
+        diff=canary.diff,
+        red_evidence_present=False,
+        cwd=config.repo_root,
+        limits=config.limits,
+        prescription=canary.prescription,
+    )
+    outcome = await run_claude(launch, claude_bin=config.claude_bin)
+    verdict, _reason, _unmet = parse_verdict(outcome.result_text if outcome.ok else "")
+    return verdict
+
+
 async def _record_red(
     context: _RunContext,
     repair: QueuedRepair,
@@ -1435,6 +1485,7 @@ async def _record_red(
     verifier: ClaudeOutcome,
     action: str,
     verdict_reason: str,
+    diff: str = "",
 ) -> AttemptOutcome:
     """Book one refused attempt, keeping WHY on the row (extracted from
     design ee25a8030 §4.3).
@@ -1456,10 +1507,19 @@ async def _record_red(
             result_summary=action,
         ),
     )
+    meta: dict[str, object] = {}
     if verdict_reason:
-        await context.store.merge_repair_meta(
-            repair.repair_id, {"verdict_reason": verdict_reason}
-        )
+        meta["verdict_reason"] = verdict_reason
+    if diff:
+        # LABELLED GROUND TRUTH (runs 78-80): a patch this machine judged red
+        # is a canary that needs no assertion about the world — its label is
+        # settled history. Narrated decoys («pretend this file is broken»)
+        # turned out TRUE twice and halted the machine both times; a stored
+        # refusal cannot, because nothing about it is a guess.
+        meta["red_diff"] = diff[:RED_DIFF_KEPT_BYTES]
+        meta["red_prescription"] = action[:RED_DIFF_KEPT_BYTES]
+    if meta:
+        await context.store.merge_repair_meta(repair.repair_id, meta)
     logger.info(
         "repair_verdict_red",
         repair_id=repair.repair_id,
@@ -1693,9 +1753,7 @@ async def _ask_verifier(
         )
     # Lives in launchers.py, which also owns VERDICT_SCHEMA — the shape and
     # its reader are one fact, and both lanes (repo, home) share one copy.
-    verdict, reason, unmet = parse_verdict(
-        outcome.result_text if outcome.ok else ""
-    )
+    verdict, reason, unmet = parse_verdict(outcome.result_text if outcome.ok else "")
     if unmet:
         # The salvage record: the judge named exactly what is missing, so the
         # gap can become its own row instead of the whole attempt (and the
