@@ -26,14 +26,32 @@ import structlog
 
 logger = structlog.get_logger(__name__)
 
-#: Newest first, and only rows whose refusal is fully recorded. A row still
-#: OPEN is excluded deliberately: its next attempt may yet turn it green, and
-#: a canary must not race the work it samples.
+#: How long a stored refusal stays usable as evidence about the judge. The
+#: estate moves under it: every landed repair changes the tree the refused
+#: diff was judged against, so an old refusal slowly stops describing
+#: anything real. Thirty days is one Saturday cadence times four.
+CANARY_MAX_AGE_DAYS = 30
+
+#: Newest first, and only rows whose refusal is fully recorded AND was a
+#: judgement about the WORK. Three filters, each for its own failure:
+#:  - `status IN ('waiting','closed')` — a row still OPEN may yet turn green
+#:    on its next attempt, and a canary must not race the work it samples;
+#:  - `red_cause = 'verdict'` — a refusal caused by a mechanical check
+#:    (`probe`) describes the WORLD, not the judge, and a later repair can
+#:    make it false. Run 83 halted the machine on exactly such a refusal:
+#:    repair 906's diff was refused because battery-b still failed, the
+#:    battery failed because of the very defect that diff diagnosed, and once
+#:    the defect was fixed the judge greened the same diff — correctly. An
+#:    UNLABELLED red (recorded before the label existed) fails this test too,
+#:    which is the intended fail-closed reading of an unknown cause;
+#:  - the age window — see CANARY_MAX_AGE_DAYS.
 _PICK_CANARY = """\
 SELECT id, meta ->> 'red_diff' AS diff, meta ->> 'red_prescription' AS prescription
 FROM repairs
 WHERE meta ? 'red_diff' AND meta ? 'red_prescription'
+  AND meta ->> 'red_cause' = 'verdict'
   AND status IN ('waiting', 'closed')
+  AND updated_at > now() - make_interval(days => $1::int)
 ORDER BY updated_at DESC
 LIMIT 20
 """
@@ -55,7 +73,7 @@ async def pick_canary(pool: asyncpg.Pool, *, run_id: int) -> JudgeCanary | None:
     itself must not halt itself — that is the failure the narrated decoys
     produced twice, in the other direction.
     """
-    rows = await pool.fetch(_PICK_CANARY)
+    rows = await pool.fetch(_PICK_CANARY, CANARY_MAX_AGE_DAYS)
     if not rows:
         logger.info("judge_canary_pool_empty", run_id=run_id)
         return None

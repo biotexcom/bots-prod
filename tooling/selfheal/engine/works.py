@@ -1,7 +1,9 @@
 """The Saturday works leg (ф4) — the three LLM legs and their ingest verbs.
 
-Extracted from `conductor.py` so the runtime module keeps headroom under the
-1000-line cap. Nothing here decides anything: the works are unprivileged
+Extracted from `conductor.py` to keep the runtime module readable — NOT to
+satisfy the repo's 1000-line cap, which `tooling/dry/size_ratchet.py` enforces
+over `apps/` and `libs/` only and never measures this package (conductor.py is
+well past it). Nothing here decides anything: the works are unprivileged
 readers of foreign text, and the conductor still holds every DB right and
 moves their sanitized output mechanically (C2 split).
 """

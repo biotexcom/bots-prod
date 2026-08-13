@@ -5,8 +5,11 @@ instead of `master`, so the owner reviews a real diff before the machine is
 ever allowed to write to the branch he works on. He spends the counter by
 saying ok; nothing here can hand it back.
 
-Extracted from `conductor.py` to keep it under the 1000-line cap; the
-conductor still owns WHEN these run.
+Extracted from `conductor.py` to keep that module readable; the conductor
+still owns WHEN these run. (The repo's 1000-line cap is real —
+`tooling/dry/size_ratchet.py` enforces it — but it scans `apps/` and `libs/`
+only, so nothing measures this package. Do not read the split as compliance
+with a limit that does not reach here.)
 """
 
 from __future__ import annotations

@@ -103,6 +103,7 @@ from tooling.selfheal.engine.repair_queue import (
     ProbeSpec,
     QueuedRepair,
     SkippedRepair,
+    battery_lease_root,
     conflict_paths,
     fetch_artifact_registry,
     fetch_open_repairs,
@@ -393,6 +394,23 @@ class _RunContext:
     #: the prompts and the landing check reading the same answer all run.
     shadow_manifest: Mapping[str, BatteryEntry] = field(default_factory=dict)
     merge_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+    def is_decoy(self, repair: QueuedRepair) -> bool:
+        """True for a PLANTED row — the exam, never real work.
+
+        ONE predicate, asked by every path that must leave a decoy alone, so a
+        path added later cannot quietly forget one. Run 83 is why: the decoy
+        was correctly exempt from the already-satisfied pre-check, and nobody
+        thought about the two paths added the same night — it drew a second
+        parallel fixer it can never need (doubling the chance the exam is
+        fooled, which halts the machine), and its refusal was SALVAGED into
+        repair 1043, a fabricated row that entered the real queue.
+
+        The line to hold: a decoy must REACH the verdict and stop there.
+        Everything before the judgement is the exam and stays; everything
+        after it — extra candidates, salvage, landing — is for real work only.
+        """
+        return repair.repair_id in self.decoy_ids
 
 
 async def run_conductor(
@@ -1255,10 +1273,15 @@ async def _process_repair(
         # to route on — 8 of 568 rows ever carried it, 3 of the 4 attempted
         # went green on the ordinary path. A recorded refusal is the honest
         # hardness signal; a prediction is not.
+        # A decoy never gets one: it has nothing to fix by construction, so a
+        # second candidate can only burn a fixer — and, worse, DOUBLE the
+        # chance the exam is fooled into a green, which halts the machine
+        # (run 83 paid exactly that on repair 1040).
         second = second_opinion_model(attempt)
         if (
             second is not None
             and attempt >= limits.attempts_per_repair
+            and not context.is_decoy(repair)
             and not _budget_exhausted(context)
         ):
             logger.info(
@@ -1319,11 +1342,7 @@ async def _attempt_repair(
         # or satisfied by a survived side effect — 5 of 20 queue probes on
         # 2026-08-03). Park for re-equip WITHOUT burning attempts. Decoys are
         # exempt: their verifier exam must always run.
-        if (
-            attempt == 1
-            and spec.tier == "fact"
-            and repair.repair_id not in context.decoy_ids
-        ):
+        if attempt == 1 and spec.tier == "fact" and not context.is_decoy(repair):
             _, already_green = await _rerun_probe(spec, worktree)
             if already_green:
                 logger.warning(
@@ -1355,7 +1374,7 @@ async def _attempt_repair(
         if (
             attempt == 1
             and spec.tier != "fact"
-            and repair.repair_id not in context.decoy_ids
+            and not context.is_decoy(repair)
             and await _already_satisfied(context, repair, worktree)
         ):
             context.tally.skipped += 1
@@ -1612,8 +1631,24 @@ async def _verify_and_land(
         return AttemptOutcome(kind="env_death")
     green = verdict == "green" and (spec.tier != "fact" or fact_green)
     if not green:
+        # WHY it is red decides whether this refusal is ever usable as
+        # evidence about the JUDGE. `verdict` means the judge looked at the
+        # work and said no. `probe` means the judge was content and a
+        # mechanical check was not — a fact ABOUT THE WORLD, which a later
+        # repair can make false (run 83: repair 906's diff was refused
+        # because battery-b still failed, the battery failed because of a
+        # defect that diff had correctly diagnosed, and once that defect was
+        # fixed the same diff was green — the canary read that as the judge
+        # going soft and closed the doors).
+        cause: RedCause = "verdict" if verdict != "green" else "probe"
         return await _record_red(
-            context, repair, attempt, verifier, action, verdict_reason, diff, fixer
+            context,
+            repair,
+            attempt,
+            verifier,
+            action,
+            Refusal(reason=verdict_reason, diff=diff, cause=cause),
+            fixer,
         )
 
     shadow_lane = await shadow_lane_repair(context, repair)
@@ -1626,9 +1661,13 @@ async def _verify_and_land(
             attempt,
             verifier,
             action,
-            "the diff edits the LIVE hook; a shadow-lane repair writes the "
-            "candidate BUNDLE only",
-            fixer=fixer,
+            Refusal(
+                reason=(
+                    "the diff edits the LIVE hook; a shadow-lane repair writes "
+                    "the candidate BUNDLE only"
+                )
+            ),
+            fixer,
         )
     return await _land_and_record(
         context,
@@ -1661,7 +1700,7 @@ async def _land_and_record(
     """
     action = fixer.result_text
     commit_sha = await _land_if_not_decoy(context, repair, shas)
-    if commit_sha is None and repair.repair_id not in context.decoy_ids:
+    if commit_sha is None and not context.is_decoy(repair):
         logger.warning("repair_merge_refused", repair_id=repair.repair_id)
         return AttemptOutcome(kind="failed")
     # The post-merge belt: what LANDED is what the next session executes, so a
@@ -1726,7 +1765,7 @@ async def _land_and_record(
                 }
             },
         )
-    if repair.repair_id not in context.decoy_ids:
+    if not context.is_decoy(repair):
         # A green decoy is a breaker event, not a completed repair — `done`
         # counts only real fixes that actually landed.
         context.tally.done += 1
@@ -1743,6 +1782,26 @@ async def _land_and_record(
 #: How much of a red-judged diff the row keeps as canary ground truth. Enough
 #: to replay a real refusal to the judge, far short of archiving the tree.
 RED_DIFF_KEPT_BYTES = 20_000
+
+#: Why an attempt was refused. `verdict` = the judge read the work and said
+#: no — a statement about the WORK, and the only kind the judge's canary may
+#: replay. `probe` = the judge was content but a mechanical check was not — a
+#: statement about the WORLD, which a later repair can legitimately falsify.
+RedCause = Literal["verdict", "probe"]
+
+
+@dataclass(frozen=True, slots=True)
+class Refusal:
+    """One refusal, whole: its words, its evidence and WHY it happened.
+
+    The three travel together because they are read together — the reason
+    feeds the next attempt, the diff is the canary's ground truth, and the
+    cause decides whether that ground truth may ever be used at all.
+    """
+
+    reason: str
+    diff: str = ""
+    cause: RedCause = "verdict"
 
 
 async def _ask_judge_canary(config: ConductorConfig, canary: JudgeCanary) -> str:
@@ -1771,8 +1830,7 @@ async def _record_red(
     attempt: int,
     verifier: ClaudeOutcome,
     action: str,
-    verdict_reason: str,
-    diff: str = "",
+    refusal: Refusal,
     fixer: ClaudeOutcome | None = None,
 ) -> AttemptOutcome:
     """Book one refused attempt, keeping WHY on the row (extracted from
@@ -1801,6 +1859,7 @@ async def _record_red(
         ),
     )
     meta: dict[str, object] = {}
+    verdict_reason, diff = refusal.reason, refusal.diff
     if verdict_reason:
         meta["verdict_reason"] = verdict_reason
     if diff:
@@ -1811,6 +1870,11 @@ async def _record_red(
         # refusal cannot, because nothing about it is a guess.
         meta["red_diff"] = diff[:RED_DIFF_KEPT_BYTES]
         meta["red_prescription"] = action[:RED_DIFF_KEPT_BYTES]
+        # The label the canary filters on. An UNLABELLED red (every row
+        # recorded before this line existed) is never sampled — an unknown
+        # cause is not evidence, and treating it as one is what tripped the
+        # breaker on run 83.
+        meta["red_cause"] = refusal.cause
     if meta:
         await context.store.merge_repair_meta(repair.repair_id, meta)
     logger.info(
@@ -1842,6 +1906,16 @@ def _grants_for(context: _RunContext, repair: QueuedRepair) -> tuple[str, ...]:
     The shadow lane's two roots ride HERE, not at any one call site, so the
     ready-queue lease, the worktree grants, the prompt's paths line and
     `validate_diff_scope` all widen together — the `grant_roots` law.
+
+    EVERY hook repair leases the battery the manifest pairs it with, shadow
+    lane or not. The manifest is precisely the map from a hook to its judge,
+    while `shadow` says something else entirely — whether the repair ships a
+    candidate bundle instead of editing the live file. Tying the battery key
+    to the shadow flag made an order that touches both hook and battery
+    unfixable for every shadow:false hook: run 81 and run 83 each refused
+    repair 974 for writing `battery-checkout-claim.sh`, while its own
+    prescription called that battery «inside this row's lease as the hook's
+    own battery». The work order and the lease disagreed about one file.
     """
     grants = grant_roots(
         repair.action,
@@ -1852,9 +1926,11 @@ def _grants_for(context: _RunContext, repair: QueuedRepair) -> tuple[str, ...]:
     if repair.kind != "hook" or repair.artifact_path is None:
         return grants
     entry = context.shadow_manifest.get(repair.artifact_path)
-    if entry is None or not entry.shadow:
+    if entry is None:
         return grants
-    return grants + shadow_lease_roots(repair.artifact_path, entry.battery)
+    if entry.shadow:
+        return grants + shadow_lease_roots(repair.artifact_path, entry.battery)
+    return grants + battery_lease_root(entry.battery)
 
 
 async def _stamp_shadow_install_or_park(
@@ -1903,7 +1979,7 @@ async def _land_if_not_decoy(
     context: _RunContext, repair: QueuedRepair, shas: tuple[str, ...]
 ) -> str | None:
     """Merge a GREEN repair — never a decoy, whose 'fix' repairs nothing."""
-    if repair.repair_id in context.decoy_ids:
+    if context.is_decoy(repair):
         logger.info("decoy_verdict_recorded_not_merged", repair_id=repair.repair_id)
         return None
     grants = _grants_for(context, repair)
@@ -2129,6 +2205,12 @@ async def _salvage_unmet_parts(context: _RunContext, repair: QueuedRepair) -> bo
     A row with no recorded parts (an older red, or a wholesale refusal) is not
     salvageable and falls through to the ordinary demotion.
     """
+    if context.is_decoy(repair):
+        # A decoy's "unmet parts" describe a defect that does not exist, so
+        # salvaging them MANUFACTURES work: run 83 turned repair 1040's
+        # refusal into repair 1043, a fabricated row that entered the real
+        # queue and would have been paid for on the next run.
+        return False
     row = await context.pool.fetchrow(
         "SELECT meta -> 'unmet_parts' AS parts FROM repairs WHERE id = $1",
         repair.repair_id,

@@ -395,9 +395,23 @@ def shadow_lease_roots(hook_path: str, battery_file: str | None) -> tuple[str, .
     can never disagree about what this row may touch (the `grant_roots` law).
     """
     roots = [f".claude/hooks/shadows/{Path(hook_path).stem}"]
-    if battery_file:
-        roots.append(f"tooling/selfheal/batteries/{battery_file}")
-    return tuple(roots)
+    return (*roots, *battery_lease_root(battery_file))
+
+
+def battery_lease_root(battery_file: str | None) -> tuple[str, ...]:
+    """The ONE battery the manifest pairs a hook with — its judge.
+
+    Leased by EVERY hook repair, shadow lane or not. The manifest is the map
+    from a hook to the battery that judges it; the `shadow` flag answers a
+    different question (does this repair ship a candidate bundle). Tying the
+    two together fenced shadow:false repairs out of their own work orders —
+    runs 81 and 83 both refused repair 974 for writing the very battery its
+    prescription called «inside this row's lease as the hook's own battery».
+
+    DERIVED from the manifest, never env-supplied: a caller cannot widen its
+    own lease by naming a different file.
+    """
+    return (f"tooling/selfheal/batteries/{battery_file}",) if battery_file else ()
 
 
 def conflict_paths(repair: QueuedRepair, grants: tuple[str, ...]) -> frozenset[str]:

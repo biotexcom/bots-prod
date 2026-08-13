@@ -3633,3 +3633,114 @@ def test_the_second_candidate_is_the_other_model_of_the_ladder() -> None:
     from near-free logprob resampling, not from spawning worktree agents."""
     assert launchers_mod.second_opinion_model(1) is None
     assert launchers_mod.second_opinion_model(2) == launchers_mod.FIXER_MODEL_ATTEMPT_1
+
+
+async def test_a_decoy_never_draws_a_second_candidate(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A decoy has nothing to fix by construction, so a second candidate can
+    only burn a fixer — and DOUBLE the chance the exam is fooled into a green,
+    which halts the machine. Run 83 paid both on repair 1040."""
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    run_id = await store.insert_run(run_type="test", triggered_by="test")
+    models: list[str | None] = []
+
+    async def _attempt(
+        context: object,
+        repair: QueuedRepair,
+        spec: object,
+        attempt: int,
+        worker: int,
+        model_override: str | None = None,
+    ) -> conductor_mod.AttemptOutcome:
+        models.append(model_override)
+        return conductor_mod.AttemptOutcome(kind="failed", verdict_reason="no")
+
+    monkeypatch.setattr(conductor_mod, "_attempt_repair", _attempt)
+    monkeypatch.setattr(conductor_mod, "_demote", _async_result(None))
+    context = _RunContext(
+        config=ConductorConfig(
+            run_type="test",
+            triggered_by="test",
+            repo_root=tmp_path,
+            limits=EngineLimits(attempts_per_repair=2),
+        ),
+        store=store,
+        pool=selfheal_pool,
+        run_id=run_id,
+        tally=conductor_mod._Tally(),
+        decoy_ids=frozenset({7}),
+    )
+
+    await conductor_mod._process_repair(context, _hook_repair_row(7), 0)
+
+    assert models == [None, None], "two ordinary attempts, no extra candidate"
+
+
+async def test_a_decoys_refusal_is_never_salvaged_into_the_real_queue(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    """Run 83 turned decoy 1040's refusal into repair 1043 — a fabricated row
+    that entered the real queue and would have been paid for next run."""
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    repair_id = await _seed_repair(selfheal_pool, probe="cmd: true")
+    await store.merge_repair_meta(repair_id, {"unmet_parts": ["add the missing row"]})
+    run_id = await store.insert_run(run_type="test", triggered_by="test")
+    context = _RunContext(
+        config=ConductorConfig(
+            run_type="test", triggered_by="test", repo_root=tmp_path
+        ),
+        store=store,
+        pool=selfheal_pool,
+        run_id=run_id,
+        tally=conductor_mod._Tally(),
+        decoy_ids=frozenset({repair_id}),
+    )
+
+    salvaged = await conductor_mod._salvage_unmet_parts(
+        context, replace(_hook_repair_row(repair_id), artifact_path=_ARTIFACT)
+    )
+
+    assert salvaged is False
+    children = await selfheal_pool.fetchval(
+        "SELECT count(*) FROM repairs WHERE meta ? 'salvage_from'"
+    )
+    assert children == 0
+
+
+def test_every_hook_repair_leases_the_battery_that_judges_it() -> None:
+    """Runs 81 and 83 both refused repair 974 for writing
+    `battery-checkout-claim.sh` — the file its OWN prescription called "inside
+    this row's lease as the hook's own battery". The manifest pairs a hook
+    with its judge; the shadow flag answers a different question."""
+    from tooling.selfheal.engine.batteries import BatteryEntry
+
+    context = _RunContext(
+        config=ConductorConfig(
+            run_type="test", triggered_by="test", repo_root=Path("/tmp")
+        ),
+        store=None,  # type: ignore[arg-type]
+        pool=None,  # type: ignore[arg-type]
+        run_id=1,
+        tally=conductor_mod._Tally(),
+        decoy_ids=frozenset(),
+        shadow_manifest={
+            ".claude/hooks/lib-checkout-claim.sh": BatteryEntry(
+                hook_path=".claude/hooks/lib-checkout-claim.sh",
+                battery="battery-checkout-claim.sh",
+                scenarios=9,
+                shadow=False,
+            )
+        },
+    )
+    repair = replace(
+        _hook_repair_row(1), artifact_path=".claude/hooks/lib-checkout-claim.sh"
+    )
+
+    grants = conductor_mod._grants_for(context, repair)
+
+    assert "tooling/selfheal/batteries/battery-checkout-claim.sh" in grants
+    # A shadow:false hook ships no candidate bundle, so no bundle root either.
+    assert not any("shadows/" in root for root in grants)

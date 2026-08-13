@@ -12,8 +12,10 @@ judges every other repair, so it carries gates nothing else does:
   session will actually execute. Red or error reverts the commit; green
   re-stamps the owner-config manifest.
 
-Extracted from `conductor.py` to keep it under the 1000-line cap; the
-conductor still owns every decision about WHEN these run.
+Extracted from `conductor.py` to keep that module readable; the conductor
+still owns every decision about WHEN these run. (The 1000-line cap in
+`tooling/dry/size_ratchet.py` is real but scans `apps/` and `libs/` only —
+it never reaches this package.)
 """
 
 from __future__ import annotations
