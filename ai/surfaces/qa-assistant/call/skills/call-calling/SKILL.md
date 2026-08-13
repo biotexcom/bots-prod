@@ -68,13 +68,13 @@ When the call finishes the card shows the result. Each result has its own text, 
 | Result RU | Result UZ | 📞 stays? | Colour | Counts as processed |
 |---|---|---|---|---|
 | `✅ Дозвонилась ({N} сек)` | `✅ Javob berdi ({N} sek)` | No | Green | Yes |
-| `📵 Не берёт трубку или недоступен` | `📵 Telefon ko'tarmayapti yoki mavjud emas` | Yes (after she picks a status) | Red | Yes |
-| `☎️ Занято` | `☎️ Band` | Yes (after she picks a status) | Red | Yes |
-| `💔 Звонок оборвался` | `💔 Qo'ng'iroq uzildi` | No | Red | Yes |
+| `📞 Не дозвонилась` | `📞 Bog'lana olmadi` | Yes (after she picks a status) | Red | Yes |
 | `❌ Номер не существует или не обслуживается` | `❌ Raqam mavjud emas yoki xizmat ko'rsatilmaydi` | No | Red | Yes |
 | `🛑 Деньги закончились, пополните баланс` | `🛑 Pul tugadi, balansni to'ldiring` | Yes | **Blue** | **No** |
 | `⚠️ Все линии заняты, попробуйте позже` | `⚠️ Barcha liniyalar band, keyinroq urinib ko'ring` | Yes | **Blue** | **No** |
 | `⚠️ Неизвестная ошибка, попробуйте ещё раз` | `⚠️ Noma'lum xato, qaytadan urinib ko'ring` | Yes (after she picks a status) | Red | Yes |
+
+**One text for every failed connection.** The line used to read differently depending on what the carrier reported — no pick-up, busy, call dropped — but those reports are not reliable enough to show a manager as fact, and a report the bot did not recognise used to surface as an unknown-error line even though nothing was broken. Now every call that simply did not connect shows the one "not reached" text, and the unknown-error text is left for a genuinely unrecognised outcome, which is rare.
 
 The **Colour** and **Counts as processed** columns show the state **once she picks the matching status** for that result. Until an outcome is chosen the button stays **blue** and she is **not** counted as processed — even after the ✅ "got through" result. The two blue ones (no money / all lines busy) are temporary system problems with no status to pick — she is NOT counted as processed and can simply try again. For the others she must pick a status before she can leave the card (see `call-disposition`).
 
@@ -100,15 +100,15 @@ Once she picks a status (see `call-disposition`) the card shows two labelled sec
 👤 Mariya Ivanova
 
 Call result:
-📵 No pick-up or unreachable
+📞 Not reached
 
 Chosen status:
-⏳ Unavailable
+📵 Not reached
 
 [◀️ Back to list]
 ```
 
-The two section headers ("call result" / "chosen status") are in §"All strings"; the result texts are in §3 above and the status texts in `call-disposition`. After choosing a status the 📞 button comes back only for 🔁 Did not talk, 🔇 No audio, 🔔 Ringing no pick-up and ☎️ Busy — for every other status only ◀️ Back to list stays. The ✏️ Edit button is shown when the woman answered, except for the statuses that send her to the trash.
+The two section headers ("call result" / "chosen status") are in §"All strings"; the result texts are in §3 above and the status texts in `call-disposition`. After choosing a status the 📞 button comes back only for 🔁 Did not talk, 🔇 No audio and 📵 Not reached — for every other status only ◀️ Back to list stays. The ✏️ Edit button is shown when the woman answered, except for the statuses that send her to the trash.
 
 **A repeated call reopens the status buttons.** When 📞 stayed after the previous result and the manager presses it to call the woman again, the card goes back through the calling view (§2) and, when the new result arrives, shows the status buttons once more — never the old "already chosen" view. This is why a re-called woman is never stuck without a way to set her outcome (see `call-disposition`).
 
