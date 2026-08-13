@@ -1,7 +1,12 @@
 {
   "stage": "shadow",
-  "repair_id": 999,
-  "expected_divergences": [],
+  "repair_id": 1000,
+  "expected_divergences": [
+    {
+      "tag": "local-dot-remote",
+      "description": "a push whose remote argument is exactly `.` (every parsed push span matches, start-to-end, the anchored dot-remote shape — no shell metacharacters, refspec chars only) exits 0 instead of 2 — purely local ref update, no remote reached"
+    }
+  ],
   "old_sha": "576c9e4ff3d46ca9520e91bab2c67ba8400c68893c4382c777efcf4373139615",
   "installed_at": "2026-08-13T17:18:02.721774+00:00",
   "stage_since": "2026-08-13T17:18:02.721774+00:00"

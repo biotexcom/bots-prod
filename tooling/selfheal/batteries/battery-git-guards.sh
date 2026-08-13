@@ -92,6 +92,56 @@ printf '%s' "$out" | grep -q 'HOOK_SHADOW_INTENDED: push-refusal-route' && tag_a
 [ "$tag_absent" = 1 ] && [ "$rc" = "0" ]
 check "4c push: negative control \`git status\`, tag absent, rc=$rc (want 0)" $?
 
+# --- 4d. TAG-PIN local-dot-remote: `git push .` reaches no remote -----------
+# (repair 1000) TAG-PIN pattern: if the candidate emits the tag, assert the
+# NEW outcome (rc=0, no BLOCKED text); if it doesn't (the still-installed hook
+# has no dot-remote allowance), assert the OLD outcome (rc=2, blocked). The
+# tag IS declared in shadow.json — an undeclared exit-code change on this
+# branch stays killable.
+out=$(push_payload "git push . HEAD:master" \
+  | HOOK_SHADOW_EXEC=1 bash "$HOOKS_DIR/block-git-push.sh" 2>&1 1>/dev/null); rc=$?
+if printf '%s' "$out" | grep -q 'HOOK_SHADOW_INTENDED: local-dot-remote'; then
+  [ "$rc" = "0" ] && ! printf '%s' "$out" | grep -q 'BLOCKED'
+  check "4d push: TAG-PIN dot-remote (candidate) rc=$rc, allowed" $?
+else
+  [ "$rc" = "2" ] && printf '%s' "$out" | grep -q 'BLOCKED'
+  check "4d push: TAG-PIN dot-remote (installed) rc=$rc, still blocked" $?
+fi
+
+# --- 4e. negative control: a NAMED remote never fires the dot-remote tag ----
+out=$(push_payload "git push origin master" \
+  | HOOK_SHADOW_EXEC=1 bash "$HOOKS_DIR/block-git-push.sh" 2>&1 1>/dev/null); rc=$?
+tag_absent=1
+printf '%s' "$out" | grep -q 'HOOK_SHADOW_INTENDED: local-dot-remote' && tag_absent=0
+[ "$tag_absent" = 1 ] && [ "$rc" = "2" ]
+check "4e push: negative control named remote, dot-remote tag absent, rc=$rc (want 2)" $?
+
+# --- 4f. fail-closed: EVERY parsed push span must end in `.` ----------------
+# (repair 1000) mixed command — one dot-remote span, one named-remote span —
+# must NOT be excused; both the installed hook and the candidate agree rc=2,
+# so this is asserted unconditionally (no divergence on this input).
+out=$(push_payload "git push . && git push origin master" \
+  | HOOK_SHADOW_EXEC=1 bash "$HOOKS_DIR/block-git-push.sh" 2>&1 1>/dev/null); rc=$?
+tag_present=0
+printf '%s' "$out" | grep -q 'HOOK_SHADOW_INTENDED: local-dot-remote' && tag_present=1
+[ "$tag_present" = 0 ] && [ "$rc" = "2" ]
+check "4f push: fail-closed mixed spans, no all-dot excuse, rc=$rc (want 2)" $?
+
+# --- 4g. anchor-bypass: command substitution must not smuggle a real push —
+# (repair 1000 follow-up, security review) `git push . $(git push origin
+# master)` must NOT fire the dot-remote tag: bash evaluates the embedded
+# command substitution — a REAL push — before the outer `git push .` ever
+# runs, so an unanchored prefix match on the span would let it through. Both
+# the installed hook and the candidate must agree rc=2 here (neither the old
+# nor the new logic has ever declared this shape safe), so it is asserted
+# unconditionally.
+out=$(push_payload 'git push . $(git push origin master)' \
+  | HOOK_SHADOW_EXEC=1 bash "$HOOKS_DIR/block-git-push.sh" 2>&1 1>/dev/null); rc=$?
+tag_present=0
+printf '%s' "$out" | grep -q 'HOOK_SHADOW_INTENDED: local-dot-remote' && tag_present=1
+[ "$tag_present" = 0 ] && [ "$rc" = "2" ]
+check "4g push: command-substitution smuggling stays blocked, rc=$rc (want 2)" $?
+
 # --- block-dangerous-git ----------------------------------------------------
 rc=$(run_hook block-dangerous-git.sh "git reset --hard origin/main")
 [ "$rc" = "2" ]; check "5 danger: \`reset --hard\` blocked (rc=$rc, want 2)" $?

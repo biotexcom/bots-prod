@@ -23,6 +23,32 @@ CMD=$(jq -r '.tool_input.command // empty' | sed -E "s/'[^']*'//g; s/\"[^\"]*\"/
 # whenever HOOK_SHADOW_EXEC is unset, and inside the old chain that would swallow
 # `exit 2` and let the push through. Same match, same exit codes.
 if echo "$CMD" | grep -qE 'git[[:space:]]+push'; then
+  # local-dot-remote (repair 1000, DECLARED in shadow.json): a push naming
+  # `.` as its remote reaches no remote at all — a purely LOCAL ref update
+  # inside this one repository (the worktree merge route named below), not
+  # a real push. Fail-closed: split the command on shell separators and
+  # require EVERY span that mentions a push to match the dot-remote shape
+  # EXACTLY — anchored start-to-end, remote is a bare `.`, and any refspec
+  # after it may hold only safe token characters. A named remote, a URL, a
+  # bare push with no remote at all, a span carrying `$(`, backticks, `<(`
+  # or any other character outside the safe set, or any span this cannot
+  # parse this way keeps the refusal — one non-dot span kills the allowance
+  # for the whole command. The anchor is load-bearing: an unanchored
+  # PREFIX match would let `git push . $(git push origin master)` through,
+  # since bash evaluates the embedded command substitution — a real
+  # git push — before the outer `git push .` ever runs, no matter what the
+  # hook decides.
+  all_dot_remote=1
+  while IFS= read -r span; do
+    [ -n "$span" ] || continue
+    echo "$span" | grep -qE 'git[[:space:]]+push' || continue
+    echo "$span" | grep -qE '^[[:space:]]*git[[:space:]]+push[[:space:]]+\.([[:space:]]+[A-Za-z0-9:/_.+-]+)?[[:space:]]*$' \
+      || { all_dot_remote=0; break; }
+  done < <(printf '%s\n' "$CMD" | tr ';&|' '\n\n\n')
+  if [ "$all_dot_remote" = "1" ]; then
+    [ -n "${HOOK_SHADOW_EXEC:-}" ] && echo "HOOK_SHADOW_INTENDED: local-dot-remote" >&2
+    exit 0
+  fi
   # UNDECLARED tag (no `expected_divergences` entry in shadow.json): the added
   # wording moves no exit code, so an exit-code change on this branch must stay
   # killable instead of being excused by this tag.
