@@ -1,8 +1,8 @@
 # SELFOPT — nightly self-optimization on a prod-clone — Design
 
 **Date:** 2026-06-26
-**Status:** concept (discussion with Ruslan 2026-06-26). Infrastructure (LAB server, dev-env lift, Langfuse, logging-timings) can start in PARALLEL now — it needs no conduit, and real data already exists (the potential normalizer is live in prod). The optimization coverage matures as the conduit adds more brains. Decisions taken 2026-06-26 are in §10.
-**Owner gate:** nothing reaches PROD without Ruslan's explicit "yes". This is absolute, on every axis.
+**Status:** concept (discussion with the owner 2026-06-26). Infrastructure (LAB server, dev-env lift, Langfuse, logging-timings) can start in PARALLEL now — it needs no conduit, and real data already exists (the potential normalizer is live in prod). The optimization coverage matures as the conduit adds more brains. Decisions taken 2026-06-26 are in §10.
+**Owner gate:** nothing reaches PROD without the owner's explicit "yes". This is absolute, on every axis.
 
 > **For a fresh session:** this file is the agreed concept, cleaned of duplicates and vague wording.
 > It is NOT a TDD step-plan. When build starts, it runs its own Design→Plan→Execute→Post-work cycle.
@@ -10,7 +10,7 @@
 
 ## 1. What SELFOPT is
 
-A second server (**LAB**) that runs **PROD's code** (the `main` build) as Ruslan's remote dev environment and ingests **real production dialogues** (streamed in continuously). Next to it sits an **optimizer project**: a Claude **conductor** that wakes nightly, looks at the real dialogues, finds one concrete thing to improve, fixes it in an isolated sandbox, **proves the fix by replaying real recorded cases**, and brings Ruslan a summary with real examples. Ruslan is the only one who decides whether it goes to PROD. (A full prod-DATA replica + end-to-end stack is added later for Axis B, §10.8.)
+A second server (**LAB**) that runs **PROD's code** (the `main` build) as the owner's remote dev environment and ingests **real production dialogues** (streamed in continuously). Next to it sits an **optimizer project**: a Claude **conductor** that wakes nightly, looks at the real dialogues, finds one concrete thing to improve, fixes it in an isolated sandbox, **proves the fix by replaying real recorded cases**, and brings the owner a summary with real examples. the owner is the only one who decides whether it goes to PROD. (A full prod-DATA replica + end-to-end stack is added later for Axis B, §10.8.)
 
 The conductor reuses the project's own development cycle (Design→Plan→Execute→Post-work) and the project's own skills/rules as its operating manual. The only thing it cannot do is merge to PROD — that is always a human click.
 
@@ -24,8 +24,8 @@ PROD (source of truth)
       (or a tournament: several variants, judge picks the best)
   → prove it by replaying real recorded dialogues, full assembled build, all tests green
   → winners stay on the LAB/DEV branch automatically; losers are git-rolled-back
-  → ONE message to Ruslan: "fixed X, here is why, here are real examples, all tests green — merge? [yes/no]"
-  → Ruslan says yes → merge to PROD (human, by hand). Next daily sync → LAB == PROD again.
+  → ONE message to the owner: "fixed X, here is why, here are real examples, all tests green — merge? [yes/no]"
+  → the owner says yes → merge to PROD (human, by hand). Next daily sync → LAB == PROD again.
 ```
 
 Key properties:
@@ -37,10 +37,10 @@ Key properties:
 
 This is the only thing we implement first. It is the safe polygon: it changes **words the bot says** (the normalizer brain), not the running code, and it has a real, measurable metric.
 
-**The first build is LEANER than a prod replica:** the optimizer **replays recorded dialogues straight into the normalizer code** → its testing needs no live bot at all. Phase 1 still lifts Ruslan's existing **dev** stack to the server (dev bot + DuckDNS for the webapp form, §10.8) — but with NO prod-DATA replica and NO prod token; that end-to-end prod mirror is Axis-B. So phase 1 = dev env + (later) trace store + judge + normalizer-replay + optimizer. See §13.4.
+**The first build is LEANER than a prod replica:** the optimizer **replays recorded dialogues straight into the normalizer code** → its testing needs no live bot at all. Phase 1 still lifts the owner's existing **dev** stack to the server (dev bot + DuckDNS for the webapp form, §10.8) — but with NO prod-DATA replica and NO prod token; that end-to-end prod mirror is Axis-B. So phase 1 = dev env + (later) trace store + judge + normalizer-replay + optimizer. See §13.4.
 
 ### 3.0 Logging-first (precondition — do this before optimizing anything)
-Rule: **if the system cannot see something, the first improvement is always to add logging for it.** Logging must be convenient for both Ruslan (read it, pull it, understand it) and the LAB conductor (see every button, every reply, timings). More information is never a problem.
+Rule: **if the system cannot see something, the first improvement is always to add logging for it.** Logging must be convenient for both the owner (read it, pull it, understand it) and the LAB conductor (see every button, every reply, timings). More information is never a problem.
 - The project already has 100% behavioural capture (`BehaviourLogMiddleware`): buttons, messages, popups.
 - What is likely missing: **timings** — how long a manager spends between actions, where they get stuck. The conductor's first proposals will add this instrumentation.
 - Adding logging is technically a code change (so it passes through the test gate), but its purpose is to feed Axis A: without full logs the judge has nothing to score.
@@ -60,13 +60,13 @@ The **normalizer brain** — its source files, NOT the project's dev rules. Conc
 ### 3.3 The Axis-A loop (fully automatic until the gate)
 ```
 prod dialogues → Langfuse captures (auto)
-  → DeepEval + Opus 4.8 judge scores every answer (auto, not Ruslan)
+  → DeepEval + Opus 4.8 judge scores every answer (auto, not the owner)
   → low-scoring cases land in the dataset (the growing "diary")
   → GEPA rewrites the failing brain slice; judge compares old vs new (tournament)
   → LAB rebuilds the FULL brain via the setup script and runs the REAL normalizer
     on REAL dialogues end-to-end (not isolated rule snippets) — see §5
   → all tests green + score improved + nothing regressed
-  → ❗ to Ruslan: "improved X, examples, merge? [yes/no]"
+  → ❗ to the owner: "improved X, examples, merge? [yes/no]"
 ```
 Every fixed case becomes a **permanent regression test** so the same mistake cannot return.
 
@@ -79,8 +79,8 @@ Uzbek is low-resource (no model knows it perfectly; web data is thin and noisy) 
 
 ### 3.5 Human review — Telegram workflow + dedicated reviewer (human-in-the-loop active learning)
 The judge first-passes everything; humans review only the **uncertain frontier** — corrections accumulate into the golden set + glossary (no up-front "label 50" task).
-- **Channel = Telegram (the daily structured workflow):** each escalated case arrives as a card (dialogue + judge verdict + proposed translation) with ✅/❌ + a reason; the decision saves straight into the golden set + glossary. **Delegatable to a dedicated reviewer** — a hired manager can do the routine daily RU→UZ confirmations via a reviewer role (reuse `ManagerAccessMiddleware`); Ruslan is the final authority + handles escalations.
-- **Two doors into ONE store (decided 2026-06-26).** Both paths write decisions into the same golden set/glossary. **Ruslan** reviews via whichever fits the moment: **Claude on the LAB server** (when at the keyboard / wants to discuss deeply) OR the **Telegram card** (on his phone). **Managers get Telegram ONLY** — a narrow card (case + ✅/❌ + reason), never Claude or code access. The Telegram review surface is built regardless (it is the managers' path); the Claude path is just Ruslan's full-access convenience. Building the system (code/designs) stays Claude-only and is never a manager surface.
+- **Channel = Telegram (the daily structured workflow):** each escalated case arrives as a card (dialogue + judge verdict + proposed translation) with ✅/❌ + a reason; the decision saves straight into the golden set + glossary. **Delegatable to a dedicated reviewer** — a hired manager can do the routine daily RU→UZ confirmations via a reviewer role (reuse `ManagerAccessMiddleware`); the owner is the final authority + handles escalations.
+- **Two doors into ONE store (decided 2026-06-26).** Both paths write decisions into the same golden set/glossary. **the owner** reviews via whichever fits the moment: **Claude on the LAB server** (when at the keyboard / wants to discuss deeply) OR the **Telegram card** (on his phone). **Managers get Telegram ONLY** — a narrow card (case + ✅/❌ + reason), never Claude or code access. The Telegram review surface is built regardless (it is the managers' path); the Claude path is just the owner's full-access convenience. Building the system (code/designs) stays Claude-only and is never a manager surface.
 - **What reaches a human:** (a) every new/uncertain case; (b) a small **random spot-check of "confident" cases** — catches the judge being confidently-wrong / silently drifting. Confirmed cases are NOT re-asked → human load falls over time (active-learning convergence). Seed day one with the free auto-signal "manager re-asked/corrected in the logs = bad".
 
 ## 4. Brain architecture (source split, runtime assembled)
@@ -109,13 +109,13 @@ Because LAB runs the **same code as prod** (same Docker, the setup script assemb
 - on real manager dialogues (replayed from the captured input);
 - with the same ACTION/HISTORY/CURRENT STATE blocks the real bot builds.
 
-What passes on LAB will behave identically on PROD. This is what makes the human gate reliable: Ruslan approves a result already proven by replaying real recorded examples, not a promise.
+What passes on LAB will behave identically on PROD. This is what makes the human gate reliable: the owner approves a result already proven by replaying real recorded examples, not a promise.
 
 ## 6. PARKED for later (kept on purpose — do NOT build first)
 
 Same engine (§2), different gate. Build only after Axis A is proven and trusted.
 - **Axis B — code health (100% code check across features):** dedup, performance, folder structure, renames, logging, dev rules. Gate = full test suite green + behaviour unchanged. Higher risk than words → gated harder. This is the "100% check of all code for different features" — kept for the future, not first.
-- **Axis C — product proposals:** new tables/features, telephony cost analytics, forward-looking scaling ideas. No automatic metric → the conductor only PROPOSES with examples; design + decision are Ruslan's.
+- **Axis C — product proposals:** new tables/features, telephony cost analytics, forward-looking scaling ideas. No automatic metric → the conductor only PROPOSES with examples; design + decision are the owner's.
 - **Identity resolution (concrete, non-AI, can start independently):** "same girl under different phone numbers / different contacts" + a linking table for per-contact chronology (calls + archive). Solve with **Splink** (probabilistic record linkage on Postgres; `pip install splink`) + a `person` table. This is a normal DB task, separable from SELFOPT.
 - **Propose→PR mechanic to copy:** **BerriAI/self-improving-agent** — two tools (`writeImprovementProposal` → `applyProposal` opens a draft PR only after explicit human approval, never auto-merges). The most directly forkable piece.
 - **Tournament idea (reference only, no code):** **AlphaEvolve** (DeepMind) — LLM proposes diffs, automated evaluators score, winners survive. Architectural reference for the conductor's "fan out → judge → keep winners".
@@ -136,10 +136,10 @@ Genuinely still open (the full resolved/open list is §13; only these two remain
 1. **Budget ceiling** — see §13.6 (cap the nightly judge + optimizer spend; lift the $200/mo Agent-SDK pool or bill SELFOPT separately).
 2. **journald → queryable** — the exact mechanism to ship behaviour/timing logs into a durable, query-friendly store (ties to the parked MCP4 «query_logs + log retention»).
 
-## 10. Decisions taken (2026-06-26, discussion with Ruslan)
+## 10. Decisions taken (2026-06-26, discussion with the owner)
 
 ### 10.1 LAB server
-- **Decided (2026-06-26): take a proper box up front, budget ~$100/mo.** One server hosts EVERYTHING: full repo + dev stores + Langfuse + Claude sessions + the PyCharm remote backend (Ruslan develops ON it — §10.12). No home computer needed.
+- **Decided (2026-06-26): take a proper box up front, budget ~$100/mo.** One server hosts EVERYTHING: full repo + dev stores + Langfuse + Claude sessions + the PyCharm remote backend (the owner develops ON it — §10.12). No home computer needed.
 - **Target ≥32 GB RAM** so it all fits (Langfuse v3 alone = 6 containers incl. ClickHouse, ~8–16 GB; plus dev postgres/redis + the dev bot, ~3–4 Claude sessions, and the PyCharm backend ~2–4 GB). 16 GB is NOT enough (§13.3).
 - **Concrete pick:** Hetzner **CPX51** (16 vCPU / 32 GB / 360 GB, ~€54/mo) as the baseline, OR a Hetzner **dedicated AX-line** (Ryzen, 64 GB, ~€50–60/mo) for more headroom — both inside the $100 budget with room for the token spend. Final SKU locked at the infra Design step.
 - **Why not AWS:** AWS price is for SLA / managed services / global redundancy that this batch+dev box does not need. PROD stays on AWS (managers depend on it); LAB does not.
@@ -181,7 +181,7 @@ All three load rules **on demand** (only the slice the current task needs), reus
 |---|---|---|
 | A — normalizer | no | Langfuse store + Opus judge + GEPA |
 | B — code health | no (only `axis-b-code.md` policy) | the **project's own dev rules** (as the builder's brain) + `/lint` `/audit` `/pr-review-toolkit` (as the judge) + `pytest` (as the gate) |
-| C — product proposals | no | conductor proposes with examples; design + decision are Ruslan's |
+| C — product proposals | no | conductor proposes with examples; design + decision are the owner's |
 
 ### 10.4 Capture & storage architecture
 
@@ -212,7 +212,7 @@ What Axis A (the first build) needs from PROD = **the real normalizer dialogues 
 
 So the nightly sync job does: `git pull` (code/tests/docs/.claude) → `journalctl --after-cursor` → append new logs → save cursor; (dialogues already streamed into Langfuse). The `pg_dump` step joins only when Axis B begins.
 
-**Trigger model — Ruslan-controlled, not a blind cron (decided 2026-06-26).** Ruslan **manually starts/stops** the optimizer from his remote access (a `selfopt on` / `selfopt off` command or a Telegram button that sets an "enabled" flag) — typically when he finishes his day and pushes. While enabled it runs **autonomously**; he is not in the loop until the morning review. He controls when it runs because HE is the one who knows he is done editing — this human start IS the primary conflict separation (§10.10), stronger than guessing a quiet hour. **Notifications → Telegram:** progress + per-PR summary + "ready to merge" links, so he reads on his phone and decides what to merge. The **data-sync job** (`git pull` + journald cursor; the `pg_dump` joins at Axis B) still runs on a plain **systemd timer** (e.g. nightly, `Persistent=true`) independent of the optimizer — keeping the LAB data fresh is mechanical and always-on; only the *optimization* run is gated by Ruslan's switch. The sync job stays robust: idempotent, `flock` lock (no overlap), save the journald cursor ONLY after a successful import, errors → Telegram error topic.
+**Trigger model — the owner-controlled, not a blind cron (decided 2026-06-26).** the owner **manually starts/stops** the optimizer from his remote access (a `selfopt on` / `selfopt off` command or a Telegram button that sets an "enabled" flag) — typically when he finishes his day and pushes. While enabled it runs **autonomously**; he is not in the loop until the morning review. He controls when it runs because HE is the one who knows he is done editing — this human start IS the primary conflict separation (§10.10), stronger than guessing a quiet hour. **Notifications → Telegram:** progress + per-PR summary + "ready to merge" links, so he reads on his phone and decides what to merge. The **data-sync job** (`git pull` + journald cursor; the `pg_dump` joins at Axis B) still runs on a plain **systemd timer** (e.g. nightly, `Persistent=true`) independent of the optimizer — keeping the LAB data fresh is mechanical and always-on; only the *optimization* run is gated by the owner's switch. The sync job stays robust: idempotent, `flock` lock (no overlap), save the journald cursor ONLY after a successful import, errors → Telegram error topic.
 
 ### 10.6 Supervision & failure recovery (who watches the sessions)
 The **conductor is the supervisor** (+ a watchdog loop) — it launches workers AND tracks them, not fire-and-forget.
@@ -247,25 +247,25 @@ The **conductor is the supervisor** (+ a watchdog loop) — it launches workers 
 **LAB log storage is NOT a 10 GB cap.** PROD's 10 GB is a rotating buffer; the LAB history store is **append-only and grows forever** (it IS the diary). Size LAB disk for growth (CPX41's 240 GB SSD has headroom), not for a fixed 10 GB.
 
 ### 10.8 What runs on the LAB server
-**Phase 1 = lift-and-shift the CURRENT local dev environment onto the server (1:1), THEN build SELFOPT on top.** Nothing new is invented for phase 1 — it is exactly what Ruslan runs locally today (`ENV=test`: `bots_dev` Postgres, local Redis, the bot via uvicorn), just on a persistent box he reaches remotely (PyCharm Gateway, §10.12). "First transfer everything that's here; then write the rest above it."
+**Phase 1 = lift-and-shift the CURRENT local dev environment onto the server (1:1), THEN build SELFOPT on top.** Nothing new is invented for phase 1 — it is exactly what the owner runs locally today (`ENV=test`: `bots_dev` Postgres, local Redis, the bot via uvicorn), just on a persistent box he reaches remotely (PyCharm Gateway, §10.12). "First transfer everything that's here; then write the rest above it."
 ```
 LAB server (Hetzner)
 ├── 1) FULL repo (git clone of `main`): code + tests + docs/ + .claude/ + deployment/
 ├── 2) Dev stores: Postgres (`bots_dev`, TEST data — NOT a prod-data copy) + Redis
-├── 3) The DEV bot running (like the local `.env.test` run) — Ruslan develops AND sees the webapp form
+├── 3) The DEV bot running (like the local `.env.test` run) — the owner develops AND sees the webapp form
 ├── 4) Langfuse — its own Docker stack (real prod dialogues stream in)   ← added at the capture phase
 └── 5) optimizer/ — separate project (conductor + judge + loop)          ← the SELFOPT build, on top
 ```
-**ngrok → DuckDNS + Caddy (the ONE external piece Ruslan wants).** Local dev uses ngrok for the public HTTPS that the Telegram webhook + the webapp Mini App form need. On the persistent server, swap ngrok for a **DuckDNS subdomain + its own Caddy** (auto-SSL) — a stable URL to open the form. Same routes as local: `/webhook/telegram`, `/webhook/unitalk`, `/webapp`, optionally the Langfuse UI. Open 80/443 on the firewall.
+**ngrok → DuckDNS + Caddy (the ONE external piece the owner wants).** Local dev uses ngrok for the public HTTPS that the Telegram webhook + the webapp Mini App form need. On the persistent server, swap ngrok for a **DuckDNS subdomain + its own Caddy** (auto-SSL) — a stable URL to open the form. Same routes as local: `/webhook/telegram`, `/webhook/unitalk`, `/webapp`, optionally the Langfuse UI. Open 80/443 on the firewall.
 
-**Isolation is ALREADY solved — reuse the EXISTING dev bot, no new BotFather bot.** Ruslan's local dev already runs a separate **dev bot token** + a `CALL_END_TEST` Unitalk action (see `dev-setup.md`). LAB reuses THAT dev config, so it can never steal prod's Telegram delivery (different token) and Unitalk already fans out to multiple destinations. The only hard rules: **never put the PROD bot token / prod secrets on LAB** (booting with the prod token would re-point Telegram via `set_webhook` and starve prod), and never give LAB credentials to PLACE real calls.
+**Isolation is ALREADY solved — reuse the EXISTING dev bot, no new BotFather bot.** the owner's local dev already runs a separate **dev bot token** + a `CALL_END_TEST` Unitalk action (see `dev-setup.md`). LAB reuses THAT dev config, so it can never steal prod's Telegram delivery (different token) and Unitalk already fans out to multiple destinations. The only hard rules: **never put the PROD bot token / prod secrets on LAB** (booting with the prod token would re-point Telegram via `set_webhook` and starve prod), and never give LAB credentials to PLACE real calls.
 
 **Build → branch → merge flow (yes — it builds in a branch, then we merge):**
 1. Optimizer creates a NEW git branch off `main` (a worktree).
 2. Applies the change on that branch.
 3. Tests it: a **brain** change (Axis A) needs NO image rebuild — the brain is text files, so it just re-runs the setup script + the normalizer + `pytest`; a **code** change (Axis B) builds a container from the branch and runs it.
-4. Runs against the recorded dialogues (Langfuse) + the dev stores → `pytest` + judge. (A brain change needs no running bot at all — it replays into the normalizer; the dev bot stays up only for Ruslan's own development + form.)
-5. Wins → summary to Ruslan → **Ruslan merges the PR into `master`** (NOT `main` — `main` is touched only by his own `master → main` deploy) → the change reaches prod on his next normal `master → main` deploy. The optimizer only touches "quiet" files not in `main..master` (§10.10), so the merge into `master` is clean.
+4. Runs against the recorded dialogues (Langfuse) + the dev stores → `pytest` + judge. (A brain change needs no running bot at all — it replays into the normalizer; the dev bot stays up only for the owner's own development + form.)
+5. Wins → summary to the owner → **the owner merges the PR into `master`** (NOT `main` — `main` is touched only by his own `master → main` deploy) → the change reaches prod on his next normal `master → main` deploy. The optimizer only touches "quiet" files not in `main..master` (§10.10), so the merge into `master` is clean.
 
 **No prod-DATA mirror in phase 1 (it is an Axis-B concern, parked §6).** Copying the real prod Postgres and running a prod-equal stack buys end-to-end testing of CODE changes on realistic data — that is Axis B. Axis A (the first build) needs only the **real prod dialogues** (streamed to Langfuse, independent of any DB copy) + the code + `pytest`, run on dev/test data exactly like local. So phase 1 carries no `pg_dump` of prod, no PII import, no per-experiment prod-mirror. DuckDNS caveat: prod's DuckDNS has been flaky (DNS crash-loop incident) — a cheap real domain is steadier for a persistent box, but a DuckDNS subdomain works to start.
 
@@ -284,30 +284,30 @@ LAB bring-up (phase 1): `git pull` (main) → `uv sync` → `scripts/setup_*.sh`
 **LAB tracks PROD (`main`), NOT the dev laptop.** LAB mirrors what is actually deployed (branch `main`), so the optimizer improves the REAL running system — never half-finished local work. Local edits live on `master`/uncommitted and are NOT pulled to LAB. They reach LAB only after the normal flow: local `master` → merge to `main` (= deploy) → next nightly `git pull main` on LAB picks them up. No laptop→LAB copy exists or is wanted.
 
 ### 10.10 Avoiding conflicts with the dev's in-flight work
-LAB optimizes `main` (prod truth), but it must also be AWARE of what Ruslan is developing on `master` so it never collides. Two roles for the branches:
+LAB optimizes `main` (prod truth), but it must also be AWARE of what the owner is developing on `master` so it never collides. Two roles for the branches:
 - **What to improve/test = `main`** (the deployed code) — unchanged.
 - **What NOT to touch = read `master` + the backlog:**
   - `git diff main..master` = "developed but not yet shipped to prod" → the optimizer marks those files/areas **off-limits** for the night and proposes nothing there.
   - read the backlog (`.claude/rules/development-plan.md`) = planned phases → do not propose already-planned/in-progress work.
-  - before opening a PR, check the candidate change against `master` — if it overlaps Ruslan's in-flight diff, **drop the proposal** rather than create a conflict.
+  - before opening a PR, check the candidate change against `master` — if it overlaps the owner's in-flight diff, **drop the proposal** rather than create a conflict.
 
-So the optimizer only works in "quiet" areas Ruslan is not touching and that are not already planned; the human gate is the final backstop.
+So the optimizer only works in "quiet" areas the owner is not touching and that are not already planned; the human gate is the final backstop.
 
 **It sees `master` via `git fetch` from the REMOTE — never by reaching into the dev laptop** (laptop off / NAT / security make that unreliable; do not do it). Only committed/pushed `master` work is visible.
 
 **Defense in depth (to make conflict-safety reliable, not reliant on one trick):**
-1. **Ruslan-started** — the optimizer runs only when Ruslan flips it ON (§10.5), normally after he finishes his day and pushes → by construction it never overlaps his editing. This human start is the primary separation; a quiet-hour guess is not needed.
+1. **the owner-started** — the optimizer runs only when the owner flips it ON (§10.5), normally after he finishes his day and pushes → by construction it never overlaps his editing. This human start is the primary separation; a quiet-hour guess is not needed.
 2. **Reads `master` + backlog** — respects everything pushed + planned (via `git fetch`, not the laptop).
 3. **Push-at-end-of-session hygiene** — because it runs at night, `master` only needs to be current BY NIGHT: push WIP at the end of a working session / by evening. This is the realistic rule — NOT "commit every change instantly" (too heavy). It lives in this SELFOPT design, not as a CLAUDE.md mandate.
 4. **Recent-activity guard** — before working, the optimizer checks: any push to `master` in the last N hours, or a "dev-session-active" flag set? If so → skip those areas (or skip the night). Automated safety even if a push was forgotten.
-5. **Human gate** — Ruslan reviews every PR before merge; the final catch.
+5. **Human gate** — the owner reviews every PR before merge; the final catch.
 
 Any single layer can slip and the next one catches it. Summary: `main` = what to fix; `master` + backlog = the "do not touch" map; night window + activity guard + push-by-evening + human gate = reliable separation.
 
 ### 10.11 What lives on LAB: the FULL repo (git), not the prod image
-PROD deploys only a **Docker image** — the runtime subset (Python code + deps); it does NOT contain tests, `docs/`, `.claude/`, or dev tooling. The optimizer needs the WHOLE development environment (run `pytest`, read brains in `docs/`, read rules/skills in `.claude/`, write Design→Plan→Execute, open PRs). So LAB holds a **full git clone of the repo — everything, exactly like the dev machine**. The bot that runs from it is Ruslan's **dev** instance (§10.8); a prod-equal end-to-end container is an Axis-B add-on, not phase 1. One clone serves both: the full tree the optimizer edits/tests, and the source any container is built from.
+PROD deploys only a **Docker image** — the runtime subset (Python code + deps); it does NOT contain tests, `docs/`, `.claude/`, or dev tooling. The optimizer needs the WHOLE development environment (run `pytest`, read brains in `docs/`, read rules/skills in `.claude/`, write Design→Plan→Execute, open PRs). So LAB holds a **full git clone of the repo — everything, exactly like the dev machine**. The bot that runs from it is the owner's **dev** instance (§10.8); a prod-equal end-to-end container is an Axis-B add-on, not phase 1. One clone serves both: the full tree the optimizer edits/tests, and the source any container is built from.
 
-"Equal to PROD" = the LAB clone sits on the **same commit PROD runs** (the `main` branch / deployed tag). The optimizer experiments on **its own branches off `main`** (one per slice, in a worktree — `main` itself is never committed to). An accepted change is merged into **`master`** (the dev branch) and reaches prod via Ruslan's normal `master → main` deploy — so `main` keeps its single gate. (Dev machine is on `master`; PROD on `main`; the LAB prod-copy tracks `main`.)
+"Equal to PROD" = the LAB clone sits on the **same commit PROD runs** (the `main` branch / deployed tag). The optimizer experiments on **its own branches off `main`** (one per slice, in a worktree — `main` itself is never committed to). An accepted change is merged into **`master`** (the dev branch) and reaches prod via the owner's normal `master → main` deploy — so `main` keeps its single gate. (Dev machine is on `master`; PROD on `main`; the LAB prod-copy tracks `main`.)
 
 Sync by file type:
 | What | Same as | Sync mechanism |
@@ -320,11 +320,11 @@ Sync by file type:
 
 All source files sync via **git** (already version-controlled — nothing custom). Generated files are rebuilt by the setup script. Secrets are provisioned separately. Data/logs use §10.5.
 
-### 10.12 Remote dev environment (Ruslan develops ON the LAB server — no home computer)
-Decided 2026-06-26: the same box is **both** the night optimizer **and** Ruslan's daytime dev machine. The home computer becomes just a screen; he connects from any device (laptop, browser, phone).
+### 10.12 Remote dev environment (the owner develops ON the LAB server — no home computer)
+Decided 2026-06-26: the same box is **both** the night optimizer **and** the owner's daytime dev machine. The home computer becomes just a screen; he connects from any device (laptop, browser, phone).
 - **PyCharm via JetBrains Gateway (SSH).** Gateway deploys the IDE backend ON the server; locally (or on any device) runs a thin client. He sees all files, terminal, runs `pytest`/debug — everything executes on the server, not on his machine. Only Linux backends are supported → our Hetzner Linux fits. Traffic is TLS 1.3.
 - **Phone / browser fallback:** Anthropic's own `claude.ai/code` + the Claude iOS/Android app give cloud Claude Code sessions for light edits on the go. **Caveat:** those run on Anthropic's infra (private prod code/PII would leave our boundary), so use them only for light work — the serious, data-touching development stays on OUR server (path A). No official Telegram Claude bot exists; ignore third-party wrappers.
-- **Coexistence with the night optimizer:** Ruslan works on `master` (his own worktree); the optimizer works on `selfopt/*` worktrees off `main`. Different branches + different worktrees = no collision. And since HE starts the optimizer when he's done (§10.5), they don't even run at the same time.
+- **Coexistence with the night optimizer:** the owner works on `master` (his own worktree); the optimizer works on `selfopt/*` worktrees off `main`. Different branches + different worktrees = no collision. And since HE starts the optimizer when he's done (§10.5), they don't even run at the same time.
 - **Access hardening:** SSH key-only (no password), non-root user, `fail2ban`, firewall (22 + 80/443 only). Persistent Claude CLI creds in a volume (`CLAUDE_CONFIG_DIR`, per the prod auth fix) so unattended runs don't hit re-auth.
 
 ### 10.13 Seed dataset — Langfuse does NOT start empty (owner 2026-07-22)
@@ -339,38 +339,38 @@ Yes — the build runs through the normal project cycle. Estimated **~5–6 phas
 **Plain-language map — 4 bricks in order, each needs the previous: SEE → COLLECT → JUDGE → FIX.** Right now NONE of them exist; this is the future work, on top of phase 1.
 - **Phase 2 = SEE** — add "stopwatch" timing to the logs (today the bot logs which button + what it replied, but not how long the manager hesitated / where they got stuck). Lets us spot where the normalizer answers badly.
 - **Phase 3 = COLLECT** — stand up Langfuse (a "diary" app): every manager↔normalizer exchange (what came in → what the bot answered) is filed into a searchable store, instead of being scattered across raw logs.
-- **Phase 4 = JUDGE** — a program (DeepEval) that asks Opus of each answer "understood correctly? phrased like a human? RU→UZ translation right?" and marks pass/fail, dropping the bad ones into an error list. ~50 examples hand-labeled by Ruslan calibrate it so it grades like he would.
-- **Phase 5 = FIX (the heart)** — at night the conductor takes one error from the list, rewrites a slice of the normalizer brain, re-runs it, the judge compares old vs new; if better → "fixed X, here are examples, merge?" → Ruslan clicks yes.
+- **Phase 4 = JUDGE** — a program (DeepEval) that asks Opus of each answer "understood correctly? phrased like a human? RU→UZ translation right?" and marks pass/fail, dropping the bad ones into an error list. ~50 examples hand-labeled by the owner calibrate it so it grades like he would.
+- **Phase 5 = FIX (the heart)** — at night the conductor takes one error from the list, rewrites a slice of the normalizer brain, re-runs it, the judge compares old vs new; if better → "fixed X, here are examples, merge?" → the owner clicks yes.
 
 Phase 1 (lift the dev env) is the foundation all four sit on. The numbered list below is the same four bricks plus that foundation:
 1. **LAB infra = lift the local dev env to the server (1:1)** — raise the Hetzner box, `git clone` (`main`) + `uv sync` + setup scripts + LAB `.env` (reuse the dev bot token), bring up the dev stack (dev Postgres + Redis + the dev bot) exactly like local, swap **ngrok → a stable HTTPS domain (sslip.io) + Caddy** so the webapp form is reachable, harden access (SSH key-only, firewall). No prod-data mirror (that is Axis B). (ops; little/no main-repo code)
 2. **Logging-first** — add timings to behaviour capture (`BehaviourLogMiddleware`) so the judge has time-on-action data. (main-repo code phase)
 3. **Capture** — stand up Langfuse on LAB; wire the normalizer calls to emit traces; build the eval dataset (the diary).
 4. **Judge** — DeepEval + Opus 4.8 scoring (correctness + human-phrasing); auto-generate a regression test from every fixed case.
-5. **Optimizer + conductor** — GEPA loop + tournament; the `/root/optimizer` project (conductor, on-demand skills, axis-a policy); summary-to-Ruslan + auto-promote-DEV/rollback + human PROD gate. (may split into 5a optimizer / 5b conductor → 6 phases)
+5. **Optimizer + conductor** — GEPA loop + tournament; the `/root/optimizer` project (conductor, on-demand skills, axis-a policy); summary-to-the owner + auto-promote-DEV/rollback + human PROD gate. (may split into 5a optimizer / 5b conductor → 6 phases)
 
 **Do FIRST — "optimizer-bootstrap" (one-time):** create `/root/optimizer` with its slim dev tooling (§12) — own `development-plan.md`/`CLAUDE.md`, hooks incl. the frozen-judge guard, and the bans — before any axis work begins.
 
 ## 12. Where the optimizer lives (finalized 2026-06-27)
-- **Two separate top-level projects on LAB, two sessions** (Ruslan's workflow): `/root/clinic-bot` (the product — session 1, also the optimizer's TARGET) and `/root/optimizer` (the optimizer tool — session 2, its own git repo). An in-repo `clinic-bot/selfopt/` (dockerignored) was considered and rejected: two distinct sessions + the optimizer's OWN dev cycle are wanted, and a separate folder also yields judge-isolation for free.
+- **Two separate top-level projects on LAB, two sessions** (the owner's workflow): `/root/clinic-bot` (the product — session 1, also the optimizer's TARGET) and `/root/optimizer` (the optimizer tool — session 2, its own git repo). An in-repo `clinic-bot/selfopt/` (dockerignored) was considered and rejected: two distinct sessions + the optimizer's OWN dev cycle are wanted, and a separate folder also yields judge-isolation for free.
 - **Never deployed to PROD.** The prod image never contains optimizer code; `/root/optimizer` only ever runs on LAB.
-- **Operates ON clinic-bot BY PATH** — git-worktree of `/root/clinic-bot`, reads the normalizer brain (`docs/.../normalizer/`), runs the cycle in sandboxes, opens PRs for Ruslan. The optimizer is the tool; clinic-bot is the target.
+- **Operates ON clinic-bot BY PATH** — git-worktree of `/root/clinic-bot`, reads the normalizer brain (`docs/.../normalizer/`), runs the cycle in sandboxes, opens PRs for the owner. The optimizer is the tool; clinic-bot is the target.
 - **One modular project:** `core/` (engine, GEPA-style) + `axes/{normalizer,code,architecture,performance}/` (adding an axis = a policy file, §10.3) + `judge/` + `criteria/`.
 - **Shared brain:** `~/.claude` (skills/plugins/memory) is shared by BOTH sessions automatically — never copied.
 - **Judge isolation — the one hard STRUCTURAL rule (§13.1/§7):** judge code + criteria live in `/root/optimizer/`, the golden-set/corpus/scores in Langfuse (a DB) — BOTH outside clinic-bot's editable worktrees, so a candidate is STRUCTURALLY unable to tamper with what scores it; auto-reject any candidate diff that touches the judge/criteria/golden-set/test-fixture path. Principle: scoring authority OUTSIDE, generation engine wherever convenient.
 - **Optimizer's own dev tooling (the FIRST "optimizer-bootstrap" phase, §11):** a SLIM version of clinic-bot's cycle — its own `.claude/rules/development-plan.md` (Design→Plan→Execute→Post-work + post-work order, auto-loaded each session) + a `CLAUDE.md` mandate to read it; reuse the `skill-eval` + `block-dangerous-git` hooks + a `SessionStart` reminder, PLUS a NEW guard hook (block edits to judge/criteria/golden-set/fixtures; block push/merge to clinic-bot `main`). DROP clinic-bot product rules (bilingual UI, templates, Telegram middleware, spec-pairs, monorepo-boundaries). ADD: TDD on its own code; log every run (slice + judge scores + decision); every proposal carries real before/after examples; each cycle step writes a detailed `docs/plans/<feature>-handoff.md` (read-first list + current state + decisions-and-why + next actions + watch-outs + Do-NOT) so a clean session resumes with full context.
-- **Bans:** never merge to clinic-bot `main`/`master` without the human gate (only a PR); never edit the frozen judge/criteria/golden-set/fixtures from a candidate run; never touch clinic-bot `main..master` files (Ruslan's in-flight work, §10.10); no prod secrets/token on LAB; no real calls; stop at the $200/mo Agent-SDK cap; no deploy or direct prod write.
+- **Bans:** never merge to clinic-bot `main`/`master` without the human gate (only a PR); never edit the frozen judge/criteria/golden-set/fixtures from a candidate run; never touch clinic-bot `main..master` files (the owner's in-flight work, §10.10); no prod secrets/token on LAB; no real calls; stop at the $200/mo Agent-SDK cap; no deploy or direct prod write.
 
 ## 13. Open decisions & risks to resolve at the first Design step (web-verified 2026-06-26)
 Architecture/ops are solid; these are the genuine holes a fresh web check surfaced. They do NOT block starting infra — they must be answered before the judge/optimizer phases ship data.
 
-1. **The judge is THE quality bottleneck (anti-Goodhart).** GEPA/the loop maximizes the judge's score → a weak judge gets gamed (score up, output not actually better). LLM-as-judge best practice (2026): (a) a small **human-labeled golden set** — start ~50 real failures graded **binary pass/fail + written critiques**; (b) **calibrate** the judge to **>0.7 Pearson** vs Ruslan's labels and re-run the golden set on every judge/brain change; (c) **binary pass/fail + critique, NOT 1–5 Likert** (Likert clusters at 3–4, low signal); (d) **family bias** — an Opus judge over-rewards Claude-family normalizer output → use a **different-family judge (GPT/Gemini) or a mixed panel**, or explicit bias controls. The human gate is the backstop; proposal quality still rides on the judge. **Resolution (decided 2026-06-26):** ground the judge by **review-and-correct via Telegram** (§3.5) — not up-front labeling; start **Opus-only** and add a non-Claude judge only if bias shows in the corrections; criteria = (a) meaning understood, (b) RU→UZ correct, (c) human phrasing. Beyond calibration, the judge must be STRUCTURALLY un-tamperable — judge code/criteria in `/root/optimizer/` + golden-set/corpus in Langfuse, both outside the candidate's worktree, with an auto-reject guard on any diff touching them (§7, §12; reward hacking is the field's default failure).
+1. **The judge is THE quality bottleneck (anti-Goodhart).** GEPA/the loop maximizes the judge's score → a weak judge gets gamed (score up, output not actually better). LLM-as-judge best practice (2026): (a) a small **human-labeled golden set** — start ~50 real failures graded **binary pass/fail + written critiques**; (b) **calibrate** the judge to **>0.7 Pearson** vs the owner's labels and re-run the golden set on every judge/brain change; (c) **binary pass/fail + critique, NOT 1–5 Likert** (Likert clusters at 3–4, low signal); (d) **family bias** — an Opus judge over-rewards Claude-family normalizer output → use a **different-family judge (GPT/Gemini) or a mixed panel**, or explicit bias controls. The human gate is the backstop; proposal quality still rides on the judge. **Resolution (decided 2026-06-26):** ground the judge by **review-and-correct via Telegram** (§3.5) — not up-front labeling; start **Opus-only** and add a non-Claude judge only if bias shows in the corrections; criteria = (a) meaning understood, (b) RU→UZ correct, (c) human phrasing. Beyond calibration, the judge must be STRUCTURALLY un-tamperable — judge code/criteria in `/root/optimizer/` + golden-set/corpus in Langfuse, both outside the candidate's worktree, with an auto-reject guard on any diff touching them (§7, §12; reward hacking is the field's default failure).
 
 2. **PII — a DECISION, not "stripped".** Scope: the structured DB columns (name/phone) are stripped either way (cheap, no judge signal lost — `backup.sh` already does it). The open decision is only the **free-text dialogue** the judge reads (logs → Langfuse). Two facts collide: `logging.md` rule #2 deliberately logs PII in full, and that dialogue is free-text medical prose where reliable stripping is hard AND degrades the dialogue the judge learns from. Options: **(A) keep PII, secure the LAB** (private box, disk encryption, no public access beyond the webhook, short retention) — consistent with the logging stance; **(B) Langfuse client-side masking** (regex inline + NER worker, `mask_otel_spans`, before data leaves the app) + keep-within-boundary + auto-delete ~4 weeks — industry standard, risks fidelity. **Resolution (decided 2026-06-26): option A — keep PII, lock the box.** Private server, disk encryption, SSH-key-only, no public entry beyond the webhook, short retention. Do NOT mask: masking medical free-text corrupts the very signal the judge/normalizer learns from, and the data already lives in full in prod logs (logging.md #2) and already goes to the Claude API today — so LAB is no new exposure. Mask ONLY on a path to a NEW external vendor (e.g. if a GPT/Gemini second judge is later added) — mask before sending there, or keep that judge self-hosted/Anthropic.
 
 3. **Langfuse v3 is RAM-heavy — RESOLVED by sizing (§10.1).** It is 6 containers (web, worker, Postgres, ClickHouse, Redis, MinIO) wanting ~8–16 GB alone (ClickHouse heavy), which is why 16 GB was too tight. Decision: take a ≥32 GB box (~$100 budget) so Langfuse + dev stores + Claude sessions + PyCharm backend all co-locate. Fallback if memory still bites: Langfuse on its own box, or a lighter trace store (Langfuse v2 / Postgres-jsonb) for the MVP.
 
-4. **First build ≠ prod mirror.** The optimizer's OWN testing needs no live bot — it replays recorded dialogues into the normalizer code. The bot that runs on LAB is Ruslan's **dev instance** (reused existing dev token + DuckDNS for the webapp form, §10.8), NOT a prod-data mirror. So phase 1 = lift the local dev env (§11.1) + later Langfuse + optimizer; the prod-DATA copy and prod-equal end-to-end stack are Axis-B (§6). The prod-hijack risk is gone by construction (dev token ≠ prod token).
+4. **First build ≠ prod mirror.** The optimizer's OWN testing needs no live bot — it replays recorded dialogues into the normalizer code. The bot that runs on LAB is the owner's **dev instance** (reused existing dev token + DuckDNS for the webapp form, §10.8), NOT a prod-data mirror. So phase 1 = lift the local dev env (§11.1) + later Langfuse + optimizer; the prod-DATA copy and prod-equal end-to-end stack are Axis-B (§6). The prod-hijack risk is gone by construction (dev token ≠ prod token).
 
 5. **GEPA is optional for the MVP.** The 2026-06-25 manual proof did reflective rewrite with plain `claude -p` and found+fixed 4 issues — that IS the loop. GEPA (still SOTA 2026, ~35× fewer rollouts, best when rollouts are expensive) formalizes/scales it (Pareto multi-candidate) and its proven envelope is single-module/DSPy programs — a multi-file assembled brain is at its edge. So start with the conductor's native reflective rewrite; adopt GEPA as the scale-up. The dominant lever is judge quality, not the optimizer library.
 
@@ -389,7 +389,7 @@ Architecture/ops are solid; these are the genuine holes a fresh web check surfac
 - Splink (record linkage): https://moj-analytical-services.github.io/splink/index.html
 - Prior-art (multi-axis self-improving systems, 2026-06-27): Darwin Gödel Machine https://arxiv.org/abs/2505.22954 · SICA https://arxiv.org/abs/2504.15228 · OpenEvolve https://github.com/codelion/openevolve · self-evolving-agents survey https://arxiv.org/abs/2508.07407 · reward hacking https://arxiv.org/abs/2407.04549
 
-## 15. Decisions taken 2026-07-04 (discussion with Ruslan) — build order FLIPPED + process-retro
+## 15. Decisions taken 2026-07-04 (discussion with the owner) — build order FLIPPED + process-retro
 
 ### 15.1 First build = SELFOPT-bootstrap (night engine + code-health slices), Axis A SECOND
 The build order in §3 ("Axis A is the only first build") is REVERSED. The first build is the **night engine + an early, narrow Axis B** ("code-health watchman"): conductor → worktree worker → deterministic gates → branch `selfopt/*` → morning Telegram summary. Rationale: its judge is **deterministic** (ruff + mypy + full pytest) — no Langfuse, no DeepEval, no golden set, no calibration; the entire anti-Goodhart apparatus of §13.1 collapses to "re-run the gates". The engine is IDENTICAL to what Axis A needs, so it gets proven cheaply on ungameable work. **Axis A (normalizer answers) is unchanged in content and becomes the SECOND build**; its own bricks (§11: timings → Langfuse → judge → optimizer) join once the engine is trusted. The timings brick serves BOTH (perf slice + judge input).
@@ -428,7 +428,7 @@ The retro loop is implemented in clinic-bot immediately as the proving ground fo
 - Retro PROPOSES only — owner-governed rule unchanged. When SELFOPT-bootstrap ships, night `runs/` journals become one more retro input; the weekly retro is the same loop the night system will reuse.
 
 ### 15.8 Auto-retro = the bootstrap's FIRST unattended workload (decided 2026-07-04, same discussion)
-Ruslan wants the retro fully self-running — he never launches it. Decision: the Saturday-morning
+the owner wants the retro fully self-running — he never launches it. Decision: the Saturday-morning
 auto-retro becomes **SELFOPT-bootstrap's first scheduled run** — it exercises the ENTIRE night engine
 (systemd timer → headless `claude -p` session → ledgered skill run → report → Telegram delivery →
 run journal + archived transcript) on the SAFEST possible workload: the retro is **read-mostly**
@@ -440,9 +440,9 @@ proven for a few Saturdays before any code-editing night slice is enabled.
 - **Hard verification of its own output:** before a proposal enters the report, an adversarial
   refuter pass (fresh context) tries to kill it — evidence insufficient / pattern is really one
   incident / diff would conflict with other rules → dropped or downgraded to "watch".
-- **Delivery:** proposals report → Telegram to Ruslan + saved under `docs/development/` (exact path
+- **Delivery:** proposals report → Telegram to the owner + saved under `docs/development/` (exact path
   at bootstrap Design); consumed entries marked, `Retro history` line appended.
-- **Applying stays HUMAN.** Ruslan said «предлагал изменения» — autonomy covers RUNNING, not
+- **Applying stays HUMAN.** the owner said «предлагал изменения» — autonomy covers RUNNING, not
   APPLYING. An unattended process rewriting the skills/rules that steer it is the textbook
   reward-hacking/self-modification hole (§7); the owner-governed rule survives automation. His
   involvement shrinks to: read the Saturday report, say yes/no per item; a normal session applies

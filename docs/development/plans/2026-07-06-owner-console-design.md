@@ -216,7 +216,7 @@ is impossible (three layers: instant receipt → living stream → error banner)
 
 ### 4.7 Model / account / status (№13–14)
 `/model` — buttons Opus 4.8 / Fable 5 → stored in registry → next turn runs with it (mid-session
-switch confirmed by docs). `/account` — buttons ruslan / uzbekistan → runs
+switch confirmed by docs). `/account` — buttons trainee / uzbekistan → runs
 `claude-account.sh switch <p>` (subprocess) → full English confirmation incl. the LAB-global
 warning («this switches the subscription for every session on this server»). `/status` — one
 card: active sessions + statuses, current model per session, active subscription (from

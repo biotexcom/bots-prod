@@ -4,11 +4,11 @@ There are exactly TWO Claude Max (20x) subscriptions:
 
 | Profile | Account e-mail | Where it is used |
 |---|---|---|
-| `ruslan` | scrubbed@biotexcom.com | LAB (dev) only, on demand |
+| `trainee` | <see /root/.claude-accounts/emails> | LAB (dev) only, on demand |
 | `uzbekistan` | uzbekistan@biotexcom.com | LAB (dev) on demand · **prod, permanently** |
 
 **Prod is PINNED to uzbekistan.** It runs on a long-lived setup-token inside a
-Docker volume. There is no switching on prod, no script on prod, and the ruslan
+Docker volume. There is no switching on prod, no script on prod, and the trainee
 account must never appear there. All tooling lives on LAB; prod is managed from
 LAB over ssh.
 
@@ -45,7 +45,7 @@ is NORMAL — the CLI auto-refreshes it.
 ## 2. Switch the dev account
 
 ```
-bash scripts/claude-account/claude-account.sh switch ruslan      # or: uzbekistan
+bash scripts/claude-account/claude-account.sh switch trainee      # or: uzbekistan
 ```
 
 - Expected output: `Switched: <old> -> <new> (<e-mail>)`.
@@ -92,7 +92,7 @@ sleep 5 && tmux capture-pane -pt claude-login
 
 4. Relay to the owner: send them the FULL URL and say (in Russian) which
    account to be logged into on claude.com in the browser before opening it
-   (scrubbed@biotexcom.com for `ruslan`, uzbekistan@biotexcom.com for
+   (<see /root/.claude-accounts/emails> for `trainee`, uzbekistan@biotexcom.com for
    `uzbekistan`). The browser page will show a code — they paste it back.
 
 ```
@@ -101,7 +101,7 @@ tmux send-keys -t claude-login "<CODE>" Enter
 sleep 5 && tmux capture-pane -pt claude-login   # expect: logged in / success
 
 # 6. Import into the profile store (validates the e-mail matches!)
-bash scripts/claude-account/claude-account.sh import-login $TMPCFG ruslan  # or uzbekistan
+bash scripts/claude-account/claude-account.sh import-login $TMPCFG trainee  # or uzbekistan
 
 # 7. Clean up
 tmux kill-session -t claude-login
@@ -165,47 +165,47 @@ Purpose: run two LAB terminal sessions at the same time, one billing each
 subscription — rate limits are per-account, so this doubles the headroom.
 Built + live-verified 2026-07-25.
 
-Mechanism: a PERSISTENT second config dir `/root/.claude-ruslan/` holds the
-`ruslan` key; everything else (skills, plugins, projects/memory, commands,
+Mechanism: a PERSISTENT second config dir `/root/.claude-trainee/` holds the
+`trainee` key; everything else (skills, plugins, projects/memory, commands,
 settings, global CLAUDE.md) is symlinked to `/root/.claude/`, so both sessions
 share one estate. The main dir keeps billing whatever profile is `active`
 (normally `uzbekistan`), and the dev bot's own Claude calls bill the main dir.
 
 ```
 # One-time creation (or re-creation after the dir is lost)
-mkdir -p /root/.claude-ruslan && cd /root/.claude-ruslan
-cp /root/.claude-accounts/ruslan/credentials.json .credentials.json
+mkdir -p /root/.claude-trainee && cd /root/.claude-trainee
+cp /root/.claude-accounts/trainee/credentials.json .credentials.json
 chmod 600 .credentials.json
 for item in skills plugins projects commands CLAUDE.md english-practice.md settings.json; do
   ln -sfn /root/.claude/$item $item
 done
-cp /root/.claude.json /root/.claude-ruslan/.claude.json   # skips first-run onboarding
+cp /root/.claude.json /root/.claude-trainee/.claude.json   # skips first-run onboarding
 
-# Launch a session on ruslan (any tmux window)
-CLAUDE_CONFIG_DIR=/root/.claude-ruslan claude
+# Launch a session on trainee (any tmux window)
+CLAUDE_CONFIG_DIR=/root/.claude-trainee claude
 
 # Proof of who a dir bills (works for either dir; expect the matching e-mail)
 curl -s https://api.anthropic.com/api/oauth/profile \
-  -H "Authorization: Bearer $(jq -r .claudeAiOauth.accessToken /root/.claude-ruslan/.credentials.json)" \
+  -H "Authorization: Bearer $(jq -r .claudeAiOauth.accessToken /root/.claude-trainee/.credentials.json)" \
   -H "anthropic-beta: oauth-2025-04-20" | jq -r .account.email
 ```
 
-`CLAUDE_CONFIG_DIR=/root/.claude-ruslan` is a ONE-SHOT prefix for that single
+`CLAUDE_CONFIG_DIR=/root/.claude-trainee` is a ONE-SHOT prefix for that single
 launch command, NOT a persistent shell `export`. It is not inherited by any
-later `claude` invocation in the same terminal. Exiting a ruslan session
+later `claude` invocation in the same terminal. Exiting a trainee session
 (`/exit`) and then restarting with a plain `claude` / `claude --resume`
 (prefix omitted) silently lands back on the main dir's currently-`active`
 profile (normally `uzbekistan`) — no warning, no error, just a different
 account billing from then on. Live-hit 2026-07-25: an owner terminal exited a
-ruslan session and the next `--resume` silently continued on uzbekistan.
+trainee session and the next `--resume` silently continued on uzbekistan.
 Always re-type the full prefix on every relaunch, or use a one-line shell
 function/alias that does it for you.
 
 Rules while this scheme is in use:
 - **Never run two `claude` processes resumed on the SAME session ID at the
   same time** (e.g. one in the original window plus a second one launched via
-  `CLAUDE_CONFIG_DIR=/root/.claude-ruslan claude --resume <same-id>` to move
-  that conversation onto ruslan). Both processes append to the same session
+  `CLAUDE_CONFIG_DIR=/root/.claude-trainee claude --resume <same-id>` to move
+  that conversation onto trainee). Both processes append to the same session
   transcript file — with both alive, whichever one the owner happens to type
   into answers, the other goes stale but stays alive and un-aware, and if the
   owner flips between windows both sides answer independently and diverge.
@@ -214,20 +214,20 @@ Rules while this scheme is in use:
   was in fact the good, live one). The safe sequence is strictly ordered:
   fully exit the OLD process first (confirm the pid is gone), only THEN start
   the new one — never launch the replacement while the original is still up.
-- **Do NOT run `switch ruslan` on the main dir.** The LIVE ruslan key now
-  rotates inside `/root/.claude-ruslan/`; the store copy in
-  `/root/.claude-accounts/ruslan/` goes stale after the first rotation, and
+- **Do NOT run `switch trainee` on the main dir.** The LIVE trainee key now
+  rotates inside `/root/.claude-trainee/`; the store copy in
+  `/root/.claude-accounts/trainee/` goes stale after the first rotation, and
   installing it would activate a dead key (see Design notes: copies rotate
   each other's refresh tokens to death). The main dir stays on `uzbekistan`.
-- **If the ruslan dir's key dies** (401 from the proof call): redo section 4
-  for `ruslan` (login relay + `import-login`), then copy the fresh key into
-  the dir: `cp /root/.claude-accounts/ruslan/credentials.json
-  /root/.claude-ruslan/.credentials.json && chmod 600
-  /root/.claude-ruslan/.credentials.json`.
+- **If the trainee dir's key dies** (401 from the proof call): redo section 4
+  for `trainee` (login relay + `import-login`), then copy the fresh key into
+  the dir: `cp /root/.claude-accounts/trainee/credentials.json
+  /root/.claude-trainee/.credentials.json && chmod 600
+  /root/.claude-trainee/.credentials.json`.
 - **Retiring the scheme** (back to single-account switching): save the live
-  key first — `cp /root/.claude-ruslan/.credentials.json
-  /root/.claude-accounts/ruslan/credentials.json` — then remove
-  `/root/.claude-ruslan/`. Only after that is `switch ruslan` safe again.
+  key first — `cp /root/.claude-trainee/.credentials.json
+  /root/.claude-accounts/trainee/credentials.json` — then remove
+  `/root/.claude-trainee/`. Only after that is `switch trainee` safe again.
 - `.credentials.json` and `.claude.json` in the second dir are COPIES on
   purpose, never symlinks (the CLI's atomic-rename refresh would replace a
   symlink; a shared `.claude.json` would mix account blocks).

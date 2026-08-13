@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # claude-account.sh — manage which Claude Max subscription is active.
 #
-#   LAB (dev):  two profiles (ruslan, uzbekistan) stored in /root/.claude-accounts/.
+#   LAB (dev):  two profiles (trainee, uzbekistan) stored in /root/.claude-accounts/.
 #               `switch` swaps ONLY the credentials key; Claude Code history,
 #               settings and memory are shared and untouched.
 #   PROD:       pinned to uzbekistan on a long-lived setup-token. No switching.
@@ -23,13 +23,17 @@ PROD_CONTAINER=bots-prod-api-1
 PROD_CLAUDE_BIN=/app/.venv/lib/python3.13/site-packages/claude_agent_sdk/_bundled/claude
 PROD_EMAIL="uzbekistan@biotexcom.com"
 
-# profile name -> account e-mail (the only two accounts that exist)
+# profile name -> account e-mail. The map lives OUTSIDE git, next to the stored
+# profiles ($ACCOUNTS_DIR/emails, one "profile email" pair per line), so no
+# account address is ever committed to the repo.
 profile_email() {
-  case "$1" in
-    ruslan)     echo "scrubbed@biotexcom.com" ;;
-    uzbekistan) echo "uzbekistan@biotexcom.com" ;;
-    *) echo "ERROR: unknown profile '$1' (use: ruslan | uzbekistan)" >&2; exit 1 ;;
-  esac
+  local email
+  email=$(awk -v p="$1" '$1 == p {print $2; exit}' "$ACCOUNTS_DIR/emails" 2>/dev/null)
+  if [[ -z "$email" ]]; then
+    echo "ERROR: unknown profile '$1' or missing $ACCOUNTS_DIR/emails (use: trainee | uzbekistan)" >&2
+    exit 1
+  fi
+  echo "$email"
 }
 
 require_lab() {
@@ -76,7 +80,7 @@ cmd_status() {
   echo
   echo "Stored profiles:"
   local p
-  for p in ruslan uzbekistan; do
+  for p in trainee uzbekistan; do
     if [[ -f "$ACCOUNTS_DIR/$p/credentials.json" ]]; then
       echo "  $p: key stored (access token expires $(creds_expiry "$ACCOUNTS_DIR/$p/credentials.json"))"
     else
@@ -242,8 +246,8 @@ cmd_prod_set_token() {
 
 case "${1:-help}" in
   status)         cmd_status ;;
-  switch)         cmd_switch "${2:?usage: $0 switch ruslan|uzbekistan}" ;;
-  save)           cmd_save "${2:?usage: $0 save ruslan|uzbekistan (only after a manual /login)}" ;;
+  switch)         cmd_switch "${2:?usage: $0 switch trainee|uzbekistan}" ;;
+  save)           cmd_save "${2:?usage: $0 save trainee|uzbekistan (only after a manual /login)}" ;;
   import-login)   cmd_import_login "${2:?config dir}" "${3:?profile}" ;;
   verify)         cmd_verify ;;
   prod-status)    cmd_prod_status ;;
@@ -254,8 +258,8 @@ Usage: claude-account.sh <command>
 
 Dev (LAB) commands:
   status                    Who is active, key expiry, stored profiles, bot state
-  switch ruslan|uzbekistan  Swap the active subscription key (history/settings untouched)
-  save ruslan|uzbekistan    Store the live key into that profile (only after manual /login)
+  switch trainee|uzbekistan  Swap the active subscription key (history/settings untouched)
+  save trainee|uzbekistan    Store the live key into that profile (only after manual /login)
   import-login <dir> <p>    Import a throwaway-config login into profile <p>
   verify                    Live 1-token ping with the active key
 

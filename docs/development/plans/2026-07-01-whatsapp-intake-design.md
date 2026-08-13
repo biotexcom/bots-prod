@@ -220,7 +220,7 @@ Meta Business Verification · fresh dedicated number (leaves the consumer app un
 display-name approval · populate `source_id → program` per ad · UZ copy verified by managers.
 
 ### 8.1 Meta setup — STATUS (owner-driven, updated 2026-07-03)
-Owner (Ruslan) прошёл ручную настройку Meta вместе с ассистентом:
+Owner прошёл ручную настройку Meta вместе с ассистентом:
 - ✅ **Business Verification** — уже была пройдена (рекламный бизнес-аккаунт BioTexCom).
 - ✅ **Meta App** создан (тип Business, use case «Общение с клиентами в WhatsApp»), **App ID = `1023064070097850`**.
 - ✅ **WABA** «BioTexCom» подключён.

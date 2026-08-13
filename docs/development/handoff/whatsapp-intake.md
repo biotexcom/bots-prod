@@ -14,7 +14,7 @@ Design: `docs/development/plans/2026-07-01-whatsapp-intake-design.md`
 Memory: `project_whatsapp_intake_redesign.md` (full decision log)
 
 ## Where we are
-WA1 **Design is DONE** (owner Ruslan signed off copy + architecture block-by-block over a long
+WA1 **Design is DONE** (the owner signed off copy + architecture block-by-block over a long
 session). Replaces the deleted old W2/W3 (chakrahq passive-intake + poller — dropped). Next stage =
 **Plan**. Each later phase (WA2, WA-chat, WA3, WA4, identity) gets its OWN design doc later — this
 doc is WA1 only; §7 is the roadmap.

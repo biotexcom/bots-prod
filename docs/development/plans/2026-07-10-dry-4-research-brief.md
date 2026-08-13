@@ -23,7 +23,7 @@ phase (write the seed doc AFTER the research, like `2026-07-09-dry-3-design.md` 
 
 ### 1.1 The repo and the dry mechanism
 This is a Python 3.13 modular-monolith monorepo (Telegram bots; `apps/call_bot/`, `apps/potential/`,
-shared `libs/`), solo owner (Ruslan) + one AI coder (Claude Code). The repo ships a reuse
+shared `libs/`), solo owner + one AI coder (Claude Code). The repo ships a reuse
 mechanism called **dry**, built in steps:
 - **dry-1** — machinery: auto-generated module-level registry (`docs/system/dry-registry.md`,
   import graph + consumer counts, regenerated each Post-work by `tooling/dry/registry/build_registry.py`),
