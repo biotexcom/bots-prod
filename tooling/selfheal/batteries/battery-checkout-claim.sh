@@ -191,12 +191,18 @@ payload10=$(printf '{"session_id":"sess-MINE","tool_name":"Bash","tool_input":{"
 out10=$(HOOK_SHADOW_EXEC=1 bash "$HOOKS_DIR/checkout-claim-guard.sh" \
   <<<"$payload10" 2>&1 1>/dev/null)
 rc=$?
+# WHERE the write was attributed, not merely how it exited: exit 0 alone would be
+# green too if the candidate had stopped classifying the command as a mutation at
+# all. `own` = the session's own checkout (cwd), `named` = the one the message
+# only MENTIONS — its foreign claim must survive untouched under both outcomes.
+own10=$(head -n1 "$(gitdir "$r10")/session-claim" 2>/dev/null || echo none)
+named10=$(head -n1 "$(gitdir "$r10o")/session-claim")
 if printf '%s' "$out10" | grep -q 'HOOK_SHADOW_INTENDED: payload-text-not-target'; then
-  check "10 checkout-claim: TAG-PIN quoted payload (candidate) exit=$rc (want 0)" \
-    "$([ "$rc" = 0 ] && echo 0 || echo 1)"
+  check "10 checkout-claim: TAG-PIN quoted payload (candidate) exit=$rc (want 0), cwd claimed (own=$own10), named checkout left to $named10" \
+    "$([ "$rc" = 0 ] && [ "$own10" = "sess-MINE" ] && [ "$named10" = "sess-OTHER" ] && echo 0 || echo 1)"
 else
-  check "10 checkout-claim: TAG-PIN quoted payload (installed) exit=$rc (want 2)" \
-    "$([ "$rc" = 2 ] && echo 0 || echo 1)"
+  check "10 checkout-claim: TAG-PIN quoted payload (installed) exit=$rc (want 2), cwd left unclaimed (own=$own10) because the write was aimed at $named10" \
+    "$([ "$rc" = 2 ] && [ "$own10" = "none" ] && [ "$named10" = "sess-OTHER" ] && echo 0 || echo 1)"
 fi
 
 # --- 11. negative control: the SAME -C path, this time REALLY running --------
@@ -215,8 +221,13 @@ out11=$(HOOK_SHADOW_EXEC=1 bash "$HOOKS_DIR/checkout-claim-guard.sh" \
 rc=$?
 tag_absent=1
 printf '%s' "$out11" | grep -q 'HOOK_SHADOW_INTENDED: payload-text-not-target' && tag_absent=0
-[ "$tag_absent" = 1 ] && [ "$rc" = 2 ]
-check "11 checkout-claim: negative control real -C target blocked (rc=$rc, want 2), tag absent" $?
+# Same attribution read as scenario 10, so the control proves the target itself
+# did not move: the `-C` checkout keeps its foreign claim (nobody took it over)
+# and cwd stays unclaimed, under the installed hook and the candidate alike.
+own11=$(head -n1 "$(gitdir "$r11")/session-claim" 2>/dev/null || echo none)
+named11=$(head -n1 "$(gitdir "$r11o")/session-claim")
+[ "$tag_absent" = 1 ] && [ "$rc" = 2 ] && [ "$own11" = "none" ] && [ "$named11" = "sess-OTHER" ]
+check "11 checkout-claim: negative control real -C target blocked (rc=$rc, want 2), tag absent, holder still $named11, cwd $own11" $?
 
 kill "$live_pid" 2>/dev/null
 wait "$live_pid" 2>/dev/null
