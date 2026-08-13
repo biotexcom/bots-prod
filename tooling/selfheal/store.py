@@ -542,6 +542,22 @@ class SelfhealStore:
             sanitize_for_db(reason),
         )
 
+    async def park_repair(self, repair_id: int) -> None:
+        """Move a row out of the queue WITHOUT recording an attempt.
+
+        The third outcome every orchestrator has and this one lacked: a part
+        whose predecessor will never land did not fail — it never ran. So
+        `attempts` and `verdict` are untouched (a demotion would write a
+        quality failure nobody observed) and only the status moves, with the
+        blocking id already in meta. Airflow's `upstream_failed`, Argo's
+        `Omitted` and GitHub Actions' skip are the same idea.
+        """
+        await self._pool.execute(
+            "UPDATE repairs SET status = 'waiting', updated_at = now() "
+            "WHERE id = $1 AND status = 'open'",
+            repair_id,
+        )
+
     async def equip_repair(
         self,
         repair_id: int,

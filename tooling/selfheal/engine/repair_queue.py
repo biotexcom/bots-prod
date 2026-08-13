@@ -11,6 +11,7 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import Literal
 
 import asyncpg
@@ -185,6 +186,12 @@ class QueuedRepair:
     #: the fixer is told what was missing rather than repeating itself
     #: (design ee25a8030 §4.10). The failed DIFF is deliberately never carried.
     verdict_reason: str | None = None
+    #: The repair this one is a continuation of, from `meta->>'after'`. A
+    #: split's parts are ordered — part 2 covers what part 1 builds — and this
+    #: is the whole representation of that: one field naming one predecessor,
+    #: which is what every orchestrator surveyed reduces to for a linear
+    #: chain. None for every row that stands alone.
+    after: int | None = None
 
 
 #: Why a queued row was passed over. Counted and logged PER REASON — run 3's
@@ -199,6 +206,12 @@ SkipReason = Literal[
     #: Four shadows already ride; a fifth waits its turn (design §4.7). It is
     #: a NAMED reason because a silent skip reads as a broken row.
     "shadow_cap",
+    #: This row continues another that has not landed. NOT a failure of this
+    #: row and never counted as one — Airflow calls the same state
+    #: `upstream_failed`, Argo `Omitted`, GitHub Actions a skip. Run 81 had no
+    #: such state, so a blocked part burned both attempts proving it could not
+    #: do work whose foundation was missing.
+    "awaiting_predecessor",
 ]
 
 
@@ -258,7 +271,22 @@ def _row_to_repair(row: asyncpg.Record) -> QueuedRepair:
             if isinstance(reason := meta.get("verdict_reason"), str) and reason.strip()
             else None
         ),
+        # Tolerant read, like `hard` above: a producer may write the id as a
+        # number or as a string, and anything unreadable means "no
+        # predecessor" rather than a row that can never launch.
+        after=_as_repair_id(meta.get("after")),
     )
+
+
+def _as_repair_id(value: object) -> int | None:
+    """A meta value read as a repair id, or None when it is not one."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value.strip().isdigit():
+        return int(value.strip())
+    return None
 
 
 async def fetch_open_repairs(
@@ -277,6 +305,12 @@ async def fetch_home_skill_repairs(
     return tuple(_row_to_repair(row) for row in rows)
 
 
+#: A predecessor in either of these states IS in the tree — `shadowing` is a
+#: landed candidate riding the ladder, which is exactly what a follow-up part
+#: builds on. Everything else (open, waiting, closed, reverted) is not.
+_LANDED = frozenset({"fixed", "shadowing"})
+
+
 def split_ready(
     repairs: tuple[QueuedRepair, ...],
     *,
@@ -284,6 +318,7 @@ def split_ready(
     live_shadows: int = 0,
     shadow_hooks: frozenset[str] = frozenset(),
     shadow_cap: int = 0,
+    predecessor_status: Mapping[int, str] = MappingProxyType({}),
 ) -> tuple[tuple[QueuedRepair, ...], tuple[SkippedRepair, ...]]:
     """Split into (launchable, skipped) — skipped carries WHY, per row.
 
@@ -304,6 +339,7 @@ def split_ready(
             live_shadows=live_shadows,
             shadow_hooks=shadow_hooks,
             shadow_cap=shadow_cap,
+            predecessor_status=predecessor_status,
         )
         if reason is None:
             ready.append(repair)
@@ -319,6 +355,7 @@ def _skip_reason(
     live_shadows: int = 0,
     shadow_hooks: frozenset[str] = frozenset(),
     shadow_cap: int = 0,
+    predecessor_status: Mapping[int, str] = MappingProxyType({}),
 ) -> SkipReason | None:
     """The FIRST reason this row cannot launch; None when it can."""
     if repair.artifact_path is None:
@@ -335,6 +372,10 @@ def _skip_reason(
         return "no_battery"
     if repair.artifact_path in shadow_hooks and live_shadows >= shadow_cap:
         return "shadow_cap"
+    if repair.after is not None and predecessor_status.get(repair.after) not in _LANDED:
+        # Strict by default, as every surveyed orchestrator is: an unknown
+        # predecessor reads as not-landed, never as a pass.
+        return "awaiting_predecessor"
     return None
 
 

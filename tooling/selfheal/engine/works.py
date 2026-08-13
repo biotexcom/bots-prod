@@ -9,6 +9,7 @@ moves their sanitized output mechanically (C2 split).
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Protocol
 
@@ -239,6 +240,17 @@ async def _verb_split(
     Each part carries its own action, probe and artifact, so each child is a
     lease the fixer can actually hold. The parent retires as `became_task`,
     exactly as a cluster's members do.
+
+    The parts are also ORDERED. Run 81 split repair 972 into a behaviour half
+    and a coverage half; the coverage row's own text began "executable after
+    the resolution part lands", its predecessor was shelved, and the queue
+    launched it anyway — the battery answered "no candidate bundle for
+    .claude/hooks/dev-ledger-gate.sh" and both attempts died proving it could
+    not cover behaviour that did not exist. So each child records the one
+    before it in `meta.after`, and the queue holds it until that one lands.
+    A part that genuinely stands alone says `"independent": true` and breaks
+    the chain — as repair 719's second half legitimately did, and it passed on
+    its first attempt.
     """
     parent_ids = _as_ids(payload.get("id"))
     parts = payload.get("parts")
@@ -248,7 +260,7 @@ async def _verb_split(
         logger.warning("retro_split_malformed", payload=str(payload)[:200])
         return False
     parent = parent_ids[0]
-    seeds: list[RepairSeed] = []
+    seeds: list[tuple[RepairSeed, bool]] = []
     for index, raw in enumerate(parts):
         if not isinstance(raw, dict):
             logger.warning("retro_split_malformed", payload=str(payload)[:200])
@@ -259,27 +271,44 @@ async def _verb_split(
             logger.warning("retro_split_part_malformed", payload=str(raw)[:200])
             return False
         seeds.append(
-            RepairSeed(
-                # The index is what keeps the children distinct: one seed key
-                # for all of them would silently drop every child but the first.
-                seed_key=f"retro-split-{run_id}-{parent}-{index}",
-                found_by=FoundBy.SELF_REVIEW,
-                repair_class="retro_split",
-                red_evidence=(
-                    f"Part {index + 1} of {len(parts)} of repair {parent}, which "
-                    f"the retro split into one row per deliverable."
+            (
+                RepairSeed(
+                    # The index keeps the children distinct: one seed key for
+                    # all of them would silently drop every child but the first.
+                    seed_key=f"retro-split-{run_id}-{parent}-{index}",
+                    found_by=FoundBy.SELF_REVIEW,
+                    repair_class="retro_split",
+                    red_evidence=(
+                        f"Part {index + 1} of {len(parts)} of repair {parent}, "
+                        f"which the retro split into one row per deliverable."
+                    ),
+                    status=RepairStatus.OPEN,
+                    artifact_path=artifact,
+                    probe=probe,
+                    action=action,
+                    meta={"run_id": run_id, "split_from": parent, "part": index + 1},
                 ),
-                status=RepairStatus.OPEN,
-                artifact_path=artifact,
-                probe=probe,
-                action=action,
-                meta={"run_id": run_id, "split_from": parent, "part": index + 1},
+                bool(raw.get("independent")),
             )
         )
     written = 0
-    for seed in seeds:
-        if await store.insert_repair_seed(seed) is not None:
+    previous: int | None = None
+    for seed, independent in seeds:
+        # Chained by DEFAULT — strict, as every orchestrator surveyed is: the
+        # part cannot start until the one before it has landed. `independent`
+        # opts out, and an opted-out part is also no link itself: the part
+        # after it waits on whatever this one was waiting on.
+        after = None if independent else previous
+        seeded = (
+            replace(seed, meta={**seed.meta, "after": after})
+            if after is not None
+            else seed
+        )
+        inserted = await store.insert_repair_seed(seeded)
+        if inserted is not None:
             written += 1
+            if not independent:
+                previous = inserted
     if written == 0:
         logger.warning("retro_split_not_inserted", parent=parent)
         return False
@@ -287,8 +316,7 @@ async def _verb_split(
         parent,
         label=CloseLabel.BECAME_TASK,
         reason=(
-            f"split into {written} per-deliverable rows by the retro "
-            f"(run {run_id})"
+            f"split into {written} per-deliverable rows by the retro (run {run_id})"
         ),
     )
     return True

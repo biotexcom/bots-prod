@@ -560,7 +560,6 @@ def test_a_fixer_worktree_leaves_the_governed_config_untouched(
     )
 
     assert _git(worktree, "status", "--porcelain", ".claude/settings.local.json") == ""
-    assert (
-        json.loads((worktree / ".claude" / "settings.local.json").read_text())
-        == {"permissions": {"allow": ["Bash(git status)"]}}
-    )
+    assert json.loads((worktree / ".claude" / "settings.local.json").read_text()) == {
+        "permissions": {"allow": ["Bash(git status)"]}
+    }

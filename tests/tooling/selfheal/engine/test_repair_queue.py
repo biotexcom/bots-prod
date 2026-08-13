@@ -548,3 +548,63 @@ def test_the_cap_defaults_leave_every_existing_caller_untouched() -> None:
     ready, skipped = split_ready((hook,), doors=_ALL_OPEN)
 
     assert (len(ready), len(skipped)) == (1, 0)
+
+
+def _part(repair_id: int, after: int | None) -> QueuedRepair:
+    return QueuedRepair(
+        repair_id=repair_id,
+        artifact_id=1,
+        artifact_path=".claude/hooks/dev-ledger-gate.sh",
+        repair_class="retro_split",
+        probe="cmd: true",
+        red_evidence="e",
+        attempts=0,
+        hard=False,
+        priority_rank=2,
+        kind="hook",
+        world="dev",
+        has_battery=True,
+        after=after,
+    )
+
+
+def test_a_part_waits_until_its_predecessor_has_landed() -> None:
+    """Run 81, live: repair 1002's own order began "Part 2 of 2 — the coverage
+    half, executable after the resolution part lands", its predecessor 1001
+    had just been shelved, and the queue launched it anyway. The battery
+    answered "no candidate bundle for .claude/hooks/dev-ledger-gate.sh" — it
+    was asked to cover behaviour that did not exist — and both attempts died
+    there, so the parent ended with BOTH halves shelved, the very outcome
+    splitting exists to prevent.
+
+    Four of six orchestrators surveyed (Airflow's upstream_failed, GitHub
+    Actions' skip, Dagster, Argo's `depends` default) refuse to start a
+    dependent whose predecessor failed; Prefect blocks it. None attempt it.
+    """
+    ready, skipped = split_ready(
+        (_part(1002, after=1001),),
+        doors={"door_hook": "open"},
+        predecessor_status={1001: "waiting"},
+    )
+
+    assert ready == ()
+    assert [s.reason for s in skipped] == ["awaiting_predecessor"]
+
+
+def test_a_part_launches_once_its_predecessor_landed() -> None:
+    """`fixed` and `shadowing` both count as landed: a candidate riding the
+    shadow ladder IS in the tree, which is what the next part builds on."""
+    for landed in ("fixed", "shadowing"):
+        ready, skipped = split_ready(
+            (_part(1002, after=1001),),
+            doors={"door_hook": "open"},
+            predecessor_status={1001: landed},
+        )
+        assert [r.repair_id for r in ready] == [1002], landed
+        assert skipped == ()
+
+
+def test_a_part_with_no_predecessor_is_unaffected() -> None:
+    """Every row that names nobody behaves exactly as it did before."""
+    ready, _ = split_ready((_part(999, after=None),), doors={"door_hook": "open"})
+    assert [r.repair_id for r in ready] == [999]

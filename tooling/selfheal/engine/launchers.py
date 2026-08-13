@@ -1005,6 +1005,13 @@ CONTRACT (all of it applies):
      the verb the SIZE rule below has always needed: runs 78-80 shipped every
      multi-part order whole because no verb could divide one, and every one of
      them failed while single-deliverable orders passed.
+     ORDER THEM. The parts run in the order you write them, and each waits for
+     the one before it to LAND. Put the behaviour change before the coverage
+     that tests it. A part that truly needs nothing from the parts above it
+     adds `"independent": true` and starts whenever the queue reaches it. Do
+     not write the dependency into the prose — «executable after part 1 lands»
+     is exactly what run 81's repair 1002 said while the queue launched it
+     regardless; the flag is what the queue reads.
    - reject:  not worth doing — say WHY; the reason lands on the row.
    - bot_task: the fix requires editing the BOT's code (apps/, libs/,
      webapp/) — that is dev-cycle work, outside this machine's estate

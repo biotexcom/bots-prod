@@ -369,8 +369,11 @@ async def test_a_split_with_one_part_is_refused() -> None:
                 "split": {
                     "id": 5,
                     "parts": [
-                        {"action": "do the one thing", "probe": "cmd: true",
-                         "artifact": ".claude/rules/x.md"}
+                        {
+                            "action": "do the one thing",
+                            "probe": "cmd: true",
+                            "artifact": ".claude/rules/x.md",
+                        }
                     ],
                 }
             }
@@ -380,3 +383,93 @@ async def test_a_split_with_one_part_is_refused() -> None:
 
     assert written == 0
     assert store.seeds == [] and store.closed == []
+
+
+async def test_split_parts_are_chained_so_a_later_half_waits_for_the_earlier() -> None:
+    """Run 81's second lesson: the parts have an ORDER and nothing carried it.
+
+    Repair 972 was split into a behaviour half and a coverage half. The
+    coverage row's own prescription began "Part 2 of 2 — the coverage half,
+    executable after the resolution part lands"; its predecessor had just been
+    shelved; the queue launched it anyway; the battery answered "no candidate
+    bundle for .claude/hooks/dev-ledger-gate.sh" and both attempts died
+    proving it could not cover behaviour that does not exist. The parent
+    finished with BOTH halves on the shelf.
+    """
+    store = _RecordingStore()
+
+    written = await works_mod.ingest_retro(
+        store,
+        [
+            {
+                "split": {
+                    "id": 972,
+                    "parts": [
+                        {
+                            "action": "resolve the message before grepping it",
+                            "probe": "cmd: true",
+                            "artifact": ".claude/hooks/dev-ledger-gate.sh",
+                        },
+                        {
+                            "action": "add the battery scenarios for it",
+                            "probe": "cmd: true",
+                            "artifact": ".claude/hooks/dev-ledger-gate.sh",
+                        },
+                    ],
+                }
+            }
+        ],
+        run_id=7,
+    )
+
+    assert written == 1
+    first, second = store.seeds
+    assert "after" not in first.meta, "the first part waits for nobody"
+    # 101 is the id _RecordingStore handed the first insert.
+    assert second.meta["after"] == 101
+
+
+async def test_an_independent_part_breaks_the_chain() -> None:
+    """Strict by default, but not blindly: repair 719's second half said
+    "independent of the refusal-message part" in its own text and passed on
+    its FIRST attempt. Forcing it to wait would have serialised work that had
+    no reason to wait, and shelved it for free if the first half had failed.
+    """
+    store = _RecordingStore()
+
+    await works_mod.ingest_retro(
+        store,
+        [
+            {
+                "split": {
+                    "id": 719,
+                    "parts": [
+                        {
+                            "action": "extend the refusal message with the route",
+                            "probe": "cmd: true",
+                            "artifact": ".claude/hooks/block-git-push.sh",
+                        },
+                        {
+                            "action": "let a purely local push through",
+                            "probe": "cmd: true",
+                            "artifact": ".claude/hooks/block-git-push.sh",
+                            "independent": True,
+                        },
+                        {
+                            "action": "cover both in the battery",
+                            "probe": "cmd: true",
+                            "artifact": ".claude/hooks/block-git-push.sh",
+                        },
+                    ],
+                }
+            }
+        ],
+        run_id=7,
+    )
+
+    first, independent, third = store.seeds
+    assert "after" not in first.meta
+    assert "after" not in independent.meta
+    # An opted-out part is no link either: the third waits on the FIRST, the
+    # last part that actually has to land before it.
+    assert third.meta["after"] == 101

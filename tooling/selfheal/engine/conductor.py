@@ -98,6 +98,7 @@ from tooling.selfheal.engine.preflight import run_preflight
 from tooling.selfheal.engine.repair_queue import (
     ProbeSpec,
     QueuedRepair,
+    SkippedRepair,
     conflict_paths,
     fetch_artifact_registry,
     fetch_open_repairs,
@@ -1027,6 +1028,7 @@ async def _run_repair_loop(
         await pool.fetchval("SELECT count(*) FROM repairs WHERE status = 'shadowing'")
         or 0
     )
+    predecessors = await _predecessor_status(pool, queued)
     ready, skipped = split_ready(
         queued,
         doors=doors,
@@ -1035,6 +1037,7 @@ async def _run_repair_loop(
             path for path, entry in shadow_manifest.items() if entry.shadow
         ),
         shadow_cap=config.limits.shadow_max_live,
+        predecessor_status=predecessors,
     )
     tally.planned = len(ready)
     tally.skipped = len(skipped)
@@ -1055,6 +1058,7 @@ async def _run_repair_loop(
         await store.merge_run_meta(
             run_id, {f"skipped_{reason}": n for reason, n in counts.items()}
         )
+    await _park_blocked_parts(store, skipped, predecessors=predecessors)
     for skip in skipped:
         # A bot-code row re-queues itself every Saturday if merely skipped —
         # close it ONCE, marked, so the report hands it to the dev cycle
@@ -1112,6 +1116,62 @@ async def _run_repair_loop(
         should_stop=lambda: tally.limit_hit is not None,
         on_skipped=count_skipped,
     )
+
+
+#: A predecessor in one of these has spent its attempts or been closed: it
+#: will not land on its own, so a part waiting on it waits forever.
+_TERMINAL_PREDECESSOR = frozenset({"waiting", "closed", "reverted", "decoy"})
+
+
+async def _predecessor_status(
+    pool: asyncpg.Pool, queued: tuple[QueuedRepair, ...]
+) -> Mapping[int, str]:
+    """Current status of every repair some queued row names as its predecessor."""
+    wanted = sorted({row.after for row in queued if row.after is not None})
+    if not wanted:
+        return {}
+    rows = await pool.fetch(
+        "SELECT id, status FROM repairs WHERE id = ANY($1::bigint[])", wanted
+    )
+    return {int(row["id"]): str(row["status"]) for row in rows}
+
+
+async def _park_blocked_parts(
+    store: SelfhealStore,
+    skipped: tuple[SkippedRepair, ...],
+    *,
+    predecessors: Mapping[int, str],
+) -> None:
+    """Park a part whose predecessor will never land; leave the rest pending.
+
+    Two different waits, and only one of them is over. A predecessor still
+    OPEN may yet land this run or the next, so its part stays queued and says
+    nothing. A predecessor that spent its attempts or was closed is terminal —
+    the part would sit in the queue forever, re-skipped every Saturday — so it
+    parks with the id that blocked it written on it. Airflow's clear-and-rerun
+    is the way back: reopen the predecessor, land it, and the part re-queues.
+
+    Parked, never demoted: nobody judged this row's work, and `attempts` stays
+    where it was, so it never reads on the shelf as a quality failure.
+    """
+    for skip in skipped:
+        after = skip.repair.after
+        if skip.reason != "awaiting_predecessor" or after is None:
+            continue
+        state = predecessors.get(after, "missing")
+        if state not in _TERMINAL_PREDECESSOR and state != "missing":
+            continue
+        await store.merge_repair_meta(
+            skip.repair.repair_id,
+            {"blocked_by": after, "blocked_reason": f"predecessor is {state}"},
+        )
+        await store.park_repair(skip.repair.repair_id)
+        logger.info(
+            "repair_blocked_by_predecessor",
+            repair_id=skip.repair.repair_id,
+            after=after,
+            predecessor_status=state,
+        )
 
 
 async def _process_repair(
