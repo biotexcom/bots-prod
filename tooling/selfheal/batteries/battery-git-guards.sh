@@ -60,6 +60,38 @@ rc=$(run_hook block-git-push.sh 'echo "remember to git push later"')
 rc=$(run_hook block-git-push.sh "cd x && git push")
 [ "$rc" = "2" ]; check "4 push: chained \`&& git push\` blocked (rc=$rc, want 2)" $?
 
+# --- 4b. TAG-PIN push-refusal-route: the refusal names the way out -----------
+# (repair 999) TAG-PIN pattern: if the candidate emits the tag, assert the NEW
+# wording; if it doesn't (the still-installed hook names no route), assert the
+# OLD one — so this scenario is green against BOTH. The tag is NOT declared in
+# shadow.json: the exit code never moves, so an undeclared exit-code change on
+# this branch stays killable.
+push_payload() { # push_payload <command> -> the PreToolUse JSON on stdout
+  jq -cn --arg c "$1" --arg d "$sandbox" \
+    '{tool_name:"Bash", tool_input:{command:$c}, cwd:$d}'
+}
+
+out=$(push_payload "git push origin main" \
+  | HOOK_SHADOW_EXEC=1 bash "$HOOKS_DIR/block-git-push.sh" 2>&1 1>/dev/null); rc=$?
+if printf '%s' "$out" | grep -q 'HOOK_SHADOW_INTENDED: push-refusal-route'; then
+  [ "$rc" = "2" ] \
+    && printf '%s' "$out" | grep -q 'ExitWorktree(action=keep)' \
+    && printf '%s' "$out" | grep -q 'git merge --ff-only <branch>' \
+    && printf '%s' "$out" | grep -q 'MAIN checkout'
+  check "4b push: TAG-PIN route named (candidate) rc=$rc, new wording" $?
+else
+  [ "$rc" = "2" ] && printf '%s' "$out" | grep -q 'BLOCKED'
+  check "4b push: TAG-PIN route named (installed) rc=$rc, old wording" $?
+fi
+
+# --- 4c. negative control: the NEIGHBOURING passing case fires no tag --------
+out=$(push_payload "git status" \
+  | HOOK_SHADOW_EXEC=1 bash "$HOOKS_DIR/block-git-push.sh" 2>&1 1>/dev/null); rc=$?
+tag_absent=1
+printf '%s' "$out" | grep -q 'HOOK_SHADOW_INTENDED: push-refusal-route' && tag_absent=0
+[ "$tag_absent" = 1 ] && [ "$rc" = "0" ]
+check "4c push: negative control \`git status\`, tag absent, rc=$rc (want 0)" $?
+
 # --- block-dangerous-git ----------------------------------------------------
 rc=$(run_hook block-dangerous-git.sh "git reset --hard origin/main")
 [ "$rc" = "2" ]; check "5 danger: \`reset --hard\` blocked (rc=$rc, want 2)" $?
