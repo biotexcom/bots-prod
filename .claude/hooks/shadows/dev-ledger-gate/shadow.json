@@ -10,5 +10,8 @@
       "tag": "brain-sync-token-outside-message",
       "description": "a 'brain-sync:' token that sits on the command line but not in the resolved message — including when the message file cannot be read — no longer passes: exit 0 -> 2"
     }
-  ]
+  ],
+  "old_sha": "6cfcf4ac5c373459c046d18886c7b55837f77dc78b5be3d9181a56f329f0af40",
+  "installed_at": "2026-08-13T21:56:55.363706+00:00",
+  "stage_since": "2026-08-13T21:56:55.363706+00:00"
 }
