@@ -15,6 +15,7 @@ from tooling.selfheal.engine.launchers import (
     PASSPORT_AUDIT_MODEL,
     PREFLIGHT_TIMEOUT_S,
     REJECTION_REASON_MAX,
+    FixerLane,
     PrescriptionFacts,
     build_checkup_launch,
     build_fixer_launch,
@@ -51,9 +52,8 @@ def _repair(hard: bool = False, *, verdict_reason: str | None = None) -> QueuedR
 def test_fixer_attempt1_hard_gets_sonnet_plus_advisor(tmp_path: Path) -> None:
     launch = build_fixer_launch(
         _repair(hard=True),
-        attempt=1,
+        lane=FixerLane(attempt=1, worker_n=2),
         run_id=5,
-        worker_n=2,
         worktree=tmp_path,
         limits=FROZEN_LIMITS,
         budget_left_usd=4.0,
@@ -83,9 +83,8 @@ def test_fixer_attempt2_is_opus_without_advisor(tmp_path: Path) -> None:
     # owner 2026-08-01: Fable left the machine — Opus 5 is the attempt-2 model.
     launch = build_fixer_launch(
         _repair(hard=True),
-        attempt=2,
+        lane=FixerLane(attempt=2, worker_n=0),
         run_id=5,
-        worker_n=0,
         worktree=tmp_path,
         limits=FROZEN_LIMITS,
         budget_left_usd=9.99,
@@ -102,9 +101,8 @@ def test_fixer_lease_line_carries_the_prescription_grants(tmp_path: Path) -> Non
     # granted artifacts, or it self-censors to the declared one.
     launch = build_fixer_launch(
         _repair(),
-        attempt=1,
+        lane=FixerLane(attempt=1, worker_n=0),
         run_id=5,
-        worker_n=0,
         worktree=tmp_path,
         limits=FROZEN_LIMITS,
         budget_left_usd=1.0,
@@ -117,9 +115,8 @@ def test_fixer_lease_line_carries_the_prescription_grants(tmp_path: Path) -> Non
 def test_fixer_routine_attempt1_has_no_advisor(tmp_path: Path) -> None:
     launch = build_fixer_launch(
         _repair(hard=False),
-        attempt=1,
+        lane=FixerLane(attempt=1, worker_n=0),
         run_id=1,
-        worker_n=0,
         worktree=tmp_path,
         limits=FROZEN_LIMITS,
         budget_left_usd=1.0,
@@ -130,9 +127,8 @@ def test_fixer_routine_attempt1_has_no_advisor(tmp_path: Path) -> None:
 def test_fixer_prompt_carries_contract(tmp_path: Path) -> None:
     launch = build_fixer_launch(
         _repair(),
-        attempt=1,
+        lane=FixerLane(attempt=1, worker_n=0),
         run_id=1,
-        worker_n=0,
         worktree=tmp_path,
         limits=FROZEN_LIMITS,
         budget_left_usd=1.0,
@@ -224,9 +220,8 @@ def test_paths_note_reaches_fixer_and_both_verifier_tiers() -> None:
     note = ".claude/x.md — EXISTS\ntests/ghost.py — DOES NOT EXIST"
     fixer = build_fixer_launch(
         _repair(),
-        attempt=1,
+        lane=FixerLane(attempt=1, worker_n=0),
         run_id=1,
-        worker_n=0,
         worktree=Path("/w"),
         limits=EngineLimits(),
         budget_left_usd=5.0,
@@ -511,9 +506,8 @@ def test_home_fixer_adds_the_skill_dir_and_denies_home_settings(
 ) -> None:
     launch = build_home_fixer_launch(
         _home_repair(),
-        attempt=1,
+        lane=FixerLane(attempt=1, worker_n=1),
         run_id=5,
-        worker_n=1,
         worktree=tmp_path,
         limits=FROZEN_LIMITS,
         budget_left_usd=3.0,
@@ -539,9 +533,8 @@ def test_home_fixer_adds_the_skill_dir_and_denies_home_settings(
 def test_home_fixer_never_asks_for_a_commit(tmp_path: Path) -> None:
     launch = build_home_fixer_launch(
         _home_repair(),
-        attempt=1,
+        lane=FixerLane(attempt=1, worker_n=1),
         run_id=5,
-        worker_n=1,
         worktree=tmp_path,
         limits=FROZEN_LIMITS,
         budget_left_usd=3.0,
@@ -565,9 +558,8 @@ def test_the_preflight_launch_matches_the_fixer_flag_skeleton(tmp_path: Path) ->
     probe = build_preflight_launch(repo_root=tmp_path)
     fixer = build_fixer_launch(
         _repair(),
-        attempt=1,
+        lane=FixerLane(attempt=1, worker_n=0),
         run_id=5,
-        worker_n=0,
         worktree=tmp_path,
         limits=FROZEN_LIMITS,
         budget_left_usd=4.0,
@@ -606,9 +598,8 @@ def test_attempt_two_carries_the_stored_rejection_reason(
     """
     launch = build(  # type: ignore[operator]
         _repair(verdict_reason="part 2 of the prescription was never touched"),
-        attempt=2,
+        lane=FixerLane(attempt=2, worker_n=0),
         run_id=5,
-        worker_n=0,
         worktree=tmp_path,
         limits=FROZEN_LIMITS,
         budget_left_usd=4.0,
@@ -626,9 +617,8 @@ def test_attempt_one_without_a_reason_carries_no_rejection_block(
 ) -> None:
     launch = build(  # type: ignore[operator]
         _repair(),
-        attempt=1,
+        lane=FixerLane(attempt=1, worker_n=0),
         run_id=5,
-        worker_n=0,
         worktree=tmp_path,
         limits=FROZEN_LIMITS,
         budget_left_usd=4.0,
@@ -641,9 +631,8 @@ def test_the_rejection_reason_is_capped(tmp_path: Path) -> None:
     """A verifier that pastes diff hunks must not smuggle the artifact back."""
     launch = build_fixer_launch(
         _repair(verdict_reason="x" * (REJECTION_REASON_MAX + 2_000)),
-        attempt=2,
+        lane=FixerLane(attempt=2, worker_n=0),
         run_id=5,
-        worker_n=0,
         worktree=tmp_path,
         limits=FROZEN_LIMITS,
         budget_left_usd=4.0,
@@ -663,9 +652,8 @@ def test_a_freshness_class_repair_is_taught_the_pointer_policy(
     stale = replace(_repair(), repair_class="skill_content_stale")
     ordinary = _repair()
     common = {
-        "attempt": 1,
+        "lane": FixerLane(attempt=1, worker_n=0),
         "run_id": 5,
-        "worker_n": 0,
         "worktree": tmp_path,
         "limits": FROZEN_LIMITS,
         "budget_left_usd": 4.0,
@@ -703,9 +691,8 @@ def _shadow_repair(kind: str = "hook") -> QueuedRepair:
 def _fixer_prompt_for(*, shadow_lane: bool, kind: str = "hook") -> str:
     return build_fixer_launch(
         _shadow_repair(kind),
-        attempt=1,
+        lane=FixerLane(attempt=1, worker_n=0),
         run_id=1,
-        worker_n=0,
         worktree=Path("/tmp/wt"),
         limits=FROZEN_LIMITS,
         budget_left_usd=10.0,
@@ -854,9 +841,8 @@ def test_a_long_rejection_keeps_its_CONCLUSION(tmp_path: Path) -> None:
     verdict = "SURVEY: " + "x" * 8_000 + " MISSING: part (d), dev-setup.md untouched"
     launch = build_fixer_launch(
         _repair(verdict_reason=verdict),
-        attempt=2,
+        lane=FixerLane(attempt=2, worker_n=0),
         run_id=5,
-        worker_n=0,
         worktree=tmp_path,
         limits=FROZEN_LIMITS,
         budget_left_usd=4.0,
@@ -886,9 +872,8 @@ def test_a_multi_part_prescription_is_rendered_as_a_checklist(tmp_path: Path) ->
     )
     launch = build_fixer_launch(
         repair,
-        attempt=1,
+        lane=FixerLane(attempt=1, worker_n=0),
         run_id=5,
-        worker_n=0,
         worktree=tmp_path,
         limits=FROZEN_LIMITS,
         budget_left_usd=4.0,
@@ -905,9 +890,8 @@ def test_a_single_part_prescription_gets_no_checklist(tmp_path: Path) -> None:
     prescription actually carries several parts."""
     launch = build_fixer_launch(
         _repair(),
-        attempt=1,
+        lane=FixerLane(attempt=1, worker_n=0),
         run_id=5,
-        worker_n=0,
         worktree=tmp_path,
         limits=FROZEN_LIMITS,
         budget_left_usd=4.0,

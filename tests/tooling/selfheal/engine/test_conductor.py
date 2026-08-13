@@ -17,6 +17,7 @@ from tests.tooling.selfheal.conftest import run_git
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.engine import conductor as conductor_mod
 from tooling.selfheal.engine import home_estate as home_estate_mod
+from tooling.selfheal.engine import launchers as launchers_mod
 from tooling.selfheal.engine import preflight as preflight_mod
 from tooling.selfheal.engine import works as works_mod
 from tooling.selfheal.engine.batteries import BatteryEntry
@@ -3531,3 +3532,104 @@ async def test_a_dead_precheck_subprocess_never_closes_a_row(
         "SELECT status FROM repairs WHERE id = $1", repair_id
     )
     assert status == "open"
+
+
+async def test_the_last_attempt_runs_a_second_candidate_on_the_other_model(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One worker, one approach, and the retry only repeats it more carefully.
+
+    The diversity comes from the MODEL, not from a reworded instruction: on
+    one model, prompt-framing diversity measures negligible (+0.02-0.03
+    structural between framings; N-version reliability 0.41-0.46 homogeneous
+    vs 0.42-0.46 heterogeneous prompting) while different models are ~16x
+    apart (0.27 vs 0.44 at N=3) — "implementations from the same model are
+    highly similar" (arXiv 2607.02808).
+    """
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    run_id = await store.insert_run(run_type="test", triggered_by="test")
+    seen: list[tuple[int, str | None]] = []
+
+    async def _attempt(
+        context: object,
+        repair: QueuedRepair,
+        spec: object,
+        attempt: int,
+        worker: int,
+        model_override: str | None = None,
+    ) -> conductor_mod.AttemptOutcome:
+        seen.append((attempt, model_override))
+        if model_override is not None:
+            return conductor_mod.AttemptOutcome(kind="done")
+        return conductor_mod.AttemptOutcome(kind="failed", verdict_reason="no")
+
+    monkeypatch.setattr(conductor_mod, "_attempt_repair", _attempt)
+    context = _RunContext(
+        config=ConductorConfig(
+            run_type="test",
+            triggered_by="test",
+            repo_root=tmp_path,
+            limits=EngineLimits(attempts_per_repair=2),
+        ),
+        store=store,
+        pool=selfheal_pool,
+        run_id=run_id,
+        tally=conductor_mod._Tally(),
+        decoy_ids=frozenset(),
+    )
+
+    await conductor_mod._process_repair(context, _hook_repair_row(1), 0)
+
+    # Attempt 1 alone, then attempt 2 and its second candidate on the other
+    # model — and the green candidate ends the repair.
+    assert seen == [(1, None), (2, None), (2, "sonnet")]
+
+
+async def test_no_second_candidate_before_the_last_attempt(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Attempt 1 still has a whole attempt left; paying twice there buys the
+    ordinary retry the ladder already provides."""
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    run_id = await store.insert_run(run_type="test", triggered_by="test")
+    models: list[str | None] = []
+
+    async def _attempt(
+        context: object,
+        repair: QueuedRepair,
+        spec: object,
+        attempt: int,
+        worker: int,
+        model_override: str | None = None,
+    ) -> conductor_mod.AttemptOutcome:
+        models.append(model_override)
+        return conductor_mod.AttemptOutcome(kind="done" if attempt == 1 else "failed")
+
+    monkeypatch.setattr(conductor_mod, "_attempt_repair", _attempt)
+    context = _RunContext(
+        config=ConductorConfig(
+            run_type="test",
+            triggered_by="test",
+            repo_root=tmp_path,
+            limits=EngineLimits(attempts_per_repair=3),
+        ),
+        store=store,
+        pool=selfheal_pool,
+        run_id=run_id,
+        tally=conductor_mod._Tally(),
+        decoy_ids=frozenset(),
+    )
+
+    await conductor_mod._process_repair(context, _hook_repair_row(1), 0)
+
+    assert models == [None], "a green first attempt spends nothing extra"
+
+
+def test_the_second_candidate_is_the_other_model_of_the_ladder() -> None:
+    """Two candidates, not more: every measured curve puts the bulk of the
+    gain in the first added source, and the N=64-128 flattening figures come
+    from near-free logprob resampling, not from spawning worktree agents."""
+    assert launchers_mod.second_opinion_model(1) is None
+    assert launchers_mod.second_opinion_model(2) == launchers_mod.FIXER_MODEL_ATTEMPT_1

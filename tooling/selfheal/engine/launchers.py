@@ -403,6 +403,43 @@ class Launch:
     timeout_s: int
 
 
+@dataclass(frozen=True, slots=True)
+class FixerLane:
+    """Which round this fixer launch is — not what it is asked to do.
+
+    `attempt` drives the D26 model ladder, `worker_n` namespaces the test DB,
+    and `model` is the SECOND OPINION override: the last attempt may run a
+    second candidate on the other model, and only the model changes (the
+    advisor stays attempt-1-only).
+    """
+
+    attempt: int
+    worker_n: int
+    model: str | None = None
+
+
+def second_opinion_model(attempt: int) -> str | None:
+    """The OTHER model for a second candidate on the last attempt, or None.
+
+    One worker picks its approach in the first minute and the retry repeats
+    that approach more carefully — but the refusals that fill the shelf are
+    approach failures, not careless ones. So the last attempt runs a second
+    candidate, and the diversity comes from the MODEL, not from a reworded
+    instruction: measured, prompt-framing diversity on one model is negligible
+    (structural diversity +0.02-0.03 between framings; N-version reliability
+    gain 0.41-0.46 homogeneous vs 0.42-0.46 heterogeneous prompting) while
+    model diversity is ~16x larger (same-model 0.27 vs different-models 0.44
+    at N=3) — "implementations from the same model are highly similar"
+    (arXiv 2607.02808). One model carries one set of blind spots however it
+    is asked.
+
+    Two candidates, not more: every measured curve puts the bulk of the gain
+    in the first added source, and the N=64-128 flattening figures come from
+    near-free logprob resampling, not from spawning worktree agents.
+    """
+    return FIXER_MODEL_ATTEMPT_1 if attempt >= 2 else None
+
+
 def _fixer_ladder(repair: QueuedRepair, attempt: int) -> tuple[str, tuple[str, ...]]:
     """The D26 model + advisor ladder: `(model, advisor_flag)`.
 
@@ -488,9 +525,8 @@ def _fixer_prompt(
 def build_fixer_launch(
     repair: QueuedRepair,
     *,
-    attempt: int,
+    lane: FixerLane,
     run_id: int,
-    worker_n: int,
     worktree: Path,
     limits: EngineLimits,
     budget_left_usd: float,
@@ -501,10 +537,16 @@ def build_fixer_launch(
     `facts` is what the conductor learned from the work order pre-launch:
     the paths fact sheet and the grants that join the lease line so the
     fixer knows its keys reach beyond the declared artifact.
+
+    `model_override` is the SECOND OPINION lane: attempt 2 may run a second
+    candidate on the other model. It overrides only the model — never the
+    advisor, which stays attempt-1-only by the D26 ladder.
     """
     facts = facts or PrescriptionFacts()
     paths_note, extra_roots = facts.paths_note, facts.extra_roots
-    model, advisor = _fixer_ladder(repair, attempt)
+    model, advisor = _fixer_ladder(repair, lane.attempt)
+    if lane.model is not None:
+        model, advisor = lane.model, ()
     prompt = _fixer_prompt(
         repair,
         extra_roots=extra_roots,
@@ -542,7 +584,7 @@ def build_fixer_launch(
         env_extra={
             # ф2 FIRST FACT: the installed write-gate hook keys on this id.
             "SELFHEAL_REPAIR_ID": str(repair.repair_id),
-            "PG_TEST_NS": f"{run_id}-{worker_n}",
+            "PG_TEST_NS": f"{run_id}-{lane.worker_n}",
             # The CLI refuses --dangerously-skip-permissions under root unless
             # IS_SANDBOX=1. Live sessions inherit it from their own harness,
             # but the Saturday timer starts clean — run 71 lost all 12 fixers
@@ -925,9 +967,8 @@ _HOME_DENY_RULES: tuple[str, ...] = (
 def build_home_fixer_launch(
     repair: QueuedRepair,
     *,
-    attempt: int,
+    lane: FixerLane,
     run_id: int,
-    worker_n: int,
     worktree: Path,
     limits: EngineLimits,
     budget_left_usd: float,
@@ -946,7 +987,9 @@ def build_home_fixer_launch(
     the repair row declares.
     """
     facts = facts or PrescriptionFacts()
-    model, advisor = _fixer_ladder(repair, attempt)
+    model, advisor = _fixer_ladder(repair, lane.attempt)
+    if lane.model is not None:
+        model, advisor = lane.model, ()
     prompt = _fixer_prompt(
         repair,
         extra_roots=facts.extra_roots,
@@ -978,7 +1021,7 @@ def build_home_fixer_launch(
         argv=argv,
         env_extra={
             "SELFHEAL_REPAIR_ID": str(repair.repair_id),
-            "PG_TEST_NS": f"{run_id}-{worker_n}",
+            "PG_TEST_NS": f"{run_id}-{lane.worker_n}",
             # Same root-check bypass as build_fixer_launch — this launch also
             # passes --dangerously-skip-permissions (run 71).
             "IS_SANDBOX": "1",

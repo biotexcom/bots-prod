@@ -88,12 +88,14 @@ from tooling.selfheal.engine.janitor import run_janitor
 from tooling.selfheal.engine.judge_canary import JudgeCanary, judge_went_soft
 from tooling.selfheal.engine.launchers import (
     VERIFIER_MODEL,
+    FixerLane,
     PrescriptionFacts,
     build_already_satisfied_launch,
     build_fixer_launch,
     build_verifier_launch,
     parse_satisfied,
     parse_verdict,
+    second_opinion_model,
 )
 from tooling.selfheal.engine.limits import FROZEN_LIMITS, EngineLimits
 from tooling.selfheal.engine.preflight import run_preflight
@@ -1241,6 +1243,41 @@ async def _process_repair(
                 return
             continue
         reason = outcome.verdict_reason or reason
+        # SECOND OPINION, on the last attempt only. One worker picks its
+        # approach in the first minute and the retry repeats that approach
+        # more carefully — but the refusals filling the shelf are approach
+        # failures, not careless ones. So the round that would otherwise end
+        # in the shelf runs one more candidate, on the OTHER model, with this
+        # refusal in hand. The diversity is the model, not a reworded
+        # instruction: framing diversity on one model measures negligible
+        # (+0.02-0.03 structural) while model diversity is ~16x larger
+        # (arXiv 2607.02808), and the machine's own `hard` label was no gate
+        # to route on — 8 of 568 rows ever carried it, 3 of the 4 attempted
+        # went green on the ordinary path. A recorded refusal is the honest
+        # hardness signal; a prediction is not.
+        second = second_opinion_model(attempt)
+        if (
+            second is not None
+            and attempt >= limits.attempts_per_repair
+            and not _budget_exhausted(context)
+        ):
+            logger.info(
+                "repair_second_opinion_started",
+                repair_id=repair.repair_id,
+                attempt=attempt,
+                model=second,
+            )
+            other = await _attempt_repair(
+                context,
+                replace(repair, verdict_reason=reason),
+                spec,
+                attempt,
+                worker_n,
+                model_override=second,
+            )
+            if other.kind == "done":
+                return
+            reason = other.verdict_reason or reason
         attempt += 1
     await _demote(context, repair, limits.attempts_per_repair)
 
@@ -1255,8 +1292,15 @@ async def _attempt_repair(
     spec: ProbeSpec,
     attempt: int,
     worker_n: int,
+    model_override: str | None = None,
 ) -> AttemptOutcome:
-    """One fixer+verifier round — done, failed, or an environment death."""
+    """One fixer+verifier round — done, failed, an env death, or infra.
+
+    `model_override` is the SECOND OPINION candidate: the same work order, the
+    same judge, a different model. Everything else about the round is
+    identical, so the two candidates differ only where the evidence says
+    diversity actually comes from.
+    """
     config = context.config
     branch = branch_for_fixer(context.run_id, worker_n)
     grants = _grants_for(context, repair)
@@ -1330,9 +1374,10 @@ async def _attempt_repair(
         fixer = await run_claude(
             build_fixer_launch(
                 repair,
-                attempt=attempt,
+                lane=FixerLane(
+                    attempt=attempt, worker_n=worker_n, model=model_override
+                ),
                 run_id=context.run_id,
-                worker_n=worker_n,
                 worktree=worktree,
                 limits=config.limits,
                 budget_left_usd=budget_left,

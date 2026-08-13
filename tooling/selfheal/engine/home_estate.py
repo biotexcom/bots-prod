@@ -53,6 +53,7 @@ from tooling.selfheal.engine.interlocks import load_door_map
 from tooling.selfheal.engine.launchers import (
     PASSPORT_AUDIT_MODEL,
     VERIFIER_MODEL,
+    FixerLane,
     build_home_fixer_launch,
     build_passport_audit_launch,
     build_verifier_launch,
@@ -996,9 +997,8 @@ async def _fix_in_worktree(
     outcome = await run_claude(
         build_home_fixer_launch(
             repair,
-            attempt=attempt,
+            lane=FixerLane(attempt=attempt, worker_n=worker_n),
             run_id=context.run_id,
-            worker_n=worker_n,
             worktree=worktree,
             limits=config.limits,
             budget_left_usd=config.limits.home_skill_budget_usd,
