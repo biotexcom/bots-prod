@@ -14,7 +14,6 @@ Calls are synchronous `subprocess.run`; the conductor drives them through
 
 from __future__ import annotations
 
-import json
 import re
 import subprocess
 from datetime import UTC, datetime
@@ -94,7 +93,6 @@ def create_fixer_worktree(
     relative = f"{_WORKTREE_ROOT}/selfheal-fixer-{run_id}-{worker_n}"
     worktree = repo_root / relative
     _add_worktree_from_master(repo_root, branch=branch, worktree=worktree)
-    _write_lease_permissions(worktree, artifact_path, extra_roots)
     if any(_GOVERNED_RE.search(root) for root in (artifact_path, *extra_roots)):
         _write_harden_marker(
             worktree,
@@ -110,43 +108,6 @@ def create_fixer_worktree(
         worktree=str(worktree),
     )
     return worktree
-
-
-def _write_lease_permissions(
-    worktree: Path, artifact_path: str, extra_roots: tuple[str, ...]
-) -> None:
-    """Deny every write but the lease's, in the worktree the fixer runs in.
-
-    The THIRD layer, and the only one that acts before the damage exists
-    (run 79): the diff-scope gate refuses an out-of-lease change at judgement
-    and the landing gate refuses it at merge, but both arrive after a fixer
-    has already deleted a sibling's work in its tree. A per-worktree
-    permission file makes the write itself impossible.
-
-    `tests/**` rides along because every repair owes its guard test, and
-    `others/**` because the harden marker is written there. The file is local
-    to the worktree, which is thrown away after the attempt — master never
-    sees it.
-    """
-    leases = [root for root in (artifact_path, *extra_roots) if root]
-    allow: list[str] = []
-    for root in leases:
-        for tool in ("Edit", "Write"):
-            allow.append(f"{tool}({root})")
-            allow.append(f"{tool}({root}/**)")
-    for shared in ("tests/**", "others/**"):
-        allow.extend((f"Edit({shared})", f"Write({shared})"))
-    settings = {
-        "permissions": {
-            "allow": allow,
-            # The blanket deny is what makes the allow-list load-bearing: with
-            # only an allow-list, everything unnamed stays permitted.
-            "deny": ["Edit(**)", "Write(**)"],
-        }
-    }
-    target = worktree / ".claude" / "settings.local.json"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
 
 
 def _write_harden_marker(

@@ -509,22 +509,46 @@ def test_a_stale_based_commit_is_never_landed(sandbox_repo: Path) -> None:
     assert (sandbox_repo / "sibling.md").exists()
 
 
-def test_a_fixer_worktree_denies_edits_outside_its_lease(tmp_path: Path) -> None:
-    """The third layer, and the only one that acts BEFORE the damage exists.
+def test_a_fixer_worktree_leaves_the_governed_config_untouched(
+    tmp_path: Path,
+) -> None:
+    """The lease file is gone: it never bound, and it broke a whole battery.
 
-    Layers one and two catch an out-of-lease diff at judgement and at landing;
-    both are after the fact. A per-worktree permission file makes the write
-    itself impossible: the harness refuses the Edit before the model's
-    intention becomes a change (run 79 — a fixer deleted a sibling's bundle,
-    a shared lib's function and another row's battery scenarios).
+    It was added as a third layer that would refuse an out-of-lease write
+    before it happened. It cannot: the fixer is launched with
+    `--dangerously-skip-permissions`, which the CLI documents as "Bypass all
+    permission checks", and run 81 proved it live — repair 974's fixer wrote
+    `tooling/selfheal/batteries/battery-checkout-claim.sh`, a path its
+    allow-list did not name (`lib-checkout-claim.sh` is a shadow:false entry,
+    so no battery root was granted), and only the diff-scope gate caught it.
+
+    Worse, it wrote into `.claude/settings.local.json` — a TRACKED file inside
+    the owner-approved config manifest (`lib-config-sha.sh` hashes
+    settings.json, settings.local.json and every hook). So every fixer
+    worktree computed a digest that could not match the committed stamp, and
+    battery-b scenario 3b ("bash sha == committed manifest") failed by
+    construction. Repairs 906 and 946 — both on `lib-config-sha.sh`, whose
+    battery IS battery-b — burned four attempts and $6.78-plus on a task no
+    diff could have passed.
+
+    The two layers that DO bind stay: `validate_diff_scope` before the
+    verifier, and the landing check on master.
     """
     repo = tmp_path / "repo"
     repo.mkdir()
     _git(repo, "init", "-q", "-b", "master")
     _git(repo, "config", "user.email", "t@t")
     _git(repo, "config", "user.name", "t")
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "settings.local.json").write_text(
+        '{"permissions": {"allow": ["Bash(git status)"]}}\n', encoding="utf-8"
+    )
     (repo / "seed.md").write_text("seed\n")
-    _git(repo, "add", "-A")
+    # `-f`: the machine's own global ignore lists **/.claude/settings.local.json,
+    # while THIS repo tracks the file (and hashes it into the approved-config
+    # manifest). The sandbox has to mirror that, or the trap under test cannot
+    # exist here.
+    _git(repo, "add", "-A", "-f", ".claude/settings.local.json", "seed.md")
     _git(repo, "commit", "-qm", "seed")
 
     worktree = create_fixer_worktree(
@@ -535,16 +559,8 @@ def test_a_fixer_worktree_denies_edits_outside_its_lease(tmp_path: Path) -> None
         extra_roots=(".claude/hooks/shadows/block-git-push",),
     )
 
-    settings = json.loads(
-        (worktree / ".claude" / "settings.local.json").read_text()
+    assert _git(worktree, "status", "--porcelain", ".claude/settings.local.json") == ""
+    assert (
+        json.loads((worktree / ".claude" / "settings.local.json").read_text())
+        == {"permissions": {"allow": ["Bash(git status)"]}}
     )
-    deny = settings["permissions"]["deny"]
-    allow = settings["permissions"]["allow"]
-    # Everything is denied…
-    assert "Edit(**)" in deny and "Write(**)" in deny
-    # …except the lease: the declared artifact, its grants, tests and the
-    # scratch the harden marker lives in.
-    assert "Edit(.claude/hooks/block-git-push.sh)" in allow
-    assert "Edit(.claude/hooks/shadows/block-git-push/**)" in allow
-    assert "Edit(tests/**)" in allow
-    assert "Edit(others/**)" in allow
