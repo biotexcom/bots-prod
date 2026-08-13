@@ -241,7 +241,12 @@ def validate_diff_scope(
     declared_path: str,
     extra_roots: tuple[str, ...] = (),
 ) -> tuple[str, ...]:
-    """Paths in `master..branch` outside {declared_path, grants, tests/**}.
+    """Paths in `master...branch` outside {declared_path, grants, tests/**}.
+
+    THREE dots, as the code below has always used: the branch's own work,
+    measured from where it forked. Two dots would compare master's TIP to the
+    branch's, and with fixers running in parallel every commit a sibling
+    landed meanwhile would read here as a path this branch touched.
 
     `extra_roots` are the prescription grants (`grant_roots`): registered
     open-door artifacts the work order names beyond the declared one. They

@@ -2401,6 +2401,11 @@ async def test_a_landed_shadow_bundle_stamps_the_row_shadowing_not_fixed(
     monkeypatch.setattr(
         conductor_mod, "_rerun_probe", _async_result(("probe ok", True))
     )
+    # tmp_path is no git repo: the capture answers None there, which is now
+    # an infra outcome, not an empty diff. These tests judge the LANDING.
+    monkeypatch.setattr(
+        conductor_mod, "_branch_diff", _async_result("diff --git a/x b/x\n")
+    )
     monkeypatch.setattr(
         conductor_mod, "_ask_verifier", _async_result(("green", None, outcome))
     )
@@ -2485,6 +2490,11 @@ async def test_a_failed_install_stamp_parks_the_row_instead_of_shadowing(
     monkeypatch.setattr(
         conductor_mod, "_rerun_probe", _async_result(("probe ok", True))
     )
+    # tmp_path is no git repo: the capture answers None there, which is now
+    # an infra outcome, not an empty diff. These tests judge the LANDING.
+    monkeypatch.setattr(
+        conductor_mod, "_branch_diff", _async_result("diff --git a/x b/x\n")
+    )
     monkeypatch.setattr(
         conductor_mod, "_ask_verifier", _async_result(("green", None, outcome))
     )
@@ -2558,6 +2568,11 @@ async def test_a_landed_non_shadow_hook_is_still_stamped_fixed(
     )
     monkeypatch.setattr(
         conductor_mod, "_rerun_probe", _async_result(("probe ok", True))
+    )
+    # tmp_path is no git repo: the capture answers None there, which is now
+    # an infra outcome, not an empty diff. These tests judge the LANDING.
+    monkeypatch.setattr(
+        conductor_mod, "_branch_diff", _async_result("diff --git a/x b/x\n")
     )
     monkeypatch.setattr(
         conductor_mod, "_ask_verifier", _async_result(("green", None, outcome))
@@ -3021,3 +3036,152 @@ async def test_the_judge_canary_closes_the_doors_when_the_judge_goes_soft(
     assert summary.breaker_tripped is True
     store = SelfhealStore(selfheal_pool)
     assert await store.get_state("doors") == "closed"
+
+
+async def test_the_verifiers_diff_excludes_what_master_gained_meanwhile(
+    sandbox: Path,
+) -> None:
+    """A sibling's landed work is not this branch's deletion (run 81).
+
+    Four fixers run at once, so master moves under a branch that is still
+    being worked. `git diff master..branch` is documented as synonymous with
+    `git diff master branch` — a tip-to-tip comparison — so everything master
+    gained after the branch point reads as a deletion BY the branch. Repair
+    1001 was refused for "deletes the unrelated candidate bundle" and
+    "modifies the battery" on exactly this illusion, while the lease gate,
+    which already asked from the merge base, reported nothing out of scope.
+    """
+    _git(sandbox, "checkout", "-q", "-b", "fixer")
+    (sandbox / "art" / "mine.md").write_text("mine\n", encoding="utf-8")
+    _git(sandbox, "add", "-A")
+    _git(sandbox, "commit", "-qm", "the branch's own work")
+    _git(sandbox, "checkout", "-q", "master")
+    (sandbox / "art" / "sibling.md").write_text("sibling\n", encoding="utf-8")
+    _git(sandbox, "add", "-A")
+    _git(sandbox, "commit", "-qm", "a sibling landed while the branch worked")
+
+    diff = await conductor_mod._branch_diff(sandbox, "fixer")
+    paths = await conductor_mod._branch_paths(sandbox, "fixer")
+
+    assert diff is not None
+    assert "mine.md" in diff
+    assert "sibling.md" not in diff, "the sibling's file is not this branch's deletion"
+    assert paths == ("art/mine.md",)
+
+
+async def test_an_uncomputable_diff_is_never_shown_to_the_verifier_as_empty(
+    tmp_path: Path,
+) -> None:
+    """No common ancestor is an INFRASTRUCTURE failure, not a no-op fix.
+
+    The merge-base form dies `fatal: no merge base found` (exit 128) where the
+    tip-to-tip form silently succeeded — and an empty diff reads to the
+    verifier exactly like a fixer that changed nothing (repair 1003's refusal:
+    "No diff was captured, so there is no evidence of any change at all").
+    So the capture answers None and the caller must not judge on it.
+    """
+    repo = tmp_path / "orphan"
+    repo.mkdir()
+    _git(tmp_path, "init", "-q", "-b", "master", str(repo))
+    _git(repo, "config", "user.email", "engine@test")
+    _git(repo, "config", "user.name", "engine")
+    (repo / "a.txt").write_text("a\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "master root")
+    _git(repo, "checkout", "-q", "--orphan", "unrelated")
+    _git(repo, "rm", "-rqf", ".")
+    (repo / "b.txt").write_text("b\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "an unrelated history")
+
+    assert await conductor_mod._branch_diff(repo, "unrelated") is None
+    assert await conductor_mod._branch_paths(repo, "unrelated") is None
+
+
+async def test_an_infrastructure_failure_does_not_consume_an_attempt(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The cap counts what the machine tried and got WRONG (run 81).
+
+    Kubernetes' podFailurePolicy splits the same way: `Ignore` leaves the
+    backoff counter alone, `Count` raises it, and the split is by the CAUSE
+    of the failure, never by the fact of one. When the engine's own plumbing
+    fails — a diff it could not compute — nothing was judged, so nothing is
+    charged; the row simply gets its round again, under a cap of its own so a
+    broken environment cannot loop.
+    """
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    run_id = await store.insert_run(run_type="test", triggered_by="test")
+    kinds = ["infra", "infra", "done"]
+    seen: list[int] = []
+
+    async def _attempt(
+        context: object, repair: QueuedRepair, spec: object, attempt: int, worker: int
+    ) -> conductor_mod.AttemptOutcome:
+        seen.append(attempt)
+        return conductor_mod.AttemptOutcome(kind=kinds.pop(0))  # type: ignore[arg-type]
+
+    monkeypatch.setattr(conductor_mod, "_attempt_repair", _attempt)
+    context = _RunContext(
+        config=ConductorConfig(
+            run_type="test",
+            triggered_by="test",
+            repo_root=tmp_path,
+            limits=EngineLimits(attempts_per_repair=2),
+        ),
+        store=store,
+        pool=selfheal_pool,
+        run_id=run_id,
+        tally=conductor_mod._Tally(),
+        decoy_ids=frozenset(),
+    )
+
+    await conductor_mod._process_repair(context, _hook_repair_row(1), 0)
+
+    assert seen == [1, 1, 1], "an infra failure re-runs the SAME attempt number"
+
+
+async def test_endless_infrastructure_failure_stops_without_demoting_the_row(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The non-counting lane needs its own cap, or a dead box loops forever.
+
+    And the row must NOT be demoted on the way out: nobody judged its work,
+    so shelving it would record a quality failure the machine never observed.
+    """
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    run_id = await store.insert_run(run_type="test", triggered_by="test")
+    calls = 0
+
+    async def _attempt(*_a: object, **_k: object) -> conductor_mod.AttemptOutcome:
+        nonlocal calls
+        calls += 1
+        return conductor_mod.AttemptOutcome(kind="infra")
+
+    demoted: list[int] = []
+
+    async def _demote(context: object, repair: QueuedRepair, attempts: int) -> None:
+        demoted.append(attempts)
+
+    monkeypatch.setattr(conductor_mod, "_attempt_repair", _attempt)
+    monkeypatch.setattr(conductor_mod, "_demote", _demote)
+    context = _RunContext(
+        config=ConductorConfig(
+            run_type="test",
+            triggered_by="test",
+            repo_root=tmp_path,
+            limits=EngineLimits(attempts_per_repair=2),
+        ),
+        store=store,
+        pool=selfheal_pool,
+        run_id=run_id,
+        tally=conductor_mod._Tally(),
+        decoy_ids=frozenset(),
+    )
+
+    await conductor_mod._process_repair(context, _hook_repair_row(1), 0)
+
+    assert calls == conductor_mod.INFRA_RETRIES_PER_REPAIR + 1
+    assert demoted == [], "an unjudged row is never shelved as a quality failure"

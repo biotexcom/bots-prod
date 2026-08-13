@@ -154,6 +154,12 @@ _HEARTBEAT_S = 60
 #: The living miner's trailing window (a week plus a day of overlap).
 _MINER_WINDOW_DAYS = 8
 _PROVISIONAL_USES = 3
+#: How many INFRA failures one repair may re-run through without spending an
+#: attempt. Small on purpose: the two-attempt cap measures how often the
+#: machine tried and was wrong, and an unjudged round proves nothing either
+#: way — but an uncapped free lane would let a broken box grind one row until
+#: the wall clock stops the run.
+INFRA_RETRIES_PER_REPAIR = 2
 
 # Closed sets (repo norm: StrEnum/Literal, never a bare str). The DB-mirroring
 # sets live in store.py next to the writes; `skipped_lock_held` never reaches
@@ -196,11 +202,17 @@ class ConductorConfig:
 class AttemptOutcome:
     """How one fixer+verifier round ended (design ee25a8030 §4.3).
 
-    Three states, not two: an ENV DEATH is neither a fix nor a failed attempt
-    — the machine never got to try, so nothing is recorded against the row.
+    FOUR states, not two. An ENV DEATH is neither a fix nor a failed attempt —
+    the machine never got to try, so nothing is recorded against the row. An
+    INFRA failure is its near twin one step later: the fixer ran, but the
+    ENGINE's own plumbing broke before anything could be judged (a diff git
+    would not compute), so the round says nothing about the work and must not
+    spend one of the two attempts. Kubernetes' podFailurePolicy draws the same
+    line — `Ignore` leaves the backoff counter alone, `Count` raises it, and
+    the split is by the CAUSE of the failure, not by the fact of one.
     """
 
-    kind: Literal["done", "failed", "env_death"]
+    kind: Literal["done", "failed", "env_death", "infra"]
     verdict_reason: str | None = None
 
     def __post_init__(self) -> None:
@@ -1114,7 +1126,9 @@ async def _process_repair(
     # run's own attempt (design ee25a8030 §4.10). The failed diff is never
     # carried with it.
     reason = repair.verdict_reason
-    for attempt in range(repair.attempts + 1, limits.attempts_per_repair + 1):
+    attempt = repair.attempts + 1
+    infra_failures = 0
+    while attempt <= limits.attempts_per_repair:
         if _budget_exhausted(context):
             context.tally.limit_hit = "budget"
             context.tally.skipped += 1
@@ -1143,7 +1157,25 @@ async def _process_repair(
         context.tally.note_real_outcome()
         if outcome.kind == "done":
             return
+        if outcome.kind == "infra":
+            # The fixer ran; the ENGINE could not produce the evidence to
+            # judge it by. Nothing about the work was learned, so the attempt
+            # number does not move — but the lane carries its own cap, or a
+            # broken box would re-run one row until the wall clock ends it.
+            infra_failures += 1
+            if infra_failures > INFRA_RETRIES_PER_REPAIR:
+                logger.warning(
+                    "repair_infra_retries_exhausted",
+                    repair_id=repair.repair_id,
+                    attempt=attempt,
+                )
+                # NOT demoted: shelving would record a quality failure that
+                # nobody observed, and the row would read on the shelf as if
+                # its own work had been judged and refused.
+                return
+            continue
         reason = outcome.verdict_reason or reason
+        attempt += 1
     await _demote(context, repair, limits.attempts_per_repair)
 
 
@@ -1280,6 +1312,55 @@ async def _attempt_repair(
         )
 
 
+async def _refuse_out_of_lease(
+    context: _RunContext, repair: QueuedRepair, attempt: int, branch: str
+) -> AttemptOutcome | None:
+    """THE CHEAP GATE FIRST (run 79) — None when the diff stayed in its lease.
+
+    A fixer diff that deleted a sibling repair's freshly-landed bundle,
+    stripped a function from a shared lib its prescription never named and
+    removed another row's battery scenarios reached the VERIFIER, which
+    refused it — by the luck of a careful judge. `validate_diff_scope` already
+    knew; it just ran at landing, behind the paid, fallible judgement.
+    Deterministic, free, and first: an out-of-lease path fails the attempt
+    with a named refusal and no model is consulted at all. The verifier stays
+    the last line, never the only one.
+    """
+    outside = await asyncio.to_thread(
+        validate_diff_scope,
+        context.config.repo_root,
+        branch,
+        repair.artifact_path or "",
+        _grants_for(context, repair),
+    )
+    if not outside:
+        return None
+    refusal = (
+        "The diff touches paths OUTSIDE this repair's lease: "
+        f"{', '.join(outside)}. A repair writes its declared artifact, its "
+        "granted roots and tests/** — nothing else, and it never removes "
+        "another repair's work. Redo the change inside the lease."
+    )
+    logger.warning(
+        "repair_diff_out_of_lease",
+        repair_id=repair.repair_id,
+        outside=list(outside),
+    )
+    await context.store.record_attempt_result(
+        repair.repair_id,
+        AttemptResult(
+            attempts=attempt,
+            status="open",
+            run_id=context.run_id,
+            tokens=0,
+            cost_usd=0.0,
+            verdict="red",
+        ),
+    )
+    await context.store.merge_repair_meta(repair.repair_id, {"verdict_reason": refusal})
+    return AttemptOutcome(kind="failed", verdict_reason=refusal)
+
+
 async def _verify_and_land(
     context: _RunContext,
     repair: QueuedRepair,
@@ -1303,46 +1384,20 @@ async def _verify_and_land(
     # first: an out-of-lease path fails the attempt with a named refusal and
     # no model is consulted at all. The verifier stays the last line, never
     # the only one.
-    outside = await asyncio.to_thread(
-        validate_diff_scope,
-        config.repo_root,
-        branch,
-        repair.artifact_path or "",
-        _grants_for(context, repair),
-    )
-    if outside:
-        refusal = (
-            "The diff touches paths OUTSIDE this repair's lease: "
-            f"{', '.join(outside)}. A repair writes its declared artifact, its "
-            "granted roots and tests/** — nothing else, and it never removes "
-            "another repair's work. Redo the change inside the lease."
-        )
-        logger.warning(
-            "repair_diff_out_of_lease",
-            repair_id=repair.repair_id,
-            outside=list(outside),
-        )
-        await context.store.record_attempt_result(
-            repair.repair_id,
-            AttemptResult(
-                attempts=attempt,
-                status="open",
-                run_id=context.run_id,
-                tokens=0,
-                cost_usd=0.0,
-                verdict="red",
-            ),
-        )
-        await context.store.merge_repair_meta(
-            repair.repair_id, {"verdict_reason": refusal}
-        )
-        return AttemptOutcome(kind="failed", verdict_reason=refusal)
+    out_of_lease = await _refuse_out_of_lease(context, repair, attempt, branch)
+    if out_of_lease is not None:
+        return out_of_lease
     rerun_output, fact_green = await _rerun_probe(spec, worktree)
     # BOTH tiers (run 77): the fact tier used to send the rerun transcript
     # alone, and every shadow-lane hook verdict died on it — a green check
     # proves the check passed, never that the prescription was implemented.
     # The diff is the evidence; the transcript is its companion.
     diff = await _branch_diff(config.repo_root, branch)
+    if diff is None:
+        # No evidence, so no judgement: an empty diff would read as an honest
+        # no-op fix and cost the row an attempt it never had a chance at.
+        logger.warning("repair_diff_uncomputable", repair_id=repair.repair_id)
+        return AttemptOutcome(kind="infra")
 
     verdict, verdict_reason, verifier = await _ask_verifier(
         context, spec, rerun_output, diff, repair, paths_note=paths_note
@@ -1374,6 +1429,35 @@ async def _verify_and_land(
             "the diff edits the LIVE hook; a shadow-lane repair writes the "
             "candidate BUNDLE only",
         )
+    return await _land_and_record(
+        context,
+        repair,
+        attempt,
+        spec,
+        shas,
+        action,
+        shadow_lane=shadow_lane,
+        verifier=verifier,
+    )
+
+
+async def _land_and_record(
+    context: _RunContext,
+    repair: QueuedRepair,
+    attempt: int,
+    spec: ProbeSpec,
+    shas: tuple[str, ...],
+    action: str,
+    *,
+    shadow_lane: bool,
+    verifier: ClaudeOutcome,
+) -> AttemptOutcome:
+    """Merge the accepted work and stamp the row — the half after judgement.
+
+    Split out of `_verify_and_land` so each half stays readable: everything
+    above decides WHETHER the work is accepted, everything here decides what
+    the tree and the row look like once it is.
+    """
     commit_sha = await _land_if_not_decoy(context, repair, shas)
     if commit_sha is None and repair.repair_id not in context.decoy_ids:
         logger.warning("repair_merge_refused", repair_id=repair.repair_id)
@@ -1670,7 +1754,7 @@ async def _branch_paths(repo_root: Path, branch: str) -> tuple[str, ...] | None:
     """
     result = await asyncio.to_thread(
         subprocess.run,
-        ["git", "-C", str(repo_root), "diff", "--name-only", f"master..{branch}"],
+        [*_DIFF_FROM_BASE(repo_root, branch), "--name-only"],
         capture_output=True,
         text=True,
         check=False,
@@ -1686,24 +1770,54 @@ async def _branch_paths(repo_root: Path, branch: str) -> tuple[str, ...] | None:
     return tuple(line for line in result.stdout.splitlines() if line)
 
 
-async def _branch_diff(repo_root: Path, branch: str) -> str:
+def _DIFF_FROM_BASE(repo_root: Path, branch: str) -> list[str]:
+    """The branch's OWN work — from where it forked, not from master's tip.
+
+    `git diff master..branch` is documented as synonymous with `git diff
+    master branch`: a tip-to-tip comparison with no merge base in it. Four
+    fixers run at once here, so master moves while a branch is being worked,
+    and everything master gained since the fork reads in that form as a
+    DELETION by the branch. Run 81, repair 1001: the verifier refused a
+    correct hook for "deletes the unrelated candidate bundle" and "modifies
+    the battery" — both were a sibling's additions, and `validate_diff_scope`,
+    which already asked from the merge base, reported nothing out of scope in
+    the very same attempt.
+
+    `--merge-base` is git's own spelling of `master...branch` (git-diff(1):
+    "git diff --merge-base A B is equivalent to git diff $(git merge-base A B)
+    B"), since git 2.30. Do NOT port `git log`'s three-dot meaning here — for
+    `log` it is the SYMMETRIC difference of two commit sets; for `diff` it
+    just moves the "before" side to the fork point.
+    """
+    return ["git", "-C", str(repo_root), "diff", "--merge-base", "master", branch]
+
+
+async def _branch_diff(repo_root: Path, branch: str) -> str | None:
+    """The branch's own diff, or None when git could not compute one.
+
+    None is NOT an empty diff. The merge-base form dies `fatal: no merge base
+    found` (exit 128) where the tip-to-tip form silently succeeded — unrelated
+    histories, a rewritten base, a shallow clone that cannot reach the fork —
+    and an empty string reads to the verifier exactly like a fixer that
+    changed nothing (repair 1003's refusal: "No diff was captured, so there is
+    no evidence of any change at all"). The caller must treat None as an
+    INFRASTRUCTURE failure and judge nothing.
+    """
     result = await asyncio.to_thread(
         subprocess.run,
-        ["git", "-C", str(repo_root), "diff", f"master..{branch}"],
+        _DIFF_FROM_BASE(repo_root, branch),
         capture_output=True,
         text=True,
         check=False,
     )
     if result.returncode != 0:
-        # An empty string from a FAILED diff reads to the verifier exactly
-        # like a genuine no-op fix (deterministic red) — leave a trace that
-        # distinguishes the infrastructure failure from the honest empty.
         logger.warning(
             "branch_diff_failed",
             branch=branch,
             returncode=result.returncode,
             stderr=result.stderr[:500],
         )
+        return None
     return result.stdout
 
 
