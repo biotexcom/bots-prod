@@ -126,7 +126,7 @@ from tooling.selfheal.engine.worktrees import (
 )
 from tooling.selfheal.home_files import HOME_CLAUDE_DIR
 from tooling.selfheal.miner import mine_window
-from tooling.selfheal.model import CloseLabel
+from tooling.selfheal.model import CloseLabel, FoundBy, RepairStatus
 from tooling.selfheal.packages import propose_updates, refresh_package_registry
 from tooling.selfheal.retro import (
     BREAKER_QUALITY_FAILURES_7D,
@@ -140,6 +140,7 @@ from tooling.selfheal.seed_estate import seed_estate
 from tooling.selfheal.store import (
     AttemptResult,
     LimitHit,
+    RepairSeed,
     RunResult,
     RunRowStatus,
     SelfhealStore,
@@ -1974,7 +1975,14 @@ async def _ask_verifier(
 
 
 async def _demote(context: _RunContext, repair: QueuedRepair, attempts: int) -> None:
-    """Two failures = forced demotion back to the queue (D21)."""
+    """Two failures = forced demotion back to the queue (D21).
+
+    Unless the verifier said which parts were met: then the REMAINDER is
+    re-queued and the row retires as work that became other work, so the next
+    run pays for what is left instead of for the whole order again.
+    """
+    if await _salvage_unmet_parts(context, repair):
+        return
     context.tally.demoted += 1
     await context.store.record_attempt_result(
         repair.repair_id,
@@ -1988,6 +1996,84 @@ async def _demote(context: _RunContext, repair: QueuedRepair, attempts: int) -> 
         ),
     )
     logger.info("repair_demoted", repair_id=repair.repair_id, attempts=attempts)
+
+
+async def _salvage_unmet_parts(context: _RunContext, repair: QueuedRepair) -> bool:
+    """Re-queue only what the verifier said was MISSING; True when it did.
+
+    The verifier has answered part by part since run 81 — repair 1001's
+    refusal confirmed the core behaviour change was correctly implemented and
+    listed four separate unmet points — and until now nothing read that list:
+    both writers stored it, no reader existed, and a demotion threw the
+    confirmed half away with the rest.
+
+    One child per unmet part, chained in order through the same field the
+    split verb uses, so the remainder is worked in the order the verifier
+    named it. The parent closes `became_task`, exactly as a split parent does.
+    A row with no recorded parts (an older red, or a wholesale refusal) is not
+    salvageable and falls through to the ordinary demotion.
+    """
+    row = await context.pool.fetchrow(
+        "SELECT meta -> 'unmet_parts' AS parts FROM repairs WHERE id = $1",
+        repair.repair_id,
+    )
+    raw = (row or {}).get("parts")
+    parts = [
+        part.strip()
+        for part in (raw if isinstance(raw, list) else [])
+        if isinstance(part, str) and part.strip()
+    ]
+    if not parts or repair.artifact_path is None or repair.probe is None:
+        return False
+    written = 0
+    previous: int | None = None
+    for index, part in enumerate(parts):
+        meta: dict[str, object] = {
+            "run_id": context.run_id,
+            "salvage_from": repair.repair_id,
+            "part": index + 1,
+        }
+        if previous is not None:
+            meta["after"] = previous
+        inserted = await context.store.insert_repair_seed(
+            RepairSeed(
+                seed_key=f"salvage-{repair.repair_id}-{index}",
+                found_by=FoundBy.SELF_REVIEW,
+                repair_class="retro_split",
+                red_evidence=(
+                    f"Part {index + 1} of {len(parts)} left unmet by repair "
+                    f"{repair.repair_id}, whose other parts the verifier "
+                    f"confirmed. The rest of that order is already done."
+                ),
+                status=RepairStatus.OPEN,
+                artifact_path=repair.artifact_path,
+                probe=repair.probe,
+                action=part,
+                meta=meta,
+            )
+        )
+        if inserted is not None:
+            written += 1
+            previous = inserted
+    if written == 0:
+        # Every child already existed (a re-run of the same salvage): nothing
+        # was queued, so the parent must NOT retire — it would vanish.
+        return False
+    await context.store.close_repair(
+        repair.repair_id,
+        label=CloseLabel.BECAME_TASK,
+        reason=(
+            f"attempts exhausted; the verifier confirmed the rest, so the "
+            f"{written} unmet part(s) were re-queued as their own rows "
+            f"(run {context.run_id})"
+        ),
+    )
+    logger.info(
+        "repair_salvaged",
+        repair_id=repair.repair_id,
+        parts=written,
+    )
+    return True
 
 
 async def _main() -> None:

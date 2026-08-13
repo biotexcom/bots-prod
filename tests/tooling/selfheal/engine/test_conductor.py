@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from pathlib import Path
 
 import asyncpg
@@ -3309,3 +3310,93 @@ async def test_a_refused_row_records_what_the_whole_attempt_cost(
     assert row is not None
     assert float(row["cost_usd"]) == pytest.approx(7.08)
     assert row["tokens"] == 210
+
+
+async def test_a_demotion_re_queues_only_the_parts_the_verifier_called_unmet(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The salvage half that was recorded and never read (run 81).
+
+    The verifier has answered part by part since last night — repair 1001's
+    refusal confirmed the core behaviour change was correctly implemented and
+    listed four separate unmet points — and both lanes wrote that list to the
+    row. Nothing read it: a demotion threw the confirmed half away with the
+    rest, so the next run paid for the whole order again.
+    """
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    repair_id = await _seed_repair(selfheal_pool, probe="cmd: true")
+    await store.merge_repair_meta(
+        repair_id,
+        {"unmet_parts": ["restore the battery file", "declare the divergence tag"]},
+    )
+    run_id = await store.insert_run(run_type="test", triggered_by="test")
+    tally = conductor_mod._Tally()
+    context = _RunContext(
+        config=ConductorConfig(
+            run_type="test", triggered_by="test", repo_root=tmp_path
+        ),
+        store=store,
+        pool=selfheal_pool,
+        run_id=run_id,
+        tally=tally,
+        decoy_ids=frozenset(),
+    )
+
+    # The salvage children inherit the parent's artifact, so it must be the
+    # one the seed actually registered (the DB refuses an open row without).
+    parent_row = replace(
+        _hook_repair_row(repair_id), artifact_path=_ARTIFACT, kind="rule"
+    )
+    await conductor_mod._demote(context, parent_row, 2)
+
+    parent = await selfheal_pool.fetchrow(
+        "SELECT status, close_label FROM repairs WHERE id = $1", repair_id
+    )
+    assert parent is not None
+    assert parent["status"] == "closed"
+    assert parent["close_label"] == "became_task"
+    children = await selfheal_pool.fetch(
+        "SELECT action, meta FROM repairs WHERE meta ->> 'salvage_from' = $1 "
+        "ORDER BY id",
+        str(repair_id),
+    )
+    assert [row["action"] for row in children] == [
+        "restore the battery file",
+        "declare the divergence tag",
+    ]
+    # Chained in the order the verifier named them, through the same field the
+    # split verb writes — the remainder is worked, not re-shuffled.
+    assert "after" not in children[0]["meta"]
+    assert children[1]["meta"]["after"] is not None
+    assert tally.demoted == 0, "a salvaged row is not a shelved one"
+
+
+async def test_a_demotion_without_recorded_parts_shelves_as_before(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    """An older red, or a wholesale refusal, has nothing to salvage — the row
+    takes the ordinary shelf and the counter still counts it."""
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    repair_id = await _seed_repair(selfheal_pool, probe="cmd: true")
+    run_id = await store.insert_run(run_type="test", triggered_by="test")
+    tally = conductor_mod._Tally()
+    context = _RunContext(
+        config=ConductorConfig(
+            run_type="test", triggered_by="test", repo_root=tmp_path
+        ),
+        store=store,
+        pool=selfheal_pool,
+        run_id=run_id,
+        tally=tally,
+        decoy_ids=frozenset(),
+    )
+
+    await conductor_mod._demote(context, _hook_repair_row(repair_id), 2)
+
+    status = await selfheal_pool.fetchval(
+        "SELECT status FROM repairs WHERE id = $1", repair_id
+    )
+    assert status == "waiting"
+    assert tally.demoted == 1
