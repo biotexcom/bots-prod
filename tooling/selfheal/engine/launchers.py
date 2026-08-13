@@ -689,6 +689,89 @@ def build_verifier_launch(
     return Launch(argv=argv, env_extra={}, cwd=cwd, timeout_s=limits.verifier_timeout_s)
 
 
+#: The already-satisfied pre-check's answer shape. `evidence` is mandatory on
+#: a yes: an auto-close needs the same evidentiary bar a human close needs,
+#: and "trust me" is what Kubernetes' own maintainers complained about when
+#: their stale-bot closed live issues (kubernetes#103151, test-infra#25967).
+SATISFIED_SCHEMA = (
+    '{"type":"object",'
+    '"properties":{"satisfied":{"type":"boolean"},"evidence":{"type":"string"}},'
+    '"required":["satisfied","evidence"],'
+    '"additionalProperties":false}'
+)
+
+#: Read-only: this asks whether the tree ALREADY says what the order demands,
+#: so it needs to look at files and must never change one.
+_PRECHECK_DENY: tuple[str, ...] = ("Edit", "Write", "Bash", "NotebookEdit")
+
+_PRECHECK_PROMPT = """\
+You are checking whether a queued repair still has anything to do. You are NOT
+fixing anything. Read only.
+
+THE WORK ORDER, written some time ago:
+{prescription}
+
+WHAT IT SAID WAS WRONG:
+{red_evidence}
+{paths_note}
+Read the files the order names, as they are RIGHT NOW in this working
+directory, and answer ONE question: is this order already satisfied?
+
+- `satisfied: true` ONLY when the tree already contains what the order
+  demands. Quote the exact lines that show it in `evidence` — file path plus
+  the text. An answer with no quotable lines is a `false`.
+- `satisfied: false` whenever the work is still to do, whenever the order is
+  ambiguous, and whenever you cannot tell. Say briefly why in `evidence`.
+
+Default to `false`. A wrong `true` closes a live defect and nobody looks at
+it again; a wrong `false` costs one ordinary repair attempt.
+"""
+
+
+def build_already_satisfied_launch(
+    *,
+    prescription: str,
+    red_evidence: str | None,
+    paths_note: str | None,
+    cwd: Path,
+    limits: EngineLimits,
+) -> Launch:
+    """Ask, cheaply, whether the order's defect is still there at all.
+
+    Every mature repair pipeline puts a cheap validity check before the
+    expensive worker — SWE-bench's harness is built around FAIL_TO_PASS,
+    Issue2Test and ReProAgent exist to make that check cheap ($0.14/instance),
+    and AEGIS measured +12.5% resolved when its result feeds the expensive
+    stage. Here the FACT tier already has one (`_rerun_probe` pre-start): a
+    probe green before the fix parks the row without burning attempts. The
+    TEXT tier had none, because there is no command to re-run — so this asks
+    the judge's model to read the tree instead, once, before any fixer is paid.
+    """
+    prompt = _PRECHECK_PROMPT.format(
+        prescription=prescription,
+        red_evidence=red_evidence or "(no evidence recorded)",
+        paths_note=_paths_block(paths_note, for_fixer=False),
+    )
+    argv = (
+        "claude",
+        "-p",
+        prompt,
+        "--output-format",
+        "json",
+        "--model",
+        VERIFIER_MODEL,
+        "--disallowedTools",
+        *_PRECHECK_DENY,
+        "--disable-slash-commands",
+        "--safe-mode",
+        "--max-turns",
+        "6",
+        "--json-schema",
+        SATISFIED_SCHEMA,
+    )
+    return Launch(argv=argv, env_extra={}, cwd=cwd, timeout_s=limits.verifier_timeout_s)
+
+
 PASSPORT_AUDIT_MODEL = "sonnet"
 
 #: The audit's answer shape. Nested arrays of objects were PROVEN to work
@@ -903,6 +986,30 @@ def build_home_fixer_launch(
         cwd=worktree,
         timeout_s=limits.fixer_timeout_s,
     )
+
+
+def parse_satisfied(result_text: str) -> str | None:
+    """The pre-check's quoted proof, or None — anything unreadable is None.
+
+    Fail-closed twice over, because the failure mode here retires a live
+    defect: the answer must be JSON, must say `satisfied: true`, and must
+    carry a non-empty quote. A yes with nothing to quote is the unevidenced
+    auto-close that Kubernetes' own maintainers filed complaints about
+    (kubernetes#103151, test-infra#25967 — their stale bot closed live and
+    even priority/critical-urgent issues by judging silence).
+    """
+    try:
+        payload = json.loads(result_text)
+    except json.JSONDecodeError:
+        logger.warning("precheck_answer_unparseable")
+        return None
+    if not isinstance(payload, dict) or payload.get("satisfied") is not True:
+        return None
+    evidence = payload.get("evidence")
+    if not isinstance(evidence, str) or not evidence.strip():
+        logger.warning("precheck_satisfied_without_evidence")
+        return None
+    return evidence.strip()
 
 
 def parse_verdict(result_text: str) -> tuple[Verdict, str, tuple[str, ...]]:

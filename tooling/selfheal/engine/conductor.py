@@ -89,8 +89,10 @@ from tooling.selfheal.engine.judge_canary import JudgeCanary, judge_went_soft
 from tooling.selfheal.engine.launchers import (
     VERIFIER_MODEL,
     PrescriptionFacts,
+    build_already_satisfied_launch,
     build_fixer_launch,
     build_verifier_launch,
+    parse_satisfied,
     parse_verdict,
 )
 from tooling.selfheal.engine.limits import FROZEN_LIMITS, EngineLimits
@@ -162,6 +164,9 @@ _PROVISIONAL_USES = 3
 #: way — but an uncapped free lane would let a broken box grind one row until
 #: the wall clock stops the run.
 INFRA_RETRIES_PER_REPAIR = 2
+#: How much of the pre-check's quoted proof the closed row keeps. The
+#: quote IS the close reason, so it has to be readable months later.
+_SATISFIED_EVIDENCE_BYTES = 2_000
 
 # Closed sets (repo norm: StrEnum/Literal, never a bare str). The DB-mirroring
 # sets live in store.py next to the writes; `skipped_lock_held` never reaches
@@ -1298,6 +1303,19 @@ async def _attempt_repair(
                 )
                 context.tally.skipped += 1
                 return AttemptOutcome(kind="done")
+        # The TEXT tier's twin of that pre-start, and the same principle: do
+        # not pay a fixer to discover there is nothing to do. Decoys are
+        # exempt for a second reason here — a narrated decoy IS by
+        # construction an order with nothing to do, so this check would
+        # disarm the exam it is not part of.
+        if (
+            attempt == 1
+            and spec.tier != "fact"
+            and repair.repair_id not in context.decoy_ids
+            and await _already_satisfied(context, repair, worktree)
+        ):
+            context.tally.skipped += 1
+            return AttemptOutcome(kind="done")
         logger.info(
             "repair_attempt_started",
             repair_id=repair.repair_id,
@@ -1386,6 +1404,59 @@ def _attempt_spend(*calls: ClaudeOutcome | None) -> tuple[int, float]:
         sum(call.tokens for call in calls if call is not None),
         sum(call.cost_usd for call in calls if call is not None),
     )
+
+
+async def _already_satisfied(
+    context: _RunContext, repair: QueuedRepair, worktree: Path
+) -> bool:
+    """True when the order's work is already in the tree — then close it.
+
+    A row can sit in the queue for weeks, and the defect may be fixed by hand
+    or by another repair meanwhile. The fixer then correctly changes nothing,
+    which the machine records as `repair_fixer_made_no_commit`, spends both
+    attempts on and shelves as a failure. History says how often: 26 of 75
+    rejected rows were eventually closed BY HAND as "already fixed" / "not a
+    defect" / "superseded" / "no target left", plus three refused with the bare
+    reason "the fixer changed nothing in the skill".
+
+    The bar for closing is the same a human close needs — quoted lines from
+    the current tree — because the opposite error is worse and documented:
+    Kubernetes' own maintainers filed complaints that their stale-close bot
+    retired LIVE issues, including priority/critical-urgent ones, by judging
+    inactivity instead of the defect. Anything short of a quoted yes falls
+    through to the ordinary fixer, and a dead subprocess never closes a row.
+    """
+    if not repair.action:
+        return False
+    outcome = await run_claude(
+        build_already_satisfied_launch(
+            prescription=repair.action,
+            red_evidence=repair.red_evidence,
+            paths_note=paths_report(repair.action, worktree),
+            cwd=worktree,
+            limits=context.config.limits,
+        ),
+        claude_bin=context.config.claude_bin,
+    )
+    context.tally.charge(cost_usd=outcome.cost_usd, tokens=outcome.tokens)
+    if not outcome.ok:
+        return False
+    evidence = parse_satisfied(outcome.result_text)
+    if evidence is None:
+        return False
+    await context.store.merge_repair_meta(
+        repair.repair_id, {"already_satisfied": evidence[:_SATISFIED_EVIDENCE_BYTES]}
+    )
+    await context.store.close_repair(
+        repair.repair_id,
+        label=CloseLabel.OBSOLETE,
+        reason=(
+            f"already satisfied on the tree before any fixer ran: "
+            f"{evidence[:_SATISFIED_EVIDENCE_BYTES]}"
+        ),
+    )
+    logger.info("repair_already_satisfied", repair_id=repair.repair_id)
+    return True
 
 
 async def _refuse_out_of_lease(

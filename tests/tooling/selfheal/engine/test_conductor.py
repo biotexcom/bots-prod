@@ -3400,3 +3400,134 @@ async def test_a_demotion_without_recorded_parts_shelves_as_before(
     )
     assert status == "waiting"
     assert tally.demoted == 1
+
+
+def _answer(payload: str, *, ok: bool = True) -> ClaudeOutcome:
+    return ClaudeOutcome(
+        ok=ok,
+        session_id="s",
+        cost_usd=0.2,
+        tokens=900,
+        num_turns=2,
+        result_text=payload,
+        raw=None,
+        error=None,
+    )
+
+
+async def _precheck_context(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> tuple[_RunContext, SelfhealStore]:
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    run_id = await store.insert_run(run_type="test", triggered_by="test")
+    return (
+        _RunContext(
+            config=ConductorConfig(
+                run_type="test", triggered_by="test", repo_root=tmp_path
+            ),
+            store=store,
+            pool=selfheal_pool,
+            run_id=run_id,
+            tally=conductor_mod._Tally(),
+            decoy_ids=frozenset(),
+        ),
+        store,
+    )
+
+
+async def test_an_order_already_done_closes_obsolete_before_a_fixer_is_paid(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """26 of 75 rejected rows in this DB's history were eventually closed BY
+    HAND as "already fixed" / "not a defect" / "superseded" / "no target left",
+    and three more were refused with the bare "the fixer changed nothing in
+    the skill". Every one of those, on the way, spent two fixer attempts to
+    discover there was nothing to do.
+
+    The FACT tier has had a pre-start check since run 15 — a probe already
+    green parks the row without burning attempts. The TEXT tier has no command
+    to re-run, so the same question is asked once, cheaply, of the tree.
+    """
+    context, _ = await _precheck_context(selfheal_pool, tmp_path)
+    repair_id = await _seed_repair(selfheal_pool, probe="text: read the rule")
+    monkeypatch.setattr(
+        conductor_mod,
+        "run_claude",
+        _async_result(
+            _answer(
+                '{"satisfied": true, "evidence": "timezone.md:24 already '
+                'carries the Saturday row"}'
+            )
+        ),
+    )
+
+    done = await conductor_mod._already_satisfied(
+        context,
+        replace(_hook_repair_row(repair_id), action="add the Saturday row"),
+        tmp_path,
+    )
+
+    assert done is True
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, close_label, close_reason FROM repairs WHERE id = $1",
+        repair_id,
+    )
+    assert row is not None
+    assert row["status"] == "closed"
+    assert row["close_label"] == "obsolete"
+    assert "timezone.md:24" in row["close_reason"], "the quote IS the record"
+
+
+async def test_a_yes_with_nothing_quoted_does_not_close_the_row(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The opposite error is the worse one and it is documented: Kubernetes'
+    own maintainers filed complaints that their stale-close bot retired LIVE
+    issues, including priority/critical-urgent ones, because it judged by
+    inactivity rather than by re-checking the defect. So an unevidenced yes is
+    not a yes.
+    """
+    context, _ = await _precheck_context(selfheal_pool, tmp_path)
+    repair_id = await _seed_repair(selfheal_pool, probe="text: read the rule")
+    monkeypatch.setattr(
+        conductor_mod,
+        "run_claude",
+        _async_result(_answer('{"satisfied": true, "evidence": "   "}')),
+    )
+
+    done = await conductor_mod._already_satisfied(
+        context,
+        replace(_hook_repair_row(repair_id), action="add the Saturday row"),
+        tmp_path,
+    )
+
+    assert done is False
+    status = await selfheal_pool.fetchval(
+        "SELECT status FROM repairs WHERE id = $1", repair_id
+    )
+    assert status == "open"
+
+
+async def test_a_dead_precheck_subprocess_never_closes_a_row(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A check that cannot answer must not be read as an answer — the same
+    fail-open trap the empty diff was."""
+    context, _ = await _precheck_context(selfheal_pool, tmp_path)
+    repair_id = await _seed_repair(selfheal_pool, probe="text: read the rule")
+    monkeypatch.setattr(
+        conductor_mod, "run_claude", _async_result(_answer("", ok=False))
+    )
+
+    done = await conductor_mod._already_satisfied(
+        context,
+        replace(_hook_repair_row(repair_id), action="add the Saturday row"),
+        tmp_path,
+    )
+
+    assert done is False
+    status = await selfheal_pool.fetchval(
+        "SELECT status FROM repairs WHERE id = $1", repair_id
+    )
+    assert status == "open"
