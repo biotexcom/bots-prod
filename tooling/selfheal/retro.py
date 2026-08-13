@@ -67,7 +67,15 @@ FRESHNESS_ROT_CLASSES: frozenset[str] = frozenset(
 #: stamps the OLD fix `recurred`, while a TRUE same-citation recurrence can
 #: never re-queue at all (its seed key already exists). Drift quality failures
 #: still count — through REVERTS, which are always counted.
-RECURRENCE_UNRELIABLE_CLASSES: frozenset[str] = frozenset({"rot_symbol_drift"})
+#: `retro_cluster` joins it for a second, simpler reason (run 80): it is a
+#: PROVENANCE label — «the retro merged several findings into this row» — and
+#: says nothing whatever about the defect. Any second cluster ever written
+#: against the same artifact therefore stamps the older one `recurred`: run
+#: 80's own new clusters 973 and 901 did exactly that to repairs 258 and 733,
+#: and those two bogus stamps were two thirds of a doors-closing trip.
+RECURRENCE_UNRELIABLE_CLASSES: frozenset[str] = frozenset(
+    {"rot_symbol_drift", "retro_cluster"}
+)
 
 #: `status='decoy'` cannot appear here by construction: migration 005 gave a
 #: decoy its own terminal status precisely so it never reads as `reverted`.

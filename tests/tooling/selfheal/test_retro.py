@@ -429,3 +429,20 @@ async def test_breaker_leg_b_always_counts_a_revert_whatever_its_class(
     )
 
     assert await breaker_leg_b(selfheal_pool, now=NOW) == (1, (reverted,))
+
+
+def test_a_clustering_label_is_never_a_recurrence_signal() -> None:
+    """Run 80 closed the doors on `retro_cluster` — a PROVENANCE label, not a
+    defect class: it means «the retro merged several findings into this row».
+
+    `_RECURRENCE` matches artifact + class, so ANY second cluster ever written
+    against the same artifact stamps the older one `recurred`, whatever the two
+    were about. Repairs 258 (process.md) and 733 (harden-skill) were stamped
+    exactly so, by tonight's own new clusters 973 and 901 on those same files,
+    and two thirds of the trip was that arithmetic. The reasoning is the one
+    already written for `rot_symbol_drift`: a class that says nothing about the
+    defect cannot say the defect came back. Reverts still count — always.
+    """
+    from tooling.selfheal.retro import RECURRENCE_UNRELIABLE_CLASSES
+
+    assert "retro_cluster" in RECURRENCE_UNRELIABLE_CLASSES
