@@ -6,5 +6,8 @@
       "tag": "payload-text-not-target",
       "description": "a git command whose PATH TEXT lives inside a quoted argument or a heredoc payload no longer false-blocks: exit 2 -> 0"
     }
-  ]
+  ],
+  "old_sha": "a0c2324167b41820d8cc6e0fda9e0878ef99d87d02a2446706ee66428b6e9d98",
+  "installed_at": "2026-08-13T21:31:28.987889+00:00",
+  "stage_since": "2026-08-13T21:31:28.987889+00:00"
 }
