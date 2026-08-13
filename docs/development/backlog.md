@@ -9,7 +9,6 @@ Row format: title · Status (`NEXT: <step> · hand-off: …`) · Design · Plan.
 | Phase | Status | Design | Plan |
 |---|---|---|---|
 | Обзвон-2 — LLM-триаж «Другое» (Sonnet 5 + `libs/flows/brain_dialog` + snooze + таблица `contact_triage_events` + миграция (⚠️ номер 021 занят незадеплоенной — взять свободный) + кнопка `other` в Раскладке-1). Деплой ЧАСТИЧНЫЙ (cherry-pick в `main` — правила: seed §Деплой). | concept · seed §D (`2026-07-07-obzvon-disposition-redesign-archive.md`) | — |
-| Обзвон-3 — восстановление корзины (~3630 зря-в-трэше номеров; data-op, ПОСЛЕ деплоя Обзвон-1/2) | concept · seed §Z (`2026-07-07-obzvon-disposition-redesign-archive.md`) | — |
 | call-listener — automatic call outcome from live audio: a server softphone joins every call as Unitalk «суфлер», Gemini names what it hears (ringback / carrier announcement / live human), the bot hangs up and sets the disposition itself. Trainee is left with one 📞 press. Proven end-to-end on production 2026-07-29 (uz + ru announcements classified, 4 simultaneous calls on one listener line, 62 % capture with a naive trigger). Owner ruling the same day: **we stay on Unitalk** — the 2026-07-14 Asterisk migration is cancelled. | **research seed only — no cycle stage has run.** NEXT: Design, in a fresh session, from the seed. Owner prerequisite before Stage 1: one trainee enables «Автоответ» in her Web Dialer. | `docs/development/plans/2026-07-29-call-listener-research-archive.md` (evidence log + staged plan, NOT a design) | — |
 
 ### potential
