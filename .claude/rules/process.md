@@ -46,15 +46,18 @@ contradictory / would-help-adherence) — PROPOSE it, never apply (the doors tab
 - Backlog (pending work ONLY): `docs/development/backlog.md`
 - Active designs + plans: `docs/development/plans/`
 - Active hand-offs: `docs/development/handoff/`
-- Lifecycle: design / plan / hand-off are EPHEMERAL — at a phase's Post-work, its
-  plan + hand-off + backlog row are deleted; a design is deleted at its LAST phase's
-  Post-work (multi-phase designs survive until every phase is done). Completed work
-  = `git log` — no files kept.
+- Lifecycle: design / plan / hand-off / the ledger (`docs/development/ledger.md`) are
+  EPHEMERAL — at a phase's Post-work, its plan + hand-off + backlog row are deleted; a
+  design is deleted at its LAST phase's Post-work (multi-phase designs survive until
+  every phase is done). The ledger's one distinguishing clause: it is deleted in a
+  SEPARATE commit right after the gated docs commit (the ledger gate must still read it
+  while that commit lands). Completed work = `git log` — no files kept.
 - **Orphan sweep (keep the tree clean):** every file in `docs/development/plans/` +
   `docs/development/handoff/` MUST be reachable from a `backlog.md` row. A design / plan /
   hand-off with NO backlog row referencing it is an ORPHAN (its phase finished but the file
-  was not deleted) → DELETE it; `git log` is the archive. Post-work runs this sweep; a fresh
-  session may also delete any orphan it spots.
+  was not deleted) → DELETE it; `git log` is the archive. A `docs/development/ledger.md`
+  left on disk with no active phase is an orphan the same way — a fresh session may delete
+  it. Post-work runs this sweep; a fresh session may also delete any orphan it spots.
 
 ## Pre-deploy gate — MANDATORY
 Before `git merge master → main`, run code-quality audits via the slash commands. Fix every finding. No deploy without a clean audit.
