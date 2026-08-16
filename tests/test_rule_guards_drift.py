@@ -479,3 +479,60 @@ def test_every_lab_read_site_passes_the_response_schema() -> None:
         "restore it, or update the registry WITH the phase that moved it):\n"
         + "\n".join(offenders)
     )
+
+
+# --- main.md «Lifespan startup» 5a + «Mount order»: the TWO orderings whose
+# violation breaks production SILENTLY — nothing raises at boot, no other test
+# goes red, the damage only shows on a live update / a live GET.
+#   1. `setup_dishka_aiogram` must run BEFORE any feature router is discovered
+#      or included, else every @inject handler boots with DI unwired.
+#   2. `webapp_page_router` must be included BEFORE StaticFiles is mounted on
+#      /webapp, else StaticFiles swallows GET /webapp.
+# Anchors are the CALL sites, never main.py's import lines; an anchor that no
+# longer matches FAILS the guard (re-point it) instead of passing vacuously.
+_MAIN_PY = _REPO_ROOT / "main.py"
+_DISHKA_AIOGRAM_CALL = re.compile(r"setup_dishka_aiogram\(\s*container=")
+_FEATURE_DISCOVERY_CALL = re.compile(r"dp\.include_router\(|\bdiscover_\w+_features\(")
+_WEBAPP_PAGE_ROUTE = re.compile(r"app\.include_router\(\s*webapp_page_router\s*\)")
+_WEBAPP_STATIC_MOUNT = re.compile(
+    r"app\.mount\(\s*[\"']/webapp[\"']\s*,\s*StaticFiles\("
+)
+
+
+def test_main_boot_order_critical_pairs() -> None:
+    src = _MAIN_PY.read_text(encoding="utf-8")
+
+    def _offset_of(pattern: re.Pattern[str], what: str) -> int:
+        match = pattern.search(src)
+        assert match is not None, (
+            f"anchor drifted — re-point this guard: {what} no longer matches "
+            f"{pattern.pattern!r} anywhere in main.py"
+        )
+        return match.start()
+
+    dishka_at = _offset_of(
+        _DISHKA_AIOGRAM_CALL, "the setup_dishka_aiogram(container=...) call"
+    )
+    features_at = _offset_of(
+        _FEATURE_DISCOVERY_CALL,
+        "the first feature-discovery call (dp.include_router(...) / "
+        "discover_*_features(...))",
+    )
+    assert dishka_at < features_at, (
+        "main.py boot order broken (main.md «Lifespan startup» 5a): feature "
+        "routers are discovered/included BEFORE setup_dishka_aiogram, so every "
+        "@inject handler boots with DI UNWIRED — startup stays green and each "
+        "handler blows up on the first real update instead."
+    )
+
+    page_at = _offset_of(
+        _WEBAPP_PAGE_ROUTE, "the app.include_router(webapp_page_router) call"
+    )
+    mount_at = _offset_of(
+        _WEBAPP_STATIC_MOUNT, 'the app.mount("/webapp", StaticFiles(...)) call'
+    )
+    assert page_at < mount_at, (
+        "main.py mount order broken (main.md «Mount order»): StaticFiles is "
+        "mounted on /webapp BEFORE webapp_page_router is included, so "
+        "StaticFiles SWALLOWS GET /webapp and the Mini App page never renders."
+    )
