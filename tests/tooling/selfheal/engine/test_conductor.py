@@ -30,8 +30,12 @@ from tooling.selfheal.engine.conductor import (
 from tooling.selfheal.engine.interlocks import RETRY_SCHEDULED_AT_KEY, run_lock
 from tooling.selfheal.engine.launchers import PREFLIGHT_PROMPT
 from tooling.selfheal.engine.limits import EngineLimits
-from tooling.selfheal.engine.repair_queue import QueuedRepair, shadow_lease_roots
-from tooling.selfheal.model import FoundBy, Kind, RepairStatus, World
+from tooling.selfheal.engine.repair_queue import (
+    QueuedRepair,
+    shadow_lease_roots,
+    split_ready,
+)
+from tooling.selfheal.model import CloseLabel, FoundBy, Kind, RepairStatus, World
 from tooling.selfheal.store import ArtifactSeed, RepairSeed, SelfhealStore
 
 _ARTIFACT = "art/x.md"
@@ -3794,3 +3798,56 @@ async def test_an_idle_run_never_asks_the_judge_canary(
     assert summary.breaker_tripped is False
     store = SelfhealStore(selfheal_pool)
     assert await store.get_state("doors") == "open"
+
+
+async def test_a_part_runs_when_its_predecessor_was_already_satisfied(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    """Run 87, live: two of this week's fixes met and cancelled each other.
+
+    Part 1 of a five-part chain was closed `obsolete` by the already-satisfied
+    pre-check — its scenario was already in the battery, quoted with file and
+    lines — and the four parts behind it PARKED, because the gate read the
+    bare status `closed` as "will never land". It HAD landed, before the
+    machine ever looked. `closed` is not one state; the label says whether the
+    work exists.
+    """
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    done = await _seed_repair(selfheal_pool, probe="cmd: true", seed_key="part-1")
+    await store.close_repair(
+        done, label=CloseLabel.OBSOLETE, reason="already satisfied on the tree"
+    )
+    later = replace(_hook_repair_row(2), after=done)
+
+    status = await conductor_mod._predecessor_status(selfheal_pool, (later,))
+
+    assert status == {done: "fixed"}, "an obsolete close IS landed work"
+    ready, skipped = split_ready(
+        (later,), doors={"door_hook": "open"}, predecessor_status=status
+    )
+    assert [r.repair_id for r in ready] == [2]
+    assert skipped == ()
+
+
+async def test_a_part_still_parks_when_its_predecessor_was_rejected(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    """The other two closes keep their meaning: `rejected` retired the work
+    and `became_task` moved it elsewhere — in neither case is the foundation
+    in the tree, so the dependent must not run."""
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    for label, key in ((CloseLabel.REJECTED, "r"), (CloseLabel.BECAME_TASK, "b")):
+        dead = await _seed_repair(selfheal_pool, probe="cmd: true", seed_key=key)
+        await store.close_repair(dead, label=label, reason="not landed")
+        later = replace(_hook_repair_row(3), after=dead)
+
+        status = await conductor_mod._predecessor_status(selfheal_pool, (later,))
+
+        assert status == {dead: "closed"}, label
+        ready, skipped = split_ready(
+            (later,), doors={"door_hook": "open"}, predecessor_status=status
+        )
+        assert ready == (), label
+        assert [s.reason for s in skipped] == ["awaiting_predecessor"], label

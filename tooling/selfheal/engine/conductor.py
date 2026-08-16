@@ -1161,22 +1161,53 @@ async def _run_repair_loop(
     )
 
 
-#: A predecessor in one of these has spent its attempts or been closed: it
-#: will not land on its own, so a part waiting on it waits forever.
-_TERMINAL_PREDECESSOR = frozenset({"waiting", "closed", "reverted", "decoy"})
+#: A predecessor in one of these has spent its attempts or been terminally
+#: closed: it will not land on its own, so a part waiting on it waits forever.
+#: `closed` is deliberately ABSENT — it is not one state, see `_landed_state`.
+_TERMINAL_PREDECESSOR = frozenset({"waiting", "reverted", "decoy"})
+
+#: A row closed with this label had its work found ALREADY IN THE TREE by the
+#: already-satisfied pre-check. That is the strongest form of landed: the
+#: foundation a dependent part builds on is there, it simply arrived by
+#: another route. Any OTHER close label means the work is not there —
+#: `became_task` moved it to other rows, `rejected` retired it.
+_CLOSED_BUT_DONE = "obsolete"
 
 
 async def _predecessor_status(
     pool: asyncpg.Pool, queued: tuple[QueuedRepair, ...]
 ) -> Mapping[int, str]:
-    """Current status of every repair some queued row names as its predecessor."""
+    """Every named predecessor's state, with `closed` resolved by its LABEL.
+
+    Run 87: part 1 of a five-part chain was closed `obsolete` by the
+    already-satisfied pre-check — its scenario was already in the battery,
+    quoted with file and line — and the four parts behind it PARKED, because
+    the gate read the bare status `closed` as "will never land". It had
+    landed, before the machine ever looked. So the label rides in the state
+    this gate reads, and `closed+obsolete` counts as landed exactly like
+    `fixed` does.
+    """
     wanted = sorted({row.after for row in queued if row.after is not None})
     if not wanted:
         return {}
     rows = await pool.fetch(
-        "SELECT id, status FROM repairs WHERE id = ANY($1::bigint[])", wanted
+        "SELECT id, status, close_label FROM repairs WHERE id = ANY($1::bigint[])",
+        wanted,
     )
-    return {int(row["id"]): str(row["status"]) for row in rows}
+    return {int(row["id"]): _landed_state(row) for row in rows}
+
+
+def _landed_state(row: asyncpg.Record) -> str:
+    """The row's status, except that a DONE close reads as landed.
+
+    Returns `fixed` for a row closed `obsolete` so both readers — the queue
+    gate in `split_ready` and `_park_blocked_parts` — see one answer to one
+    question: is the work this part depends on IN THE TREE?
+    """
+    status = str(row["status"])
+    if status == "closed" and str(row["close_label"] or "") == _CLOSED_BUT_DONE:
+        return "fixed"
+    return status
 
 
 async def _park_blocked_parts(
@@ -1189,10 +1220,15 @@ async def _park_blocked_parts(
 
     Two different waits, and only one of them is over. A predecessor still
     OPEN may yet land this run or the next, so its part stays queued and says
-    nothing. A predecessor that spent its attempts or was closed is terminal —
-    the part would sit in the queue forever, re-skipped every Saturday — so it
-    parks with the id that blocked it written on it. Airflow's clear-and-rerun
-    is the way back: reopen the predecessor, land it, and the part re-queues.
+    nothing. A predecessor that spent its attempts, was reverted, or was
+    closed WITHOUT its work landing is terminal — the part would sit in the
+    queue forever, re-skipped every Saturday — so it parks with the id that
+    blocked it written on it. Airflow's clear-and-rerun is the way back:
+    reopen the predecessor, land it, and the part re-queues.
+
+    A predecessor closed `obsolete` is NOT terminal: `_landed_state` has
+    already resolved it to `fixed`, because the pre-check found its work
+    already in the tree (run 87 parked four parts on exactly that reading).
 
     Parked, never demoted: nobody judged this row's work, and `attempts` stays
     where it was, so it never reads on the shelf as a quality failure.
