@@ -56,34 +56,63 @@ def test_estate_has_no_invisible_unicode(tmp_path: Path) -> None:
     )
 
 
-def _config_sha() -> str:
-    """Recompute the manifest: sorted `relpath\\0bytes` over the governed set."""
+def _config_map() -> dict[str, str]:
+    """The governed set as {repo-relative path: sha256 of its bytes}.
+
+    Python twin of `.claude/hooks/lib-config-sha.sh` — two implementations,
+    one contract. PER FILE since 2026-08-16: one aggregate digest could not
+    say WHICH file moved, so the only available repair was "re-stamp
+    everything", and that is how an unrelated edit to settings.local.json got
+    blessed by a re-stamp that belonged to a different repair.
+    """
     import hashlib
 
-    parts: list[bytes] = []
     files = [
         _REPO_ROOT / ".claude/settings.json",
         _REPO_ROOT / ".claude/settings.local.json",
         *iter_repo_files(suffix=".sh", under=".claude/hooks"),
     ]
-    for path in sorted(set(files)):
-        rel = path.relative_to(_REPO_ROOT).as_posix()
-        parts.append(rel.encode() + b"\x00" + path.read_bytes())
-    return hashlib.sha256(b"".join(parts)).hexdigest()
+    return {
+        path.relative_to(_REPO_ROOT).as_posix(): hashlib.sha256(
+            path.read_bytes()
+        ).hexdigest()
+        for path in sorted(set(files))
+        if path.is_file()
+    }
+
+
+def _parse_manifest(text: str) -> dict[str, str]:
+    """`sha256sum` lines -> {path: sha}; a legacy aggregate line yields {}."""
+    out: dict[str, str] = {}
+    for line in text.splitlines():
+        digest, sep, path = line.partition("  ")
+        if sep and path.strip():
+            out[path.strip()] = digest.strip()
+    return out
 
 
 def test_settings_and_hooks_match_owner_approved_sha() -> None:
-    manifest = (
-        (_REPO_ROOT / ".claude/approved-config.sha256")
-        .read_text(encoding="utf-8")
-        .strip()
+    stamped = _parse_manifest(
+        (_REPO_ROOT / ".claude/approved-config.sha256").read_text(encoding="utf-8")
     )
-    assert manifest == _config_sha(), (
+    assert stamped, (
+        ".claude/approved-config.sha256 is empty or still in the OLD "
+        "aggregate-digest shape (one hash, no paths) — regenerate it: "
+        "bash .claude/hooks/lib-config-sha.sh > .claude/approved-config.sha256"
+    )
+    current = _config_map()
+    drifted = sorted(
+        path
+        for path in stamped.keys() | current.keys()
+        if stamped.get(path) != current.get(path)
+    )
+    assert not drifted, (
         "settings.json / settings.local.json / hooks changed without the "
-        "owner's approval stamp (D29-C1). If the owner just approved a "
-        "change: regenerate — bash .claude/hooks/lib-config-sha.sh > "
-        ".claude/approved-config.sha256. (_config_sha here is a deliberate "
-        "Python twin of that lib: two implementations, one contract.)"
+        f"owner's approval stamp (D29-C1). Drifted paths: {drifted}. If the "
+        "owner just approved these: regenerate — bash "
+        ".claude/hooks/lib-config-sha.sh > .claude/approved-config.sha256. "
+        "(_config_map here is a deliberate Python twin of that lib: two "
+        "implementations, one contract.)"
     )
 
 

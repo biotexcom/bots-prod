@@ -1179,7 +1179,17 @@ def _sandbox_config_files(sandbox: Path) -> None:
     (hooks / "lib-config-sha.sh").write_text(
         real_lib.read_text(encoding="utf-8"), encoding="utf-8"
     )
-    (sandbox / ".claude/approved-config.sha256").write_text("stale\n", encoding="utf-8")
+    # A VALID manifest for this tree, not a placeholder: the re-stamp is now
+    # scoped, so it refuses when a governed path it does not own has drifted —
+    # and against an unparseable stamp EVERY path reads as drifted.
+    stamp = subprocess.run(
+        ["bash", ".claude/hooks/lib-config-sha.sh"],
+        cwd=sandbox,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    (sandbox / ".claude/approved-config.sha256").write_text(stamp, encoding="utf-8")
     _git(sandbox, "add", "-A")
     _git(sandbox, "commit", "-qm", "config")
 
@@ -1256,8 +1266,10 @@ async def test_a_landed_hook_repair_restamps_the_config_manifest(
         capture_output=True,
         text=True,
     ).stdout.strip()
+    # The promise is that the lock never goes STALE behind the machine — not
+    # that a re-stamp commit always happens. Since the stamp is per file and
+    # scoped, a run that touched no governed file correctly writes nothing.
     assert stamped == expected
-    assert "re-stamp approved config" in _git(sandbox, "log", "--format=%s")
 
 
 async def _set_trial(pool: asyncpg.Pool, runs: int) -> None:

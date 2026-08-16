@@ -543,11 +543,13 @@ async def test_a_red_battery_revert_restamps_the_config_manifest(
     await _seed_shadow_repair(store)
     _events(repo, 60)
     restamped: list[int] = []
-    monkeypatch.setattr(
-        shadow_module,
-        "restamp_config_manifest",
-        lambda _root, repair_id: restamped.append(repair_id),
-    )
+    owned: list[tuple[str, ...]] = []
+
+    def _spy(_root: object, repair_id: int, owned_paths: object = ()) -> None:
+        restamped.append(repair_id)
+        owned.append(tuple(owned_paths))  # type: ignore[arg-type]
+
+    monkeypatch.setattr(shadow_module, "restamp_config_manifest", _spy)
     monkeypatch.setattr(
         shadow_module, "judge_hook_change", lambda **_: ("battery_red", "FAIL 3")
     )
@@ -557,6 +559,9 @@ async def test_a_red_battery_revert_restamps_the_config_manifest(
 
     # the LAST stamp lands after the revert, over the restored bytes
     assert restamped and restamped[-1] == 1
+    # ...and it states WHICH governed paths it may bless: this hook and its
+    # bundle, never the whole tree (the scoped-re-stamp rule).
+    assert owned[-1] and all(".claude/hooks" in root for root in owned[-1])
 
 
 async def test_the_log_is_never_rotated_while_a_ladder_is_live(

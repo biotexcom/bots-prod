@@ -36,6 +36,7 @@ from tooling.selfheal.engine.batteries import (
     judge_hook_change,
     load_manifest,
 )
+from tooling.selfheal.engine.repair_queue import governed_paths_of
 from tooling.selfheal.engine.shadow_bundle import (
     STANZA_MARKER,
     RungTally,
@@ -388,7 +389,12 @@ async def _enforce_swap(
         # back from git, and leave the rung to retry next Saturday.
         await asyncio.to_thread(live.write_bytes, old_bytes)
         await asyncio.to_thread(_restore_bundle_from_git, repo_root, bundle)
-        await asyncio.to_thread(restamp_config_manifest, repo_root, manifest.repair_id)
+        await asyncio.to_thread(
+            restamp_config_manifest,
+            repo_root,
+            manifest.repair_id,
+            governed_paths_of(str(live.relative_to(repo_root))),
+        )
         logger.error(
             "shadow_enforce_commit_failed",
             hook=bundle.name,
@@ -413,7 +419,12 @@ async def _enforce_swap(
         # The revert is a hook-content change like any other: without this
         # re-stamp the approved-config sha stays at the SWAPPED tree and the
         # config watchman false-fires on every later session.
-        await asyncio.to_thread(restamp_config_manifest, repo_root, manifest.repair_id)
+        await asyncio.to_thread(
+            restamp_config_manifest,
+            repo_root,
+            manifest.repair_id,
+            governed_paths_of(str(live.relative_to(repo_root))),
+        )
         await _park(
             context,
             manifest.repair_id,
@@ -421,7 +432,12 @@ async def _enforce_swap(
             detail={"verdict": verdict},
         )
         return "parked"
-    await asyncio.to_thread(restamp_config_manifest, repo_root, manifest.repair_id)
+    await asyncio.to_thread(
+        restamp_config_manifest,
+        repo_root,
+        manifest.repair_id,
+        governed_paths_of(str(live.relative_to(repo_root))),
+    )
     await context.store.record_attempt_result(
         manifest.repair_id,
         AttemptResult(
@@ -532,7 +548,13 @@ async def _remove_bundle(
     await asyncio.to_thread(shutil.rmtree, bundle, True)
     paths = [str(bundle.relative_to(repo_root)), *(also_add or [])]
     sha = await asyncio.to_thread(commit_paths, repo_root, paths, message)
-    await asyncio.to_thread(restamp_config_manifest, repo_root, 0)
+    # Removing a bundle touches only that bundle's own governed files.
+    await asyncio.to_thread(
+        restamp_config_manifest,
+        repo_root,
+        0,
+        (str(bundle.relative_to(repo_root)),),
+    )
     return sha
 
 

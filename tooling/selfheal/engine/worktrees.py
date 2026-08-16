@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -356,19 +357,98 @@ def revert_commit(repo_root: Path, sha: str) -> bool:
     return True
 
 
-def restamp_config_manifest(repo_root: Path, repair_id: int) -> str | None:
-    """Re-stamp `.claude/approved-config.sha256`; None when already current.
+def parse_config_manifest(text: str) -> dict[str, str]:
+    """`sha256sum` lines -> {repo-relative path: sha}. Legacy shape -> empty.
 
-    The owner-config sha covers `settings*.json` AND every `.claude/hooks/**/*.sh`,
-    so with the hooks door open a landed hook repair would leave both
-    `test_settings_and_hooks_match_owner_approved_sha` and battery-b §3b red,
-    and would false-block the owner's next config change (plan C2).
+    A manifest in the old single-aggregate-digest form parses to NOTHING on
+    purpose: it carries no paths, so no scoped decision can be made against
+    it, and silently treating it as comparable is the defect this format
+    replaced.
+    """
+    out: dict[str, str] = {}
+    for line in text.splitlines():
+        digest, sep, path = line.partition("  ")
+        if sep and path.strip():
+            out[path.strip()] = digest.strip()
+    return out
 
-    This CANNOT launder anything: `settings.json` is not an artifact kind, so
-    no repair can declare it, and `validate_diff_scope` refuses to land
-    anything outside {declared, tests/**}. The fixer cannot reach this file at
-    all — the conductor re-stamps, in its own commit, only after the
-    post-merge battery came back green.
+
+def foreign_config_drift(
+    repo_root: Path, owned: Iterable[str]
+) -> tuple[str, ...] | None:
+    """Governed paths that moved and are NOT this landing's to bless.
+
+    None when the manifest cannot be READ — missing, unreadable, or still in
+    the legacy aggregate shape — so the caller refuses and says which of the
+    two it was. An empty tuple means every drifted path is owned.
+
+    `owned` is a set of path PREFIXES the caller may re-approve — its declared
+    hook and, on the shadow lane, its candidate bundle dir. Authority bounded
+    to declared paths is the TUF delegation shape, and refusing to fold in
+    anything else is Tripwire's per-item accept rather than AIDE's blind
+    `--update`. Nothing here BOUNDS how broad a prefix a caller may pass:
+    `.claude/hooks` as an owned root would bless every hook. Every call site
+    goes through `governed_paths_of` (or one bundle dir) for exactly that
+    reason — keep it that way.
+    """
+    lib = repo_root / ".claude/hooks/lib-config-sha.sh"
+    manifest = repo_root / ".claude/approved-config.sha256"
+    if not lib.is_file() or not manifest.is_file():
+        return None
+    computed = _git_env_sha(repo_root, lib)
+    if computed is None:
+        return None
+    raw = manifest.read_text(encoding="utf-8")
+    stamped = parse_config_manifest(raw)
+    current = parse_config_manifest(computed)
+    if not current:  # the lib printed something unparseable — trust nothing
+        return None
+    if not stamped and raw.strip():
+        # A NON-EMPTY stamp that parses to nothing is the legacy aggregate
+        # shape (one digest, no paths). Without this line it read as "every
+        # governed file drifted", and the caller logged a foreign-change
+        # refusal naming the whole hooks directory — true in form, useless in
+        # substance, and pointing away from the real cause. The bash watchman
+        # already names this condition; the twins must agree about it.
+        logger.warning("config_manifest_legacy_shape", manifest=str(manifest))
+        return None
+    roots = tuple(root.rstrip("/") for root in owned if root)
+    drifted = (
+        path
+        for path in stamped.keys() | current.keys()
+        if stamped.get(path) != current.get(path)
+    )
+    return tuple(
+        sorted(path for path in drifted if not any(_under(path, r) for r in roots))
+    )
+
+
+def restamp_config_manifest(
+    repo_root: Path, repair_id: int, owned: Iterable[str] = ()
+) -> str | None:
+    """Re-stamp `.claude/approved-config.sha256`; None when nothing was written.
+
+    The owner-config manifest covers `settings*.json` AND every
+    `.claude/hooks/**/*.sh`, so with the hooks door open a landed hook repair
+    would leave both `test_settings_and_hooks_match_owner_approved_sha` and
+    battery-b §3b red, and would false-block the owner's next config change
+    (plan C2). Hence the re-stamp.
+
+    SCOPED since 2026-08-16. The old version recomputed one aggregate digest
+    over the whole tree, so it blessed whatever happened to be there: an
+    unrelated edit to `.claude/settings.local.json`, committed by a human
+    session without a re-stamp, was silently approved when the machine
+    re-stamped after landing an unrelated hook repair. Now the machine states
+    which paths are ITS OWN (`owned`), and a drift anywhere else REFUSES the
+    re-stamp — the manifest stays red and the foreign change stays visible,
+    which is the whole point of a seal. Same rule as `npm ci` refusing to
+    absorb a lockfile mismatch instead of "fixing" it.
+
+    It still cannot launder the FIXER's work: `settings.json` is not an
+    artifact kind, so no repair can declare it, `validate_diff_scope` refuses
+    to land anything outside {declared, grants, tests/**}, and the fixer
+    cannot reach this file at all — the conductor re-stamps, in its own
+    commit, only after the post-merge battery came back green.
     """
     lib = repo_root / ".claude/hooks/lib-config-sha.sh"
     manifest = repo_root / ".claude/approved-config.sha256"
@@ -378,9 +458,23 @@ def restamp_config_manifest(repo_root: Path, repair_id: int) -> str | None:
     computed = _git_env_sha(repo_root, lib)
     if computed is None:
         return None
-    if manifest.is_file() and manifest.read_text(encoding="utf-8").strip() == computed:
+    if manifest.is_file() and manifest.read_text(encoding="utf-8") == computed:
         return None  # nothing changed — never make an empty commit
-    manifest.write_text(computed + "\n", encoding="utf-8")
+    foreign = foreign_config_drift(repo_root, owned)
+    if foreign is None:
+        logger.warning("restamp_refused_unreadable_manifest", repair_id=repair_id)
+        return None
+    if foreign:
+        # NOT ours to approve. Leaving the manifest red is the correct
+        # outcome: the next session's watchman names these paths and the
+        # owner decides, instead of the seal quietly recording them as fine.
+        logger.warning(
+            "restamp_refused_foreign_change",
+            repair_id=repair_id,
+            foreign=list(foreign),
+        )
+        return None
+    manifest.write_text(computed, encoding="utf-8")
     _git(repo_root, "add", str(manifest.relative_to(repo_root)), check=False)
     committed = _git(
         repo_root,
@@ -396,7 +490,13 @@ def restamp_config_manifest(repo_root: Path, repair_id: int) -> str | None:
 
 
 def _git_env_sha(repo_root: Path, lib: Path) -> str | None:
-    """Run the sha lib — the ONE implementation, never a second one here."""
+    """Run the sha lib — the ONE implementation, never a second one here.
+
+    Its stdout is returned VERBATIM, trailing newline and all: the manifest is
+    a byte-for-byte copy of it, so `sha256sum -c .claude/approved-config.sha256`
+    verifies the tree from the repo root with no massaging, and the
+    "already current" comparison is an exact string equality.
+    """
     result = subprocess.run(
         ["bash", str(lib)],
         cwd=repo_root,
@@ -408,7 +508,7 @@ def _git_env_sha(repo_root: Path, lib: Path) -> str | None:
     if result.returncode != 0:
         logger.warning("restamp_sha_failed", stderr=result.stderr[:300])
         return None
-    return result.stdout.strip()
+    return result.stdout
 
 
 def branch_for_trial(run_id: int) -> str:

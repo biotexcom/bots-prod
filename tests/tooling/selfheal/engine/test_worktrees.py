@@ -19,6 +19,7 @@ from tooling.selfheal.engine.worktrees import (
     commits_ahead,
     create_fixer_worktree,
     create_trial_worktree,
+    foreign_config_drift,
     remove_fixer_worktree,
     remove_trial_worktree,
     restamp_config_manifest,
@@ -335,8 +336,17 @@ def _config_repo(repo: Path) -> None:
     (hooks / "lib-config-sha.sh").write_text(
         real_lib.read_text(encoding="utf-8"), encoding="utf-8"
     )
+    # A VALID per-file stamp for this tree. A placeholder would now read as
+    # the LEGACY shape and every call would refuse — which is correct
+    # behaviour, and useless as a starting point for these cases.
     (repo / ".claude/approved-config.sha256").write_text(
-        "stale0000000000000000000000000000000000000000000000000000000000\n",
+        subprocess.run(
+            ["bash", ".claude/hooks/lib-config-sha.sh"],
+            cwd=repo,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout,
         encoding="utf-8",
     )
     _git(repo, "add", "-A")
@@ -363,17 +373,25 @@ def test_revert_commit_reports_failure_instead_of_raising(
     assert revert_commit(sandbox_repo, missing) is False
 
 
-def test_restamp_writes_the_current_sha_and_commits(sandbox_repo: Path) -> None:
+def _owns_everything(repo: Path) -> tuple[str, ...]:
+    """Every governed root — what a first stamp of a fresh sandbox may bless."""
+    return (".claude/settings.json", ".claude/settings.local.json", ".claude/hooks")
+
+
+def test_restamp_writes_the_current_manifest_and_commits(sandbox_repo: Path) -> None:
     _config_repo(sandbox_repo)
     before = _git(sandbox_repo, "rev-parse", "HEAD")
+    (sandbox_repo / ".claude/hooks/a.sh").write_text(
+        "#!/bin/bash\nexit 1\n", encoding="utf-8"
+    )
 
-    sha = restamp_config_manifest(sandbox_repo, repair_id=42)
+    sha = restamp_config_manifest(
+        sandbox_repo, repair_id=42, owned=(".claude/hooks/a.sh",)
+    )
 
     assert sha is not None
-    stamped = (
-        (sandbox_repo / ".claude/approved-config.sha256")
-        .read_text(encoding="utf-8")
-        .strip()
+    stamped = (sandbox_repo / ".claude/approved-config.sha256").read_text(
+        encoding="utf-8"
     )
     expected = subprocess.run(
         ["bash", ".claude/hooks/lib-config-sha.sh"],
@@ -381,18 +399,97 @@ def test_restamp_writes_the_current_sha_and_commits(sandbox_repo: Path) -> None:
         check=True,
         capture_output=True,
         text=True,
-    ).stdout.strip()
+    ).stdout
     assert stamped == expected
+    # One line per governed file, `sha256sum` shape — not one aggregate digest.
+    assert all(
+        line.count("  ") == 1 for line in stamped.splitlines()
+    ), stamped
     assert _git(sandbox_repo, "rev-parse", "HEAD") != before
     assert "42" in _git(sandbox_repo, "log", "-1", "--format=%s")
 
 
+def test_restamp_refuses_when_a_path_it_does_not_own_drifted(
+    sandbox_repo: Path,
+) -> None:
+    """The seal must record what somebody APPROVED, not what happened to be
+    in the tree.
+
+    Live defect (2026-08-16): a human session committed an edit to
+    `.claude/settings.local.json` without re-stamping, and the next repair —
+    on an unrelated hook — recomputed one aggregate digest over the whole tree
+    and blessed that edit on its way past. Same rule as `npm ci` refusing to
+    absorb a lockfile mismatch instead of silently "fixing" it.
+    """
+    _config_repo(sandbox_repo)
+    head = _git(sandbox_repo, "rev-parse", "HEAD")
+    # A change nobody approved, in a governed file this repair does not own.
+    (sandbox_repo / ".claude/settings.json").write_text(
+        '{"hooks": {"tampered": true}}\n', encoding="utf-8"
+    )
+
+    refused = restamp_config_manifest(
+        sandbox_repo, repair_id=2, owned=(".claude/hooks/a.sh",)
+    )
+
+    assert refused is None
+    assert _git(sandbox_repo, "rev-parse", "HEAD") == head, "no commit was made"
+    # The manifest stays RED so the next session's watchman names the path.
+    assert foreign_config_drift(sandbox_repo, (".claude/hooks/a.sh",)) == (
+        ".claude/settings.json",
+    )
+
+
+def test_restamp_blesses_only_its_own_path_when_that_is_all_that_moved(
+    sandbox_repo: Path,
+) -> None:
+    """The ordinary case still works: a repair that changed its own hook, and
+    nothing else, re-stamps normally."""
+    _config_repo(sandbox_repo)
+    (sandbox_repo / ".claude/hooks/a.sh").write_text(
+        "#!/bin/bash\nexit 1\n", encoding="utf-8"
+    )
+
+    sha = restamp_config_manifest(
+        sandbox_repo, repair_id=2, owned=(".claude/hooks/a.sh",)
+    )
+
+    assert sha is not None
+    assert foreign_config_drift(sandbox_repo, ()) == ()
+
+
+def test_a_legacy_shaped_stamp_reads_as_UNREADABLE_not_as_mass_drift(
+    sandbox_repo: Path,
+) -> None:
+    """The two twins must name the SAME condition the same way.
+
+    `config-change-watchman.sh` recognises a stamp in the old single-digest
+    shape and says so. `foreign_config_drift` used to parse it to nothing and
+    therefore report every governed file as foreign drift — formally true,
+    substantively useless, and it pointed the reader at the hooks directory
+    instead of at the stale manifest. A zero-context reader caught this by
+    running both sides against the same fixture.
+    """
+    _config_repo(sandbox_repo)
+    (sandbox_repo / ".claude/approved-config.sha256").write_text(
+        "a" * 64 + "\n", encoding="utf-8"
+    )
+
+    assert foreign_config_drift(sandbox_repo, ()) is None
+    # ...and the caller refuses rather than "re-approving" its way out of it.
+    assert restamp_config_manifest(sandbox_repo, repair_id=3, owned=()) is None
+
+
 def test_restamp_is_a_no_op_when_already_current(sandbox_repo: Path) -> None:
     _config_repo(sandbox_repo)
-    restamp_config_manifest(sandbox_repo, repair_id=1)
     head = _git(sandbox_repo, "rev-parse", "HEAD")
 
-    assert restamp_config_manifest(sandbox_repo, repair_id=2) is None
+    assert (
+        restamp_config_manifest(
+            sandbox_repo, repair_id=2, owned=_owns_everything(sandbox_repo)
+        )
+        is None
+    )
     assert _git(sandbox_repo, "rev-parse", "HEAD") == head  # no empty commit
 
 

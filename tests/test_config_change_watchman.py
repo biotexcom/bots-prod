@@ -18,7 +18,9 @@ from pathlib import Path
 from tests.boundary_helpers import _REPO_ROOT
 
 _WATCHMAN = _REPO_ROOT / ".claude" / "hooks" / "config-change-watchman.sh"
-_DIGEST = "a" * 64
+# ONE LINE PER FILE (`sha256sum` shape) since 2026-08-16 — the watchman
+# refuses a bare aggregate digest, so the fixture must speak the real format.
+_DIGEST = "a" * 64 + "  .claude/settings.json"
 
 
 def _sandbox(tmp_path: Path, lib_body: str, approved: str = _DIGEST) -> Path:

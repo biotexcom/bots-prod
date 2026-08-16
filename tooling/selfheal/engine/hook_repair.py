@@ -36,7 +36,7 @@ from tooling.selfheal.engine.batteries import (
     load_manifest,
     run_battery,
 )
-from tooling.selfheal.engine.repair_queue import QueuedRepair
+from tooling.selfheal.engine.repair_queue import QueuedRepair, governed_paths_of
 from tooling.selfheal.engine.shadow import admit_candidate, shadow_lane_for
 from tooling.selfheal.engine.shadow_bundle import (
     bundle_dir,
@@ -306,7 +306,12 @@ async def stamp_shadow_install(
         [str(bundle.relative_to(repo_root))],
         f"chore(selfheal): stamp shadow install for repair {repair.repair_id}",
     )
-    await asyncio.to_thread(restamp_config_manifest, repo_root, repair.repair_id)
+    await asyncio.to_thread(
+        restamp_config_manifest,
+        repo_root,
+        repair.repair_id,
+        governed_paths_of(repair.artifact_path or ""),
+    )
     logger.info(
         "shadow_install_stamped",
         repair_id=repair.repair_id,
@@ -339,7 +344,10 @@ async def _restamp(
 ) -> None:
     """The CONDUCTOR re-stamps — never the fixer, which cannot reach the file."""
     sha = await asyncio.to_thread(
-        restamp_config_manifest, context.config.repo_root, repair.repair_id
+        restamp_config_manifest,
+        context.config.repo_root,
+        repair.repair_id,
+        governed_paths_of(repair.artifact_path or ""),
     )
     if sha is not None:
         logger.info(

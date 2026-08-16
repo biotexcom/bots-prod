@@ -398,6 +398,25 @@ def shadow_lease_roots(hook_path: str, battery_file: str | None) -> tuple[str, .
     return (*roots, *battery_lease_root(battery_file))
 
 
+def governed_paths_of(hook_path: str) -> tuple[str, ...]:
+    """The governed files a repair of `hook_path` may re-approve.
+
+    Its own live hook and its candidate bundle — nothing else. Fed to
+    `restamp_config_manifest` so the seal records what THIS repair changed and
+    refuses to bless anything that merely happened to be in the tree (the
+    TUF-delegation shape: authority bounded to declared paths).
+
+    The bundle path is NOT decoration: `lib-config-sha.sh` builds the governed
+    set with `find .claude/hooks -type f -name '*.sh'`, which recurses into
+    `shadows/`, so a candidate bundle's scripts ARE stamped files. Omit it and
+    a shadow-lane repair's own bundle reads as unowned drift, refusing the
+    very re-stamp it just earned.
+    """
+    if not hook_path:
+        return ()
+    return (hook_path, f".claude/hooks/shadows/{Path(hook_path).stem}")
+
+
 def battery_lease_root(battery_file: str | None) -> tuple[str, ...]:
     """The ONE battery the manifest pairs a hook with — its judge.
 
