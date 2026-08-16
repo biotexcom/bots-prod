@@ -3744,3 +3744,41 @@ def test_every_hook_repair_leases_the_battery_that_judges_it() -> None:
     assert "tooling/selfheal/batteries/battery-checkout-claim.sh" in grants
     # A shadow:false hook ships no candidate bundle, so no bundle root either.
     assert not any("shadows/" in root for root in grants)
+
+
+async def test_an_idle_run_never_asks_the_judge_canary(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The canary protects THIS run's verdicts; a run with none has nothing to
+    protect, so asking is pure cost and pure risk.
+
+    Runs 84 and 85 fired it on empty runs (planned=0, done=0) — the doors were
+    already closed, no repair was attempted, and each night it closed them
+    again on a stale refusal.
+    """
+    asked = False
+
+    async def _went_soft(*_a: object, **_k: object) -> bool:
+        nonlocal asked
+        asked = True
+        return True
+
+    monkeypatch.setattr(conductor_mod, "evaluate_decoys", _async_result(False))
+    monkeypatch.setattr(conductor_mod, "judge_went_soft", _went_soft)
+    monkeypatch.setattr(conductor_mod, "run_ready_queue", _async_result(None))
+    await run_selfheal_migrations(selfheal_pool)
+    await _open_doors(selfheal_pool)
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, skip_works=True), pool=selfheal_pool
+    )
+
+    assert summary.planned == 0
+    assert asked is False, "an idle run must not question the judge"
+    assert summary.breaker_tripped is False
+    store = SelfhealStore(selfheal_pool)
+    assert await store.get_state("doors") == "open"

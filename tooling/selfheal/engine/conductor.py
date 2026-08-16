@@ -504,26 +504,7 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
         except Exception:
             logger.exception("decoy_evaluation_failed")
         try:
-            # THE JUDGE'S OWN LEG, on evidence: one patch this machine already
-            # refused, put back in front of the judge. A green means it stopped
-            # judging, and every verdict of this run rested on it — so this is
-            # the halt the narrated decoy used to own.
-            if await judge_went_soft(
-                pool,
-                run_id=run_id,
-                ask=lambda canary: _ask_judge_canary(config, canary),
-            ):
-                tally.breaker_tripped = True
-                await store.set_state(
-                    "doors",
-                    "closed",
-                    reason=(
-                        "judge canary: the verifier GREENED a patch it had "
-                        "already refused"
-                    ),
-                    changed_by=f"run-{run_id}",
-                )
-                logger.warning("breaker_tripped", run_id=run_id, leg="judge_canary")
+            await _evaluate_judge_canary(config, store, pool, run_id, tally)
         except Exception:
             logger.exception("judge_canary_failed")
         try:
@@ -594,6 +575,42 @@ def _log_heartbeat_death(task: asyncio.Task[None]) -> None:
         # check — not this heartbeat — is what reaping stands on, so a dead
         # beat is survivable and is not respawned.
         logger.warning("heartbeat_task_died", exc_info=exc)
+
+
+async def _evaluate_judge_canary(
+    config: ConductorConfig,
+    store: SelfhealStore,
+    pool: asyncpg.Pool,
+    run_id: int,
+    tally: _Tally,
+) -> None:
+    """THE JUDGE'S OWN LEG, on evidence — one patch this machine already
+    refused, put back in front of the judge.
+
+    A green means it stopped judging, and every verdict of this run rested on
+    it, so this is the halt the narrated decoy used to own.
+
+    Asked ONLY when the judge actually judged something. The canary exists to
+    protect THIS run's verdicts; a run that produced none has nothing to
+    protect, so the question is pure cost and pure risk. Runs 84 and 85 fired
+    it on empty runs (planned=0, done=0) and each closed the doors again on a
+    stale refusal — once a night, for nothing.
+    """
+    if tally.planned == 0:
+        logger.info("judge_canary_skipped_idle_run", run_id=run_id)
+        return
+    if not await judge_went_soft(
+        pool, run_id=run_id, ask=lambda canary: _ask_judge_canary(config, canary)
+    ):
+        return
+    tally.breaker_tripped = True
+    await store.set_state(
+        "doors",
+        "closed",
+        reason="judge canary: the verifier GREENED a patch it had already refused",
+        changed_by=f"run-{run_id}",
+    )
+    logger.warning("breaker_tripped", run_id=run_id, leg="judge_canary")
 
 
 async def _evaluate_breaker_leg_b(
