@@ -80,17 +80,19 @@ probe() { # probe <file_path> ; echoes exit code
 }
 wt_path="$repo/.claude/worktrees/x/.claude/rules/y.md"
 rc_new=$(probe "$wt_path")
-# The PRE-patch baseline must not be read from the installed hook — after the install
-# that file IS the patched one and the flip proof would silently compare a hook with
-# itself. The staged .diff was deleted with the f1 batch dir, so reconstruct the old
-# version from git history: the parent of the install commit (672250ba = f1 T14).
-old_hook="$sandbox/require-harden-marker.sh.old"
-git -C "$root" show '672250ba^:.claude/hooks/require-harden-marker.sh' > "$old_hook" 2>/dev/null \
-  || cp "$HOOKS_DIR/require-harden-marker.sh" "$old_hook"
-grep -q '\.claude/worktrees/' "$old_hook" \
-  || { echo "FAIL  4 baseline reconstruction lost the worktree exemption"; fails=$((fails + 1)); }
-rc_old=$(printf '{"tool_input":{"file_path":"%s"},"cwd":"%s"}' "$wt_path" "$repo" \
-  | bash "$old_hook" >/dev/null 2>&1; echo $?)
+# TODAY'S CONTRACT ONLY — the historical half is gone on purpose.
+# This scenario used to also run the PRE-patch hook, reconstructed from the
+# parent of the f1 T14 install commit (672250ba), to prove the exemption had
+# flipped from 0 to 2. That proof died with the history rewrite of 2026-08-14
+# ("chore: remove personal identity from tracked files"), which changed every
+# sha in the repo: `git show 672250ba^:...` now fails, the `||` fallback copies
+# the INSTALLED hook, and the check compared the hook against itself — exactly
+# the trap its own comment warned about, except loudly (run 86 shelved repair
+# 1080 over it) instead of silently.
+# A battery asserts what the hook must do NOW. That the exemption once existed
+# is a one-time migration fact, already recorded in the hook's own comments and
+# in git; re-proving it every run buys nothing and pins the battery to a commit
+# id no rewrite can be trusted to preserve.
 mkdir -p "$repo/others/harden"
 # `form:` became MANDATORY on 2026-08-03 (the hook's own completeness check);
 # this scenario kept writing the pre-2026-08-03 marker, so it asserted that a
@@ -103,9 +105,9 @@ rc_marked=$(probe "$wt_path")
 rm -rf "$repo/others"
 rc_dry=$(probe "$repo/.claude/skills/dry/SKILL.md")
 rc_surface=$(probe "$repo/ai/surfaces/qa-assistant/x.md")
-[ "$rc_old" = "0" ] && [ "$rc_new" = "2" ] && [ "$rc_marked" = "0" ] \
+[ "$rc_new" = "2" ] && [ "$rc_marked" = "0" ] \
   && [ "$rc_dry" = "0" ] && [ "$rc_surface" = "0" ]
-check "4 worktree edit: 0 today -> 2 patched; marker/dry/ai-surfaces still 0" $?
+check "4 worktree edit blocked (2) without a marker, allowed (0) with one; dry/ai-surfaces still 0" $?
 
 # --- 5. ledger gate: hand-off needs a NON-EMPTY '## Self-review' -------------
 gate_dir="$sandbox/gate"; mkdir -p "$gate_dir"

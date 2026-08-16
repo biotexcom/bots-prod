@@ -44,5 +44,7 @@ async def test_delete_key_generation_guard() -> None:
     blob.delete.assert_called_once()
     assert blob.delete.call_args.kwargs["if_generation_match"] == 7
 
-    blob.delete.side_effect = PreconditionFailed("412")
+    # google-api-core ships no type stubs for its exception constructors, so
+    # mypy reads this as an untyped call in a typed context.
+    blob.delete.side_effect = PreconditionFailed("412")  # type: ignore[no-untyped-call]
     assert await store.delete_key("k", generation=7) is False  # survived

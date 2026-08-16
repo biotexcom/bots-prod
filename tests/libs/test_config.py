@@ -142,14 +142,14 @@ class TestSettings:
         assert cfg.webapp_url == "https://example.com/webapp"
 
 
-def test_lab_binding_has_bot_api_base_url_default_empty():
+def test_lab_binding_has_bot_api_base_url_default_empty() -> None:
     from libs.core.config import LabBindingConfig
 
     cfg = LabBindingConfig()
     assert cfg.bot_api_base_url == ""
 
 
-def test_lab_binding_reads_bot_api_base_url():
+def test_lab_binding_reads_bot_api_base_url() -> None:
     from libs.core.config import LabBindingConfig
 
     cfg = LabBindingConfig(bot_api_base_url="http://telegram-bot-api:8081")
