@@ -5,17 +5,19 @@
 3. `setup_logging(json_logs=not settings.debug)` — uses parsed settings for dev/prod mode.
 4. Create FastAPI app with lifespan, include routers, mount static files.
 5. `make_async_container()` → `setup_dishka()` — full provider set (libs + call_bot + potential + FastapiProvider).
-6. `create_dp()` — registers `CallbackAnswerMiddleware(pre=True)` BEFORE `ThrottleMiddleware` on `dp.callback_query.middleware()`.
+6. `create_dp()` — registers `CallbackAnswerMiddleware(pre=True)` BEFORE `ThrottleMiddleware` on `dp.callback_query.middleware()`. **Enforced** — the CallbackAnswer-before-Throttle pair INSIDE `create_dp()` is guarded by `tests/apps/call_bot/features/trainee/test_callback_answer_middleware.py::TestCallbackAnswerMiddleware::test_callback_answer_middleware_before_throttle`, which builds the real `create_dp(storage)` and asserts the two middleware indexes. Step 6's own position in this list is not guarded — only the pair inside it is.
+**Guidance (no mechanical guard) — steps 1–5 of this list, plus step 6's position in it.** They describe the sequence `create_app()` runs today; no test asserts that sequence, and none is worth writing: pinning implementation-order prose to a source grep is brittle — the anchors move with every refactor, and a drifted anchor either false-fires or passes vacuously. Exactly two orderings in this file are worth that cost, because their violation breaks production SILENTLY while every test stays green: step 6's middleware pair above, and «Lifespan startup» 5a below. Both are cited on their own line.
 ## Lifespan startup (CRITICAL)
 1. `eager_task_factory` — set on event loop for sync-path task optimization.
 2. `run_migrations(pool)` — applies unapplied SQL from `db/migrations/{call_bot,potential}/`.
 3. `setup_telegram_error_handler(bot, ...)` — ERROR+ logs → Telegram topic.
 4. `setup_bot_info(bot, ...)` — bot name, description, commands.
 5. `create_dp(storage)` → `dp["dishka_container"] = container` → `setup_dishka_aiogram()`.
-5a. `for r in await auto_discover_X(container): dp.include_router(r)` for every feature package (call_bot, potential). `auto_discover` stays ASYNC for forward-compat (APP-scope deps may be resolved inside `setup(container)`). MUST happen AFTER `setup_dishka_aiogram` so Dishka context is ready for `@inject` handlers.
+5a. `for r in await auto_discover_X(container): dp.include_router(r)` for every feature package (call_bot, potential). `auto_discover` stays ASYNC for forward-compat (APP-scope deps may be resolved inside `setup(container)`). MUST happen AFTER `setup_dishka_aiogram` so Dishka context is ready for `@inject` handlers. **Enforced** — guarded by `tests/test_rule_guards_drift.py::test_main_boot_order_critical_pairs`, which reads `main.py` and fails if any feature router is discovered/included before the `setup_dishka_aiogram(container=...)` call. That guard checks two pairs in total; its other pair is «Mount order» below, and it asserts nothing about any other step of this list.
 6. Dev-only: `register_redis_hook_globally`, `run_seed`.
 7. `bot.set_webhook(url, secret_token=...)` — registers webhook with Telegram.
 8. `dp.emit_startup()` — fires startup hooks on all routers (bot_info, menus).
+**Guidance (no mechanical guard) — every step of THIS list except 5a.** They describe the sequence the lifespan runs today; no test asserts it, for the same reason as the Boot-order note: pinning implementation-order prose to a source grep is brittle.
 ## Lifespan shutdown (CRITICAL)
 Each step in own try/except — ensures all run even if one fails:
 1. `dp.emit_shutdown()` — fires shutdown hooks.
