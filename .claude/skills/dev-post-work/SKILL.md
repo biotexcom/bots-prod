@@ -161,10 +161,17 @@ task-by-task; this commits only what Post-work repaired.)
   first undone stage) from its design + backlog row. If none → create nothing.
 - **Step ledger (BLOCKING) — write `docs/development/ledger.md`:** a `## Step ledger`, one line per step
   0–9 — `- [x] Step N: DONE — <evidence>` or `- [skip] Step N: SKIPPED — <reason>` (no `- [ ]`
-  left); `git add docs/development/ledger.md` (do NOT delete it in this commit, or the gate can't read it).
+  left); `git add docs/development/ledger.md` (do NOT delete it in this commit, or the gate can't
+  read it — its disposal is the dedicated step below, AFTER this commit lands).
   Every step line ALSO carries `look-back: <what did I re-check — did I call everything, what
   did I miss>` (D26; the ledger gate blocks a step without it).
 - Commit these deletions + the seed + the ledger as a SEPARATE docs commit (pre-authorized — never
   ask) — blocked until the ledger is complete (a hook enforces it — accountability, not truthfulness).
+- **Dispose of the ledger (BLOCKING, its OWN commit, AFTER the docs commit above has landed):**
+  `git rm docs/development/ledger.md` and commit that deletion alone (pre-authorized — never
+  ask) — it must be a separate LATER commit because `dev-ledger-gate.sh` reads the ledger file
+  during the docs commit itself, so deleting it in that same commit would erase the evidence the
+  gate is checking as it checks it. Skipping this step is why a stale ledger from the finished
+  phase was still sitting on disk when the next phase's Plan session opened (repair 178).
 - Do NOT deploy — deployment is a separate, owner-authorised step.
 - Then `/clear` — the next phase starts in a fresh session.
