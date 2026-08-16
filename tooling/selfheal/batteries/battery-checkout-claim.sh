@@ -229,6 +229,27 @@ named11=$(head -n1 "$(gitdir "$r11o")/session-claim")
 [ "$tag_absent" = 1 ] && [ "$rc" = 2 ] && [ "$own11" = "none" ] && [ "$named11" = "sess-OTHER" ]
 check "11 checkout-claim: negative control real -C target blocked (rc=$rc, want 2), tag absent, holder still $named11, cwd $own11" $?
 
+# --- 12. $HOME/.claude/projects/** is carved out: a foreign home claim neither
+#         blocks the write NOR gets taken (repair 974). $r12 stands in for
+#         $HOME itself — a real git checkout, mirroring $HOME/.claude — with
+#         another session's live claim already on record.
+r12=$(new_repo r12)
+mkdir -p "$r12/.claude/projects/some-project"
+write_claim "$(gitdir "$r12")" sess-OTHER "$live_pid" "$live_start"
+dir12=$(. "$HOOKS_DIR/lib-checkout-claim.sh"; HOME="$r12" claim_dir "$r12/.claude/projects/some-project/memory.md")
+rc12=$(HOME="$r12" guard sess-MINE "$r12/.claude/projects/some-project/memory.md")
+holder12=$(head -n1 "$(gitdir "$r12")/session-claim")
+[ -z "$dir12" ] && [ "$rc12" = "0" ] && [ "$holder12" = "sess-OTHER" ]
+check "12 home projects carve-out: claim_dir empty (got '$dir12'), write allowed under foreign claim (rc=$rc12), claim left untouched (holder=$holder12)" $?
+
+# --- 13. $HOME/.claude/skills/** stays guarded — same foreign claim on the
+#         SAME $HOME checkout still refuses it exactly as before (repair 974).
+mkdir -p "$r12/.claude/skills/some-skill"
+rc13=$(HOME="$r12" guard sess-MINE "$r12/.claude/skills/some-skill/SKILL.md")
+holder13=$(head -n1 "$(gitdir "$r12")/session-claim")
+[ "$rc13" = "2" ] && [ "$holder13" = "sess-OTHER" ]
+check "13 home skills still guarded: foreign claim blocks (rc=$rc13, want 2), holder unchanged ($holder13)" $?
+
 kill "$live_pid" 2>/dev/null
 wait "$live_pid" 2>/dev/null
 

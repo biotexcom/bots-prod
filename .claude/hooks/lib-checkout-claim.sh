@@ -57,8 +57,15 @@ _session_pid() {
 # claim_dir <path> -> the git dir owning <path>, or "" when not inside a git checkout.
 # Walks up past not-yet-created parents (review #3: a Write into a NEW nested dir must
 # still resolve to its checkout, not silently bypass).
+# $HOME/.claude/projects/** is carved out FIRST, before any git lookup: $HOME/.claude is
+# itself a real checkout (the owner's personal estate), and per-session memory/transcript
+# writes land under projects/ constantly across every parallel session — the single-writer
+# gate was never meant to police those, so they must neither take nor trip its claim. The
+# sibling $HOME/.claude/skills/** stays UNCARVED and falls through to the git lookup below
+# like any other path, so the shared skills estate keeps its single-writer protection.
 claim_dir() {
   local dir="$1"
+  case "$dir" in "$HOME/.claude/projects"|"$HOME/.claude/projects/"*) return 0 ;; esac
   [ -d "$dir" ] || dir=$(dirname -- "$dir")
   while [ -n "$dir" ] && [ "$dir" != "/" ] && [ ! -d "$dir" ]; do
     dir=$(dirname -- "$dir")
