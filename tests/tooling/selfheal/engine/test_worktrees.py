@@ -402,9 +402,7 @@ def test_restamp_writes_the_current_manifest_and_commits(sandbox_repo: Path) -> 
     ).stdout
     assert stamped == expected
     # One line per governed file, `sha256sum` shape — not one aggregate digest.
-    assert all(
-        line.count("  ") == 1 for line in stamped.splitlines()
-    ), stamped
+    assert all(line.count("  ") == 1 for line in stamped.splitlines()), stamped
     assert _git(sandbox_repo, "rev-parse", "HEAD") != before
     assert "42" in _git(sandbox_repo, "log", "-1", "--format=%s")
 
@@ -660,3 +658,50 @@ def test_a_fixer_worktree_leaves_the_governed_config_untouched(
     assert json.loads((worktree / ".claude" / "settings.local.json").read_text()) == {
         "permissions": {"allow": ["Bash(git status)"]}
     }
+
+
+def test_a_root_covering_a_whole_governed_directory_is_refused(
+    sandbox_repo: Path,
+) -> None:
+    """The delegation must be a RULE, not a habit.
+
+    Every call site builds `owned` narrowly today, so the scoped re-stamp
+    works — but nothing stopped a future caller from passing `.claude/hooks`,
+    which would bless every hook in the estate and quietly restore the blanket
+    re-approval this design replaced. Gatekeeper and Kyverno bound exceptions
+    the same way: an exception names a resource, never a kind.
+    """
+    _config_repo(sandbox_repo)
+    (sandbox_repo / ".claude/hooks/a.sh").write_text(
+        "#!/bin/bash\nexit 1\n", encoding="utf-8"
+    )
+
+    # The over-broad root is DROPPED, so its file still reads as foreign...
+    assert foreign_config_drift(sandbox_repo, (".claude/hooks",)) == (
+        ".claude/hooks/a.sh",
+    )
+    # ...and the re-stamp refuses, exactly as if nothing had been claimed.
+    assert (
+        restamp_config_manifest(sandbox_repo, repair_id=5, owned=(".claude/hooks",))
+        is None
+    )
+    # The narrow, honest claim still works.
+    assert (
+        restamp_config_manifest(
+            sandbox_repo, repair_id=6, owned=(".claude/hooks/a.sh",)
+        )
+        is not None
+    )
+
+
+def test_the_repo_root_and_the_claude_dir_are_unownable(sandbox_repo: Path) -> None:
+    """Bare `.claude` and `.` are the widest possible claims — both dropped."""
+    _config_repo(sandbox_repo)
+    (sandbox_repo / ".claude/settings.json").write_text(
+        '{"hooks": {"x": 1}}\n', encoding="utf-8"
+    )
+
+    for root in (".", ".claude", ".claude/", ""):
+        assert foreign_config_drift(sandbox_repo, (root,)) == (
+            ".claude/settings.json",
+        ), root

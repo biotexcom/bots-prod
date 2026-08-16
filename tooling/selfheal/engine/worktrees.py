@@ -373,6 +373,23 @@ def parse_config_manifest(text: str) -> dict[str, str]:
     return out
 
 
+#: Roots nobody may claim as "mine": each covers a whole governed directory, so
+#: owning one blesses every file under it and the scoped re-stamp degrades back
+#: into the blanket re-approval it replaced. A repair owns FILES (its hook) and
+#: its own bundle DIRECTORY — never the estate's shared roots.
+_UNOWNABLE_ROOTS = frozenset(
+    {"", ".", ".claude", ".claude/hooks", ".claude/hooks/shadows"}
+)
+
+
+def _too_broad_to_own(root: str) -> bool:
+    """True for a prefix that would bless a whole governed directory."""
+    if root in _UNOWNABLE_ROOTS:
+        logger.warning("config_owned_root_too_broad", root=root)
+        return True
+    return False
+
+
 def foreign_config_drift(
     repo_root: Path, owned: Iterable[str]
 ) -> tuple[str, ...] | None:
@@ -386,10 +403,15 @@ def foreign_config_drift(
     hook and, on the shadow lane, its candidate bundle dir. Authority bounded
     to declared paths is the TUF delegation shape, and refusing to fold in
     anything else is Tripwire's per-item accept rather than AIDE's blind
-    `--update`. Nothing here BOUNDS how broad a prefix a caller may pass:
-    `.claude/hooks` as an owned root would bless every hook. Every call site
-    goes through `governed_paths_of` (or one bundle dir) for exactly that
-    reason — keep it that way.
+    `--update`.
+
+    The BREADTH of a prefix is bounded too, by `_too_broad_to_own`: a root that
+    would cover a whole governed directory (`.claude/hooks`, or bare
+    `.claude/`) is DROPPED with a warning rather than honoured. Without it the
+    delegation is a convention — "callers happen to pass narrow roots" — and
+    one careless caller re-approves every hook in the estate. Gatekeeper and
+    Kyverno bound their exceptions the same way: an exception names a resource,
+    never a kind.
     """
     lib = repo_root / ".claude/hooks/lib-config-sha.sh"
     manifest = repo_root / ".claude/approved-config.sha256"
@@ -412,7 +434,11 @@ def foreign_config_drift(
         # already names this condition; the twins must agree about it.
         logger.warning("config_manifest_legacy_shape", manifest=str(manifest))
         return None
-    roots = tuple(root.rstrip("/") for root in owned if root)
+    roots = tuple(
+        root
+        for root in (r.rstrip("/") for r in owned if r)
+        if not _too_broad_to_own(root)
+    )
     drifted = (
         path
         for path in stamped.keys() | current.keys()
