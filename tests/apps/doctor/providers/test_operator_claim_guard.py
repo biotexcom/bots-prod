@@ -19,18 +19,15 @@ _REPO = Path(__file__).resolve().parents[4]
 def test_claim_matches_the_record_tools() -> None:
     guard = doctor_claim_guard()
     claims = guard._claims
-    # fix-1: THREE shapes of the same lie — the naked claim (below), plus the
-    # two narrated-call patterns (F2-13). The excuse shape (F2-22) lives on
-    # `_excuses`, asserted by the drift test at the bottom. Reworked with the
-    # no-button flow: the lie is now a claimed RECORDING without the call.
-    assert len(claims) == 3
-    claim = claims[0]
-    # «Записа» matches both renderings the model produces («Записал…» /
-    # «Записано…») — a full word would silently miss one of them.
-    assert claim.claim_substring == "Записа"
-    assert claim.required_tools == frozenset({"record_response", "record_decision"})
-    assert "record_response" in claim.retry_reason
-    assert claim.alert_event == "doctor_claim_without_tool_call"
+    # Owner 2026-08-18: NO hardcoded claim wordings — the close varies by
+    # principle, so only the language-free NARRATION shapes remain here (the
+    # excuse shapes live on `_excuses`, asserted by the drift test below).
+    assert len(claims) == 2
+    for claim in claims:
+        assert claim.required_tools == frozenset(
+            {"record_response", "record_decision"}
+        )
+        assert claim.alert_event == "doctor_tool_call_narrated"
 
 
 def test_the_guard_carries_a_live_self_check() -> None:
@@ -48,22 +45,11 @@ def test_the_guard_carries_a_live_self_check() -> None:
     assert check.alert_event == "doctor_self_report_unbacked"
 
 
-def test_claim_substring_pinned_to_brain_contract() -> None:
-    # The no-button rework: the brain (pure English) teaches the close stem
-    # «Recorded:» which the model renders in the dialog's OUTPUT-LANGUAGE
-    # (Russian → «Записал»), and the guard fires on THAT runtime stem. Both
-    # halves are pinned here so neither can drift silently: the brain must
-    # keep teaching the stem, and the guard must keep requiring the record
-    # tools behind it.
-    brain = (_REPO / "ai/surfaces/doctor-operator/CLAUDE.md").read_text(
-        encoding="utf-8"
-    )
-    assert "Recorded:" in brain
-    claim = doctor_claim_guard()._claims[0]
-    # «Записа» matches both renderings the model produces («Записал…» /
-    # «Записано…») — a full word would silently miss one of them.
-    assert claim.claim_substring == "Записа"
-    assert claim.required_tools == frozenset({"record_response", "record_decision"})
+def test_no_hardcoded_claim_wordings_survive() -> None:
+    # Owner 2026-08-18: the acknowledgement is a brain PRINCIPLE, never a code
+    # word list — no claim may pin a natural-language stem.
+    for claim in doctor_claim_guard()._claims:
+        assert claim.claim_substring.startswith(("[calling", "<invoke"))
 
 
 def test_provider_passes_guard_hooks() -> None:

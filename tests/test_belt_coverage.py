@@ -72,13 +72,15 @@ BELT_ROWS: tuple[BeltRow, ...] = (
         "decision_committed",
     ),
     BeltRow(
-        # The no-button rework: the relay hand is deleted — the claim the guard
-        # now polices is a spoken «Записал…» with no record tool call behind it.
+        # Owner 2026-08-18: the close varies by PRINCIPLE (no hardcoded word
+        # list), so the code cannot see a naked claim — honest polygon_only.
+        # The narration/excuse shapes + the SELF-report belt + tool refusals
+        # remain the enforceable floor.
         "never claim a recording without the tool call",
         "doctor",
-        "claim_guard",
-        "apps/doctor/providers/operator.py",
-        'claim_substring="Записа"',
+        "polygon_only",
+        "",
+        "",
     ),
     BeltRow(
         "never narrate a tool call as text",

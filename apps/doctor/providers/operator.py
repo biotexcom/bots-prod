@@ -65,28 +65,19 @@ _EXCUSE_RETRY = (
 def doctor_claim_guard() -> ClaimGuard:
     """The said-vs-done seatbelt — THREE shapes of the same lie: the naked
     claim, the narrated call, the invented excuse (F2-13/F2-22, both
-    live-proven 2026-07-21/22; reworked for the no-button flow).
-    A close that says «Записал…» is valid ONLY after a returned
-    record_response / record_decision call (brain CLAUDE.md contract,
-    drift-locked in tests/apps/doctor/providers/test_operator_claim_guard.py).
-    A claim without the call is blocked once with the retry reason below; a
-    repeat violation pages the error topic instead of dropping the decision
-    silently."""
+    live-proven 2026-07-21/22; reworked for the no-button flow). The close
+    varies by PRINCIPLE (owner 2026-08-18) — no word list polices the naked
+    claim; the enforceable floor is the language-free shapes below plus the
+    SELF-report belt and the tools' own refusals. A violation is blocked once
+    with its retry reason; a repeat pages the error topic instead of dropping
+    the decision silently."""
     return ClaimGuard(
         (
-            ToolClaim(
-                claim_substring="Записа",
-                required_tools=_RECORD_TOOLS,
-                retry_reason=(
-                    "Your reply claims a recording («Записал…» / «Записано…»), but no"
-                    " record_response / record_decision call was made in this"
-                    " turn — nothing was actually recorded. Call the right"
-                    " tool NOW with the decision's real arguments and only"
-                    " then close with the one-line confirmation; if nothing"
-                    " was decided, reply without claiming a recording."
-                ),
-                alert_event="doctor_claim_without_tool_call",
-            ),
+            # Owner 2026-08-18: NO hardcoded claim wordings — the close varies
+            # by principle, so no word list can police the naked claim. The
+            # said-vs-done floor is what the code CAN see language-free: the
+            # narration shapes below, the excuse shapes, the SELF-report belt
+            # and the tools' own refusals.
             # fix-1 F2-13: the NARRATED call — the reply describes a recording
             # call as prose while none was made. Each pattern NAMES the real
             # tool (grill §5.4).

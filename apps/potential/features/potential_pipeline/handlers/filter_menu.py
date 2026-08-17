@@ -38,7 +38,10 @@ from apps.potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
 from apps.potential.models.enums import FilterCategory, PotFilterAction
-from apps.potential.repositories.redis_potential_session import RedisPotentialSession
+from apps.potential.repositories.redis_potential_session import (
+    SCREEN_LIST,
+    RedisPotentialSession,
+)
 from apps.potential.services.protocols import FilterCountsReader, ListPageFetcher
 from apps.potential.services.track_state.filter_migration import (
     parse_filter_or_default,
@@ -208,6 +211,9 @@ async def handle_pot_filter_reset(
         logger.warning("pot_filter_reset_no_msg_id", telegram_id=tid)
         return
     page_data = await list_fetcher.fetch_page(tid, filter_=None, page=1)
+    # fix (owner 2026-08-18): she lands on the LIST — stamp the screen so
+    # the mirror repaints this page instead of skipping with card_not_open.
+    await session.set_current_screen(tid, SCREEN_LIST)
     fire_and_forget_list_render(
         callback.bot,
         tid,
@@ -247,6 +253,9 @@ async def handle_pot_filter_back_to_list(
             page=ui["page"] or 1,
             search_query=ui["search_query"],
         )
+    # fix (owner 2026-08-18): she lands on the LIST — stamp the screen so
+    # the mirror repaints this page instead of skipping with card_not_open.
+    await session.set_current_screen(tid, SCREEN_LIST)
     fire_and_forget_list_render(callback.bot, tid, page_data, msg_id=msg_id)
     logger.info("pot_filter_back_to_list", telegram_id=tid)
 

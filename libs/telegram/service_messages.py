@@ -76,12 +76,14 @@ _SERVICE_DELETE_TASKS: set[asyncio.Task[None]] = set()
 _FORBIDDEN_PAGED_CHATS: set[int] = set()
 
 # Live 2026-08-18 (the topic-recolor hunt): the «topic name edited» plaque is
-# the MESSENGER — clients repaint a topic's title FROM it. Deleting it within
-# milliseconds meant open clients kept the stale 🔵 name on every verdict
-# recolor (server-side the rename always landed). The plaque is therefore
-# deleted with a DELAY: every client applies the new name first, the junk
-# still disappears seconds later.
-_TOPIC_EDIT_PLAQUE_DELAY_S = 8.0
+# the MESSENGER — clients repaint a topic's title FROM it, and Bot API offers
+# no silent rename (core.telegram.org/api/forum: the rename travels as the
+# service message; verified online 2026-08-18). Clients apply the new name the
+# moment the update ARRIVES — deleting the plaque afterwards does not revert
+# it — so the delay only has to cover DELIVERY: 2.5s makes every client
+# repaint while the plaque barely flashes. An instant delete raced delivery
+# and open clients kept the stale 🔵 on every verdict recolor.
+_TOPIC_EDIT_PLAQUE_DELAY_S = 2.5
 
 
 def spawn_service_delete(
