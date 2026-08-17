@@ -189,6 +189,33 @@ async def test_commit_chain_runs_in_the_fixed_order() -> None:
     assert payload["glyphs"] == "🤒🧪"
 
 
+async def test_the_retitle_is_a_forced_two_step_rename() -> None:
+    """Live 2026-08-17: a single rename reported ok while every client kept the
+    stale 🔵 title — only a PAIR of renames (bare intermediate, then the glyph
+    name) provably pushed the fresh title out. TOPIC_NOT_MODIFIED on a leg is
+    a no-op, never a failure of the commit chain."""
+    from aiogram.exceptions import TelegramBadRequest
+
+    repo = _case_repo()
+    sender = AsyncMock()
+    sender.send_message.return_value = MagicMock(message_id=777)
+    sender.edit_forum_topic.side_effect = [
+        TelegramBadRequest(
+            method=MagicMock(), message="Bad Request: TOPIC_NOT_MODIFIED"
+        ),
+        None,
+    ]
+
+    await _commit(_service(case_repo=repo, sender=sender))
+
+    names = [c.kwargs["name"] for c in sender.edit_forum_topic.await_args_list]
+    assert len(names) == 2
+    assert not names[0].startswith("🤒")  # bare intermediate — no glyphs
+    assert names[1].startswith("🤒🧪")  # the verdict glyphs land second
+    # the swallowed TOPIC_NOT_MODIFIED never blocked the commit event
+    assert repo.insert_event.await_args.args[1] is DoctorCaseEventType.VERDICT_COMMITTED
+
+
 async def test_record_posts_fresh_into_the_topic_and_never_pins() -> None:
     """Owner revision 2026-07-18: the record is ALWAYS a fresh post — the
     confirm screen left the group at the press. fix-4 F2-59 §1: and it is

@@ -1274,16 +1274,33 @@ class DoctorBoardService:
                 logger.exception(
                     "doctor_card_copy_recreate_failed", case_id=case_id, copy=copy
                 )
+        # Live 2026-08-17: a SINGLE rename can report ok while every client
+        # keeps showing the stale 🔵 title, and a repeat of the same name only
+        # answers TOPIC_NOT_MODIFIED — no real update ever reaches the clients.
+        # What provably pushed the fresh title live was a PAIR of renames
+        # (a guaranteed-different intermediate, then the target), so the
+        # verdict retitle is that forced two-step. TOPIC_NOT_MODIFIED on
+        # either leg is a no-op, not a failure.
         try:
-            await self._sender.edit_forum_topic(
-                cfg.tg_group_id,
-                thread_id,
-                name=topic_title(
+            for name_glyphs in ("", glyphs):
+                name = topic_title(
                     passport_name=header.passport_name,
                     girl_name=header.girl_name,
                     manager=header.manager,
-                    glyphs=glyphs,
-                ),
+                    glyphs=name_glyphs,
+                ).strip()
+                try:
+                    await self._sender.edit_forum_topic(
+                        cfg.tg_group_id, thread_id, name=name
+                    )
+                except TelegramBadRequest as exc:
+                    if "TOPIC_NOT_MODIFIED" not in str(exc):
+                        raise
+            logger.info(
+                "doctor_topic_retitled",
+                case_id=case_id,
+                thread_id=thread_id,
+                glyphs=glyphs,
             )
         except _DEGRADE_ERRORS as exc:
             # ERROR, not WARNING (error-handling.md §3): nothing re-titles the
