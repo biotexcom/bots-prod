@@ -78,7 +78,7 @@ BELT_ROWS: tuple[BeltRow, ...] = (
         "doctor",
         "claim_guard",
         "apps/doctor/providers/operator.py",
-        'claim_substring="Записал"',
+        'claim_substring="Записа"',
     ),
     BeltRow(
         "never narrate a tool call as text",

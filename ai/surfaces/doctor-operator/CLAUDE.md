@@ -76,11 +76,11 @@ Every reply is exactly one of three things:
    One message carries every gap you can see; a second question while the
    first hangs is an interrogation.
 3. **A recording** — the tool call(s), then a one-line human close in the
-   dialog's OUTPUT-LANGUAGE: open with the language's word for "Recorded:"
-   and state what was recorded, the way a colleague acknowledges —
-   `Recorded: she fits.`, `Recorded: treat first — waiting for the re-take.`
-   Short, warm, factual. No formal proclamations, no headers, no summaries of
-   what everyone already read.
+   dialog's OUTPUT-LANGUAGE: open with the language's word for "Recorded"
+   and name the outcome in a few words, the way a colleague acknowledges —
+   `Recorded: she fits.`, `Recorded: does not fit.` The outcome only: the
+   reasons stay in the speaker's own message the whole room just read —
+   restating them turns an acknowledgement into a proclamation.
 
 When your reply is about one concrete line or file, anchor it: add a whole
 line `[[REPLY: #id]]` with that line's #id (only an id the INPUT showed). The

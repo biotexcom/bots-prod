@@ -14,6 +14,7 @@ surface, not vanish in a done-callback.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -105,6 +106,9 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 _ALBUM_MAX = 10  # sendMediaGroup hard limit
+# The gap between the two legs of the forced topic rename (proven live
+# 2026-08-18: an instant pair reaches the server but no client repaints).
+_RETITLE_PUSH_GAP_S = 2.0
 # 1024 UTF-16 units is the media-caption cap; 50 units of headroom absorb the
 # post-entity-parse expansion, mirroring the lab's own budget (fix-4 §2.5).
 _CAPTION_BUDGET = 1024 - 50
@@ -1369,7 +1373,14 @@ class DoctorBoardService:
         # verdict retitle is that forced two-step. TOPIC_NOT_MODIFIED on
         # either leg is a no-op, not a failure.
         try:
-            for name_glyphs in ("", glyphs):
+            for i, name_glyphs in enumerate(("", glyphs)):
+                if i:
+                    # Proven live (2026-08-18, twice): back-to-back renames
+                    # reach the server but clients never repaint the title —
+                    # only a pair with a real gap between the legs pushes the
+                    # fresh name to every open client. Off-handler path, so
+                    # the wait costs nobody an interaction.
+                    await asyncio.sleep(_RETITLE_PUSH_GAP_S)
                 name = topic_title(
                     passport_name=header.passport_name,
                     girl_name=header.girl_name,

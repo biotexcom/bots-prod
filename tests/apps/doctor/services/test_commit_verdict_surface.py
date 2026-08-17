@@ -12,12 +12,13 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 import structlog
 from aiogram.exceptions import TelegramNetworkError
 
+import apps.doctor.services.board_service as board_service_module
 from apps.doctor.config import DoctorGroupConfig, DoctorRegistry, DutyRow
 from apps.doctor.models.case import DoctorCase
 from apps.doctor.models.enums import (
@@ -206,7 +207,8 @@ async def test_the_retitle_is_a_forced_two_step_rename() -> None:
         None,
     ]
 
-    await _commit(_service(case_repo=repo, sender=sender))
+    with patch.object(board_service_module, "_RETITLE_PUSH_GAP_S", 0):
+        await _commit(_service(case_repo=repo, sender=sender))
 
     names = [c.kwargs["name"] for c in sender.edit_forum_topic.await_args_list]
     assert len(names) == 2

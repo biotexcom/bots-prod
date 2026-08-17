@@ -1,13 +1,13 @@
 """Doctor-operator DI (ф5 §4.3) — a DISTINCT `ClaudeProcessManager` key.
 
-The silent-observer brain that runs inside a girl's topic in a doctor's group
-(f7): it recognizes final decisions, relays manager↔doctor content and answers
-direct asks — recording through `record_response`/`record_decision`, raising
-relays through `propose_relay`, deep-reading stored files via `read_case_file`.
-STATE/HISTORY are rebuilt from the DB at the first turn; the live interrogation
-resumes through the Redis session store (namespace "doctor", keyed by the
-dialog's case id) — the engine is process-per-question, so resume happens ONLY
-via a store (ф5а §4.4). RU output, own concurrency pool (DI §15).
+The silent-reader brain that runs inside a girl's topic in a doctor's group
+(the no-button rework): it recognizes a rights holder's final decision and
+records it at once through `record_response`/`record_decision`, deep-reading
+stored files via `read_case_file`; nothing else — no confirm screens, no
+relays. STATE/HISTORY are rebuilt from the DB at the first turn; the live
+conversation resumes through the Redis session store (namespace "doctor",
+keyed by the dialog's case id) — the engine is process-per-question, so resume
+happens ONLY via a store (ф5а §4.4). RU output, own concurrency pool (DI §15).
 Auto-discovered — zero edits elsewhere.
 """
 
@@ -75,10 +75,10 @@ def doctor_claim_guard() -> ClaimGuard:
     return ClaimGuard(
         (
             ToolClaim(
-                claim_substring="Записал",
+                claim_substring="Записа",
                 required_tools=_RECORD_TOOLS,
                 retry_reason=(
-                    "Your reply claims a recording («Записал…»), but no"
+                    "Your reply claims a recording («Записал…» / «Записано…»), but no"
                     " record_response / record_decision call was made in this"
                     " turn — nothing was actually recorded. Call the right"
                     " tool NOW with the decision's real arguments and only"

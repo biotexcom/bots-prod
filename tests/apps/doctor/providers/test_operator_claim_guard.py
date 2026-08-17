@@ -25,7 +25,9 @@ def test_claim_matches_the_record_tools() -> None:
     # no-button flow: the lie is now a claimed RECORDING without the call.
     assert len(claims) == 3
     claim = claims[0]
-    assert claim.claim_substring == "Записал"
+    # «Записа» matches both renderings the model produces («Записал…» /
+    # «Записано…») — a full word would silently miss one of them.
+    assert claim.claim_substring == "Записа"
     assert claim.required_tools == frozenset({"record_response", "record_decision"})
     assert "record_response" in claim.retry_reason
     assert claim.alert_event == "doctor_claim_without_tool_call"
@@ -58,7 +60,9 @@ def test_claim_substring_pinned_to_brain_contract() -> None:
     )
     assert "Recorded:" in brain
     claim = doctor_claim_guard()._claims[0]
-    assert claim.claim_substring == "Записал"
+    # «Записа» matches both renderings the model produces («Записал…» /
+    # «Записано…») — a full word would silently miss one of them.
+    assert claim.claim_substring == "Записа"
     assert claim.required_tools == frozenset({"record_response", "record_decision"})
 
 
