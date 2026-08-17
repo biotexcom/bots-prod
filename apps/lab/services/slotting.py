@@ -71,13 +71,17 @@ class DobMismatch:
 
 @dataclass(frozen=True, slots=True)
 class UnresolvedRow:
-    """One printed row the alias dictionary could not place (the hybrid's
+    """One printed item the alias dictionary could not place (the funnel's
     hand-off unit): the printed name, its measured rows, and WHY it is
-    unresolved («no_match» / «ambiguous: slot_a, slot_b»)."""
+    unresolved («no_match» / «ambiguous: slot_a, slot_b» / «no_rows» — a
+    descriptive conclusion the eye read without a single table row).
+    `conclusion` carries that descriptive text so a brain-mapped fill stores
+    the whole reading, not just a name."""
 
     name: str
     parameters: list[Parameter]
     why: str
+    conclusion: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -252,6 +252,8 @@ def _apply_row_mappings(
                     panel_item=slot,
                     analysis_name=row.name,
                     parameters=row.parameters,
+                    conclusion=row.conclusion,
+                    has_finding=False,
                 ),
             )
             if slot not in own_slots:
@@ -1968,6 +1970,19 @@ class LabIntakeService:
             mapped=added,
             unmapped=len(notes),
         )
+        if notes and not merged_decisions:
+            # NOTHING mapped: the record path right after this will refuse the
+            # whole file as not-in-panel with its own brain-worded reply — a
+            # second rows_unmatched fork here would say the same thing twice.
+            logger.info(
+                "lab_row_mapping_all_refused",
+                send_id=ctx.send_id,
+                file_id=ctx.file_id,
+                rows=notes,
+            )
+            return dataclasses.replace(
+                verdict, decisions=[], in_panel=False, unresolved_rows=[]
+            )
         if notes:
             # Fix 6 (owner 2026-08-09): a row the panel does not want — the lab
             # did an EXTRA or a WRONG (related-but-different) test — is a

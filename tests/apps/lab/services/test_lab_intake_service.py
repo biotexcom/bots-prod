@@ -3329,3 +3329,84 @@ async def test_warm_pack_captures_every_file_and_swallows_failures(
     )
     # Both files were attempted; the failure was swallowed (speculative pass).
     assert svc._capture.capture_and_classify.await_count == 2
+
+
+# ---- the funnel end-to-end (owner 2026-08-17) ------------------------------
+
+
+async def test_a_rowless_conclusion_is_placed_by_the_brain_with_its_text(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    """The cytology case end-to-end: descriptive conclusion, zero rows → the
+    brain maps it by meaning → the cell holds the whole conclusion text."""
+    svc, repo, sid = await make_intake_service(LabProgram.SURROGATE)
+    svc._conductor = AsyncMock()
+    facts = DocumentFacts(
+        doc_type="conclusion",
+        structured={
+            "patient_name": "X",
+            "analyses": [],
+            "conclusion_text": "Результат цитологического исследования. NILM.",
+        },
+        parse_ok=True,
+    )
+    svc._prefetcher.claim = AsyncMock(return_value=facts)
+    svc._dialog = _dialog_answering(
+        '[[FACTS: {"kind": "row_mapping", "mappings": '
+        '[{"row": 1, "slot": "pap_smear", "note": ""}]}]]'
+    )
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="document",
+        group_id=-100,
+        thread_id=9,
+        operator_id=1,
+    )
+    snap = await repo.read_snapshot(sid)
+    pap = next(s for s in snap.slots if s.panel_item == "pap_smear")
+    assert pap.filled
+    assert pap.conclusion is not None and "NILM" in pap.conclusion
+    svc._conductor.submit.assert_not_awaited()  # mapped cleanly — no fork
+
+
+async def test_a_fully_refused_mapping_speaks_once_not_twice(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    """When the brain maps NOTHING, the record path's not-in-panel refusal is
+    the single voice — no extra rows_unmatched fork saying the same thing."""
+    svc, repo, sid = await make_intake_service(LabProgram.SURROGATE)
+    svc._conductor = AsyncMock()
+    facts = DocumentFacts(
+        doc_type="conclusion",
+        structured={
+            "patient_name": "X",
+            "analyses": [],
+            "conclusion_text": "Заключение стоматолога: кариеса нет.",
+        },
+        parse_ok=True,
+    )
+    svc._prefetcher.claim = AsyncMock(return_value=facts)
+    svc._dialog = _dialog_answering(
+        '[[FACTS: {"kind": "row_mapping", "mappings": '
+        '[{"row": 1, "slot": null, "note": "not a panel test"}]}]]'
+    )
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="document",
+        group_id=-100,
+        thread_id=9,
+        operator_id=1,
+    )
+    snap = await repo.read_snapshot(sid)
+    assert not any(s.filled for s in snap.slots)
+    # exactly ONE conductor line for this file (the not-in-panel refusal),
+    # never a second rows_unmatched fork on top
+    forks = [
+        c.args[1].text
+        for c in svc._conductor.submit.await_args_list
+        if "[file" in c.args[1].text or "refused" in c.args[1].text
+    ]
+    assert len(forks) == 1, forks
+    assert "rows_unmatched" not in forks[0]

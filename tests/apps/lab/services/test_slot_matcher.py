@@ -1176,3 +1176,41 @@ def test_merge_never_crosses_cells() -> None:
     )
     assert isinstance(verdict, SlottingInput)
     assert sorted(d.panel_item for d in verdict.decisions) == ["alt", "ast"]
+
+
+# ---- the funnel (owner 2026-08-17): rowless conclusions ride to the brain --
+
+
+def test_a_rowless_conclusion_with_text_becomes_an_unresolved_item() -> None:
+    # The live cytology case (2026-08-11): the eye read a DESCRIPTIVE document
+    # — zero table rows, real conclusion text. That text is ONE unresolved item
+    # for the brain, never an instant «unreadable» dead end.
+    verdict = match_perception(
+        _facts(
+            doc_type=DocType.CONCLUSION.value,
+            analyses=[],
+            conclusion_text=(
+                "Результат цитологического исследования: атипичных клеток "
+                "не обнаружено. Заключение: NILM."
+            ),
+        ),
+        _snapshot(),
+        "document",
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.decisions == []
+    assert len(verdict.unresolved_rows) == 1
+    item = verdict.unresolved_rows[0]
+    assert item.why == "no_rows"
+    assert "цитологического" in item.name
+    assert item.conclusion is not None and "NILM" in item.conclusion
+
+
+def test_a_rowless_conclusion_with_no_text_stays_unreadable() -> None:
+    verdict = match_perception(
+        _facts(doc_type=DocType.CONCLUSION.value, analyses=[]),
+        _snapshot(),
+        "document",
+    )
+    assert isinstance(verdict, Escalation)
+    assert verdict.reason is EscalationReason.UNREADABLE

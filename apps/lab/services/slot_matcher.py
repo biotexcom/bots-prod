@@ -859,9 +859,33 @@ def match_perception(
     taken = {d.panel_item for d in decisions}
     decisions.extend(_organ_decisions(facts, panel, taken, label="UZI"))
     if not decisions and not _analyses(facts) and not _organs(facts):
-        # Owner 2026-08-07 (live): the eye called it an analysis doc but read
-        # ZERO rows out of it. «Not in her list» would be a LIE — there was
-        # nothing to look up. The brain gets it and says a human sentence.
+        conclusion_text = _str(_facts_field(facts, "conclusion_text")).strip()
+        if conclusion_text:
+            # The funnel (live 2026-08-11, the cytology case): the eye read a
+            # DESCRIPTIVE document — no table rows, but real text («результат
+            # цитологического исследования … NILM»). That text is one
+            # unresolved ITEM for the brain to place by meaning, exactly like
+            # a row the dictionary missed — never an instant dead end.
+            summary = " ".join(conclusion_text.split())[:200]
+            return SlottingInput(
+                file_id="",
+                name_match=True,
+                is_form=True,
+                in_panel=False,
+                form_date=_parse_form_date(_str(_facts_field(facts, "form_date"))),
+                decisions=[],
+                seen_description=_seen_description(facts, printed_name),
+                unresolved_rows=[
+                    UnresolvedRow(
+                        name=summary,
+                        parameters=[],
+                        why="no_rows",
+                        conclusion=conclusion_text,
+                    )
+                ],
+            )
+        # Truly nothing to look at: no rows, no organs, no text. The brain
+        # gets it and says a human sentence.
         return Escalation(
             EscalationReason.UNREADABLE,
             f"doc_type={doc_type.value if doc_type else '?'} zero rows read",
