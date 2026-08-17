@@ -779,6 +779,30 @@ def test_breaker_leg_b_numbers_match_the_code() -> None:
         assert name in text, f"the rule does not name the carve-out class {name}"
 
 
+def test_the_breaker_has_exactly_one_leg() -> None:
+    """The two retired legs stay retired — in the code AND in the rule.
+
+    Both were built to catch a broken judge and neither ever did: the planted
+    decoy passed 8 runs without catching one while four of its "fake" defects
+    were real, and the judge canary shut the doors three times, every time on
+    a verdict that was correct. The owner retired both on 2026-08-17. This
+    guard is what makes that decision cost something to undo: a module or a
+    rule sentence that quietly brings a second leg back goes red here first.
+    """
+    engine = _REPO_ROOT / "tooling/selfheal/engine"
+
+    assert not (engine / "decoys.py").exists()
+    assert not (engine / "judge_canary.py").exists()
+    conductor = (engine / "conductor.py").read_text(encoding="utf-8")
+    assert "judge_canary" not in conductor
+    assert "plant_decoys" not in conductor
+
+    text = (_REPO_ROOT / ".claude/rules/selfheal.md").read_text(encoding="utf-8")
+    assert "It closes on ONE leg" in text
+    # The retirement carries its reason, or the next reader rebuilds it.
+    assert "RETIRED (owner 2026-08-17)" in text
+
+
 def test_the_freshness_doctrine_is_stated_and_matches_the_fixer_classes() -> None:
     from tooling.selfheal.engine.launchers import FRESHNESS_CLASSES
 
