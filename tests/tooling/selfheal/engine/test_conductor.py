@@ -3728,3 +3728,67 @@ async def test_a_freed_dependent_runs_in_the_same_pass_not_next_week(
     # ...and the row that never became ready is still counted once, not once
     # per pass — the remainder has to stay readable.
     assert tally.skipped == 0
+
+
+async def test_a_salvaged_part_carries_the_depth_and_only_observed_facts(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two things a salvaged part must NOT inherit: an unbounded rework count,
+    and the judge's guess dressed as a finding.
+
+    Run 92 worked one order six generations deep in a single afternoon. Each
+    child was written from the refusal of its parent, and the FIRST refusal
+    contained a guess — "the AST stage is satisfied ... so the pytest stage is
+    what fails" — which was wrong. From the second generation on that guess
+    read as an established fact, and every worker went off fixing a thing that
+    was not broken. Measured after the fact: 6 of 6 generations chased it,
+    while 3 of 3 workers given the same order WITHOUT the guess went and found
+    the real obstacle themselves.
+
+    So a child carries what was OBSERVED (the order, the probe's own exit and
+    output) and its generation number. The judge's reasoning stays on the
+    parent row, where a human can read it, and never becomes the next
+    worker's premise.
+    """
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    parent_id = await _seed_repair(selfheal_pool, probe="cmd: true")
+    await store.merge_repair_meta(
+        parent_id,
+        {
+            "unmet_parts": ["the half that was really left undone"],
+            "salvage_depth": 1,
+            "verdict_reason": (
+                "the AST stage is satisfied by the edit, so the pytest stage "
+                "is what fails"
+            ),
+        },
+    )
+    run_id = await store.insert_run(run_type="test", triggered_by="test")
+    context = _RunContext(
+        config=ConductorConfig(
+            run_type="test", triggered_by="test", repo_root=tmp_path
+        ),
+        store=store,
+        pool=selfheal_pool,
+        run_id=run_id,
+        tally=conductor_mod._Tally(),
+    )
+    # As `_row_to_repair` would hand it over: the depth rides on the row.
+    parent_row = replace(
+        _hook_repair_row(parent_id),
+        artifact_path=_ARTIFACT,
+        kind="rule",
+        salvage_depth=1,
+    )
+
+    await conductor_mod._demote(context, parent_row, 2)
+
+    child = await selfheal_pool.fetchrow(
+        "SELECT action, meta FROM repairs WHERE meta ->> 'salvage_from' = $1",
+        str(parent_id),
+    )
+    assert child is not None
+    assert child["meta"]["salvage_depth"] == 2, "one generation deeper"
+    assert child["action"] == "the half that was really left undone"
+    assert "pytest stage" not in child["action"], "the guess does not travel"

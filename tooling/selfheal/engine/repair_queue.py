@@ -8,6 +8,7 @@ SelfhealStore (the sanitize choke point, D29-C2).
 from __future__ import annotations
 
 import re
+import subprocess
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -192,6 +193,13 @@ class QueuedRepair:
     #: which is what every orchestrator surveyed reduces to for a linear
     #: chain. None for every row that stands alone.
     after: int | None = None
+    #: How many salvages deep this row is, from `meta->>'salvage_depth'`. A
+    #: row nobody salvaged is 0; the first crop of unmet parts is 1, a part
+    #: salvaged out of THOSE is 2, and so on. It is the dead-letter counter
+    #: (SQS `maxReceiveCount`): the machine may rework an order a bounded
+    #: number of times before setting it aside for a human, or it works one
+    #: unwinnable order until the run's caps stop it.
+    salvage_depth: int = 0
 
 
 #: Why a queued row was passed over. Counted and logged PER REASON — run 3's
@@ -212,6 +220,16 @@ SkipReason = Literal[
     #: such state, so a blocked part burned both attempts proving it could not
     #: do work whose foundation was missing.
     "awaiting_predecessor",
+    #: The probe walks out of the fixer's worktree into the main checkout,
+    #: so it judges a tree the fix was never written to. Unwinnable by
+    #: construction: 15 rows have carried one, none ever landed.
+    "probe_not_hermetic",
+    #: The shell cannot even parse the probe. Deliberately NOT "the probe
+    #: exits non-zero" — a probe is supposed to be red before the fix.
+    "probe_unrunnable",
+    #: This order has already been reworked to the dead-letter depth. Set
+    #: aside for a human instead of being redelivered forever.
+    "salvage_exhausted",
 ]
 
 
@@ -275,6 +293,7 @@ def _row_to_repair(row: asyncpg.Record) -> QueuedRepair:
         # number or as a string, and anything unreadable means "no
         # predecessor" rather than a row that can never launch.
         after=_as_repair_id(meta.get("after")),
+        salvage_depth=_as_repair_id(meta.get("salvage_depth")) or 0,
     )
 
 
@@ -348,6 +367,70 @@ def split_ready(
     return tuple(ready), tuple(skipped)
 
 
+#: The repo checkout a fixer must NEVER be sent back to. Narrow on purpose:
+#: home-lane probes legitimately name `/root/.claude/skills/...` and several
+#: have landed green, so a blanket ban on absolute paths would refuse real
+#: work. What breaks the lane is specifically walking back into the SHARED
+#: checkout, where the fix under judgement does not exist.
+_MAIN_CHECKOUT = "/root/clinic-bot"
+
+#: Rework this many times, then shelve. Not guessed: replaying every salvage
+#: chain in the DB, depth 2 holds the only green ever produced from a salvage
+#: (repair 1163 -> commit fbdd25aa4) and no deeper generation has produced
+#: one. A threshold of 2 would have refused that single winner.
+SALVAGE_DEAD_LETTER_DEPTH = 3
+
+
+def probe_is_hermetic(probe: str | None) -> bool:
+    """False when the probe walks back into the shared checkout.
+
+    The fixer's worktree IS the thing being judged; a probe that `cd`s to the
+    main checkout — or reads a file by its absolute path there — measures a
+    tree the fix was never written to, and says "not done" about work that
+    was done. Bazel names absolute host paths as a classic source of
+    non-hermeticity for the same reason.
+    """
+    spec = parse_probe(probe)
+    return spec is None or _MAIN_CHECKOUT not in spec.body
+
+
+def probe_parses_as_shell(probe: str | None) -> bool:
+    """False only when the shell cannot PARSE the command at all.
+
+    Deliberately weaker than "the probe runs green": a registered probe is
+    SUPPOSED to be red before its fix lands (the fail-to-pass contract), so a
+    non-zero exit is not evidence of a broken probe. An unbalanced quote is.
+    Text-tier probes are not shell and are never judged here.
+    """
+    spec = parse_probe(probe)
+    if spec is None or spec.tier != "fact":
+        return True
+    return (
+        subprocess.run(
+            ["bash", "-n", "-c", spec.body], capture_output=True, check=False
+        ).returncode
+        == 0
+    )
+
+
+def _probe_reason(repair: QueuedRepair) -> SkipReason | None:
+    """Everything wrong with the ORDER ITSELF, before any door is consulted.
+
+    Split out of `_skip_reason` to keep that function under its complexity
+    cap; the three checks belong together anyway — each rejects a row no
+    fixer could ever satisfy, which is what admission control is for.
+    """
+    if parse_probe(repair.probe) is None:
+        return "unparseable_probe"
+    if not probe_is_hermetic(repair.probe):
+        return "probe_not_hermetic"
+    if not probe_parses_as_shell(repair.probe):
+        return "probe_unrunnable"
+    if repair.salvage_depth >= SALVAGE_DEAD_LETTER_DEPTH:
+        return "salvage_exhausted"
+    return None
+
+
 def _skip_reason(
     repair: QueuedRepair,
     doors: Mapping[str, str],
@@ -362,8 +445,8 @@ def _skip_reason(
         return "no_artifact"
     if repair.action is not None and _BOT_CODE_RE.search(repair.action):
         return "bot_code"
-    if parse_probe(repair.probe) is None:
-        return "unparseable_probe"
+    if (probe_reason := _probe_reason(repair)) is not None:
+        return probe_reason
     key = door_key_for(repair.kind, repair.world)
     # An unknown/missing key reads as CLOSED — fail-closed, never a pass.
     if key is None or doors.get(key) != "open":

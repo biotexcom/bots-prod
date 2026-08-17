@@ -2236,7 +2236,21 @@ async def _salvage_unmet_parts(context: _RunContext, repair: QueuedRepair) -> bo
             "run_id": context.run_id,
             "salvage_from": repair.repair_id,
             "part": index + 1,
+            # THE DEAD-LETTER COUNTER (SQS `maxReceiveCount`). Rework is
+            # bounded, and the bound is only enforceable if each generation
+            # knows which one it is. Run 92 worked one order six generations
+            # deep in a single afternoon because nothing counted.
+            "salvage_depth": repair.salvage_depth + 1,
         }
+        # WHAT TRAVELS IS WHAT WAS OBSERVED. The child's whole order is the
+        # part the verifier listed as unmet — never the prose it reasoned in.
+        # Run 92's first refusal guessed "the AST stage is satisfied ... so
+        # the pytest stage is what fails"; the guess was wrong, and from the
+        # second generation it read as settled fact. Measured: 6 of 6
+        # generations carrying the guess chased it, 3 of 3 workers given the
+        # same order without it found the real obstacle themselves. The
+        # reasoning stays on the PARENT row (`meta.verdict_reason`), readable
+        # by a human, and is never a child's premise.
         if previous is not None:
             meta["after"] = previous
         inserted = await context.store.insert_repair_seed(

@@ -608,3 +608,74 @@ def test_a_part_with_no_predecessor_is_unaffected() -> None:
     """Every row that names nobody behaves exactly as it did before."""
     ready, _ = split_ready((_part(999, after=None),), doors={"door_hook": "open"})
     assert [r.repair_id for r in ready] == [999]
+
+
+def test_a_probe_that_walks_into_the_main_checkout_never_launches() -> None:
+    """Admission control, Kubernetes-style: reject before it is persisted.
+
+    A fixer works in its OWN worktree so its mess never touches the shared
+    tree. A probe that begins `cd /root/clinic-bot` walks straight back out
+    of that worktree and judges the MAIN checkout, where the fix does not
+    exist — Bazel lists absolute host paths among the classic sources of
+    non-hermeticity for exactly this reason. Every such row is unwinnable by
+    construction, and the machine proved it the hard way: 15 rows have ever
+    carried one, they burned two attempts each across runs 89-92, and NOT ONE
+    of them ever landed green.
+
+    Narrow ON PURPOSE — only the repo checkout. Probes for the home lane
+    legitimately name `/root/.claude/skills/...`, several have landed green,
+    and a blanket ban on absolute paths would have refused those.
+    """
+    walks_out = _qr(1, "x.md", probe="cmd: cd /root/clinic-bot && pytest -q")
+    home_lane = _qr(
+        2, "x.md", probe="text: /root/.claude/skills/foo carries a passport"
+    )
+
+    ready, skipped = split_ready((walks_out, home_lane), doors=_ALL_OPEN)
+
+    assert [r.repair_id for r in ready] == [2], "the home lane keeps its paths"
+    assert [(s.repair.repair_id, s.reason) for s in skipped] == [
+        (1, "probe_not_hermetic")
+    ]
+
+
+def test_a_probe_the_shell_cannot_even_parse_never_launches() -> None:
+    """The honest half of "the probe must work": a syntax check.
+
+    It cannot be more than that. A probe is SUPPOSED to be red before the fix
+    — that is the fail-to-pass contract — so a non-zero exit proves nothing
+    about the probe's health. An unclosed quote does.
+    """
+    broken = _qr(3, "x.md", probe="cmd: python3 -c \"print('unclosed && pytest -q")
+
+    ready, skipped = split_ready((broken,), doors=_ALL_OPEN)
+
+    assert ready == ()
+    assert [s.reason for s in skipped] == ["probe_unrunnable"]
+
+
+def test_a_third_generation_part_goes_to_the_shelf_instead_of_the_queue() -> None:
+    """The dead-letter rule (SQS `maxReceiveCount`): stop redelivering a
+    message that keeps failing, and set it aside to be looked at.
+
+    Run 92 worked ONE order six times over — 1160 -> 1179 -> 1180 -> 1182 ->
+    1183 -> 1186 — each generation inheriting the same unwinnable probe and
+    splitting again. The queue read was what used to cap this at one
+    generation per week; once the loop began re-reading, the whole family ran
+    in a single afternoon.
+
+    The threshold is THREE, and it was not guessed: replaying every salvage
+    chain in the DB, depth 2 holds the only green this machine has ever
+    produced from a salvage (repair 1163, commit fbdd25aa4), and no depth of
+    3 or deeper has ever produced one. A shelf at 2 would have refused the
+    single winner.
+    """
+    second = replace(_qr(4, "x.md"), salvage_depth=2)
+    third = replace(_qr(5, "x.md"), salvage_depth=3)
+
+    ready, skipped = split_ready((second, third), doors=_ALL_OPEN)
+
+    assert [r.repair_id for r in ready] == [4], "depth 2 still gets its turn"
+    assert [(s.repair.repair_id, s.reason) for s in skipped] == [
+        (5, "salvage_exhausted")
+    ]
