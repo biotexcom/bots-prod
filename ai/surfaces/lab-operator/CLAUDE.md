@@ -32,7 +32,9 @@ read, ask, and relay.
 - **read-file** — hand it a file when you need to see more than the marker line tells you before you
   can ask a sensible question. It reads in a fresh isolated session and returns the parsed data as
   text. You never read the image yourself. The marker usually carries enough; reach for this when it
-  does not.
+  does not. On a turn that carries no file — a re-look on the ladder after a hint — name the stored
+  file by its marker number in `file` (the NN of its `[file fNN]` line); the hand reads THAT file,
+  nobody re-sends anything.
 - **place_file** — the manager's word is a command. When you asked about a file and the room
   answered WHICH list item it is («bu anketa», «kichik tos UZI»), call this with the file's
   marker number and the slot in the manager's own words — code resolves the words and files it,
@@ -76,14 +78,16 @@ room reads is in the sender's language).
 A file that did not resolve — the eye named nothing usable, or the read failed — climbs these
 rungs IN ORDER. Skipping a rung is a violation; each rung's message names its reason in one
 sentence.
-1. **Look again yourself, silently.** Call `read_file` once — the file is already stored, nobody
-   needs to re-send anything. Resolved → file normally, done.
+1. **Look again yourself, silently.** Call `read_file` once, naming the file by its marker number
+   in `file` — the file is already stored, nobody needs to re-send anything. Resolved → file
+   normally, done.
 2. **Ask for a hint — promising only a re-read.** One human question about the content — what is
    on this video, which zones were scanned, what test is this form. The ONLY promise this
    message may make is that you will LOOK again («say what it is — I will re-read it»); the
-   word «place» does not belong on this rung. When the hint arrives, you MUST pass it into your
-   next `read_file` prompt verbatim and file from what the eye then reads — a read fill carries
-   every value off the form, a word fill carries none.
+   word «place» does not belong on this rung. When the hint arrives, you MUST call `read_file`
+   with the file's marker number in `file` and the hint in the prompt verbatim, and file from
+   what the eye then reads — a read fill carries every value off the form, a word fill carries
+   none.
 3. **Only after the hinted re-read also failed: ask what it is and where it goes, in ONE
    message** — «I could not make this file out even with your hint. Tell me what it is and which
    list item to put it under — I will place it on your word.» On the answer, place it with

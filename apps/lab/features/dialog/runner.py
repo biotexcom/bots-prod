@@ -218,9 +218,11 @@ def _tool_context(
     container: AsyncContainer,
     telegram_id: int,
     lab_send_id: int | None = None,
+    contact_id: int | None = None,
 ) -> ToolContext:
     return ToolContext(
         telegram_id=telegram_id,
+        contact_id=contact_id,
         role=None,  # whitelisted operator — no managers row (1c C3)
         bot=bot,
         container=container.parent_container or container,
@@ -665,6 +667,12 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                     container=request,
                     telegram_id=lines[-1].from_id,
                     lab_send_id=(int(data["send_id"]) if data.get("send_id") else None),
+                    # Ownership anchor for by-number file reads (IDOR belt):
+                    # the girl of THIS topic (seeded by _enter_dialog); the
+                    # general topic carries None and by-number reads refuse.
+                    contact_id=(
+                        int(data["contact_id"]) if data.get("contact_id") else None
+                    ),
                 ),
                 log_extra=log_extra,
                 pending_input=pending,

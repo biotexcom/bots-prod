@@ -37,7 +37,17 @@ _INPUT_SCHEMA: dict[str, Any] = {
         "prompt": {
             "type": "string",
             "description": "What to read + which document is attached this turn.",
-        }
+        },
+        "file": {
+            "type": "integer",
+            "description": (
+                "A stored file's marker number (the NN of its [file fNN] "
+                "line) — read THAT file instead of the one attached to this "
+                "turn. This is what makes a re-look possible on a later, "
+                "text-only turn (the re-look ladder): the file is already "
+                "stored, nobody needs to re-send it."
+            ),
+        },
     },
     "required": ["prompt"],
 }
@@ -115,14 +125,42 @@ _ALREADY_READ = (
 )
 
 
-def _refuse_second_look(ctx: ToolContext) -> ToolResult | None:
+async def _marker_file_id(ctx: ToolContext, file_no: int) -> str | None:
+    """Resolve a `[file fNN]` marker number to its stored telegram file id.
+
+    Live gap 2026-08-11 (`read_file_no_file_id`): the re-look ladder told the
+    brain to re-read with the operator's hint, but a hint arrives on a
+    TEXT-only turn — `ctx.file_id` is None there and the hand had no other way
+    to say WHICH file. The marker number is that way, exactly as the place
+    hand already addresses files."""
+    from libs.files.repo import FilesRepository
+
+    async with ctx.container() as req:
+        files = await req.get(FilesRepository)
+        record = await files.by_id(file_no)
+    if record is None or not record.telegram_file_id:
+        return None
+    # IDOR belt: a by-number read reaches ONLY the current girl's files. The
+    # answer for a foreign (or girl-less) context is byte-identical to «no
+    # such file», so numbers cannot be enumerated across topics.
+    if ctx.contact_id is None or record.contact_id != ctx.contact_id:
+        logger.warning(
+            "read_file_foreign_marker_refused",
+            file_no=file_no,
+            telegram_id=ctx.telegram_id,
+            surface=ctx.surface,
+        )
+        return None
+    return record.telegram_file_id
+
+
+def _refuse_second_look(ctx: ToolContext, file_id: str | None) -> ToolResult | None:
     """Refuse a SECOND read of the same file in one turn, or record the first.
 
     The cap is per-FILE, not per-turn: a turn that legitimately carries two
     different documents reads both. What it stops is the loop where a model
     dissatisfied with an answer asks the same question again, which C32 proved
     returns the same misreading at twice the price."""
-    file_id = ctx.file_id
     if file_id is None:
         return None
     if file_id in ctx.signals.read_file_ids:
@@ -136,8 +174,79 @@ def _refuse_second_look(ctx: ToolContext) -> ToolResult | None:
     return None
 
 
+def _error(text: str) -> ToolResult:
+    return {"content": [{"type": "text", "text": text}], "is_error": True}
+
+
+async def _requested_file_id(
+    ctx: ToolContext, args: dict[str, Any]
+) -> str | None | ToolResult:
+    """The telegram file id this call reads: a model-named `[file fNN]` number
+    (resolved from storage) wins over the turn's own attachment; no number →
+    the turn's file. A bad or unknown number is a LOUD ToolResult error."""
+    raw_no = args.get("file")
+    if raw_no is None:
+        return ctx.file_id
+    try:
+        file_no = int(str(raw_no))
+    except ValueError:
+        return _error(f"'{raw_no}' is not a file number")
+    file_id = await _marker_file_id(ctx, file_no)
+    if file_id is None:
+        return _error(f"no stored file {file_no} — check the [file fNN] marker number")
+    return file_id
+
+
+async def _apply_passport_checks(
+    service: Any,
+    *,
+    facts: Any,
+    payload: dict[str, Any],
+    read_prompt: str,
+    file_id: str | None,
+    telegram_id: int,
+    surface: Surface,
+) -> None:
+    """Passport-only extras: MRZ arithmetic (+ ONE named re-read when it fails —
+    C32 proved a systematic misread repeats, so the cap is one) and the
+    code-computed relative-date facts. Mutates `payload` in place."""
+    mrz = _mrz_checks(facts.fields)
+    if mrz["present"] and not mrz["all_ok"]:
+        logger.info(
+            "read_file_mrz_reread",
+            failing=_failing_members(mrz),
+            telegram_id=telegram_id,
+        )
+        again = await service.read(
+            telegram_id=telegram_id,
+            prompt=read_prompt + _REREAD_SUFFIX.format(failing=_failing_members(mrz)),
+            file_id=file_id,
+            surface=surface,
+        )
+        again_mrz = _mrz_checks(again.fields)
+        if again_mrz["all_ok"]:
+            # The second reading validates — it replaces the first entirely.
+            facts, mrz = again, again_mrz
+            payload |= {
+                "doc_type": facts.doc_type,
+                "fields": facts.fields,
+                "structured": facts.structured,
+                "parse_ok": facts.parse_ok,
+            }
+    payload["mrz_checks"] = mrz
+    checks = passport_date_checks(facts.fields, today=business_today())
+    if checks is not None:
+        # fix-1 #2: relative-date facts computed by CODE — the brain
+        # STATES them, never computes (models fail temporal arithmetic).
+        payload["date_checks"] = dataclasses.asdict(checks)
+
+
 async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
-    if (refusal := _refuse_second_look(ctx)) is not None:
+    resolved = await _requested_file_id(ctx, args)
+    if isinstance(resolved, dict):
+        return resolved
+    file_id = resolved
+    if (refusal := _refuse_second_look(ctx, file_id)) is not None:
         return refusal
     if ctx.on_stage is not None:
         ctx.on_stage("reading")  # 👀 ladder icon while vision reads (fix-2 §4.11A)
@@ -160,17 +269,17 @@ async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
             model_prompt=model_prompt,
         )
     facts = None
-    if surface is Surface.MANAGER_ANALYSES and ctx.file_id is not None:
+    if surface is Surface.MANAGER_ANALYSES and file_id is not None:
         # vision-speed §4.6: CODE started this read at CAPTURE time, in parallel
         # with the brain's first thought — claim it instead of starting a second.
         # A miss (restart, eviction, crash) is byte-identical to reading live.
         prefetcher = await ctx.container.get(VisionPrefetchService)
-        facts = await prefetcher.claim(ctx.file_id)
+        facts = await prefetcher.claim(file_id)
     if facts is None:
         facts = await service.read(
             telegram_id=ctx.telegram_id,
             prompt=read_prompt,
-            file_id=ctx.file_id,
+            file_id=file_id,
             surface=surface,
         )
     payload: dict[str, Any] = {
@@ -180,39 +289,15 @@ async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         "parse_ok": facts.parse_ok,
     }
     if facts.doc_type == "passport":
-        mrz = _mrz_checks(facts.fields)
-        if mrz["present"] and not mrz["all_ok"]:
-            # ONE re-read, naming what failed. Capped at one on purpose: C32
-            # proved a systematic misread repeats, and a loop would burn vision
-            # calls to arrive at the same red block.
-            logger.info(
-                "read_file_mrz_reread",
-                failing=_failing_members(mrz),
-                telegram_id=ctx.telegram_id,
-            )
-            again = await service.read(
-                telegram_id=ctx.telegram_id,
-                prompt=read_prompt
-                + _REREAD_SUFFIX.format(failing=_failing_members(mrz)),
-                file_id=ctx.file_id,
-                surface=surface,
-            )
-            again_mrz = _mrz_checks(again.fields)
-            if again_mrz["all_ok"]:
-                # The second reading validates — it replaces the first entirely.
-                facts, mrz = again, again_mrz
-                payload |= {
-                    "doc_type": facts.doc_type,
-                    "fields": facts.fields,
-                    "structured": facts.structured,
-                    "parse_ok": facts.parse_ok,
-                }
-        payload["mrz_checks"] = mrz
-        checks = passport_date_checks(facts.fields, today=business_today())
-        if checks is not None:
-            # fix-1 #2: relative-date facts computed by CODE — the brain
-            # STATES them, never computes (models fail temporal arithmetic).
-            payload["date_checks"] = dataclasses.asdict(checks)
+        await _apply_passport_checks(
+            service,
+            facts=facts,
+            payload=payload,
+            read_prompt=read_prompt,
+            file_id=file_id,
+            telegram_id=ctx.telegram_id,
+            surface=surface,
+        )
     return {
         "content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False)}]
     }

@@ -45,6 +45,7 @@ def make_tool_context() -> Callable[..., ToolContext]:
         telegram_id: int = 1,
         file_id: str | None = None,
         file_kind: str | None = None,
+        contact_id: int | None = None,
     ) -> ToolContext:
         return ToolContext(
             telegram_id=telegram_id,
@@ -54,6 +55,7 @@ def make_tool_context() -> Callable[..., ToolContext]:
             surface=surface,
             file_id=file_id,
             file_kind=file_kind,
+            contact_id=contact_id,
         )
 
     return _make

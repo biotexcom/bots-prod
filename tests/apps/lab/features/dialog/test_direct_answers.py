@@ -156,8 +156,8 @@ def test_a_second_look_at_the_same_file_is_refused() -> None:
 
     ctx = _ctx()
 
-    assert _refuse_second_look(ctx) is None  # the first look goes through
-    refusal = _refuse_second_look(ctx)
+    assert _refuse_second_look(ctx, ctx.file_id) is None  # the first look goes through
+    refusal = _refuse_second_look(ctx, ctx.file_id)
 
     assert refusal is not None
     assert "already read" in refusal["content"][0]["text"]
@@ -173,8 +173,8 @@ def test_the_cap_is_per_file_not_per_turn() -> None:
     second = _ctx("AgAC2")
     object.__setattr__(second, "signals", signals)
 
-    assert _refuse_second_look(first) is None
-    assert _refuse_second_look(second) is None
+    assert _refuse_second_look(first, first.file_id) is None
+    assert _refuse_second_look(second, second.file_id) is None
 
 
 def test_the_refusal_is_said_to_the_model_not_swallowed() -> None:

@@ -275,3 +275,106 @@ async def test_a_passport_without_an_mrz_is_a_fact_not_a_failure(
 
     assert payload["mrz_checks"] == {"present": False}
     assert svc.read.await_count == 1  # nothing to re-read
+
+
+class _ReqScope:
+    """ctx.container() → async-CM request scope resolving FilesRepository."""
+
+    def __init__(self, record: Any) -> None:
+        self._record = record
+
+    def __call__(self) -> "_ReqScope":
+        return self
+
+    async def __aenter__(self) -> "_ReqScope":
+        return self
+
+    async def __aexit__(self, *_a: object) -> bool:
+        return False
+
+    async def get(self, _t: type) -> Any:
+        files = AsyncMock()
+        files.by_id.return_value = self._record
+        return files
+
+
+async def test_read_file_reads_a_stored_file_by_marker_number(
+    make_tool_context: Callable[..., ToolContext],
+) -> None:
+    # Live gap 2026-08-11 (`read_file_no_file_id`): a hint arrives on a
+    # TEXT-only turn — the `file` marker number is how the hand addresses the
+    # stored file, exactly as place_file already does.
+    import types as _types
+
+    import libs.llm.mcp.tools.read_file as rf
+
+    clear_registry()
+    importlib.reload(rf)
+    tool = next(t for t in all_tools() if t.name == "read_file")
+    assert "file" in tool.input_schema["properties"]
+
+    svc = AsyncMock()
+    svc.read.return_value = DocumentFacts(
+        doc_type="analysis_form", fields={}, parse_ok=True, raw="{}"
+    )
+    ctx = make_tool_context(
+        role=None, surface=Surface.LAB_OPERATOR, file_id=None, contact_id=21
+    )
+    record = _types.SimpleNamespace(id=153, telegram_file_id="TG153", contact_id=21)
+    container = MagicMock()
+    container.return_value = _ReqScope(record)  # ctx.container() → request scope
+    container.get = AsyncMock(return_value=svc)
+    object.__setattr__(ctx, "container", container)
+
+    result = await tool.run({"prompt": "re-read: cytology", "file": 153}, ctx)
+    assert "is_error" not in result
+    assert svc.read.call_args.kwargs["file_id"] == "TG153"
+    clear_registry()
+
+
+async def test_read_file_refuses_a_foreign_girls_marker_number(
+    make_tool_context: Callable[..., ToolContext],
+) -> None:
+    """IDOR belt: another girl's file number answers exactly like a missing
+    file — no cross-topic reads, no enumeration oracle."""
+    import types as _types
+
+    import libs.llm.mcp.tools.read_file as rf
+
+    clear_registry()
+    importlib.reload(rf)
+    tool = next(t for t in all_tools() if t.name == "read_file")
+
+    ctx = make_tool_context(
+        role=None, surface=Surface.LAB_OPERATOR, file_id=None, contact_id=21
+    )
+    foreign = _types.SimpleNamespace(id=154, telegram_file_id="TG154", contact_id=99)
+    container = MagicMock()
+    container.return_value = _ReqScope(foreign)
+    object.__setattr__(ctx, "container", container)
+
+    result = await tool.run({"prompt": "re-read", "file": 154}, ctx)
+    assert result.get("is_error")
+    assert "no stored file" in result["content"][0]["text"]
+    clear_registry()
+
+
+async def test_read_file_refuses_an_unknown_marker_number(
+    make_tool_context: Callable[..., ToolContext],
+) -> None:
+    import libs.llm.mcp.tools.read_file as rf
+
+    clear_registry()
+    importlib.reload(rf)
+    tool = next(t for t in all_tools() if t.name == "read_file")
+
+    ctx = make_tool_context(role=None, surface=Surface.LAB_OPERATOR, file_id=None)
+    scope = _ReqScope(None)
+    container = MagicMock()
+    container.return_value = scope
+    object.__setattr__(ctx, "container", container)
+
+    result = await tool.run({"prompt": "re-read", "file": 999}, ctx)
+    assert result.get("is_error")
+    assert "999" in result["content"][0]["text"]
+    clear_registry()
