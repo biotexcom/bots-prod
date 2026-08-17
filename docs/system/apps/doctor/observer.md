@@ -1,4 +1,20 @@
 # System — observer proposals (conveyor-2-messaging, f7)
+
+> **REWORKED 2026-08-17 — the no-button rework (owner's live order).** On the
+> DOCTOR surface everything below about confirm screens, ✅ presses, press
+> gates, proposal fates and relays is RETIRED: the brain now records a rights
+> holder's pronounced decision through `record_response` / `record_decision`
+> in the same batch turn (the cited-author rights check is the whole
+> authorization), closes with a one-line human acknowledgement, and the
+> doctor⇄manager correspondence no longer flows through the bot (the manager
+> writes in the doctor group herself; `propose_relay` + `RelayExecutor` are
+> deleted). The verdict surface commits quietly
+> (`DoctorBoardService.commit_verdict_quiet`: card repaints + a forced
+> two-step topic retitle + `VERDICT_COMMITTED` with `text=""` — no record
+> message, nothing for a rebuild to resurrect). The LAB surface still uses
+> the confirm machinery described here. This file awaits its full rewrite;
+> until then read every doctor-side row below as HISTORY.
+
 Technical twin of the silent-observer layer over BOTH group surfaces (doctor + lab): the brain stops leading dialogs and raises PROPOSALS — every raise persists a fate row in `call_bot.observer_proposals`, ✅ commits what is on screen, relays execute as pure code from the row payload, and the manager gets a per-girl inbox of doctor messages. Source of truth: `libs/flows/observer_proposals.py` + `apps/doctor/` + `apps/lab/features/dialog/` + `apps/potential/`.
 Cross-links: `system/apps/doctor/questions.md` (f9 — the `pre_entry` kind), `system/apps/doctor/verdict.md` (the verdict commit chain), `system/apps/doctor/core.md`, `system/libs/flows/topic-turns.md`, `system/apps/potential/events-catalog.md`, `system/apps/potential/producer-dialog.md`, `system/apps/doctor/logging-events.md`.
 

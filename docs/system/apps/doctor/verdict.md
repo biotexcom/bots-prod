@@ -1,5 +1,19 @@
 # System — doctor verdict (conveyor-2-verdict, ф5 + group engine ф5а + observer f7)
-Technical twin of the verdict flow: the doctor pronounces IN WORDS in the girl's topic — the silent-observer brain classifies the batch (no kind buttons since f7), raises a confirm proposal, the ✅ press is matrix-gated per decision kind + code-verified cited author, `record_response` enforces the kind-dependent invariants (policy B), the `doctor_verdict` event carries motivation + evidence, the normalized verdict posts as an ordinary topic message (never pinned since fix-4), and the manager card closes its blue line. Source of truth: `apps/doctor/` + `apps/potential/services/track_state/compute_doctor_{1st,2nd}.py`.
+
+> **REWORKED 2026-08-17 — the no-button rework (owner's live order).** The
+> confirm proposal and the ✅ press are GONE: the brain calls
+> `record_response` directly in the batch turn the moment a rights holder
+> (doctor / chief doctor; nurse for repeat-entry only) pronounces the final
+> decision — the cited-author rights check inside the tool is the whole
+> authorization. The tool itself then runs
+> `DoctorBoardService.commit_verdict_quiet` (card repaints + forced two-step
+> topic retitle 🟢/🔴/🤒🧪 + `VERDICT_COMMITTED` with `text=""`); NO verdict
+> record message is posted — the brain's one-line human close («Записал: …»)
+> is the only text the room sees, and a re-pronouncement records afresh and
+> replaces. Press-gate / confirm rows below are HISTORY until this file's
+> full rewrite.
+
+Technical twin of the verdict flow: the doctor pronounces IN WORDS in the girl's topic — the silent-observer brain classifies the batch, `record_response` enforces the kind-dependent invariants (policy B) and the cited author's rights, the `doctor_verdict` event carries motivation + evidence, and the manager card closes its blue line. Source of truth: `apps/doctor/` + `apps/potential/services/track_state/compute_doctor_{1st,2nd}.py`.
 Cross-links: `system/apps/doctor/core.md`, `system/apps/doctor/observer.md` (the f7 proposal lifecycle), `system/apps/doctor/logging-events.md`, `system/libs/flows/topic-turns.md`, `system/apps/potential/track-b.md`, `system/apps/potential/events-catalog.md`.
 
 ## Screens ↔ files
