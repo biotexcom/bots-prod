@@ -183,7 +183,8 @@ async def test_with_a_collected_set_every_submission_rides_along(
     delivery.deliver.assert_awaited_once()
     messages = delivery.deliver.await_args.kwargs["messages"]
     posted_files = [item.file_id for m in messages for item in m.items]
-    assert posted_files == ["uzi-1", "blood-1"]
+    # Owner 2026-08-17 (the silent pack): analyses ride first, УЗИ after.
+    assert posted_files == ["blood-1", "uzi-1"]
     # ...into the question's own topic, not a new case surface.
     assert delivery.deliver.await_args.kwargs["thread_id"] == 777
     board.open_case_surface.assert_not_awaited()

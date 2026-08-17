@@ -23,7 +23,6 @@ from google.api_core.exceptions import GoogleAPIError
 from google.auth.exceptions import GoogleAuthError
 
 from apps.doctor.features.board.templates import DoctorBoardTemplates
-from apps.doctor.services.analysis_categories import CATEGORY_ORDER, category_of
 from libs.doctor_link import RoundKindLiteral
 from libs.lab_link import CollectedParameter, CollectedSet, CollectedSlot
 from libs.models.enums import FileKind
@@ -57,6 +56,10 @@ class DeliveryItem:
     # naming source for checklist, files and summaries.
     label_ru: str = ""
     display_filename: str | None = None
+    # Owner 2026-08-17: the ONLY text in the whole pack — «⚠️ + the fact» under
+    # the file that carries a finding. Empty for every clean file and always
+    # for videos/анкета pages.
+    caption: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,81 +151,6 @@ def _has_follicles(slots: list[CollectedSlot]) -> bool:
     return any("фолликул" in p.name.lower() for slot in slots for p in slot.parameters)
 
 
-def _main_uzi_message(
-    ultrasound_slots: list[CollectedSlot],
-) -> DeliveryMessage | None:
-    """THE ultrasound message: every бланк and the video, in ONE album, with the
-    whole ultrasound text as its caption (F2-55-доп-2, the owner's live ПРОБА-6).
-
-    Order is бланки → video LAST, so the caption — which the post seam hangs on
-    the album's last item — lands under the whole pack. Until fix-4 the video
-    came FIRST and every бланк with a finding travelled as its own message.
-
-    Findings ride VERBATIM: the sonographer's «Заключение» and «Рекомендовано»
-    are never paraphrased (the creativity boundary of F2-59 §3)."""
-    clean = [s for s in ultrasound_slots if not s.has_finding]
-    findings = [s for s in ultrasound_slots if s.has_finding]
-    video_items = [
-        it for s in ultrasound_slots for it in _items(s) if it.kind == "video"
-    ]
-    blank_items = [
-        it for s in (*clean, *findings) for it in _items(s) if it.kind != "video"
-    ]
-    any_blank = bool(blank_items)
-    items = tuple(blank_items + video_items)
-    if not items:
-        return None
-    if not video_items:
-        # F2-56 delivery half — a BELT, not a gate (clarify #10). fix-3's intake
-        # gate makes «собрано» impossible without the УЗИ video and
-        # `collected_set()` returns only filled slots, so this pack is
-        # unreachable by construction. If it ever appears, the gate regressed:
-        # page it instead of shipping an incomplete ultrasound to the doctor.
-        # NEVER a raise — an unreachable state must not kill a live dispatch.
-        logger.error(
-            "doctor_delivery_missing_video",
-            slot_ids=[s.slot_id for s in ultrasound_slots],
-        )
-    verdict = (
-        DoctorBoardTemplates.findings_count(len(findings))
-        if findings
-        else DoctorBoardTemplates.all_zones_clean()
-    )
-    head = (
-        f"<b>{DoctorBoardTemplates.uzi_header()}</b>"
-        f" — {DoctorBoardTemplates.video_plus_conclusions(len(blank_items))} {verdict}"
-    )
-    lines = [head]
-    for slot in findings:
-        lines.extend(_finding_lines(slot))
-    key = _key_numbers(clean)
-    if key:
-        # The zone's own numbers under its own label, the owner's «**Малый
-        # таз:** эндометрий 8 мм …» shape.
-        pelvic = next((s for s in clean if s.slot_id.startswith("us_pelvis")), None)
-        lines.append(
-            f"<b>{html.escape(_zone_name(pelvic))}:</b> {key}" if pelvic else key
-        )
-    clean_labels = ", ".join(html.escape(_zone_name(s)) for s in clean)
-    if clean_labels and findings:
-        lines.append(
-            f"<b>{clean_labels}</b> — {DoctorBoardTemplates.no_echo_pathology()}"
-        )
-    if video_items and not any_blank:
-        lines.append(DoctorBoardTemplates.no_uzi_conclusion_warn())
-    # F2-58's ONE surviving check (§2.4): a pelvic protocol without its
-    # endometrium or its follicles is an anomaly in 228/229 and 222/229 real
-    # protocols respectively — the doctor is told, he is not guessed for.
-    expects_pelvic = any(s.slot_id.startswith("us_pelvis") for s in ultrasound_slots)
-    if expects_pelvic and not _has_endometrium(ultrasound_slots):
-        lines.append(DoctorBoardTemplates.no_endometrium_warn())
-    if expects_pelvic and not _has_follicles(ultrasound_slots):
-        lines.append(DoctorBoardTemplates.no_follicles_warn())
-    return DeliveryMessage(
-        items=items, caption="\n".join(lines), carries_video=bool(video_items)
-    )
-
-
 # Owner 2026-07-26: the УЗИ caption calls a zone by its organ, not the panel's
 # full «УЗИ …» position name — the block header already says УЗИ once. ONLY the
 # caption uses these; filenames and the card checklist keep the full `label_ru`.
@@ -265,38 +193,69 @@ def _deviation_line(param: CollectedParameter) -> str:
     return f"{head} — {DoctorBoardTemplates.norm_prefix()} {ref}"
 
 
-def _analyses_message(slots: list[CollectedSlot]) -> DeliveryMessage | None:
-    """ONE message for every analysis of the round (F2-55-доп-2).
+def _slot_warn_lines(slot: CollectedSlot) -> list[str]:
+    """The ⚠️ lines ONE slot contributes to its file's caption (owner
+    2026-08-17: the fact alone — no zone name, no headers; the file the reader
+    is looking at IS the context). Clean slot → no lines."""
+    if slot.kind == "analysis":
+        return [_deviation_line(p) for p in slot.parameters if p.flag != "normal"]
+    if not slot.has_finding:
+        return []
+    head = "⚠️"
+    if slot.conclusion:
+        head += f" {html.escape(slot.conclusion)}"
+    lines = [head]
+    if slot.recommendation:
+        prefix = DoctorBoardTemplates.recommended_prefix()
+        lines.append(f"{prefix} {html.escape(slot.recommendation)}")
+    return lines
 
-    Replaces the old shape — a caption on the FIRST clean pack plus a separate
-    message per deviating analysis («типо реплай зачем?», the owner). Now: all
-    files ride together (the post seam batches them into albums of ten and hangs
-    this caption under the LAST one), deviations lead, and the rest is grouped
-    under medical headings. A deviating analysis is NOT repeated in its norm
-    group — «один анализ — одно место в сводке»."""
-    items = [it for s in slots for it in _items(s)]
-    if not items:
-        return None
-    deviations = [p for s in slots for p in s.parameters if p.flag != "normal"]
-    verdict = (
-        DoctorBoardTemplates.deviations_count(len(deviations))
-        if deviations
-        else DoctorBoardTemplates.all_in_norm()
-    )
-    head = (
-        f"🩸 <b>{DoctorBoardTemplates.analyses_header()}</b>"
-        f" — {DoctorBoardTemplates.positions_count(len(slots))} {verdict}"
-    )
-    lines = [head, *(_deviation_line(p) for p in deviations)]
-    clean = [s for s in slots if all(p.flag == "normal" for p in s.parameters)]
-    for category in CATEGORY_ORDER:
-        labels = [
-            html.escape(s.label_ru) for s in clean if category_of(s.slot_id) is category
-        ]
-        if labels:
-            title = DoctorBoardTemplates.analysis_category(category.value)
-            lines.append(f"<b>{title}:</b> {', '.join(labels)}")
-    return DeliveryMessage(items=tuple(items), caption="\n".join(lines))
+
+def _pelvic_protocol_warns(ultrasound: list[CollectedSlot]) -> list[str]:
+    """F2-58's surviving belts, now as ⚠️ lines on the PELVIC file itself: a
+    pelvic protocol without its endometrium / follicle numbers is an anomaly in
+    ~228/229 real protocols — the doctor is told, he is not guessed for."""
+    expects_pelvic = any(s.slot_id.startswith("us_pelvis") for s in ultrasound)
+    if not expects_pelvic:
+        return []
+    warns: list[str] = []
+    if not _has_endometrium(ultrasound):
+        warns.append(DoctorBoardTemplates.no_endometrium_warn())
+    if not _has_follicles(ultrasound):
+        warns.append(DoctorBoardTemplates.no_follicles_warn())
+    return warns
+
+
+def _files_with_captions(
+    slots: list[CollectedSlot],
+    *,
+    extra_by_slot: dict[str, list[str]] | None = None,
+) -> list[DeliveryItem]:
+    """Unique files in slot order, each wearing ITS OWN ⚠️ caption.
+
+    Owner 2026-08-17: one file — one attachment, whatever number of cells it
+    filled (the 28-attachments / 5-videos duplication, live 2026-08-10). A file
+    serving several slots merges every slot's ⚠️ lines into one caption; a
+    slot's lines ride its FIRST file only (the pages of one slot must not
+    repeat them)."""
+    extra_by_slot = extra_by_slot or {}
+    order: list[str] = []
+    items: dict[str, DeliveryItem] = {}
+    captions: dict[str, list[str]] = {}
+    for slot in slots:
+        warns = _slot_warn_lines(slot) + extra_by_slot.get(slot.slot_id, [])
+        for i, it in enumerate(_items(slot)):
+            if it.file_id not in items:
+                items[it.file_id] = it
+                captions[it.file_id] = []
+                order.append(it.file_id)
+            if i == 0 and warns:
+                captions[it.file_id].extend(warns)
+                warns = []
+    return [
+        dataclasses.replace(items[fid], caption="\n".join(captions[fid]))
+        for fid in order
+    ]
 
 
 def compose_delivery(
@@ -305,39 +264,53 @@ def compose_delivery(
     supplement: str | None = None,
     round_kind: RoundKindLiteral = "primary",
 ) -> tuple[DeliveryMessage, ...]:
-    """Compose the ordered doctor delivery. Order: 1 main УЗИ pack → 2 finding
-    бланки → 3 clean-analysis packs → 4 deviation analyses → 5 анкета pack →
-    6 supplement (ф6 doctor-2 «Заключение 1-го врача», text-only). On a secondary
-    round the анкета pack is skipped (ф6 T9 §4.9 — the doctor already has it)."""
+    """Compose the ordered doctor delivery (owner 2026-08-17 — the silent pack).
+
+    ONE continuous file list — analyses, then УЗИ conclusions, then the
+    video(s) — plus the анкета as its own album. The ONLY text anywhere is the
+    per-file «⚠️ + fact» caption on files that carry findings; clean files,
+    videos and анкета pages are bare, and there are NO pack headers or
+    summaries of any kind. Every unique file rides exactly once. On a
+    secondary round the анкета is skipped (ф6 T9 §4.9 — the doctor has it);
+    the doctor-1 supplement still rides last as a text-only message."""
     ultrasound = [s for s in cs.slots if s.kind == "ultrasound"]
     analyses = [s for s in cs.slots if s.kind == "analysis" and not s.is_document]
     anketa = [s for s in cs.slots if s.is_document]
 
-    messages: list[DeliveryMessage] = []
-    main = _main_uzi_message(ultrasound)
-    if main is not None:
-        messages.append(main)
+    pelvic_warns = _pelvic_protocol_warns(ultrasound)
+    pelvic_slot = next(
+        (s for s in ultrasound if s.slot_id.startswith("us_pelvis")), None
+    )
+    extra = {pelvic_slot.slot_id: pelvic_warns} if pelvic_slot and pelvic_warns else {}
 
-    analyses_message = _analyses_message(analyses)
-    if analyses_message is not None:
-        messages.append(analyses_message)
+    analysis_items = _files_with_captions(analyses)
+    uzi_items = _files_with_captions(ultrasound, extra_by_slot=extra)
+    blanks = [it for it in uzi_items if it.kind != "video"]
+    videos = [
+        dataclasses.replace(it, caption="")  # a video NEVER carries text
+        for it in uzi_items
+        if it.kind == "video"
+    ]
+    if ultrasound and not videos:
+        # F2-56 delivery half — a BELT, not a gate (clarify #10): «собрано» is
+        # impossible without the УЗИ video, so this pack is unreachable by
+        # construction. If it appears, the gate regressed — page it, never
+        # raise (an unreachable state must not kill a live dispatch).
+        logger.error(
+            "doctor_delivery_missing_video",
+            slot_ids=[s.slot_id for s in ultrasound],
+        )
+
+    messages: list[DeliveryMessage] = []
+    main_items = tuple(analysis_items + blanks + videos)
+    if main_items:
+        messages.append(
+            DeliveryMessage(items=main_items, caption="", carries_video=bool(videos))
+        )
 
     anketa_items = tuple(it for s in anketa for it in _items(s))
     if anketa_items and round_kind != "secondary":
-        # F2-55-доп-2: the pages as one named album under EXACTLY one line.
-        # The hard-facts digest the ledger also specifies there is NOT DONE and
-        # will not be: it needs parsed questionnaire fields, and the owner
-        # cancelled questionnaire parsing outright on 2026-07-25 («и вообще
-        # забудь за анкету»). Plan §2.4 / the hand-off record it as CLOSED.
-        messages.append(
-            DeliveryMessage(
-                items=anketa_items,
-                caption=(
-                    f"📋 <b>{DoctorBoardTemplates.anketa_header()}</b>"
-                    f" — {DoctorBoardTemplates.sheets_count(len(anketa_items))}"
-                ),
-            )
-        )
+        messages.append(DeliveryMessage(items=anketa_items, caption=""))
     if supplement:
         # ф6 §4.6-9: the doctor-1 conclusion rides last as a text-only message.
         messages.append(DeliveryMessage(items=(), caption=supplement))

@@ -1428,12 +1428,15 @@ class DoctorBoardService:
         chunk: tuple[DeliveryItem, ...],
         caption: str,
     ) -> list[PostedFile]:
-        # F2-55 (owner's live «ПРОБА-2»): the caption rides the LAST item, so
-        # Telegram renders it UNDER the whole pack; on the first item it landed
-        # MID-pack (the live 18:46 screenshots).
+        # Owner 2026-08-17 (the silent pack): each item wears ITS OWN «⚠️ +
+        # fact» caption, visible right under its file in the feed. A message-
+        # level caption (the supplement path) still rides the LAST item — F2-55
+        # proved Telegram renders that under the whole pack.
         last = len(chunk) - 1
         media = [
-            _album_media(it, caption if (caption and i == last) else None)
+            _album_media(
+                it, it.caption or (caption if (caption and i == last) else None)
+            )
             for i, it in enumerate(chunk)
         ]
         msgs = await self._sender.send_media_group(
@@ -1443,7 +1446,7 @@ class DoctorBoardService:
             PostedFile(
                 file_id=_posted_file_id(it, m),
                 kind=it.kind,
-                caption=caption if i == last else "",
+                caption=it.caption or (caption if i == last else ""),
                 message_id=m.message_id,
             )
             for i, (it, m) in enumerate(zip(chunk, msgs, strict=True))
@@ -1487,12 +1490,12 @@ class DoctorBoardService:
             # fix-4 F2-55-доп-2: a lone file is renamed too — this site used to
             # ignore `upload_path` entirely and post the raw id.
             file_id=_media_source(item),
-            caption=caption or None,
+            caption=item.caption or caption or None,
         )
         return PostedFile(
             file_id=_posted_file_id(item, msg),
             kind=item.kind,
-            caption=caption,
+            caption=item.caption or caption,
             message_id=msg.message_id,
         )
 

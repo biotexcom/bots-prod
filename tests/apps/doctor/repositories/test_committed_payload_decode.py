@@ -19,7 +19,13 @@ from apps.doctor.repositories.case_repo import _committed_from_payload
 
 
 def _legacy(glyphs: str) -> dict[str, Any]:
-    return {"round_no": 1, "kind": "approved", "text": "т", "tail": "", "glyphs": glyphs}
+    return {
+        "round_no": 1,
+        "kind": "approved",
+        "text": "т",
+        "tail": "",
+        "glyphs": glyphs,
+    }
 
 
 @pytest.mark.parametrize(

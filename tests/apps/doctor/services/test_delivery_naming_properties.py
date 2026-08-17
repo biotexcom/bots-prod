@@ -49,9 +49,7 @@ def test_whitespace_is_collapsed_and_stripped(label: str, kind: str) -> None:
 
 
 @given(label=_LABELS, kind=_KINDS)
-def test_distinct_slots_never_collide_inside_one_album(
-    label: str, kind: str
-) -> None:
+def test_distinct_slots_never_collide_inside_one_album(label: str, kind: str) -> None:
     """clarify #9: names must stay unique inside one album — every (index,
     paged) slot form of ONE label yields a distinct filename."""
     names = [
