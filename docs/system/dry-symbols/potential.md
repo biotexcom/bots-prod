@@ -1,13 +1,13 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: eb4897d54 · symbols 978 · documented 287 · undocumented 691 -->
+<!-- generated: 09d0c5bff · symbols 980 · documented 289 · undocumented 691 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
 `action_word(icon) -> str` · `apps/potential/services/report/templates/detail.py:64`
 
 ## active
-`active_circle(due, today) -> str` — Circle for an ACTIVE stage sub-card: 🟡 upcoming / 🟠 overdue. · `apps/potential/features/potential_pipeline/render/track_line.py:186`
+`active_circle(due, today) -> str` — Circle for an ACTIVE stage sub-card: 🟡 upcoming / 🟠 overdue. · `apps/potential/features/potential_pipeline/render/track_line.py:206`
 `active_labs() -> list[LabRow]` · `apps/potential/repositories/lab_partners_reader.py:29`
 
 ## analyses
@@ -129,10 +129,10 @@
 `btn_treatment() -> str` · `apps/potential/features/potential_pipeline/templates/track_b_menu.py:18`
 
 ## build
-`build_admission_question_line(question, icon, today) -> TrackLine | None` — Change 16: the performer's line when an ADMISSION question owns it. · `apps/potential/features/potential_pipeline/render/track_line.py:55`
+`build_admission_question_line(question, icon, today) -> TrackLine | None` — Change 16: the performer's line when an ADMISSION question owns it. · `apps/potential/features/potential_pipeline/render/track_line.py:56`
 `build_advisor_context(contact_id, telegram_id) -> str` · `apps/potential/services/protocols.py:503`
 `build_advisor_context(contact_id, telegram_id, scope) -> str` · `apps/potential/services/advisor_context.py:560`
-`build_all_track_lines(card, today) -> list[TrackLine]` — S32 Bug 1 fix: build ALL track lines from ALL tracks. · `apps/potential/features/potential_pipeline/render/track_line.py:196`
+`build_all_track_lines(card, today) -> list[TrackLine]` — S32 Bug 1 fix: build ALL track lines from ALL tracks. · `apps/potential/features/potential_pipeline/render/track_line.py:216`
 `build_analyses_lines(state, today) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_b_analyses_line.py:76`
 `build_archive_confirm_keyboard(contact_id) -> InlineKeyboardMarkup` — Single `[◀ К списку]` row using the existing BACK_TO_LIST callback. · `apps/potential/features/potential_pipeline/render/archive_confirm.py:58`
 `build_archive_confirm_text(card) -> str` — Header + body for the 'В архиве' confirmation card. · `apps/potential/features/potential_pipeline/render/archive_confirm.py:41`
@@ -145,9 +145,9 @@
 `build_coke_track_line(coke, today, prev_close) -> TrackLine | None` · `apps/potential/features/potential_pipeline/render/track_a_line.py:36`
 `build_detail_rows(contact, events, now, folded) -> list[RowOut]` · `apps/potential/services/report/detailed_rows.py:631`
 `build_dif_line(state, today) -> TrackLine | None` · `apps/potential/features/potential_pipeline/render/track_d_line.py:18`
-`build_doctor_1st_lines(state, treatment, today, plan, both_remaining, question) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_b_doctor_1st_line.py:84`
-`build_doctor_2nd_lines(state, today, plan, both_remaining, question) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_b_doctor_2nd_line.py:37`
-`build_doctor_wait_line(sent_on, icon, today) -> TrackLine` — The ф4 conveyor blue «ждём заключение» wait line (SENT_TO_DOCTOR fold). · `apps/potential/features/potential_pipeline/render/track_line.py:34`
+`build_doctor_1st_lines(state, treatment, today, plan, both_remaining, question) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_b_doctor_1st_line.py:86`
+`build_doctor_2nd_lines(state, today, plan, both_remaining, question) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_b_doctor_2nd_line.py:36`
+`build_doctor_wait_line(sent_on, icon, today) -> TrackLine` — The ф4 conveyor blue «ждём заключение» wait line (SENT_TO_DOCTOR fold). · `apps/potential/features/potential_pipeline/render/track_line.py:35`
 `build_file(start, end, kind) -> ReportFile | None` · `apps/potential/services/pipeline_report_service.py:113`
 `build_filter_keyboard(active, counts, data, sub_filter, sub_counts) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/filter_view.py:65`
 `build_flight_line(state, today) -> TrackLine | None` · `apps/potential/features/potential_pipeline/render/track_d_line.py:48`
@@ -228,7 +228,7 @@
 `complete_treatment(contact_id, telegram_id, completion_date) -> int` · `apps/potential/services/protocols.py:176`
 
 ## compose
-`compose_accordion_body(summary, hints, label) -> str` — The doctor's accordion: BOLD outcome label, the brain's live summary, then · `apps/potential/features/potential_pipeline/render/track_line.py:122`
+`compose_accordion_body(summary, hints, label) -> str` — The doctor's accordion: BOLD outcome label, the brain's live summary, then · `apps/potential/features/potential_pipeline/render/track_line.py:123`
 `compose_doctors_line(names) -> str` — The `doctors:` STATE line — the clinic's doctors per program, by name. · `apps/potential/services/producer_state.py:27`
 
 ## compute
@@ -810,10 +810,12 @@
 `unknown_program(program, programs) -> str` · `apps/potential/mcp_producer_messages.py:76`
 
 ## verdict
-`verdict_label_for(verdict, has_treatment, has_retake) -> VerdictLabel | None` — Map a folded verdict + its plan to the label — ONE pure function, so the · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:302`
-`verdict_label_line(label) -> str` — `**Подходит**` — bold, own line, bilingual (F2-59, owner 2026-07-27). · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:292`
+`verdict_label_for(verdict, has_treatment, has_retake) -> VerdictLabel | None` — Map a folded verdict + its plan to the label — ONE pure function, so the · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:310`
+`verdict_label_line(label) -> str` — `**Подходит**` — bold, own line, bilingual (F2-59, owner 2026-07-27). · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:300`
+`verdict_label_text(label) -> str` — The verdict words PLAIN, for the collapsed card line (owner 2026-08-18: · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:292`
+`verdict_line_label(state, plan, stage) -> str` — The verdict words for the COLLAPSED line, bold HTML + a trailing space · `apps/potential/features/potential_pipeline/render/track_line.py:164`
 `verdict_ok_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:151`
-`verdict_opener(state, plan, stage) -> str` — F2-59: the BOLD outcome label that opens THIS doctor's accordion. · `apps/potential/features/potential_pipeline/render/track_line.py:145`
+`verdict_opener(state, plan, stage) -> str` — F2-59: the BOLD outcome label that opens THIS doctor's accordion. · `apps/potential/features/potential_pipeline/render/track_line.py:146`
 `verdict_rejected_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:174`
 `verdict_rejected_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:170`
 
@@ -908,7 +910,7 @@
 `similar_count(n) -> str` — «Похожих девушек две:» — the count line, on its own paragraph. · `apps/potential/features/potential_pipeline/templates/identity_confrontation.py:57`
 `sort_report_items(items, now, folded) -> list[_Item]` · `apps/potential/services/report/girl_sort.py:183`
 `sources_sheet_title() -> str` · `apps/potential/services/report/templates/summary.py:81`
-`status_circle(expected, today, prev_close) -> str` · `apps/potential/features/potential_pipeline/render/track_line.py:176`
+`status_circle(expected, today, prev_close) -> str` · `apps/potential/features/potential_pipeline/render/track_line.py:196`
 `strip_confirm_line(text) -> str` — Safety net: the normalizer prompt no longer appends a confirmation line, · `apps/potential/flows/text_input_cli.py:94`
 `sub_icon(sub) -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:52`
 `success(name) -> str` · `apps/potential/features/potential_pipeline/templates/transfer.py:30`
@@ -920,7 +922,7 @@
 `try_rerender_potential_card(telegram_id, contact_id, card_fetcher, session, bot, webapp_url) -> None` · `apps/potential/services/webapp_card_rerender.py:27`
 `unlink(tid) -> None` — Full cleanup for deactivation procedure (architecture §18). · `apps/potential/repositories/redis_potential_session.py:189`
 `unread_partner_message_events(events, event_type, direction, section) -> list[CandidateEvent]` — The generalized unseen fold (§D-4.8 + f7 Clarify 1): one pass collects · `apps/potential/services/track_state/fold.py:99`
-`with_riding_question(host, question) -> TrackLine` — История А (change 16): an OPEN admission question asked while the doctor's · `apps/potential/features/potential_pipeline/render/track_line.py:105`
+`with_riding_question(host, question) -> TrackLine` — История А (change 16): an OPEN admission question asked while the doctor's · `apps/potential/features/potential_pipeline/render/track_line.py:106`
 
 ## types
 `ActionIcon` · `apps/potential/features/potential_pipeline/render/action_icon.py:13`
@@ -1073,7 +1075,7 @@
 `TrackCSubAction` — Sub-card actions for Track C (Phase S6 Phase 4). · `apps/potential/features/potential_pipeline/callbacks.py:278`
 `TrackDSubAction` — Sub-card actions for Track D (Phase S16b). · `apps/potential/features/potential_pipeline/callbacks.py:305`
 `TrackKind` · `apps/potential/models/enums.py:82`
-`TrackLine` · `apps/potential/features/potential_pipeline/render/track_line.py:26`
+`TrackLine` · `apps/potential/features/potential_pipeline/render/track_line.py:27`
 `TrackStateKind` · `apps/potential/models/enums.py:89`
 `TransferTemplates` · `apps/potential/features/potential_pipeline/templates/transfer.py:6`
 `TreatmentCanceller` · `apps/potential/services/protocols.py:237`

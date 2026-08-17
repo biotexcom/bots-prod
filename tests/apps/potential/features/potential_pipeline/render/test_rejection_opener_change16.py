@@ -44,9 +44,10 @@ def test_doctor_1st_rejection_opens_with_the_bold_label() -> None:
         full_ru="Диабет у матери и её показатели — риск слишком высокий.",
     )
     (line,) = build_doctor_1st_lines(state, TreatmentState(), today=_TODAY)
-    assert line.text.startswith("🔴 🥼")
-    assert line.full_ru.startswith("**Не подходит**\n\n")
-    assert "Диабет у матери" in line.full_ru
+    # Owner 2026-08-18: the bold label rides the COLLAPSED line; the
+    # expandable keeps only the doctor's own reason.
+    assert line.text.startswith("🔴 🥼 <b>Не подходит</b> ")
+    assert line.full_ru == "Диабет у матери и её показатели — риск слишком высокий."
     # The line already carries the red circle — the body must not repeat it.
     assert "🔴" not in line.full_ru
 
@@ -59,9 +60,8 @@ def test_doctor_2nd_rejection_opens_with_the_bold_label() -> None:
         donor_full_ru="Овариальный резерв низкий, донором быть не может.",
     )
     (line,) = build_doctor_2nd_lines(state, today=_TODAY)
-    assert line.text.startswith("🔴 🥼🥼")
-    assert line.full_ru.startswith("**Не подходит**\n\n")
-    assert "Овариальный резерв" in line.full_ru
+    assert line.text.startswith("🔴 🥼🥼 <b>Не подходит</b> ")
+    assert line.full_ru == "Овариальный резерв низкий, донором быть не может."
     assert "🔴" not in line.full_ru
 
 
@@ -75,7 +75,8 @@ def test_a_rejection_without_words_is_the_label_alone() -> None:
         full_ru="",
     )
     (line,) = build_doctor_1st_lines(state, TreatmentState(), today=_TODAY)
-    assert line.full_ru == "**Не подходит**"
+    assert "<b>Не подходит</b>" in line.text
+    assert line.full_ru == ""
 
 
 def test_the_uzbek_branch_speaks_uzbek() -> None:
@@ -88,7 +89,7 @@ def test_the_uzbek_branch_speaks_uzbek() -> None:
     token = _lang_var.set("uz")
     try:
         (line,) = build_doctor_1st_lines(state, TreatmentState(), today=_TODAY)
-        assert line.full_uz.startswith("**Mos emas**\n\n")
-        assert "qandli diabet" in line.full_uz
+        assert "<b>Mos emas</b>" in line.text
+        assert line.full_uz == "Onasida qandli diabet bor."
     finally:
         _lang_var.reset(token)

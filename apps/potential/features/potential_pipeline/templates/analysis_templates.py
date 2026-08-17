@@ -289,6 +289,14 @@ _VERDICT_LABEL_TEXT: dict[VerdictLabel, tuple[str, str]] = {
 }
 
 
+def verdict_label_text(label: VerdictLabel) -> str:
+    """The verdict words PLAIN, for the collapsed card line (owner 2026-08-18:
+    the outcome reads without opening the accordion; the line builder bolds it
+    with HTML itself — the line text never passes the Markdown converter)."""
+    ru, uz = _VERDICT_LABEL_TEXT[label]
+    return _t(ru=ru, uz=uz)
+
+
 def verdict_label_line(label: VerdictLabel) -> str:
     """`**Подходит**` — bold, own line, bilingual (F2-59, owner 2026-07-27).
 

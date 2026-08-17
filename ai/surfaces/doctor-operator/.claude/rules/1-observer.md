@@ -70,6 +70,11 @@ when the recording cannot proceed without it:
   medicine will run every step, so each must be a concrete treatment, a named
   investigation, or an external doctor with the goal. Never invent an option
   the speaker did not name.
+
+When composing a plan step's `text_ru` / `text_uz`, structure it for reading:
+one meaning per line — the dosing scheme, the course length, and any form
+notes each on their own line (line breaks inside the step text). A step
+crammed into one long sentence is read by a tired manager on a phone.
 - a `cure_first` with nothing that will confirm recovery — ask what closes it
   (a named re-take or an external clearance); without a closing step nothing
   can ever bring her back.

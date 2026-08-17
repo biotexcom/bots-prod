@@ -75,6 +75,14 @@ DELETABLE_SERVICE_TYPES: frozenset[ContentType] = (
 _SERVICE_DELETE_TASKS: set[asyncio.Task[None]] = set()
 _FORBIDDEN_PAGED_CHATS: set[int] = set()
 
+# Live 2026-08-18 (the topic-recolor hunt): the «topic name edited» plaque is
+# the MESSENGER — clients repaint a topic's title FROM it. Deleting it within
+# milliseconds meant open clients kept the stale 🔵 name on every verdict
+# recolor (server-side the rename always landed). The plaque is therefore
+# deleted with a DELAY: every client applies the new name first, the junk
+# still disappears seconds later.
+_TOPIC_EDIT_PLAQUE_DELAY_S = 8.0
+
 
 def spawn_service_delete(
     bot: Bot, chat_id: int, message_id: int, content_type: str
@@ -106,6 +114,10 @@ def _log_service_delete_failure(task: asyncio.Task[None]) -> None:
 async def _delete_service_message(
     bot: Bot, chat_id: int, message_id: int, content_type: str
 ) -> None:
+    # Callers pass either the bare value or the enum's str repr — match both.
+    if ContentType.FORUM_TOPIC_EDITED.value in content_type.lower():
+        # The rename messenger — let every client apply the new title first.
+        await asyncio.sleep(_TOPIC_EDIT_PLAQUE_DELAY_S)
     try:
         await bot.delete_message(chat_id=chat_id, message_id=message_id)
     except TelegramRetryAfter as exc:

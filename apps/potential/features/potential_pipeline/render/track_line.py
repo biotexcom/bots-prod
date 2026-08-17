@@ -12,6 +12,7 @@ from apps.potential.features.potential_pipeline.templates.analysis_templates imp
     VerdictLabel,
     verdict_label_for,
     verdict_label_line,
+    verdict_label_text,
 )
 
 if TYPE_CHECKING:
@@ -158,6 +159,25 @@ def verdict_opener(
         has_retake=any(s.step == "analyses" for s in remaining),
     )
     return verdict_label_line(label) if label is not None else ""
+
+
+def verdict_line_label(
+    state: _HasVerdict, plan: VerdictPlanState, stage: PlanDoctor
+) -> str:
+    """The verdict words for the COLLAPSED line, bold HTML + a trailing space
+    (owner 2026-08-18): green circle · doctor icon · <b>Подходит и лечение</b>
+    · the date — the manager
+    reads the outcome without opening the accordion; the plan emojis live
+    INSIDE the expandable. Empty when the fold has no label (legacy states)."""
+    remaining = plan.remaining(stage)
+    label = verdict_label_for(
+        state.verdict,
+        has_treatment=any(s.step == "treatment" for s in remaining),
+        has_retake=any(s.step == "analyses" for s in remaining),
+    )
+    if label is None:
+        return ""
+    return f"<b>{verdict_label_text(label)}</b> "
 
 
 _SUCCESS_REASONS: Final[frozenset[str]] = frozenset(

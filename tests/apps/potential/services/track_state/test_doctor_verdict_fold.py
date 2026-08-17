@@ -175,7 +175,7 @@ def test_a_legacy_verdict_without_a_summary_renders_byte_identically() -> None:
     state = compute_doctor_1st([_dispatched(), _verdict(2, "approved")], now=_NOW)
     lines = build_doctor_1st_lines(state, TreatmentState(), _NOW)
     assert (
-        lines[0].full_ru == "**Подходит**"
+        "<b>Подходит</b>" in lines[0].text and lines[0].full_ru == ""
     )  # F2-59: the accordion opens with the outcome label
 
 
@@ -235,17 +235,17 @@ def test_render_smoke_bare_green_and_red_lines() -> None:
     ok = compute_doctor_1st([_dispatched(), _verdict(2, "approved")], now=_NOW)
     lines = build_doctor_1st_lines(ok, TreatmentState(), _NOW)
     assert len(lines) == 1
-    assert lines[0].text.startswith("🟢 🥼")
+    assert lines[0].text.startswith("🟢 🥼 <b>Подходит</b> ")
     assert (
-        lines[0].full_ru == "**Подходит**"
+        lines[0].full_ru == ""
     )  # F2-59: the accordion opens with the outcome label
 
     bad = compute_doctor_1st([_dispatched(), _verdict(2, "rejected")], now=_NOW)
     red = build_doctor_1st_lines(bad, TreatmentState(), _NOW)
-    assert red[0].text.startswith("🔴 🥼")
+    assert red[0].text.startswith("🔴 🥼 <b>Не подходит</b> ")
     # Change 16 item 6: a reasonless reject is its label alone, never an empty
     # accordion — every outcome names itself now, the rejection included.
-    assert red[0].full_ru == "**Не подходит**"
+    assert red[0].full_ru == ""
 
 
 def test_cure_first_line_never_hides_under_active_treatment() -> None:

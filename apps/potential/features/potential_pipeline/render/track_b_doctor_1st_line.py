@@ -16,9 +16,8 @@ from apps.potential.features.potential_pipeline.render.track_line import (
     TrackLine,
     build_admission_question_line,
     build_doctor_wait_line,
-    compose_accordion_body,
     status_circle,
-    verdict_opener,
+    verdict_line_label,
     with_riding_question,
 )
 from apps.potential.features.potential_pipeline.render.verdict_plan_hint import (
@@ -69,14 +68,17 @@ def _closed_success_lines(
     full_ru = full_uz = ""
     if state.verdict in _CONVEYOR_SUCCESS and not both_remaining:
         full_ru, full_uz = plan_hint_texts(plan.remaining("doctor_1st"))
-    # fix-4 F2-59 §2/§3: the brain's live summary opens the accordion.
-    opener = verdict_opener(state, plan, "doctor_1st")
+    # Owner 2026-08-18: the verdict words ride the COLLAPSED line in bold; the
+    # expandable carries ONLY the plan lines with their emojis — the brain's
+    # summary shows only when there is no plan to show (a bare approve), so
+    # nothing is ever said twice.
+    label = verdict_line_label(state, plan, "doctor_1st")
     return [
         TrackLine(
             sort_date=d,
-            text=f"🟢 {ActionIcon.DOCTOR_1ST.value} {fmt}",
-            full_ru=compose_accordion_body(state.composed_ru, full_ru, opener),
-            full_uz=compose_accordion_body(state.composed_uz, full_uz, opener),
+            text=f"🟢 {ActionIcon.DOCTOR_1ST.value} {label}{fmt}",
+            full_ru=full_ru or state.composed_ru,
+            full_uz=full_uz or state.composed_uz,
         )
     ]
 
@@ -135,16 +137,15 @@ def build_doctor_1st_lines(
         if d is None:
             return []
         fmt = format_day_month_short(d, today=today)
-        # Change 16 item 6: the rejection opens with its BOLD label like every
-        # other outcome — this branch used to bypass `verdict_opener` entirely,
-        # so «Не подходит» lived in the enum and reached no screen.
-        opener = verdict_opener(state, plan, "doctor_1st")
+        # Owner 2026-08-18: «Не подходит» rides the collapsed line in bold; the
+        # expandable keeps only the doctor's own reason.
+        label = verdict_line_label(state, plan, "doctor_1st")
         return [
             TrackLine(
                 sort_date=d,
-                text=f"🔴 {ActionIcon.DOCTOR_1ST.value} {fmt}",
-                full_ru=compose_accordion_body(state.full_ru, "", opener),
-                full_uz=compose_accordion_body(state.full_uz, "", opener),
+                text=f"🔴 {ActionIcon.DOCTOR_1ST.value} {label}{fmt}",
+                full_ru=state.full_ru,
+                full_uz=state.full_uz,
             )
         ]
 

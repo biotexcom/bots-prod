@@ -131,10 +131,10 @@ def test_main_card_donor_rejection_blockquote_uses_donor_full(
     text = build_main_card_text(card)
     assert "🔴 🥼🥼" in text
     # Change 16 item 6: the rejection accordion opens with its bold label.
-    assert (
-        "<blockquote expandable><b>Не подходит</b>\n\nПОЛНАЯ ПРИЧИНА</blockquote>"
-        in text
-    )
+    # Owner 2026-08-18: the bold label rides the collapsed line; the
+    # expandable keeps only the doctor's own reason.
+    assert "🔴 🥼🥼 <b>Не подходит</b>" in text
+    assert "<blockquote expandable>ПОЛНАЯ ПРИЧИНА</blockquote>" in text
 
 
 def test_main_card_doctor_1st_uses_full_not_donor_full(ru_lang: None) -> None:
@@ -170,8 +170,8 @@ def test_main_card_doctor_1st_uses_full_not_donor_full(ru_lang: None) -> None:
         mode=CardMode.NORMAL,
     )
     text = build_main_card_text(card)
-    assert (
-        "<blockquote expandable><b>Не подходит</b>\n\nПОЛНОЕ ОБЪЯСНЕНИЕ</blockquote>"
-        in text
-    )
+    # Owner 2026-08-18: the bold label rides the collapsed line; the
+    # expandable keeps only the doctor's own reason.
+    assert "<b>Не подходит</b>" in text
+    assert "<blockquote expandable>ПОЛНОЕ ОБЪЯСНЕНИЕ</blockquote>" in text
     assert "WRONG" not in text

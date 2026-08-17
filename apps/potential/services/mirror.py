@@ -250,13 +250,13 @@ class MirrorService:
         if manager_id is None:
             return  # nobody owns her — nothing is open on any screen
         if _mirror_skip_manager.get() == manager_id:
-            logger.debug(
+            logger.info(
                 "mirror_push_skipped", contact_id=contact_id, reason="own_press"
             )
             return
         main_msg_id, ui = await deps.session.get_handler_state(int(manager_id))
         if main_msg_id is None:
-            logger.debug(
+            logger.info(
                 "mirror_push_skipped", contact_id=contact_id, reason="no_anchor"
             )
             return
@@ -265,7 +265,7 @@ class MirrorService:
             # She is reading ANOTHER girl — nothing of hers changed on screen.
             # On the LIST there is no opened girl: the page holds many, and this
             # event belongs to one of them, so the page is repainted.
-            logger.debug(
+            logger.info(
                 "mirror_push_skipped", contact_id=contact_id, reason="card_not_open"
             )
             return
@@ -273,7 +273,7 @@ class MirrorService:
         if screen not in _REPAINTABLE:
             # SCREEN_DIALOG lands here: she is mid-sentence with the brain and
             # a card painted over that would be worse than a stale one.
-            logger.debug(
+            logger.info(
                 "mirror_push_skipped", contact_id=contact_id, reason=f"screen:{screen}"
             )
             return

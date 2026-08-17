@@ -237,8 +237,8 @@ def test_without_a_question_the_doctor_line_is_unchanged() -> None:
         composed_ru="Все анализы в норме.",
     )
     (line,) = build_doctor_1st_lines(state, TreatmentState(), today=_TODAY)
-    assert line.text == "🟢 🥼 9 авг."
-    assert line.full_ru == "**Подходит**\n\nВсе анализы в норме."
+    assert line.text == "🟢 🥼 <b>Подходит</b> 9 авг."
+    assert line.full_ru == "Все анализы в норме."
 
 
 def test_the_uzbek_branch_speaks_uzbek() -> None:

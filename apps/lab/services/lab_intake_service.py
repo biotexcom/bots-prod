@@ -680,6 +680,10 @@ class LabIntakeService:
 
         await self._repo.apply_to_snapshot(send_id, mutate)
         snap = captured[-1]
+        if result.get("ok") and "reason" not in result:
+            # Fix 9 (live acceptance): «собрано» turns the TOPIC TITLE 🟢 too —
+            # until now only the cards flipped and the title stayed 🔵 forever.
+            await self._retitle_collected(send_id, snap)
         # Report when collected AND not yet reported — covers a fresh collect AND
         # the H2 replay (an already_collected send whose earlier sink write failed).
         if result.get("ok") and not snap.collected_reported:
@@ -689,6 +693,55 @@ class LabIntakeService:
                 send_id, snap, composed_ru=composed_ru, composed_uz=composed_uz
             )
         return result
+
+    async def _retitle_collected(self, send_id: int, snap: LabSnapshot) -> None:
+        """Fix 9: rename her topic 🟢 in every room the moment «собрано» lands —
+        the minimal twin of `SendService._rename_topic` (the send service is not
+        injectable here; a third copy is the extraction trigger). Best-effort:
+        a lost rename is a lost repaint, never a lost collect."""
+        from apps.lab.features.board.render import topic_title
+
+        try:
+            send = await self._repo.get(send_id)
+            if send is None or send.topic_thread_id is None:
+                return
+            cfg = self._registry.get(send.lab_id)
+            if cfg is None:
+                return
+            surfaces = (
+                {s.room_id: s for s in await self._rooms.surfaces_for(send_id)}
+                if self._rooms is not None
+                else {}
+            )
+            manager = await self._repo.manager_pseudonym(send_id)
+            for room in cfg.rooms_in_order:
+                surface = surfaces.get(room.room_id)
+                thread_id = (surface.thread_id if surface else None) or (
+                    send.topic_thread_id
+                    if room.room_id == cfg.primary_room.room_id
+                    else None
+                )
+                if thread_id is None:
+                    continue
+                force_lang(room.language)
+                try:
+                    await self._sender.edit_forum_topic(
+                        room.group_id,
+                        thread_id,
+                        name=topic_title(
+                            send,
+                            passport_name=snap.passport_name,
+                            manager=manager,
+                            collected=snap.collected,
+                        ),
+                    )
+                except TelegramBadRequest as exc:
+                    if "not modified" not in exc.message.lower():
+                        raise
+        except _RECREATE_DEGRADE as exc:
+            logger.warning(
+                "lab_collected_retitle_failed", send_id=send_id, error=str(exc)
+            )
 
     async def _report_collected(
         self,
