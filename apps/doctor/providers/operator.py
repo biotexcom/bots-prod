@@ -41,64 +41,64 @@ class DoctorOperatorProcessManager(ClaudeProcessManager):
     """Distinct Dishka key (DI §15 — one subclass per surface manager)."""
 
 
-# fix-1 R1 — the two retry reasons, verbatim from the plan (Execute never
-# authors brain-facing wording).
+# fix-1 R1 — the retry reasons the seatbelt replays (Execute never authors
+# brain-facing wording lightly; reworked with the no-button flow).
+_RECORD_TOOLS = frozenset({"record_response", "record_decision"})
+
 _NARRATION_RETRY = (
-    "Your reply NARRATES a propose_relay call as text, but no real"
-    " propose_relay call was made this turn — a narrated call delivers"
-    " nothing. Call propose_relay NOW with the exact outgoing text, or reply"
-    " without pretending a call happened."
+    "Your reply NARRATES a recording tool call as text, but no real"
+    " record_response / record_decision call was made this turn — a narrated"
+    " call records nothing. Call the tool NOW with the decision's real"
+    " arguments, or reply without pretending a call happened."
 )
 
 _EXCUSE_RETRY = (
     "Your reply blames a tool («инструмент недоступен» / «не получилось"
     " отправить»), but you made ZERO tool calls this turn — you cannot see"
     " the infrastructure, so never diagnose it. Call the tool you need NOW"
-    " (e.g. propose_relay with the exact outgoing text); if you truly cannot"
-    " proceed, say what exactly is unclear instead of blaming a tool."
+    " (record_response / record_decision with the decision's arguments); if"
+    " you truly cannot proceed, say what exactly is unclear instead of"
+    " blaming a tool."
 )
 
 
 def doctor_claim_guard() -> ClaimGuard:
     """The said-vs-done seatbelt — THREE shapes of the same lie: the naked
     claim, the narrated call, the invented excuse (F2-13/F2-22, both
-    live-proven 2026-07-21/22).
-    `[[SILENT: proposal posted]]` is valid ONLY after a returned
-    `propose_relay` call (brain CLAUDE.md contract, drift-locked in
-    tests/apps/doctor/providers/test_operator_claim_guard.py). A claim
-    without the call is blocked once with the retry reason below; a repeat
-    violation pages the error topic instead of dropping the hand-off
+    live-proven 2026-07-21/22; reworked for the no-button flow).
+    A close that says «Записал…» is valid ONLY after a returned
+    record_response / record_decision call (brain CLAUDE.md contract,
+    drift-locked in tests/apps/doctor/providers/test_operator_claim_guard.py).
+    A claim without the call is blocked once with the retry reason below; a
+    repeat violation pages the error topic instead of dropping the decision
     silently."""
     return ClaimGuard(
         (
             ToolClaim(
-                claim_substring="[[SILENT: proposal posted",
-                required_tools=frozenset({"propose_relay"}),
+                claim_substring="Записал",
+                required_tools=_RECORD_TOOLS,
                 retry_reason=(
-                    "Your reply claims a posted proposal ([[SILENT: proposal"
-                    " posted]]), but no propose_relay call was made in this"
-                    " turn — nothing was actually posted or delivered. If the"
-                    " doctor handed something off or asked to send anything to"
-                    " the manager or the lab, call propose_relay NOW with the"
-                    " exact outgoing text; reply [[SILENT: proposal posted]]"
-                    " only after the call returns. If no relay is needed,"
-                    " reply with a silent pass stating the real reason"
-                    " instead of claiming a posted proposal."
+                    "Your reply claims a recording («Записал…»), but no"
+                    " record_response / record_decision call was made in this"
+                    " turn — nothing was actually recorded. Call the right"
+                    " tool NOW with the decision's real arguments and only"
+                    " then close with the one-line confirmation; if nothing"
+                    " was decided, reply without claiming a recording."
                 ),
                 alert_event="doctor_claim_without_tool_call",
             ),
-            # fix-1 F2-13: the NARRATED call — the reply describes a
-            # propose_relay call as prose while none was made. Each pattern
-            # NAMES the real tool (grill §5.4).
+            # fix-1 F2-13: the NARRATED call — the reply describes a recording
+            # call as prose while none was made. Each pattern NAMES the real
+            # tool (grill §5.4).
             ToolClaim(
-                claim_substring="[calling propose_relay",
-                required_tools=frozenset({"propose_relay"}),
+                claim_substring="[calling record_",
+                required_tools=_RECORD_TOOLS,
                 retry_reason=_NARRATION_RETRY,
                 alert_event="doctor_tool_call_narrated",
             ),
             ToolClaim(
-                claim_substring='<invoke name="propose_relay"',
-                required_tools=frozenset({"propose_relay"}),
+                claim_substring='<invoke name="record_',
+                required_tools=_RECORD_TOOLS,
                 retry_reason=_NARRATION_RETRY,
                 alert_event="doctor_tool_call_narrated",
             ),
@@ -122,10 +122,13 @@ def doctor_claim_guard() -> ClaimGuard:
         # about the INPUT on every reply; the duty follows from the fact by
         # rule, so this is a plain comparison — no Stop-time judgment.
         self_check=SelfReportCheck(
-            relay_tools=frozenset({"propose_relay"}),
+            # No transport exists from this room (the relay hand is deleted) —
+            # the reply itself is the only discharge (the lab precedent), and
+            # the brain reports travels_out as [] because nothing travels.
+            relay_by_reply=True,
             missing_retry_reason=(
                 "Your reply has no [[SELF: …]] line. Every reply ends with one,"
-                " as the last marker line before [[CONFIRM]] when there is one:"
+                " as the last marker line:"
                 ' [[SELF: {"rests_on": [<the #ids from THIS INPUT whose words'
                 ' your answer is built on>], "travels_out": [<the #ids whose'
                 " content is addressed to someone outside this room>]}]]."
@@ -141,11 +144,9 @@ def doctor_claim_guard() -> ClaimGuard:
             ),
             relay_retry_reason=(
                 "You reported that the content of {ids} is addressed to someone"
-                " OUTSIDE this room, yet this turn made no propose_relay call —"
-                " so those words reach nobody. Raise the relay now with the"
-                " exact outgoing text, beside whatever else this turn"
-                " produced. If you misread and nothing travels outside, correct"
-                " your [[SELF:]] report instead."
+                " OUTSIDE this room — but nothing travels from this room: no"
+                " transport exists, people write to each other directly."
+                " Correct your [[SELF:]] report to travels_out: [] and finish."
             ),
             shape_retry_reason=(
                 "Your [[SELF:]] report carries {entries} where a MESSAGE id is"
@@ -192,7 +193,7 @@ class DoctorOperatorProvider(Provider):
             )
         import apps.doctor.mcp_tools
         import apps.doctor.mcp_tools_decision
-        import apps.doctor.mcp_tools_observer  # noqa: F401 — registers propose_relay + read_case_file (f7)
+        import apps.doctor.mcp_tools_observer  # noqa: F401 — registers read_case_file (f7)
 
         cfg = build_doctor_operator_config(
             brain_dir=brain_dir,

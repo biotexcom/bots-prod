@@ -97,7 +97,6 @@ _CONTAINER_GET_EXCLUDED = re.compile(
 # call in a grandfathered file goes red, and an entry whose file drops to zero goes
 # red too (stale pin — delete the entry). Debt can only shrink.
 _CONTAINER_GET_PINS: dict[str, int] = {
-    "apps/doctor/features/dialog/handlers.py": 5,
     "apps/lab/features/board/handlers.py": 2,
     "apps/potential/features/potential_pipeline/handlers/track_b/"
     "verdict_treatment_flow.py": 1,

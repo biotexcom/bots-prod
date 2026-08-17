@@ -88,7 +88,9 @@ def test_the_relay_duty_belt_is_unwired_from_the_lab() -> None:
 def test_the_doctors_own_belts_are_untouched() -> None:
     doctor = _DOCTOR_OPERATOR_PROVIDER.read_text(encoding="utf-8")
     assert "SelfReportCheck(" in doctor
-    assert "relay_tools=" in doctor  # the doctor discharges by CALL, as before
+    # The no-button rework deleted the doctor's relay hand too — both group
+    # surfaces now discharge by REPLY (nothing travels through the bot).
+    assert "relay_by_reply=True" in doctor
 
 
 def test_the_manager_card_keeps_send_reschedule_close_and_program() -> None:

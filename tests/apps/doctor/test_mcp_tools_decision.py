@@ -105,12 +105,16 @@ class _Mocks:
 
 class _Container:
     def __init__(self, m: _Mocks) -> None:
+        from apps.doctor.services.board_service import DoctorBoardService
+
         self._by_type: dict[Any, Any] = {
             DoctorCaseRepository: m.case_repo,
             DoctorRegistry: _registry(),
             DoctorRegistryRepository: m.reg_repo,
             CandidateDoctorSink: m.sink,
             ContactByIdReader: m.contacts,
+            # The no-button flow: the tool itself runs the question cascade.
+            DoctorBoardService: AsyncMock(spec=DoctorBoardService),
         }
 
     async def get(self, key: Any) -> Any:
@@ -257,7 +261,9 @@ async def test_record_decision_rights_by_matrix() -> None:
     m2.sink.program_switched_by_doctor.assert_not_awaited()
 
 
-async def test_record_decision_not_confirmed_refuses() -> None:
+async def test_an_unconfirmed_context_commits_no_press_gate_exists() -> None:
+    # The no-button rework: the ✅-press gate is GONE — a rights holder's
+    # pronouncement records in the same batch turn.
     m = _Mocks()
     result = await _tool().run(
         {
@@ -267,8 +273,8 @@ async def test_record_decision_not_confirmed_refuses() -> None:
         },
         _ctx(_Container(m), confirmed=False),
     )
-    assert result.get("is_error")
-    m.sink.repeat_entry_decision.assert_not_awaited()
+    assert result.get("is_error") is not True
+    m.sink.repeat_entry_decision.assert_awaited_once()
 
 
 async def test_record_decision_pre_entry_deny_needs_the_reason() -> None:

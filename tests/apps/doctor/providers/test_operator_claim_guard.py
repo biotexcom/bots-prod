@@ -16,17 +16,18 @@ from apps.doctor.providers.operator import doctor_claim_guard
 _REPO = Path(__file__).resolve().parents[4]
 
 
-def test_claim_matches_relay_tool() -> None:
+def test_claim_matches_the_record_tools() -> None:
     guard = doctor_claim_guard()
     claims = guard._claims
-    # fix-1: THREE shapes of the same lie now — the naked claim (below), plus
-    # the two narrated-call patterns (F2-13). The excuse shape (F2-22) lives
-    # on `_excuses`, asserted by the drift test at the bottom.
+    # fix-1: THREE shapes of the same lie — the naked claim (below), plus the
+    # two narrated-call patterns (F2-13). The excuse shape (F2-22) lives on
+    # `_excuses`, asserted by the drift test at the bottom. Reworked with the
+    # no-button flow: the lie is now a claimed RECORDING without the call.
     assert len(claims) == 3
     claim = claims[0]
-    assert claim.claim_substring == "[[SILENT: proposal posted"
-    assert claim.required_tools == frozenset({"propose_relay"})
-    assert "propose_relay" in claim.retry_reason
+    assert claim.claim_substring == "Записал"
+    assert claim.required_tools == frozenset({"record_response", "record_decision"})
+    assert "record_response" in claim.retry_reason
     assert claim.alert_event == "doctor_claim_without_tool_call"
 
 
@@ -36,22 +37,29 @@ def test_the_guard_carries_a_live_self_check() -> None:
     # guard tests build their own check and never touch this wiring.
     check = doctor_claim_guard()._self_check
     assert check is not None
-    assert check.relay_tools == frozenset({"propose_relay"})
-    # T42 renamed it: the doctor discharges by CALL, so this stays False
-    # whatever the alternative is called.
-    assert check.relay_by_reply is False
+    # The no-button rework: no transport exists from this room, so the reply
+    # itself is the only discharge (the lab precedent) and the brain reports
+    # travels_out as [].
+    assert check.relay_tools == frozenset()
+    assert check.relay_by_reply is True
     assert check.selftalk_retry_reason  # RU surface — the check exists
     assert check.alert_event == "doctor_self_report_unbacked"
 
 
 def test_claim_substring_pinned_to_brain_contract() -> None:
-    # If the brain marker wording ever changes, the guard must change WITH it
-    # — otherwise the seatbelt is silently disarmed.
+    # The no-button rework: the brain (pure English) teaches the close stem
+    # «Recorded:» which the model renders in the dialog's OUTPUT-LANGUAGE
+    # (Russian → «Записал»), and the guard fires on THAT runtime stem. Both
+    # halves are pinned here so neither can drift silently: the brain must
+    # keep teaching the stem, and the guard must keep requiring the record
+    # tools behind it.
     brain = (_REPO / "ai/surfaces/doctor-operator/CLAUDE.md").read_text(
         encoding="utf-8"
     )
+    assert "Recorded:" in brain
     claim = doctor_claim_guard()._claims[0]
-    assert claim.claim_substring in brain
+    assert claim.claim_substring == "Записал"
+    assert claim.required_tools == frozenset({"record_response", "record_decision"})
 
 
 def test_provider_passes_guard_hooks() -> None:
@@ -67,8 +75,8 @@ def test_doctor_guard_carries_the_fix1_trigger_shapes() -> None:
     wired on the doctor provider (source grep, testing.md §27)."""
     src = (_REPO / "apps/doctor/providers/operator.py").read_text(encoding="utf-8")
     for marker in (
-        "[calling propose_relay",
-        '<invoke name="propose_relay"',
+        "[calling record_",
+        '<invoke name="record_',
         "doctor_tool_call_narrated",
         "ExcuseClaim",
         "doctor_tool_excuse_without_attempt",

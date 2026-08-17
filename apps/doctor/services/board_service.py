@@ -839,7 +839,9 @@ class DoctorBoardService:
                     ref=_file_delivered_ref(case_id, rnd.no, ref),
                     case_id=case_id,
                 )
-            if own_cv is not None:
+            if own_cv is not None and own_cv.text:
+                # An empty text = a QUIET verdict (`commit_verdict_quiet`) —
+                # it never had a record message, so a rebuild posts nothing.
                 await self._repost_round_verdict(
                     case_id, cfg, thread_id, own_cv, is_latest=is_latest
                 )
@@ -907,11 +909,16 @@ class DoctorBoardService:
         """G10's heal: a decided case whose verdict never reached the topic (a
         crash between the event and the post, or a sweep that deleted it) gets
         the verdict re-posted from the latest VERDICT_COMMITTED event — the
-        doctor-side mirror of the committed truth."""
+        doctor-side mirror of the committed truth.
+
+        A QUIET verdict (the no-button flow — `commit_verdict_quiet` stores
+        text="") never had a record message, so there is nothing to heal: the
+        empty text IS the marker, and re-posting it would resurrect the formal
+        record the flow deliberately dropped."""
         if latest is None or latest.verdict_message_id is not None:
             return
         cv = await self._case_repo.latest_verdict_committed(case_id)
-        if cv is None or cv.round_no != latest.no:
+        if cv is None or cv.round_no != latest.no or not cv.text:
             return
         posted = await self._sender.send_message(
             cfg.tg_group_id,
@@ -953,6 +960,86 @@ class DoctorBoardService:
             case_id=case_id,
             round_no=cv.round_no,
             message_id=posted.message_id,
+        )
+
+    async def commit_verdict_quiet(
+        self,
+        *,
+        case_id: int,
+        verdict: RecordedVerdict,
+        actor_id: int,
+    ) -> None:
+        """The no-button verdict surface (2026-08-17): the doctor pronounced in
+        plain words and the brain recorded at once — the brain's own short human
+        reply is the only text the room sees, so this commits the SURFACE state
+        with no record message: repaint both cards, retitle the topic with the
+        verdict glyphs, append the VERDICT_COMMITTED event with text="" (the
+        empty text tells every rebuild there is no record message to heal).
+
+        Re-pronouncing is the undo: a later call repaints and appends a fresh
+        event — the latest event is the truth every reader takes."""
+        force_ru()
+        case = await self._case_repo.get(case_id)
+        if case is None:
+            msg = f"doctor_case {case_id} not found"
+            raise ValueError(msg)
+        snapshot = await self._case_repo.read_snapshot(case_id)
+        latest = latest_round(snapshot)
+        if latest is None:
+            msg = f"doctor_case {case_id} has no round to decide"
+            raise ValueError(msg)
+        cfg = self._cfg_for_doctor(case)
+        header = snapshot.header
+        thread_id = case.topic_thread_id or 0
+        kind = verdict.kind
+        tail = verdict_tail(
+            kind, has_plan=verdict.has_treatment or verdict.has_analyses
+        )
+        glyphs = verdict_glyphs(
+            kind,
+            has_treatment=verdict.has_treatment,
+            has_analyses=verdict.has_analyses,
+        )
+        if header is not None:
+            try:
+                await self._repaint_decided(
+                    case_id=case_id,
+                    cfg=cfg,
+                    thread_id=thread_id,
+                    header=header,
+                    rnd=latest,
+                    status=doctor_status_line(
+                        kind, has_treatment=verdict.has_treatment
+                    ),
+                    glyphs=glyphs,
+                )
+            except _DEGRADE_ERRORS as exc:
+                # Surface degrades; the event below still lands (the
+                # commit_verdict_surface precedent — a repaint blip must not
+                # cost the verdict).
+                logger.error(
+                    "doctor_verdict_repaint_failed", case_id=case_id, error=str(exc)
+                )
+        await self._case_repo.insert_event(
+            case_id,
+            DoctorCaseEventType.VERDICT_COMMITTED,
+            {
+                "round_no": latest.no,
+                "kind": kind,
+                "text": "",  # quiet: no record message exists, none is healed
+                "tail": tail,
+                "glyphs": glyphs,
+                "has_treatment": verdict.has_treatment,
+                "has_analyses": verdict.has_analyses,
+            },
+            actor_id,
+        )
+        logger.info(
+            "doctor_verdict_surface_committed",
+            case_id=case_id,
+            round_no=latest.no,
+            kind=kind,
+            quiet=True,
         )
 
     async def commit_verdict_surface(

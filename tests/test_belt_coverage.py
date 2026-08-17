@@ -53,11 +53,13 @@ class BeltRow:
 
 BELT_ROWS: tuple[BeltRow, ...] = (
     BeltRow(
-        "record the verdict after ✅ (never words-only)",
+        # The no-button rework: the ✅ press is gone — the outcome truth is the
+        # tool's own commit signal, set strictly AFTER the sink insert returns.
+        "record the verdict on the rights holder's word (never words-only)",
         "doctor",
         "outcome_seatbelt",
-        "apps/doctor/features/dialog/handlers.py",
-        "outcome_ok",
+        "apps/doctor/mcp_tools.py",
+        "ctx.signals.verdict_committed = True",
     ),
     BeltRow(
         # fix-5 F2-68 case-3 (rider R3 — the belt map is a LIVING table): the
@@ -70,18 +72,20 @@ BELT_ROWS: tuple[BeltRow, ...] = (
         "decision_committed",
     ),
     BeltRow(
-        "raise the relay for a hand-off (never claim it silently)",
+        # The no-button rework: the relay hand is deleted — the claim the guard
+        # now polices is a spoken «Записал…» with no record tool call behind it.
+        "never claim a recording without the tool call",
         "doctor",
         "claim_guard",
         "apps/doctor/providers/operator.py",
-        "[[SILENT: proposal posted",
+        'claim_substring="Записал"',
     ),
     BeltRow(
         "never narrate a tool call as text",
         "doctor",
         "claim_guard",
         "apps/doctor/providers/operator.py",
-        "[calling propose_relay",
+        "[calling record_",
     ),
     BeltRow(
         "never blame an invisible tool with zero attempts",

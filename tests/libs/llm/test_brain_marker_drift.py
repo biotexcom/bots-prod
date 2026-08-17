@@ -50,9 +50,9 @@ ALL_MARKERS: frozenset[str] = frozenset(
 # emits facts lines only — so this is a per-surface baseline, not a floor
 # every brain must meet.
 BRAIN_MARKERS: dict[str, frozenset[str]] = {
-    "ai/surfaces/doctor-operator/CLAUDE.md": frozenset(
-        {"[[CONFIRM", "[[FACTS:", "[[REPLY:", "[[SILENT:", "[[TOAST:"}
-    ),
+    # The no-button rework: the doctor brain records through its tools with no
+    # confirm screens — [[CONFIRM]]/[[FACTS:]]/[[TOAST:]] left deliberately.
+    "ai/surfaces/doctor-operator/CLAUDE.md": frozenset({"[[REPLY:", "[[SILENT:"}),
     # T41 SHRANK this row, deliberately: the lab's answers post DIRECTLY now.
     # There is no confirm screen on this surface and no button to press, so a
     # brain still ending its messages with `[[CONFIRM]]` would be teaching a

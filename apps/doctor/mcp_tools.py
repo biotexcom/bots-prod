@@ -23,6 +23,7 @@ from apps.doctor.models.enums import VERDICT_REASON_CODES
 from apps.doctor.models.snapshot import DoctorCaseSnapshot
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
+from apps.doctor.services.board_service import DoctorBoardService, RecordedVerdict
 from apps.doctor.services.verdict_rights import VerdictActor, resolve_verdict_actor
 from libs.core.uzbek_latin import guard_uzbek_latin
 from libs.doctor_link import (
@@ -247,14 +248,11 @@ async def _rights(
 
 
 def _check_seam(ctx: ToolContext) -> ToolResult | None:
-    """The two CODE preconditions: the ✅ turn, and a case in the context."""
-    if not ctx.confirmed:
-        return _refuse(
-            "not confirmed",
-            "error: not confirmed — call record_response only after the person "
-            "pressed ✅ on your confirm screen",
-            ctx,
-        )
+    """The ONE code precondition: a case in the context.
+
+    The ✅-press gate is GONE (2026-08-17, the no-button rework): the brain
+    records the moment a rights holder pronounces — the rights check on the
+    cited author below is the whole authorization."""
     if ctx.case_id is None:
         logger.error("doctor_tool_record_response_no_case", manager_id=ctx.telegram_id)
         return _error(
@@ -502,6 +500,20 @@ async def _run_record_response(args: dict[str, Any], ctx: ToolContext) -> ToolRe
     ctx.signals.verdict_kind = kind.value
     ctx.signals.verdict_has_treatment = any(s.step == "treatment" for s in plan)
     ctx.signals.verdict_has_analyses = any(s.step == "analyses" for s in plan)
+    # The no-button flow (2026-08-17): the surface commit rides the tool call
+    # itself — repaint + retitle + the VERDICT_COMMITTED case event, with no
+    # formal record message (the brain's short human reply is the room's text).
+    board = await ctx.container.get(DoctorBoardService)
+    await board.commit_verdict_quiet(
+        case_id=case.id,
+        verdict=RecordedVerdict(
+            text="",
+            kind=kind,
+            has_treatment=ctx.signals.verdict_has_treatment,
+            has_analyses=ctx.signals.verdict_has_analyses,
+        ),
+        actor_id=ctx.telegram_id,
+    )
     logger.info(
         "doctor_tool_record_response_committed",
         case_id=case.id,
@@ -520,11 +532,14 @@ def register() -> None:
             AssistantTool(
                 name="record_response",
                 description=(
-                    "Record the doctor's verdict for this girl: the kind, his own "
-                    "motivation, the reason code, the evidence file numbers and the "
-                    "executable plan. Call ONLY after he pressed ✅ on your confirm "
-                    "screen. The code refuses a verdict without motivation, evidence, "
-                    "rights, or (for cure_first) a closing step."
+                    "Record the doctor's verdict for this girl the moment a rights "
+                    "holder (the duty doctor or the chief doctor) pronounces the "
+                    "final decision in the room: the kind, his own motivation, the "
+                    "reason code, the evidence file numbers and the executable "
+                    "plan. A later pronouncement replaces the recorded one — call "
+                    "again with the new decision. The code refuses a verdict "
+                    "without rights, without motivation/evidence on rejected, or "
+                    "without a closing step on cure_first."
                 ),
                 input_schema=_RESPONSE_SCHEMA,
                 roles=frozenset(),

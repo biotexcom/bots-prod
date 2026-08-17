@@ -55,7 +55,6 @@ from libs.core.config import Settings
 from libs.doctor_link import CaseBrainFacts, CaseHistoryReader
 from libs.files.capture import FileCaptureService
 from libs.flows import topic_turns
-from libs.flows.brain_dialog import BrainDialogSG
 from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
 from libs.llm.engine.document_reader import DocumentReaderService
 from libs.models.enums import Surface
@@ -69,7 +68,6 @@ from libs.providers.rooms import RoomsProvider
 from libs.providers.topic_turns import TopicTurnsProvider
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.storage.blob import BlobStore
-from libs.templates.observer import ObserverTemplates
 from libs.vision.prefetch import VisionPrefetchService
 from tests.mock_server.helpers import topic_storage_key
 
@@ -385,57 +383,6 @@ async def _wait(cond: Callable[[], bool], timeout: float = 5.0) -> None:
     await asyncio.wait_for(_poll(), timeout=timeout)
 
 
-async def _press_confirm(
-    container: AsyncContainer,
-    bot: AsyncMock,
-    *,
-    tool_args: dict[str, Any] | None,
-    user_id: int = _DOCTOR_TG,
-) -> MagicMock:
-    """✅ — rights-gated in the handler (D5); the CONFIRMED turn runs OFF-handler
-    and calls the REAL record_response with the handler-built ToolContext
-    (real tool → real invariants → real sink). `tool_args=None` = the press is
-    expected to be refused before any model turn."""
-    from libs.llm.mcp.registry import all_tools
-
-    ran = asyncio.Event()
-
-    async def confirmed_turn(*args: Any, **kwargs: Any) -> tuple[str, str | None]:
-        tool = next(t for t in all_tools() if t.name == "record_response")
-        assert tool_args is not None, "confirm turn ran for a press that must refuse"
-        await tool.run(tool_args, kwargs["tool_context"])
-        ran.set()
-        return ("Записал.", None)
-
-    handler = _handler(
-        create_doctor_dialog_router().callback_query, "on_doctor_confirm"
-    )
-    cb = _cb("flow:confirm", bot, user_id)
-    # f8a: the press gate resolves by the PRESSED message id — press the REAL
-    # proposal message (its keyboard carrier), not a fresh id.
-    from libs.flows.observer_proposals import ObserverProposalsRepo
-
-    async with container() as probe:
-        pending = await (await probe.get(ObserverProposalsRepo)).latest_pending(
-            _GROUP, _THREAD
-        )
-    if pending is not None and pending.proposal_msg_id is not None:
-        cb.message.message_id = pending.proposal_msg_id
-    async with container() as request:
-        with patch(
-            "libs.flows.brain_dialog.run_once", AsyncMock(side_effect=confirmed_turn)
-        ):
-            await handler(
-                cb,
-                state=await _topic_state(container),
-                callback_answer=MagicMock(),
-                dishka_container=request,
-            )
-            if tool_args is not None:
-                await asyncio.wait_for(ran.wait(), timeout=5)
-    return cb
-
-
 async def _verdict_events(pool: asyncpg.Pool, contact_id: int) -> list[CandidateEvent]:
     evs = await CandidateEventsRepository(pool).get_for_contact(contact_id)
     return [e for e in evs if e.event_type == EventType.DOCTOR_VERDICT]
@@ -488,10 +435,11 @@ async def _dispatch_girl(
 async def test_two_writers_one_dialog_citation_double_lock_and_fold_close(
     test_pool: asyncpg.Pool, clean_db: None, settings: Settings
 ) -> None:
-    """The design's scenario 1: a doctor + nurse burst becomes ONE batched turn
-    whose prompt carries BOTH #id-tagged lines; the nurse's ✅ is refused at the
-    press (D5 finger-half); the doctor's ✅ commits through the REAL tool with
-    the cited author verified in CODE (B1 words-half); the manager's fold closes."""
+    """The design's scenario 1, reworked for the no-button flow: a doctor +
+    nurse burst becomes ONE batched turn whose prompt carries BOTH #id-tagged
+    lines; the brain calls the REAL record_response IN that turn — the cited
+    author is verified in CODE (B1 words-half, the only lock left) — and the
+    manager's fold closes with no press anywhere."""
     await _seed_registry(test_pool)
     contact_id, send_id = await _seed_collected(test_pool)
     bot = _bot()
@@ -502,21 +450,39 @@ async def test_two_writers_one_dialog_citation_double_lock_and_fold_close(
             container, test_pool, contact_id=contact_id, send_id=send_id
         )
         assert case_id
+        file_no = snap["rounds"][-1]["file_refs"][0]["file_no"]
 
         # 2. TWO writers land within the quiet window → ONE batched brain turn
+        # whose scripted reply RECORDS through the real tool (the production
+        # shape: the tool call rides the batch turn, no confirm screen).
+        from libs.llm.mcp.registry import all_tools
+
         prompts: list[str] = []
+        doctor_mid_box: list[int] = []
 
         async def scripted(*args: Any, **kwargs: Any) -> tuple[str, str | None]:
             prompts.append(args[3])
-            return (
-                "Вердикт: сначала лечение.\n[[TOAST: Записываю вердикт…]]\n[[CONFIRM]]",
-                None,
+            tool = next(t for t in all_tools() if t.name == "record_response")
+            result = await tool.run(
+                {
+                    "kind": "cure_first",
+                    "motivation": "ОАК — гемоглобин 90, анемия",
+                    "reason_code": "hemoglobin",
+                    "evidence_file_nos": [file_no],
+                    "plan": _plan(),
+                    "authorized_by_message_id": doctor_mid_box[0],
+                },
+                kwargs["tool_context"],
             )
+            assert result.get("is_error") is not True
+            return ("Записал: сначала лечение.", None)
 
+        pins_before_verdict = bot.pin_chat_message.await_count  # card pin only
         with patch("libs.flows.brain_dialog.run_once", AsyncMock(side_effect=scripted)):
             doctor_mid = await _write(
                 container, bot, "феррум лек 1 таб 2 раза в день месяц, потом оак"
             )
+            doctor_mid_box.append(doctor_mid)
             nurse_mid = await _write(container, bot, "карта чистая", user_id=_NURSE_TG)
             await _wait(lambda: len(prompts) == 1)
             await _wait(lambda: not conductor._rt(_KEY).lock.locked())
@@ -526,49 +492,22 @@ async def test_two_writers_one_dialog_citation_double_lock_and_fold_close(
         assert f"#{nurse_mid}] Сидорова Анна (nurse):" in prompt
         assert prompt.count("INPUT:") == 1  # one batch, one picture
 
-        state = await _topic_state(container)
-        assert await state.get_state() == BrainDialogSG.in_dialog.state
-        data = await state.get_data()
-        assert data["confirm_body"] == "Вердикт: сначала лечение."
-
-        # 3. the NURSE presses ✅ → refused (f8a §4.1: she is a clinic member but
-        # not the designated presser, so the NAMED «who may press» toast).
-        nurse_cb = await _press_confirm(
-            container, bot, tool_args=None, user_id=_NURSE_TG
-        )
-        nurse_cb.answer.assert_awaited_once_with(
-            text=ObserverTemplates.press_owner_toast("Иванова Наталья")
-        )
-        assert await _verdict_events(test_pool, contact_id) == []
-
-        # 4. the DOCTOR presses ✅ — the real tool verifies the CITED author
-        file_no = snap["rounds"][-1]["file_refs"][0]["file_no"]
-        pins_before_verdict = bot.pin_chat_message.await_count  # card pin only
-        await _press_confirm(
-            container,
-            bot,
-            tool_args={
-                "kind": "cure_first",
-                "motivation": "ОАК — гемоглобин 90, анемия",
-                "reason_code": "hemoglobin",
-                "evidence_file_nos": [file_no],
-                "plan": _plan(),
-                "authorized_by_message_id": doctor_mid,
-            },
-        )
         evs = await _wait_verdict_committed(test_pool, contact_id)
         p = evs[0].payload
         assert p["kind"] == "cure_first"
         assert p["duty"] == "surrogate_verdict"
         assert p["evidence_file_ids"]  # numbers resolved to ids by the CODE
         assert p["clinician_kind"] == "doctor"  # the CITED author's right
-        assert evs[0].created_by == _DOCTOR_TG  # the presser (event-row column)
-        # fix-4 F2-59 §1: committing the verdict adds NO pin — the card pin
-        # from dispatch is the only one this journey ever makes.
+        # fix-4 F2-59 §1 + the no-button flow: committing the verdict adds NO
+        # pin and posts NO record message — the card pin from dispatch is the
+        # only one this journey ever makes.
         assert bot.pin_chat_message.await_count == pins_before_verdict
-
-        # the dialog is over on the SHARED topic state
-        await _wait_state_none(container)
+        case_committed = await test_pool.fetchval(
+            "SELECT count(*) FROM call_bot.doctor_case_events "
+            "WHERE case_id=$1 AND event_type='verdict_committed'",
+            case_id,
+        )
+        assert case_committed == 1
 
         # 5. the manager's card closes the blue line by itself
         events = await CandidateEventsRepository(test_pool).get_for_contact(contact_id)
@@ -593,16 +532,6 @@ async def _wait_verdict_committed(
     evs = await _verdict_events(pool, contact_id)
     assert len(evs) == 1
     return evs
-
-
-async def _wait_state_none(container: AsyncContainer) -> None:
-    state = await _topic_state(container)
-
-    async def _poll() -> None:
-        while await state.get_state() is not None:
-            await asyncio.sleep(0.01)
-
-    await asyncio.wait_for(_poll(), timeout=5)
 
 
 async def test_rebuild_before_send_discards_the_stale_draft(
@@ -702,9 +631,12 @@ async def test_restart_recovery_replays_the_buffered_line(
         await container.close()
 
 
-async def test_a_tool_refusal_writes_nothing_and_closes_the_dialog(
+async def test_a_tool_refusal_writes_nothing(
     test_pool: asyncpg.Pool, clean_db: None, settings: Settings
 ) -> None:
+    """The no-button flow: the brain forgets the evidence on a REJECT inside
+    its batch turn — the CODE refuses (policy B: motivation+evidence stay
+    mandatory on rejected) and NOTHING is written anywhere."""
     await _seed_registry(test_pool)
     contact_id, send_id = await _seed_collected(test_pool)
     bot = _bot()
@@ -714,39 +646,36 @@ async def test_a_tool_refusal_writes_nothing_and_closes_the_dialog(
         svc = await container.get(DoctorDispatchService)
         await svc.dispatch_one(contact_id=contact_id, send_id=send_id)
 
+        from libs.llm.mcp.registry import all_tools
+
         prompts: list[str] = []
+        refusals: list[str] = []
 
         async def scripted(*args: Any, **kwargs: Any) -> tuple[str, str | None]:
             prompts.append(args[3])
-            return ("Вердикт: лечение.\n[[TOAST: Записываю…]]\n[[CONFIRM]]", None)
+            tool = next(t for t in all_tools() if t.name == "record_response")
+            result = await tool.run(
+                {
+                    "kind": "rejected",
+                    "motivation": "анемия",
+                    "reason_code": "hemoglobin",
+                    "evidence_file_nos": [],
+                    "plan": [],
+                    "authorized_by_message_id": 100,
+                },
+                kwargs["tool_context"],
+            )
+            assert result.get("is_error") is True
+            refusals.append(str(result["content"][0]["text"]))
+            return ("[[SILENT: the code refused — evidence missing]]", None)
 
         with patch("libs.flows.brain_dialog.run_once", AsyncMock(side_effect=scripted)):
-            doctor_mid = await _write(container, bot, "лечение")
+            await _write(container, bot, "лечение")
             await _wait(lambda: len(prompts) == 1)
             await _wait(lambda: not conductor._rt(_KEY).lock.locked())
 
-        # the brain forgot the evidence on a REJECT — the CODE refuses
-        # (policy B: motivation+evidence stay mandatory on rejected).
-        await _press_confirm(
-            container,
-            bot,
-            tool_args={
-                "kind": "rejected",
-                "motivation": "анемия",
-                "reason_code": "hemoglobin",
-                "evidence_file_nos": [],
-                "plan": [],
-                "authorized_by_message_id": doctor_mid,
-            },
-        )
-        await asyncio.sleep(0.1)  # let the off-handler coro settle
-
+        assert refusals and "evidence" in refusals[0]
         assert await _verdict_events(test_pool, contact_id) == []
-        # Owner revision 2026-07-18: the screen left at the press — the refusal
-        # CLOSES the dialog (state cleared); the error topic pages, the pending
-        # row stays for the manual owner operation.
-        state = await _topic_state(container)
-        assert await state.get_state() is None
         case_id = await _case_id(test_pool, contact_id)
         committed = await test_pool.fetchval(
             "SELECT count(*) FROM call_bot.doctor_case_events "

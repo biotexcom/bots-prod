@@ -180,8 +180,11 @@ async def _enter_dialog(
         "speaker_map": {},
     }
     await state.set_data(data)
+    # A one-shot business event, deliberately OFF the *_started flow suffix
+    # (logging.md §13): the no-button dialog never "completes" — the topic
+    # conversation simply continues, so there is no pair to emit.
     logger.info(
-        "doctor_dialog_started",
+        "doctor_dialog_opened",
         case_id=topic.case.id,
         contact_id=topic.case.contact_id,
         flow_run_id=flow_run_id,

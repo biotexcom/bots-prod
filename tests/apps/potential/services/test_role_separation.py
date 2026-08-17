@@ -80,7 +80,7 @@ def test_the_doctor_brain_cannot_dispatch_a_card_itself() -> None:
     The design asserts «the brain never switches programs or dispatches cards
     itself — enforced by tool gating, proposals only». The evidence:
 
-    * the doctor-operator surface exposes exactly four tools — `propose_relay`,
+    * the doctor-operator surface exposes exactly three tools —
       `read_case_file`, `record_decision`, `record_response` (the `name=` set in
       `apps/doctor/mcp_tools*.py`). None of them dispatches: dispatching is
       `DoctorDispatchService`, fired by CODE from the collected-set sink and the
@@ -119,7 +119,6 @@ def test_the_doctor_brain_cannot_dispatch_a_card_itself() -> None:
         if Surface.DOCTOR_OPERATOR in getattr(t, "surfaces", frozenset())
     }
     assert doctor_tools == {
-        "propose_relay",
         "read_case_file",
         "record_decision",
         "record_response",

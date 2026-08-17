@@ -1,6 +1,8 @@
 """`record_decision` — the observer's non-verdict decision hand (f7 §4.6).
 
-Confirm-gated (the ✅ turn only), DOCTOR_OPERATOR. Two kinds: `repeat_entry`
+DOCTOR_OPERATOR; callable the moment a rights holder pronounces (the ✅-press
+gate retired 2026-08-17 with the no-button rework — the cited-author rights
+check is the whole authorization). Two kinds beyond pre_entry: `repeat_entry`
 (the she-may-try-again ruling: yes / no / when+ISO date) and `program_switch`
 (motivation REQUIRED — policy B). Rights: the CITED author resolved through
 `ctx.speakers` (B1 — code's word, never the model's) against the full decision
@@ -367,6 +369,20 @@ async def _run_record_decision(args: dict[str, Any], ctx: ToolContext) -> ToolRe
     ctx.signals.decision_kind = kind.value
     if kind in (DecisionKind.PRE_ENTRY, DecisionKind.REPEAT_ENTRY):
         ctx.signals.decision_answer = str(args.get("answer") or "")
+    # The no-button flow (2026-08-17): the question-ruling cascade rides the
+    # tool call itself — a ruling that answers a pre-entry / linked question
+    # repaints ❓→🟢/🔴 and releases the sweep hold (f9 §4.6 steps 3-4; this
+    # used to run in the ✅-press handler).
+    answers_question = kind is DecisionKind.PRE_ENTRY or (
+        kind is DecisionKind.REPEAT_ENTRY and ctx.signals.question_event_id is not None
+    )
+    if answers_question:
+        from apps.doctor.services.board_service import DoctorBoardService
+
+        board = await ctx.container.get(DoctorBoardService)
+        await board.commit_question_ruling_surface(
+            case_id=ctx.case_id, allow=ctx.signals.decision_answer != "no"
+        )
     logger.info(
         "doctor_tool_record_decision_committed",
         case_id=ctx.case_id,
@@ -385,10 +401,12 @@ def register() -> None:
             AssistantTool(
                 name="record_decision",
                 description=(
-                    "Record a NON-verdict decision: a repeat-entry ruling "
-                    "(yes / no / when+date) or a program switch (motivation "
-                    "required). Call ONLY after the person pressed ✅ on your "
-                    "confirm screen; cite the rights holder's #id."
+                    "Record a NON-verdict decision the moment a rights holder "
+                    "pronounces it: a repeat-entry ruling (yes / no / when+date; "
+                    "a nurse's word counts here), a pre-entry ruling, or a "
+                    "program switch (motivation required). Cite the rights "
+                    "holder's #id; a later pronouncement replaces the recorded "
+                    "one."
                 ),
                 input_schema=_DECISION_SCHEMA,
                 roles=frozenset(),

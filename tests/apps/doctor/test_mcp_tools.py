@@ -117,11 +117,15 @@ class _Container:
     """Type-dispatching stub of the APP parent container (the MCP1 lesson)."""
 
     def __init__(self, *, sink: AsyncMock, case_repo: AsyncMock, reg_repo: AsyncMock):
+        from apps.doctor.services.board_service import DoctorBoardService
+
         self._by_type: dict[Any, Any] = {
             CandidateDoctorSink: sink,
             DoctorCaseRepository: case_repo,
             DoctorRegistryRepository: reg_repo,
             DoctorRegistry: _registry(),
+            # The no-button flow: the tool itself runs the quiet surface commit.
+            DoctorBoardService: AsyncMock(spec=DoctorBoardService),
         }
 
     async def get(self, key: Any) -> Any:
@@ -316,10 +320,14 @@ async def test_uzbek_plan_text_is_latinized_at_the_seam() -> None:
 # ── the refusal matrix (one test per invariant) ──────────────────────────────
 
 
-async def test_refuses_before_the_confirm_press() -> None:
-    _sink, _repo, _reg, container = _stubs()
-    text = _refused(await _tool().run(_args(), _ctx(container, confirmed=False)))
-    assert "✅" in text
+async def test_an_unconfirmed_context_commits_no_press_gate_exists() -> None:
+    # The no-button rework: the ✅-press gate is GONE — the cited author's
+    # rights are the whole authorization, so `confirmed=False` (every batch
+    # turn) records exactly like the old press turn did.
+    sink, _repo, _reg, container = _stubs()
+    result = await _tool().run(_args(), _ctx(container, confirmed=False))
+    assert result.get("is_error") is not True
+    sink.doctor_verdict.assert_awaited_once()
 
 
 async def test_refuses_without_a_case_in_context() -> None:

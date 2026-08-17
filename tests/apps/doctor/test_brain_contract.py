@@ -18,20 +18,13 @@ import pytest
 
 from apps.doctor.mcp_tools import _RESPONSE_SCHEMA
 from apps.doctor.mcp_tools_decision import _DECISION_SCHEMA
-from apps.doctor.mcp_tools_observer import (
-    _PROPOSE_RELAY_SCHEMA,
-    _READ_CASE_FILE_SCHEMA,
-)
+from apps.doctor.mcp_tools_observer import _READ_CASE_FILE_SCHEMA
 from libs.flows.brain_markers import (
     CONFIRM_SENTINEL,
     SILENT_PREFIX,
     TOAST_PREFIX,
 )
-from libs.flows.observer_proposals import (
-    STATE_LABEL_OPEN_QUESTIONS,
-    STATE_LABEL_PENDING,
-    STATE_LABEL_RECENT_RELAYS,
-)
+from libs.flows.observer_proposals import STATE_LABEL_OPEN_QUESTIONS
 
 _REPO = Path(__file__).resolve().parents[3]
 _BRAIN_DIR = _REPO / "ai" / "surfaces" / "doctor-operator"
@@ -39,7 +32,6 @@ _CLAUDE_MD = _BRAIN_DIR / "CLAUDE.md"
 _OBSERVER_RULE = _BRAIN_DIR / ".claude" / "rules" / "1-observer.md"
 
 _NEW_TOOLS: dict[str, dict[str, Any]] = {
-    "propose_relay": _PROPOSE_RELAY_SCHEMA,
     "read_case_file": _READ_CASE_FILE_SCHEMA,
     "record_decision": _DECISION_SCHEMA,
 }
@@ -111,16 +103,6 @@ def test_the_self_report_line_is_taught() -> None:
     assert "«Self-report»" in _brain_text(), "the brain stopped citing the rule"
 
 
-def test_press_class_vocabulary_pinned() -> None:
-    # f8a §4.1: the relay press-class vocabulary is the PressClass enum
-    # (English values) — the brain names each byte-identically.
-    from libs.flows.observer_proposals import PressClass
-
-    text = _brain_text()
-    for m in PressClass:
-        assert f"`{m.value}`" in text, f"brain never names the `{m.value}` class"
-
-
 def test_decision_kind_vocabulary_pinned() -> None:
     # f7 §4.5: the matrix vocabulary is the DecisionKind enum (English values).
     from apps.doctor.services.decision_rights import DecisionKind
@@ -134,24 +116,15 @@ def test_decision_kind_vocabulary_pinned() -> None:
 
 
 def test_state_line_labels_pinned() -> None:
-    # f7 §4.2: the three code-composed STATE lines — byte-identical to the
-    # labels `build_observer_state_lines` emits (module constants, not re-typed).
-    text = _brain_text()
-    for label in (
-        STATE_LABEL_PENDING,
-        STATE_LABEL_OPEN_QUESTIONS,
-        STATE_LABEL_RECENT_RELAYS,
-    ):
-        assert label in text, f"the brain never names the `{label}` STATE line"
+    # f7 §4.2, narrowed by the no-button rework: the ONE code-composed STATE
+    # line the brain still reads — byte-identical to the module constant.
+    assert STATE_LABEL_OPEN_QUESTIONS in _brain_text()
 
 
-def test_answers_ref_token_shape_pinned() -> None:
-    # f7 locked rule 7: answering an open question copies the token VERBATIM —
-    # the brain must name the arg and both token prefix chars.
-    text = _brain_text()
-    assert "answers_ref" in text
-    assert "[p" in text, "the brain never shows the [p<id>] token prefix"
-    assert "[m" in text, "the brain never shows the [m<id>] token prefix"
+def test_open_question_token_shape_pinned() -> None:
+    # A manager's open ask stands in STATE as [m<id>] — the brain must know
+    # the prefix to tie the room's answer to the asked question.
+    assert "[m" in _brain_text(), "the brain never shows the [m<id>] token prefix"
 
 
 def test_voice_prefix_pinned() -> None:
@@ -168,16 +141,34 @@ def test_silent_reason_is_mandatory_default() -> None:
 
 
 def test_markers_match_the_engine_constants() -> None:
-    text = _brain_text()
-    assert SILENT_PREFIX in text  # [[SILENT:
-    assert CONFIRM_SENTINEL in text  # [[CONFIRM]]
-    assert TOAST_PREFIX in text  # [[TOAST:
+    assert SILENT_PREFIX in _brain_text()  # [[SILENT:
+
+
+def test_no_button_era_tokens_are_gone() -> None:
+    # The no-button rework: nothing about confirm screens, presses or relays
+    # may survive anywhere in the doctor bundle — a leftover token would teach
+    # the brain a flow the code no longer has.
+    text = "\n".join(
+        p.read_text(encoding="utf-8") for p in sorted(_BRAIN_DIR.rglob("*.md"))
+    )
+    for token in (
+        CONFIRM_SENTINEL,  # [[CONFIRM]]
+        TOAST_PREFIX,  # [[TOAST:
+        "[[FACTS",
+        "propose_relay",
+        "press_class",
+        "answers_ref",
+        "confirm screen",
+        "relay",
+        "button",
+    ):
+        assert token not in text, f"confirm-era token `{token}` survives the brain"
 
 
 def test_guess_first_principle_present() -> None:
-    # f8b T12: the guess-first / at-most-one-question principle rides the doctor
-    # bundle (edit safety net; the belt grades the behaviour).
-    assert "Guess the outcome first" in _brain_text()
+    # f8b T12: the derive-first / at-most-one-question principle rides the
+    # doctor bundle (edit safety net; the belt grades the behaviour).
+    assert "Derive first, then ask" in _brain_text()
 
 
 def test_file_reference_tokens_match_the_code(_brain: None = None) -> None:
