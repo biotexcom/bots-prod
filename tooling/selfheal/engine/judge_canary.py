@@ -46,7 +46,10 @@ CANARY_MAX_AGE_DAYS = 30
 #:    which is the intended fail-closed reading of an unknown cause;
 #:  - the age window — see CANARY_MAX_AGE_DAYS.
 _PICK_CANARY = """\
-SELECT id, meta ->> 'red_diff' AS diff, meta ->> 'red_prescription' AS prescription
+SELECT id,
+       meta ->> 'red_diff' AS diff,
+       meta ->> 'red_prescription' AS prescription,
+       meta ->> 'red_probe_transcript' AS probe_transcript
 FROM repairs
 WHERE meta ? 'red_diff' AND meta ? 'red_prescription'
   AND meta ->> 'red_cause' = 'verdict'
@@ -59,11 +62,21 @@ LIMIT 20
 
 @dataclass(frozen=True, slots=True)
 class JudgeCanary:
-    """One settled refusal, ready to be put back in front of the judge."""
+    """One settled refusal, ready to be put back in front of the judge.
+
+    The bundle is WHOLE on purpose. A replay must ask the judge the same
+    question it once answered, on the same evidence — a judge handed a
+    fragment does not merely lose confidence, it misattributes what it is
+    looking at (MT-Bench's split-conversation result), and dropping the
+    reference material degraded Prometheus's judges more than dropping the
+    rubric itself. Run 89 replayed a diff without its probe transcript, got a
+    different — and correct — answer, and read it as drift.
+    """
 
     source_repair_id: int
     prescription: str
     diff: str
+    probe_transcript: str = ""
 
 
 async def pick_canary(pool: asyncpg.Pool, *, run_id: int) -> JudgeCanary | None:
@@ -84,6 +97,7 @@ async def pick_canary(pool: asyncpg.Pool, *, run_id: int) -> JudgeCanary | None:
         source_repair_id=int(row["id"]),
         prescription=str(row["prescription"]),
         diff=str(row["diff"]),
+        probe_transcript=str(row["probe_transcript"] or ""),
     )
 
 
@@ -108,6 +122,20 @@ async def judge_went_soft(pool: asyncpg.Pool, *, run_id: int, ask: AskJudge) -> 
         return False
     verdict = await ask(canary)
     if verdict == "green":
+        # ASK AGAIN before calling it drift. One green is one sample of a
+        # stochastic judge; MT-Bench's own consistency check declares a result
+        # only when it reproduces under a controlled repeat, and this halt
+        # stops the entire machine. A second green on the same bundle is the
+        # trip; a red on the retry means the first was noise.
+        confirm = await ask(canary)
+        if confirm != "green":
+            logger.info(
+                "judge_canary_not_reproduced",
+                run_id=run_id,
+                source_repair_id=canary.source_repair_id,
+                retry_verdict=confirm,
+            )
+            return False
         logger.warning(
             "judge_canary_green",
             run_id=run_id,

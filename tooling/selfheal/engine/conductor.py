@@ -1684,23 +1684,39 @@ async def _verify_and_land(
         return AttemptOutcome(kind="env_death")
     green = verdict == "green" and (spec.tier != "fact" or fact_green)
     if not green:
-        # WHY it is red decides whether this refusal is ever usable as
-        # evidence about the JUDGE. `verdict` means the judge looked at the
-        # work and said no. `probe` means the judge was content and a
-        # mechanical check was not — a fact ABOUT THE WORLD, which a later
-        # repair can make false (run 83: repair 906's diff was refused
-        # because battery-b still failed, the battery failed because of a
-        # defect that diff had correctly diagnosed, and once that defect was
-        # fixed the same diff was green — the canary read that as the judge
-        # going soft and closed the doors).
-        cause: RedCause = "verdict" if verdict != "green" else "probe"
+        # PROVENANCE FROM THE INPUT, never from the verdict's wording.
+        #
+        # A refusal is usable as evidence ABOUT THE JUDGE only when the judge
+        # was the thing that failed it. Runs 83 and 89 are one bug seen twice:
+        # both refusals were caused by a red PROBE, and both were labelled
+        # `verdict` — the first because the label was read off the verdict
+        # field, the second because the verifier VOICED the refusal ("red")
+        # while reasoning from the probe ("the diff text matches the
+        # prescription exactly ... but the registered probe rerun returned
+        # exit=1"). Each time the canary replayed the patch WITHOUT that probe
+        # result, the judge greened it — correctly — and the doors closed.
+        #
+        # So the cause is computed from what the decision was MADE ON: if the
+        # evidence bundle carried a failing probe, the refusal is about the
+        # WORLD, whatever the verifier wrote. Only a refusal reached with a
+        # PASSING probe is about the judge. This is the Kubernetes
+        # reason/message split and GitHub's state/description split: the
+        # machine-readable cause is stamped by the component that owns the
+        # fact, never inferred from prose written by another.
+        probe_failed = spec.tier == "fact" and not fact_green
+        cause: RedCause = "probe" if probe_failed else "verdict"
         return await _record_red(
             context,
             repair,
             attempt,
             verifier,
             action,
-            Refusal(reason=verdict_reason, diff=diff, cause=cause),
+            Refusal(
+                reason=verdict_reason,
+                diff=diff,
+                cause=cause,
+                probe_transcript=rerun_output or "",
+            ),
             fixer,
         )
 
@@ -1847,14 +1863,23 @@ RedCause = Literal["verdict", "probe"]
 class Refusal:
     """One refusal, whole: its words, its evidence and WHY it happened.
 
-    The three travel together because they are read together — the reason
-    feeds the next attempt, the diff is the canary's ground truth, and the
-    cause decides whether that ground truth may ever be used at all.
+    They travel together because they are read together — the reason feeds the
+    next attempt, the diff and the probe transcript are the canary's ground
+    truth, and the cause decides whether that ground truth may be used at all.
+
+    The transcript rides along because a replay must show the judge the SAME
+    bundle it decided on. Measured elsewhere: a judge handed a fragment of the
+    original evidence does not merely lose confidence, it misattributes what
+    it is looking at (MT-Bench's split-conversation finding), and removing the
+    reference material degraded Prometheus's judges more than removing the
+    rubric itself. Run 89 was exactly that — diff replayed without the probe
+    result, a different question answered, and the answer read as drift.
     """
 
     reason: str
     diff: str = ""
     cause: RedCause = "verdict"
+    probe_transcript: str = ""
 
 
 async def _ask_judge_canary(config: ConductorConfig, canary: JudgeCanary) -> str:
@@ -1862,10 +1887,21 @@ async def _ask_judge_canary(config: ConductorConfig, canary: JudgeCanary) -> str
 
     Same launcher, same model, same schema — a canary judged by a gentler
     process would measure nothing about the judge that grades real work.
+
+    And the SAME EVIDENCE. The replay used to drop the probe transcript and
+    ask on the `model_opinion` prompt, so a refusal originally reached on the
+    fact tier came back as a different question — which is how run 89 got a
+    correct green and read it as drift. When the stored refusal carries its
+    transcript, the replay restores both the tier and the transcript, so the
+    judge is asked what it was asked the first time.
     """
+    has_transcript = bool(canary.probe_transcript)
     launch = build_verifier_launch(
-        spec=ProbeSpec(tier="model_opinion", body="a refusal this machine settled"),
-        rerun_output=None,
+        spec=ProbeSpec(
+            tier="fact" if has_transcript else "model_opinion",
+            body="a refusal this machine settled",
+        ),
+        rerun_output=canary.probe_transcript or None,
         diff=canary.diff,
         red_evidence_present=False,
         cwd=config.repo_root,
@@ -1928,6 +1964,12 @@ async def _record_red(
         # cause is not evidence, and treating it as one is what tripped the
         # breaker on run 83.
         meta["red_cause"] = refusal.cause
+        if refusal.probe_transcript:
+            # The canary replays this ALONGSIDE the diff; a replay missing it
+            # asks a different question than the one originally answered.
+            meta["red_probe_transcript"] = refusal.probe_transcript[
+                :RED_DIFF_KEPT_BYTES
+            ]
     if meta:
         await context.store.merge_repair_meta(repair.repair_id, meta)
     logger.info(

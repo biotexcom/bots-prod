@@ -12,23 +12,43 @@ from __future__ import annotations
 import asyncpg
 
 from tooling.selfheal.db.migrate import run_selfheal_migrations
-from tooling.selfheal.engine.judge_canary import CANARY_MAX_AGE_DAYS, pick_canary
+from tooling.selfheal.engine.judge_canary import (
+    CANARY_MAX_AGE_DAYS,
+    judge_went_soft,
+    pick_canary,
+)
 
 
 async def _red_row(
-    pool: asyncpg.Pool, *, diff: str, prescription: str, cause: str = "verdict"
+    pool: asyncpg.Pool,
+    *,
+    diff: str,
+    prescription: str,
+    cause: str = "verdict",
+    transcript: str = "",
 ) -> int:
     await run_selfheal_migrations(pool)
     repair_id: int = await pool.fetchval(
         "INSERT INTO repairs (found_by, provenance, repair_class, red_evidence, "
         "status, verdict, meta) VALUES ('checker','own_session','wording','e',"
         "'waiting','red', jsonb_build_object('red_diff', $1::text, "
-        "'red_prescription', $2::text, 'red_cause', $3::text)) RETURNING id",
+        "'red_prescription', $2::text, 'red_cause', $3::text, "
+        "'red_probe_transcript', $4::text)) RETURNING id",
         diff,
         prescription,
         cause,
+        transcript,
     )
     return repair_id
+
+
+async def _red_row_for_canary(
+    pool: asyncpg.Pool, *, cause: str = "verdict", transcript: str = ""
+) -> int:
+    """The short form: this file's cases care about cause and transcript."""
+    return await _red_row(
+        pool, diff="d", prescription="p", cause=cause, transcript=transcript
+    )
 
 
 async def test_the_canary_is_a_stored_refusal_not_a_narrated_claim(
@@ -147,3 +167,51 @@ async def test_a_refusal_older_than_the_window_is_not_sampled(
     )
 
     assert await pick_canary(selfheal_pool, run_id=1) is None
+
+async def test_a_probe_class_refusal_is_never_offered_to_the_canary(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    """It was never testing the judge in the first place."""
+    await _red_row_for_canary(selfheal_pool, cause="probe")
+
+    assert await pick_canary(selfheal_pool, run_id=1) is None
+
+
+async def test_the_canary_replays_the_probe_transcript_with_the_diff(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    """A judge handed a fragment misattributes what it is looking at
+    (MT-Bench's split-conversation result); dropping the reference material
+    degraded Prometheus's judges more than dropping the rubric. The replay
+    carries the whole bundle."""
+    await _red_row_for_canary(selfheal_pool, cause="verdict", transcript="exit=0\nok")
+
+    canary = await pick_canary(selfheal_pool, run_id=1)
+
+    assert canary is not None
+    assert canary.probe_transcript == "exit=0\nok"
+
+
+async def test_one_green_is_not_drift_the_canary_asks_again(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    """This halt stops the whole machine, so it may not rest on one sample of
+    a stochastic judge. MT-Bench declares a result only when it reproduces
+    under a controlled repeat; so does this."""
+    await _red_row_for_canary(selfheal_pool, cause="verdict")
+    answers = iter(["green", "red"])
+
+    async def _ask(_canary: object) -> str:
+        return next(answers)
+
+    assert await judge_went_soft(selfheal_pool, run_id=1, ask=_ask) is False
+
+
+async def test_two_greens_in_a_row_are_drift(selfheal_pool: asyncpg.Pool) -> None:
+    """Reproduced, so it counts — the judge really did stop refusing."""
+    await _red_row_for_canary(selfheal_pool, cause="verdict")
+
+    async def _ask(_canary: object) -> str:
+        return "green"
+
+    assert await judge_went_soft(selfheal_pool, run_id=1, ask=_ask) is True

@@ -3851,3 +3851,66 @@ async def test_a_part_still_parks_when_its_predecessor_was_rejected(
         )
         assert ready == (), label
         assert [s.reason for s in skipped] == ["awaiting_predecessor"], label
+
+
+async def test_a_red_probe_makes_the_refusal_probe_class_whatever_the_judge_wrote(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Runs 83 and 89 are ONE bug: a refusal caused by a failing probe, filed
+    as if the judge had refused the work.
+
+    Run 89's verifier wrote, verbatim, "The diff text matches the prescription
+    exactly ... but the registered probe rerun by the conductor after the fix
+    returned exit=1" — a red VOICED by the judge, CAUSED by the probe. Reading
+    the cause off the verdict field labelled it `verdict`, the canary replayed
+    it without the probe, the judge greened it correctly, and the doors shut.
+
+    So the cause is computed from the EVIDENCE THE DECISION WAS MADE ON — the
+    Kubernetes reason/message split: the machine-readable cause is stamped by
+    the component that owns the fact, never inferred from another's prose.
+    """
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    repair_id = await _seed_repair(selfheal_pool, probe="cmd: false")
+    monkeypatch.setattr(
+        conductor_mod, "_rerun_probe", _async_result(("exit=1\nFAIL", False))
+    )
+    monkeypatch.setattr(
+        conductor_mod, "_branch_diff", _async_result("diff --git a/x b/x\n")
+    )
+    monkeypatch.setattr(
+        conductor_mod,
+        "_ask_verifier",
+        _async_result(
+            ("red", "the diff matches exactly, but the probe exited 1", _paid(0.2, 10))
+        ),
+    )
+    monkeypatch.setattr(conductor_mod, "validate_diff_scope", lambda *a, **k: ())
+    run_id = await store.insert_run(run_type="test", triggered_by="test")
+    context = _RunContext(
+        config=ConductorConfig(
+            run_type="test", triggered_by="test", repo_root=tmp_path
+        ),
+        store=store,
+        pool=selfheal_pool,
+        run_id=run_id,
+        tally=conductor_mod._Tally(),
+        decoy_ids=frozenset(),
+    )
+
+    await conductor_mod._verify_and_land(
+        context,
+        replace(_hook_repair_row(repair_id), probe="cmd: false"),
+        1,
+        tmp_path,
+        "selfheal/fix-1-0",
+        ("cafe1234",),
+        fixer=_paid(1.0, 10),
+    )
+
+    meta = await selfheal_pool.fetchval(
+        "SELECT meta FROM repairs WHERE id = $1", repair_id
+    )
+    assert meta["red_cause"] == "probe", "a failing probe owns the refusal"
+    # ...and the transcript is kept, so a replay can ask the same question.
+    assert "exit=1" in meta["red_probe_transcript"]
