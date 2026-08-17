@@ -13,6 +13,7 @@ from apps.doctor.config import DoctorGroupConfig
 from apps.doctor.models.enums import DoctorGroupLabel
 from apps.doctor.services.board_service import DoctorBoardService, PostedFile
 from apps.doctor.services.delivery import (
+    LOCAL_UPLOAD_CAP_BYTES,
     DeliveryItem,
     DeliveryMessage,
     DoctorDeliveryService,
@@ -79,14 +80,37 @@ async def test_oversize_video_falls_back_to_separate_send() -> None:
 
     assert blob.downloaded == ["gs://d"]  # the doc is fetched to be renamed…
     assert "gs://v" not in blob.downloaded  # …the oversize video never is
-    # two post_to_topic calls: the fallback video message + the documents album
+    # two post_to_topic calls: the documents album FIRST, then the fallback
+    # video alone — the video closes the list (owner 2026-08-17), never opens it
     calls = board.post_to_topic.await_args_list
-    video_call = next(c for c in calls if c.kwargs["items"][0].kind == "video")
-    assert len(video_call.kwargs["items"]) == 1  # video posted alone
-    album_call = next(
-        c for c in calls if all(i.kind != "video" for i in c.kwargs["items"])
+    assert [i.file_id for i in calls[0].kwargs["items"]] == ["b1"]
+    video_call = calls[-1]
+    assert [i.kind for i in video_call.kwargs["items"]] == ["video"]  # alone, last
+
+
+async def test_a_raised_cap_lets_the_big_video_ride_in_the_album() -> None:
+    # Behind a local Bot API server the provider hands the 2000 MB cap in — the
+    # same 200 MB clip that falls back on the cloud API now re-uploads and rides
+    # INSIDE the documents album (owner 2026-08-17: one continuous list).
+    board = _board()
+    blob = _FakeBlob()
+    svc = DoctorDeliveryService(
+        board=board, blob=blob, upload_cap_bytes=LOCAL_UPLOAD_CAP_BYTES
     )
-    assert [i.file_id for i in album_call.kwargs["items"]] == ["b1"]
+    msg = DeliveryMessage(
+        items=(_doc("b1"), _video(200 * 1024 * 1024, "gs://v")),
+        caption="",
+        carries_video=True,
+    )
+    await svc.deliver(cfg=_CFG, case_id=1, thread_id=5, messages=(msg,))
+
+    assert "gs://v" in blob.downloaded
+    calls = board.post_to_topic.await_args_list
+    assert len(calls) == 1  # ONE album — no separate video message
+    items = calls[0].kwargs["items"]
+    assert [i.file_id for i in items] == ["b1", "vid"]
+    assert items[-1].upload_path is not None  # fresh upload, not a file_id
+    assert items[-1].kind == "document"  # album transport kind
 
 
 async def test_in_cap_video_downloads_and_rides_in_album() -> None:

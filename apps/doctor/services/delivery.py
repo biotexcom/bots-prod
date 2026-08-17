@@ -34,7 +34,11 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger(__name__)
 
-_CLOUD_UPLOAD_CAP_BYTES = 50 * 1024 * 1024  # Bot API cloud upload cap
+CLOUD_UPLOAD_CAP_BYTES = 50 * 1024 * 1024  # Bot API cloud upload cap
+# A LOCAL Bot API server lifts the upload cap to 2000 MB (core.telegram.org/bots/api
+# «Using a Local Bot API Server») — with it, even a full УЗИ clip re-uploads fine
+# and rides inside the documents album instead of falling back to a lone message.
+LOCAL_UPLOAD_CAP_BYTES = 2000 * 1024 * 1024
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,65 +126,6 @@ def _items(slot: CollectedSlot) -> list[DeliveryItem]:
     ]
 
 
-def _key_numbers(slots: list[CollectedSlot]) -> str:
-    """The always-visible УЗИ key numbers (эндометрий + фолликулы) as one line."""
-    endo: str | None = None
-    follicles: list[str] = []
-    for slot in slots:
-        for p in slot.parameters:
-            name = p.name.lower()
-            if "эндометрий" in name and endo is None:
-                endo = f"Эндометрий {p.value} {p.unit}".strip()
-            elif "фолликул" in name:
-                follicles.append(p.value)
-    parts: list[str] = []
-    if endo is not None:
-        parts.append(endo)
-    if follicles:
-        parts.append("Фолликулы: " + " / ".join(follicles))
-    return ". ".join(parts) + "." if parts else ""
-
-
-def _has_endometrium(slots: list[CollectedSlot]) -> bool:
-    return any(
-        "эндометрий" in p.name.lower() for slot in slots for p in slot.parameters
-    )
-
-
-def _has_follicles(slots: list[CollectedSlot]) -> bool:
-    return any("фолликул" in p.name.lower() for slot in slots for p in slot.parameters)
-
-
-# Owner 2026-07-26: the УЗИ caption calls a zone by its organ, not the panel's
-# full «УЗИ …» position name — the block header already says УЗИ once. ONLY the
-# caption uses these; filenames and the card checklist keep the full `label_ru`.
-_ZONE_SHORT_RU: dict[str, str] = {
-    "us_pelvis": "Малый таз",
-    "us_pelvis_afc": "Малый таз",
-    "us_abdomen": "Брюшная полость",
-    "us_kidneys_bladder": "Почки",
-    "us_thyroid": "Щитовидная железа",
-    "us_breast": "Молочные железы",
-}
-
-
-def _zone_name(slot: CollectedSlot) -> str:
-    """The caption's short zone name; an unmapped zone keeps its panel label."""
-    return _ZONE_SHORT_RU.get(slot.slot_id, slot.label_ru)
-
-
-def _finding_lines(slot: CollectedSlot) -> list[str]:
-    """One зона with a finding, inside the ONE ultrasound caption. The
-    sonographer's words ride VERBATIM — escaped, never paraphrased."""
-    lines = [f"⚠️ <b>{html.escape(_zone_name(slot))}:</b>"]
-    if slot.conclusion:
-        lines[-1] += f" {html.escape(slot.conclusion)}"
-    if slot.recommendation:
-        prefix = DoctorBoardTemplates.recommended_prefix()
-        lines.append(f"{prefix} {html.escape(slot.recommendation)}")
-    return lines
-
-
 def _deviation_line(param: CollectedParameter) -> str:
     """«⚠️ <b>Глюкоза: 14.9 ммоль/л</b> — норма 3.9–5.6» — value and unit bold,
     the reference AS PRINTED on the form after it. Every field is free text from
@@ -211,26 +156,7 @@ def _slot_warn_lines(slot: CollectedSlot) -> list[str]:
     return lines
 
 
-def _pelvic_protocol_warns(ultrasound: list[CollectedSlot]) -> list[str]:
-    """F2-58's surviving belts, now as ⚠️ lines on the PELVIC file itself: a
-    pelvic protocol without its endometrium / follicle numbers is an anomaly in
-    ~228/229 real protocols — the doctor is told, he is not guessed for."""
-    expects_pelvic = any(s.slot_id.startswith("us_pelvis") for s in ultrasound)
-    if not expects_pelvic:
-        return []
-    warns: list[str] = []
-    if not _has_endometrium(ultrasound):
-        warns.append(DoctorBoardTemplates.no_endometrium_warn())
-    if not _has_follicles(ultrasound):
-        warns.append(DoctorBoardTemplates.no_follicles_warn())
-    return warns
-
-
-def _files_with_captions(
-    slots: list[CollectedSlot],
-    *,
-    extra_by_slot: dict[str, list[str]] | None = None,
-) -> list[DeliveryItem]:
+def _files_with_captions(slots: list[CollectedSlot]) -> list[DeliveryItem]:
     """Unique files in slot order, each wearing ITS OWN ⚠️ caption.
 
     Owner 2026-08-17: one file — one attachment, whatever number of cells it
@@ -238,12 +164,11 @@ def _files_with_captions(
     serving several slots merges every slot's ⚠️ lines into one caption; a
     slot's lines ride its FIRST file only (the pages of one slot must not
     repeat them)."""
-    extra_by_slot = extra_by_slot or {}
     order: list[str] = []
     items: dict[str, DeliveryItem] = {}
     captions: dict[str, list[str]] = {}
     for slot in slots:
-        warns = _slot_warn_lines(slot) + extra_by_slot.get(slot.slot_id, [])
+        warns = _slot_warn_lines(slot)
         for i, it in enumerate(_items(slot)):
             if it.file_id not in items:
                 items[it.file_id] = it
@@ -277,14 +202,11 @@ def compose_delivery(
     analyses = [s for s in cs.slots if s.kind == "analysis" and not s.is_document]
     anketa = [s for s in cs.slots if s.is_document]
 
-    pelvic_warns = _pelvic_protocol_warns(ultrasound)
-    pelvic_slot = next(
-        (s for s in ultrasound if s.slot_id.startswith("us_pelvis")), None
-    )
-    extra = {pelvic_slot.slot_id: pelvic_warns} if pelvic_slot and pelvic_warns else {}
-
+    # Owner 2026-08-17: the F2-58 «endometrium / follicles not named» belts are
+    # GONE — the pack never comments on what a protocol does not say; only the
+    # slot's own findings ride as ⚠️ lines.
     analysis_items = _files_with_captions(analyses)
-    uzi_items = _files_with_captions(ultrasound, extra_by_slot=extra)
+    uzi_items = _files_with_captions(ultrasound)
     blanks = [it for it in uzi_items if it.kind != "video"]
     videos = [
         dataclasses.replace(it, caption="")  # a video NEVER carries text
@@ -321,16 +243,24 @@ class DoctorDeliveryService:
     """Posts the composed messages, resolving the D6 video decision per message.
 
     A video `file_id` cannot ride inside a documents album (400 MEDIA_INVALID). If
-    the video is on GCS and within the cloud upload cap, it is re-downloaded and
-    rides as a fresh upload; otherwise it is posted alone as a video first and the
-    album ships without it. Either way delivery completes — the dispatch never
-    blocks on the video (D6)."""
+    the video is on GCS and within the upload cap (cloud 50 MB, or 2000 MB behind
+    a local Bot API server — the provider picks), it is re-downloaded and rides as
+    a fresh upload; otherwise it is posted alone as a video LAST, after the album
+    (owner 2026-08-17: the video closes the list, never opens it). Either way
+    delivery completes — the dispatch never blocks on the video (D6)."""
 
-    __slots__ = ("_blob", "_board")
+    __slots__ = ("_blob", "_board", "_upload_cap_bytes")
 
-    def __init__(self, *, board: DoctorBoardService, blob: BlobStore) -> None:
+    def __init__(
+        self,
+        *,
+        board: DoctorBoardService,
+        blob: BlobStore,
+        upload_cap_bytes: int = CLOUD_UPLOAD_CAP_BYTES,
+    ) -> None:
         self._board = board
         self._blob = blob
+        self._upload_cap_bytes = upload_cap_bytes
 
     async def deliver(
         self,
@@ -378,6 +308,7 @@ class DoctorDeliveryService:
         # A GCS miss degrades to the un-renamed `file_id` — never a lost dispatch.
         posted: list[PostedFile] = []
         leftovers: list[DeliveryItem] = []
+        trailing_videos: list[DeliveryItem] = []
         with tempfile.TemporaryDirectory() as tmp:
             album: list[DeliveryItem] = []
             for item in items:
@@ -391,8 +322,9 @@ class DoctorDeliveryService:
                     album.append(item)
                 elif item.kind == "video":
                     # D6 fallback: an unresolvable video cannot ride a documents
-                    # album at all (400 MEDIA_INVALID) — it goes alone, first.
-                    posted.extend(await _post((item,), ""))
+                    # album at all (400 MEDIA_INVALID) — it goes alone, LAST
+                    # (owner 2026-08-17: the video closes the list).
+                    trailing_videos.append(item)
                 else:
                     # F2-18: a photo `file_id` cannot ride a documents album
                     # either — its own visual album, after the pack.
@@ -405,6 +337,8 @@ class DoctorDeliveryService:
                 posted.extend(
                     await _post(tuple(leftovers), "" if album else msg.caption)
                 )
+            for video in trailing_videos:
+                posted.extend(await _post((video,), ""))
         return posted
 
     async def _resolve(self, item: DeliveryItem, tmp_dir: Path) -> DeliveryItem | None:
@@ -476,7 +410,7 @@ class DoctorDeliveryService:
         if (
             item.gs_uri is None
             or item.size_bytes is None
-            or item.size_bytes > _CLOUD_UPLOAD_CAP_BYTES
+            or item.size_bytes > self._upload_cap_bytes
         ):
             logger.warning(event, file_id=item.file_id, reason="no_gs_or_oversize")
             return None

@@ -154,24 +154,8 @@ class DoctorBoardTemplates:
             uz="⚠️ UZI xulosasi ilova qilinmagan",
         )
 
-    @staticmethod
-    def no_follicles_warn() -> str:
-        """Warning when the follicles are missing from the pelvic бланк — the
-        second half of F2-58's only surviving check. Corpus basis: follicles
-        with numbers appear in 222 of 229 real pelvic protocols, so their
-        absence is an anomaly worth the doctor's eye."""
-        return _t(
-            ru="⚠️ Фолликулы не указаны",
-            uz="⚠️ Follikulalar ko'rsatilmagan",
-        )
-
-    @staticmethod
-    def no_endometrium_warn() -> str:
-        """Warning when the endometrium measurement is missing from the бланк."""
-        return _t(
-            ru="⚠️ Эндометрий в заключении не указан",
-            uz="⚠️ Xulosada endometriy ko'rsatilmagan",
-        )
+    # Owner 2026-08-17: the F2-58 «no endometrium / no follicles» warn templates
+    # are DELETED — the doctor pack never comments on what a protocol omits.
 
     # ── fix-4 F2-60 §5: the card STATUS line ────────────────────────────────
     # The card's own vocabulary, distinct from the topic-title glyphs: F2-60 §5

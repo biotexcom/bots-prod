@@ -10,7 +10,6 @@ from __future__ import annotations
 from typing import Literal
 
 from apps.doctor.services.delivery import (
-    DeliveryMessage,
     compose_delivery,
     panel_filename,
 )
@@ -102,10 +101,6 @@ def _norm(name: str) -> CollectedParameter:
     return CollectedParameter(
         name=name, value="ok", unit="", reference="", flag="normal"
     )
-
-
-def _caps(msgs: tuple[DeliveryMessage, ...]) -> list[str]:
-    return [m.caption for m in msgs]
 
 
 def test_panel_filename_uses_the_checklist_label() -> None:
@@ -319,48 +314,42 @@ def test_an_uzi_finding_rides_its_conclusion_verbatim_no_zone_name() -> None:
     assert by_fid["v1"] == ""  # a video NEVER carries text
 
 
-def test_pelvic_protocol_gaps_warn_on_the_pelvic_file() -> None:
-    # F2-58 belts survive as ⚠️ lines on the pelvic file itself.
-    msgs = compose_delivery(
-        _set(
-            _us("us_pelvis", "УЗИ малого таза", files=[_file("pelvis1")]),
-            _us("us_video_pelvis", "Видео", files=[_file("v1", "video")]),
-        )
+def test_the_pack_never_comments_on_what_a_protocol_omits() -> None:
+    # Owner 2026-08-17: the F2-58 «Эндометрий в заключении не указан /
+    # Фолликулы не указаны» belts are DELETED — a clean pelvic blank stays
+    # BARE whatever its numbers table names or omits, and a conclusion with a
+    # finding rides verbatim with no «не указан» lines appended.
+    uterus = CollectedParameter(
+        name="Матка", value="50", unit="мм", reference="", flag="normal"
     )
-    by_fid = {i.file_id: i.caption for i in msgs[0].items}
-    assert "⚠️" in by_fid["pelvis1"]  # no endometrium + no follicles named
-    assert by_fid["v1"] == ""
-
-
-def test_a_complete_pelvic_scan_raises_no_warning() -> None:
-    endo = CollectedParameter(
-        name="Эндометрий", value="11", unit="мм", reference="", flag="normal"
-    )
-    foll = CollectedParameter(
-        name="Фолликулы справа", value="8", unit="", reference="", flag="normal"
-    )
-    msgs = compose_delivery(
+    clean = compose_delivery(
         _set(
             _us(
                 "us_pelvis",
                 "УЗИ малого таза",
                 files=[_file("pelvis1")],
-                parameters=(endo, foll),
+                parameters=(uterus,),  # names neither endometrium nor follicles
             ),
             _us("us_video_pelvis", "Видео", files=[_file("v1", "video")]),
         )
     )
-    assert all(i.caption == "" for i in msgs[0].items)
+    assert all(i.caption == "" for i in clean[0].items)
 
-
-def test_a_non_pelvic_scan_gets_no_endometrium_warning() -> None:
-    msgs = compose_delivery(
+    text_only = compose_delivery(
         _set(
-            _us("us_thyroid", "УЗИ щитовидной железы", files=[_file("t1")]),
-            _us("us_video_thyroid", "Видео", files=[_file("v1", "video")]),
+            _us(
+                "us_pelvis",
+                "УЗИ малого таза",
+                files=[_file("pelvis1")],
+                has_finding=True,
+                conclusion="Гиперплазия эндометрия",
+            ),
+            _us("us_video_pelvis", "Видео", files=[_file("v1", "video")]),
         )
     )
-    assert all(i.caption == "" for i in msgs[0].items)
+    by_fid = {i.file_id: i.caption for i in text_only[0].items}
+    assert by_fid["pelvis1"] == "⚠️ Гиперплазия эндометрия"
+    assert "не указан" not in by_fid["pelvis1"]
 
 
 def test_ultrasound_without_a_video_pages_loud() -> None:

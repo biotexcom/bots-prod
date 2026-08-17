@@ -48,9 +48,6 @@ def test_uz_branch_of_the_delivery_summaries(  # fix-4 F2-55-доп-2
         assert DoctorBoardTemplates.all_zones_clean() == (
             "✅ barcha zonalar exopatologiyasiz"
         )
-        assert DoctorBoardTemplates.no_follicles_warn() == (
-            "⚠️ Follikulalar ko'rsatilmagan"
-        )
         assert DoctorBoardTemplates.sheets_count(3) == "3 varaq"
     finally:
         _lang_var.set("ru")

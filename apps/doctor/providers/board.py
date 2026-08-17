@@ -10,7 +10,12 @@ from dishka import Provider, Scope, provide
 from apps.doctor.config import DoctorRegistry
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.services.board_service import DoctorBoardService
-from apps.doctor.services.delivery import DoctorDeliveryService
+from apps.doctor.services.delivery import (
+    CLOUD_UPLOAD_CAP_BYTES,
+    LOCAL_UPLOAD_CAP_BYTES,
+    DoctorDeliveryService,
+)
+from libs.core.config import Settings
 from libs.flows.delivered_refs import DeliveredRefsRepo
 from libs.storage.blob import BlobStore
 from libs.telegram.group_sender import GroupSender
@@ -43,6 +48,16 @@ class DoctorBoardProvider(Provider):
 
     @provide(scope=Scope.APP)
     def delivery(
-        self, board: DoctorBoardService, blob: BlobStore
+        self, board: DoctorBoardService, blob: BlobStore, settings: Settings
     ) -> DoctorDeliveryService:
-        return DoctorDeliveryService(board=board, blob=blob)
+        # D6 upload cap follows the bot's transport: behind a local Bot API
+        # server (`lab.bot_api_base_url` set — the same switch that puts the
+        # WHOLE Bot on it, `libs/providers/infra.py`) uploads go to 2000 MB, so
+        # a full УЗИ clip re-uploads and rides inside the documents album; on
+        # the cloud API the 50 MB cap stands and the video posts alone, last.
+        cap = (
+            LOCAL_UPLOAD_CAP_BYTES
+            if settings.lab.bot_api_base_url
+            else CLOUD_UPLOAD_CAP_BYTES
+        )
+        return DoctorDeliveryService(board=board, blob=blob, upload_cap_bytes=cap)

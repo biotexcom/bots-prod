@@ -89,30 +89,21 @@ Drift-lock: `sender.send_*` appear ONLY in `board_service.py` + `features/board/
 - `checklist_blocks(entries)` — F2-60 §3's three blocks in fixed order (analyses / УЗИ incl. video / questionnaire), empty blocks omitted. A MIRROR of `apps/lab/features/board/intake_render.py::checklist_blocks` (cross-app import forbidden), kept honest by `test_doctor_and_lab_checklist_blocks_agree_on_order`.
 - The QUESTION-stage card is deliberately NOT this layout (`question_caption`): one line, `{glyph} {emoji} {Фамилия И.О.} · {дата}`, no status block.
 
-## Delivery composition (`apps/doctor/services/delivery.py`, §4.6-5 · fix-4 F2-55-доп-2)
+## Delivery composition (`apps/doctor/services/delivery.py`, the SILENT pack — owner 2026-08-17)
 
-`compose_delivery(cs)` — order: 1 ONE ultrasound message → 2 ONE analyses message → 3 questionnaire album → 4 optional supplement (text-only). Captions HTML-escape every free field.
+`compose_delivery(cs)` — order: 1 ONE main message (analyses files → УЗИ conclusion blanks → video(s) LAST) → 2 questionnaire album (bare; skipped on a secondary round) → 3 optional supplement (text-only). There are NO pack headers, counters or summaries of any kind; the ONLY text anywhere is the per-file «⚠️ + fact» caption on a file that carries a finding, rendered right under that file in the feed (`_post_album` puts each item's own caption on its media). Captions HTML-escape every free field.
 
-Every RU fragment quoted below is rendered through `_t(ru, uz)` on `DoctorBoardTemplates` — that module holds the UZ mirror of each one and its `test_templates_uz.py` pins both branches. Only the RU side is shown here because the doctor group renders hard-RU (`force_ru`); the wording is the owner's own, verbatim.
+Per-file caption rules (`_slot_warn_lines`): an analysis slot contributes one `_deviation_line` per non-normal parameter (`⚠️ <b>{name}: {value} {unit}</b> — норма {reference}`); an ultrasound slot with `has_finding` contributes `⚠️ {conclusion}` verbatim (no zone name — the file IS the context) + `Рекомендовано: {…}`. Clean files, videos and анкета pages are BARE. `_files_with_captions` dedups by `file_id` in slot order — one file = one attachment whatever number of cells it filled (the 28-attachments / 5-videos duplication, live 2026-08-10); a file serving several slots merges their ⚠️ lines, a slot's lines ride its FIRST file only.
 
-| Message | Symbol | Caption shape |
-|---|---|---|
-| Ultrasound (all zones, ONE album, video LAST) | `delivery.py::_main_uzi_message` | `<b>УЗИ</b> — {видео + N заключений} {✅ все зоны без эхопатологии \| ⚠️ N с находками}`, then one `⚠️ <b>{label}:</b> {conclusion}` + `Рекомендовано: {…}` per finding zone (VERBATIM, `_finding_lines`), the pelvic key numbers under their own label (`_key_numbers`), the clean-zone line, and the warning lines |
-| Analyses (all files, ONE message) | `delivery.py::_analyses_message` | `🩸 <b>Анализы</b> — {N позиций} {✅ все в норме \| ⚠️ N отклонений}`, deviation lines FIRST (`_deviation_line`: value+unit bold, `— норма {reference}`), then `<b>{category}:</b> {labels}` per category; a deviating slot never repeats in its norm group |
-| Questionnaire | `compose_delivery` | EXACTLY one line: `📋 <b>Анкета</b> — {N листов}`. Skipped on a secondary round |
-| Supplement | `compose_delivery` | the ф6 doctor-1 conclusion, text-only, last |
-
-Warning lines (fix-4 F2-58's ONE surviving check + its fix-3 siblings): `⚠️ Заключение узиста не приложено` (video, no бланк) · `⚠️ Эндометрий в заключении не указан` · `⚠️ Фолликулы не указаны` — the last two fire only when a pelvic slot is present.
+Deleted wording (owner 2026-08-17): the F2-58 «Эндометрий в заключении не указан» / «Фолликулы не указаны» belts are GONE — the pack never comments on what a protocol omits. The intake-side `⚠️ Заключение узиста не приложено` warn (fix-3) is unaffected — it lives on the lab surface, not in this pack.
 
 **Analyses categories** (`apps/doctor/services/analysis_categories.py`) — `AnalysisCategory` (10 headings + `OTHER`), `CATEGORY_BY_SLOT` for every analysis slot id, `CATEGORY_ORDER` = the owner's reading order, `category_of` (unknown id → `OTHER` + `doctor_delivery_uncategorized_slot` WARNING). `PanelItem` carries no category — the map is authored doctor-side because `apps/doctor` may not import `apps/lab`; the drift-lock `tests/apps/doctor/services/test_analysis_categories.py` walks every panel item of every program.
 
 **File renaming** (fix-4 F2-55-доп-2) — every delivered file is re-uploaded from GCS so it can carry its panel-position name: `delivery.py::panel_filename(label_ru, kind, index, paged)` is the ONE naming source, fed by the same `label_ru` the checklist prints (`Общий анализ крови + СОЭ.pdf` · `УЗИ видео.mp4` · `Анкета — лист 1.jpg` · `Гормоны (2).pdf`). A `file_id` cannot be renamed, so the old lone-file / all-visual shortcut in `_deliver_one` is gone: `_resolve` dispatches to `_resolve_document` / `_resolve_photo` / `_resolve_video`, and `board_service.py::_media_source` builds `FSInputFile(upload_path, filename=display_filename)`. A GCS miss degrades — an unresolved DOCUMENT still rides the album under its raw `file_id` (unrenamed), an unresolved photo takes the separate visual album, an unresolved video posts alone.
 
-D6 video (`DoctorDeliveryService.deliver`): a video inside a documents album is 400 MEDIA_INVALID. In-cap (`≤ _CLOUD_UPLOAD_CAP_BYTES = 50 MiB`) + `gs_uri` → `BlobStore.download` to a tempdir → rides the album as `InputMediaDocument(FSInputFile)`; else → `doctor_delivery_video_fallback` WARNING + the video posts alone first, the album ships without it. Delivery never blocks on the video.
+D6 video (`DoctorDeliveryService.deliver`): a video inside a documents album is 400 MEDIA_INVALID. In-cap + `gs_uri` → `BlobStore.download` to a tempdir → rides the album as `InputMediaDocument(FSInputFile)`; else → `doctor_delivery_video_fallback` WARNING + the video posts alone LAST, after the album (owner 2026-08-17: the video closes the list, never opens it). Delivery never blocks on the video. The cap follows the bot's transport (`DoctorBoardProvider.delivery`): cloud API `CLOUD_UPLOAD_CAP_BYTES` (50 MiB), local Bot API server (`settings.lab.bot_api_base_url` set — the same switch that puts the whole `Bot` on it) `LOCAL_UPLOAD_CAP_BYTES` (2000 MiB), so on the local server even a full УЗИ clip re-uploads and rides inside the album.
 
 **Delivery-side video belt** (fix-4 F2-56): an ultrasound pack assembled with no video item logs `doctor_delivery_missing_video` at ERROR and still ships — the state is unreachable while fix-3's intake gate holds, so the log is what catches that gate regressing.
-
-D6 video (`DoctorDeliveryService.deliver`): a video inside a documents album is 400 MEDIA_INVALID. In-cap (`≤ _CLOUD_UPLOAD_CAP_BYTES = 50 MiB`) + `gs_uri` → `BlobStore.download` to a tempdir → rides the album as `InputMediaDocument(FSInputFile)`; else → `doctor_delivery_video_fallback` WARNING + the video posts alone first, the album ships without it. Delivery never blocks on the video.
 
 ## Guard + bootstrap (`apps/doctor/features/board/`)
 
