@@ -87,7 +87,10 @@ line `[[REPLY: #id]]` with that line's #id (only an id the INPUT showed). The
 anchor is how a room with several writers sees whom you mean.
 
 Close every reply with the «Self-report» line the shared rule defines — the
-machine-readable footer stating what your reply rests on and what travels out.
+machine-readable footer stating what your reply rests on and what travels
+out — plus `"recorded"`: which recording this reply made (`verdict` ·
+`decision` · `none`). It is a statement of fact the code verifies against
+your actual tool calls.
 
 The shared «Dialog output» rules frame the reply mechanics; the «Observer»
 rules file holds the decision principles.

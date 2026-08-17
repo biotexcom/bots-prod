@@ -99,6 +99,14 @@ class SelfReportCheck:
     # no longer exists and the old CHECK read a marker the brain no longer emits.
     relay_tools: frozenset[str] = frozenset()
     relay_by_reply: bool = False
+    # The RECORDED fact (owner 2026-08-18, the universal no-word-list belt):
+    # the brain states in machine form which recording this reply made —
+    # `"recorded": "verdict" | "decision" | "none"` — and the check compares
+    # that claim against the turn's real calls, BOTH directions. Empty set =
+    # the surface has no recording tools and the field is not required.
+    record_tools: frozenset[str] = frozenset()
+    record_claim_retry_reason: str = ""
+    record_underreport_retry_reason: str = ""
     # Only for a surface whose OUTPUT language is not latin-scripted (the doctor
     # answers in Russian). The lab writes Uzbek in Latin — there this check
     # cannot exist, and asking for it would red every correct reply.
@@ -192,7 +200,7 @@ def _ids(value: object) -> tuple[tuple[int, ...], tuple[str, ...]]:
 
 def _read_self_report(
     check: SelfReportCheck, text: str
-) -> tuple[tuple[int, ...], tuple[int, ...]] | _Violation:
+) -> tuple[tuple[int, ...], tuple[int, ...], str] | _Violation:
     """The two reported id lists, or the violation that stopped us reading them.
 
     Everything here is about the REPORT itself — missing, unparseable, or naming
@@ -227,7 +235,13 @@ def _read_self_report(
     if bad_rests or bad_travels:
         entries = ", ".join(f"«{b}»" for b in (*bad_rests, *bad_travels))
         return _bad_shape(entries, f"[[SELF:]] unparseable ids {entries}")
-    return rests_on, travels_out
+    recorded = report.get("recorded", "none")
+    if check.record_tools and recorded not in ("verdict", "decision", "none"):
+        return _bad_shape(
+            f"«recorded: {recorded}»",
+            f"[[SELF:]] bad recorded value «{recorded}»",
+        )
+    return rests_on, travels_out, str(recorded)
 
 
 def _anchor_violation(
@@ -305,11 +319,29 @@ def _self_report_violation(
     facts = _read_self_report(check, text)
     if isinstance(facts, _Violation):
         return facts
-    rests_on, travels_out = facts
+    rests_on, travels_out, recorded = facts
     if (talk := _selftalk_violation(check, text)) is not None:
         return talk
     if (anchor := _anchor_violation(check, text, rests_on)) is not None:
         return anchor
+    # Owner 2026-08-18 — the universal said-vs-done belt: the machine claim
+    # `"recorded"` against the turn's real recording calls, BOTH directions.
+    # No natural-language word list anywhere; works in any reply language.
+    if check.record_tools:
+        actually_recorded = _satisfied(check.record_tools, calls)
+        if recorded != "none" and not actually_recorded:
+            return _Violation(
+                retry_reason=check.record_claim_retry_reason.format(claimed=recorded),
+                alert_event=check.alert_event,
+                claim_label=f"recorded={recorded} without a recording call",
+                required_tools=tuple(sorted(check.record_tools)),
+            )
+        if actually_recorded and recorded == "none":
+            return _Violation(
+                retry_reason=check.record_underreport_retry_reason,
+                alert_event=check.alert_event,
+                claim_label="a recording call with recorded=none",
+            )
     discharged = (
         # T41/T42: the reply IS the outgoing message on such a surface, so
         # anything that is not a silent pass carries the words out. Reading

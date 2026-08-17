@@ -41,6 +41,9 @@ def test_the_guard_carries_a_live_self_check() -> None:
     # travels_out as [].
     assert check.relay_tools == frozenset()
     assert check.relay_by_reply is True
+    # Owner 2026-08-18: the universal said-vs-done belt — machine fact against
+    # the turn's real recording calls.
+    assert check.record_tools == frozenset({"record_response", "record_decision"})
     assert check.selftalk_retry_reason  # RU surface — the check exists
     assert check.alert_event == "doctor_self_report_unbacked"
 
@@ -68,7 +71,8 @@ def test_doctor_guard_carries_the_fix1_trigger_shapes() -> None:
         "[calling record_",
         '<invoke name="record_',
         "doctor_tool_call_narrated",
-        "ExcuseClaim",
-        "doctor_tool_excuse_without_attempt",
+        # Owner 2026-08-18: the Russian excuse word-list is deleted — the
+        # universal `recorded` machine-fact belt replaced it.
+        "record_tools=_RECORD_TOOLS",
     ):
         assert marker in src, f"doctor guard lost the {marker!r} trigger (F2-13/F2-22)"

@@ -24,6 +24,14 @@ WHEN A NEW DUTY GETS A HOOK (the rule, owner 2026-07-28). Both must hold:
 Two or three reported facts per surface is the ceiling. Past that the brain
 fills a form instead of working (brain-template: bloat lowers recall).
 
+THE BELT LANGUAGE RULE (owner 2026-08-18). A belt compares MACHINE facts —
+a structured self-report field, the tool-call journal, a code token — NEVER
+natural-language words. A word list («Записал», «инструмент недоступен») is a
+forbidden trigger: it is brittle to paraphrase (a miss reads as safety),
+bound to one language, and grows a row per phrasing. When a duty needs a
+«said» half, MANUFACTURE it as a machine field in [[SELF:]] — the
+`travels_out` and `recorded` precedents.
+
 Escalation contract on every belt: one free in-turn retry, then exactly
 ONE error-topic page — never a stream (owner «верно», 2026-07-24).
 """
@@ -72,15 +80,14 @@ BELT_ROWS: tuple[BeltRow, ...] = (
         "decision_committed",
     ),
     BeltRow(
-        # Owner 2026-08-18: the close varies by PRINCIPLE (no hardcoded word
-        # list), so the code cannot see a naked claim — honest polygon_only.
-        # The narration/excuse shapes + the SELF-report belt + tool refusals
-        # remain the enforceable floor.
-        "never claim a recording without the tool call",
+        # Owner 2026-08-18 — the universal form: the brain STATES the recording
+        # in the [[SELF:]] machine field and the hook compares it against the
+        # turn's real calls, both directions, in any reply language.
+        "never claim a recording without the tool call (and never record silently)",
         "doctor",
-        "polygon_only",
-        "",
-        "",
+        "self_report",
+        "libs/llm/hooks/claim_guard.py",
+        "record_tools",
     ),
     BeltRow(
         "never narrate a tool call as text",
@@ -90,11 +97,15 @@ BELT_ROWS: tuple[BeltRow, ...] = (
         "[calling record_",
     ),
     BeltRow(
+        # fix-1 F2-22's Russian excuse word-list is DELETED (the language
+        # rule above) — an excuse now reads `recorded: none` and the polygon
+        # measures silence-on-a-pronouncement; the machine half is the row
+        # above.
         "never blame an invisible tool with zero attempts",
         "doctor",
-        "claim_guard",
-        "apps/doctor/providers/operator.py",
-        "ExcuseClaim",
+        "polygon_only",
+        "",
+        "",
     ),
     BeltRow(
         "compose the live all-normal summary at collection",

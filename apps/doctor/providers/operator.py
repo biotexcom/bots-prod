@@ -30,7 +30,6 @@ from libs.llm.engine.normalizer_surface import (
 from libs.llm.engine.redis_session_store import RedisSessionStore
 from libs.llm.hooks.claim_guard import (
     ClaimGuard,
-    ExcuseClaim,
     SelfReportCheck,
     ToolClaim,
 )
@@ -52,35 +51,24 @@ _NARRATION_RETRY = (
     " arguments, or reply without pretending a call happened."
 )
 
-_EXCUSE_RETRY = (
-    "Your reply blames a tool («инструмент недоступен» / «не получилось"
-    " отправить»), but you made ZERO tool calls this turn — you cannot see"
-    " the infrastructure, so never diagnose it. Call the tool you need NOW"
-    " (record_response / record_decision with the decision's arguments); if"
-    " you truly cannot proceed, say what exactly is unclear instead of"
-    " blaming a tool."
-)
-
 
 def doctor_claim_guard() -> ClaimGuard:
-    """The said-vs-done seatbelt — THREE shapes of the same lie: the naked
-    claim, the narrated call, the invented excuse (F2-13/F2-22, both
-    live-proven 2026-07-21/22; reworked for the no-button flow). The close
-    varies by PRINCIPLE (owner 2026-08-18) — no word list polices the naked
-    claim; the enforceable floor is the language-free shapes below plus the
-    SELF-report belt and the tools' own refusals. A violation is blocked once
-    with its retry reason; a repeat pages the error topic instead of dropping
-    the decision silently."""
+    """The said-vs-done seatbelt, fully language-free (owner 2026-08-18).
+
+    A belt compares MACHINE facts, never natural-language words: the brain's
+    `[[SELF:]]` line states `"recorded"` (verdict/decision/none) and the hook
+    holds it against the turn's real recording calls, both directions — the
+    naked claim AND the silent under-report, in any reply language. The two
+    narration shapes below stay because their triggers are code tokens, not
+    words. The fix-1 Russian word lists (claim stems, excuse phrases) are
+    deleted — a word list is brittle, language-bound and grows forever. A
+    violation is blocked once with its retry reason; a repeat pages the error
+    topic instead of dropping the decision silently."""
     return ClaimGuard(
         (
-            # Owner 2026-08-18: NO hardcoded claim wordings — the close varies
-            # by principle, so no word list can police the naked claim. The
-            # said-vs-done floor is what the code CAN see language-free: the
-            # narration shapes below, the excuse shapes, the SELF-report belt
-            # and the tools' own refusals.
             # fix-1 F2-13: the NARRATED call — the reply describes a recording
-            # call as prose while none was made. Each pattern NAMES the real
-            # tool (grill §5.4).
+            # call as prose while none was made. Each trigger is a CODE token
+            # (grill §5.4), not a natural-language word.
             ToolClaim(
                 claim_substring="[calling record_",
                 required_tools=_RECORD_TOOLS,
@@ -95,34 +83,44 @@ def doctor_claim_guard() -> ClaimGuard:
             ),
         ),
         surface="doctor",
-        # fix-1 F2-22: the INVENTED excuse — the reply blames a tool while the
-        # turn made ZERO tool calls. The brain cannot see infrastructure.
-        excuse_claims=(
-            ExcuseClaim(
-                substrings=("инструмент", "недоступен"),
-                retry_reason=_EXCUSE_RETRY,
-                alert_event="doctor_tool_excuse_without_attempt",
-            ),
-            ExcuseClaim(
-                substrings=("не получилось отправить",),
-                retry_reason=_EXCUSE_RETRY,
-                alert_event="doctor_tool_excuse_without_attempt",
-            ),
-        ),
-        # owner 2026-07-28: the self-report belt. The brain states two FACTS
-        # about the INPUT on every reply; the duty follows from the fact by
-        # rule, so this is a plain comparison — no Stop-time judgment.
+        # fix-1 F2-22's Russian excuse word-list is DELETED (owner 2026-08-18:
+        # no natural-language word lists in a belt) — the said-vs-done floor
+        # is the `recorded` machine-fact comparison below, which catches the
+        # same lie in any language.
+        # owner 2026-07-28: the self-report belt. The brain states FACTS about
+        # the INPUT on every reply; the duty follows from the fact by rule, so
+        # this is a plain comparison — no Stop-time judgment.
         self_check=SelfReportCheck(
             # No transport exists from this room (the relay hand is deleted) —
             # the reply itself is the only discharge (the lab precedent), and
             # the brain reports travels_out as [] because nothing travels.
             relay_by_reply=True,
+            # Owner 2026-08-18 — the universal said-vs-done belt: the brain
+            # states the RECORDED fact in machine form and the hook compares
+            # it with the turn's real calls, both directions, in any language.
+            record_tools=_RECORD_TOOLS,
+            record_claim_retry_reason=(
+                "Your [[SELF:]] line claims recorded={claimed}, but no"
+                " record_response / record_decision call was made this turn —"
+                " nothing was actually recorded. Call the right tool NOW with"
+                " the decision's real arguments and then close; if nothing was"
+                " decided, correct the report to recorded: none and reply"
+                " without claiming a recording."
+            ),
+            record_underreport_retry_reason=(
+                "This turn MADE a recording call, but your [[SELF:]] line says"
+                " recorded: none — the room would not learn what happened."
+                " Correct the report to the recording you made (verdict or"
+                " decision) and close with the one-line acknowledgement."
+            ),
             missing_retry_reason=(
                 "Your reply has no [[SELF: …]] line. Every reply ends with one,"
                 " as the last marker line:"
                 ' [[SELF: {"rests_on": [<the #ids from THIS INPUT whose words'
                 ' your answer is built on>], "travels_out": [<the #ids whose'
-                " content is addressed to someone outside this room>]}]]."
+                " content is addressed to someone outside this room>],"
+                ' "recorded": "<verdict|decision|none — which recording this'
+                ' reply made>"}]].'
                 " Answer from the INPUT, not from what you have written. Use"
                 " an empty list when there are none. Add the line and finish."
             ),

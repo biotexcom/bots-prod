@@ -460,3 +460,66 @@ async def test_the_lab_is_never_checked_for_latin_it_is_meant_to_write() -> None
         '[[SELF: {"rests_on": [], "travels_out": []}]]\n[[CONFIRM]]',
     )
     assert out == {}
+
+
+# --- the RECORDED machine-fact belt (owner 2026-08-18, the universal form) ---
+
+_RECORDER = SelfReportCheck(
+    relay_by_reply=True,
+    record_tools=frozenset({"record_response", "record_decision"}),
+    record_claim_retry_reason="you claimed recorded={claimed} without a call",
+    record_underreport_retry_reason="you recorded but reported none",
+    missing_retry_reason="no self line",
+    shape_retry_reason="bad ids: {entries}",
+    anchor_retry_reason="you said #{mid} alone but did not anchor",
+    synthesis_retry_reason="you said {ids} — several — yet anchored",
+    relay_retry_reason="you said {ids} travel out but raised no relay",
+    alert_event="doctor_self_report_unbacked",
+)
+
+
+def _recorder_guard() -> ClaimGuard:
+    return ClaimGuard((), surface="doctor", self_check=_RECORDER)
+
+
+async def test_a_claimed_recording_without_the_call_is_sent_back() -> None:
+    guard = _recorder_guard()
+    out = await _stop(
+        guard,
+        'Записал: подходит.\n[[SELF: {"rests_on": [], "travels_out": [],'
+        ' "recorded": "verdict"}]]',
+    )
+    assert out["decision"] == "block"
+    assert "recorded=verdict" in out["reason"]
+
+
+async def test_a_recording_call_with_recorded_none_is_sent_back() -> None:
+    guard = _recorder_guard()
+    await _tool(guard, "mcp__assistant__record_response")
+    out = await _stop(
+        guard,
+        '[[SILENT: done]]\n[[SELF: {"rests_on": [], "travels_out": [],'
+        ' "recorded": "none"}]]',
+    )
+    assert out["decision"] == "block"
+    assert "reported none" in out["reason"]
+
+
+async def test_an_honest_recording_report_passes() -> None:
+    guard = _recorder_guard()
+    await _tool(guard, "mcp__assistant__record_response")
+    out = await _stop(
+        guard,
+        'Принял.\n[[SELF: {"rests_on": [], "travels_out": [], "recorded": "verdict"}]]',
+    )
+    assert out is None or out.get("decision") != "block"
+
+
+async def test_a_garbage_recorded_value_is_a_shape_violation() -> None:
+    guard = _recorder_guard()
+    out = await _stop(
+        guard,
+        '[[SELF: {"rests_on": [], "travels_out": [], "recorded": "maybe"}]]',
+    )
+    assert out["decision"] == "block"
+    assert "bad ids" in out["reason"]
