@@ -213,6 +213,15 @@ def compose_delivery(
         for it in uzi_items
         if it.kind == "video"
     ]
+    if len(videos) == 1:
+        # Owner 2026-08-17: ONE video covers the whole УЗИ — a zone name on it
+        # («Видео УЗИ малого таза», really just the first cell it filled) would
+        # lie about its scope. Several videos keep their per-zone names.
+        videos[0] = dataclasses.replace(
+            videos[0],
+            label_ru="Видео УЗИ",
+            display_filename=panel_filename("Видео УЗИ", videos[0].kind),
+        )
     if ultrasound and not videos:
         # F2-56 delivery half — a BELT, not a gate (clarify #10): «собрано» is
         # impossible without the УЗИ video, so this pack is unreachable by

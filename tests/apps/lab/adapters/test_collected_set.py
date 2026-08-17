@@ -51,13 +51,28 @@ def _snapshot_with(*slots: Slot) -> LabSnapshot:
 
 
 async def _insert_slotted_event(
-    pool: asyncpg.Pool, *, send_id: int, panel_item: str, file_id: str
+    pool: asyncpg.Pool,
+    *,
+    send_id: int,
+    panel_item: str,
+    file_id: str,
+    page_kind: str | None = None,
+    page_no: int | None = None,
 ) -> None:
+    payload: dict[str, object] = {
+        "file_id": file_id,
+        "panel_item": panel_item,
+        "verdict": "accepted",
+    }
+    if page_kind is not None:
+        payload["page_kind"] = page_kind
+    if page_no is not None:
+        payload["page_no"] = page_no
     await pool.execute(
         "INSERT INTO call_bot.lab_events (send_id, event_type, payload, created_by) "
         "VALUES ($1, 'analysis_slotted', $2, 1)",
         send_id,
-        {"file_id": file_id, "panel_item": panel_item, "verdict": "accepted"},
+        payload,
     )
 
 
@@ -133,6 +148,66 @@ async def test_collected_set_selection_per_slot_kind(
     anketa = by_slot["anketa"]
     assert anketa.is_document is True
     assert [f.file_id for f in anketa.files] == ["page1", "page2"]  # slotted order
+
+
+async def test_anketa_pages_follow_their_printed_numbers_not_upload_order(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    """Owner 2026-08-17: «чётко сложил листы анкеты по точным номерам». The eye
+    stamps each sheet's shape + printed number into the journal; the reader
+    lays them header → numbered pages → trailer, whatever order the lab worker
+    uploaded them in. An unnumbered mid-pack sheet keeps its slotted position
+    at the end of the numbered run."""
+    repo = LabRepository(db_pool)
+    send_id = await repo.create_send(
+        lab_id=7, program="surrogate", passport_file_id="p"
+    )
+    snap = _snapshot_with(Slot(panel_item="anketa", filled=True, file_id="pg-tr"))
+    await repo.set_snapshot(send_id, snap)
+    # upload order: trailer, page 3, header, page 2 — deliberately shuffled
+    await _insert_slotted_event(
+        db_pool,
+        send_id=send_id,
+        panel_item="anketa",
+        file_id="pg-tr",
+        page_kind="trailer",
+    )
+    await _insert_slotted_event(
+        db_pool,
+        send_id=send_id,
+        panel_item="anketa",
+        file_id="pg-3",
+        page_kind="question",
+        page_no=3,
+    )
+    await _insert_slotted_event(
+        db_pool,
+        send_id=send_id,
+        panel_item="anketa",
+        file_id="pg-hd",
+        page_kind="header",
+    )
+    await _insert_slotted_event(
+        db_pool,
+        send_id=send_id,
+        panel_item="anketa",
+        file_id="pg-2",
+        page_kind="question",
+        page_no=2,
+    )
+    for tg_id in ("pg-tr", "pg-3", "pg-hd", "pg-2"):
+        await _seed_file(
+            db_pool, tg_id=tg_id, mime="image/jpeg", size=1, gs=f"gs://{tg_id}"
+        )
+
+    cs = await SnapshotCollectedSetReader(db_pool).collected_set(send_id)
+    by_slot = {s.slot_id: s for s in cs.slots}
+    assert [f.file_id for f in by_slot["anketa"].files] == [
+        "pg-hd",
+        "pg-2",
+        "pg-3",
+        "pg-tr",
+    ]
 
 
 async def test_collected_set_missing_file_row_degrades_to_document(

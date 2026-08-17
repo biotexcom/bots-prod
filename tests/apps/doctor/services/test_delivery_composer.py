@@ -314,6 +314,47 @@ def test_an_uzi_finding_rides_its_conclusion_verbatim_no_zone_name() -> None:
     assert by_fid["v1"] == ""  # a video NEVER carries text
 
 
+def test_one_video_is_named_plain_uzi_video() -> None:
+    # Owner 2026-08-17: a single video covers the whole УЗИ — a zone name on it
+    # would lie about its scope, so it ships as just «Видео УЗИ.mp4».
+    msgs = compose_delivery(
+        _set(
+            _us("us_pelvis", "УЗИ малого таза", files=[_file("b1")]),
+            _us(
+                "us_video_pelvis",
+                "Видео УЗИ малого таза",
+                files=[_file("v1", "video")],
+            ),
+        )
+    )
+    video = next(i for i in msgs[0].items if i.kind == "video")
+    assert video.display_filename == "Видео УЗИ.mp4"
+    assert video.label_ru == "Видео УЗИ"
+
+
+def test_several_videos_keep_their_zone_names() -> None:
+    msgs = compose_delivery(
+        _set(
+            _us("us_pelvis", "УЗИ малого таза", files=[_file("b1")]),
+            _us(
+                "us_video_pelvis",
+                "Видео УЗИ малого таза",
+                files=[_file("v1", "video")],
+            ),
+            _us(
+                "us_video_thyroid",
+                "Видео УЗИ щитовидной железы",
+                files=[_file("v2", "video")],
+            ),
+        )
+    )
+    names = [i.display_filename for i in msgs[0].items if i.kind == "video"]
+    assert names == [
+        "Видео УЗИ малого таза.mp4",
+        "Видео УЗИ щитовидной железы.mp4",
+    ]
+
+
 def test_the_pack_never_comments_on_what_a_protocol_omits() -> None:
     # Owner 2026-08-17: the F2-58 «Эндометрий в заключении не указан /
     # Фолликулы не указаны» belts are DELETED — a clean pelvic blank stays

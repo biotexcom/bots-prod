@@ -152,7 +152,10 @@ LAB_PERCEPTION_PROMPT = (
     "never your own opinion about a number.\n"
     "If it is ANY page of a clinic QUESTIONNAIRE about the person — an anketa — "
     'reply {"doc_type": "anketa"} plus the always-include fields; every filled '
-    "question and answer goes into `extra_fields` as printed. Clinics use "
+    "question and answer goes into `extra_fields` as printed. Also include "
+    '{"anketa_page_kind": "<header|question|trailer>", "anketa_page_no": <the '
+    "page number PRINTED on the sheet, as a number — omit when none is "
+    "printed>}. Clinics use "
     "different layouts; an anketa page is recognised by its CONTENT, and it "
     "comes in three shapes, ALL of them anketa:\n"
     "- a HEADER page: a questionnaire title and personal fields (full name, "
@@ -273,6 +276,13 @@ def _lab_schema() -> types.Schema:
             # separate videos name one each. The matcher fans them into us_*
             # slots; absent for every non-ultrasound file.
             "organs": types.Schema(type=types.Type.ARRAY, items=_text()),
+            # The anketa page stamp (owner 2026-08-17): the sheet's shape and
+            # the page number PRINTED on it — journaled at slotting so the
+            # doctor delivery lays the листы in true order, not upload order.
+            "anketa_page_kind": types.Schema(
+                type=types.Type.STRING, enum=["header", "question", "trailer"]
+            ),
+            "anketa_page_no": types.Schema(type=types.Type.INTEGER),
             "conclusion_text": _text(),
             "recommendation_text": _text(),
             "names_pathology": _text(),

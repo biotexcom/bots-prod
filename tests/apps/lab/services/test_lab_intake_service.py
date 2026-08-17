@@ -3410,3 +3410,61 @@ async def test_a_fully_refused_mapping_speaks_once_not_twice(
     ]
     assert len(forks) == 1, forks
     assert "rows_unmatched" not in forks[0]
+
+
+def test_slotted_payload_carries_the_anketa_page_stamp() -> None:
+    """Owner 2026-08-17: the sheet's shape + printed page number ride from the
+    matcher into the ANALYSIS_SLOTTED payload — the delivery reads them back to
+    lay the листы in true order. Absent stamps write NO keys (old journals stay
+    byte-identical)."""
+    import dataclasses
+
+    from apps.lab.models.enums import FileVerdict, LabEventType
+    from apps.lab.services.lab_intake_service import _record_events
+    from apps.lab.services.slotting import SlottingInput
+
+    snap = build_initial_snapshot(LabProgram.SURROGATE, "X")
+    snap = snap.model_copy(
+        update={
+            "slots": [
+                s.model_copy(update={"filled": True, "file_id": "pg1"})
+                if s.panel_item == "anketa"
+                else s
+                for s in snap.slots
+            ]
+        }
+    )
+    inp = SlottingInput(
+        file_id="pg1",
+        name_match=True,
+        is_form=True,
+        in_panel=True,
+        form_date=None,
+        decisions=[],
+        seen_description="",
+        anketa_page_kind="question",
+        anketa_page_no=2,
+    )
+    rows = _record_events(
+        snap,
+        inp,
+        verdict=FileVerdict.ACCEPTED,
+        dialog_id=None,
+        operator_id=1,
+        sibling_belt_disarmed=False,
+    )
+    assert len(rows) == 1
+    event_type, payload, _by = rows[0]
+    assert event_type is LabEventType.ANALYSIS_SLOTTED
+    assert payload["page_kind"] == "question"
+    assert payload["page_no"] == 2
+
+    bare = _record_events(
+        snap,
+        dataclasses.replace(inp, anketa_page_kind="", anketa_page_no=None),
+        verdict=FileVerdict.ACCEPTED,
+        dialog_id=None,
+        operator_id=1,
+        sibling_belt_disarmed=False,
+    )
+    assert "page_kind" not in bare[0][1] and "page_no" not in bare[0][1]

@@ -368,7 +368,10 @@ event fields · silence on clean input).
 Then `LabRepository.apply_to_snapshot` (ONE txn: `SELECT … FOR UPDATE` → read the
 CURRENT snapshot under that lock → `apply_slotting` (guard is the FIRST gate →
 `REJECTED_DUPLICATE_FOREIGN`, else `file_kind` forwarded into the УЗИ gate, §9b) →
-UPDATE + append events: `analysis_slotted` per filled slot, else
+UPDATE + append events: `analysis_slotted` per filled slot (its payload carries the
+anketa page stamp — `page_kind` header|question|trailer + printed `page_no` — when
+the eye returned one, owner 2026-08-17; the doctor-side `collected_set` reader sorts
+the листы by it), else
 `analysis_rejected` — whose payload gains `duplicate_of_contact_id` for the foreign
 verdict) → `{verdict, filled, total}`. Reading under the same lock that gates the
 write serializes concurrent file drops on one send — no fill is lost to a stale

@@ -68,6 +68,10 @@ def test_the_lab_prompt_names_every_matcher_field() -> None:
         "blood_group",
         "afc_counts_present",
         "visible_text",
+        # Owner 2026-08-17: the anketa page stamp — the matcher journals both
+        # so the doctor delivery lays the листы in true page order.
+        "anketa_page_kind",
+        "anketa_page_no",
     ):
         assert field in LAB_PERCEPTION_PROMPT, field
 

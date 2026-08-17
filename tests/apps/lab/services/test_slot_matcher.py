@@ -862,6 +862,30 @@ def test_an_anketa_closes_the_anketa_slot() -> None:
     assert verdict.form_date is None  # an anketa has no freshness gate
 
 
+def test_an_anketa_carries_its_page_shape_and_printed_number() -> None:
+    # Owner 2026-08-17: the eye stamps each sheet's shape + printed page number;
+    # the matcher rides them into the SlottingInput so the journal (and later
+    # the doctor delivery order) knows the TRUE page order. A digit-string
+    # number is normalised to int; garbage becomes None, never a crash.
+    verdict = match_perception(
+        _facts(doc_type="anketa", anketa_page_kind="question", anketa_page_no="3"),
+        _snapshot(),
+        "photo",
+    )
+    assert isinstance(verdict, SlottingInput)
+    assert verdict.anketa_page_kind == "question"
+    assert verdict.anketa_page_no == 3
+
+    unnumbered = match_perception(
+        _facts(doc_type="anketa", anketa_page_kind="Header", anketa_page_no="p. 2"),
+        _snapshot(),
+        "photo",
+    )
+    assert isinstance(unnumbered, SlottingInput)
+    assert unnumbered.anketa_page_kind == "header"  # casefolded
+    assert unnumbered.anketa_page_no is None
+
+
 def test_a_nameless_anketa_page_still_passes() -> None:
     # Page 2+ of a pack prints no name — no evidence against her on it.
     verdict = match_perception(

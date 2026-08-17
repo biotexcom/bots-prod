@@ -6,7 +6,8 @@ per-slot file selection rule (C2, design §4.3) is applied HERE so the doctor
 never imports panels or snapshots:
   * analysis  → the slot's current file only;
   * ultrasound → current file (the бланк) + every journal video file;
-  * анкета (is_document) → all journal files in slotted order.
+  * анкета (is_document) → all journal files in TRUE page order (the eye's
+    `page_kind`/`page_no` stamps; slotted order where stamps are absent).
 """
 
 from __future__ import annotations
@@ -96,7 +97,9 @@ class SnapshotCollectedSetReader:
     ) -> list[CollectedFile]:
         journal = await self._journal_file_ids(send_id, slot.panel_item)
         if is_document:
-            ids = journal or ([slot.file_id] if slot.file_id else [])
+            ids = await self._document_page_order(send_id, slot.panel_item)
+            if not ids:
+                ids = journal or ([slot.file_id] if slot.file_id else [])
             return [await self._resolve_file(fid, send_id) for fid in ids]
         if kind == "ultrasound":
             files: list[CollectedFile] = []
@@ -116,6 +119,39 @@ class SnapshotCollectedSetReader:
         if slot.file_id:
             return [await self._resolve_file(slot.file_id, send_id)]
         return []
+
+    async def _document_page_order(self, send_id: int, panel_item: str) -> list[str]:
+        """The анкета file ids in TRUE page order (owner 2026-08-17).
+
+        The eye stamps each slotted sheet with its shape and the page number
+        PRINTED on it (`page_kind` / `page_no` in the ANALYSIS_SLOTTED payload).
+        Order: header first, numbered pages by their printed number, unnumbered
+        pages in slotted order, trailer last — so «лист N» in the doctor pack
+        follows the questionnaire, not the upload order. Rows without any page
+        metadata (pre-change journals) sort by slotted order alone."""
+        rows = await self._pool.fetch(
+            "SELECT payload->>'file_id' AS fid, payload->>'page_kind' AS kind, "
+            "(payload->>'page_no')::int AS no "
+            "FROM call_bot.lab_events "
+            "WHERE send_id=$1 AND event_type='analysis_slotted' "
+            "AND payload->>'panel_item'=$2 ORDER BY id",
+            send_id,
+            panel_item,
+        )
+        ranks = {"header": 0, "trailer": 2}
+
+        def _key(idx_row: tuple[int, asyncpg.Record]) -> tuple[int, float, int]:
+            idx, row = idx_row
+            no = row["no"]
+            return (
+                ranks.get(row["kind"] or "", 1),
+                float(no) if no is not None else float("inf"),
+                idx,
+            )
+
+        return [
+            row["fid"] for _, row in sorted(enumerate(rows), key=_key) if row["fid"]
+        ]
 
     async def _journal_file_ids(self, send_id: int, panel_item: str) -> list[str]:
         rows = await self._pool.fetch(

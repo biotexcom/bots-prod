@@ -292,6 +292,12 @@ def _record_events(
             # §4.6a: the audit mark that a human's WORD, not a birthdate,
             # separated the twins.
             payload["sibling_belt_disarmed"] = True
+        # Owner 2026-08-17: the anketa sheet's shape + printed page number —
+        # the delivery reads them back to lay the листы in true order.
+        if inp.anketa_page_kind:
+            payload["page_kind"] = inp.anketa_page_kind
+        if inp.anketa_page_no is not None:
+            payload["page_no"] = inp.anketa_page_no
         return [
             (
                 LabEventType.ANALYSIS_SLOTTED,

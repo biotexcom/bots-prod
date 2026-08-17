@@ -181,6 +181,17 @@ def _facts_field(facts: DocumentFacts, key: str) -> Any:
     return facts.fields.get(key, "")
 
 
+def _int_or_none(value: Any) -> int | None:
+    """A page number as the eye may return it — an int, or a digit string."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value.strip().isdigit():
+        return int(value.strip())
+    return None
+
+
 def _parse_form_date(raw: str) -> date | None:
     try:
         return date.fromisoformat(raw.strip()[:10])
@@ -483,6 +494,10 @@ def _anketa_verdict(
             else []
         ),
         seen_description=_seen_description(facts, printed_name),
+        # Owner 2026-08-17: the sheet's shape + printed page number ride into
+        # the journal so delivery can lay the листы in their true order.
+        anketa_page_kind=_str(_facts_field(facts, "anketa_page_kind")).casefold(),
+        anketa_page_no=_int_or_none(_facts_field(facts, "anketa_page_no")),
     )
 
 

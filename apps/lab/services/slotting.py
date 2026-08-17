@@ -128,6 +128,13 @@ class SlottingInput:
     # the brain, which picks a panel item BY MEANING or says, humanly, why a
     # row does not belong. `apply_slotting` ignores the field entirely.
     unresolved_rows: list[UnresolvedRow] = field(default_factory=list)
+    # Owner 2026-08-17 (exact anketa page order): what the eye saw on THIS
+    # anketa sheet — its shape (header|question|trailer) and the page number
+    # PRINTED on it, when one is. Journaled into the ANALYSIS_SLOTTED payload
+    # so the doctor delivery can lay the листы in their true order instead of
+    # upload order. `apply_slotting` ignores both entirely.
+    anketa_page_kind: str = ""
+    anketa_page_no: int | None = None
 
 
 def is_complete(snapshot: LabSnapshot) -> bool:
