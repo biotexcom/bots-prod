@@ -2677,9 +2677,7 @@ async def test_the_shadow_cap_skips_a_new_rider_when_full(
     run_id = await store.insert_run(run_type="test", triggered_by="test")
     tally = conductor_mod._Tally()
 
-    await conductor_mod._run_repair_loop(
-        config, store, selfheal_pool, run_id, tally
-    )
+    await conductor_mod._run_repair_loop(config, store, selfheal_pool, run_id, tally)
 
     assert (tally.planned, tally.skipped) == (0, 1)
 
@@ -2712,9 +2710,7 @@ async def test_a_shadow_rider_is_planned_when_the_cap_has_room(
     run_id = await store.insert_run(run_type="test", triggered_by="test")
     tally = conductor_mod._Tally()
 
-    await conductor_mod._run_repair_loop(
-        config, store, selfheal_pool, run_id, tally
-    )
+    await conductor_mod._run_repair_loop(config, store, selfheal_pool, run_id, tally)
 
     assert tally.planned == 1
     assert attempted[:1] == [repair_id]
@@ -3676,3 +3672,59 @@ async def test_a_salvage_moves_the_waiting_dependents_onto_the_new_parts(
     )
     assert [r.repair_id for r in ready] == [dependent_id]
     assert skipped == ()
+
+
+async def test_a_freed_dependent_runs_in_the_same_pass_not_next_week(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A chain must not cost one RUN per link.
+
+    The queue was read once per run, so a part whose predecessor landed
+    minutes ago still read as "waiting" and was skipped until the next
+    Saturday. Two three-link chains sat in the queue on 2026-08-17: an
+    evening's work spread over three weeks, purely by the read order. So the
+    loop re-reads after work lands and takes whatever that freed, still under
+    the same per-run caps.
+    """
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    first = await _seed_repair(selfheal_pool, probe="cmd: true", seed_key="chain-1")
+    second = await store.insert_repair_seed(
+        RepairSeed(
+            seed_key="chain-2",
+            found_by=FoundBy.CHECKER,
+            repair_class="retro_split",
+            red_evidence="the half that builds on the first",
+            status=RepairStatus.OPEN,
+            artifact_path=_ARTIFACT,
+            probe="cmd: true",
+            action="the follow-up work",
+            meta={"after": first},
+        )
+    )
+    assert second is not None
+    await _open_doors(selfheal_pool)
+    worked: list[int] = []
+
+    async def _process(
+        context: _RunContext, repair: QueuedRepair, worker_n: int
+    ) -> None:
+        worked.append(repair.repair_id)
+        # what landing looks like to the queue gate: the row reads as done
+        await selfheal_pool.execute(
+            "UPDATE repairs SET status = 'fixed', updated_at = now() WHERE id = $1",
+            repair.repair_id,
+        )
+
+    monkeypatch.setattr(conductor_mod, "_process_repair", _process)
+    config = ConductorConfig(run_type="test", triggered_by="test", repo_root=tmp_path)
+    run_id = await store.insert_run(run_type="test", triggered_by="test")
+    tally = conductor_mod._Tally()
+
+    await conductor_mod._run_repair_loop(config, store, selfheal_pool, run_id, tally)
+
+    assert worked == [first, second], "the freed part is worked, in order"
+    assert tally.planned == 2
+    # ...and the row that never became ready is still counted once, not once
+    # per pass — the remainder has to stay readable.
+    assert tally.skipped == 0

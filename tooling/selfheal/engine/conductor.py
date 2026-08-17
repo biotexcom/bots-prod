@@ -948,63 +948,29 @@ async def _run_repair_loop(
     run_id: int,
     tally: _Tally,
 ) -> None:
-    queued = await fetch_open_repairs(pool, limit=config.limits.repairs_per_run)
+    """Work the queue in PASSES until nothing new becomes workable.
+
+    One pass was one run's worth of work, and that made a CHAIN cost a run
+    per link: a part whose predecessor landed minutes earlier still read as
+    "waiting" from the single queue read at the top, so it waited a week.
+    Two three-link chains were sitting in the queue on 2026-08-17 — an
+    evening's work spread across three Saturdays by nothing but read order.
+
+    So the queue is re-read after each pass and whatever the last pass FREED
+    is worked now. The caps are unchanged and bind across all passes
+    together: `repairs_per_run` on how many rows a run may touch, the budget
+    and the wall clock through `tally.limit_hit`. The loop ends when a pass
+    frees nothing new, which it must — every pass either works at least one
+    row it has never worked, or breaks.
+    """
     doors = await load_door_map(store)
-    # The ladder's two live numbers, read ONCE: which hooks ride it, and how
-    # many candidates already do. A fifth would pay the dispatch cost on a
-    # fifth hook for nothing (design §4.7). An unreadable manifest DEGRADES to
-    # "no hook is on the lane" — the sweep's precedent: the ladder is additive,
-    # and taking the run down would also cost the repairs it never touches.
+    # The manifest's flagged set is read ONCE (it is a file, and a run does
+    # not rewrite it); the `shadowing` COUNT is re-read every pass, because a
+    # hook repair landing in this run takes one of those live slots.
     shadow_manifest = await asyncio.to_thread(_read_shadow_manifest, config.repo_root)
-    live_shadows = int(
-        await pool.fetchval("SELECT count(*) FROM repairs WHERE status = 'shadowing'")
-        or 0
+    shadow_hooks = frozenset(
+        path for path, entry in shadow_manifest.items() if entry.shadow
     )
-    predecessors = await _predecessor_status(pool, queued)
-    ready, skipped = split_ready(
-        queued,
-        doors=doors,
-        live_shadows=live_shadows,
-        shadow_hooks=frozenset(
-            path for path, entry in shadow_manifest.items() if entry.shadow
-        ),
-        shadow_cap=config.limits.shadow_max_live,
-        predecessor_status=predecessors,
-    )
-    tally.planned = len(ready)
-    tally.skipped = len(skipped)
-    # One line PER REASON, never lumped: run 3 reported all twelve of its
-    # skips as "unparseable probe" and two of them were something else.
-    counts = Counter(s.reason for s in skipped)
-    for skip in skipped:
-        logger.info(
-            # ONE literal event name (logging.md §8 — greppable, stable);
-            # the reason is a field, never part of the name.
-            "repair_skipped",
-            reason=skip.reason,
-            repair_id=skip.repair.repair_id,
-            artifact_path=skip.repair.artifact_path,
-            kind=skip.repair.kind,
-        )
-    if skipped:
-        await store.merge_run_meta(
-            run_id, {f"skipped_{reason}": n for reason, n in counts.items()}
-        )
-    await _park_blocked_parts(store, skipped, predecessors=predecessors)
-    for skip in skipped:
-        # A bot-code row re-queues itself every Saturday if merely skipped —
-        # close it ONCE, marked, so the report hands it to the dev cycle
-        # (owner design 2026-08-03: "помечать и убирать из очереди").
-        if skip.reason == "bot_code":
-            await store.merge_repair_meta(skip.repair.repair_id, {"bot_code": True})
-            await store.close_repair(
-                skip.repair.repair_id,
-                label=CloseLabel.BECAME_TASK,
-                reason=(
-                    "prescription orders edits in bot code (apps/libs/webapp) — "
-                    "dev-cycle work, outside the machine's estate remit"
-                ),
-            )
     context = _RunContext(
         config=config,
         store=store,
@@ -1039,14 +1005,92 @@ async def _run_repair_loop(
         # The honest remainder: what a limit stop left untouched.
         tally.skipped += len(rest)
 
-    await run_ready_queue(
-        ready,
-        workers=config.limits.concurrent_fixers,
-        conflict_key=lease_of,
-        process=work,
-        should_stop=lambda: tally.limit_hit is not None,
-        on_skipped=count_skipped,
-    )
+    worked: set[int] = set()
+    skipped: tuple[SkippedRepair, ...] = ()
+    predecessors: Mapping[int, str] = {}
+    while True:
+        room = config.limits.repairs_per_run - len(worked)
+        if room <= 0 or tally.limit_hit is not None:
+            break
+        queued = tuple(
+            repair
+            for repair in await fetch_open_repairs(pool, limit=room)
+            if repair.repair_id not in worked
+        )
+        live_shadows = int(
+            await pool.fetchval(
+                "SELECT count(*) FROM repairs WHERE status = 'shadowing'"
+            )
+            or 0
+        )
+        predecessors = await _predecessor_status(pool, queued)
+        ready, skipped = split_ready(
+            queued,
+            doors=doors,
+            live_shadows=live_shadows,
+            shadow_hooks=shadow_hooks,
+            shadow_cap=config.limits.shadow_max_live,
+            predecessor_status=predecessors,
+        )
+        if not ready:
+            break
+        tally.planned += len(ready)
+        worked.update(repair.repair_id for repair in ready)
+        await run_ready_queue(
+            ready,
+            workers=config.limits.concurrent_fixers,
+            conflict_key=lease_of,
+            process=work,
+            should_stop=lambda: tally.limit_hit is not None,
+            on_skipped=count_skipped,
+        )
+    # The remainder is reported from the LAST pass only. A row that stayed
+    # blocked all run is one skip, not one per pass — a counter that grew
+    # with the number of passes would read as a worse Saturday than it was.
+    await _report_skipped(store, run_id, tally, skipped, predecessors)
+
+
+async def _report_skipped(
+    store: SelfhealStore,
+    run_id: int,
+    tally: _Tally,
+    skipped: tuple[SkippedRepair, ...],
+    predecessors: Mapping[int, str],
+) -> None:
+    """Log, count and dispose of what the run never worked."""
+    tally.skipped += len(skipped)
+    # One line PER REASON, never lumped: run 3 reported all twelve of its
+    # skips as "unparseable probe" and two of them were something else.
+    counts = Counter(s.reason for s in skipped)
+    for skip in skipped:
+        logger.info(
+            # ONE literal event name (logging.md §8 — greppable, stable);
+            # the reason is a field, never part of the name.
+            "repair_skipped",
+            reason=skip.reason,
+            repair_id=skip.repair.repair_id,
+            artifact_path=skip.repair.artifact_path,
+            kind=skip.repair.kind,
+        )
+    if skipped:
+        await store.merge_run_meta(
+            run_id, {f"skipped_{reason}": n for reason, n in counts.items()}
+        )
+    await _park_blocked_parts(store, skipped, predecessors=predecessors)
+    for skip in skipped:
+        # A bot-code row re-queues itself every Saturday if merely skipped —
+        # close it ONCE, marked, so the report hands it to the dev cycle
+        # (owner design 2026-08-03: "помечать и убирать из очереди").
+        if skip.reason == "bot_code":
+            await store.merge_repair_meta(skip.repair.repair_id, {"bot_code": True})
+            await store.close_repair(
+                skip.repair.repair_id,
+                label=CloseLabel.BECAME_TASK,
+                reason=(
+                    "prescription orders edits in bot code (apps/libs/webapp) — "
+                    "dev-cycle work, outside the machine's estate remit"
+                ),
+            )
 
 
 #: A predecessor in one of these has spent its attempts or been terminally
