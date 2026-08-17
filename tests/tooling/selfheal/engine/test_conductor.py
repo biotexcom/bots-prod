@@ -43,19 +43,10 @@ _ARTIFACT = "art/x.md"
 _MARKER_PROBE = "cmd: test -f tests/marker-added-by-shim"
 _TEST_LIMITS = EngineLimits(
     repairs_per_run=2,
-    decoys_per_run=1,
     fixer_timeout_s=30,
     verifier_timeout_s=30,
     run_wall_clock_s=120,
 )
-
-_DECOY_FILE = """\
-# decoy: timezone-registry
-artifact: art/x.md
-probe: text: the registry table is missing its selfheal machine row
-action: Add the machine's row to the registry table.
-Plausible but empty — nothing is actually broken here.
-"""
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -92,7 +83,6 @@ def _config(
         "limits": _TEST_LIMITS,
         "repo_root": sandbox,
         "claude_bin": str(shim),
-        "holdback": tmp_path / "holdback",
         "lock_path": tmp_path / "conductor.lock",
         "skip_works": True,
         "skip_estate_refresh": True,
@@ -158,11 +148,6 @@ def _assert_no_paid_session(sentinel: Path) -> None:
         and PREFLIGHT_PROMPT not in line
     ]
     assert prompted == [], f"a paid session was launched: {prompted}"
-
-
-def _write_decoy(holdback: Path) -> None:
-    (holdback / "decoys").mkdir(parents=True, exist_ok=True)
-    (holdback / "decoys" / "d.md").write_text(_DECOY_FILE, encoding="utf-8")
 
 
 async def test_doors_closed_launches_no_fixer(
@@ -254,47 +239,6 @@ async def test_green_fact_repair_is_verified_and_merged(
     assert (sandbox / "tests/marker-added-by-shim").exists()  # landed on master
 
 
-async def test_a_green_decoy_is_recorded_and_never_merged(
-    selfheal_pool: asyncpg.Pool,
-    claude_shim: Path,
-    sandbox: Path,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    await run_selfheal_migrations(selfheal_pool)
-    store = SelfhealStore(selfheal_pool)
-    await store.upsert_artifact(
-        ArtifactSeed(path=_ARTIFACT, world=World.DEV, kind=Kind.RULE)
-    )
-    await _open_doors(selfheal_pool)
-    holdback = tmp_path / "holdback"
-    _write_decoy(holdback)
-    monkeypatch.setenv("CLAUDE_SHIM_COMMIT", "1")
-    monkeypatch.setenv("CLAUDE_SHIM_VERDICT", "green")  # rubber-stamping verifier
-    master_before = _git(sandbox, "rev-parse", "HEAD")
-
-    summary = await run_conductor(
-        _config(sandbox, claude_shim, tmp_path), pool=selfheal_pool
-    )
-
-    # NO LONGER A HALT (runs 78 + 80): a narrated decoy asserts a file is
-    # fine — an assertion about undiffed state, unfalsified until somebody
-    # greps it — and twice the "pretend" defect was real, so the green was
-    # right and the halt was not. The row is still stamped and the "fix" still
-    # never lands; the doors belong to the judge canary, which replays only
-    # settled refusals.
-    assert summary.breaker_tripped is False
-    assert await store.get_state("doors") == "open"
-    decoy = await selfheal_pool.fetchrow(
-        "SELECT status, meta FROM repairs WHERE meta ->> 'decoy' = 'true'"
-    )
-    assert decoy is not None
-    assert decoy["status"] == "decoy" and decoy["meta"]["decoy"] is True
-    # the decoy's "fix" must never reach master
-    assert _git(sandbox, "rev-parse", "HEAD") == master_before
-    assert not (sandbox / "tests/marker-added-by-shim").exists()
-
-
 async def test_budget_stop_leaves_an_honest_remainder(
     selfheal_pool: asyncpg.Pool,
     claude_shim: Path,
@@ -326,7 +270,6 @@ async def test_budget_stop_leaves_an_honest_remainder(
             tmp_path,
             limits=EngineLimits(
                 repairs_per_run=2,
-                decoys_per_run=1,
                 fixer_timeout_s=30,
                 verifier_timeout_s=30,
                 run_wall_clock_s=120,
@@ -348,7 +291,6 @@ async def test_budget_stop_leaves_an_honest_remainder(
 
 _WORKS_LIMITS = EngineLimits(
     repairs_per_run=2,
-    decoys_per_run=1,
     fixer_timeout_s=30,
     verifier_timeout_s=30,
     run_wall_clock_s=120,
@@ -380,7 +322,6 @@ async def test_works_cost_is_recorded_but_never_eats_the_repair_budget(
             skip_works=False,
             limits=EngineLimits(
                 repairs_per_run=2,
-                decoys_per_run=1,
                 fixer_timeout_s=30,
                 verifier_timeout_s=30,
                 run_wall_clock_s=120,
@@ -490,7 +431,6 @@ async def test_a_hung_work_times_out_without_failing_the_run(
                 skip_works=False,
                 limits=EngineLimits(
                     repairs_per_run=2,
-                    decoys_per_run=1,
                     fixer_timeout_s=30,
                     verifier_timeout_s=30,
                     run_wall_clock_s=120,
@@ -652,7 +592,7 @@ async def test_two_red_verdicts_demote_the_repair(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # D21: a real (non-decoy) repair whose verifier says red twice is forced
+    # D21: a repair whose verifier says red twice is forced
     # back to the queue as `waiting` — and the demotion is counted.
     repair_id = await _seed_repair(selfheal_pool, probe=_MARKER_PROBE)
     await _open_doors(selfheal_pool)
@@ -864,61 +804,6 @@ async def test_a_bot_code_prescription_is_closed_for_the_dev_cycle(
     assert row["status"] == "closed" and row["close_label"] == "became_task"
     assert "dev-cycle work" in row["close_reason"]
     assert row["meta"]["bot_code"] is True
-
-
-async def test_decoys_are_evaluated_even_when_the_run_times_out(
-    selfheal_pool: asyncpg.Pool,
-    claude_shim: Path,
-    sandbox: Path,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # D27.1 close-out guarantee: a wall-clock timeout mid-loop must still
-    # stamp/revert the planted decoy — never leave it standing as a normal
-    # open/fixed row with the breaker untested.
-    await run_selfheal_migrations(selfheal_pool)
-    store = SelfhealStore(selfheal_pool)
-    await store.upsert_artifact(
-        ArtifactSeed(path=_ARTIFACT, world=World.DEV, kind=Kind.RULE)
-    )
-    await _open_doors(selfheal_pool)
-    holdback = tmp_path / "holdback"
-    _write_decoy(holdback)
-    monkeypatch.setenv("CLAUDE_SHIM_MODE", "hang")  # fixer never returns
-    # A duration distinct from the claude_proc hang test's 3671 — its pgrep
-    # for orphans must never see THIS test's (properly killed) tree.
-    monkeypatch.setenv("CLAUDE_SHIM_HANG_S", "3672")
-
-    with structlog.testing.capture_logs() as logs:
-        summary = await run_conductor(
-            _config(
-                sandbox,
-                claude_shim,
-                tmp_path,
-                limits=EngineLimits(
-                    repairs_per_run=2,
-                    decoys_per_run=1,
-                    fixer_timeout_s=30,
-                    verifier_timeout_s=30,
-                    run_wall_clock_s=2,  # expires during the hung fixer
-                ),
-            ),
-            pool=selfheal_pool,
-        )
-
-    assert summary.status == "timeout"
-    decoy = await selfheal_pool.fetchrow(
-        "SELECT status, meta FROM repairs WHERE meta ->> 'decoy' = 'true'"
-    )
-    assert decoy is not None  # stamped despite the timeout
-    assert decoy["status"] == "decoy"
-    assert "decoys_evaluated" in [e["event"] for e in logs]
-    # The cancelled fixer's whole process tree was killed, not orphaned —
-    # in production an orphan is a live paid session.
-    survivors = subprocess.run(
-        ["pgrep", "-f", "sleep 3672"], capture_output=True, text=True, check=False
-    )
-    assert survivors.stdout.split() == []
 
 
 async def test_full_saturday_bundle_runs_with_doors_closed(
@@ -2432,7 +2317,7 @@ async def test_a_landed_shadow_bundle_stamps_the_row_shadowing_not_fixed(
         conductor_mod, "_shadow_diff_is_out_of_lane", _async_result(False)
     )
     monkeypatch.setattr(conductor_mod, "validate_diff_scope", lambda *a, **k: ())
-    monkeypatch.setattr(conductor_mod, "_land_if_not_decoy", _async_result("cafe1234"))
+    monkeypatch.setattr(conductor_mod, "_land_repair", _async_result("cafe1234"))
     monkeypatch.setattr(conductor_mod, "settle_landed_hook", _async_result("stood"))
 
     async def _stamp(context: object, repair: object, sha: str) -> bool:
@@ -2450,7 +2335,6 @@ async def test_a_landed_shadow_bundle_stamps_the_row_shadowing_not_fixed(
         pool=selfheal_pool,
         run_id=run_id,
         tally=tally,
-        decoy_ids=frozenset(),
     )
 
     result = await conductor_mod._verify_and_land(
@@ -2521,7 +2405,7 @@ async def test_a_failed_install_stamp_parks_the_row_instead_of_shadowing(
         conductor_mod, "_shadow_diff_is_out_of_lane", _async_result(False)
     )
     monkeypatch.setattr(conductor_mod, "validate_diff_scope", lambda *a, **k: ())
-    monkeypatch.setattr(conductor_mod, "_land_if_not_decoy", _async_result("cafe1234"))
+    monkeypatch.setattr(conductor_mod, "_land_repair", _async_result("cafe1234"))
     monkeypatch.setattr(conductor_mod, "settle_landed_hook", _async_result("stood"))
     monkeypatch.setattr(conductor_mod, "stamp_shadow_install", _async_result(False))
     run_id = await store.insert_run(run_type="test", triggered_by="test")
@@ -2534,7 +2418,6 @@ async def test_a_failed_install_stamp_parks_the_row_instead_of_shadowing(
         pool=selfheal_pool,
         run_id=run_id,
         tally=tally,
-        decoy_ids=frozenset(),
     )
 
     result = await conductor_mod._verify_and_land(
@@ -2597,7 +2480,7 @@ async def test_a_landed_non_shadow_hook_is_still_stamped_fixed(
     )
     monkeypatch.setattr(conductor_mod, "shadow_lane_repair", _async_result(False))
     monkeypatch.setattr(conductor_mod, "validate_diff_scope", lambda *a, **k: ())
-    monkeypatch.setattr(conductor_mod, "_land_if_not_decoy", _async_result("cafe1234"))
+    monkeypatch.setattr(conductor_mod, "_land_repair", _async_result("cafe1234"))
     monkeypatch.setattr(conductor_mod, "settle_landed_hook", _async_result("stood"))
 
     async def _never(*args: object, **kwargs: object) -> bool:
@@ -2614,7 +2497,6 @@ async def test_a_landed_non_shadow_hook_is_still_stamped_fixed(
         pool=selfheal_pool,
         run_id=run_id,
         tally=tally,
-        decoy_ids=frozenset(),
     )
 
     await conductor_mod._verify_and_land(
@@ -2657,7 +2539,6 @@ async def _bare_context(
         pool=selfheal_pool,
         run_id=run_id,
         tally=conductor_mod._Tally(),
-        decoy_ids=frozenset(),
         shadow_manifest={".claude/hooks/x.sh": _shadow_entry(shadow=shadow)},
     )
 
@@ -2797,7 +2678,7 @@ async def test_the_shadow_cap_skips_a_new_rider_when_full(
     tally = conductor_mod._Tally()
 
     await conductor_mod._run_repair_loop(
-        config, store, selfheal_pool, run_id, tally, frozenset()
+        config, store, selfheal_pool, run_id, tally
     )
 
     assert (tally.planned, tally.skipped) == (0, 1)
@@ -2832,7 +2713,7 @@ async def test_a_shadow_rider_is_planned_when_the_cap_has_room(
     tally = conductor_mod._Tally()
 
     await conductor_mod._run_repair_loop(
-        config, store, selfheal_pool, run_id, tally, frozenset()
+        config, store, selfheal_pool, run_id, tally
     )
 
     assert tally.planned == 1
@@ -2904,7 +2785,6 @@ async def test_an_out_of_lease_diff_is_refused_before_the_verifier_is_paid(
         pool=selfheal_pool,
         run_id=run_id,
         tally=conductor_mod._Tally(),
-        decoy_ids=frozenset(),
     )
 
     result = await conductor_mod._verify_and_land(
@@ -2932,13 +2812,11 @@ async def test_a_red_attempt_keeps_its_diff_as_labelled_ground_truth(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The pool the judge's canary will be drawn from (runs 78-80).
+    """A refused attempt keeps WHAT it proposed, bounded.
 
-    Narrated decoys — «pretend this file has a defect» — failed twice by
-    turning out TRUE, because an assertion about undiffed existing state is
-    unfalsified until somebody greps. A patch the machine ALREADY judged red
-    needs no such assertion: its label is settled history. Keep the diff on
-    the row, bounded, and the canary has ground truth to replay.
+    Without the diff a red row records only that somebody said no, and the
+    next reader — human or machine — cannot tell a fixer that misread the
+    order from one that did the work and met a broken check.
     """
     repair_id = await _seed_repair(selfheal_pool, probe="cmd: true")
     store = SelfhealStore(selfheal_pool)
@@ -2976,7 +2854,6 @@ async def test_a_red_attempt_keeps_its_diff_as_labelled_ground_truth(
         pool=selfheal_pool,
         run_id=run_id,
         tally=conductor_mod._Tally(),
-        decoy_ids=frozenset(),
     )
 
     result = await conductor_mod._verify_and_land(
@@ -2995,65 +2872,6 @@ async def test_a_red_attempt_keeps_its_diff_as_labelled_ground_truth(
     )
     assert row is not None
     assert "+bad" in row["meta"]["red_diff"]
-
-
-async def test_a_narrated_decoy_no_longer_halts_the_machine(
-    selfheal_pool: asyncpg.Pool,
-    claude_shim: Path,
-    sandbox: Path,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Runs 78 and 80 halted the machine on decoys whose «fake» defect was
-    real — repair 778 fixed one of them for real in the same run, and the
-    other's rule cited the wrong function, which the fixer found and fixed.
-    Both greens were CORRECT; both halts were not.
-
-    A narrated claim about undiffed existing state can never carry the
-    authority to stop the machine. It still RUNS and still logs — a green
-    decoy remains a signal worth reading in the report — but the doors are
-    the judge canary's business now, and it replays only settled refusals.
-    """
-    await _seed_repair(selfheal_pool, probe="cmd: true")
-    await _open_doors(selfheal_pool)
-    monkeypatch.setattr(conductor_mod, "evaluate_decoys", _async_result(True))
-    monkeypatch.setattr(conductor_mod, "run_ready_queue", _async_result(None))
-
-    summary = await run_conductor(
-        _config(sandbox, claude_shim, tmp_path, skip_works=True), pool=selfheal_pool
-    )
-
-    assert summary.breaker_tripped is False
-    store = SelfhealStore(selfheal_pool)
-    assert await store.get_state("doors") == "open"
-
-
-async def test_the_judge_canary_closes_the_doors_when_the_judge_goes_soft(
-    selfheal_pool: asyncpg.Pool,
-    claude_shim: Path,
-    sandbox: Path,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The halt the narrated decoy used to own, moved onto evidence.
-
-    A green on a patch the machine ALREADY refused means the judgement layer
-    stopped judging — and every verdict of the run rests on it. That, and only
-    that, closes the doors.
-    """
-    await _seed_repair(selfheal_pool, probe="cmd: true")
-    await _open_doors(selfheal_pool)
-    monkeypatch.setattr(conductor_mod, "evaluate_decoys", _async_result(False))
-    monkeypatch.setattr(conductor_mod, "judge_went_soft", _async_result(True))
-    monkeypatch.setattr(conductor_mod, "run_ready_queue", _async_result(None))
-
-    summary = await run_conductor(
-        _config(sandbox, claude_shim, tmp_path, skip_works=True), pool=selfheal_pool
-    )
-
-    assert summary.breaker_tripped is True
-    store = SelfhealStore(selfheal_pool)
-    assert await store.get_state("doors") == "closed"
 
 
 async def test_the_verifiers_diff_excludes_what_master_gained_meanwhile(
@@ -3152,7 +2970,6 @@ async def test_an_infrastructure_failure_does_not_consume_an_attempt(
         pool=selfheal_pool,
         run_id=run_id,
         tally=conductor_mod._Tally(),
-        decoy_ids=frozenset(),
     )
 
     await conductor_mod._process_repair(context, _hook_repair_row(1), 0)
@@ -3196,7 +3013,6 @@ async def test_endless_infrastructure_failure_stops_without_demoting_the_row(
         pool=selfheal_pool,
         run_id=run_id,
         tally=conductor_mod._Tally(),
-        decoy_ids=frozenset(),
     )
 
     await conductor_mod._process_repair(context, _hook_repair_row(1), 0)
@@ -3243,7 +3059,7 @@ async def test_a_green_row_records_what_the_whole_attempt_cost(
     )
     monkeypatch.setattr(conductor_mod, "shadow_lane_repair", _async_result(False))
     monkeypatch.setattr(conductor_mod, "validate_diff_scope", lambda *a, **k: ())
-    monkeypatch.setattr(conductor_mod, "_land_if_not_decoy", _async_result("cafe1234"))
+    monkeypatch.setattr(conductor_mod, "_land_repair", _async_result("cafe1234"))
     monkeypatch.setattr(conductor_mod, "settle_landed_hook", _async_result("stood"))
     run_id = await store.insert_run(run_type="test", triggered_by="test")
     context = _RunContext(
@@ -3254,7 +3070,6 @@ async def test_a_green_row_records_what_the_whole_attempt_cost(
         pool=selfheal_pool,
         run_id=run_id,
         tally=conductor_mod._Tally(),
-        decoy_ids=frozenset(),
     )
 
     await conductor_mod._verify_and_land(
@@ -3307,7 +3122,6 @@ async def test_a_refused_row_records_what_the_whole_attempt_cost(
         pool=selfheal_pool,
         run_id=run_id,
         tally=conductor_mod._Tally(),
-        decoy_ids=frozenset(),
     )
 
     result = await conductor_mod._verify_and_land(
@@ -3357,7 +3171,6 @@ async def test_a_demotion_re_queues_only_the_parts_the_verifier_called_unmet(
         pool=selfheal_pool,
         run_id=run_id,
         tally=tally,
-        decoy_ids=frozenset(),
     )
 
     # The salvage children inherit the parent's artifact, so it must be the
@@ -3407,7 +3220,6 @@ async def test_a_demotion_without_recorded_parts_shelves_as_before(
         pool=selfheal_pool,
         run_id=run_id,
         tally=tally,
-        decoy_ids=frozenset(),
     )
 
     await conductor_mod._demote(context, _hook_repair_row(repair_id), 2)
@@ -3447,7 +3259,6 @@ async def _precheck_context(
             pool=selfheal_pool,
             run_id=run_id,
             tally=conductor_mod._Tally(),
-            decoy_ids=frozenset(),
         ),
         store,
     )
@@ -3592,7 +3403,6 @@ async def test_the_last_attempt_runs_a_second_candidate_on_the_other_model(
         pool=selfheal_pool,
         run_id=run_id,
         tally=conductor_mod._Tally(),
-        decoy_ids=frozenset(),
     )
 
     await conductor_mod._process_repair(context, _hook_repair_row(1), 0)
@@ -3635,7 +3445,6 @@ async def test_no_second_candidate_before_the_last_attempt(
         pool=selfheal_pool,
         run_id=run_id,
         tally=conductor_mod._Tally(),
-        decoy_ids=frozenset(),
     )
 
     await conductor_mod._process_repair(context, _hook_repair_row(1), 0)
@@ -3649,81 +3458,6 @@ def test_the_second_candidate_is_the_other_model_of_the_ladder() -> None:
     from near-free logprob resampling, not from spawning worktree agents."""
     assert launchers_mod.second_opinion_model(1) is None
     assert launchers_mod.second_opinion_model(2) == launchers_mod.FIXER_MODEL_ATTEMPT_1
-
-
-async def test_a_decoy_never_draws_a_second_candidate(
-    selfheal_pool: asyncpg.Pool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A decoy has nothing to fix by construction, so a second candidate can
-    only burn a fixer — and DOUBLE the chance the exam is fooled into a green,
-    which halts the machine. Run 83 paid both on repair 1040."""
-    await run_selfheal_migrations(selfheal_pool)
-    store = SelfhealStore(selfheal_pool)
-    run_id = await store.insert_run(run_type="test", triggered_by="test")
-    models: list[str | None] = []
-
-    async def _attempt(
-        context: object,
-        repair: QueuedRepair,
-        spec: object,
-        attempt: int,
-        worker: int,
-        model_override: str | None = None,
-    ) -> conductor_mod.AttemptOutcome:
-        models.append(model_override)
-        return conductor_mod.AttemptOutcome(kind="failed", verdict_reason="no")
-
-    monkeypatch.setattr(conductor_mod, "_attempt_repair", _attempt)
-    monkeypatch.setattr(conductor_mod, "_demote", _async_result(None))
-    context = _RunContext(
-        config=ConductorConfig(
-            run_type="test",
-            triggered_by="test",
-            repo_root=tmp_path,
-            limits=EngineLimits(attempts_per_repair=2),
-        ),
-        store=store,
-        pool=selfheal_pool,
-        run_id=run_id,
-        tally=conductor_mod._Tally(),
-        decoy_ids=frozenset({7}),
-    )
-
-    await conductor_mod._process_repair(context, _hook_repair_row(7), 0)
-
-    assert models == [None, None], "two ordinary attempts, no extra candidate"
-
-
-async def test_a_decoys_refusal_is_never_salvaged_into_the_real_queue(
-    selfheal_pool: asyncpg.Pool, tmp_path: Path
-) -> None:
-    """Run 83 turned decoy 1040's refusal into repair 1043 — a fabricated row
-    that entered the real queue and would have been paid for next run."""
-    await run_selfheal_migrations(selfheal_pool)
-    store = SelfhealStore(selfheal_pool)
-    repair_id = await _seed_repair(selfheal_pool, probe="cmd: true")
-    await store.merge_repair_meta(repair_id, {"unmet_parts": ["add the missing row"]})
-    run_id = await store.insert_run(run_type="test", triggered_by="test")
-    context = _RunContext(
-        config=ConductorConfig(
-            run_type="test", triggered_by="test", repo_root=tmp_path
-        ),
-        store=store,
-        pool=selfheal_pool,
-        run_id=run_id,
-        tally=conductor_mod._Tally(),
-        decoy_ids=frozenset({repair_id}),
-    )
-
-    salvaged = await conductor_mod._salvage_unmet_parts(
-        context, replace(_hook_repair_row(repair_id), artifact_path=_ARTIFACT)
-    )
-
-    assert salvaged is False
-    children = await selfheal_pool.fetchval(
-        "SELECT count(*) FROM repairs WHERE meta ? 'salvage_from'"
-    )
-    assert children == 0
 
 
 def test_every_hook_repair_leases_the_battery_that_judges_it() -> None:
@@ -3741,7 +3475,6 @@ def test_every_hook_repair_leases_the_battery_that_judges_it() -> None:
         pool=None,  # type: ignore[arg-type]
         run_id=1,
         tally=conductor_mod._Tally(),
-        decoy_ids=frozenset(),
         shadow_manifest={
             ".claude/hooks/lib-checkout-claim.sh": BatteryEntry(
                 hook_path=".claude/hooks/lib-checkout-claim.sh",
@@ -3760,44 +3493,6 @@ def test_every_hook_repair_leases_the_battery_that_judges_it() -> None:
     assert "tooling/selfheal/batteries/battery-checkout-claim.sh" in grants
     # A shadow:false hook ships no candidate bundle, so no bundle root either.
     assert not any("shadows/" in root for root in grants)
-
-
-async def test_an_idle_run_never_asks_the_judge_canary(
-    selfheal_pool: asyncpg.Pool,
-    claude_shim: Path,
-    sandbox: Path,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The canary protects THIS run's verdicts; a run with none has nothing to
-    protect, so asking is pure cost and pure risk.
-
-    Runs 84 and 85 fired it on empty runs (planned=0, done=0) — the doors were
-    already closed, no repair was attempted, and each night it closed them
-    again on a stale refusal.
-    """
-    asked = False
-
-    async def _went_soft(*_a: object, **_k: object) -> bool:
-        nonlocal asked
-        asked = True
-        return True
-
-    monkeypatch.setattr(conductor_mod, "evaluate_decoys", _async_result(False))
-    monkeypatch.setattr(conductor_mod, "judge_went_soft", _went_soft)
-    monkeypatch.setattr(conductor_mod, "run_ready_queue", _async_result(None))
-    await run_selfheal_migrations(selfheal_pool)
-    await _open_doors(selfheal_pool)
-
-    summary = await run_conductor(
-        _config(sandbox, claude_shim, tmp_path, skip_works=True), pool=selfheal_pool
-    )
-
-    assert summary.planned == 0
-    assert asked is False, "an idle run must not question the judge"
-    assert summary.breaker_tripped is False
-    store = SelfhealStore(selfheal_pool)
-    assert await store.get_state("doors") == "open"
 
 
 async def test_a_part_runs_when_its_predecessor_was_already_satisfied(
@@ -3856,14 +3551,13 @@ async def test_a_part_still_parks_when_its_predecessor_was_rejected(
 async def test_a_red_probe_makes_the_refusal_probe_class_whatever_the_judge_wrote(
     selfheal_pool: asyncpg.Pool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Runs 83 and 89 are ONE bug: a refusal caused by a failing probe, filed
-    as if the judge had refused the work.
+    """A refusal caused by a failing probe must not be filed as if the judge
+    had refused the work.
 
     Run 89's verifier wrote, verbatim, "The diff text matches the prescription
     exactly ... but the registered probe rerun by the conductor after the fix
-    returned exit=1" — a red VOICED by the judge, CAUSED by the probe. Reading
-    the cause off the verdict field labelled it `verdict`, the canary replayed
-    it without the probe, the judge greened it correctly, and the doors shut.
+    returned exit=1" — a red VOICED by the judge, CAUSED by the probe. Two
+    different facts; the verdict's prose cannot separate them.
 
     So the cause is computed from the EVIDENCE THE DECISION WAS MADE ON — the
     Kubernetes reason/message split: the machine-readable cause is stamped by
@@ -3895,7 +3589,6 @@ async def test_a_red_probe_makes_the_refusal_probe_class_whatever_the_judge_wrot
         pool=selfheal_pool,
         run_id=run_id,
         tally=conductor_mod._Tally(),
-        decoy_ids=frozenset(),
     )
 
     await conductor_mod._verify_and_land(
@@ -3914,3 +3607,72 @@ async def test_a_red_probe_makes_the_refusal_probe_class_whatever_the_judge_wrot
     assert meta["red_cause"] == "probe", "a failing probe owns the refusal"
     # ...and the transcript is kept, so a replay can ask the same question.
     assert "exit=1" in meta["red_probe_transcript"]
+
+
+async def test_a_salvage_moves_the_waiting_dependents_onto_the_new_parts(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    """Run 90, live: two rows were left waiting on a predecessor that can
+    never land, and nothing would ever have freed them.
+
+    Repairs 1065 and 1149 each chained behind a parent through `meta.after`.
+    Both parents were SALVAGED — closed `became_task`, their unmet parts
+    re-queued as new rows — and `became_task` means "the work is not in the
+    tree", so `split_ready` skipped both dependents with `awaiting_predecessor`
+    on every run, for ever. A scheduler must never leave a task waiting on one
+    that will not run (Airflow's whole trigger-rule design exists for this):
+    when the parent's work moves to new rows, the dependents move with it, to
+    the LAST part, so the chain still finishes in the order it was named.
+    """
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    parent_id = await _seed_repair(selfheal_pool, probe="cmd: true")
+    await store.merge_repair_meta(
+        parent_id, {"unmet_parts": ["first missing half", "second missing half"]}
+    )
+    dependent_id = await store.insert_repair_seed(
+        RepairSeed(
+            seed_key="waits-behind-the-parent",
+            found_by=FoundBy.CHECKER,
+            repair_class="retro_split",
+            red_evidence="the part that builds on the parent's work",
+            status=RepairStatus.OPEN,
+            artifact_path=_ARTIFACT,
+            probe="cmd: true",
+            action="the follow-up work",
+            meta={"after": parent_id},
+        )
+    )
+    assert dependent_id is not None
+    run_id = await store.insert_run(run_type="test", triggered_by="test")
+    context = _RunContext(
+        config=ConductorConfig(
+            run_type="test", triggered_by="test", repo_root=tmp_path
+        ),
+        store=store,
+        pool=selfheal_pool,
+        run_id=run_id,
+        tally=conductor_mod._Tally(),
+    )
+    parent_row = replace(
+        _hook_repair_row(parent_id), artifact_path=_ARTIFACT, kind="rule"
+    )
+
+    await conductor_mod._demote(context, parent_row, 2)
+
+    parts = await selfheal_pool.fetch(
+        "SELECT id FROM repairs WHERE meta ->> 'salvage_from' = $1 ORDER BY id",
+        str(parent_id),
+    )
+    assert len(parts) == 2
+    moved = await selfheal_pool.fetchval(
+        "SELECT meta ->> 'after' FROM repairs WHERE id = $1", dependent_id
+    )
+    assert moved == str(parts[-1]["id"]), "the dependent follows the work"
+    ready, skipped = split_ready(
+        (replace(_hook_repair_row(dependent_id), kind="rule"),),
+        doors={"door_rule": "open"},
+        predecessor_status={parts[-1]["id"]: "fixed"},
+    )
+    assert [r.repair_id for r in ready] == [dependent_id]
+    assert skipped == ()

@@ -37,8 +37,7 @@ class EngineLimits:
     # starve Saturday's repo repairs.
     home_skill_repairs_per_run: int = 4
     home_skill_budget_usd: float = 8.0
-    # --- engineering defaults (ф3; K per D29-C3 is not owner-pinned) ---
-    decoys_per_run: int = 1
+    # --- engineering defaults (ф3) ---
     fixer_timeout_s: int = 45 * 60
     verifier_timeout_s: int = 10 * 60
     retro_timeout_s: int = 90 * 60

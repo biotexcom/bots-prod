@@ -147,7 +147,6 @@ class HomeContext:
     pool: asyncpg.Pool
     run_id: int
     tally: _Tally
-    decoy_ids: frozenset[int] = frozenset()
     home: Path = HOME_CLAUDE_DIR
 
 
@@ -1118,21 +1117,6 @@ async def _judge_home_fix(
             # A verifier genuinely judged this one — the row must say which.
             verifier_model=VERIFIER_MODEL,
         )
-    if repair.repair_id in context.decoy_ids:
-        # A decoy repairs nothing, so its "fix" is never kept — but the green
-        # verdict IS recorded: that is the breaker's evidence (D27.1).
-        if not await asyncio.to_thread(restore_skill, backup):
-            # The decoy's fake edit is still LIVE in the real estate — the
-            # one lane where a decoy touches real state in place, so the
-            # restore check is load-bearing here (step-6 review).
-            logger.error(
-                "home_fix_restore_failed",
-                repair_id=repair.repair_id,
-                snapshot=str(backup.root),
-            )
-            await _open_restore_failure(context, repair, backup)
-        else:
-            logger.info("decoy_verdict_recorded_not_kept", repair_id=repair.repair_id)
     await context.store.record_attempt_result(
         repair.repair_id,
         AttemptResult(

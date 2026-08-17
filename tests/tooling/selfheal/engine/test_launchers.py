@@ -17,6 +17,7 @@ from tooling.selfheal.engine.launchers import (
     REJECTION_REASON_MAX,
     FixerLane,
     PrescriptionFacts,
+    build_already_satisfied_launch,
     build_checkup_launch,
     build_fixer_launch,
     build_home_fixer_launch,
@@ -945,3 +946,49 @@ def test_parse_verdict_without_unmet_parts_is_empty_not_none() -> None:
     as «nothing to re-queue» — never as a crash at the call site."""
     assert parse_verdict('{"verdict":"green","reason":"all of it"}')[2] == ()
     assert parse_verdict("not json at all")[2] == ()
+
+
+def test_parse_json_result_prefers_a_fenced_block_over_prose_brackets() -> None:
+    """Run 90, live: a paid work's real findings died in the parser.
+
+    The mock-sync work answered with prose that happened to contain a markdown
+    link — `([docs.aiogram.dev](https://docs.aiogram.dev/))` — and put its JSON
+    in a fenced block afterwards. The widest-bracket-span heuristic opened at
+    the link's `[` and closed at the array's `]`, so `json.loads` saw garbage,
+    the answer was dropped whole (`written=0`), and a real finding it had just
+    named went with it. A fenced block is an explicit declaration of where the
+    machine-readable part is, so it WINS over any bracket the prose contains.
+    """
+    answer = (
+        "Confirmed and unchanged since yesterday's audit.\n"
+        "Verification complete: aiogram pinned at 3.30.0 is the current "
+        "latest release ([docs.aiogram.dev](https://docs.aiogram.dev/)).\n\n"
+        "Per the report-only contract, final message is the JSON array only:\n"
+        '```json\n[{"kind": "guard_scope_gap", "artifact": "x.md"}]\n```\n'
+    )
+
+    assert parse_json_result(answer) == [
+        {"kind": "guard_scope_gap", "artifact": "x.md"}
+    ]
+
+
+def test_the_already_satisfied_precheck_has_room_to_read_the_tree() -> None:
+    """Run 90, live: the pre-check died at its own turn cap, and the row it
+    was reading (repair 1064) was in fact ALREADY SATISFIED.
+
+    It was launched with `--max-turns 6`, used 7, and the CLI returned
+    `is_error: true, stop_reason: tool_use` after 38s and $0.46. The machine
+    read that silence as "not satisfied", paid three fixers to discover the
+    work was already done, and shelved the row. A cap this tight fails exactly
+    on the rows worth checking — the ones that need more than a glance.
+    """
+    launch = build_already_satisfied_launch(
+        prescription="add the two scenarios",
+        red_evidence=None,
+        paths_note=None,
+        cwd=Path("/tmp"),
+        limits=FROZEN_LIMITS,
+    )
+
+    turns = int(launch.argv[launch.argv.index("--max-turns") + 1])
+    assert turns >= 12, "a tree read needs more than a handful of tool calls"

@@ -44,8 +44,11 @@ class RepairStatus(StrEnum):
     WAITING = "waiting"
     PROPOSAL = "proposal"
     CLOSED = "closed"
-    #: Caught planted decoy — its own terminal status so 'reverted' means a
-    #: REAL revert in every counter (owner 2026-08-03, migration 005).
+    #: HISTORIC. Planted decoys were retired on 2026-08-17 (owner's call: 0
+    #: verifier failures caught, 4 straight "fakes" that named real defects).
+    #: Nothing writes this status any more; ~26 rows still carry it and must
+    #: stay readable, and it keeps meaning "never a REAL revert" in every
+    #: counter (migration 005).
     DECOY = "decoy"
     #: The fix landed as a CANDIDATE riding the shadow ladder: the attempt
     #: succeeded, the repair has not. Neither launchable nor terminal until the

@@ -51,9 +51,11 @@ UNCLAIMED_WAITING_DAYS = 90
 
 _GIT_TIMEOUT_S = 30
 
-#: Leg B of the circuit breaker (`.claude/rules/selfheal.md` §Circuit breaker):
-#: this many QUALITY failures inside the window close the doors on the machine
-#: itself. Leg A is the decoy leg, in `decoys.py`.
+#: The circuit breaker's ONE leg (`.claude/rules/selfheal.md` §Circuit
+#: breaker): this many QUALITY failures inside the window close the doors on
+#: the machine itself. The decoy leg and the judge canary were retired on
+#: 2026-08-17 — neither ever caught the failure it was built for, and between
+#: them they shut the doors three times on correct verdicts.
 BREAKER_QUALITY_FAILURES_7D = 3
 BREAKER_WINDOW_DAYS = 7
 
@@ -77,8 +79,9 @@ RECURRENCE_UNRELIABLE_CLASSES: frozenset[str] = frozenset(
     {"rot_symbol_drift", "retro_cluster"}
 )
 
-#: `status='decoy'` cannot appear here by construction: migration 005 gave a
-#: decoy its own terminal status precisely so it never reads as `reverted`.
+#: `status='decoy'` cannot appear here: migration 005 gave a decoy its own
+#: terminal status precisely so it never reads as `reverted`, and nothing has
+#: planted one since 2026-08-17.
 _QUALITY_FAILURES = """\
 SELECT id FROM repairs
 WHERE updated_at > $1::timestamptz - make_interval(days => $2::int)

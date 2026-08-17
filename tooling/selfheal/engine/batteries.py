@@ -260,8 +260,8 @@ async def sweep_all_batteries(
         manifest = load_manifest(repo_root)
     except (OSError, json.JSONDecodeError, KeyError) as exc:
         # DEGRADE, never kill: the sweep is an additive weekly check, and
-        # taking the run down would also cost the repairs, the decoy
-        # evaluation and the honest remainder. Hook repairs stay safe
+        # taking the run down would also cost the repairs and the honest
+        # remainder. Hook repairs stay safe
         # independently — `battery_admits` refuses any hook with no manifest
         # entry, so a missing manifest shuts those doors rather than opening
         # them.

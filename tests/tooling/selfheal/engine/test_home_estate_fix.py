@@ -93,7 +93,6 @@ async def _context(
     repo: Path,
     home: Path,
     tmp_path: Path,
-    decoy_ids: frozenset[int] = frozenset(),
 ) -> HomeContext:
     store = SelfhealStore(pool)
     run_id = await store.insert_run(run_type="manual", triggered_by="test")
@@ -109,7 +108,6 @@ async def _context(
         pool=pool,
         run_id=run_id,
         tally=_Tally(),
-        decoy_ids=decoy_ids,
         home=home,
     )
 
@@ -272,44 +270,6 @@ async def test_a_fixer_that_changed_nothing_is_a_failed_attempt(
     assert row["verdict"] == "red"
 
 
-async def test_a_green_decoy_is_recorded_and_restored_never_kept(
-    selfheal_pool: asyncpg.Pool,
-    claude_shim: Path,
-    sandbox_repo: Path,
-    home: Path,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    skill = home / "skills" / "target"
-    repair = await _seed(selfheal_pool, skill, probe="text: the claim matches")
-    before = home_estate_digest(home)
-    monkeypatch.setenv("CLAUDE_SHIM_HOME_WRITE", str(skill / "SKILL.md"))
-    monkeypatch.setenv("CLAUDE_SHIM_VERDICT", "green")
-    context = await _context(
-        selfheal_pool,
-        claude_shim,
-        repo=sandbox_repo,
-        home=home,
-        tmp_path=tmp_path,
-        decoy_ids=frozenset({repair.repair_id}),
-    )
-
-    outcome = await run_home_content_fix(context, repair, attempt=1, worker_n=0)
-
-    # A decoy's "fix" repairs nothing — the verdict is RECORDED (the breaker
-    # reads it) but the edit is never kept.
-    assert outcome == "fixed"
-    assert home_estate_digest(home) == before
-    row = await selfheal_pool.fetchrow(
-        "SELECT status, verdict, commit_sha FROM repairs WHERE id = $1",
-        repair.repair_id,
-    )
-    assert row is not None
-    assert row["status"] == "fixed"
-    assert row["verdict"] == "green"
-    assert row["commit_sha"] is None
-
-
 async def test_a_fact_probe_is_rerun_by_the_conductor_in_the_worktree(
     selfheal_pool: asyncpg.Pool,
     claude_shim: Path,
@@ -415,48 +375,6 @@ async def test_a_failed_restore_escalates_and_settles_the_row_for_a_human(
     assert urgent is not None
     assert str(skill) in urgent["red_evidence"]
     assert urgent["meta"]["priority"] == "urgent"
-
-
-async def test_a_decoy_whose_restore_fails_escalates_instead_of_shrugging(
-    selfheal_pool: asyncpg.Pool,
-    claude_shim: Path,
-    sandbox_repo: Path,
-    home: Path,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # A green decoy is recorded but never kept. If its restore fails, its
-    # fake edit is LIVE in the real estate — the one lane where a decoy
-    # touches real state in place, so silence here is corruption.
-    skill = home / "skills" / "target"
-    repair = await _seed(selfheal_pool, skill, probe="text: the claim matches")
-    monkeypatch.setenv("CLAUDE_SHIM_HOME_WRITE", str(skill / "SKILL.md"))
-    monkeypatch.setenv("CLAUDE_SHIM_VERDICT", "green")
-    monkeypatch.setattr(home_estate_mod, "restore_skill", lambda backup: False)
-    context = await _context(
-        selfheal_pool,
-        claude_shim,
-        repo=sandbox_repo,
-        home=home,
-        tmp_path=tmp_path,
-        decoy_ids=frozenset({repair.repair_id}),
-    )
-
-    outcome = await run_home_content_fix(context, repair, attempt=1, worker_n=0)
-
-    # the green verdict IS still recorded — it is the breaker's evidence
-    assert outcome == "fixed"
-    row = await selfheal_pool.fetchrow(
-        "SELECT status, verdict FROM repairs WHERE id = $1", repair.repair_id
-    )
-    assert row is not None
-    assert row["status"] == "fixed"
-    assert row["verdict"] == "green"
-    urgent = await selfheal_pool.fetchrow(
-        "SELECT red_evidence FROM repairs WHERE repair_class = 'home_restore_failed'"
-    )
-    assert urgent is not None
-    assert str(skill) in urgent["red_evidence"]
 
 
 async def test_an_unexpected_crash_mid_fix_still_restores_the_skill(

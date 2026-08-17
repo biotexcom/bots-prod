@@ -807,7 +807,14 @@ def build_already_satisfied_launch(
         "--disable-slash-commands",
         "--safe-mode",
         "--max-turns",
-        "6",
+        # ROOM TO READ (run 90). At 6 this died mid-tool-use on repair 1064
+        # — 7 turns, `is_error: true, stop_reason: tool_use`, $0.46 for
+        # nothing — and that row's work WAS already in the tree. The cap
+        # binds hardest exactly on the orders worth checking: a one-file
+        # claim answers in two turns, a claim about a battery's scenarios
+        # needs a grep, a read and a run. The real ceiling is the verifier
+        # timeout this launch already carries.
+        "16",
         "--json-schema",
         SATISFIED_SCHEMA,
     )
@@ -1319,6 +1326,10 @@ def build_checkup_launch(*, repo_root: Path, limits: EngineLimits) -> Launch:
     )
 
 
+#: A fenced JSON block, with or without the `json` info string.
+_JSON_FENCE = re.compile(r"```(?:json)?\s*\n(.*?)```", re.DOTALL)
+
+
 def parse_json_result(result_text: str) -> list[dict[str, object]]:
     """Read a work's JSON array FAIL-CLOSED: anything odd yields no rows.
 
@@ -1329,6 +1340,13 @@ def parse_json_result(result_text: str) -> list[dict[str, object]]:
     text = result_text.strip()
     if not text:
         return []
+    # A FENCED BLOCK WINS over anything the prose contains. The span below is
+    # a heuristic — widest `[` .. `]` — and run 90 proved how it fails: the
+    # work's prose carried a markdown link, `([docs.aiogram.dev](...))`, the
+    # span opened at that `[`, `json.loads` saw garbage, and a whole paid
+    # answer (with a real finding in it) was dropped as unparseable. A
+    # ```json fence is the model stating where its answer starts and ends.
+    text = _fenced_json(text) or text
     start = text.find("[")
     end = text.rfind("]")
     if start == -1 or end <= start:
@@ -1348,6 +1366,16 @@ def parse_json_result(result_text: str) -> list[dict[str, object]]:
         # — `written=N` would read as "everything landed".
         logger.warning("work_result_partial_drop", dropped=dropped)
     return [item for item in raw if isinstance(item, dict)]
+
+
+def _fenced_json(text: str) -> str | None:
+    """The LAST ```json fenced block, or None when the answer carries none.
+
+    The last, not the first: a work that reasons out loud may quote an example
+    payload before giving its own answer, and the answer is what it ends with.
+    """
+    fences = _JSON_FENCE.findall(text)
+    return fences[-1].strip() if fences else None
 
 
 def _warn_unparseable(reason: str, text: str) -> None:

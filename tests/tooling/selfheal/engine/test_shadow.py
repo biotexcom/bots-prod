@@ -299,7 +299,6 @@ async def _context(repo: Path, store: SelfhealStore, pool: asyncpg.Pool) -> _Run
         pool=pool,
         run_id=run_id,
         tally=_Tally(),
-        decoy_ids=frozenset(),
     )
 
 

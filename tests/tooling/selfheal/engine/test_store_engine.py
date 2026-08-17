@@ -1,4 +1,4 @@
-"""Engine-side writes on SelfhealStore: runs, verdicts, decoy stamp, probe."""
+"""Engine-side writes on SelfhealStore: runs, verdicts, probe."""
 
 from __future__ import annotations
 
@@ -94,30 +94,6 @@ async def test_repair_seed_probe_column_and_attempt_result(
     assert row is not None
     assert row["status"] == "fixed" and row["verdict"] == "green"
     assert row["run_id"] == run_id and row["attempts"] == 1
-
-
-async def test_stamp_decoy_merges_meta(selfheal_pool: asyncpg.Pool) -> None:
-    store = await _store(selfheal_pool)
-    rid = await store.insert_repair_seed(
-        RepairSeed(
-            seed_key="t-decoy-1",
-            found_by=FoundBy.CHECKER,
-            repair_class="decoy",
-            red_evidence="e",
-            status=RepairStatus.OPEN,
-            artifact_path="x.md",
-            probe="text: fake",
-            action="fix the thing",
-        )
-    )
-    assert rid is not None
-    await store.stamp_decoy(rid)
-    row = await selfheal_pool.fetchrow(
-        "SELECT meta, status FROM repairs WHERE id = $1", rid
-    )
-    assert row is not None
-    assert row["meta"]["decoy"] is True and row["meta"]["seed_key"] == "t-decoy-1"
-    assert row["status"] == "decoy"  # own terminal status, never "reverted"
 
 
 async def test_finish_run_raises_the_report_flag(

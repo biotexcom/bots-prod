@@ -79,7 +79,6 @@ async def _seeded_context(
         pool=selfheal_pool,
         run_id=run_id,
         tally=_Tally(),
-        decoy_ids=frozenset(),
         # `battery_admits` and `shadow_lane_repair` read the run's ONE
         # manifest from here, never from disk.
         shadow_manifest=manifest or {},

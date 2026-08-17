@@ -53,13 +53,6 @@ from tooling.selfheal.engine.claude_proc import (
     is_env_death,
     run_claude,
 )
-from tooling.selfheal.engine.decoys import (
-    HOLDBACK_DIR,
-    evaluate_decoys,
-    load_decoys,
-    pick_decoys,
-    plant_decoys,
-)
 from tooling.selfheal.engine.env_deaths import note_env_death
 from tooling.selfheal.engine.home_estate import (
     HomeContext,
@@ -85,7 +78,6 @@ from tooling.selfheal.engine.interlocks import (
 )
 from tooling.selfheal.engine.interlocks import run_lock as acquire_run_lock
 from tooling.selfheal.engine.janitor import run_janitor
-from tooling.selfheal.engine.judge_canary import JudgeCanary, judge_went_soft
 from tooling.selfheal.engine.launchers import (
     VERIFIER_MODEL,
     FixerLane,
@@ -191,7 +183,6 @@ class ConductorConfig:
     limits: EngineLimits = FROZEN_LIMITS
     repo_root: Path = _REPO_ROOT
     claude_bin: str = "claude"
-    holdback: Path = HOLDBACK_DIR
     lock_path: Path = DEFAULT_LOCK_PATH
     skip_works: bool = False
     #: Which Saturday works run when they run at all. A manual re-equip pass
@@ -280,7 +271,6 @@ class _Tally:
     planned: int = 0
     skipped: int = 0
     demoted: int = 0
-    decoys_planted: int = 0
     #: Findings the weekly battery sweep opened — part of "the run did
     #: something", so it feeds the report flag (T18).
     sweep_findings: int = 0
@@ -383,7 +373,6 @@ class _RunContext:
     pool: asyncpg.Pool
     run_id: int
     tally: _Tally
-    decoy_ids: frozenset[int]
     #: Doors + registry feed `grant_roots`: a prescription naming paths
     #: inside OTHER registered open-door artifacts widens the fixer's lease
     #: (run 20: repairs 19/232 were fenced out of their own work orders).
@@ -394,23 +383,6 @@ class _RunContext:
     #: the prompts and the landing check reading the same answer all run.
     shadow_manifest: Mapping[str, BatteryEntry] = field(default_factory=dict)
     merge_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
-
-    def is_decoy(self, repair: QueuedRepair) -> bool:
-        """True for a PLANTED row — the exam, never real work.
-
-        ONE predicate, asked by every path that must leave a decoy alone, so a
-        path added later cannot quietly forget one. Run 83 is why: the decoy
-        was correctly exempt from the already-satisfied pre-check, and nobody
-        thought about the two paths added the same night — it drew a second
-        parallel fixer it can never need (doubling the chance the exam is
-        fooled, which halts the machine), and its refusal was SALVAGED into
-        repair 1043, a fabricated row that entered the real queue.
-
-        The line to hold: a decoy must REACH the verdict and stop there.
-        Everything before the judgement is the exam and stays; everything
-        after it — extra candidates, salvage, landing — is for real work only.
-        """
-        return repair.repair_id in self.decoy_ids
 
 
 async def run_conductor(
@@ -480,35 +452,8 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
         status = "failed"
         logger.exception("engine_run_failed")
     finally:
-        # Decoy evaluation must run on EVERY exit path — a timeout or crash
-        # mid-loop must never leave a rubber-stamped decoy standing as a real
-        # "fixed" row with the breaker untested (D27.1). Guarded so a failure
-        # here never masks the original error.
         try:
-            if await evaluate_decoys(
-                store,
-                pool,
-                run_id=run_id,
-                holdback=config.holdback,
-                expected=tally.decoys_planted,
-            ):
-                # LOGGED, NOT HALTING (runs 78 + 80). A narrated decoy asserts
-                # that a file is fine — an assertion about undiffed existing
-                # state, unfalsified until somebody greps it. Twice the
-                # "pretend" defect was real (778 fixed one in the same run; the
-                # other's rule cited the wrong function, which the fixer found),
-                # so both greens were CORRECT and both halts were not. The
-                # doors belong to the judge canary, which replays only settled
-                # refusals — nothing about those is a guess.
-                logger.warning("decoy_passed_not_halting", run_id=run_id)
-        except Exception:
-            logger.exception("decoy_evaluation_failed")
-        try:
-            await _evaluate_judge_canary(config, store, pool, run_id, tally)
-        except Exception:
-            logger.exception("judge_canary_failed")
-        try:
-            # Leg B beside the decoy leg, on EVERY exit path: reverts this run
+            # The breaker's ONE leg, on EVERY exit path: reverts this run
             # itself produced (`settle_landed_hook`) count the same Saturday.
             await _evaluate_breaker_leg_b(store, pool, run_id, tally)
         except Exception:
@@ -575,42 +520,6 @@ def _log_heartbeat_death(task: asyncio.Task[None]) -> None:
         # check — not this heartbeat — is what reaping stands on, so a dead
         # beat is survivable and is not respawned.
         logger.warning("heartbeat_task_died", exc_info=exc)
-
-
-async def _evaluate_judge_canary(
-    config: ConductorConfig,
-    store: SelfhealStore,
-    pool: asyncpg.Pool,
-    run_id: int,
-    tally: _Tally,
-) -> None:
-    """THE JUDGE'S OWN LEG, on evidence — one patch this machine already
-    refused, put back in front of the judge.
-
-    A green means it stopped judging, and every verdict of this run rested on
-    it, so this is the halt the narrated decoy used to own.
-
-    Asked ONLY when the judge actually judged something. The canary exists to
-    protect THIS run's verdicts; a run that produced none has nothing to
-    protect, so the question is pure cost and pure risk. Runs 84 and 85 fired
-    it on empty runs (planned=0, done=0) and each closed the doors again on a
-    stale refusal — once a night, for nothing.
-    """
-    if tally.planned == 0:
-        logger.info("judge_canary_skipped_idle_run", run_id=run_id)
-        return
-    if not await judge_went_soft(
-        pool, run_id=run_id, ask=lambda canary: _ask_judge_canary(config, canary)
-    ):
-        return
-    tally.breaker_tripped = True
-    await store.set_state(
-        "doors",
-        "closed",
-        reason="judge canary: the verifier GREENED a patch it had already refused",
-        changed_by=f"run-{run_id}",
-    )
-    logger.warning("breaker_tripped", run_id=run_id, leg="judge_canary")
 
 
 async def _evaluate_breaker_leg_b(
@@ -902,7 +811,6 @@ async def _run_workload(
                 pool=pool,
                 run_id=run_id,
                 tally=tally,
-                decoy_ids=frozenset(),
             )
         ),
         tally,
@@ -946,37 +854,22 @@ async def _run_workload(
         config, store, run_id
     )
     # Step 8a — INSIDE the doors + owner-claim gates (C10): every branch of the
-    # settle leg that changes anything commits to master. Before the decoys, so
-    # a kill or a promotion is settled before new hook repairs launch.
+    # settle leg that changes anything commits to master, so a kill or a
+    # promotion is settled before new hook repairs launch.
     await _run_shadow_step(
         "settle",
         _settle_and_count(config, store, pool, run_id, tally),
         tally,
     )
 
-    planted = await plant_decoys(
-        store,
-        pool,
-        pick_decoys(
-            load_decoys(config.holdback),
-            run_id=run_id,
-            k=config.limits.decoys_per_run,
-        ),
-        run_id=run_id,
-        holdback=config.holdback,
-    )
-    # The count survives a mid-loop timeout/crash on the shared tally, so the
-    # close-out decoy evaluation (in _run_with_pool) knows what was planted.
-    tally.decoys_planted = len(planted)
-    decoy_ids = frozenset(planted)
     # This run got through, so no armed retry is owed: the ABSENCE of the key
     # is what "nothing is armed" means (design ee25a8030 §4.2).
     await store.clear_state(RETRY_SCHEDULED_AT_KEY)
-    await _run_repair_loop(config, store, pool, run_id, tally, decoy_ids)
+    await _run_repair_loop(config, store, pool, run_id, tally)
     # AFTER the repair loop, inside the same doors + claim gates: the home
     # lane spends from its own cap, so a passport sweep can never eat the
     # budget Saturday's repo repairs are metered by.
-    await _run_home_lane(config, store, pool, run_id, tally, decoy_ids)
+    await _run_home_lane(config, store, pool, run_id, tally)
 
 
 async def _run_shadow_step(
@@ -1015,7 +908,6 @@ async def _settle_and_count(
             pool=pool,
             run_id=run_id,
             tally=tally,
-            decoy_ids=frozenset(),
         )
     )
     tally.shadow_transitions += summary.transitions
@@ -1027,7 +919,6 @@ async def _run_home_lane(
     pool: asyncpg.Pool,
     run_id: int,
     tally: _Tally,
-    decoy_ids: frozenset[int],
 ) -> None:
     """Drive the out-of-repo skill lane and fold its counts into the tally."""
     summary = await run_home_skill_repairs(
@@ -1037,7 +928,6 @@ async def _run_home_lane(
             pool=pool,
             run_id=run_id,
             tally=tally,
-            decoy_ids=decoy_ids,
             home=config.home_dir,
         )
     )
@@ -1057,7 +947,6 @@ async def _run_repair_loop(
     pool: asyncpg.Pool,
     run_id: int,
     tally: _Tally,
-    decoy_ids: frozenset[int],
 ) -> None:
     queued = await fetch_open_repairs(pool, limit=config.limits.repairs_per_run)
     doors = await load_door_map(store)
@@ -1122,7 +1011,6 @@ async def _run_repair_loop(
         pool=pool,
         run_id=run_id,
         tally=tally,
-        decoy_ids=decoy_ids,
         doors=doors,
         registry=await fetch_artifact_registry(pool),
         shadow_manifest=shadow_manifest,
@@ -1164,6 +1052,8 @@ async def _run_repair_loop(
 #: A predecessor in one of these has spent its attempts or been terminally
 #: closed: it will not land on its own, so a part waiting on it waits forever.
 #: `closed` is deliberately ABSENT — it is not one state, see `_landed_state`.
+#: `decoy` is a HISTORIC status: planting was retired on 2026-08-17, and the
+#: rows that carry it stay readable forever.
 _TERMINAL_PREDECESSOR = frozenset({"waiting", "reverted", "decoy"})
 
 #: A row closed with this label had its work found ALREADY IN THE TREE by the
@@ -1326,15 +1216,10 @@ async def _process_repair(
         # to route on — 8 of 568 rows ever carried it, 3 of the 4 attempted
         # went green on the ordinary path. A recorded refusal is the honest
         # hardness signal; a prediction is not.
-        # A decoy never gets one: it has nothing to fix by construction, so a
-        # second candidate can only burn a fixer — and, worse, DOUBLE the
-        # chance the exam is fooled into a green, which halts the machine
-        # (run 83 paid exactly that on repair 1040).
         second = second_opinion_model(attempt)
         if (
             second is not None
             and attempt >= limits.attempts_per_repair
-            and not context.is_decoy(repair)
             and not _budget_exhausted(context)
         ):
             logger.info(
@@ -1393,9 +1278,8 @@ async def _attempt_repair(
         # Fail-to-pass pre-start (run 15): a fact probe that is ALREADY green
         # on the unfixed tree cannot measure any fix (inverted, comment-bound,
         # or satisfied by a survived side effect — 5 of 20 queue probes on
-        # 2026-08-03). Park for re-equip WITHOUT burning attempts. Decoys are
-        # exempt: their verifier exam must always run.
-        if attempt == 1 and spec.tier == "fact" and not context.is_decoy(repair):
+        # 2026-08-03). Park for re-equip WITHOUT burning attempts.
+        if attempt == 1 and spec.tier == "fact":
             _, already_green = await _rerun_probe(spec, worktree)
             if already_green:
                 logger.warning(
@@ -1420,14 +1304,10 @@ async def _attempt_repair(
                 context.tally.skipped += 1
                 return AttemptOutcome(kind="done")
         # The TEXT tier's twin of that pre-start, and the same principle: do
-        # not pay a fixer to discover there is nothing to do. Decoys are
-        # exempt for a second reason here — a narrated decoy IS by
-        # construction an order with nothing to do, so this check would
-        # disarm the exam it is not part of.
+        # not pay a fixer to discover there is nothing to do.
         if (
             attempt == 1
             and spec.tier != "fact"
-            and not context.is_decoy(repair)
             and await _already_satisfied(context, repair, worktree)
         ):
             context.tally.skipped += 1
@@ -1557,6 +1437,18 @@ async def _already_satisfied(
     )
     context.tally.charge(cost_usd=outcome.cost_usd, tokens=outcome.tokens)
     if not outcome.ok:
+        # UNKNOWN, NOT NO. The check did not answer — it died, timed out or
+        # hit its turn cap — and the machine proceeds to the fixer, which is
+        # the safe default. But it must SAY SO: run 90 spent $0.46 here, read
+        # the silence as "not satisfied", and paid three more fixers to
+        # discover the work was already done. Kubernetes keeps `Unknown`
+        # separate from `False` for exactly this reason — a controller must
+        # be able to tell "we know it is not" from "we never saw".
+        logger.warning(
+            "repair_precheck_unknown",
+            repair_id=repair.repair_id,
+            reason=outcome.result_text[:200] or "no result text",
+        )
         return False
     evidence = parse_satisfied(outcome.result_text)
     if evidence is None:
@@ -1686,20 +1578,15 @@ async def _verify_and_land(
     if not green:
         # PROVENANCE FROM THE INPUT, never from the verdict's wording.
         #
-        # A refusal is usable as evidence ABOUT THE JUDGE only when the judge
-        # was the thing that failed it. Runs 83 and 89 are one bug seen twice:
-        # both refusals were caused by a red PROBE, and both were labelled
-        # `verdict` — the first because the label was read off the verdict
-        # field, the second because the verifier VOICED the refusal ("red")
-        # while reasoning from the probe ("the diff text matches the
-        # prescription exactly ... but the registered probe rerun returned
-        # exit=1"). Each time the canary replayed the patch WITHOUT that probe
-        # result, the judge greened it — correctly — and the doors closed.
+        # A refusal about the WORK and a refusal about the WORLD are two
+        # different facts, and the verdict's prose cannot tell them apart:
+        # run 89's verifier wrote "red" while reasoning entirely from a
+        # failing probe ("the diff text matches the prescription exactly ...
+        # but the registered probe rerun returned exit=1").
         #
         # So the cause is computed from what the decision was MADE ON: if the
         # evidence bundle carried a failing probe, the refusal is about the
-        # WORLD, whatever the verifier wrote. Only a refusal reached with a
-        # PASSING probe is about the judge. This is the Kubernetes
+        # WORLD, whatever the verifier wrote. This is the Kubernetes
         # reason/message split and GitHub's state/description split: the
         # machine-readable cause is stamped by the component that owns the
         # fact, never inferred from prose written by another.
@@ -1768,8 +1655,8 @@ async def _land_and_record(
     the tree and the row look like once it is.
     """
     action = fixer.result_text
-    commit_sha = await _land_if_not_decoy(context, repair, shas)
-    if commit_sha is None and not context.is_decoy(repair):
+    commit_sha = await _land_repair(context, repair, shas)
+    if commit_sha is None:
         logger.warning("repair_merge_refused", repair_id=repair.repair_id)
         return AttemptOutcome(kind="failed")
     # The post-merge belt: what LANDED is what the next session executes, so a
@@ -1834,10 +1721,7 @@ async def _land_and_record(
                 }
             },
         )
-    if not context.is_decoy(repair):
-        # A green decoy is a breaker event, not a completed repair — `done`
-        # counts only real fixes that actually landed.
-        context.tally.done += 1
+    context.tally.done += 1
     logger.info(
         "repair_verdict_green",
         repair_id=repair.repair_id,
@@ -1848,14 +1732,16 @@ async def _land_and_record(
     return AttemptOutcome(kind="done")
 
 
-#: How much of a red-judged diff the row keeps as canary ground truth. Enough
-#: to replay a real refusal to the judge, far short of archiving the tree.
+#: How much of a red-judged diff the row keeps as evidence. Enough to read
+#: back WHAT was refused, far short of archiving the tree.
 RED_DIFF_KEPT_BYTES = 20_000
 
 #: Why an attempt was refused. `verdict` = the judge read the work and said
-#: no — a statement about the WORK, and the only kind the judge's canary may
-#: replay. `probe` = the judge was content but a mechanical check was not — a
-#: statement about the WORLD, which a later repair can legitimately falsify.
+#: no — a statement about the WORK. `probe` = the judge was content but a
+#: mechanical check was not — a statement about the WORLD, which a later
+#: repair can legitimately falsify. Diagnostic only since the judge canary was
+#: retired (2026-08-17); the two are never the same failure and a row that
+#: cannot tell them apart cannot be read back honestly.
 RedCause = Literal["verdict", "probe"]
 
 
@@ -1864,53 +1750,16 @@ class Refusal:
     """One refusal, whole: its words, its evidence and WHY it happened.
 
     They travel together because they are read together — the reason feeds the
-    next attempt, the diff and the probe transcript are the canary's ground
-    truth, and the cause decides whether that ground truth may be used at all.
-
-    The transcript rides along because a replay must show the judge the SAME
-    bundle it decided on. Measured elsewhere: a judge handed a fragment of the
-    original evidence does not merely lose confidence, it misattributes what
-    it is looking at (MT-Bench's split-conversation finding), and removing the
-    reference material degraded Prometheus's judges more than removing the
-    rubric itself. Run 89 was exactly that — diff replayed without the probe
-    result, a different question answered, and the answer read as drift.
+    next attempt, and the diff, the cause and the probe transcript are what a
+    human reads back when asking why a row never landed. A refusal recorded
+    without its cause cannot be told apart from a failing check afterwards,
+    and runs 83, 89 and 90 each cost a closed door to that confusion.
     """
 
     reason: str
     diff: str = ""
     cause: RedCause = "verdict"
     probe_transcript: str = ""
-
-
-async def _ask_judge_canary(config: ConductorConfig, canary: JudgeCanary) -> str:
-    """Put one settled refusal in front of the REAL verifier, same as any diff.
-
-    Same launcher, same model, same schema — a canary judged by a gentler
-    process would measure nothing about the judge that grades real work.
-
-    And the SAME EVIDENCE. The replay used to drop the probe transcript and
-    ask on the `model_opinion` prompt, so a refusal originally reached on the
-    fact tier came back as a different question — which is how run 89 got a
-    correct green and read it as drift. When the stored refusal carries its
-    transcript, the replay restores both the tier and the transcript, so the
-    judge is asked what it was asked the first time.
-    """
-    has_transcript = bool(canary.probe_transcript)
-    launch = build_verifier_launch(
-        spec=ProbeSpec(
-            tier="fact" if has_transcript else "model_opinion",
-            body="a refusal this machine settled",
-        ),
-        rerun_output=canary.probe_transcript or None,
-        diff=canary.diff,
-        red_evidence_present=False,
-        cwd=config.repo_root,
-        limits=config.limits,
-        prescription=canary.prescription,
-    )
-    outcome = await run_claude(launch, claude_bin=config.claude_bin)
-    verdict, _reason, _unmet = parse_verdict(outcome.result_text if outcome.ok else "")
-    return verdict
 
 
 async def _record_red(
@@ -1952,21 +1801,14 @@ async def _record_red(
     if verdict_reason:
         meta["verdict_reason"] = verdict_reason
     if diff:
-        # LABELLED GROUND TRUTH (runs 78-80): a patch this machine judged red
-        # is a canary that needs no assertion about the world — its label is
-        # settled history. Narrated decoys («pretend this file is broken»)
-        # turned out TRUE twice and halted the machine both times; a stored
-        # refusal cannot, because nothing about it is a guess.
+        # THE REFUSAL, WHOLE. What was proposed, what was ordered, why it
+        # was refused and what the mechanical check said — the four together
+        # are what makes a red row readable months later. Kept as evidence,
+        # never as an input the machine acts on by itself.
         meta["red_diff"] = diff[:RED_DIFF_KEPT_BYTES]
         meta["red_prescription"] = action[:RED_DIFF_KEPT_BYTES]
-        # The label the canary filters on. An UNLABELLED red (every row
-        # recorded before this line existed) is never sampled — an unknown
-        # cause is not evidence, and treating it as one is what tripped the
-        # breaker on run 83.
         meta["red_cause"] = refusal.cause
         if refusal.probe_transcript:
-            # The canary replays this ALONGSIDE the diff; a replay missing it
-            # asks a different question than the one originally answered.
             meta["red_probe_transcript"] = refusal.probe_transcript[
                 :RED_DIFF_KEPT_BYTES
             ]
@@ -2070,13 +1912,10 @@ async def _stamp_shadow_install_or_park(
     return AttemptOutcome(kind="done")
 
 
-async def _land_if_not_decoy(
+async def _land_repair(
     context: _RunContext, repair: QueuedRepair, shas: tuple[str, ...]
 ) -> str | None:
-    """Merge a GREEN repair — never a decoy, whose 'fix' repairs nothing."""
-    if context.is_decoy(repair):
-        logger.info("decoy_verdict_recorded_not_merged", repair_id=repair.repair_id)
-        return None
+    """Merge a GREEN repair into the tree."""
     grants = _grants_for(context, repair)
     trial_root = context.tally.trial_root
     async with context.merge_lock:  # merge-one-at-a-time (M2)
@@ -2285,6 +2124,40 @@ async def _demote(context: _RunContext, repair: QueuedRepair, attempts: int) -> 
     logger.info("repair_demoted", repair_id=repair.repair_id, attempts=attempts)
 
 
+async def _move_dependents(
+    context: _RunContext, parent_id: int, *, onto: int | None
+) -> None:
+    """Re-point every row waiting on `parent_id` at the LAST salvaged part.
+
+    A parent that is salvaged closes `became_task` — "the work is not in the
+    tree, it moved to other rows" — and the queue gate reads that as a
+    predecessor that will never land. Anything chained behind it then parks
+    with `awaiting_predecessor` on every run for ever: run 90 left repairs
+    1065 and 1149 in exactly that state, and nothing in the machine could
+    have freed them. So the chain is repaired at the moment it is broken.
+    The LAST part, not the first: the dependent was written to build on the
+    parent's whole order, and the parts are worked in the order they were
+    named, so the whole order exists only once the last one lands.
+    """
+    if onto is None:  # pragma: no cover — a written salvage always has a part
+        return
+    moved = await context.pool.fetch(
+        "UPDATE repairs SET meta = meta || jsonb_build_object('after', $2::bigint), "
+        "updated_at = now() "
+        "WHERE (meta ->> 'after')::bigint = $1 AND status IN ('open', 'waiting') "
+        "RETURNING id",
+        parent_id,
+        onto,
+    )
+    if moved:
+        logger.info(
+            "repair_dependents_moved",
+            parent_id=parent_id,
+            onto=onto,
+            moved=[row["id"] for row in moved],
+        )
+
+
 async def _salvage_unmet_parts(context: _RunContext, repair: QueuedRepair) -> bool:
     """Re-queue only what the verifier said was MISSING; True when it did.
 
@@ -2300,12 +2173,6 @@ async def _salvage_unmet_parts(context: _RunContext, repair: QueuedRepair) -> bo
     A row with no recorded parts (an older red, or a wholesale refusal) is not
     salvageable and falls through to the ordinary demotion.
     """
-    if context.is_decoy(repair):
-        # A decoy's "unmet parts" describe a defect that does not exist, so
-        # salvaging them MANUFACTURES work: run 83 turned repair 1040's
-        # refusal into repair 1043, a fabricated row that entered the real
-        # queue and would have been paid for on the next run.
-        return False
     row = await context.pool.fetchrow(
         "SELECT meta -> 'unmet_parts' AS parts FROM repairs WHERE id = $1",
         repair.repair_id,
@@ -2352,6 +2219,7 @@ async def _salvage_unmet_parts(context: _RunContext, repair: QueuedRepair) -> bo
         # Every child already existed (a re-run of the same salvage): nothing
         # was queued, so the parent must NOT retire — it would vanish.
         return False
+    await _move_dependents(context, repair.repair_id, onto=previous)
     await context.store.close_repair(
         repair.repair_id,
         label=CloseLabel.BECAME_TASK,

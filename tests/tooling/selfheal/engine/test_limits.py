@@ -32,7 +32,6 @@ def test_owner_set_home_lane_caps() -> None:
 
 
 def test_engineering_defaults_are_sane() -> None:
-    assert 0 < FROZEN_LIMITS.decoys_per_run <= 3
     assert FROZEN_LIMITS.fixer_timeout_s < FROZEN_LIMITS.run_wall_clock_s
     assert FROZEN_LIMITS.verifier_timeout_s <= 900
     assert FROZEN_LIMITS.concurrent_fixers <= FROZEN_LIMITS.concurrent_fixers_ceiling
