@@ -56,8 +56,9 @@ def _track_b_label(unseen: int = 0) -> str:
         + ActionIcon.DOCTOR_1ST.value
         + ActionIcon.TREATMENT.value
     )
-    # 1d §D-4.8: unread lab messages ride the track-B button.
-    return f"{label} 💬{unseen}" if unseen > 0 else label
+    # Owner 2026-08-18: the 💬N badge is retired everywhere.
+    del unseen
+    return label
 
 
 def build_main_card_text(card: PotentialCardData) -> str:

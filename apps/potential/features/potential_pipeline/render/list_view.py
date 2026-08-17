@@ -82,9 +82,9 @@ def _with_unseen_badge(display_name: str, unseen: int) -> str:
     """` 💬N` after the girl's name — ALWAYS with the number (fix-2 ledger 8,
     owner «одинаково»); zero → no icon. The `> 1` special case that showed a
     bare 💬 for exactly one unread is retired: four sites, one rule."""
-    if unseen <= 0:
-        return display_name
-    return f"{display_name} 💬{unseen}"
+    # Owner 2026-08-18: the 💬N badge is retired everywhere.
+    del unseen
+    return display_name
 
 
 def build_list_text(data: ListPageData, *, today: date | None = None) -> str:  # noqa: C901, PLR0912

@@ -74,8 +74,10 @@ def build_tab_row(
 
     obzvon_label = _t(ru=_OBZVON_RU, uz=_OBZVON_UZ)
     potential_label = _t(ru=_POTENTIAL_RU, uz=_POTENTIAL_UZ)
-    if potential_badge > 0:
-        potential_label = f"{potential_label} 💬{potential_badge}"
+    # Owner 2026-08-18: the 💬N unread badge is retired everywhere — no
+    # bot-mediated correspondence exists anymore; `potential_badge` stays
+    # accepted so no caller changes.
+    del potential_badge
     qa_label = _t(ru=_QA_RU, uz=_QA_UZ)
     return [
         styled_button(

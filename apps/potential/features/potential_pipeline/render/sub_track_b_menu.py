@@ -104,20 +104,14 @@ def build_sub_track_b_menu_text(
 def build_sub_track_b_menu_keyboard(
     card: PotentialCardData,
 ) -> InlineKeyboardMarkup:
+    # Owner 2026-08-18: the 💬N badges are retired everywhere.
     analyses_label = TrackBMenuTemplates.btn_analyses()
-    if card.unseen_lab_msgs > 0:
-        # 1d §D-4.8: unread lab messages ride the analyses stage button too.
-        # fix-2 ledger 8: WITH the number, like every other badge site.
-        analyses_label = f"{analyses_label} 💬{card.unseen_lab_msgs}"
     analyses_btn = styled_button(
         analyses_label,
         AnalysesMenuSub(action=AnalysesMenuAction.ANALYSES).pack(),
         style=_analyses_btn_style(card.analyses),
     )
     doctor_1st_label = TrackBMenuTemplates.btn_doctor_1st()
-    if card.unseen_doctor_msgs > 0:
-        # f7 §4.9-1: unread doctor messages ride the doctor stage button.
-        doctor_1st_label = f"{doctor_1st_label} 💬{card.unseen_doctor_msgs}"
     doctor_1st_btn = styled_button(
         doctor_1st_label,
         AnalysesMenuSub(action=AnalysesMenuAction.DOCTOR_1ST).pack(),

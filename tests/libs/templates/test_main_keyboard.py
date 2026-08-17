@@ -242,9 +242,12 @@ def test_tab_switch_round_trip_property(target: str) -> None:
 
 
 def test_tab_row_badge_when_unseen() -> None:
+    # Owner 2026-08-18: the 💬N badge is retired everywhere — no bot-mediated
+    # correspondence exists anymore; a non-zero badge renders NOTHING.
     row = build_tab_row(active_tab="obzvon", potential_badge=3)
     labels = [b.text for b in row]
-    assert "💎 💬3" in labels
+    assert "💎" in labels
+    assert not any("💬" in t for t in labels)
 
 
 def test_tab_row_no_badge_when_clean() -> None:

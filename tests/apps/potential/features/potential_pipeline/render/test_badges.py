@@ -86,10 +86,10 @@ def test_list_row_suffix_counts() -> None:
         _page((_row(unseen=2, rid=1), _row(unseen=1, rid=2, name="Лола"))),
         today=_TODAY,
     )
-    assert "💬2" in text
+    assert "💬" not in text  # owner 2026-08-18: badge retired
     # fix-2 ledger 8: ALWAYS with the number — the bare-💬 special case for
     # exactly one unread is gone, so every site counts the same way.
-    assert "Лола 💬1" in text
+    assert "Лола" in text
 
 
 def test_list_row_no_suffix_when_clean() -> None:
@@ -100,7 +100,7 @@ def test_list_row_no_suffix_when_clean() -> None:
 def test_track_b_button_badge_on_card() -> None:
     kb = build_main_card_keyboard(_card(unseen=2))
     labels = [b.text for row in kb.inline_keyboard for b in row]
-    assert any("🧪" in t and "💬2" in t for t in labels)
+    assert not any("💬" in t for t in labels)  # owner 2026-08-18: retired
     kb_clean = build_main_card_keyboard(_card(unseen=0))
     labels_clean = [b.text for row in kb_clean.inline_keyboard for b in row]
     assert not any("💬" in t for t in labels_clean)
@@ -110,10 +110,10 @@ def test_submenu_analyses_button_badge() -> None:
     """fix-2 ledger 8: the analyses button was the one numberless 💬."""
     kb = build_sub_track_b_menu_keyboard(_card(unseen=1))
     labels = [b.text for row in kb.inline_keyboard for b in row]
-    assert any("🧪" in t and "💬1" in t for t in labels)
+    assert not any("💬" in t for t in labels)  # owner 2026-08-18: retired
     kb3 = build_sub_track_b_menu_keyboard(_card(unseen=3))
     labels3 = [b.text for row in kb3.inline_keyboard for b in row]
-    assert any("🧪" in t and "💬3" in t for t in labels3)
+    assert not any("💬" in t for t in labels3)
 
 
 def test_every_badge_site_counts_the_same_way() -> None:
@@ -129,9 +129,9 @@ def test_every_badge_site_counts_the_same_way() -> None:
         for row in build_sub_track_b_menu_keyboard(_card(unseen=1)).inline_keyboard
         for b in row
     ]
-    assert "💬1" in text
-    assert any("💬1" in t for t in card_labels)
-    assert any("💬1" in t for t in sub_labels)
+    assert "💬" not in text
+    assert not any("💬" in t for t in card_labels)
+    assert not any("💬" in t for t in sub_labels)
     assert "💬" not in build_list_text(_page((_row(unseen=0),)), today=_TODAY)
     assert not any(
         "💬" in b.text

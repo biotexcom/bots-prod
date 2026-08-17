@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 09d0c5bff · symbols 788 · documented 494 · undocumented 294 -->
+<!-- generated: 33c0adf1d · symbols 788 · documented 494 · undocumented 294 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -502,8 +502,8 @@
 `sweep_orphans_once() -> int` · `libs/files/reconcile.py:112`
 
 ## tab
-`tab_already_active_popup() -> str` · `libs/templates/main_keyboard.py:99`
-`tab_blocked_from_card_popup() -> str` · `libs/templates/main_keyboard.py:103`
+`tab_already_active_popup() -> str` · `libs/templates/main_keyboard.py:101`
+`tab_blocked_from_card_popup() -> str` · `libs/templates/main_keyboard.py:105`
 
 ## telegram
 `telegram_ids_by_hash(content_hash, limit) -> list[str]` — Every telegram_file_id ever captured for these exact bytes, newest · `libs/files/repo.py:94`
@@ -595,7 +595,7 @@
 `only_operator_presses() -> str` — queue §12 (4)/(5): the arrival pair is the LABORANT's press alone. · `libs/templates/topic_group.py:32`
 `outdated_toast() -> str` — Any press on a SUPERSEDED message (f8a §4.4) — owner's exact wording · `libs/templates/observer.py:23`
 `overdue(now) -> list[OverdueTopic]` · `libs/topics/topic_service.py:139`
-`owner_tab_unavailable_popup() -> str` · `libs/templates/main_keyboard.py:111`
+`owner_tab_unavailable_popup() -> str` · `libs/templates/main_keyboard.py:113`
 `partition_for_albums(files) -> list[list[FilePair]]` — Split into Telegram-legal albums: photos+videos group together, · `libs/telegram/media_albums.py:50`
 `party_for_surface(surface) -> str` — Default §4.20 party for an autominted dialog. A frame passes an · `libs/llm/capture/model.py:69`
 `passport_date_checks(fields, today) -> PassportDateChecks | None` — Ready-made date facts for a passport read. MRZ dates win over printed · `libs/core/passport_dates.py:62`
@@ -607,7 +607,7 @@
 `primary_phone(phones) -> str` · `libs/models/contact_phone.py:25`
 `process_selection(query, data) -> tuple[bool, datetime | None]` · `libs/telegram/calendar.py:271`
 `push(key, line) -> int` — Append a line (RPUSH), refresh the TTL, return the new queue length. · `libs/flows/topic_turns.py:240`
-`qa_unavailable_popup() -> str` · `libs/templates/main_keyboard.py:107`
+`qa_unavailable_popup() -> str` · `libs/templates/main_keyboard.py:109`
 `queue_key_for(key) -> str` — The Redis LIST key holding a topic's buffered lines. Paired with · `libs/flows/topic_turns.py:207`
 `rebuild_from_files(group_id, thread_id, files) -> None` — Re-post each file by `file_id`. A stale id → a · `libs/topics/topic_service.py:264`
 `recompute(telegram_id) -> bool` · `libs/repositories/protocols.py:154`
