@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 47d00fa27 · symbols 980 · documented 289 · undocumented 691 -->
+<!-- generated: 3379e7264 · symbols 980 · documented 289 · undocumented 691 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -155,8 +155,8 @@
 `build_history_suggestion(events) -> Suggestion | None` — Pick the newest eligible cancellation event and wrap as a Suggestion. · `apps/potential/services/history_suggestion.py:47`
 `build_identity_confrontation(passport_name, candidates) -> tuple[InputRichMessage, InlineKeyboardMarkup]` — Build the whole confrontation: the message and its keyboard. · `apps/potential/features/potential_pipeline/render/identity_confrontation.py:167`
 `build_idle_line(row, today) -> tuple[str, str]` · `apps/potential/features/potential_pipeline/render/idle_line.py:78`
-`build_list_keyboard(data) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/list_view.py:169`
-`build_list_text(data, today) -> str` · `apps/potential/features/potential_pipeline/render/list_view.py:90`
+`build_list_keyboard(data) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/list_view.py:172`
+`build_list_text(data, today) -> str` · `apps/potential/features/potential_pipeline/render/list_view.py:93`
 `build_main_card_header(card, program_type) -> str` · `apps/potential/features/potential_pipeline/render/header.py:49`
 `build_main_card_keyboard(card, webapp_url) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/main_card.py:380`
 `build_main_card_text(card) -> str` · `apps/potential/features/potential_pipeline/render/main_card.py:64`
@@ -310,7 +310,7 @@
 `drain_pending_card_renders() -> None` · `apps/potential/features/potential_pipeline/render/main_card.py:531`
 `drain_pending_dispatch_tasks() -> None` — Await the supervised f&f dispatch + forward tasks (E2E teardown §21). · `apps/potential/services/doctor_dispatch.py:190`
 `drain_pending_filter_renders() -> None` · `apps/potential/features/potential_pipeline/render/filter_view.py:239`
-`drain_pending_list_renders() -> None` · `apps/potential/features/potential_pipeline/render/list_view.py:282`
+`drain_pending_list_renders() -> None` · `apps/potential/features/potential_pipeline/render/list_view.py:285`
 `drain_pending_mirror_pushes() -> None` — Await every push in flight — the tests' flush. · `apps/potential/services/mirror.py:97`
 `drain_pending_search_renders() -> None` · `apps/potential/features/potential_pipeline/render/search_view.py:169`
 `drain_pending_sub_coke_renders() -> None` · `apps/potential/features/potential_pipeline/render/sub_coke.py:161`
@@ -366,7 +366,7 @@
 `fire_and_forget_card_render(bot, telegram_id, card, msg_id, webapp_url) -> None` · `apps/potential/features/potential_pipeline/render/main_card.py:509`
 `fire_and_forget_filter_keyboard(bot, chat_id, message_id, active, counts, data) -> None` · `apps/potential/features/potential_pipeline/render/filter_view.py:185`
 `fire_and_forget_filter_with_list(bot, chat_id, message_id, list_text, active, counts, data, sub_filter, sub_counts) -> None` · `apps/potential/features/potential_pipeline/render/filter_view.py:209`
-`fire_and_forget_list_render(bot, telegram_id, data, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/list_view.py:267`
+`fire_and_forget_list_render(bot, telegram_id, data, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/list_view.py:270`
 `fire_and_forget_search_keyboard(bot, chat_id, message_id, query, data) -> None` · `apps/potential/features/potential_pipeline/render/search_view.py:104`
 `fire_and_forget_search_with_list(bot, chat_id, message_id, list_text, query, data) -> None` · `apps/potential/features/potential_pipeline/render/search_view.py:145`
 `fire_and_forget_sub_coke_render(bot, telegram_id, card, state, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_coke.py:139`
@@ -396,7 +396,7 @@
 
 ## format
 `format_candidate_view(row, today, filter_) -> CandidateListView | None` · `apps/potential/features/potential_pipeline/render/formatting.py:133`
-`format_card_header(contact, phones) -> str` — Multi-line top block per main-card.md. Hides empty fields. · `apps/potential/features/potential_pipeline/render/formatting.py:251`
+`format_card_header(contact, phones) -> str` — Multi-line top block per main-card.md. Hides empty fields. · `apps/potential/features/potential_pipeline/render/formatting.py:250`
 `format_date_with_relative(emoji, target, today, warn) -> str` · `apps/potential/features/potential_pipeline/render/weekday.py:56`
 `format_full_text_block(full_ru, full_uz) -> str` — Return `<blockquote expandable>{converted}</blockquote>` or `""`. · `apps/potential/features/potential_pipeline/render/full_text_block.py:15`
 `format_list_name(raw) -> str` · `apps/potential/features/potential_pipeline/render/name_format.py:8`
@@ -690,7 +690,7 @@
 `render_callback_confirm(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/callback_confirm.py:121`
 `render_filter_keyboard_only(bot, chat_id, message_id, active, counts, data) -> None` · `apps/potential/features/potential_pipeline/render/filter_view.py:140`
 `render_filter_with_list(bot, chat_id, message_id, list_text, active, counts, data, sub_filter, sub_counts) -> None` · `apps/potential/features/potential_pipeline/render/filter_view.py:153`
-`render_list(bot, telegram_id, data, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/list_view.py:236`
+`render_list(bot, telegram_id, data, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/list_view.py:239`
 `render_main_card(bot, telegram_id, card, msg_id, webapp_url) -> None` — Phase S12 §1 — render with `parse_mode=HTML` for `<blockquote>` support. · `apps/potential/features/potential_pipeline/render/main_card.py:475`
 `render_neg_event_line(ev, lang, coke) -> str` · `apps/potential/features/potential_pipeline/render/neg_event_line.py:34`
 `render_search_keyboard_only(bot, chat_id, message_id, query, data) -> None` · `apps/potential/features/potential_pipeline/render/search_view.py:84`

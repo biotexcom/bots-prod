@@ -168,3 +168,32 @@ def test_plan_hint_for_row_merges_both_doctors_without_attribution() -> None:
         "ОАК контроль."
     )
     assert "врач" not in hint_ru  # F2-08: attribution labels retired
+
+
+def test_a_cure_first_close_never_duplicates_the_plan_dropdown() -> None:
+    """Owner 2026-08-18 (live screenshot): an IDLE row whose winner is the
+    doctor's cure_first close showed the plan TWICE — the close's own accordion
+    embeds plan hints since the no-button rework, and `_append_idle_plan_hint`
+    appended the identical block again. One girl, one plan dropdown."""
+    plan = VerdictPlanState(
+        steps=(
+            _step(1, "treatment", "doctor_1st", "свечи, 10 дней."),
+            _step(2, "analyses", "doctor_1st", "мазок на флору."),
+        )
+    )
+    row = _row(
+        priority_group=PriorityGroup.IDLE,
+        doctor_1st=Doctor1stState(
+            kind=TrackBStageKind.CLOSED_SUCCESS,
+            verdict="cure_first",
+            closed_at=date(2026, 7, 14),
+            closed_event_id=5,
+        ),
+        verdict_plan=plan,
+    )
+    data = ListPageData(
+        rows=(row,), page=1, total_pages=1, total=1, filter=None, counts={}
+    )
+    text = build_list_text(data, today=_TODAY)
+    assert text.count("мазок на флору.") == 1  # the plan rides exactly once
+    assert text.count("После лечения пересдать") == 1

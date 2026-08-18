@@ -71,10 +71,13 @@ _PROGRAM_ICONS: dict[str, str] = {
 
 def _append_idle_plan_hint(state_lines: list[str], row: CandidateRow) -> None:
     """ф6 §4.3-E: append the remaining-plan hint blockquote to an idle row's
-    state lines (no-op when nothing remains)."""
+    state lines (no-op when nothing remains). The idle line's own accordion can
+    already BE the plan — a closed doctor line embeds plan hints since the
+    no-button rework — so an identical block is never appended twice (owner
+    2026-08-18, live screenshot: one girl, two twin dropdowns)."""
     hint_ru, hint_uz = plan_hint_for_row(row)
     block = format_full_text_block(full_ru=hint_ru, full_uz=hint_uz)
-    if block:
+    if block and block not in state_lines:
         state_lines.append(block)
 
 

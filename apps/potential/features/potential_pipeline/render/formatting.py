@@ -192,25 +192,24 @@ def format_candidate_view(  # noqa: C901, PLR0912
     _, main_tl = track_lines[0]
     expandables: list[ListExpandable] = []
 
-    if main_tl.full_ru or main_tl.full_uz:
-        expandables.append(
-            ListExpandable(icon="", full_ru=main_tl.full_ru, full_uz=main_tl.full_uz)
-        )
+    def _add(icon: str, full_ru: str, full_uz: str) -> None:
+        # A track line's own accordion and the F2-08 plan hint can carry the
+        # SAME plan text (the doctor close embeds plan hints since the
+        # no-button rework) — one girl must never show two identical
+        # dropdowns (owner 2026-08-18, live screenshot).
+        if not (full_ru or full_uz):
+            return
+        if any(e.full_ru == full_ru and e.full_uz == full_uz for e in expandables):
+            return
+        expandables.append(ListExpandable(icon=icon, full_ru=full_ru, full_uz=full_uz))
 
+    _add("", main_tl.full_ru, main_tl.full_uz)
     # ф6 §4.3-E: the live remaining-plan hint under EVERY main line (started
     # steps already left `remaining()`, so a live line is never duplicated).
     hint_ru, hint_uz = plan_hint_for_row(row)
-    if hint_ru or hint_uz:
-        expandables.append(ListExpandable(icon="", full_ru=hint_ru, full_uz=hint_uz))
-
-    if treatment_tl and (treatment_tl.full_ru or treatment_tl.full_uz):
-        expandables.append(
-            ListExpandable(
-                icon=ActionIcon.TREATMENT.value,
-                full_ru=treatment_tl.full_ru,
-                full_uz=treatment_tl.full_uz,
-            )
-        )
+    _add("", hint_ru, hint_uz)
+    if treatment_tl is not None:
+        _add(ActionIcon.TREATMENT.value, treatment_tl.full_ru, treatment_tl.full_uz)
 
     total_overdue = _count_overdue_tracks(row, today)
     main_shows_overdue = "⚠️" in main_tl.text
