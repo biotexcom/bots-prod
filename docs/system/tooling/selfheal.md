@@ -41,11 +41,20 @@ Database `selfheal` (separate from the bot's). Schema: `tooling/selfheal/db/migr
 `001_init.sql`, then `002_f5a_expand.sql` (lifecycle columns + the `closed` status),
 `003_f5a_contract.sql` (the three CHECK laws below), `004_f5a_null_holes.sql` (re-binds
 the open/closed laws with explicit NOT NULL arms — a bare CHECK passes on NULL),
-`005_decoy_status.sql` (the `decoy` terminal status) and `006_tool_kind.sql` (the `tool`
-artifact kind).
+`005_decoy_status.sql` (the `decoy` terminal status), `006_tool_kind.sql` (the `tool`
+artifact kind) and `009_artifact_parts.sql` (`artifacts.parent_id`, the part → head owner
+reference).
 Time is **UTC end-to-end** (D25); only the systemd trigger is 03:00 Europe/Kyiv.
 
 ### `artifacts` — the estate passport, one row per artifact
+Grain: one row per artifact, and — since selfheal-f7a — one row per PART file as well.
+A skill's `SKILL.md` is the HEAD row; every other markdown under it is a part row carrying
+`parent_id` (139 today: 112 home + 27 repo, `seed_estate.py::_part_seeds`). Parts arrive
+CLOCKLESS on purpose (`rot_speed IS NULL`) — a part whose volatile facts are pointers cannot
+rot, so f7b sets each clock deliberately rather than by a blanket default. Precedence: the
+part row wins; the head answers only for its own `SKILL.md` (`checker.py::_artifact_text`).
+Prod skills (`ai/surfaces/qa-assistant/**`) get NO part rows — `door_brain` is closed, so a
+prod part would be an artifact the machine may never repair.
 | Column | Meaning |
 |---|---|
 | `path` | Identity. A repo path, or the synthetic key `package:<plugin-id>` / `package:claude-code-cli` for packages, or an absolute path for memories. Unique among live rows (`idx_artifacts_live_path`). |
@@ -54,7 +63,8 @@ Time is **UTC end-to-end** (D25); only the systemd trigger is 03:00 Europe/Kyiv.
 | `category`, `subject` | Free-text grouping and the human name. |
 | `verified_version`, `verified_at` | The passport: what was checked and when. `verified_at IS NULL` = unpassported (counted, never TTL-checked). |
 | `truth_sources` | The sources a re-verification must read. |
-| `rot_speed`, `rot_ttl_days` | The rot clock. Defaults when `rot_ttl_days` is NULL: fast 30 · medium 90 · slow 180 days (`checker.py::DEFAULT_TTL_DAYS`). |
+| `rot_speed`, `rot_ttl_days` | The rot clock. Defaults when `rot_ttl_days` is NULL: fast 30 · medium 90 · slow 180 days (`checker.py::DEFAULT_TTL_DAYS`). **NO clock ⇒ off the freshness regime entirely**: no TTL finding (`checker.py::_ttl_days` returns None) AND no passport audit (`checker.py::wants_passport_audit`). That one rule is what keeps 139 fresh part rows out of the audit queue and lets a command carry a passport whose CHECK is `selfheal-f10`'s. |
+| `parent_id` | The part → head owner reference (`009_artifact_parts.sql`). NULL for everything that is not a part. The cascade lives in `seed_estate.py::sweep_vanished` — retiring a head invalidates its live parts in the same pass — NEVER in an `ON DELETE CASCADE` FK, because no registry row is ever DELETEd, so such an FK would read as done and never fire. `seed_estate.py::orphan_parts` is the explicit alternative for a head that is SUPERSEDED rather than retired. |
 | `has_guard`, `has_battery`, `has_probe_bank` | Whether a mechanical check stands behind its promises. |
 | `importance`, `owner_pinned` | `critical`/`normal`; a pinned artifact is the owner's. |
 | `invocations`, `last_used_at` | Usage, fed by the miner (`store.py::touch_artifact_usage`). `last_used_at` only moves forward. |
@@ -202,8 +212,8 @@ by `tests/tooling/selfheal/engine/test_limits.py`:
 | `run_wall_clock_s` | 3 h |
 | `run_budget_usd` | $70 (owner 2026-08-04: run 18 proved 17 tasks fit in $43.87) |
 | `max_turns_per_session` | 150 |
-| `home_skill_repairs_per_run` | 4 (owner 2026-08-05 — 27 home skills = a full round in ~7 weeks) |
-| `home_skill_budget_usd` | $8 (owner 2026-08-05 — the crash barrier, not the working limit) |
+| `home_skill_repairs_per_run` | 8 (owner 2026-08-18 — was 4; per-part grain would push a full round past six months, which is the appearance of supervision) |
+| `home_skill_budget_usd` | $8 (owner 2026-08-05, re-confirmed 2026-08-18 «оставь как есть») — now the FIRST ceiling to bind: at ~$1.5 an audit about five of the eight run per Saturday and the rest are counted `skipped` with `home_lane_budget_stop`. That is the intended shape, not a defect. |
 
 Engineering defaults below that line are NOT owner-pinned: decoys per run, the fixer/verifier
 timeouts, and the per-work caps (retro $8 · mock-sync $3 · checkup $2).
@@ -277,12 +287,32 @@ works for such a row: there is no branch to land, no diff to scope, nothing to `
 Before this lane they were fetched by the git queue anyway, handed a worktree they could not
 use, and burned both attempts on `repair_fixer_made_no_commit`.
 
-**Which rows.** `repair_queue.py::is_home_skill(kind, path) := kind == "skill" and
-path.startswith("/")` — ONE predicate, spliced into both queue reads as `_HOME_SKILL_SQL`
-(`AND NOT …` for the git lane, `AND …` for the home one), so the two can never drift and a
-home row can never enter `_attempt_repair`. Memory files are absolute too but are
-`kind='memory'`, whose door is closed. Repo skills (`.claude/skills/*`) stay in the git lane:
-their truth is our own transcripts, not vendor docs.
+**Which rows — by TRUTH, not by address (selfheal-f7a).** The lane is no longer "is the path
+absolute". `repair_queue.py::_HOME_SKILL_SQL` reads:
+
+```
+a.kind = 'skill' AND (a.path LIKE '/%'
+                      OR (a.category = 'knowledge'
+                          AND r.repair_class = ANY($2::text[])))
+```
+
+with `$2 = sorted(PASSPORT_CLASSES)`. Still ONE predicate spliced into both queue reads
+(`AND NOT …` for the git lane, `AND …` for the audit one), so the two can never drift and a
+home row can never enter `_attempt_repair`. Guard:
+`test_repair_queue.py::test_every_open_row_lands_in_exactly_one_lane` asserts the union of
+the two lanes is every open row and the intersection is empty.
+
+So a HOME skill rides this lane whole, and a REPO KNOWLEDGE skill rides it for its PASSPORT
+rows only (`passport_missing`, `rot_ttl_expired`). Its CONTENT fixes stay in the git lane,
+which can commit. The split is structural, not cosmetic: a passport audit completes with a DB
+stamp the CONDUCTOR writes, and a git-lane fixer has no DB rights, so a passport row would be
+un-completable there. `build_passport_audit_launch` therefore takes `repo_root` and anchors a
+repo-relative artifact path to it — an absolute cwd for both worlds. Memory files are absolute
+too but are `kind='memory'`, whose door is closed.
+
+`repair_queue.py::is_home_skill(kind, path) := kind == "skill" and path.startswith("/")`
+still exists for its other callers; the CHECKER no longer uses it (it asks
+`wants_passport_audit` instead).
 
 **Two branches**, by repair class (`home_estate.py::PASSPORT_CLASSES`):
 
@@ -337,8 +367,10 @@ attempt: this lane measures the EDIT, the way the repo lane measures the commit.
 with `commit_sha IS NULL`, which `AttemptResult.__post_init__` permits (its consistency guards
 are one-directional).
 
-**Caps.** `home_skill_repairs_per_run=4` and `home_skill_budget_usd=$8`, both owner numbers
-(2026-08-05), metering the home lane ALONE — see «Split accounting».
+**Caps.** `home_skill_repairs_per_run=8` (owner 2026-08-18) and `home_skill_budget_usd=$8`
+(owner 2026-08-05, re-confirmed 2026-08-18), metering the home lane ALONE — see «Split
+accounting». The MONEY binds before the count now: roughly five audits fit in $8, and the
+remaining rows are honestly counted `skipped` with `home_lane_budget_stop`.
 
 **Manual CLI** — `python -m tooling.selfheal.engine.home_estate`:
 - `--list` — read-only: the rows the lane would take, the caps, the live door values. Spends
@@ -630,15 +662,23 @@ uv run python -m tooling.selfheal.engine.conductor --run-type manual --skip-work
   `journal_meta.py` (the pure friction counter) · `migrate_observations.py` ·
   `seed_estate.py` · `seed_repairs.py` · `backfill_metrics.py` ·
   `versions.py` (the current-versions fact sheet) · `home_files.py` (backups + the witness) ·
-  `seed_passport_findings.py` (the f6 parked-findings backfill)
+  `seed_passport_findings.py` (the f6 parked-findings backfill) ·
+  `migrate_passports.py` (f7b's passport carry: mapping-as-input, dry-run by default)
+- Skills tooling: `tooling/skills/trigger_bank/` — `banks/` (four harvested banks, 80
+  written questions) · `retired.json` (the ONE source of retired names, read by the
+  description-union guard and the runner) · `runner.py` (the isolated harness + the scorer) ·
+  `baseline/` (the pre-move per-model numbers)
 - Schema: `tooling/selfheal/db/migrations/` — `001_init.sql` · `002_f5a_expand.sql` ·
   `003_f5a_contract.sql` · `004_f5a_null_holes.sql` · `005_decoy_status.sql` ·
-  `006_tool_kind.sql` · `007_engine_hardening.sql` · `008_hook_shadow.sql`
+  `006_tool_kind.sql` · `007_engine_hardening.sql` · `008_hook_shadow.sql` ·
+  `009_artifact_parts.sql`
 - Batteries: `tooling/selfheal/batteries/` — `manifest.json` + eight `battery-*.sh`
 - Estate side: `.claude/hooks/lib-hook-shadow.sh` + the candidate bundles under
   `.claude/hooks/shadows/<hook>/`; runtime traces in the common `.git/hook-shadow/`
 - Trigger: `tooling/selfheal/systemd/selfheal-saturday.{timer,service}`
-- Guards: `tests/test_selfheal_guards.py` · `tests/tooling/selfheal/`
+- Guards: `tests/test_selfheal_guards.py` · `tests/tooling/selfheal/` ·
+  `tests/tooling/skills/` · `tests/test_skill_size_drift.py` (size + anchored links) ·
+  `tests/test_skill_descriptions.py` (the description-union guard)
 - Cross-links: `.claude/rules/selfheal.md` (the ruler + the doors table) ·
   `.claude/skills/harden-skill/` (the repair spine) · `.claude/rules/agent-models.md`
   (the D26 model ladder)
