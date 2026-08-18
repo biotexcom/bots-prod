@@ -19,8 +19,9 @@ _TABLES = (
 
 
 #: How many migration files ship today — a hardcoded inventory, bumped by the
-#: phase that adds a file (008: the hook-shadow `shadowing` status).
-_MIGRATION_FILES = 8
+#: phase that adds a file (008: the hook-shadow `shadowing` status;
+#: 009: artifacts.parent_id).
+_MIGRATION_FILES = 9
 
 
 async def test_fresh_migrate_creates_six_tables(
@@ -40,6 +41,29 @@ async def test_fresh_migrate_creates_six_tables(
 async def test_migrate_is_idempotent(selfheal_pool: asyncpg.Pool) -> None:
     assert await run_selfheal_migrations(selfheal_pool) == _MIGRATION_FILES
     assert await run_selfheal_migrations(selfheal_pool) == 0
+
+
+async def test_migration_009_adds_parent_id_with_an_index(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    """A3.2: the part -> head owner reference, plus its index.
+
+    Postgres does not index a foreign key on its own (`postgres-patterns`
+    CRITICAL 2), and every part lookup goes through this column.
+    """
+    await run_selfheal_migrations(selfheal_pool)
+
+    column = await selfheal_pool.fetchval(
+        "SELECT data_type FROM information_schema.columns "
+        "WHERE table_name = 'artifacts' AND column_name = 'parent_id'"
+    )
+    index = await selfheal_pool.fetchval(
+        "SELECT indexdef FROM pg_indexes "
+        "WHERE tablename = 'artifacts' AND indexname = 'idx_artifacts_parent'"
+    )
+
+    assert column == "bigint"
+    assert index is not None, "an FK column with no index (postgres-patterns #2)"
 
 
 async def test_repairs_status_check_rejects_unknown(
