@@ -64,6 +64,16 @@ Plan-stage (new — the design left each of these open; full reasoning in plan �
 - **C15:** prod skills (`ai/surfaces/qa-assistant/**`, 33 heads, `door_brain`
   CLOSED) get NO part rows; they have 0 part files today anyway.
 
+Owner's words in chat, 2026-08-18 (all three settled AFTER the plan was
+committed — none of them is a pending question any more):
+- `skill-eval.sh` removed ENTIRELY, `settings.json` edit included — «удаляй
+  полностью сам я разрешаю». Landed in `08e164188`. A one-time authorisation for
+  that one change; `settings.json` stays his button.
+- `home_skill_budget_usd` stays **$8** — «оставь как есть 8 долларов сейчас».
+  The money is the real ceiling now, not the count of 8.
+- The parallel repair-queue question (rows 1002/1200/1202) — «забудь об этом».
+  Dropped; never re-raise it.
+
 ## SCOPE of next step
 Execute stage: work the plan's twenty tasks in graph order, one commit each,
 TDD throughout. The zone is `tooling/selfheal/**` (checker · seed_estate · store ·
@@ -124,9 +134,11 @@ Two tasks carry a live action rather than only code: T13 spends real model calls
   five-minute probe that prints the real block before the parser is written.
 - **T13 spends real model calls** (80 questions × 3 models) on the shared Max 20x
   rate limit. Off-hours, `--workers 4`, append-only JSONL so a stall resumes.
-- **T9's side effect:** the cap rises to 8 while `home_skill_budget_usd` stays $8,
-  so at ~$1.5 per audit the BUDGET now binds before the count (≈5 audits). Raise it
-  in chat as a 🟡 row — it is the owner's number, not the session's.
+- **T9's side effect is SETTLED — do not re-raise it.** The cap rises to 8 while
+  `home_skill_budget_usd` stays **$8**: owner 2026-08-18, «оставь как есть 8
+  долларов сейчас». Expect on a Saturday: at ~$1.5 per audit about five run and
+  the rest are counted `skipped` with `home_lane_budget_stop`. That is the
+  intended shape now, not a defect to report.
 - **Open repair rows** (re-read them, do not trust this line:
   `psql -d selfheal -c "SELECT id, status, repair_class FROM repairs WHERE status
   IN ('open','waiting','shadowing')"`). At Plan time: 1002, 1200, 1202 open; 457,
@@ -148,15 +160,14 @@ Two tasks carry a live action rather than only code: T13 spends real model calls
   repo at T11 — deliberately out of scope, journaled at T20.
 - The owner has NOT re-read the post-grill design edits (`e7f0a2fbf`) or this plan;
   his veto channel is post-hoc per the door contract.
-- Owner decision still OPEN from the 2026-08-18 earlier session: run the machine's
-  repair queue (1002/1200/1202) in parallel with f7a, or defer. Unchanged.
-- `home_skill_budget_usd` ($8) vs the raised cap (8 audits) — NOT resolved here; it
-  is an owner number and rides to chat as a 🟡 row.
-- Selfheal observations journaled this session: **1** — repair 1210
-  (`owner-correction`), the `skill-eval.sh` removal and everything it took with
-  it. The three findings that have no landed change yet (the design's 191-vs-139
-  count, the budget/cap interaction, `has_probe_bank`'s missing writer) are still
-  T20's at Execute.
+- Selfheal observations journaled this session: **2** — repair 1210
+  (`owner-correction`: the `skill-eval.sh` removal and everything it took with
+  it) and repair 1211 (`rule-gap`: `settings.json` is called CLOSED FOREVER but
+  nothing binds the WRITE — the watchman detects and names drift at
+  settings-reload time and the same session can re-stamp it away, so the door's
+  real property is visibility, not prevention). The two findings with no landed
+  change yet (the design's 191-vs-139 count, `has_probe_bank`'s missing writer)
+  are still T20's at Execute.
 
 ## Self-review (mandatory)
 - **Scope moved mid-stage, and the plan had to follow it.** A6's hook half was a

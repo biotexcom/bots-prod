@@ -1153,12 +1153,12 @@ home_skill_repairs_per_run: int = 8
 4. `uv run pytest tests/tooling/selfheal/engine/` → green.
 5. Commit: `"selfheal-f7a T9: audit cap 4 -> 8 (owner 2026-08-18)"`
 
-**DoD:** both assertions read 8; `$8` budget untouched (at ~$1.5 per audit the
-COUNT still binds first — 8 × 1.5 = $12 > $8, so the budget now binds before the
-count; state that in the commit body and leave the number to the owner, since
-the budget is his too. **Flag it as a 🟡 findings row at Execute**: "the cap
-rose to 8 but `home_skill_budget_usd` stayed $8, so ~5 audits fit — raise it to
-$16 or accept the spend as the real cap").
+**DoD:** both assertions read 8; the `$8` budget is UNTOUCHED — **settled by the
+owner 2026-08-18: «оставь как есть 8 долларов сейчас»**. So the money, not the
+count, is the real ceiling from now on: at ~$1.5 per audit about five run per
+Saturday and the rest are honestly counted as `skipped` with
+`home_lane_budget_stop`. Say that in the commit body; do NOT re-raise it as a
+findings row — it is decided.
 
 **Risk:** the interaction above is the only one; it degrades safely (fewer
 audits, honestly counted as `skipped` with `home_lane_budget_stop`).
