@@ -40,9 +40,7 @@ def test_the_retirement_map_is_the_single_source_of_names() -> None:
     """A4.3 / grill 7: the description-union guard's name list must come from
     ONE source of truth, or it goes stale-green the first time a name changes
     and nobody updates the copy inside the test."""
-    data = json.loads(
-        (_BANK_DIR.parent / "retired.json").read_text(encoding="utf-8")
-    )
+    data = json.loads((_BANK_DIR.parent / "retired.json").read_text(encoding="utf-8"))
 
     assert data["version"] == 1
     assert isinstance(data["retired"], list)
