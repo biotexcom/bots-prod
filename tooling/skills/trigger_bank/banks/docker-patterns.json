@@ -1,0 +1,22 @@
+[
+  {"query": "напиши мне Dockerfile для моего Python 3.13 бота который использует uv и pyproject.toml, надо production вариант с multi-stage build", "should_trigger": true},
+  {"query": "у меня есть FastAPI приложение, нужен compose.yaml с postgres redis и nginx, чтобы все было production-ready с healthcheck и ресурсными лимитами", "should_trigger": true},
+  {"query": "мой docker контейнер падает с exit code 137 после docker stop, как сделать graceful shutdown в asyncio приложении", "should_trigger": true},
+  {"query": "need to set up log rotation for my docker containers, they're eating all disk space. using docker compose with json-file driver", "should_trigger": true},
+  {"query": "хочу сделать hot reload для разработки в docker compose, чтобы при изменении python файлов контейнер перезапускался, есть compose watch?", "should_trigger": true},
+  {"query": "как правильно настроить volume permissions в docker? мой postgres контейнер не может писать в named volume потому что UID не совпадает", "should_trigger": true},
+  {"query": "I need to add a redis container to my compose stack with AOF persistence and proper healthcheck, what's the best configuration?", "should_trigger": true},
+  {"query": "как сделать multi-stage Dockerfile для python приложения с C extensions типа Pillow, нужно builder stage с dev packages и slim runtime", "should_trigger": true},
+  {"query": "configure systemd service to auto-start my docker compose stack on boot with proper restart and shutdown handling", "should_trigger": true},
+  {"query": "my container security audit says I need read_only rootfs, cap_drop ALL, and no-new-privileges — how do I configure this in compose.yaml without breaking my python app", "should_trigger": true},
+  {"query": "напиши SQL миграцию для создания таблицы contacts с полями name, phone, city в PostgreSQL", "should_trigger": false},
+  {"query": "как настроить aiogram middleware для проверки доступа пользователей по Telegram ID", "should_trigger": false},
+  {"query": "мне нужно написать unit тесты для моего FastAPI эндпоинта с pytest-asyncio и мокнутым Supabase клиентом", "should_trigger": false},
+  {"query": "help me configure nginx.conf for reverse proxying to my FastAPI backend with SSL termination and rate limiting", "should_trigger": false},
+  {"query": "I need to set up a Kubernetes deployment with horizontal pod autoscaling for my Python microservice", "should_trigger": false},
+  {"query": "напиши structlog конфигурацию с JSON рендерером для продакшена и ConsoleRenderer для разработки", "should_trigger": false},
+  {"query": "как использовать asyncpg Pool в Dishka провайдере с APP scope и yield для cleanup", "should_trigger": false},
+  {"query": "нужно сделать CI/CD пайплайн в GitHub Actions: lint, test, build docker image, push to ghcr.io", "should_trigger": false},
+  {"query": "как написать Pydantic модель с frozen=True для API response с вложенными объектами и валидацией email", "should_trigger": false},
+  {"query": "I need to configure AWS EC2 security groups and load balancer for my web application", "should_trigger": false}
+]

@@ -1,0 +1,22 @@
+[
+  {"query": "Я начинаю новый проект на FastAPI — бот для управления заказами, примерно 15 эндпоинтов, PostgreSQL, Redis для кэша. Как мне организовать структуру папок? Где класть сервисы, репозитории, хэндлеры?", "should_trigger": true},
+  {"query": "У нас монолит на Django, 80+ вьюх, 6 внешних API (платёжка, CRM, email, SMS, складской учёт, аналитика). Бизнес-логика размазана по views.py и serializers. Хочу отрефакторить — какую архитектуру выбрать и как мигрировать?", "should_trigger": true},
+  {"query": "Пишу систему бронирования отелей — у меня сложные бизнес-правила: отмена бронирования с возвратом зависит от тарифа, лимит броней на гостя, пересечение дат. Как организовать доменный слой? Где разместить инварианты?", "should_trigger": true},
+  {"query": "У меня есть UserService и UserRepository. UserService сейчас возвращает SQLAlchemy модель напрямую в роутер. Это нормально или нужно что-то менять? Чувствую что-то не так с зависимостями между слоями", "should_trigger": true},
+  {"query": "I'm building a Telegram bot with aiogram3 that manages team tasks — assign tasks, track deadlines, notify on overdue. About 20 handlers. Where should I put the business logic? Should handlers call repositories directly or go through services?", "should_trigger": true},
+  {"query": "Мне нужно добавить новый модуль оплаты в проект. Сейчас код оплаты раскидан по трём файлам. Хочу сделать правильно — с Protocol для платёжного шлюза, чтобы можно было подменить Stripe на YooKassa без переписывания бизнес-логики", "should_trigger": true},
+  {"query": "Делаю код-ревью коллеги. Он в роутере FastAPI сделал запрос в БД, проверку прав, отправку email и возврат ответа — всё в одной функции на 80 строк. Как объяснить ему что не так и предложить правильную структуру?", "should_trigger": true},
+  {"query": "Хочу понять разницу между Clean Architecture и Hexagonal. В обоих вроде есть доменный слой и Protocol-интерфейсы. Когда выбрать одну, когда другую? У меня проект средней сложности — 30 эндпоинтов, 3 внешних API", "should_trigger": true},
+  {"query": "We have a Python microservice that currently uses a flat structure (models.py, views.py, utils.py). It's grown to 5000 LOC and we need to restructure. We're considering layered vs clean architecture — what fits a team of 4 devs?", "should_trigger": true},
+  {"query": "I need to implement the Repository pattern for my aggregates. Should the repository Protocol live in the domain layer or in the infrastructure layer? And should it return domain entities or DTOs?", "should_trigger": true},
+  {"query": "У меня тормозит запрос к PostgreSQL — SELECT с 3 JOIN-ами и GROUP BY на таблице с 2M записей. Индексы вроде есть. Как оптимизировать?", "should_trigger": false},
+  {"query": "Как настроить pytest-asyncio для тестирования async функций? У меня фикстуры не работают с event loop", "should_trigger": false},
+  {"query": "Мне нужно выбрать между list и deque для очереди задач. Какая структура данных будет быстрее для append/popleft с 100k элементами?", "should_trigger": false},
+  {"query": "Как правильно настроить structlog + stdlib logging чтобы логи из SQLAlchemy тоже шли через structlog?", "should_trigger": false},
+  {"query": "I'm writing a decorator that retries failed API calls with exponential backoff. Should I use functools.wraps? How do I preserve the type signature?", "should_trigger": false},
+  {"query": "Нужно написать скрипт на Python который парсит CSV файл с продажами и строит график matplotlib. Около 200 строк, одноразовый скрипт", "should_trigger": false},
+  {"query": "Как реализовать паттерн Strategy для разных алгоритмов ценообразования? У меня есть базовая цена, сезонная скидка и промокод — нужно комбинировать стратегии", "should_trigger": false},
+  {"query": "У меня asyncio.gather вызывает CancelledError когда одна из задач падает. Как правильно обработать частичные ошибки в группе корутин?", "should_trigger": false},
+  {"query": "Хочу добавить health check эндпоинт в FastAPI приложение, который проверяет коннект к PostgreSQL и Redis. Просто один GET /health", "should_trigger": false},
+  {"query": "How do I set up Alembic migrations for my SQLAlchemy models? I keep getting 'target database is not up to date' errors", "should_trigger": false}
+]
