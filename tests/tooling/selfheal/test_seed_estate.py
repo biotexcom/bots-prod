@@ -3,11 +3,16 @@ from __future__ import annotations
 from pathlib import Path
 
 import asyncpg
+import pytest
 
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.engine.interlocks import DEFAULT_DOORS
 from tooling.selfheal.model import Kind, RotSpeed, World
-from tooling.selfheal.seed_estate import enumerate_estate, seed_estate
+from tooling.selfheal.seed_estate import (
+    _project_skill_category,
+    enumerate_estate,
+    seed_estate,
+)
 from tooling.selfheal.store import SelfhealStore
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -267,3 +272,70 @@ def test_a_prod_skill_gets_no_parts(tmp_path: Path) -> None:
 
     assert "ai/surfaces/qa-assistant/call/skills/s1" in paths
     assert "ai/surfaces/qa-assistant/call/skills/s1/extra.md" not in paths
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("dev-plan", "process"),
+        ("dry", "process"),
+        ("harden-skill", "process"),
+        ("webapp-audit", "utility"),
+        ("webapp-lint", "utility"),
+        ("writing-python", "knowledge"),
+        ("running-infra", "knowledge"),
+    ],
+)
+def test_repo_skill_categories(name: str, expected: str) -> None:
+    """A1.2: knowledge is the DEFAULT, tools are named.
+
+    The inverse (an explicit knowledge list) would hardcode f7b's four group
+    names here — grill finding 2's mistake in a second place.
+    """
+    assert _project_skill_category(name) == expected
+
+
+def test_the_live_repo_skills_keep_their_categories() -> None:
+    """CONTROL, green before AND after: today's ten heads must not move.
+
+    Measured 2026-08-18: 7 process + 3 utility, 0 knowledge — the same set the
+    old default produced, which is why this test cannot be the RED one. A new
+    repo skill lands as knowledge on purpose (that is what f7b's four groups
+    need); a new DOING skill adds its name to _UTILITY_REPO_SKILLS.
+    """
+    seeds = {
+        s.path: s
+        for s in enumerate_estate(_REPO_ROOT, home=Path("/nonexistent"))
+        if s.kind is Kind.SKILL and s.parent_path is None
+    }
+
+    by_category: dict[str, set[str]] = {}
+    for path, seed in seeds.items():
+        by_category.setdefault(seed.category or "", set()).add(Path(path).name)
+
+    assert by_category["process"] == {
+        "dev-design",
+        "dev-execute",
+        "dev-hand-off",
+        "dev-plan",
+        "dev-post-work",
+        "dry",
+        "harden-skill",
+    }
+    assert by_category["utility"] == {"webapp-audit", "webapp-lint", "webapp-test"}
+    assert "knowledge" not in by_category, "no repo knowledge skill until f7b"
+
+
+def test_a_repo_knowledge_skill_seeds_a_slow_clock(tmp_path: Path) -> None:
+    """C2: without a clock, A1.1's selection switch would queue nothing —
+    T6 makes a clock the passport queue's precondition."""
+    repo, home = _fixture_tree(tmp_path)
+    _write(repo / ".claude/skills/writing-python/SKILL.md")
+
+    by_path = {s.path: s for s in enumerate_estate(repo, home)}
+
+    knowledge = by_path[".claude/skills/writing-python"]
+    assert knowledge.category == "knowledge"
+    assert knowledge.rot_speed is RotSpeed.SLOW
+    assert by_path[".claude/skills/webapp-audit"].rot_speed is None
+    assert by_path[".claude/skills/dev-plan"].rot_speed is None

@@ -75,10 +75,19 @@ _PASSPORT_AT = datetime(2026, 7, 18, tzinfo=UTC)
 _UTILITY_GLOBAL_SKILLS = frozenset({"pre-mortem", "tighten-types", "try-except"})
 
 
+#: The repo twin of `_UTILITY_GLOBAL_SKILLS`: a repo skill that DOES something
+#: to a target rather than answering a question. Knowledge is the DEFAULT, so
+#: f7b's four group folders arrive audited with no edit here (A1.2) — an
+#: explicit knowledge list would hardcode f7b's names in a second place.
+_UTILITY_REPO_SKILLS = frozenset({"webapp-audit", "webapp-lint", "webapp-test"})
+
+
 def _project_skill_category(name: str) -> str:
     if name in _PROCESS_SKILL_NAMES or name.startswith(_PROCESS_SKILL_PREFIXES):
         return "process"
-    return "utility"
+    if name in _UTILITY_REPO_SKILLS:
+        return "utility"
+    return "knowledge"
 
 
 def _repo_seed(
@@ -89,6 +98,7 @@ def _repo_seed(
     kind: Kind,
     category: str | None = None,
     has_battery: bool = False,
+    rot_speed: RotSpeed | None = None,
 ) -> ArtifactSeed:
     """One repo-relative artifact seed (absolute paths belong to home skills)."""
     return ArtifactSeed(
@@ -97,6 +107,7 @@ def _repo_seed(
         kind=kind,
         category=category,
         has_battery=has_battery,
+        rot_speed=rot_speed,
     )
 
 
@@ -207,6 +218,11 @@ def enumerate_estate(repo_root: Path, home: Path) -> tuple[ArtifactSeed, ...]:
                 world=World.DEV,
                 kind=Kind.SKILL,
                 category=category,
+                # C2: a repo knowledge skill needs a clock, or A1.1's
+                # selection switch would queue nothing (T6 makes a clock the
+                # passport queue's precondition). Process and utility repo
+                # skills stay clockless, as they are today.
+                rot_speed=RotSpeed.SLOW if category == "knowledge" else None,
             )
         )
         # Immediately after its head, never in a second pass: the upsert
