@@ -202,11 +202,42 @@ normal one; dead code that still runs is worse than dead code that is gone.
 
 Not strictly the merge, but the merge is the moment to do it.
 
-**G1. Attribute plugin invocations to their registry rows.**
-All ten `package:*` rows read `invocations = 0`. The data exists — parsed from
-session records, the real counts are superpowers 75, claude-mem 4,
-pr-review-toolkit 3 — but the miner only maps names it can resolve to a
-registered artifact, and `superpowers:executing-plans` is not one.
+**G1. Fix the usage counter — it measures the wrong event, twice over.**
+
+`artifacts.invocations` is the number the machine would use to decide a skill is
+dead. It is wrong in two independent ways, and both must be fixed before any
+"unused" verdict is trustworthy.
+
+*First: it counts invocations, not reads.* A process skill is invoked by name
+(`Skill(dev-hand-off)`) and is counted. A KNOWLEDGE skill is never invoked — the
+session-start listing tells the model to read `SKILL.md` if relevant, and it
+reads the file. Those reads are invisible to the counter, so every knowledge
+skill reads zero. Measured 2026-08-18, counter vs actual `Read` calls in session
+records:
+
+| skill | counter | real reads |
+|---|---|---|
+| `postgres-patterns` | 0 | 32 |
+| `docker-patterns` | 0 | 34 |
+| `telegram-features` | 0 | 27 |
+| `python-idioms` | 0 | 22 |
+| `async-python-patterns` | 1 | 16 |
+
+A retirement decision on today's numbers would delete the most-used skills in
+the estate. Count file reads (`Read` tool calls whose `file_path` resolves to a
+registered artifact) alongside invocations.
+
+*Second: plugin names never resolve.* All ten `package:*` rows read
+`invocations = 0` while the session records hold real counts — superpowers 75,
+claude-mem 4, pr-review-toolkit 3. The miner maps a name only if it resolves to
+a registered artifact, and `superpowers:executing-plans` does not.
+
+**This phase makes the fixed counter much sharper**, which is why the two belong
+together. Today the number is per SKILL: "postgres-patterns was read 32 times"
+says nothing about which of its 2,756 lines earned it. After B1 registers every
+part, the number is per PART: `infra/postgres.md` 30 reads, `infra/redis.md` 2.
+That is the first time the estate can answer "does this part pay for itself",
+and it is the input every later prune depends on.
 
 **G2. Start using `artifacts.owner_pinned`.**
 The column exists and is used 0 times out of 382 rows. It is the answer to
