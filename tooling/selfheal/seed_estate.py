@@ -287,6 +287,27 @@ _UNSWEEPABLE_KINDS = ("package", "memory")
 _MISSES_BEFORE_RETIRING = 2
 
 
+async def orphan_parts(pool: asyncpg.Pool, head_id: int) -> int:
+    """Detach a head's parts instead of invalidating them; returns how many.
+
+    Kubernetes' orphan option, for a head that is SUPERSEDED rather than
+    retired — f7b replaces a head while its parts live on under a new one.
+    Unused inside f7a on purpose: the cascade below is the retire path, and
+    this is the other half of the same decision, written where its reader
+    will look for it.
+    """
+    detached: int = await pool.fetchval(
+        "WITH detached AS ("
+        "  UPDATE artifacts SET parent_id = NULL"
+        "  WHERE parent_id = $1 AND invalid_at IS NULL RETURNING id"
+        ") SELECT count(*) FROM detached",
+        head_id,
+    )
+    if detached:
+        logger.info("artifact_parts_orphaned", head=head_id, parts=detached)
+    return detached
+
+
 async def sweep_vanished(pool: asyncpg.Pool, *, present: set[str]) -> int:
     """The SWEEP half of mark-and-sweep; returns how many rows were retired.
 
@@ -335,6 +356,16 @@ async def sweep_vanished(pool: asyncpg.Pool, *, present: set[str]) -> int:
             "WHERE id = $1",
             row["id"],
             misses,
+        )
+        # The cascade (A3.2), in the same pass as the retirement it follows:
+        # a live part under a retired head would keep its rot clock and its
+        # budget share for an artifact that no longer exists. It is NOT an
+        # ON DELETE CASCADE FK because no registry row is ever DELETEd —
+        # that FK would read as done and never fire (grill A7.3).
+        await pool.execute(
+            "UPDATE artifacts SET invalid_at = now() "
+            "WHERE parent_id = $1 AND invalid_at IS NULL",
+            row["id"],
         )
         retired.append(row["path"])
     if retired:

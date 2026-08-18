@@ -26,7 +26,7 @@ import asyncpg
 
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.model import Kind, World
-from tooling.selfheal.seed_estate import sweep_vanished
+from tooling.selfheal.seed_estate import orphan_parts, sweep_vanished
 from tooling.selfheal.store import ArtifactSeed, SelfhealStore
 
 
@@ -115,3 +115,65 @@ async def test_virtual_rows_are_never_swept(
     assert swept == 0
     for path in ("package:context7@marketplace", "/root/.claude/memory/x.md"):
         assert (await _row(selfheal_pool, path))["invalid_at"] is None
+
+
+async def _seed_head_and_part(pool: asyncpg.Pool) -> tuple[int, int]:
+    store = SelfhealStore(pool)
+    head = await store.upsert_artifact(
+        ArtifactSeed(path=".claude/skills/x", world=World.DEV, kind=Kind.SKILL)
+    )
+    part = await store.upsert_artifact(
+        ArtifactSeed(
+            path=".claude/skills/x/p.md",
+            world=World.DEV,
+            kind=Kind.SKILL,
+            parent_path=".claude/skills/x",
+        )
+    )
+    return head, part
+
+
+async def test_retiring_a_head_invalidates_its_parts(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    """A3.2's cascade, and the reason it is NOT an ON DELETE CASCADE FK: no
+    registry row is ever DELETEd, so the FK would read as done and never fire.
+
+    Without it a deleted skill leaves its parts live — rot-checked and
+    budget-reserved forever, which is the exact defect the sweep was built for.
+    """
+    await run_selfheal_migrations(selfheal_pool)
+    _, part = await _seed_head_and_part(selfheal_pool)
+
+    # The part stays PRESENT throughout — otherwise it would retire on its own
+    # two strikes and this test would pass with no cascade at all (measured:
+    # with `present=set()` it is green against the unfixed code).
+    present = {".claude/skills/x/p.md"}
+    await sweep_vanished(selfheal_pool, present=present)  # first miss = a strike
+    await sweep_vanished(selfheal_pool, present=present)  # second = retirement
+
+    assert (
+        await selfheal_pool.fetchval(
+            "SELECT invalid_at FROM artifacts WHERE id = $1", part
+        )
+        is not None
+    ), "a live part under a retired head — the invariant the cascade exists for"
+
+
+async def test_orphan_parts_detaches_without_invalidating(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    """Kubernetes' orphan option: the head is SUPERSEDED, not retired, so its
+    parts live on and f7b re-parents them under the new head."""
+    await run_selfheal_migrations(selfheal_pool)
+    head, part = await _seed_head_and_part(selfheal_pool)
+
+    detached = await orphan_parts(selfheal_pool, head)
+
+    row = await selfheal_pool.fetchrow(
+        "SELECT parent_id, invalid_at FROM artifacts WHERE id = $1", part
+    )
+    assert row is not None
+    assert detached == 1
+    assert row["parent_id"] is None
+    assert row["invalid_at"] is None
