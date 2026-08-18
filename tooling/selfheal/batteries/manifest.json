@@ -110,11 +110,6 @@
       "battery": "battery-compaction.sh",
       "scenarios": 2,
       "shadow": false
-    },
-    ".claude/hooks/skill-eval.sh": {
-      "battery": "battery-info.sh",
-      "scenarios": 5,
-      "shadow": false
     }
   },
   "uncovered": []

@@ -285,7 +285,7 @@ if psql -d selfheal -tAc 'select 1' >/dev/null 2>&1; then
   mine="$r10/tooling/selfheal/batteries/battery-demo.sh"
   rc_mine=$(printf '{"tool_input":{"file_path":"%s"},"cwd":"%s"}' "$mine" "$r10" \
     | SELFHEAL_REPAIR_ID="$HOOK_REP" bash "$WG" >/dev/null 2>&1; echo $?)
-  theirs="$r10/tooling/selfheal/batteries/battery-info.sh"
+  theirs="$r10/tooling/selfheal/batteries/battery-gates.sh"
   rc_theirs=$(printf '{"tool_input":{"file_path":"%s"},"cwd":"%s"}' "$theirs" "$r10" \
     | SELFHEAL_REPAIR_ID="$HOOK_REP" bash "$WG" >/dev/null 2>&1; echo $?)
   [ "$rc_mine" = "0" ] && [ "$rc_theirs" = "2" ]

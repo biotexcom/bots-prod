@@ -27,6 +27,5 @@ f2a40615c777b50af32ec8e76340acffa29ae1da9deebba4edededf00b50961c  .claude/hooks/
 ec678e2a48a0a350df003b2d2560782410815c271189be9f5de1430207f69952  .claude/hooks/shadows/dev-ledger-gate/dev-ledger-gate.sh
 7b1d0df2a7e709fd2019581257f5f0f312c7cfc2be53b885aa2ff6edfa08b76b  .claude/hooks/shadows/dev-ledger-gate/lib-git-classify.sh
 4299368b5c116c1cb74d50e50c9951994200cf08645793118d15ab66d23c3e57  .claude/hooks/shadows/require-harden-marker/require-harden-marker.sh
-b62f1b91eed94823be3688e78210739bda1e328ea6432953a111e64e0710c3d3  .claude/hooks/skill-eval.sh
-3c7241c38c0e3982553a309f499226e63107950c2a8c5d0d0f69d0f21acb76e8  .claude/settings.json
+75e63a5d170d24dc8762c3fc77b512a0ba852c29f2c734890cbc746f9a14c640  .claude/settings.json
 c6740d07e4e6d108f2c3aebcd2c3b87bf0d89b7099bf1fa6fea29523b5f103e8  .claude/settings.local.json

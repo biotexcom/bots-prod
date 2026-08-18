@@ -393,7 +393,6 @@ rides the shadow ladder (`shadow`, see below).
 | `battery-checkout-claim.sh` | the claim guard + its session-start/end hooks + `lib-checkout-claim.sh` |
 | `battery-git-guards.sh` | `block-git-push` · `block-dangerous-git` · `block-commit-on-reviewer-worktrees` |
 | `battery-gates.sh` | `require-selfverify` · `require-selfcheck-stamp` · `require-agent-model-tag` |
-| `battery-info.sh` | `skill-eval.sh` (smoke: it decides nothing, so its failure mode is silent death) |
 | `battery-shadow.sh` | `lib-hook-shadow.sh` (the shadow dispatcher — see «Hook shadow ladder») |
 
 Three rules make a battery a JUDGE rather than a witness:
