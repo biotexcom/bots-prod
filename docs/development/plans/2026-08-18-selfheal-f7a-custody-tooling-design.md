@@ -22,7 +22,7 @@ machinery: `checker.py` (select by category, not by address),
 
 ## New components/concepts
 
-- **Trigger probe bank + its runner.** Sixty questions already exist (§A2);
+- **Trigger probe bank + its runner.** Eighty questions already exist (§A2);
   no runner on this estate can execute them, so one must be built or bent.
 - **`artifacts.parent_id`** — one new column, part → head.
 - **A passport record for commands** — commands carry no `verified_at` and no
@@ -81,7 +81,11 @@ present, tests green, links intact.
   TTL clocks fire audits against deleted directories. Re-point live rows: repair
   1202 (`skill_content_stale` on `postgres-patterns`) is one. Where a merge is
   many-to-one, the part inherits its dominant source's stamp; the group head
-  gets none.
+  gets none. **The old-row → part mapping is f7b-time DATA, not f7a-time
+  code:** the part layout does not exist until f7b performs the split, so the
+  script takes the mapping as an INPUT FILE (f7b authors the real one), and
+  this phase tests the script with a synthetic mapping against a copy of the
+  live registry — never a hardcoded guess at f7b's layout.
 
 **Cadence — owner's number, 2026-08-18: raise the cap from 4 to 8 per run, and
 re-measure in f7b.** At 4, the 27 home directories take about seven weeks for a
@@ -99,13 +103,18 @@ with margin without grinding over the slow one.
 
 # A2. The probe bank — harvest, do not invent
 
-**Sixty probes already exist.** Three `trigger-eval.json` files, 20 questions
-each, shaped exactly as needed (question + `should_trigger`), sitting inside the
-`*-workspace` directories D11 slates for deletion. They were written when
+**Eighty probes already exist** (corrected from sixty at the Design grill,
+2026-08-18). FOUR `trigger-eval.json` files, 20 questions each, shaped exactly
+as needed (question + `should_trigger`): three inside the home `*-workspace`
+directories D11 slates for deletion, and a fourth —
+`others/dry-skill-workspace/trigger-eval.json`, for the `dry` skill — inside the
+repo's gitignored `others/`, which is DELETION-CANDIDATE space the Saturday
+report sweeps for; it is at the same risk as the three. They were written when
 someone last measured skill triggering. Copy them out before anything is
-deleted.
+deleted. (`dry` itself stays a repo skill, untouched by f7b — its bank is
+harvested for the trigger regime, not because the skill moves.)
 
-- **A2.1 Harvest** the three banks into a permanent location.
+- **A2.1 Harvest** the four banks into a permanent location.
 - **A2.2 Extend** to cover all four target groups and every retired skill name.
 - **A2.3 Build the runner.** There is none: the selfheal probe runner executes
   `cmd:`/`text:` strings per repair row, and skill-creator's `run_eval.py` tests
@@ -128,7 +137,11 @@ deleted.
   is this skill in as a whole", and retiring a head orphans its parts. Follow
   Kubernetes owner references: cascade on delete, with an explicit orphan option
   for a head that is superseded rather than retired. Precedence: **the part row
-  wins**; the head row covers only `SKILL.md`.
+  wins**; the head row covers only `SKILL.md`. **"Delete" here means
+  `invalid_at` propagation** — registry rows are soft-invalidated, never
+  SQL-DELETEd, so the cascade lives in the retire/sweep path (head invalidated
+  → parts invalidated in the same transaction), NOT in an `ON DELETE CASCADE`
+  foreign key, which would never fire.
 - **A3.3 A clock per part.** `running-infra/docker.md` rots when Docker ships,
   `postgres.md` when Postgres does. One date per group is a lie about both.
 - **A3.4 The clock must tolerate content that cannot rot.** A part whose
@@ -204,6 +217,75 @@ SKILL.md combined. It dies naturally when `~/.claude/skills` empties (its glob
 matches nothing), but edit it cleanly in-phase (door_hook, battery green). Its
 `settings.json` registration is the owner's button — propose removal, never
 touch.
+
+# A7. Grill results — pressure-test record (Design session, 2026-08-18)
+
+Pre-mortem framing ("three months later this failed — why"), red-team and
+inversion, run against THIS doc after the three-reviewer second edition. Each
+finding carries its disposition.
+
+1. **A fourth probe bank was about to be lost** (found by re-measuring, not
+   re-reading): `others/dry-skill-workspace/trigger-eval.json` — 20 more
+   questions, same shape, in gitignored deletion-candidate space the earlier
+   editions never counted. MITIGATED NOW: A2 corrected to four banks / eighty
+   questions; harvest covers it.
+2. **The migration script could hardcode a layout that does not exist yet.**
+   A1.4's old-row → part mapping is f7b-time data; a script written now that
+   guesses part names would be "tested" against its own guess. MITIGATED NOW:
+   A1.4 states the mapping is an input file authored by f7b; f7a tests with a
+   synthetic mapping.
+3. **"Cascade on delete" invited a no-op FK.** Registry rows are
+   soft-invalidated (`invalid_at`), never SQL-DELETEd — an `ON DELETE CASCADE`
+   would never fire while reading as done. MITIGATED NOW: A3.2 pins the cascade
+   to `invalid_at` propagation in the retire/sweep path.
+4. **A1.1's selection switch could have opened a transition window** (f7a
+   landed, f7b not yet) in which home skills fall out of the audit. VERIFIED
+   SAFE on live data: the 24 home knowledge rows already carry
+   `category='knowledge'` (22 of the 25 passports); the 3 passported `utility`
+   rows are the doing-skills, which hold passports already — the passport queue
+   skips them under either selection, and their future regime is A5 + f10.
+   ACCEPTED with evidence, no change.
+5. **A3.4's "clockless part" could have needed new machinery.** VERIFIED
+   already present: `_ttl_days` (checker.py:157–163) returns `None` when
+   `rot_speed` is NULL — registration merely needs to allow a NULL speed per
+   part. ACCEPTED, no new mechanism.
+6. **Part-precedence is an invisible invariant until coded.** "The part row
+   wins; the head covers only `SKILL.md`" lives in prose; a naive checker edit
+   double-audits a group or lets the head clock fire for content that moved to
+   parts. DEFERRED TO PLAN as a named guard-test requirement: a head with parts
+   yields no content-scope findings beyond its own `SKILL.md`.
+7. **The description-union guard (A4.3) can go stale-green** if the
+   retired-name list is a hardcoded copy instead of a registry read. DEFERRED
+   TO PLAN: the guard's name list must come from one source of truth.
+8. **Baseline cost (A2.5) rides the shared Max 20x rate limit**
+   (`.claude/rules/claude-budget.md`) — 80 questions × 3 models is a one-time
+   spend; the recurring regime stays mechanical by A2.4. ACCEPTED: run the
+   baseline once, in-phase, outside the owner's working hours.
+
+Inversion check: the failure-guaranteeing orderings are each blocked by an
+explicit sequencing rule already in the doc — move-before-tooling (the phase
+split itself), harvest-after-deletion (A2's "before anything is deleted"),
+baseline-after-move (DoD 3 binds it to this phase). Prerequisite feasibility:
+everything is local — one selfheal-DB migration (`parent_id`), no owner-side or
+external setup, nothing to pre-confirm.
+
+# A8. Self-review record
+
+- Three independent reviewers (fresh-reader on executability · fact-checker on
+  22 stripped claims · independent designer with the plan hidden) produced the
+  second edition (`053b44a36`); an executor-lens self-review of the f7a/f7b
+  pair fixed eight cross-document inconsistencies (`b39a46c18`).
+- This Design session re-verified the load-bearing facts at source rather than
+  trusting the doc: the three A1 code sites re-read (`checker.py:270`/`278`,
+  `seed_estate.py::_project_skill_category`), the registry counts re-measured
+  live (skill 70/25 passports · command 10/0 · `rot_ttl_days` unset
+  everywhere), the 191 part files recounted, the probe banks re-enumerated —
+  which is what surfaced grill finding 1.
+- Signature-vs-prose: the columns the prose consumes (`verified_at`,
+  `verified_version`, `rot_speed`, `rot_ttl_days`, `owner_pinned`,
+  `invalid_at`) all exist in `artifacts` today; the one column the prose adds
+  (`parent_id`) is declared as new in §New components. No section consumes a
+  field no section declares.
 
 # Definition of done
 

@@ -1,83 +1,74 @@
-# Ledger — selfheal-hook-shadow POST-WORK (2026-08-12)
+# Ledger — selfheal-f7a DESIGN (2026-08-18)
 
-Phase diff: `f4c27dafd..8f7f91c19` (Execute) + Post-work fixes `f8bac4545` ·
-`072d62352` · `1f362199c`. Baseline respected throughout (plan §8): the suite is 1-failed
-on a clean tree (`test_skill_size_drift`, repair 815) and `battery-b` scenario 4 is RED
-(repair 817) — neither is this phase's.
+Design doc: `docs/development/plans/2026-08-18-selfheal-f7a-custody-tooling-design.md`.
+The doc was authored and owner-settled across earlier sessions today (second edition
+`053b44a36` after three independent reviews; executor-lens pair review `b39a46c18`);
+this session ran the formal Design stage on it: fact re-verification at source, the
+grill, minimal-delta corrections, and the stage finish.
 
 ## Step ledger
 
-- [x] Step 0: DONE — two consecutive full runs: `1 failed, 9935 passed` EACH, the one
-  failure being the documented pre-existing `test_skill_size_drift`; the phase's test diff
-  has zero deleted test files and its 4 removed lines are an import reshuffle, a kwarg
-  dropped by the twin extraction, a comment, and `_MIGRATION_FILES = 7 -> 8` — no weakened
-  assertion. look-back: I re-checked the removed lines by grepping the raw diff for `^-`
-  rather than trusting the stat; the flake rule (0b) fired later — the simplifier reported
-  one xdist DB flake in ITS worktree — and was honored at step 7 (module ×3 green).
-- [x] Step 1: DONE — ruff check clean over the phase's 27 changed .py files; ONE format
-  drift fixed (a stray blank line before this phase's own guard test); `uv run mypy apps
-  libs main.py` → Success, 683 files. look-back: I also ran `ruff format --check`, which
-  the Execute claim "ruff clean" had not covered — that is where the one finding hid.
-- [x] Step 2: DONE — `/db-audit` TRIGGERED (migration 008 + store SQL): no findings
-  (CHECK-widening is a superset, all queries `$1`-parameterized, `battery-c.sh`'s psql
-  interpolations are script-constant fixture cleanup). Spec-gate TRIGGERED for
-  `docs/system/tooling/selfheal.md`: all 19 cited symbols re-grepped present, all 6 limit
-  values match, 12-hook and 16-scenario counts verified. `/mock-sync` `/e2e` `/perf` NOT
-  triggered (no bot code, no feature flow, no Python hot path in the diff) — stated, not
-  skipped silently. look-back: the 13th grep hit for the stanza marker was the lib's own
-  header comment, chased down rather than counted as a mismatch.
-- [x] Step 3: DONE — dry gate GREEN: jscpd 40 pairs 0 new · size ratchets OK (C901 33/33)
-  · delta read: 0 new symbols, 0 card candidates · no new radar pairs (KPI: neither hit
-  nor miss recorded — no sample) · hatches: 0 (was 0, +0) — no owner line owed · both
-  `### dry` backlog rows are 9 and 15 days old, under the do-or-drop month. Header-only
-  shard/FEATURES regens discarded per the step-7 rule. look-back: I checked each staged
-  regen's diff before discarding — all were the volatile `generated:` line only.
-- [x] Step 4: DONE — property tests added (`test_properties.py`): manifest write/read
-  roundtrip, parser never-raises on arbitrary lines, tally exact-partition; the
-  `ts == since` window boundary pinned deterministically and PROVEN by a live mutant
-  (`<`→`<=` applied → 2 failed → reverted). `evaluate_rung` was already two-sided on all
-  five gates. look-back: the partition property also covers the boundary, but the
-  deterministic pin was kept so a per-file run still kills the mutant.
-- [x] Step 5: DONE — audit CLIs: vulture 0 · bandit 1 Medium (pre-existing, int-typed
-  probe string — no action) · pip-audit 0 CVEs · gitleaks 21 commits 0 leaks. Pre-mortem
-  found TWO real bugs, both fixed RED-first in `f8bac4545`: rotation starved settle (the
-  same-run ingest rotated the window's evidence away before the rung was judged — under
-  real traffic nothing could ever promote) and the battery-red enforce revert left the
-  approved-config sha stale. Residual zombie-bundle edge journaled (repair 836).
-  look-back: before fixing rotation I verified the run ORDER in the conductor (3c before
-  8a) and that no test covered the interaction — the fix direction (never rotate under a
-  live ladder) preserves every window with growth bounded by the bundles' own lifecycle.
-- [x] Step 6: DONE — six reviewers dispatched on the sha range (sonnet; mutators in
-  worktrees with PG_TEST_NS). Yield: code-reviewer CRITICAL (the sourced-lib regex could
-  not cross `$(dirname "$0")`'s embedded quotes — I8 blind for 6 of 12 hooks) FIXED;
-  comment-analyzer CRITICAL (archive.py's C15 widening dropped; its comment claimed it)
-  FIXED + hook-comment fixes shipped through the door (`072d62352`, marker + battery
-  18/18 + sha re-stamp + journal 839); silent-failure CRITICAL (stamp bool discarded →
-  park `stamp_failed`) and HIGH (`fixed` without its commit → undo swap, restore bundle,
-  retry) FIXED; type-design HIGH (shadow_lane four disk reads vs "one reader" — now reads
-  `context.shadow_manifest`) FIXED, second HIGH (InstallStamp fold) journaled 840;
-  consistency guards added (RungTally/RungVerdict/AdmitResult); pr-test-analyzer's 7 gaps
-  closed with tests, 6 proven non-vacuous by applied-then-reverted mutations, warn-stage
-  battery scenarios 15a/15b added (16→18, mutation-proven); code-simplifier: empty diff
-  ("already tight"); quarantine same-second collision journaled 841. Both reviewer
-  worktrees auto-cleaned; zero `agent-*` copies at step 7. look-back: my mutation-probe
-  restore (`git checkout --`) clobbered my own uncommitted fixes once — re-applied from
-  context and re-run green; the lesson (commit before probing) is in the self-review.
-- [x] Step 7: DONE — fresh evidence after ALL fixes: `uv run pytest tests/` → 1 failed
-  (the documented pre-existing) / 9959 passed; `test_conductor.py` ×3 → 73 passed each
-  (the flaked module clean in the main checkout); all 8 batteries → only battery-b
-  scenario 4 red (baseline); mypy canonical Success 683 files; `mypy tests/` 26/26
-  ceiling; ruff check + format clean on every changed .py; shard regen run LAST,
-  header-only diffs discarded. look-back: the earlier ruff run "824 errors" was my own
-  xargs feeding .md/.json into ruff — re-run scoped to .py before believing it.
-- [x] Step 8: DONE — Post-work fixes committed: `f8bac4545` (steps 1-5), `072d62352`
-  (the hook-door comment fix, its OWN commit), `1f362199c` (step-6 fixes, 14 files
-  +631/-44). look-back: files added by name in every commit, no `git add -u`.
-- [x] Step 9: DONE — citation-sweep: 3 files (design + plan + hand-off) → 0 hits
-  repointed (the only citations were `ledger.md`, rewritten here, and the backlog row,
-  deleted here); the three files `git rm`'d; backlog row deleted and ф7's precondition
-  updated to "both pre-phases CLOSED"; orphan sweep: 0 unreferenced files in `plans/` +
-  `handoff/`; branch sweep: only `main` + `master` exist — nothing to delete or propose;
-  NEXT phase: selfheal-ф7 is AUTONOMOUS machine work — no hand-off seeded by design.
-  look-back: the ф7 row's "the two pre-phases above" would have dangled after the row
-  deletion — caught by re-reading the section, not by any grep.
+- [x] Step 1: DONE — triage NON-TRIVIAL (custody tooling restructure, two-phase
+  dependency); full chain run, scaled: authoring work already existed, so this session's
+  chain is verify + grill + finish. look-back: re-checked that no step was skipped merely
+  because the doc pre-existed — steps 6–7 are skipped for recorded reasons, not silence.
+- [x] Step 2: DONE — appetite: one session (finalize an already-reviewed design), set
+  before touching the doc; held. look-back: no research balloon — only spot-checks that
+  fit the appetite.
+- [x] Step 3: DONE — no new web research (the doc carries its dated Sources table:
+  Kubernetes GC, SLSA provenance, MkDocs validation, Anthropic skill authoring — all
+  fetched 2026-08-18 by the authoring sessions). Local re-verification at source THIS
+  session: `checker.py:270` (passport queued only `if is_home_skill`) and `:278` (TTL
+  only with `verified_at`) re-read; `seed_estate.py::_project_skill_category` → `utility`
+  fallback confirmed; registry counts re-measured live (`skill` 70/25 passports,
+  `command` 10/0, `rot_ttl_days` unset everywhere); 191 part files recounted;
+  `_ttl_days` (checker.py:157–163) confirmed to already support clockless parts; probe
+  banks re-enumerated — FOUR found (80 questions), not three (60): the miss is fixed in
+  §A2. Spike: none needed — no external capability bet; everything is local code + the
+  selfheal DB. `Reuse verdict: extend` (doc line 17, ladder rung 1; reuse-probe report in
+  §New components). look-back: re-measuring instead of re-reading is what surfaced the
+  fourth bank; counts in the doc now match today's tree.
+- [x] Step 4: DONE — problem statement lives in the doc header + §A1 (context, why the
+  split, success = Definition of done 1–7, out of scope = f7b content moves and f10
+  checks, stated in place). look-back: DoD items each map to a numbered section.
+- [x] Step 5: DONE — no open ambiguity left: the two decision forks this design carried
+  (command-freshness split; audit cadence) were settled by the owner 2026-08-18 and are
+  recorded verbatim in §A5 and §A1 («Settled by the owner», «owner's number»). Nothing
+  new asked this session. look-back: searched the doc for unresolved «build or bend»
+  style forks — one remains (A2.3 runner) and is EXPLICITLY assigned to Plan, not left
+  dangling.
+- [skip] Step 6: SKIPPED — options were generated and judged by the authoring sessions
+  (three-reviewer panel, independent-designer alternative with the plan hidden) and the
+  owner settled the forks; re-brainstorming a settled design churns content. look-back:
+  confirmed the second edition records what the alternatives changed (commit
+  `053b44a36` message carries the changelog).
+- [skip] Step 7: SKIPPED — no ≥3-option ≥4-criteria decision left open for a matrix; the
+  standing choices (two-phase split, record-here/check-in-f10) carry their stated
+  reasons in the doc. look-back: checked §A5 states WHY copying the skill regime to
+  commands is wrong (outside-rot vs inside-rot), not just the verdict.
+- [x] Step 8: DONE — grill run this session (pre-mortem design-grill framing + red-team
+  + inversion + prerequisite feasibility); 8 findings recorded in §A7 with dispositions:
+  1 fixed now (fourth probe bank), 2 mitigated now by doc edits (A1.4 mapping-as-input;
+  A3.2 cascade = `invalid_at` propagation), 2 verified safe with live-data evidence
+  (A1.1 transition window; A3.4 clockless mechanism), 2 deferred to Plan as named guard
+  requirements, 1 accepted (baseline cost on the shared rate limit). look-back: each
+  finding names its evidence or its Plan-side landing spot; none is a vague worry.
+- [x] Step 9: DONE — doc updated by minimal deltas only (§A2 eighty probes / four banks;
+  §A1.4 mapping is f7b-time input; §A3.2 cascade semantics; §A7 grill record; §A8
+  self-review record; §New components sixty→eighty sweep). Structure keeps the doc's
+  A-numbering; no full-file rewrite. look-back: decision-reversal sweep run — grep for
+  `sixty|three banks|60 quest|three trigger` across f7a/f7b/f10 designs + backlog shows
+  only the corrected f7a lines.
+- [x] Step 10: DONE — self-review recorded in §A8: three-reviewer + executor-lens
+  history cited by sha; this session's at-source re-verification listed;
+  signature-vs-prose walked (every column the prose consumes exists in `artifacts`
+  today; the one new column `parent_id` is declared in §New components). look-back:
+  checked §A7/§A8 do not contradict A1–A6 — the corrections they record are already
+  applied in place.
+- [x] Step 11: DONE — this ledger; hand-off
+  `docs/development/handoff/selfheal-f7a-custody-tooling.md` created with `NEXT: Plan`;
+  backlog row Status synced; work commit + hand-off commit landed (hashes in the
+  hand-off checklist); session-end mechanical check run (design doc clean in
+  `git status --porcelain docs/development/plans/`, hand-off present on disk).
+  look-back: hash rule respected — work committed first, hash read, then the hand-off
+  committed.
