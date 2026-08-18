@@ -243,9 +243,29 @@ part's content is a signal the split was cut in the wrong place.
 
 # D. Content
 
-**D1. Merge twins, not neighbours.** Moving twelve folders into one folder
-shortens the description list and leaves 8,745 lines of Python guidance exactly
-as long as before. The merge is only worth doing if duplicates die in it.
+**D1. Merge twins, not neighbours — and cut by TYPE, not only by topic.**
+Moving twelve folders into one shortens the description list and leaves 8,745
+lines of Python guidance exactly as long as before. The merge is only worth
+doing if duplicates die in it.
+
+Two rules decide what dies:
+
+*The vendor's conciseness test, applied line by line.* "Claude is already very
+smart. Only add context Claude doesn't already have… Does this paragraph justify
+its token cost?" Their worked example is a 150-token explanation of what a PDF
+is, against a 50-token snippet that just does the work. Our 27 skills were
+written with that same generosity; this is where most of the 38,000 lines go,
+not in cross-skill duplication.
+
+*Diátaxis, for where the cuts fall.* The framework's claim is that documentation
+should be organised "around the structures of those needs" — by TYPE (tutorial /
+how-to / reference / explanation), not by topic — and that mixing types in one
+document serves none of its readers. Our parts are cut by topic today
+(`postgres`, `redis`), which is right for the router, but WITHIN a topic the
+same page usually mixes a walkthrough, a recipe and an API table. Splitting
+those apart is what makes a 250-line part answer one question instead of three
+half-questions — and it is the difference between 50 arbitrary slices and 50
+parts that each earn a line in the index.
 
 **D2. The index is the phase's real deliverable — and the vendor gives its shape.**
 With ~50 parts under `infra`, the model must pick one from fifty names. A list of
@@ -299,6 +319,17 @@ The machine works one deliverable per row, up to 12 rows a run, and has no
 concept of a transaction across rows. A half-migrated estate has both old and
 new names live at once.
 
+Google's large-scale-change process names the constraint that makes this the
+only workable shape: "as a codebase and the number of engineers working in it
+grows, the largest atomic change possible counterintuitively DECREASES." Their
+answer is sharding — breaking the change into "independently testable,
+reviewable pieces". That is the real purpose of A2's reference inventory: it is
+not a report, it is the input that decides where the shard boundaries fall.
+
+Their process also opens with an AUTHORIZATION phase — the change is proposed
+with an impact estimate before any edit is generated. Ours is this brief, and
+the owner's five decisions are that authorization.
+
 **F2. `dev/` last** (owner decision above).
 
 **F2b. A cleanup gate, so the old shape cannot come back.**
@@ -318,7 +349,10 @@ edge. The stubs are deleted in this same cleanup step.
 **F3. Decide the fate of the emptied home dirs** — delete immediately, or keep
 a week as insurance until the moved copies have proven themselves.
 
-**F4. Delete the home lane after — not before.**
+**F4. Delete the home lane after — not before.** Dead code that still runs is
+the ruler's own principle 4 (DEAD: an artifact nothing invokes), and Google's
+fourth LSC phase is cleanup for the same reason: what is left behind is
+reintroduced by the next person who finds it.
 `run_home_skill_repairs` and its snapshot/restore path exist only because home
 skills are outside git (~300 lines). Once they live in the repo they take the
 normal lane: worktree → commit → verifier → master. Remove the old lane only
@@ -359,6 +393,12 @@ registered artifact) alongside invocations.
 claude-mem 4, pr-review-toolkit 3. The miner maps a name only if it resolves to
 a registered artifact, and `superpowers:executing-plans` does not.
 
+A counter like this is a PROXY for value, never value itself, and it must be
+labelled as one wherever it is read. Google's SRE guidance on signals cuts the
+other way too — a signal collected but never used for its purpose "is a
+candidate for removal" — so a usage counter that nobody may act on is also
+waste. The resolution is G2: the counter informs, the pin decides.
+
 **This phase makes the fixed counter much sharper**, which is why the two belong
 together. Today the number is per SKILL: "postgres-patterns was read 32 times"
 says nothing about which of its 2,756 lines earned it. After B1 registers every
@@ -366,12 +406,24 @@ part, the number is per PART: `infra/postgres.md` 30 reads, `infra/redis.md` 2.
 That is the first time the estate can answer "does this part pay for itself",
 and it is the input every later prune depends on.
 
-**G2. Start using `artifacts.owner_pinned`.**
+**G2. Start using `artifacts.owner_pinned` — as a finalizer, not a hint.**
 The column exists and is used 0 times out of 382 rows. It is the answer to
 "rarely used but critical": the owner pins `pre-mortem`, `db-audit`, `dry`,
 `mock-sync`, `skill-creator`, and the machine never proposes touching them
-again. Evidence this is needed: the checkup called `skill-creator` unused one
-week before this phase, which depends on it entirely.
+again.
+
+Kubernetes has the exact mechanism and the exact semantics to copy: a finalizer
+"ensures that objects are not deleted until all necessary clean-up tasks are
+completed" — it BLOCKS the deletion path rather than advising against it. The
+pin must work the same way: not a lower score in a ranking, but a hard refusal
+that no amount of contrary evidence overrides. A pin that merely tips a balance
+is a pin that eventually loses.
+
+Evidence this is needed, from our own estate: the checkup called `skill-creator`
+unused one week before the phase that depends on it entirely. Rarity and
+importance correlate POSITIVELY here — the everyday tool is called often
+because it is cheap, and the lifeboat sits idle until the day it is the only
+thing that matters.
 
 **G3. Wire the three signals a skill can raise.**
 - *needs to exist* — `repeated_lookup` (miner, threshold 3 distinct sessions):
@@ -392,6 +444,36 @@ while `13.15.2` is installed.
 reproducible failure of something that exists. An unwritten skill has no RED, so
 the repair spine cannot reach it. G3's first signal is the groundwork for a
 later phase, not part of this one.
+
+# Appendix: the trigger probe bank (A4), first draft
+
+Fifteen probes, three per merged skill. A probe is a QUESTION plus the skill
+that should answer it; what is measured is which skill the session actually
+opens, not whether the answer is correct. Three per skill rather than one,
+because a single question can accidentally echo the description's own wording
+and pass for the wrong reason.
+
+| # | Question a session would really ask | Should open |
+|---|---|---|
+| 1 | A background task dies silently and nobody sees the error | python |
+| 2 | How to catch exceptions correctly around an external call | python |
+| 3 | A test leaks state between runs | python |
+| 4 | A query over the contacts table has gone slow | infra |
+| 5 | One container cannot resolve another by name | infra |
+| 6 | Redis is evicting keys earlier than expected | infra |
+| 7 | A button fires twice on one press | telegram |
+| 8 | How to send a file larger than the cloud API limit | telegram |
+| 9 | The mock server does not know a method production calls | telegram |
+| 10 | A form jumps when the mobile keyboard opens | webapp |
+| 11 | The page renders slowly on a weak device | webapp |
+| 12 | The styling does not match the iOS look | webapp |
+| 13 | Starting a new phase — where do I begin | dev |
+| 14 | The phase is finished — what now | dev |
+| 15 | Handing work to the next session | dev |
+
+Run this bank BEFORE any merging and record the score per model (Haiku, Sonnet,
+Opus). That number is the phase's baseline; E3 compares against it. A drop is a
+regression even if every file is tidy and every guard is green.
 
 # Definition of done
 
