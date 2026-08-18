@@ -679,3 +679,124 @@ def test_a_third_generation_part_goes_to_the_shelf_instead_of_the_queue() -> Non
     assert [(s.repair.repair_id, s.reason) for s in skipped] == [
         (5, "salvage_exhausted")
     ]
+
+
+async def _repo_knowledge_row(
+    pool: asyncpg.Pool, *, repair_class: str, seed_key: str
+) -> int:
+    """A repo knowledge skill with one open repair of the given class."""
+    await run_selfheal_migrations(pool)
+    store = SelfhealStore(pool)
+    await store.upsert_artifact(
+        ArtifactSeed(
+            path=".claude/skills/writing-python",
+            world=World.DEV,
+            kind=Kind.SKILL,
+            category="knowledge",
+        )
+    )
+    rid = await store.insert_repair_seed(
+        RepairSeed(
+            seed_key=seed_key,
+            found_by=FoundBy.CHECKER,
+            repair_class=repair_class,
+            red_evidence="e",
+            status=RepairStatus.OPEN,
+            artifact_path=".claude/skills/writing-python",
+            probe="text: the claim matches the live truth",
+            action="audit it",
+        )
+    )
+    assert rid is not None
+    return rid
+
+
+async def test_the_audit_lane_takes_a_repo_knowledge_passport_row(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    """C7/A1.3: a passport audit is READ-ONLY and completes with a DB stamp
+    the CONDUCTOR writes. A git-lane fixer has no DB rights (the C2 split), so
+    a repo knowledge skill's passport row is un-completable in the git lane."""
+    rid = await _repo_knowledge_row(
+        selfheal_pool, repair_class="passport_missing", seed_key="repo-knowledge-1"
+    )
+
+    home_lane = await fetch_home_skill_repairs(selfheal_pool, limit=10)
+
+    assert [r.artifact_path for r in home_lane] == [".claude/skills/writing-python"]
+    assert [r.repair_id for r in home_lane] == [rid]
+    assert await fetch_open_repairs(selfheal_pool, limit=10) == ()
+
+
+async def test_a_repo_knowledge_content_fix_stays_in_the_git_lane(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    """Its CONTENT fixes are COMMITS, which the git lane does well — only the
+    read-only audit moves."""
+    rid = await _repo_knowledge_row(
+        selfheal_pool, repair_class="skill_content_stale", seed_key="repo-knowledge-2"
+    )
+
+    assert [r.repair_id for r in await fetch_open_repairs(selfheal_pool, limit=10)] == [
+        rid
+    ]
+    assert await fetch_home_skill_repairs(selfheal_pool, limit=10) == ()
+
+
+async def test_every_open_row_lands_in_exactly_one_lane(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    """The two reads are one predicate and its negation — a row that fell into
+    both would be worked twice, and one that fell into neither would never be
+    worked at all. The plan named a string-comparison guard for this; the
+    behaviour is what actually matters, so it is asserted directly.
+    """
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    for path, kind, category in (
+        ("/root/.claude/skills/probe-skill", Kind.SKILL, "knowledge"),
+        (".claude/skills/writing-python", Kind.SKILL, "knowledge"),
+        (".claude/skills/webapp-lint", Kind.SKILL, "utility"),
+        (".claude/rules/logging.md", Kind.RULE, None),
+    ):
+        await store.upsert_artifact(
+            ArtifactSeed(
+                path=path, world=World.DEV, kind=kind, category=category
+            )
+        )
+    expected: set[int] = set()
+    for index, (path, repair_class) in enumerate(
+        (
+            ("/root/.claude/skills/probe-skill", "passport_missing"),
+            ("/root/.claude/skills/probe-skill", "skill_content_stale"),
+            (".claude/skills/writing-python", "passport_missing"),
+            (".claude/skills/writing-python", "rot_ttl_expired"),
+            (".claude/skills/writing-python", "skill_content_stale"),
+            (".claude/skills/webapp-lint", "passport_missing"),
+            (".claude/rules/logging.md", "naked_promise"),
+        )
+    ):
+        rid = await store.insert_repair_seed(
+            RepairSeed(
+                seed_key=f"lane-{index}",
+                found_by=FoundBy.CHECKER,
+                repair_class=repair_class,
+                red_evidence="e",
+                status=RepairStatus.OPEN,
+                artifact_path=path,
+                probe="cmd: true",
+                action="do it",
+            )
+        )
+        assert rid is not None
+        expected.add(rid)
+
+    git = {r.repair_id for r in await fetch_open_repairs(selfheal_pool, limit=50)}
+    audit = {
+        r.repair_id for r in await fetch_home_skill_repairs(selfheal_pool, limit=50)
+    }
+
+    assert git | audit == expected, "a row in neither lane is never worked"
+    assert git & audit == set(), "a row in both lanes is worked twice"
+    # A utility skill's passport row is NOT audit work — its regime is A5+f10.
+    assert len(audit) == 4

@@ -61,6 +61,9 @@ from tooling.selfheal.engine.launchers import (
 )
 from tooling.selfheal.engine.limits import FROZEN_LIMITS, EngineLimits
 from tooling.selfheal.engine.repair_queue import (
+    PASSPORT_CLASSES as _PASSPORT_CLASSES,
+)
+from tooling.selfheal.engine.repair_queue import (
     ProbeSpec,
     QueuedRepair,
     fetch_home_skill_repairs,
@@ -91,7 +94,10 @@ logger = structlog.get_logger(__name__)
 
 #: Classes the AUDIT branch owns; everything else in the lane is a content
 #: fix. Both mean "this skill's passport is not trustworthy right now".
-PASSPORT_CLASSES: frozenset[str] = frozenset({"rot_ttl_expired", "passport_missing"})
+#: Re-exported: the vocabulary moved to `repair_queue` at selfheal-f7a T8, so
+#: the LANE predicate and this in-memory ask read one definition. Every caller
+#: keeps importing it from here.
+PASSPORT_CLASSES = _PASSPORT_CLASSES
 
 
 def is_passport_audit(repair: QueuedRepair) -> bool:
@@ -360,6 +366,7 @@ async def run_passport_audit(
         fact_sheet=fact_sheet,
         limits=context.config.limits,
         budget_usd=context.config.limits.home_skill_budget_usd,
+        repo_root=context.config.repo_root,
     )
     outcome = await run_claude(launch, claude_bin=context.config.claude_bin)
     context.tally.charge_home(cost_usd=outcome.cost_usd, tokens=outcome.tokens)

@@ -441,6 +441,7 @@ def test_audit_launch_denies_every_writing_tool() -> None:
         fact_sheet=_SHEET,
         limits=FROZEN_LIMITS,
         budget_usd=1.7,
+        repo_root=Path("/nonexistent"),
     )
 
     argv = launch.argv
@@ -463,6 +464,7 @@ def test_audit_launch_carries_the_fact_sheet_and_the_no_memory_ban() -> None:
         fact_sheet=_SHEET,
         limits=FROZEN_LIMITS,
         budget_usd=1.7,
+        repo_root=Path("/nonexistent"),
     )
 
     prompt = launch.argv[launch.argv.index("-p") + 1]
@@ -483,6 +485,7 @@ def test_audit_launch_orders_an_enumeration_not_a_skim() -> None:
         fact_sheet=_SHEET,
         limits=FROZEN_LIMITS,
         budget_usd=1.7,
+        repo_root=Path("/nonexistent"),
     )
 
     prompt = launch.argv[launch.argv.index("-p") + 1]
@@ -499,6 +502,7 @@ def test_audit_launch_cwd_is_the_skill_dir() -> None:
         fact_sheet=_SHEET,
         limits=FROZEN_LIMITS,
         budget_usd=1.0,
+        repo_root=Path("/nonexistent"),
     )
 
     assert launch.cwd == Path(_SKILL)
@@ -1027,3 +1031,19 @@ def test_the_reask_launch_hands_back_the_item_and_the_named_reason() -> None:
     assert "worktree" in prompt
     # One correction round, never a conversation: a second refusal is a shelf.
     assert "ONE" in prompt or "one" in prompt
+
+
+def test_a_repo_skill_audit_launches_inside_the_repo(tmp_path: Path) -> None:
+    """C7: the audit's cwd is the skill dir, and a REPO skill's registry path
+    is repo-RELATIVE — `Path(".claude/skills/x")` would resolve against
+    whatever directory the Saturday run happens to be in."""
+    launch = build_passport_audit_launch(
+        artifact_path=".claude/skills/writing-python",
+        fact_sheet=_SHEET,
+        limits=FROZEN_LIMITS,
+        budget_usd=1.0,
+        repo_root=tmp_path,
+    )
+
+    assert launch.cwd == tmp_path / ".claude/skills/writing-python"
+    assert launch.cwd.is_absolute()

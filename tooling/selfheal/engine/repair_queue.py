@@ -133,7 +133,21 @@ def grant_roots(
 #: module constant, never user input, so there is no interpolation surface.
 #: COALESCE keeps an artifact-less row (LEFT JOIN → NULL kind) in the git
 #: lane, where its `no_artifact` skip is still counted.
-_HOME_SKILL_SQL = "COALESCE(a.kind = 'skill' AND a.path LIKE '/%', FALSE)"
+#: The repair classes a passport AUDIT completes — read-only work whose
+#: success is a DB stamp the CONDUCTOR writes. Owned here, next to the lane
+#: predicate that reads it, so ONE module holds the vocabulary;
+#: `home_estate.is_passport_audit` stays the in-memory ask.
+PASSPORT_CLASSES: frozenset[str] = frozenset({"rot_ttl_expired", "passport_missing"})
+
+#: A1.3/C7 — the audit lane is no longer address-based. A home skill rides it
+#: whole (absolute path); a REPO knowledge skill rides it for its PASSPORT
+#: rows only. Its CONTENT fixes are commits, which the git lane does well —
+#: while a git-lane fixer has no DB rights (the C2 split), so a passport row
+#: would be un-completable there. `$2` is the passport-class array.
+_HOME_SKILL_SQL = (
+    "COALESCE(a.kind = 'skill' AND (a.path LIKE '/%' OR "
+    "(a.category = 'knowledge' AND r.repair_class = ANY($2::text[]))), FALSE)"
+)
 
 _SELECT_QUEUE = """\
 SELECT r.id, r.artifact_id, a.path AS artifact_path, r.repair_class,
@@ -312,15 +326,15 @@ async def fetch_open_repairs(
     pool: asyncpg.Pool, *, limit: int
 ) -> tuple[QueuedRepair, ...]:
     """Read the open GIT-lane queue in D22 order (urgent, quick, then age)."""
-    rows = await pool.fetch(_FETCH_OPEN, limit)
+    rows = await pool.fetch(_FETCH_OPEN, limit, sorted(PASSPORT_CLASSES))
     return tuple(_row_to_repair(row) for row in rows)
 
 
 async def fetch_home_skill_repairs(
     pool: asyncpg.Pool, *, limit: int
 ) -> tuple[QueuedRepair, ...]:
-    """Read the open HOME-lane queue — the same order, the other side."""
-    rows = await pool.fetch(_FETCH_HOME, limit)
+    """Read the open AUDIT-lane queue — the same order, the other side."""
+    rows = await pool.fetch(_FETCH_HOME, limit, sorted(PASSPORT_CLASSES))
     return tuple(_row_to_repair(row) for row in rows)
 
 

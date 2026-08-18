@@ -922,13 +922,18 @@ def build_passport_audit_launch(
     fact_sheet: str,
     limits: EngineLimits,
     budget_usd: float,
+    repo_root: Path,
 ) -> Launch:
-    """The read-only audit of one home skill against the fact sheet.
+    """The read-only audit of one knowledge skill against the fact sheet.
 
     Harmless by construction rather than by promise: every writing tool is
     denied, and `--json-schema` forces the answer into a shape the conductor
     can judge mechanically. The CWD is the skill dir, so the auditor reads it
     natively without a lease.
+
+    A HOME skill's registry path is absolute; a REPO one is repo-relative
+    (T8), and a relative cwd would resolve against whatever directory the
+    Saturday run happened to start in — so it is anchored to `repo_root`.
     """
     prompt = _AUDIT_PROMPT.format(
         artifact_path=artifact_path,
@@ -958,7 +963,11 @@ def build_passport_audit_launch(
     return Launch(
         argv=argv,
         env_extra={},
-        cwd=Path(artifact_path),
+        cwd=(
+            Path(artifact_path)
+            if artifact_path.startswith("/")
+            else repo_root / artifact_path
+        ),
         timeout_s=limits.verifier_timeout_s,
     )
 
