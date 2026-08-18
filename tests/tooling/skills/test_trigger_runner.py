@@ -13,6 +13,7 @@ from pathlib import Path
 from tooling.skills.trigger_bank.runner import (
     Answer,
     BankQuestion,
+    _already_asked,
     build_harness,
     load_bank,
     skills_opened,
@@ -171,3 +172,32 @@ def test_building_the_harness_twice_is_idempotent(tmp_path: Path) -> None:
 
     assert first == second
     assert (second / ".claude" / "skills" / "x").is_dir()
+
+
+def test_a_failed_question_is_retried_on_resume(tmp_path: Path) -> None:
+    """An `error` row is NOT an answer, so resume must ask it again.
+
+    Measured 2026-08-18: 16 of 80 haiku questions exited 1 under concurrency
+    and every one succeeded on a standalone retry. Counting them as done would
+    freeze a transient hole into the baseline for good.
+    """
+    out = tmp_path / "baseline.jsonl"
+    out.write_text(
+        json.dumps({"query": "answered", "error": None})
+        + "\n"
+        + json.dumps({"query": "crashed", "error": "exit 1"})
+        + "\n",
+        encoding="utf-8",
+    )
+
+    assert _already_asked(out) == {"answered"}
+
+
+def test_resume_ignores_a_half_written_last_line(tmp_path: Path) -> None:
+    out = tmp_path / "baseline.jsonl"
+    out.write_text(
+        json.dumps({"query": "good", "error": None}) + '\n{"query": "tru',
+        encoding="utf-8",
+    )
+
+    assert _already_asked(out) == {"good"}

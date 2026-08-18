@@ -226,7 +226,14 @@ async def ask(
 
 
 def _already_asked(out: Path) -> set[str]:
-    """Queries this JSONL already holds — the resume half of append-only."""
+    """Queries this JSONL already ANSWERED — the resume half of append-only.
+
+    A row carrying an `error` does NOT count as asked. The failures are
+    transient (16 of 80 haiku questions exited 1 under concurrency, and every
+    one of them succeeded on a standalone retry), so counting them as done
+    would freeze a transient hole into the baseline permanently — re-running
+    the script is exactly how those holes are meant to be filled.
+    """
     if not out.is_file():
         return set()
     done: set[str] = set()
@@ -239,7 +246,9 @@ def _already_asked(out: Path) -> set[str]:
             continue
         # A membership check, not `except KeyError`: that would also swallow a
         # KeyError raised anywhere else and read as "line not done yet".
-        query = row.get("query") if isinstance(row, dict) else None
+        if not isinstance(row, dict) or row.get("error") is not None:
+            continue
+        query = row.get("query")
         if isinstance(query, str):
             done.add(query)
     return done
