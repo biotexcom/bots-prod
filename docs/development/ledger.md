@@ -1,99 +1,105 @@
-# Ledger — selfheal-f7a, Plan stage (2026-08-18)
+# Ledger — selfheal-f7a — custody tooling (Execute)
 
 ## Step ledger
-
-- [x] Step 1: DONE — read in full: `CLAUDE.md`, `.claude/rules/process.md`, the
-  f7a design, the f7b sibling design, `.claude/rules/selfheal.md`,
-  `docs/system/tooling/selfheal.md` (the sections this phase changes),
-  `tooling/selfheal/{checker.py,seed_estate.py,model.py}`, the artifact regions
-  of `store.py`, `engine/{repair_queue.py,home_estate.py,launchers.py,limits.py}`,
-  `tests/test_skill_size_drift.py`, `tests/tooling/selfheal/{test_seed_estate,
-  test_checker,test_migrate,test_model_sql_sync}.py`, `tests/boundary_helpers.py`,
-  `tests/tooling/selfheal/conftest.py`, the battery manifest and
-  `battery-info.sh`.
-  look-back: I re-read `enumerate_estate` against itself rather than only
-  against the design — that is what surfaced the THIRD skill loop (prod
-  `ai/surfaces/qa-assistant/**`), which the first draft's "both loops" wording
-  would have silently left ambiguous. What I did NOT read in full: `conductor.py`
-  (only `_run_home_lane` and its neighbours) and `home_estate.py`'s content-fix
-  half — neither is touched by any task, and both are named in the plan's
-  read-first list for the executor.
-- [x] Step 2: DONE — skill audit trail written into the plan §1. READ IN FULL:
-  `python-idioms`, `error-handling-patterns`, `structured-logging`,
-  `python-testing-strategies` (the four always-read), plus `postgres-patterns`
-  (File Map row «SQL / migrations»); READ for topic: `python-layered-architecture`
-  (placement of the new `tooling/skills/` tree), `test-quality` (the guards are
-  the phase's product). SKIPPED with proof, each with the grep that proves the
-  topic absent: every telegram/webapp skill, `redis-patterns`, `fastapi-patterns`,
-  `docker-*`, `async-python-patterns`, `python-performance`,
-  `mock-telegram-server`.
-  look-back: I checked the skills' own reference files rather than assuming the
-  SKILL.md was the whole surface, and read only the references the phase touches.
-  I did not read `tighten-types` / `try-except` — correct: `dev-plan` §2 names
-  them EXECUTE-time audit skills, not plan-reading ones.
-- [x] Step 3: DONE — External-API ledger filled (plan §4) for all five surfaces,
-  each proven live this session: the `claude` CLI stream shape and its
-  `system/init` skills array (two real `claude -p` runs, JSONL captured to the
-  scratchpad), the CLI's isolation flags (`claude --help`: `--bare` needs an API
-  key we do not have, `--safe-mode` disables skills), asyncpg/PG18 nullable
-  self-FK + the FK-index rule (`postgres-patterns` CRITICAL 2/4 plus migrations
-  006/008 as in-repo precedent), the jsonb codec contract (`conftest._init_conn`),
-  pytest-asyncio auto mode (`pyproject.toml`). Reuse: the `dry` skill's
-  zone-scope carve-out was invoked by name and its condition met — the probe
-  (`reuse_probe … --area tooling`) returned `families in your area: 0`, recorded
-  verbatim in the plan.
-  look-back: the biggest win of this step was the live probe, which contradicted
-  what I would otherwise have assumed — a bank question asked INSIDE this repo
-  makes the session run the dev-cycle spine instead of routing to a skill, so
-  the runner needs an isolated harness. Without running it, T12 would have
-  shipped a measurement of the wrong thing. What I deferred: the exact `Skill`
-  tool-call input key — flagged as unverifiable-at-Plan with a named probe step,
-  not guessed.
-- [x] Step 4: DONE — design re-reviewed for completeness; four gaps closed in the
-  plan rather than left for the executor: the audit stampede the part registry
-  would cause (§C3's clock rule), the prod skill loop (§C15), the battery that
-  the A6 hook edit reds (§C10), and the fact that two of the three guards have
-  no live data and would ship vacuously green (§C11). No gap required returning
-  to Design — each is an implementation decision the design left open.
-  look-back: I asked "what did we miss" per DoD item, not per section, which is
-  what caught the command-TTL interaction (a command carrying a passport would
-  have been TTL-audited against vendor docs — the exact thing A5 says proves
-  nothing). Not re-reviewed: the feature's user-facing spec — there is none,
-  this phase has no user surface.
-- [x] Step 5: DONE — plan written to
-  `docs/development/plans/2026-08-18-selfheal-f7a-custody-tooling-plan.md`
-  (~2,050 lines): context briefing with a measured baseline table, norms,
-  fifteen-entry clarify log, the external-API ledger, a topological task graph,
-  twenty TDD tasks each with files/interfaces/steps/DoD/rollback, and a
-  spec-coverage map with no orphans either way.
-  look-back: `superpowers:writing-plans` was applied for task structure and the
-  no-placeholder discipline only, per `dev-plan` §5's overrides — the save path
-  is the cycle's, there is no executor header, and the plan asks the owner
-  nothing. I did NOT invent a task for anything the design does not ask for
-  (`has_probe_bank` stayed a noted non-goal).
-- [x] Step 6: DONE — the nineteen-item gate ran against the finished plan, one
-  todo per item, and it CAUGHT things: a stale `§3`→`§4` pointer, a false RED
-  claim in T5 (the drift-lock is green on both sides — the unit case is the real
-  red), four tasks wrongly marked `[P]` that all edit
-  `tests/test_skill_size_drift.py`, T5 needing to sit under T3, two Python lines
-  over 88 columns, and — the most expensive miss — `test_migrate.py:23`'s
-  `_MIGRATION_FILES = 8`, which T1 must bump or two tests go red. Every claimed
-  RED was then RUN against live code (parent_id absent, `parent_path` TypeError,
-  0 part seeds, `writing-python` → utility, `is_home_skill` False, the anchor
-  regex blind, 20,241 hook bytes, `store.py:181`'s bare overwrite).
-  look-back: I nearly signed off a BLAST-GREP line asserting "the migration count
-  is not pinned anywhere" — running the grep instead of trusting the sentence is
-  what turned it into a task step. The gate's own hook conditions were checked
-  mechanically afterwards (heading form, zero unchecked boxes, all eight named
-  gates present).
-- [x] Step 7: DONE — test scope stated in the plan as the canonical
-  `uv run pytest tests/`, with the tight-loop subsets named per task and the
-  test-PG container prerequisite recorded in §1's constraints.
-  look-back: no enumerated directory subset is offered as "the" command
-  anywhere in the plan — `testing.md` §1 bans that, and I checked the plan text
-  for it.
-- [x] Step 8: DONE — this ledger, then the hand-off update (`dev-hand-off`), the
-  backlog row, and the finish commit.
-  look-back: the ledger is staged in the same commit as the plan, and the
-  hand-off's NEXT is set to Execute. Nothing in this stage asked the owner
-  anything, which is the Plan stage's rule.
+- [x] Step 1: DONE — `superpowers:executing-plans` invoked; plan + design + f7b
+  sibling read in full; 20 todos created; `git log` checked for already-done
+  work (only Design/Plan commits present, so T1 was the true starting point);
+  house rules applied over the skill's own (no worktree, no subagents, master).
+  look-back: re-checked that the plan's task graph is topological before
+  starting — it is; missed nothing at this step, but I did NOT re-read the f7b
+  design in full (only §4/§5 as the hand-off directs), which is the correct
+  scope and is stated here so nobody assumes otherwise.
+- [x] Step 2: DONE — TDD on every task. RED proved by RUNNING it, with the
+  exact message recorded in each commit: T1 `assert None == 'bigint'` · T2
+  `TypeError: unexpected keyword argument 'parent_path'` · T3 `KeyError
+  '.claude/skills/dev-plan/file-map.md'` · T4 `AssertionError: a live part
+  under a retired head` · T5 `assert 'utility' == 'knowledge'` · T6 `assert 0
+  == 1` · T8 `assert [] == ['.claude/skills/writing-python']` · T9 `assert 4 ==
+  8` · T10 `assert None == 'slow'` · T11 `assert [] == ['docker-patterns', …]`
+  · T12/T16/T18 ImportError (new module). Controls (T7, T14, T5's drift-lock,
+  T3's prod-exclusion) were declared as controls and each proved non-vacuous by
+  an inverted run.
+  look-back: called TDD on every task, and the look-back caught THREE tests
+  that were green for the wrong reason — T4's cascade (vacuous with
+  `present=set()`), T14's slash-count (37/37, true on a heads-only walk), T7's
+  fixture citing a file absent from tmp_path. All three were rewritten before
+  commit and journalled as repair 1215. What I missed initially: I wrote T2's
+  implementation before its third behaviour had a test, and corrected it by
+  proving the DO-UPDATE control bites (`assert None == 2`) rather than leaving
+  a test-after.
+- [x] Step 3: DONE — every completion gate ran the proving command FRESH and
+  UNPIPED, and the output was read. Final: `uv run pytest tests/` → 10038
+  passed, 7 skipped, 1 xfailed. `superpowers:systematic-debugging` was used on
+  the two genuine surprises rather than guess-patching: T6's two pre-existing
+  failures (root cause = `_home_skill` fixture lied about seeding "as
+  seed_estate seeds it"; the predicate was right, the fixture was fixed) and
+  the T13 baseline failures (root cause = shared-rate-limit load, proved by a
+  standalone retry succeeding).
+  look-back: I did NOT pipe a proving command through tail/head for its exit
+  code anywhere. One real miss: `tests/test_tree_walk_helper_drift.py` only
+  went red in the FULL suite, not in the per-file loop — the lesson is the
+  canonical command is `uv run pytest tests/`, and it is why that guard caught
+  my raw `rglob` before it shipped.
+- [x] Step 4: DONE — 26 commits, one per green task plus six fix/housekeeping
+  commits, each with an explicit pathspec; `git show --stat` read after each.
+  radar: **0 pair(s)** (last run over all 32 changed files under `tooling/*`
+  and `tests/*` — the phase touches no `apps/`/`libs/`, so the skill's
+  pathspec was adapted to this phase's real zone rather than left empty).
+  Nothing to extract; nothing pre-existing merely moved.
+  TWIN CHECK — triggers fired on T3 (`_part_seeds` called from two DEV loops,
+  a "mirror" shape) and T18 (`_resolve` used in both directions): both are a
+  SINGLE shared helper called twice, not two copies, so there was nothing to
+  extract; verified by grepping each new symbol
+  (`_part_seeds`, `orphan_parts`, `wants_passport_audit`, `migrate_passports`,
+  `skills_opened`, `build_harness`, `UnknownArtifact`) across `apps libs
+  tooling` — no sibling module defines any of them.
+  look-back: `git show --stat` is what caught the stray harness symlink that
+  rode into the T13 commit (fixed at its ROOT — the runner's default workdir
+  now leaves the repo — in `451ad267e`). Without reading the stat I would have
+  shipped a machine-specific absolute symlink into git.
+- [x] Step 5: DONE — one divergence, amended in the PLAN before the code, in
+  the same commit (`1a955b5bc`): T9 step 3 told me to flip
+  `test_home_estate_audit.py:400` from `== 4` to `== 8`, which DEFANGS the test
+  (it seeds a hardcoded 5 rows to prove "cap 4 bites"; 5 rows cannot
+  demonstrate a cap of 8). The row count is now DERIVED from the cap. No file
+  outside the plan's declared set was touched; `.claude/settings.json` was
+  never opened.
+  look-back: I checked for other places the plan's numbers had rotted and found
+  T14's assertion and T18's predicted `repairs_repointed=1` (the real registry
+  has 5) — both recorded in their commits rather than silently adjusted.
+- [x] Step 6: DONE — `tighten-types` then `try-except` over the whole diff,
+  committed in `d08a9ffe1`. tighten-types: mypy already Success on all six
+  touched modules; one real tightening (`Answer.as_row()` →
+  `AnswerRow` TypedDict, because that JSONL line is a cross-phase contract
+  f7b compares against). try-except: four blocks audited, THREE narrowed —
+  a generic `TypeError` dropped from a json.loads catch, a wide `except
+  OSError` split so a broken pipe is not labelled "launch:", an `except
+  KeyError` on `row["query"]` replaced by a membership check (it would have
+  silently re-asked paid questions), and the CLI's `except ValueError`
+  narrowed to a new `UnknownArtifact(ValueError)`.
+  DOC SKILLS INVOKED: `harden-skill/spec-template.md` — READ IN FULL via Read
+  and its 100%-match gate run — synced `docs/system/tooling/selfheal.md`
+  (T19, `a50faa7cb`). `user-template.md` and `brain-template.md` do NOT apply:
+  this phase ships no manager-facing behaviour and touches no prod brain
+  (`ai/**` untouched — `git diff --name-only 876952b52..HEAD -- 'ai/*'` empty).
+  RETIRED-BEHAVIOUR SWEEP: phrase list built MECHANICALLY from the `-` side of
+  the phase's own diff — `is_home_skill` (as the checker's predicate) ·
+  `PASSPORT_CLASSES` (as home_estate's home) · `rot_speed = EXCLUDED.rot_speed`
+  · `home_skill_repairs_per_run` 4 · "4 per Saturday" · "crash barrier, not the
+  working limit" · "their truth is our own transcripts". Each grepped
+  case-insensitively across the diff, `docs/system/`, `.claude/rules/` and
+  `tooling/`: ZERO stale hits. The only survivors are in `docs/development/**`
+  cycle docs, which describe the change itself. `/prove-pure-move` SKIPPED —
+  this is a logic-changing phase, not a mechanical move, so the guard is not
+  applicable by its own rule.
+  look-back: the doc sync is the step I nearly under-did — my first instinct
+  was to patch the spec's caps line only. Reading the template in full is what
+  surfaced the sentence T8 FALSIFIED ("repo skills stay in the git lane: their
+  truth is our own transcripts"), which had to be rewritten rather than left
+  standing beside a new paragraph contradicting it.
+- [x] Step 7: DONE — all 20 tasks complete (T13 PARTIAL and honestly recorded
+  as such, see the hand-off), suite green from Step 3, this ledger written,
+  hand-off re-aimed at Post-work and the backlog row synced.
+  look-back: re-checked that every DoD item has evidence in a commit body, and
+  that the ONE unmet DoD (3 — the per-model baseline) is written as NOT DONE
+  with the exact command that completes it, not softened into a tick.
