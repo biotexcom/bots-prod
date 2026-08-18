@@ -79,10 +79,17 @@ Owner's words in chat, 2026-08-18 (settled — none is a pending question):
 - `home_skill_budget_usd` stays **$8** — «оставь как есть 8 долларов сейчас».
 - The parallel repair-queue question (rows 1002/1200/1202) — «забудь об этом».
   Dropped; never re-raise it.
+- **The trigger baseline is POST-WORK's to finish, not f7b's, and it is not to
+  be rationed** — «пусть это сделает пост ворк я сейчас запущу и не боится за
+  токены» (2026-08-18). This SUPERSEDES the Execute-stage line that assigned
+  the top-up to f7b; see NOT DONE for the command and the 162 missing rows.
 
 ## SCOPE of next step
 Post-work stage: the strict sequential quality gate over this phase's 26
-commits (`876952b52..c2de69208`). The diff is `tooling/selfheal/**`,
+commits (`876952b52..c2de69208`), PLUS one piece of real work the owner
+assigned to this stage on 2026-08-18 — finishing the trigger baseline (162
+missing questions; see NOT DONE for the command, the per-model counts and the
+owner's own words). The diff is `tooling/selfheal/**`,
 `tooling/skills/**` (new tree), `tests/tooling/**`,
 `tests/test_skill_size_drift.py`, `tests/test_skill_descriptions.py` (new),
 `docs/system/tooling/selfheal.md`, plus one plan amendment. No `apps/`, no
@@ -147,10 +154,27 @@ commits (`876952b52..c2de69208`). The diff is `tooling/selfheal/**`,
   Claude surfaces draw on (`claude-budget.md`). That is the plan's own
   prescribed response, not an improvisation (T13 risk line: "a partial
   baseline that says so is worth more than a complete one nobody can trust").
-  **f7b must complete it BEFORE moving anything**, off-peak, `--workers 2`,
-  one model at a time; the runner is append-only and an errored row no longer
-  counts as asked, so re-running the same command fills only the holes. The
-  exact command is in `tooling/skills/trigger_bank/baseline/README.md`.
+  **POST-WORK COMPLETES IT — owner's decision, 2026-08-18, in chat:** «пусть
+  это сделает пост ворк я сейчас запущу и не боится за токены». So this is
+  YOUR task, Post-work session, not f7b's — and you are explicitly told NOT to
+  hold back on the spend. Run all three models to a full 80.
+  - The command is in `tooling/skills/trigger_bank/baseline/README.md`.
+  - **162 questions are missing**, not 240: haiku 16, sonnet 66, opus 80. The
+    runner is append-only and an errored row no longer counts as asked
+    (`f0a862a28`), so re-running the SAME command per model fills only the
+    holes and never re-asks the 78 already answered.
+  - Run one model at a time. `--workers 2` rather than 4: at 4 the CLI failed
+    20 % of haiku and 66 % of sonnet sessions. This is throughput advice, not
+    thrift — the failures WASTE the allowance, so a slower run finishes with
+    fewer sessions spent, which is exactly what the owner's instruction wants.
+  - The real constraint was never a token bill (there is none — it is a
+    subscription): it is the SHARED allowance the bot's production surfaces
+    draw on. Deep night makes that risk negligible, which is why the owner's
+    "don't be timid" is sound. If it is ever run inside working hours,
+    managers can hit «Лимит запросов».
+  - When the three files reach 80 lines each, REWRITE
+    `baseline/README.md` — it currently documents the partial state and would
+    otherwise become a lie about complete data.
 - The owner has NOT re-read the design edits, the plan, or this stage's diff;
   his veto channel is post-hoc per the door contract.
 - `artifacts.has_probe_bank` has no writer (repair 1213).
