@@ -11,7 +11,9 @@ Enumeration comes from disk via iter_repo_files — no hand-maintained skill lis
 
 from __future__ import annotations
 
+import pathlib
 import re
+from collections.abc import Iterable
 
 from tests.boundary_helpers import _REPO_ROOT, iter_repo_files
 
@@ -39,8 +41,7 @@ def test_skill_and_command_files_within_house_cap() -> None:
     ]
     assert offenders == [], (
         f"skill/command file over the {_HOUSE_CAP_LINES}-line cap — shorten prose "
-        "or split DATA into one-level parts (harden-skill §6):\n"
-        + "\n".join(offenders)
+        "or split DATA into one-level parts (harden-skill §6):\n" + "\n".join(offenders)
     )
 
 
@@ -76,17 +77,88 @@ def test_no_model_invocation_flags() -> None:
     )
 
 
+#: A relative .md link, with its OPTIONAL anchor captured separately. The old
+#: pattern excluded `#`, so `](testing.md#fixtures)` was not checked at all —
+#: measured 2026-08-18: ZERO anchored links exist today, so f7b would have
+#: created the first ones unguarded (A4.2).
+_MD_LINK = re.compile(r"\]\(([^)#`\s]+\.md)(#[^)`\s]+)?\)")
+
+
+def _heading_slugs(text: str) -> set[str]:
+    """Every heading in `text`, as GitHub slugs.
+
+    GitHub's rule, which the repo's own headings already follow: lowercase,
+    punctuation dropped, spaces to hyphens. MkDocs' `anchors` validation is
+    the design's cited checklist (A4.2); this is its local equivalent.
+    """
+    slugs: set[str] = set()
+    for line in text.splitlines():
+        if not line.startswith("#"):
+            continue
+        title = line.lstrip("#").strip()
+        slug = re.sub(r"[^\w\s-]", "", title).strip().lower()
+        slugs.add(re.sub(r"[\s_]+", "-", slug))
+    return slugs
+
+
+def _broken_links(
+    root: pathlib.Path, sources: Iterable[pathlib.Path] | None = None
+) -> list[str]:
+    """Every dead relative link under `root` — anchors included.
+
+    A missing FILE and a missing HEADING are both dead ends for the reader:
+    splitting a 2,756-line file renames headings wholesale, and a link to a
+    section that no longer exists is exactly what this catches.
+
+    `sources` lets the LIVE guard pass git's file list (this module's whole
+    enumeration contract) while the tmp_path fixtures fall back to a walk.
+    """
+    broken: list[str] = []
+    for source in sorted(sources if sources is not None else root.rglob("*.md")):
+        text = source.read_text(encoding="utf-8")
+        for target, anchor in _MD_LINK.findall(text):
+            if target.startswith(("http://", "https://", "/")):
+                continue
+            resolved = source.parent / target
+            if not resolved.is_file() or (
+                anchor
+                and anchor[1:]
+                not in _heading_slugs(resolved.read_text(encoding="utf-8"))
+            ):
+                broken.append(f"{source.relative_to(root)}: {target}{anchor}")
+    return broken
+
+
+def test_anchor_links_resolve_to_a_real_heading(tmp_path: pathlib.Path) -> None:
+    """RED FIXTURE (C11) — no anchored link exists in the tree today, so the
+    live assertion below is vacuous by construction and this control is the
+    only thing that proves the guard works at all."""
+    (tmp_path / "SKILL.md").write_text(
+        "[ok](part.md#the-fixtures)\n[bad](part.md#gone)\n", encoding="utf-8"
+    )
+    (tmp_path / "part.md").write_text("## The fixtures\n", encoding="utf-8")
+
+    broken = _broken_links(tmp_path)
+
+    assert broken == ["SKILL.md: part.md#gone"]
+
+
+def test_a_missing_file_is_still_caught(tmp_path: pathlib.Path) -> None:
+    """The OLD promise, kept: an anchor-aware regex must not stop checking
+    that the file itself is there."""
+    (tmp_path / "SKILL.md").write_text("[x](gone.md)\n", encoding="utf-8")
+
+    assert _broken_links(tmp_path) == ["SKILL.md: gone.md"]
+
+
 def test_skill_relative_md_links_resolve() -> None:
     """A dead relative link inside a skill breaks progressive disclosure — the
     reader is told to open a part that is not there. Park-wide guard."""
-    md_link = re.compile(r"\]\(([^)#`\s]+\.md)\)")
-    broken = [
-        f"{p}: {target}"
-        for p in iter_repo_files(suffix=".md", under=".claude/skills")
-        for target in md_link.findall(p.read_text(encoding="utf-8"))
-        if not target.startswith(("http://", "https://", "/"))
-        and not (p.parent / target).is_file()
-    ]
+    broken = _broken_links(
+        _REPO_ROOT / ".claude/skills",
+        iter_repo_files(suffix=".md", under=".claude/skills"),
+    )
+
     assert broken == [], (
         "dead relative .md link inside a skill — repoint or restore the part:\n"
         + "\n".join(broken)
