@@ -176,7 +176,18 @@ machine… you can instead commit the skill to the repository's
 to every scheduled or remote run. That is an argument FOR the move that this
 brief did not have.
 
-**0b.4 Visibility is per skill, in four states — not all-or-nothing.**
+**0b.4 Visibility is per skill, in four states — but NOT for plugin skills.**
+TESTED 2026-08-18, not assumed. In a throwaway project with
+`.claude/settings.local.json` carrying `skillOverrides`:
+- `"pre-mortem": "off"` → invocation refused with the exact error
+  `Skill pre-mortem is disabled for model invocation in skillOverrides settings`;
+- `"claude-mem:mem-search": "off"` (namespaced) → the skill LAUNCHED;
+- `"mem-search": "off"` (bare) → the skill LAUNCHED.
+
+So the earlier correction in this brief was wrong and the original claim stands:
+a plugin is all-or-nothing. `skillOverrides` governs personal, project and
+bundled skills only. Recorded with the evidence so nobody re-tests it by
+accident.
 `skillOverrides` in settings takes a skill name and one of `"on"`,
 `"name-only"` (name listed, description withheld), `"user-invocable-only"`
 (hidden from Claude, still typable by the owner) or `"off"`.
@@ -190,6 +201,49 @@ sharper answer than the pin for one class of "rare but critical": `pre-mortem`
 stays typable as `/pre-mortem` while costing zero description budget. The pin
 (G2) still governs whether the MACHINE may retire something; these two solve
 different halves.
+
+# 0c. What a loaded skill actually costs — the number this phase turns on
+
+Also from the Claude Code reference. This is the strongest argument the brief
+has, and it was missing.
+
+**0c.1 A loaded skill is a RECURRING cost, not a one-time read.** "When you or
+Claude invoke a skill, the rendered SKILL.md content enters the conversation as
+a single message and **stays there for the rest of the session**… every line is
+a recurring token cost."
+
+So opening `postgres-patterns` does not cost 2,756 lines once. It costs 2,756
+lines on that turn and on every turn after it, for the whole session. The 250-
+line part costs 250. The eleven-fold difference this brief opened with is
+eleven-fold *per turn*, compounding.
+
+**0c.2 Oversized skills are SILENTLY TRUNCATED after compaction.** "When the
+conversation is summarized to free context, Claude Code re-attaches the most
+recent invocation of each skill after the summary, **keeping the first 5,000
+tokens of each**. Re-attached skills share a combined budget of 25,000 tokens."
+
+A 250-line part is roughly 2,500 tokens and survives whole. A 2,756-line skill
+is roughly ten times the per-skill budget: after the first compaction only its
+opening survives, and the session keeps working from a fragment without any
+signal that the rest is gone. Our long sessions compact routinely. This is not a
+performance argument — it is a correctness one.
+
+**0c.3 The file is read ONCE.** "Claude Code does not re-read the skill file on
+later turns, so write guidance that should apply throughout a task as standing
+instructions rather than one-time steps." Parts must therefore read as standing
+rules, not as a numbered procedure the reader is assumed to be walking through.
+
+**0c.4 `context: fork` keeps a skill out of the main context entirely.** A skill
+can declare that it runs in its own subagent. Its body never enters the parent
+conversation, so it costs nothing after it finishes. This is the natural home
+for the heavy process skills in `dev/` — a hand-off checklist has no business
+riding along for the rest of the session.
+
+**0c.5 Two in-file switches complement `skillOverrides`.**
+`disable-model-invocation: true` keeps a skill typable by the owner while
+stopping Claude from choosing it; `user-invocable: false` does the reverse. Both
+live in the file, so unlike `skillOverrides` they travel with the repo — which
+is what we want for anything the whole estate depends on.
 
 # A. Before any file moves
 
