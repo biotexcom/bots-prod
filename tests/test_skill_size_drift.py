@@ -108,20 +108,21 @@ def _heading_slugs(text: str) -> set[str]:
     return slugs
 
 
-def _broken_links(
-    root: pathlib.Path, sources: Iterable[pathlib.Path] | None = None
-) -> list[str]:
-    """Every dead relative link under `root` — anchors included.
+def _broken_links(root: pathlib.Path, sources: Iterable[pathlib.Path]) -> list[str]:
+    """Every dead relative link in `sources` — anchors included.
 
     A missing FILE and a missing HEADING are both dead ends for the reader:
     splitting a 2,756-line file renames headings wholesale, and a link to a
     section that no longer exists is exactly what this catches.
 
-    `sources` lets the LIVE guard pass git's file list (this module's whole
-    enumeration contract) while the tmp_path fixtures fall back to a walk.
+    `sources` is REQUIRED and never defaults to a walk: the live guard passes
+    git's file list (`iter_repo_files`), and a raw `rglob` here would scan a
+    leftover worktree checkout and phantom-RED
+    (`test_tree_walk_helper_drift.py`, which caught exactly that in this
+    file's first draft). `root` only shortens the reported paths.
     """
     broken: list[str] = []
-    for source in sorted(sources if sources is not None else root.rglob("*.md")):
+    for source in sorted(sources):
         text = source.read_text(encoding="utf-8")
         for target, anchor in _MD_LINK.findall(text):
             if target.startswith(("http://", "https://", "/")):
@@ -145,7 +146,7 @@ def test_anchor_links_resolve_to_a_real_heading(tmp_path: pathlib.Path) -> None:
     )
     (tmp_path / "part.md").write_text("## The fixtures\n", encoding="utf-8")
 
-    broken = _broken_links(tmp_path)
+    broken = _broken_links(tmp_path, [tmp_path / "SKILL.md", tmp_path / "part.md"])
 
     assert broken == ["SKILL.md: part.md#gone"]
 
@@ -155,7 +156,7 @@ def test_a_missing_file_is_still_caught(tmp_path: pathlib.Path) -> None:
     that the file itself is there."""
     (tmp_path / "SKILL.md").write_text("[x](gone.md)\n", encoding="utf-8")
 
-    assert _broken_links(tmp_path) == ["SKILL.md: gone.md"]
+    assert _broken_links(tmp_path, [tmp_path / "SKILL.md"]) == ["SKILL.md: gone.md"]
 
 
 def test_skill_relative_md_links_resolve() -> None:
