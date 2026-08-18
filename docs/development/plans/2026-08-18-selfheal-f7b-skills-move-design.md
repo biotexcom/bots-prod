@@ -20,8 +20,9 @@ and descriptions. The tooling it relies on is built in f7a. Ladder rung 1.
 - **Four group index skills** — `writing-python`, `building-telegram-bots`,
   `building-webapps`, `running-infra`. Each is a router, not prose: the only
   genuinely new writing in this phase.
-- Nothing else is new. Every part file is a verbatim move of existing content,
-  proven by `/prove-pure-move`.
+- Nothing else is new. Every part file is an existing file's content, moved
+  verbatim apart from the pointer conversion of decision 6, and proven by
+  `/prove-pure-move` on the remainder.
 
 Reuse-probe report — the same run as the sibling design
 (`tooling/dry/probe/reuse_probe.py "skills registry parts passport probe bank
@@ -74,9 +75,15 @@ happening today, silently.
    the repo, already guarded and already under the cap.
 5. **Doing-skills become COMMANDS, telling-skills become parts.** A skill that
    takes a target and edits code is a tool; one that answers a question is text.
-   Mechanically detectable — three of the four declare `argument-hint`, and a
-   part can neither be invoked nor take a target.
-6. **Verbatim moves only.** Zero content improvement in-phase.
+   Mechanically detectable — `pre-mortem`, `tighten-types` and `try-except` all
+   declare `argument-hint`, and a part can neither be invoked nor take a target.
+   `test-quality` is the fourth doing-skill but needs no move: its command
+   already exists and only its knowledge half travels (§4).
+6. **Verbatim moves, with exactly ONE permitted change: pointer conversion**
+   (§5). A version number or vendor default becomes a pointer to its live
+   source, because that REMOVES future audit load rather than adding opinion.
+   Everything else noticed while packing is journalled as a repair row, never
+   fixed by hand.
 
 # 3. The target tree
 
@@ -141,7 +148,12 @@ single-file. `test-quality` is resolved per §4. Callers in `dev-execute`,
   a walkthrough in one file serve no reader (Diátaxis) — each ≤250 lines, with a
   table of contents, and **flat**: a part never links to another part, and one
   that needs another's content is a signal the cut fell in the wrong place;
-- **verbatim content, proven by `/prove-pure-move`.** Anything noticed while
+- **pointer conversion** — every version number and vendor default becomes a
+  pointer to its live source (f7a A3.4 made the registry able to record such a
+  part as clockless). This is the ONE content change the phase permits, because
+  it removes future audit load rather than adding opinion; `/prove-pure-move`
+  is run on the remainder;
+- **verbatim content otherwise, proven by `/prove-pure-move`.** Anything noticed while
   packing is JOURNALLED as a selfheal row against the new artifact rather than
   fixed by hand — the phase hands the machine a queue of in-remit work, keeps
   its own diff provable, and exercises the lane the move just strengthened;
@@ -216,7 +228,7 @@ in f7a §A1.
 # 9. Definition of done
 
 1. Four group folders exist; every file ≤250 lines, flat, each with a table of
-   contents; four tools moved to `commands/`; `test-quality` split per §4.
+   contents; three tools moved to `commands/`; `test-quality` split per §4.
 2. `/prove-pure-move` green per group; `uv run pytest tests/` green including
    f7a's three guards.
 3. The probe bank scores **no worse than its f7a baseline**, on all three

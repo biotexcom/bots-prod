@@ -131,9 +131,12 @@ deleted.
   wins**; the head row covers only `SKILL.md`.
 - **A3.3 A clock per part.** `running-infra/docker.md` rots when Docker ships,
   `postgres.md` when Postgres does. One date per group is a lie about both.
-- **A3.4 Prefer content that cannot rot.** Before clocking anything, convert
-  version numbers and vendor defaults into pointers to their live source — our
-  own ruler's rule, and the vendor's ("avoid time-sensitive information").
+- **A3.4 The clock must tolerate content that cannot rot.** A part whose
+  volatile facts are pointers to a live source never goes stale and must not be
+  audited on a timer — so the clock is set per part at registration, not by a
+  blanket default. The CONVERSION of those facts into pointers is content work
+  and belongs to f7b §5; this phase only makes sure a pointer-only part can be
+  recorded as clockless rather than forced into a 180-day cycle.
 
 # A4. Three guards
 
@@ -150,14 +153,16 @@ deleted.
   phrases must appear in some group's description. Silent trigger loss is the
   failure mode nothing else detects.
 
-# A5. Commands have NO freshness regime — decide it here
+# A5. Commands have NO freshness regime — settled, split across two phases
 
 Measured, live rows: `skill` 70 with 25 passports; **`command` 10 with 0
 passports and 0 clocks.** A command is registered and repairable but never
 checked for rot.
 
-That matters because f7b moves four doing-skills into `commands/`. Moving them
-naively repeats A1's defect in a second place.
+That matters because f7b moves THREE doing-skills into `commands/` —
+`pre-mortem`, `tighten-types`, `try-except`. (`test-quality` is not a fourth:
+its command already exists and only its knowledge half moves, f7b §4.) Moving
+them naively repeats A1's defect in a second place.
 
 The right answer is not to copy the skill regime across. **Knowledge rots from
 outside; tools rot from inside.** `postgres-patterns` goes stale when Postgres
@@ -180,11 +185,11 @@ half is in this phase:**
   `/db-audit` on a live database) — plus a policy for the ones that cannot be
   probed cheaply. Its own design, not a bullet here.
 
-Nothing regresses by waiting: **commands have never been checked**, all ten of
-them, for the whole life of the machine. f7b does not create that hole, it
+Nothing regresses by waiting: **commands have never been checked** — all ten of
+them today, thirteen once f7b lands — for the whole life of the machine. f7b does not create that hole, it
 inherits it — and A5's record-keeping is what stops it deepening.
 
-# A6. One collision to settle before f7b can start
+# A6. Two loose ends to settle before f7b can start
 
 `test_skill_size_drift.py::test_no_model_invocation_flags` has an **empty**
 allowlist and refuses `disable-model-invocation: true` anywhere under
