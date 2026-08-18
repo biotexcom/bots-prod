@@ -14,6 +14,7 @@ from apps.potential.features.potential_pipeline.handlers.navigate_to_list import
 from apps.potential.models.enums import FilterCategory, SubFilterKind
 from apps.potential.models.list_page import ListPageData
 from apps.potential.repositories.redis_potential_session import (
+    SCREEN_LIST,
     PotentialUIState,
     RedisPotentialSession,
 )
@@ -234,3 +235,20 @@ async def test_none_page_defaults_to_1(
 
     call_kwargs = fetcher.fetch_page.call_args.kwargs
     assert call_kwargs.get("page") == 1
+
+
+async def test_stamps_the_list_screen_for_the_verdict_mirror(
+    session: RedisPotentialSession,
+) -> None:
+    """Owner 2026-08-18: every path through this helper ends with the LIST on
+    screen (tab switch, back-from-card, transfer, archive/return tails), so it
+    stamps SCREEN_LIST — the doctor-verdict mirror repaints only screens it can
+    see. Proven missing live: `mirror_push_skipped reason=card_not_open` after
+    a tab switch."""
+    fetcher = AsyncMock()
+    fetcher.fetch_page.return_value = _make_page_data(rows=(object(),), total=1)
+
+    await fetch_list_preserving_ui(session, fetcher, 42, _ui())
+
+    ui_after = await session.get_ui_state(42)
+    assert ui_after["current_screen"] == SCREEN_LIST

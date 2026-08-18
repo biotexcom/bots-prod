@@ -14,7 +14,6 @@ surface, not vanish in a done-callback.
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -106,9 +105,6 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 _ALBUM_MAX = 10  # sendMediaGroup hard limit
-# The gap between the two legs of the forced topic rename (proven live
-# 2026-08-18: an instant pair reaches the server but no client repaints).
-_RETITLE_PUSH_GAP_S = 2.0
 # 1024 UTF-16 units is the media-caption cap; 50 units of headroom absorb the
 # post-entity-parse expansion, mirroring the lab's own budget (fix-4 §2.5).
 _CAPTION_BUDGET = 1024 - 50
@@ -1365,35 +1361,28 @@ class DoctorBoardService:
                 logger.exception(
                     "doctor_card_copy_recreate_failed", case_id=case_id, copy=copy
                 )
-        # Live 2026-08-17: a SINGLE rename can report ok while every client
-        # keeps showing the stale 🔵 title, and a repeat of the same name only
-        # answers TOPIC_NOT_MODIFIED — no real update ever reaches the clients.
-        # What provably pushed the fresh title live was a PAIR of renames
-        # (a guaranteed-different intermediate, then the target), so the
-        # verdict retitle is that forced two-step. TOPIC_NOT_MODIFIED on
-        # either leg is a no-op, not a failure.
+        # ONE instant rename. Clients repaint a topic's title FROM the
+        # «topic name edited» service plaque; while the guard deleted that
+        # plaque, deletes raced delivery and open clients kept the stale 🔵 —
+        # the workaround was a forced two-step rename with a gap. The plaque
+        # is KEPT since 2026-08-18 (`KEPT_SERVICE_TYPES`,
+        # libs/telegram/service_messages.py), so a single rename repaints
+        # every client the moment it lands. TOPIC_NOT_MODIFIED (same name
+        # already set) is a no-op, not a failure.
         try:
-            for i, name_glyphs in enumerate(("", glyphs)):
-                if i:
-                    # Proven live (2026-08-18, twice): back-to-back renames
-                    # reach the server but clients never repaint the title —
-                    # only a pair with a real gap between the legs pushes the
-                    # fresh name to every open client. Off-handler path, so
-                    # the wait costs nobody an interaction.
-                    await asyncio.sleep(_RETITLE_PUSH_GAP_S)
-                name = topic_title(
-                    passport_name=header.passport_name,
-                    girl_name=header.girl_name,
-                    manager=header.manager,
-                    glyphs=name_glyphs,
-                ).strip()
-                try:
-                    await self._sender.edit_forum_topic(
-                        cfg.tg_group_id, thread_id, name=name
-                    )
-                except TelegramBadRequest as exc:
-                    if "TOPIC_NOT_MODIFIED" not in str(exc):
-                        raise
+            name = topic_title(
+                passport_name=header.passport_name,
+                girl_name=header.girl_name,
+                manager=header.manager,
+                glyphs=glyphs,
+            ).strip()
+            try:
+                await self._sender.edit_forum_topic(
+                    cfg.tg_group_id, thread_id, name=name
+                )
+            except TelegramBadRequest as exc:
+                if "TOPIC_NOT_MODIFIED" not in str(exc):
+                    raise
             logger.info(
                 "doctor_topic_retitled",
                 case_id=case_id,

@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 33c0adf1d · symbols 980 · documented 289 · undocumented 691 -->
+<!-- generated: 47d00fa27 · symbols 980 · documented 289 · undocumented 691 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -574,7 +574,7 @@
 
 ## plan
 `plan_hint_for_row(row) -> tuple[str, str]` — ф6 §4.3-E: the row's remaining-plan hint as (full_ru, full_uz) Markdown, · `apps/potential/features/potential_pipeline/render/formatting.py:117`
-`plan_hint_texts(steps) -> tuple[str, str]` — Render remaining steps into (full_ru, full_uz) Markdown accordion text. · `apps/potential/features/potential_pipeline/render/verdict_plan_hint.py:32`
+`plan_hint_texts(steps) -> tuple[str, str]` — Render remaining steps into (full_ru, full_uz) Markdown accordion text. · `apps/potential/features/potential_pipeline/render/verdict_plan_hint.py:31`
 
 ## popup
 `popup_active_tracks_block_action() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:128`
@@ -986,7 +986,7 @@
 `FinalState` · `apps/potential/services/track_state/finality.py:24`
 `FinalStatus` · `apps/potential/models/enums.py:154`
 `FinalePreconditions` — Pure result; no behaviour, no I/O. · `apps/potential/models/finale.py:15`
-`FinalizedNav` — What ONE committed finalization's screen tail needs to know. · `apps/potential/features/potential_pipeline/handlers/navigate_to_list.py:42`
+`FinalizedNav` — What ONE committed finalization's screen tail needs to know. · `apps/potential/features/potential_pipeline/handlers/navigate_to_list.py:43`
 `FlightRescheduler` · `apps/potential/services/protocols.py:475`
 `FlownMarker` · `apps/potential/services/protocols.py:449`
 `FoldedStates` — The shared track states folded from one event list, once. · `apps/potential/services/track_state/fold.py:68`

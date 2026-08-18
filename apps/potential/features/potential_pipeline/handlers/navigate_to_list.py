@@ -18,6 +18,7 @@ from apps.potential.features.potential_pipeline.render.list_view import (
 from apps.potential.features.potential_pipeline.render.repost import repost_list_fresh
 from apps.potential.models.list_page import ListPageData
 from apps.potential.repositories.redis_potential_session import (
+    SCREEN_LIST,
     PotentialUIState,
     RedisPotentialSession,
 )
@@ -100,6 +101,11 @@ async def fetch_list_preserving_ui(
         search_query=search_query,
         sub_filter=sub_filter.value if sub_filter else None,
     )
+    # Every caller of this helper ends with the LIST on screen (tab switch,
+    # back-from-card, transfer, archive/return tails) — stamp it here so the
+    # doctor-verdict mirror can repaint the list live. Proven missing 2026-08-18:
+    # `mirror_push_skipped reason=card_not_open` on the tab-switch path.
+    await session.set_current_screen(telegram_id, SCREEN_LIST)
     return page_data
 
 

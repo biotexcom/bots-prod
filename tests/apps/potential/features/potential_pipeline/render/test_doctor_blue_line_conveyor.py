@@ -119,7 +119,7 @@ def test_conveyor_cure_first_close_shows_remaining_plan() -> None:
     lines = build_doctor_1st_lines(state, TreatmentState(), today=_TODAY, plan=plan)
     assert lines[0].text.startswith("🟢 🥼")
     assert "<b>Сначала лечение</b>" in lines[0].text
-    assert lines[0].full_ru == "🧪 пересдать мазок."
+    assert lines[0].full_ru == "🧪 Пересдать: пересдать мазок."
 
 
 def test_conveyor_cure_first_plan_suppressed_when_both_remaining() -> None:
@@ -216,4 +216,4 @@ def test_doctor_2nd_close_merges_both_plans_by_type_when_both_remaining() -> Non
     # fix-4 F2-08: BOTH doctors' steps merge here, one icon per TYPE and no
     # «1-й врач / 2-й врач» labels — attribution moved into the brain.
     assert "<b>Сначала лечение</b>" in lines[0].text
-    assert lines[0].full_ru == "🤒 железо.\n🧪 мазок."
+    assert lines[0].full_ru == "🤒 железо.\n\n🧪 После лечения пересдать: мазок."

@@ -12,13 +12,12 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import structlog
 from aiogram.exceptions import TelegramNetworkError
 
-import apps.doctor.services.board_service as board_service_module
 from apps.doctor.config import DoctorGroupConfig, DoctorRegistry, DutyRow
 from apps.doctor.models.case import DoctorCase
 from apps.doctor.models.enums import (
@@ -190,30 +189,25 @@ async def test_commit_chain_runs_in_the_fixed_order() -> None:
     assert payload["glyphs"] == "🤒🧪"
 
 
-async def test_the_retitle_is_a_forced_two_step_rename() -> None:
-    """Live 2026-08-17: a single rename reported ok while every client kept the
-    stale 🔵 title — only a PAIR of renames (bare intermediate, then the glyph
-    name) provably pushed the fresh title out. TOPIC_NOT_MODIFIED on a leg is
-    a no-op, never a failure of the commit chain."""
+async def test_the_retitle_is_a_single_instant_rename() -> None:
+    """Owner 2026-08-18: the «topic name edited» plaque is KEPT (never deleted),
+    so clients repaint from it the moment ONE rename lands — the forced
+    two-step with a gap is gone. TOPIC_NOT_MODIFIED (same name already set)
+    is a no-op, never a failure of the commit chain."""
     from aiogram.exceptions import TelegramBadRequest
 
     repo = _case_repo()
     sender = AsyncMock()
     sender.send_message.return_value = MagicMock(message_id=777)
-    sender.edit_forum_topic.side_effect = [
-        TelegramBadRequest(
-            method=MagicMock(), message="Bad Request: TOPIC_NOT_MODIFIED"
-        ),
-        None,
-    ]
+    sender.edit_forum_topic.side_effect = TelegramBadRequest(
+        method=MagicMock(), message="Bad Request: TOPIC_NOT_MODIFIED"
+    )
 
-    with patch.object(board_service_module, "_RETITLE_PUSH_GAP_S", 0):
-        await _commit(_service(case_repo=repo, sender=sender))
+    await _commit(_service(case_repo=repo, sender=sender))
 
     names = [c.kwargs["name"] for c in sender.edit_forum_topic.await_args_list]
-    assert len(names) == 2
-    assert not names[0].startswith("🤒")  # bare intermediate — no glyphs
-    assert names[1].startswith("🤒🧪")  # the verdict glyphs land second
+    assert len(names) == 1  # one instant rename — no intermediate leg, no sleep
+    assert names[0].startswith("🤒🧪")  # the verdict glyphs land directly
     # the swallowed TOPIC_NOT_MODIFIED never blocked the commit event
     assert repo.insert_event.await_args.args[1] is DoctorCaseEventType.VERDICT_COMMITTED
 

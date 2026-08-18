@@ -4,6 +4,7 @@ from aiogram.enums import ContentType
 
 from libs.telegram.service_messages import (
     DELETABLE_SERVICE_TYPES,
+    KEPT_SERVICE_TYPES,
     SERVICE_CONTENT_TYPES,
     UNDELETABLE_SERVICE_TYPES,
 )
@@ -47,7 +48,8 @@ def test_is_a_frozenset_of_plain_values() -> None:
 
 def test_deletable_set_covers_the_f2_61_classes() -> None:
     # Ledger F2-61: вход/выход, смена владельца, названия/фото, закреп, таймер,
-    # фон, буст, темы (edited/closed/reopened/hidden), видеозвонки — все виды.
+    # фон, буст, темы (closed/reopened/hidden — edited is KEPT since
+    # 2026-08-18, see `KEPT_SERVICE_TYPES`), видеозвонки — все виды.
     extra = {
         ContentType.NEW_CHAT_TITLE,
         ContentType.CHAT_OWNER_CHANGED,
@@ -72,7 +74,20 @@ def test_undeletable_set_is_exactly_the_api_permanent_plaques() -> None:
         ContentType.CHANNEL_CHAT_CREATED,
     } == UNDELETABLE_SERVICE_TYPES
     assert not (UNDELETABLE_SERVICE_TYPES & DELETABLE_SERVICE_TYPES)
-    assert DELETABLE_SERVICE_TYPES | UNDELETABLE_SERVICE_TYPES == SERVICE_CONTENT_TYPES
+    assert (
+        DELETABLE_SERVICE_TYPES | UNDELETABLE_SERVICE_TYPES | KEPT_SERVICE_TYPES
+        == SERVICE_CONTENT_TYPES
+    )
+
+
+def test_the_rename_plaque_is_kept_never_deleted() -> None:
+    # Owner 2026-08-18: clients repaint a topic's title FROM the «topic name
+    # edited» plaque and Bot API has no silent rename — deleting it raced
+    # delivery and open clients kept stale titles on every verdict recolor.
+    # The plaque stays; the guard silently ignores it.
+    assert {ContentType.FORUM_TOPIC_EDITED} == KEPT_SERVICE_TYPES
+    assert ContentType.FORUM_TOPIC_EDITED not in DELETABLE_SERVICE_TYPES
+    assert ContentType.FORUM_TOPIC_EDITED in SERVICE_CONTENT_TYPES
 
 
 # --- the F2-61 delete task (post-work 2026-07-25 hardening) ---------------

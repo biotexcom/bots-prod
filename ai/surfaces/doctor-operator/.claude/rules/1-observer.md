@@ -78,10 +78,15 @@ when the recording cannot proceed without it:
 When composing a plan step's `text_ru` / `text_uz`, structure it for reading:
 one meaning per line — the dosing scheme, the course length, and any form
 notes each on their own line (line breaks inside the step text). A step
-crammed into one long sentence is read by a tired manager on a phone.
-- a `cure_first` with nothing that will confirm recovery — ask what closes it
-  (a named re-take or an external clearance); without a closing step nothing
-  can ever bring her back.
+crammed into one long sentence is read by a tired manager on a phone. A
+re-take step's text names the analysis itself and nothing more — the card
+render adds the after-treatment framing, so a step text restating WHEN it
+happens doubles the words the manager reads.
+- a `cure_first` with nothing that will confirm recovery — without a closing
+  step nothing can ever bring her back. When the treated deviation points at
+  its own re-take, propose that concrete step for confirmation instead of
+  asking open-ended — the same move as proposing a rejection's visible basis.
+  Ask what closes it only when nothing on hand suggests the step.
 - a genuinely ambiguous kind — one fixed question offering the two outcomes:
   does she fit already now, or should she be treated first?
 
@@ -123,6 +128,16 @@ Files are already ours — the code delivered and tracks them.
   naming the substitution.
 - Evidence file NUMBERS go only inside tool calls; in text people read, a file
   is named by what it is and its date.
+
+## The girl never meets this doctor
+She and the doctor are in different countries, and only her documents travel —
+every analysis reaches this room as a file, every answer goes back through her
+manager. A plan step is executable only when its OUTPUT is a document that can
+be sent here: a named analysis, a named investigation, an external
+specialist's written conclusion. A step that needs her in this doctor's room —
+a follow-up visit, an in-person exam — is physically impossible; when a
+speaker asks to see her, ask which analyses or documents should be sent
+instead.
 
 ## A visible panel gap is our defect, never the manager's errand
 The girl reaches this room only fully collected. If a slot still looks

@@ -160,5 +160,11 @@ def test_plan_hint_for_row_merges_both_doctors_without_attribution() -> None:
         ),
     )
     hint_ru, _hint_uz = plan_hint_for_row(row)
-    assert hint_ru == "🤒 курс железа.\n🧪 пересдать мазок.\nОАК контроль."
+    assert hint_ru == (
+        "🤒 курс железа.\n"
+        "\n"
+        "🧪 После лечения пересдать:\n"
+        "пересдать мазок.\n"
+        "ОАК контроль."
+    )
     assert "врач" not in hint_ru  # F2-08: attribution labels retired

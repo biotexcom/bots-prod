@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 27f91229c · symbols 788 · documented 494 · undocumented 294 -->
+<!-- generated: 47d00fa27 · symbols 789 · documented 494 · undocumented 295 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -877,7 +877,7 @@
 `DEDUP_CACHE_MAX = 512` · `libs/telegram/group_sender.py:65`
 `DEFAULT_CONCURRENCY = 2` · `libs/llm/engine/claude_pool.py:19`
 `DEFAULT_POOL = ClaudePool('default', asyncio.Semaphore(DEFAULT_CONCURRENCY)…` · `libs/llm/engine/claude_pool.py:40`
-`DELETABLE_SERVICE_TYPES = SERVICE_CONTENT_TYPES - UNDELETABLE_SERVICE_TYPES` · `libs/telegram/service_messages.py:69`
+`DELETABLE_SERVICE_TYPES = SERVICE_CONTENT_TYPES - UNDELETABLE_SERVICE_TYPES - KEPT_SER…` · `libs/telegram/service_messages.py:79`
 `DENY_ALL_FS = (*DENY_WRITE_EXEC, 'Read')` · `libs/llm/engine/claude_process_manager.py:86`
 `DENY_WRITE_EXEC = ('Edit', 'Write', 'Bash', 'NotebookEdit')` · `libs/llm/engine/claude_process_manager.py:85`
 `DOWNLOAD_RETRY_ATTEMPTS = 3` · `libs/telegram/download.py:31`
@@ -891,6 +891,7 @@
 `GEMINI_VISION_SEMAPHORE = asyncio.Semaphore(2)` · `libs/vision/gemini_reader.py:45`
 `GENERAL_THREAD_ID = 1` · `libs/topics/topic_service.py:41`
 `HALVED_DRAIN_WINDOW_S = 60.0` · `libs/telegram/group_sender.py:57`
+`KEPT_SERVICE_TYPES = frozenset({ContentType.FORUM_TOPIC_EDITED})` · `libs/telegram/service_messages.py:77`
 `KEYBOARD_KINDS = _DECISION_HOOK_KINDS | {ObserverProposalKind.RELAY_OUT}` · `libs/flows/observer_proposals.py:673`
 `KYIV = ZoneInfo('Europe/Kyiv')` · `libs/core/timezone.py:12`
 `LAB_GEMINI_VISION_SEMAPHORE = asyncio.Semaphore(30)` · `libs/vision/gemini_reader.py:53`
@@ -936,7 +937,7 @@
 `SAFETY_TTL_SECONDS = 7 * 24 * 3600` · `libs/files/link_tokens.py:28`
 `SAME_MESSAGE_EDIT_SPACING_S = 1.1` · `libs/telegram/group_sender.py:54`
 `SELF_PREFIX = '[[SELF:'` · `libs/flows/brain_markers.py:58`
-`SERVICE_CONTENT_TYPES = frozenset({ContentType.FORUM_TOPIC_CREATED, ContentType.FORU…` · `libs/telegram/service_messages.py:30`
+`SERVICE_CONTENT_TYPES = frozenset({ContentType.FORUM_TOPIC_CREATED, ContentType.FORU…` · `libs/telegram/service_messages.py:31`
 `SILENT_PREFIX = '[[SILENT:'` · `libs/flows/brain_markers.py:44`
 `SPEAKER_ICONS = MappingProxyType({SpeakerRole.MANAGER: '👩\u200d💼', SpeakerRo…` · `libs/telegram/speech.py:18`
 `STATE_LABEL_OPEN_QUESTIONS = 'open questions:'` · `libs/flows/observer_proposals.py:55`
@@ -956,7 +957,7 @@
 `TOAST_SUFFIX = ']]'` · `libs/flows/brain_markers.py:33`
 `TURN_ERROR_SUBTYPES = frozenset({'error_max_turns'})` · `libs/llm/engine/claude_process_manager.py:68`
 `TURN_HEARTBEAT_KEY = 'observer:last_turn_done'` · `libs/flows/topic_turns.py:53`
-`UNDELETABLE_SERVICE_TYPES = frozenset({ContentType.FORUM_TOPIC_CREATED, ContentType.GROU…` · `libs/telegram/service_messages.py:60`
+`UNDELETABLE_SERVICE_TYPES = frozenset({ContentType.FORUM_TOPIC_CREATED, ContentType.GROU…` · `libs/telegram/service_messages.py:61`
 `UNREADABLE = 'unreadable'` · `libs/llm/engine/document_reader.py:47`
 `USE_INDEPENDENT_CHAT_PERMISSIONS = True` · `libs/telegram/room_permissions.py:22`
 `VOICE_TRANSCRIPT_PREFIX = '[voice transcript]'` · `libs/vision/transcribe.py:30`

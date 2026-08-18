@@ -6,9 +6,10 @@ aiogram's ContentType service members (verified against aiogram 3.29.1).
 
 F2-61: a service plaque (join/leave, owner change, title/photo, pin, timer,
 background, boost, topic edits, video-chat lines) is junk in a working group —
-the guard deletes every DELETABLE one on sight. Only the creation plaques
-(`forum_topic_created` / `*_chat_created`) are UNDELETABLE by anyone (Bot API),
-so they stay.
+the guard deletes every DELETABLE one on sight. Two kinds stay: the creation
+plaques (`forum_topic_created` / `*_chat_created`) are UNDELETABLE by anyone
+(Bot API), and `forum_topic_edited` is KEPT on purpose (the rename messenger —
+see `KEPT_SERVICE_TYPES`).
 """
 
 from __future__ import annotations
@@ -66,24 +67,23 @@ UNDELETABLE_SERVICE_TYPES: frozenset[ContentType] = frozenset(
     }
 )
 
+# The «topic name edited» plaque is the MESSENGER — clients repaint a topic's
+# title FROM it, and Bot API offers no silent rename (core.telegram.org/api/
+# forum: the rename travels as the service message; verified online
+# 2026-08-18). Deleting it raced delivery and open clients kept the stale
+# title on every verdict recolor (proven live 2026-08-17/18, twice). Owner
+# 2026-08-18: keep the plaque, rename instantly — the line in the topic is
+# the accepted trade for a title that repaints the moment it changes.
+KEPT_SERVICE_TYPES: frozenset[ContentType] = frozenset({ContentType.FORUM_TOPIC_EDITED})
+
 DELETABLE_SERVICE_TYPES: frozenset[ContentType] = (
-    SERVICE_CONTENT_TYPES - UNDELETABLE_SERVICE_TYPES
+    SERVICE_CONTENT_TYPES - UNDELETABLE_SERVICE_TYPES - KEPT_SERVICE_TYPES
 )
 
 # F2-61: supervised fire-and-forget deletes (the handler must not sleep out a
 # 429) + one error page per chat per process (F2-01 pattern).
 _SERVICE_DELETE_TASKS: set[asyncio.Task[None]] = set()
 _FORBIDDEN_PAGED_CHATS: set[int] = set()
-
-# Live 2026-08-18 (the topic-recolor hunt): the «topic name edited» plaque is
-# the MESSENGER — clients repaint a topic's title FROM it, and Bot API offers
-# no silent rename (core.telegram.org/api/forum: the rename travels as the
-# service message; verified online 2026-08-18). Clients apply the new name the
-# moment the update ARRIVES — deleting the plaque afterwards does not revert
-# it — so the delay only has to cover DELIVERY: 2.5s makes every client
-# repaint while the plaque barely flashes. An instant delete raced delivery
-# and open clients kept the stale 🔵 on every verdict recolor.
-_TOPIC_EDIT_PLAQUE_DELAY_S = 2.5
 
 
 def spawn_service_delete(
@@ -116,10 +116,6 @@ def _log_service_delete_failure(task: asyncio.Task[None]) -> None:
 async def _delete_service_message(
     bot: Bot, chat_id: int, message_id: int, content_type: str
 ) -> None:
-    # Callers pass either the bare value or the enum's str repr — match both.
-    if ContentType.FORUM_TOPIC_EDITED.value in content_type.lower():
-        # The rename messenger — let every client apply the new title first.
-        await asyncio.sleep(_TOPIC_EDIT_PLAQUE_DELAY_S)
     try:
         await bot.delete_message(chat_id=chat_id, message_id=message_id)
     except TelegramRetryAfter as exc:
