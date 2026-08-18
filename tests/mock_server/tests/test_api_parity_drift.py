@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[3]
-_PROD_DIRS = (_ROOT / "apps", _ROOT / "libs")
+_PROD_DIRS = (_ROOT / "apps", _ROOT / "libs", _ROOT / "tooling")
 _SERVER = _ROOT / "tests" / "mock_server" / "server.py"
 
 # A Bot call site: the receiver is `bot` / `_bot`, optionally reached through a dotted
