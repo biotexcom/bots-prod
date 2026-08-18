@@ -24,6 +24,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -314,7 +315,11 @@ async def _main(argv: Sequence[str] | None = None) -> int:
         logger.error("trigger_bank_empty", banks=str(args.banks))
         return 1
 
-    workdir = args.workdir or args.out.parent / ".harness"
+    # OUTSIDE the repo by default. It used to default to `out.parent/.harness`,
+    # which put a machine-specific absolute symlink into the committed baseline
+    # directory (caught by `git show --stat` on the T13 commit). The harness is
+    # throwaway by definition, so it belongs in the system temp dir.
+    workdir = args.workdir or Path(tempfile.gettempdir()) / "trigger-bank-harness"
     project = build_harness(args.skills_dir, workdir)
     answers = await run_bank(
         questions,
