@@ -205,3 +205,65 @@ def test_a_shadow_bundle_is_not_an_estate_artifact(tmp_path: Path) -> None:
 
     assert ".claude/hooks/demo-gate.sh" in paths
     assert not any("shadows/" in path for path in paths)
+
+
+def test_parts_are_registered_under_their_head(tmp_path: Path) -> None:
+    """A3.1: the checker only ever read a directory's SKILL.md, so every other
+    markdown file under a skill was invisible to rot and symbol drift."""
+    repo, home = _fixture_tree(tmp_path)
+    _write(repo / ".claude/skills/dev-plan/file-map.md")
+    _write(home / "skills/good/references/deep.md")
+
+    by_path = {s.path: s for s in enumerate_estate(repo, home)}
+
+    part = by_path[".claude/skills/dev-plan/file-map.md"]
+    assert part.kind is Kind.SKILL
+    assert part.parent_path == ".claude/skills/dev-plan"
+    assert part.rot_speed is None, "a part is clockless until f7b sets its clock"
+    home_part = by_path[str(home / "skills/good/references/deep.md")]
+    assert home_part.parent_path == str(home / "skills/good")
+    assert home_part.rot_speed is None
+    # The head's category is inherited, or f7b's per-part clock would be
+    # unreachable: the passport queue asks for knowledge AND a clock (T6).
+    assert part.category == "process"
+    assert home_part.category == "knowledge"
+
+
+def test_a_head_is_always_seeded_before_its_parts(tmp_path: Path) -> None:
+    """The upsert resolves `parent_path` against rows that already exist, so
+    the walk's ORDER is what keeps a part from landing unowned."""
+    repo, home = _fixture_tree(tmp_path)
+    _write(repo / ".claude/skills/dev-plan/file-map.md")
+
+    paths = [s.path for s in enumerate_estate(repo, home)]
+
+    assert paths.index(".claude/skills/dev-plan") < paths.index(
+        ".claude/skills/dev-plan/file-map.md"
+    )
+
+
+def test_a_markdown_file_outside_every_head_is_not_a_part(tmp_path: Path) -> None:
+    """The 79 `*-workspace` files: a directory with no SKILL.md is not a skill,
+    so its markdown belongs to no head and is never registered."""
+    repo, home = _fixture_tree(tmp_path)
+    _write(home / "skills/bad-workspace/notes.md")
+
+    paths = {s.path for s in enumerate_estate(repo, home)}
+
+    assert str(home / "skills/bad-workspace/notes.md") not in paths
+
+
+def test_a_prod_skill_gets_no_parts(tmp_path: Path) -> None:
+    """CONTROL (green before and after) — §C15: `door_brain` is closed, so a
+    prod part would be an artifact the machine may never repair.
+
+    Zero prod parts exist today, which is exactly why the rule can only be
+    seen here.
+    """
+    repo, home = _fixture_tree(tmp_path)
+    _write(repo / "ai/surfaces/qa-assistant/call/skills/s1/extra.md")
+
+    paths = {s.path for s in enumerate_estate(repo, home)}
+
+    assert "ai/surfaces/qa-assistant/call/skills/s1" in paths
+    assert "ai/surfaces/qa-assistant/call/skills/s1/extra.md" not in paths

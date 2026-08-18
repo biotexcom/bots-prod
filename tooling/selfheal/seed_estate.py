@@ -100,6 +100,41 @@ def _repo_seed(
     )
 
 
+def _part_seeds(
+    head_dir: Path, *, head_path: str, category: str | None, repo_root: Path | None
+) -> list[ArtifactSeed]:
+    """Every markdown part hanging off one skill head, clockless by default.
+
+    A3.1/A3.4: the checker only ever read a directory's SKILL.md, so the parts
+    were invisible to rot and symbol drift. They are registered with NO clock —
+    a part whose volatile facts are pointers cannot rot, and f7b sets a clock
+    per part deliberately (f7a only makes the clock recordable).
+
+    The head's CATEGORY is inherited, because the passport queue asks for a
+    knowledge skill WITH a clock: a category-less part could never be audited
+    even after f7b clocked it, which would make the clock unreachable.
+
+    `repo_root` is None for the HOME loop, whose paths are absolute; it builds
+    ArtifactSeed directly rather than going through `_repo_seed`, which is
+    repo-relative by contract.
+    """
+    return [
+        ArtifactSeed(
+            path=(
+                part.relative_to(repo_root).as_posix()
+                if repo_root is not None
+                else str(part)
+            ),
+            world=World.DEV,
+            kind=Kind.SKILL,
+            category=category,
+            parent_path=head_path,
+        )
+        for part in sorted(head_dir.rglob("*.md"))
+        if part.name != "SKILL.md"
+    ]
+
+
 def _tool_seeds(repo_root: Path) -> list[ArtifactSeed]:
     """Machine-auxiliary tooling, ONE artifact per top-level dir.
 
@@ -164,13 +199,24 @@ def enumerate_estate(repo_root: Path, home: Path) -> tuple[ArtifactSeed, ...]:
         seeds.append(_repo_seed(repo_root, command, world=World.DEV, kind=Kind.COMMAND))
     seeds.extend(_hook_seeds(repo_root, covered))
     for skill in sorted(repo_root.glob(".claude/skills/*/SKILL.md")):
+        category = _project_skill_category(skill.parent.name)
         seeds.append(
             _repo_seed(
                 repo_root,
                 skill.parent,
                 world=World.DEV,
                 kind=Kind.SKILL,
-                category=_project_skill_category(skill.parent.name),
+                category=category,
+            )
+        )
+        # Immediately after its head, never in a second pass: the upsert
+        # resolves `parent_path` against rows that already exist.
+        seeds.extend(
+            _part_seeds(
+                skill.parent,
+                head_path=skill.parent.relative_to(repo_root).as_posix(),
+                category=category,
+                repo_root=repo_root,
             )
         )
     seeds.extend(_tool_seeds(repo_root))
@@ -180,17 +226,26 @@ def enumerate_estate(repo_root: Path, home: Path) -> tuple[ArtifactSeed, ...]:
 
     for skill in sorted(home.glob("skills/*/SKILL.md")):
         name = skill.parent.name
+        category = "utility" if name in _UTILITY_GLOBAL_SKILLS else "knowledge"
         seeds.append(
             ArtifactSeed(
                 path=str(skill.parent),
                 world=World.DEV,
                 kind=Kind.SKILL,
-                category=("utility" if name in _UTILITY_GLOBAL_SKILLS else "knowledge"),
+                category=category,
                 rot_speed=_ROT.get(name, RotSpeed.SLOW),
                 verified_version=(
                     _PASSPORT_VERSION if name == "postgres-patterns" else None
                 ),
                 verified_at=(_PASSPORT_AT if name == "postgres-patterns" else None),
+            )
+        )
+        seeds.extend(
+            _part_seeds(
+                skill.parent,
+                head_path=str(skill.parent),
+                category=category,
+                repo_root=None,
             )
         )
 
@@ -317,6 +372,10 @@ async def seed_estate(
             changed_by="f1-seed",
         )
     await _seed_missing_doors(store)
+    logger.info(
+        "estate_parts_registered",
+        count=sum(1 for seed in seeds if seed.parent_path is not None),
+    )
     logger.info("estate_seed_completed", run_label="f1-provision", rows=len(seeds))
     return len(seeds)
 
