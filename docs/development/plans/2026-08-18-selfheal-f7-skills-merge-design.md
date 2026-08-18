@@ -45,6 +45,13 @@ Everything below serves that number.
   button — a plugin brings hooks, commands and MCP servers, not just skills.
 - **Invocation count is a witness, not a judge.** The second witness is the
   owner's pin (below).
+- **Folder names take the vendor's gerund form** (owner, 2026-08-18). D11's
+  `python` / `webapp` / `infra` fall in the guide's own "avoid" list — "overly
+  generic: `documents`, `data`, `files`" — and the name feeds selection, which
+  is the entire point of the phase. Target: `writing-python`,
+  `building-webapps`, `running-infra`, `building-telegram-bots`,
+  `running-the-dev-cycle` (exact wording set at authoring time via
+  `skill-creator`, which owns naming and description together).
 
 ## The estate as it stands, 2026-08-18
 
@@ -132,6 +139,57 @@ Excel files", never "I can help you"), ≤1,024 characters, and it must state BO
 what the skill does AND when to use it, with the trigger words a session would
 actually use. "The description is critical for skill selection: Claude uses it to
 choose the right Skill from potentially 100+ available Skills."
+
+# 0b. How Claude Code actually loads skills — four facts that change the plan
+
+From the Claude Code skills reference, fetched 2026-08-18. Each of these was
+either unknown to this brief or contradicted it.
+
+**0b.1 PERSONAL OVERRIDES PROJECT.** "Across levels, enterprise overrides
+personal, and personal overrides project… with a `deploy` skill in both
+`~/.claude/skills/` and your project's `.claude/skills/`, `/deploy` runs the
+personal one."
+
+This is a landmine under F3. Keeping the old home copies "a week as insurance"
+would mean the migrated copies are SHADOWED for that week — every session would
+still load the old ones, the probe bank would measure the old estate, and the
+phase would look inert. The old location must be emptied in the same step that
+fills the new one; the restore point (`~/.claude` commit `2101ccd`) is the
+insurance, not a live parallel copy.
+
+**0b.2 A skill entry may be a SYMLINK.** "A `<skill-name>` entry in the
+enterprise, personal, or project locations can be a symlink to a directory
+elsewhere on disk. Claude Code follows the symlink and reads `SKILL.md` from the
+target directory, and if the same target is reachable from more than one
+location, Claude Code loads the skill once."
+
+This reopens the cost the owner accepted in decision 2 — losing the skills in
+other projects — and removes it. `~/.claude/skills/writing-python` →
+`/root/clinic-bot/.claude/skills/writing-python` gives one source of truth in
+git AND availability everywhere, with no double-loading. Offer it to the owner;
+it is strictly better than deletion unless he wants the isolation.
+
+**0b.3 Cloud and routine sessions never read personal skills.** "Cowork sessions
+and cloud sessions, including routines, don't read `~/.claude/skills/` on your
+machine… you can instead commit the skill to the repository's
+`.claude/skills/`." A skill that lives only in the home directory is invisible
+to every scheduled or remote run. That is an argument FOR the move that this
+brief did not have.
+
+**0b.4 Visibility is per skill, in four states — not all-or-nothing.**
+`skillOverrides` in settings takes a skill name and one of `"on"`,
+`"name-only"` (name listed, description withheld), `"user-invocable-only"`
+(hidden from Claude, still typable by the owner) or `"off"`.
+
+Two consequences. First, it corrects this brief's claim that a plugin can only
+be disabled whole — the mechanism is per skill, and its stated use case is
+"skills whose SKILL.md you don't want to edit, such as ones checked into a
+shared project repo" (whether the key accepts a `plugin:skill` namespaced name
+is UNVERIFIED — test before relying on it). Second, `"user-invocable-only"` is a
+sharper answer than the pin for one class of "rare but critical": `pre-mortem`
+stays typable as `/pre-mortem` while costing zero description budget. The pin
+(G2) still governs whether the MACHINE may retire something; these two solve
+different halves.
 
 # A. Before any file moves
 
@@ -240,6 +298,16 @@ forward, rule 0.1 forbids part→part links outright: a part that needs another
 part's content is a signal the split was cut in the wrong place.
 
 **C3. Repoint everything from A2, then lock it with a zero-broken-links guard.**
+MkDocs' validation tree is the checklist of what such a guard must actually
+cover, and it is wider than "the file exists": `links.not_found` (target
+missing), `links.anchors` (heading anchor missing — a link to a section that was
+renamed during the split), `links.absolute_links` (absolute paths that break on
+a move) and `links.unrecognized_links` (malformed relative paths). Their strict
+mode "halt[s] processing when a warning is raised", which is the behaviour ours
+needs in CI: a broken reference fails the run rather than printing a warning
+nobody reads. Anchors matter most for us — splitting a 2,756-line file into
+parts renames headings wholesale, and a link to `#connection-pooling` that
+silently points at nothing is exactly the failure C3 exists to catch.
 
 # D. Content
 
@@ -346,8 +414,16 @@ non-atomically". Our equivalent is a stub left at the old path pointing at the
 new one, which decouples the move from the repointing and removes F1's sharpest
 edge. The stubs are deleted in this same cleanup step.
 
-**F3. Decide the fate of the emptied home dirs** — delete immediately, or keep
-a week as insurance until the moved copies have proven themselves.
+**F3. The home location is emptied in the SAME step that fills the repo.**
+Not a decision any more — rule 0b.1 settles it: personal overrides project, so a
+"week of insurance" is a week of the old copies silently winning. The insurance
+is the restore point, not a live parallel copy.
+
+What replaces it is the owner's choice between two end states (rule 0b.2):
+- **empty** — the skills exist only in this repo, other projects lose them
+  (decision 2 as originally taken);
+- **symlinked** — `~/.claude/skills/<name>` points at the repo copy, so other
+  projects keep them with no second source of truth and no double-load.
 
 **F4. Delete the home lane after — not before.** Dead code that still runs is
 the ruler's own principle 4 (DEAD: an artifact nothing invokes), and Google's
