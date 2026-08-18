@@ -4,12 +4,14 @@
 self-repair machine…)» → "selfheal-f7a — custody tooling".
 **Design:** `docs/development/plans/2026-08-18-selfheal-f7a-custody-tooling-design.md`
 (READ FIRST — the full spec; §A7 grill + §A8 self-review are part of it).
-**Plan:** — not written yet.
+**Plan:** `docs/development/plans/2026-08-18-selfheal-f7a-custody-tooling-plan.md`
+(READ IN FULL — twenty tasks; §1 carries the measured baseline, §3 the fifteen
+resolved ambiguities, §8 the gate).
 
 ## Checklist
 - [x] Design · commit `e7f0a2fbf` (doc authored/settled earlier same day:
   `053b44a36` second edition after three reviews, `b39a46c18` pair self-review)
-- [ ] Plan · commit `<hash>`
+- [x] Plan · commit `e0aa5ce6d`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
@@ -24,14 +26,15 @@ carry `verified_at`/`rot_speed` (the CHECK is f10's, not ours); A6 settled; the
 passport migration script exists, mapping-as-input, tested against a registry copy.
 
 ## LOCKED decisions
+Design-stage (unchanged):
 - Two phases: f7a code / f7b content; f7b starts only after f7a — design header.
 - NOT machine-executed; the machine inherits the MAINTENANCE — design header.
 - Audit selection by truth, not address: `kind='skill' AND category='knowledge'`
-  replaces `is_home_skill(...)` in the passport-queue branch (A1.1). Verified safe on
-  live data — the 24 home knowledge rows already carry `category='knowledge'` (grill
-  A7.4, evidence in the doc).
-- Audit cap 4 → 8 per run — owner's number 2026-08-18; f7b re-counts the still-volatile
-  parts and re-tunes to an eight-week full round (A1, cadence block).
+  replaces `is_home_skill(...)` in the passport-queue branch (A1.1). Verified safe
+  on live data — the 24 home knowledge rows already carry `category='knowledge'`
+  (grill A7.4; re-measured at Plan, `psql -d selfheal` group-by in plan §1).
+- Audit cap 4 → 8 per run — owner's number 2026-08-18; f7b re-counts the
+  still-volatile parts and re-tunes to an eight-week full round.
 - Command freshness splits: the RECORD here, the CHECK in `selfheal-f10` — owner
   2026-08-18 (A5).
 - The old-row → part mapping is f7b-time INPUT DATA; f7a tests the migration script
@@ -40,86 +43,145 @@ passport migration script exists, mapping-as-input, tested against a registry co
 - "Cascade on delete" = `invalid_at` propagation in the retire/sweep path, never an
   `ON DELETE CASCADE` FK (A3.2, grill A7.3).
 - Clockless parts ride the EXISTING mechanism — `rot_speed=NULL` → `_ttl_days` None
-  (checker.py:157–163); registration merely allows NULL per part (A3.4, grill A7.5).
+  (`tooling/selfheal/checker.py:157-163`, re-read at Plan); registration merely
+  allows NULL per part (A3.4, grill A7.5).
+
+Plan-stage (new — the design left each of these open; full reasoning in plan §3):
+- **C3, the phase's load-bearing new rule:** a row with NO clock is off the
+  freshness regime — no TTL finding (already true) AND no passport-audit row (T6
+  adds the second half). It is what makes parts inert until f7b clocks them, what
+  keeps a command's passport unchecked until f10, and what stops 139 fresh part
+  rows from flooding the audit queue.
+- **C1/C2:** repo skills default to `category='knowledge'` with `rot_speed=slow`;
+  `_UTILITY_REPO_SKILLS = {webapp-audit, webapp-lint, webapp-test}` keeps today's
+  three doing-tools where they are. Measured: the flip moves ZERO live rows.
+- **C4:** a part is `kind='skill'` with `parent_id IS NOT NULL` — no new `kind`.
+- **C7:** repo knowledge PASSPORT rows ride the AUDIT lane (one extra disjunct in
+  `_HOME_SKILL_SQL`); their CONTENT fixes stay in the git lane. No new works leg.
+- **C8:** BUILD the trigger runner, do not bend `skill-creator`'s `run_eval.py`.
+- **C9:** the runner measures inside a throwaway project that symlinks only
+  `.claude/skills` — no CLAUDE.md, no hooks, no commands.
+- **C15:** prod skills (`ai/surfaces/qa-assistant/**`, 33 heads, `door_brain`
+  CLOSED) get NO part rows; they have 0 part files today anyway.
 
 ## SCOPE of next step
-Plan stage: turn DoD 1–7 into a zero-context TDD task list over
-`tooling/selfheal/{checker.py,seed_estate.py,db/migrations/}` + `tests/tooling/selfheal/`
-+ `tests/test_skill_size_drift.py`. The plan MUST also: decide A2.3 build-or-bend for
-the probe runner (the design leaves exactly this fork to Plan); task the two grill
-deferrals — a guard test that a head with parts yields no content-scope findings
-beyond its own `SKILL.md` (A7.6), and the description-union guard reading retired
-names from one source of truth, not a hardcoded list (A7.7).
+Execute stage: work the plan's twenty tasks in graph order, one commit each,
+TDD throughout. The zone is `tooling/selfheal/**` (checker · seed_estate · store ·
+engine/{repair_queue,launchers,limits} · a new `migrate_passports.py` · migration
+`009_artifact_parts.sql`), a NEW `tooling/skills/trigger_bank/**` tree,
+`tests/tooling/{selfheal,skills}/**`, `tests/test_skill_size_drift.py`, and — under
+the door contract, its own commit — `.claude/hooks/skill-eval.sh` +
+`tooling/selfheal/batteries/battery-info.sh` + `.claude/approved-config.sha256`.
+Three tasks carry a live action rather than only code: T13 spends real model calls
+(the baseline), T17 edits a hook, T18 rehearses against a DB copy.
 
 ## READ-FIRST
-1. The design doc IN FULL — every A-section is load-bearing; §A7/§A8 carry the
-   evidence for what was verified vs deferred.
-2. `tooling/selfheal/checker.py` (the passport-queue branch ~:270 and `_ttl_days`
-   :157–163) + `tooling/selfheal/seed_estate.py` (`_project_skill_category`,
-   `enumerate_estate`) — the exact code A1/A3 rewrites.
-3. Sibling design `2026-08-18-selfheal-f7b-skills-move-design.md` §4/§5 — the boundary:
-   what f7a must NOT do (content moves, pointer conversion) and what it must leave
-   ready.
-4. `docs/system/tooling/selfheal.md` — the machine's shipped-state spec (C2 split:
-   git-lane fixer has no DB rights — why A1.3's conductor-stamps mechanic is
-   structural).
+1. The PLAN in full — it is the executable document; the design is its source.
+2. The design doc IN FULL (§A7/§A8 carry what was verified vs deferred).
+3. `tooling/selfheal/checker.py` (`run_checker`'s passport branch, `_ttl_days`,
+   `scan_artifact`) + `tooling/selfheal/seed_estate.py` (`_project_skill_category`,
+   `enumerate_estate`, `sweep_vanished`) — the code T3/T5/T6 rewrite.
+4. `tooling/selfheal/engine/{repair_queue.py,home_estate.py,launchers.py}` — the
+   lane split, the audit branch, the launch builder T8 touches.
+5. Sibling design `2026-08-18-selfheal-f7b-skills-move-design.md` §4/§5 — what f7a
+   must NOT do and what it must leave ready.
+6. `docs/system/tooling/selfheal.md` — the shipped-state spec; T19 syncs it, and its
+   «home lane» section states a rule T8 falsifies.
 
 ## GOTCHAS
-- The four `trigger-eval.json` banks live in DELETION-CANDIDATE space (three in home
-  `*-workspace` dirs slated by D11, one in gitignored `others/dry-skill-workspace/`).
-  Harvest FIRST, before any cleanup touches them — 80 written questions die otherwise.
-- The selfheal DB migration number for `parent_id` is a check, not a number:
-  `ls tooling/selfheal/db/migrations/` at Plan time.
-- `tooling/selfheal/**` is EXCLUDED from the artifact registry (the machine never
-  repairs its own engine) — but this is CYCLE work, which the breaker does not gate
-  (`selfheal.md` §Circuit breaker SCOPE); ship through the normal contract.
-- A6's `skill-eval.sh` edit is `door_hook` — battery green in the same change; its
-  `settings.json` registration is the OWNER's button: propose removal in chat, never
-  touch the file.
-- Open repair rows 1002, 1200, 1202 sit in the machine's queue; 1202
-  (`skill_content_stale` on `postgres-patterns`) is the live row A1.4's script must
-  re-point at migration time. Owner's parallel-run decision is still pending (see
-  NOT DONE).
-- Registry counts in the design (70/25, 10/0, 191 parts, 18 over-cap heads) were true
-  2026-08-18; re-derive from the tree/DB at Plan time rather than trusting them —
-  the fourth-bank miss shows why (grill A7.1).
+- **Re-derive every count before you task against it.** The design's "191 part
+  files" is 139 once `*-workspace` files (which belong to no `SKILL.md`) are
+  excluded; the Plan session found it by running the walk, not by re-reading. The
+  same habit applies to anything numeric below.
+- **The selfheal migration number is a CHECK, not a number:**
+  `ls tooling/selfheal/db/migrations/` at Execute time. As of the Plan commit the
+  next free one is 009 — and `tests/tooling/selfheal/test_migrate.py:23`'s
+  `_MIGRATION_FILES` must be bumped in the SAME task or two tests go red.
+- **The four `trigger-eval.json` banks live in deletion-candidate space** (three in
+  home `*-workspace` dirs slated by D11, one in gitignored
+  `others/dry-skill-workspace/`). T11 harvests them FIRST; 80 written questions die
+  otherwise. Verify they are still there before starting:
+  `find ~/.claude /root/clinic-bot/others -name trigger-eval.json`.
+- **`tooling/selfheal/**` is EXCLUDED from the artifact registry** (the machine
+  never repairs its own engine) — but this is CYCLE work, which the breaker does
+  not gate (`selfheal.md` §Circuit breaker SCOPE); ship through the normal contract.
+- **A6's `skill-eval.sh` edit REDS its own battery.** `battery-info.sh` scenarios 3
+  and 4 assert the hook prints `GLOBAL SKILLS` and a `Path:` line — exactly what
+  the edit removes. The battery is that hook's judge and moves with it; record BOTH
+  directions (old battery red against the new hook, new battery green). Re-stamp
+  `.claude/approved-config.sha256`. Its `settings.json` registration is the OWNER's
+  button: propose removal in chat, never touch the file.
+- **Two of the three guards have no live data** (zero anchored `.md#` links, zero
+  retired skill names exist today), so each MUST ship a red-fixture positive
+  control or it goes vacuously green forever.
+- **The T12 runner's one unverified fact** is the `Skill` tool-call input key. The
+  Plan's live probe caught `Bash`/`Read` calls, not a `Skill` call — T12 step 1 is a
+  five-minute probe that prints the real block before the parser is written.
+- **T13 spends real model calls** (80 questions × 3 models) on the shared Max 20x
+  rate limit. Off-hours, `--workers 4`, append-only JSONL so a stall resumes.
+- **T9's side effect:** the cap rises to 8 while `home_skill_budget_usd` stays $8,
+  so at ~$1.5 per audit the BUDGET now binds before the count (≈5 audits). Raise it
+  in chat as a 🟡 row — it is the owner's number, not the session's.
+- **Open repair rows** (re-read them, do not trust this line:
+  `psql -d selfheal -c "SELECT id, status, repair_class FROM repairs WHERE status
+  IN ('open','waiting','shadowing')"`). At Plan time: 1002, 1200, 1202 open; 457,
+  776, 999, 1000, 1001 shadowing. **1202** (`skill_content_stale` on
+  `/root/.claude/skills/postgres-patterns`) is the live row T18's script re-points.
 - The artifacts table already has every column the phase needs EXCEPT `parent_id`
   (`verified_at`, `verified_version`, `rot_speed`, `rot_ttl_days`, `owner_pinned`,
-  `invalid_at` all present — verified live 2026-08-18).
+  `invalid_at`, `has_probe_bank` all present — re-read from `001_init.sql` at Plan).
+- **DB tests need the test-PG container.** `docker compose -f
+  deployment/dev/compose.test.yaml up -d` once, or every selfheal DB test SKIPS and
+  a green run means nothing.
 
-## NOT DONE / residual
-- No code written, no tests, no migration — Design produces the doc only.
-- A2.3 runner build-or-bend NOT decided — explicitly assigned to Plan by the design.
-- The per-model baseline (A2.5) NOT run — Execute work; one-time cost on the shared
-  Max 20x rate limit, run outside the owner's hours (grill A7.8).
-- The owner has NOT re-read the post-grill doc edits (this session's `e7f0a2fbf`);
-  his veto channel is post-hoc per the door contract — flagged in the session's chat
-  findings table.
-- Owner decision still OPEN from 2026-08-18 earlier session: run the machine's repair
-  queue (rows 1002/1200/1202) in parallel with f7a, or defer — restated in chat, not
-  decided here.
-- Selfheal observations journaled this session: 1 (repair 1207 — recovered 10
-  double-encoded `repairs.meta` rows to jsonb objects; unrelated to f7a content, done
-  as the session's Tier-1 repair while rendering the run-94 report).
+## NOT DONE / residual (mandatory)
+- No code, no tests, no migration written — Plan produces the plan only.
+- The `Skill` tool-call input key is NOT verified (see GOTCHAS) — flagged in the
+  plan §4 as the phase's single unverifiable-at-Plan fact with its probe step.
+- The per-model baseline (A2.5) NOT run — it is T13, Execute work.
+- `artifacts.has_probe_bank` still has no writer even though four banks land in the
+  repo at T11 — deliberately out of scope, journaled at T20.
+- The owner has NOT re-read the post-grill design edits (`e7f0a2fbf`) or this plan;
+  his veto channel is post-hoc per the door contract.
+- Owner decision still OPEN from the 2026-08-18 earlier session: run the machine's
+  repair queue (1002/1200/1202) in parallel with f7a, or defer. Unchanged.
+- `home_skill_budget_usd` ($8) vs the raised cap (8 audits) — NOT resolved here; it
+  is an owner number and rides to chat as a 🟡 row.
+- Selfheal observations journaled this session: **0** — the Plan stage tripped over
+  nothing broken; the three findings it produced (the design's 191-vs-139 count,
+  the budget/cap interaction, `has_probe_bank`'s missing writer) are journaled by
+  T20 at Execute, where they belong to a landed change.
 
-## Self-review
-- MISS caught in-stage: earlier editions counted probe banks by re-reading the doc,
-  not re-measuring the tree — the fourth bank surfaced only on `find`. Actionable
-  habit for Plan: re-derive every count named in GOTCHAS before tasking against it.
-- TWICE: the render set for the selfheal report was first drafted from a hand query,
-  then re-derived from `mark_report_shown`'s own WHERE clause — the second derivation
-  is the only correct one; recorded so the next report renderer starts there.
-- SIMPLER: nothing — the stage's deltas were already minimal.
-- TIME leak: locating the report stamping entrypoint (`open_selfheal_pool` naming)
-  cost one failed import; the usage lives in `docs/system/tooling/selfheal.md`
-  §Journaling — read it first next time.
+## Self-review (mandatory)
+- **MISS caught in-stage:** the self-verify gate found `test_migrate.py`'s
+  `_MIGRATION_FILES = 8` only because BLAST-GREP was RUN rather than reasoned
+  about — the first draft asserted "the migration count is not pinned anywhere".
+  Habit for Execute: run the grep, then write the sentence.
+- **MISS caught in-stage (2):** the first draft said `_part_seeds` is called from
+  "both skill loops" — there are THREE (repo, home, prod). Reading a function
+  against ITSELF, not only against the design, is what surfaced it.
+- **TWICE:** the reuse-catalog step was started as a full 15-shard read before the
+  `dry` skill's own zone-scope carve-out turned out to cover exactly this case
+  (`tooling/`-only zone + a zero-hit probe). Reading the skill's §4 first would have
+  saved the detour — worth ~35k tokens next time.
+- **SIMPLER:** three separate design asks (clockless parts, command records, no
+  audit stampede) collapsed into ONE rule (§C3). Looking for the shared root before
+  writing three mechanisms is the reusable move.
+- **TIME leak:** the first live `claude -p` probe was piped through `head -c`, so
+  its output was truncated and the run had to be repeated to capture the stream —
+  redirect to a file first, inspect second.
 
 ## NEXT
-Plan — invoke `dev-plan` → `docs/development/plans/2026-08-18-selfheal-f7a-custody-tooling-plan.md`
-(fresh `/clear`'d session; session model per `.claude/rules/agent-models.md` = Opus 5 + xhigh).
+Execute — invoke `dev-execute` → work the plan's T1…T20 in graph order, one commit
+per task (fresh `/clear`'d session; session model per `.claude/rules/agent-models.md`
+= Opus 5 + xhigh).
 
 ## OUT of scope
-- ANY skill content move, split, or pointer conversion — f7b's.
-- Command probes / the check that fills command passports — f10's.
-- `settings.json` — owner's button, forever.
-- `~/.claude` estate content beyond READING the probe banks.
+- ANY skill content move, split, rename or pointer conversion — f7b's.
+- Authoring the four group `SKILL.md` index files — f7b's.
+- The COMMAND freshness CHECK (a probe per command) — `selfheal-f10`'s.
+- Deleting the `*-workspace` dirs or the broken `supabase-postgres-best-practices`
+  symlink — f7b B6's; f7a only COPIES their banks out.
+- `.claude/settings.json` — owner's button, forever.
+- `~/.claude` estate content beyond READING the probe banks and the skills the
+  baseline measures.
