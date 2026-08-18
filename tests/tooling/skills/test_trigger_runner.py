@@ -10,6 +10,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
+
 from tooling.skills.trigger_bank.runner import (
     Answer,
     BankQuestion,
@@ -128,6 +131,46 @@ def test_a_failed_session_is_recorded_wrong_never_dropped() -> None:
 
     assert answer.correct is False
     assert answer.error == "timeout"
+
+
+def test_an_errored_negative_question_still_scores_wrong() -> None:
+    """Mutation killer: without the `error` guard in `correct`, a crashed
+    NEGATIVE question (nothing opened, should_trigger=False) reads as a true
+    negative and scores correct — the one shape the test above cannot see."""
+    question = BankQuestion("q", should_trigger=False, target="dry")
+
+    assert Answer(question, (), "haiku", error="exit 1").correct is False
+
+
+@given(lines=st.lists(st.text(max_size=200), max_size=30))
+def test_skills_opened_never_raises_and_never_repeats(lines: list[str]) -> None:
+    """The parser reads a subprocess stream it does not control — arbitrary
+    garbage must be skipped, never fatal, and the result stays repeat-free."""
+    opened = skills_opened(lines)
+
+    assert len(set(opened)) == len(opened)
+
+
+@settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(
+    rows=st.lists(
+        st.tuples(st.text(max_size=40), st.none() | st.sampled_from(["exit 1"])),
+        max_size=20,
+    )
+)
+def test_resume_set_is_exactly_the_error_free_queries(
+    tmp_path: Path, rows: list[tuple[str, str | None]]
+) -> None:
+    """The resume invariant behind the whole top-up workflow: whatever mix of
+    answered and errored rows the file holds, the asked-set is exactly the
+    queries with at least one error-free row."""
+    out = tmp_path / "baseline.jsonl"
+    out.write_text(
+        "".join(json.dumps({"query": q, "error": e}) + "\n" for q, e in rows),
+        encoding="utf-8",
+    )
+
+    assert _already_asked(out) == {q for q, e in rows if e is None}
 
 
 def test_load_bank_names_its_target_from_the_filename(tmp_path: Path) -> None:

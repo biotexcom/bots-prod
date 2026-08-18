@@ -75,6 +75,16 @@ class UnknownArtifact(ValueError):
     """
 
 
+class ConflictingClaim(ValueError):
+    """A target is claimed by several moves without a single dominant owner.
+
+    `Move.dominant`'s contract is "exactly one source may claim a target";
+    resolving the conflict by list order instead would silently pick which
+    passport survives — the same silent-loss failure mode `UnknownArtifact`
+    exists to prevent, so it fails the same loud way.
+    """
+
+
 _LIVE_ID = """\
 SELECT id FROM artifacts WHERE path = $1 AND invalid_at IS NULL
 """
@@ -117,13 +127,24 @@ async def _resolve(pool: asyncpg.Pool, path: str) -> int:
 
 
 def _claims(moves: Sequence[Move]) -> dict[str, Move]:
-    """Which move owns each target — the dominant one when several compete."""
-    owner: dict[str, Move] = {}
+    """Which move owns each target — the single dominant one when several compete."""
+    claimants: dict[str, list[Move]] = {}
     for move in moves:
         for target in move.new_paths:
-            current = owner.get(target)
-            if current is None or (move.dominant and not current.dominant):
-                owner[target] = move
+            claimants.setdefault(target, []).append(move)
+    owner: dict[str, Move] = {}
+    for target, movers in claimants.items():
+        if len(movers) == 1:
+            owner[target] = movers[0]
+            continue
+        dominant = [move for move in movers if move.dominant]
+        if len(dominant) != 1:
+            raise ConflictingClaim(
+                f"{target!r} is claimed by {len(movers)} moves with "
+                f"{len(dominant)} dominant sources — exactly one source "
+                "may claim a target"
+            )
+        owner[target] = dominant[0]
     return owner
 
 
@@ -224,7 +245,7 @@ async def _main(argv: Sequence[str] | None = None) -> int:
     async with open_selfheal_pool() as pool:
         try:
             report = await migrate_passports(pool, moves, dry_run=not args.apply)
-        except UnknownArtifact:
+        except (UnknownArtifact, ConflictingClaim):
             # Logged where it is handled; the CLI is the handling site.
             logger.exception("passport_migration_failed", mapping=str(args.mapping))
             return 1

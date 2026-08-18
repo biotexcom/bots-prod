@@ -17,7 +17,7 @@ import asyncpg
 import pytest
 
 from tooling.selfheal.db.migrate import run_selfheal_migrations
-from tooling.selfheal.migrate_passports import Move, migrate_passports
+from tooling.selfheal.migrate_passports import Move, _claims, migrate_passports
 from tooling.selfheal.model import FoundBy, Kind, RepairStatus, RotSpeed, World
 from tooling.selfheal.store import ArtifactSeed, RepairSeed, SelfhealStore
 
@@ -228,6 +228,32 @@ async def test_an_unknown_old_path_raises_instead_of_silently_skipping(
     with pytest.raises(ValueError, match="no live artifact"):
         await migrate_passports(
             selfheal_pool, [Move("/home/never", (".claude/skills/g/x.md",))]
+        )
+
+
+def test_two_dominant_claims_for_one_target_raise() -> None:
+    """`Move.dominant`'s contract — exactly one source may claim a target —
+    is ENFORCED, not hoped: last-dominant-wins would silently pick which
+    passport survives, and a silent pick is the failure mode this whole
+    script exists to prevent."""
+    with pytest.raises(ValueError, match="dominant"):
+        _claims(
+            [
+                Move("/home/a", (".claude/skills/g/m.md",), dominant=True),
+                Move("/home/b", (".claude/skills/g/m.md",), dominant=True),
+            ]
+        )
+
+
+def test_shared_target_with_no_dominant_source_raises() -> None:
+    """Several sources feeding one part with NONE flagged dominant is
+    list-order roulette — the mapping must say which stamp the part gets."""
+    with pytest.raises(ValueError, match="dominant"):
+        _claims(
+            [
+                Move("/home/a", (".claude/skills/g/m.md",)),
+                Move("/home/b", (".claude/skills/g/m.md",)),
+            ]
         )
 
 

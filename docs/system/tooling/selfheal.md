@@ -291,9 +291,9 @@ use, and burned both attempts on `repair_fixer_made_no_commit`.
 absolute". `repair_queue.py::_HOME_SKILL_SQL` reads:
 
 ```
-a.kind = 'skill' AND (a.path LIKE '/%'
-                      OR (a.category = 'knowledge'
-                          AND r.repair_class = ANY($2::text[])))
+COALESCE(a.kind = 'skill' AND (a.path LIKE '/%'
+                               OR (a.category = 'knowledge'
+                                   AND r.repair_class = ANY($2::text[]))), FALSE)
 ```
 
 with `$2 = sorted(PASSPORT_CLASSES)`. Still ONE predicate spliced into both queue reads
