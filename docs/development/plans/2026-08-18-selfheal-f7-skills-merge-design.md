@@ -15,8 +15,8 @@ below is a widening of machinery that already exists and is already wired:
 `artifacts` table (its `owner_pinned` and `invalid_at` columns are present and
 unused/newly used), `miner.mine_window` (already parses skill invocations, just
 drops plugin-prefixed names), `tests/test_skill_size_drift.py` (already holds
-the 250 cap, only its scope changes), and the `skill-creator` / `writing-skills`
-plugins for authoring. The one genuinely new artifact is the trigger probe bank
+the 250 cap, only its scope changes), and the `skill-creator` plugin for
+authoring (`writing-skills` is optional — rule 0.4). The one genuinely new artifact is the trigger probe bank
 (A4), and it is a data file for an existing runner, not a component. Ladder rung
 1 — extend in place.
 
@@ -99,6 +99,40 @@ registry, for runtime tools, with no overlap in storage, lifecycle or readers.
 The duplicate families are all in the bot's render layer. No extraction moment
 is triggered by this phase.
 
+# 0. Rules from the platform vendor — non-negotiable
+
+Anthropic's own skill-authoring guide (fetched 2026-08-18) settles four things
+this brief previously left to taste. Where it and D11 disagree, it wins.
+
+**0.1 One level of references, always.** "Claude may partially read files when
+they're referenced from other referenced files… might use `head -100` to preview
+content rather than reading entire files, resulting in incomplete information."
+So: head → part, and nothing deeper. A part must never link to another part.
+This is what makes ~50 flat parts under `infra` correct rather than reckless.
+
+**0.2 A table of contents in every file over 100 lines.** "This ensures Claude
+can see the full scope of available information even when previewing with
+partial reads." Our parts are capped at 250, so effectively every part carries
+one.
+
+**0.3 The 250-line cap is OURS, and it is stricter than theirs.** The vendor says
+"keep SKILL.md body under 500 lines for optimal performance". The owner keeps
+250 (2026-08-18). Record it as a house rule so no later session "corrects" it to
+500 thinking it found a violation.
+
+**0.4 `skill-creator` is required; `writing-skills` is not.** The vendor is
+explicit: "Claude models understand the Skill format and structure natively. You
+don't need special system prompts or a 'writing skills' skill." `skill-creator`
+still earns its place — it owns structure and the `description` field. The
+superpowers `writing-skills` guide is a house style preference, optional, and
+must never be run in a way that can contradict `skill-creator`.
+
+**0.5 Description rules, enforced per merged skill.** Third person ("Processes
+Excel files", never "I can help you"), ≤1,024 characters, and it must state BOTH
+what the skill does AND when to use it, with the trigger words a session would
+actually use. "The description is critical for skill selection: Claude uses it to
+choose the right Skill from potentially 100+ available Skills."
+
 # A. Before any file moves
 
 **A1. Cut first, move second.**
@@ -120,11 +154,23 @@ what you already broke.
 three ways. Count the duplicated text mechanically. The answer decides what this
 phase produces: real compression, or twelve folders relocated into one.
 
-**A4. Build the trigger probe bank BEFORE, and record its baseline.**
-Ten to twenty real questions, each with the skill that should answer it. Run it
-now and keep the result. Without a baseline there is nothing to compare against
-afterwards, and the phase's biggest risk — making knowledge undiscoverable — is
-unmeasurable.
+**A4. Build the trigger probe bank FIRST — before any merging, splitting or
+writing.** This is not preparation, it is the phase's first task. The vendor is
+unambiguous: "Create evaluations BEFORE writing extensive documentation. This
+ensures your Skill solves real problems rather than documenting imagined ones."
+Their five-step loop is exactly what this phase needs — identify gaps, create
+scenarios, **establish a baseline**, write minimal content, iterate.
+
+Concretely:
+- **at least three probes per merged skill** (vendor checklist), so 15+ total,
+  not "ten to twenty" spread thin;
+- each probe is a real question plus the expected behaviour, in their shape:
+  `{"skills": [...], "query": "...", "expected_behavior": ["..."]}`;
+- **run the whole bank against today's estate and keep the result.** Without
+  that number the phase cannot prove it did not make knowledge harder to find,
+  which is its single largest risk;
+- **run it on Haiku, Sonnet and Opus.** "What works perfectly for Opus might
+  need more detail for Haiku." Our surfaces use all three.
 
 # B. Registry: it currently sees only the heads
 
@@ -133,24 +179,65 @@ unmeasurable.
 191 part files on disk today are invisible: no passport, no rot check, no report
 line. After the split there will be 400+.
 
-**B2. A passport per part** — what was verified, against which source, when.
+**B2. A passport per part — and the passport must NAME what it covers.**
+Today one passport sits on the head and implicitly claims the whole tree
+underneath it, which is a claim it cannot back: nobody verified 2,700 lines in
+one sitting. Supply-chain attestation solved this shape already — SLSA
+provenance carries an explicit `subject` field naming the artifact(s) the
+attestation is about, and one attestation may describe "one or more artifacts"
+so long as it says which. Same rule here: either one passport per part, or one
+passport that lists its subjects by name. An unnamed scope is an unverifiable
+claim.
 
-**B3. A parent link, part → head.**
-The registry is flat. Without it nothing can answer "what state is this skill in
-as a whole", and retiring a skill leaves its parts orphaned.
+**B3. A parent link, part → head — with cascade and an orphan escape.**
+The registry is flat, so nothing can answer "what state is this skill in as a
+whole", and retiring a head leaves its parts behind. Kubernetes' owner
+references are the settled shape: dependents carry a reference to their owner,
+and deleting the owner performs "cascading deletion" of the dependents — with an
+explicit option to ORPHAN them instead when that is what you want. Both halves
+are needed: a head retired because it was superseded should take its parts with
+it; a head split into a new home should be able to leave them.
 
-**B4. A freshness clock per part.**
-`infra/docker.md` rots when Docker ships; `infra/postgres.md` when Postgres
-does. One date for the whole skill is a lie about both.
+**B4. Prefer content that cannot rot; clock only what remains.**
+The vendor's rule comes first: "Avoid time-sensitive information — don't include
+information that will become outdated", and the recommended shape is a collapsed
+"old patterns" section rather than a dated claim. Our own ruler says the same in
+`.claude/rules/selfheal.md`: a volatile external fact is written as a POINTER to
+its live source, never as restated prose the machine re-fixes at every TTL.
+
+So B4 is two rules, in order:
+1. while splitting, convert every version number, vendor default and API
+   constant into a pointer to where it lives — that content then never rots;
+2. what genuinely must be restated gets its own clock, per part.
+   `infra/docker.md` rots when Docker ships; `infra/postgres.md` when Postgres
+   does. One date for the whole skill is a lie about both.
 
 # C. Links
 
-**C1. Meaningful, stable part names** — not ordinals. A rule that cites
-`python/errors.md` must survive the next re-split.
+**C1. Name a part for what it is ABOUT, and nothing else.**
+A part's path becomes an address quoted by rules, hooks and other skills, so it
+has to survive the next re-split. W3C's "Cool URIs don't change" is the settled
+guidance and it names the traps precisely — every one of which is available to
+us right now:
+- **no status words**: `draft`, `latest`, `new`, `old`. "Documents change status
+  — or there would be no point in producing drafts."
+- **no ordinals or format markers**: `part-3`, `postgres-2.md`. The equivalent of
+  the `.html`/`.cgi` trap: it encodes today's arrangement, not the subject.
+- **leave most information out.** The shortest name that says the subject wins.
 
-**C2. Delete cross-links that become self-links.** `error-handling-patterns`
-points at `try-except` and back; inside one merged `python/` those point at
-themselves. They are removed, not repaired.
+One honest tension, recorded rather than hidden: the same source warns that
+SUBJECT CLASSIFICATION itself rots — "binding yourself to some classification"
+you may later abandon — and our whole target tree is subject classification
+(`python/`, `infra/`). We accept it, because unlike a public URL our addresses
+have a bounded, enumerable set of citers (A2's inventory) and a guard (C3) that
+goes red the moment one breaks. The mitigation is exactly that inventory and
+that guard; without them this tension would be a real objection.
+
+**C2. Delete cross-links that become self-links — and never create new ones.**
+`error-handling-patterns` points at `try-except` and back; inside one merged
+`python/` those point at themselves. They are removed, not repaired. Going
+forward, rule 0.1 forbids part→part links outright: a part that needs another
+part's content is a signal the split was cut in the wrong place.
 
 **C3. Repoint everything from A2, then lock it with a zero-broken-links guard.**
 
@@ -160,24 +247,50 @@ themselves. They are removed, not repaired.
 shortens the description list and leaves 8,745 lines of Python guidance exactly
 as long as before. The merge is only worth doing if duplicates die in it.
 
-**D2. The index is the phase's real deliverable.**
-With ~50 parts under `infra`, the model must pick one from fifty names. Each
-link in the index carries a one-line "open this when…". A list of bare filenames
-returns the reading cost the split just bought — the model opens three parts
-instead of one.
+**D2. The index is the phase's real deliverable — and the vendor gives its shape.**
+With ~50 parts under `infra`, the model must pick one from fifty names. A list of
+bare filenames returns the reading cost the split just bought: the model opens
+three parts instead of one.
+
+Anthropic's "domain-specific organization" pattern is exactly our target and
+shows the head as a router, not prose:
+
+```markdown
+# Infrastructure
+
+**Postgres: indexes, query plans** → reference/postgres-indexes.md
+**Postgres: backups and restore** → reference/postgres-backups.md
+**Docker: compose files and networks** → reference/docker-compose.md
+
+## Quick search
+grep -i "index" reference/postgres-indexes.md
+```
+
+Three things to copy verbatim:
+- **one line per link saying WHEN to open it**, not just what it is;
+- **a grep hint** so a specific term can be found without opening files at all;
+- the head stays short — it is navigation, and its own body counts against the
+  cap like any other file.
+
+Their stated payoff is the number this phase exists for: the other parts "remain
+on the filesystem, consuming zero context tokens until needed".
 
 # E. Authoring and acceptance
 
 **E1. Every skill through `skill-creator`** (installed at
 `/root/.claude/plugins/cache/claude-plugins-official/skill-creator`) — it owns
-structure and, more importantly, the `description`: the single line that decides
-whether a session opens the skill at all.
+structure and, more importantly, the `description`, which must satisfy rule 0.5.
+That single line decides whether a session opens the skill at all.
 
-**E2. Prose through `writing-skills`** (superpowers plugin) — the text has to
-work, not to read well.
+**E2. `writing-skills` is OPTIONAL** (rule 0.4). The vendor states plainly that
+no such skill is needed for Claude to produce a correct skill. Use it if its
+house style helps; never let it override `skill-creator`, and never treat it as
+a gate.
 
 **E3. Re-run the A4 probe bank and compare to the baseline.** A merged skill
 that no longer fires on its own question is a regression, however tidy it looks.
+Per rule 0.5 and the vendor's iteration loop, a failure here is diagnosed at the
+DESCRIPTION first — that is what selection runs on — before touching the body.
 
 # F. Execution order and cleanup
 
@@ -187,6 +300,20 @@ concept of a transaction across rows. A half-migrated estate has both old and
 new names live at once.
 
 **F2. `dev/` last** (owner decision above).
+
+**F2b. A cleanup gate, so the old shape cannot come back.**
+Google's large-scale-change process has four phases and the fourth is CLEANUP —
+"preventing reintroduction of old patterns". Ours: once a skill has moved, a
+guard refuses any new reference to its old name. Without it the estate drifts
+back one careless citation at a time, and C3's zero-broken-links check will not
+catch it — a reference to a name that still exists somewhere is not "broken".
+
+Their other transferable device is the forwarding shim: "type aliasing and
+forwarding functions are invaluable for allowing existing users to continue to
+function while we introduce new systems and migrate users to them
+non-atomically". Our equivalent is a stub left at the old path pointing at the
+new one, which decouples the move from the repointing and removes F1's sharpest
+edge. The stubs are deleted in this same cleanup step.
 
 **F3. Decide the fate of the emptied home dirs** — delete immediately, or keep
 a week as insurance until the moved copies have proven themselves.
@@ -270,8 +397,12 @@ later phase, not part of this one.
 
 1. Five merged skill folders in `.claude/skills`, every file ≤250 lines.
 2. Every file registered with a passport and a parent link; no part invisible.
-3. The A4 probe bank scores no worse than its pre-merge baseline.
-4. Zero broken references, held by a guard.
+3. The A4 probe bank scores no worse than its pre-merge baseline, on all
+   three models it was baselined against.
+4. Zero broken references, held by a guard — plus the cleanup gate of F2b,
+   so an old name cannot be cited again.
+4b. Every file obeys rule 0.1 (no part links to another part) and rule 0.2
+   (a table of contents in every file over 100 lines).
 5. `~/.claude/skills` empty (or scheduled for deletion per F3).
 6. The home lane removed, its tests with it.
 7. D11 corrected where this file contradicts it.
