@@ -245,6 +245,30 @@ stopping Claude from choosing it; `user-invocable: false` does the reverse. Both
 live in the file, so unlike `skillOverrides` they travel with the repo — which
 is what we want for anything the whole estate depends on.
 
+# 0d. Who executes what — the phase is HYBRID, and it cannot be otherwise
+
+The backlog marks ф7 AUTONOMOUS, meaning the Saturday machine performs it rather
+than a human cycle. That is the goal and it holds for the merges themselves —
+but not for the whole phase, for one unavoidable reason: **the machine cannot
+use tooling that does not exist yet**, and building tooling is cycle work.
+
+| # | Who | What |
+|---|---|---|
+| 1 | cycle session | the probe bank (A4): 15 questions written, baseline measured on Haiku/Sonnet/Opus |
+| 2 | cycle session | the tooling: register parts (B1), parent link (B3), link guard with anchors (C3), size-guard scope (A1) |
+| 3 | cycle session | five queue rows, one per folder, each with a probe the verifier can actually pass |
+| 4 | **the machine** | the five merges: split, write the index, repoint links, register, face the verifier, commit |
+| 5 | cycle session | cleanup: empty the home location (F3), delete the home lane (F4) |
+
+Steps 1-3 are a normal Design → Plan → Execute phase. Step 4 is the autonomous
+part. Step 5 is Post-work.
+
+Why step 3 matters more than it looks: a row whose probe cannot mechanically
+answer "done or not" burns both attempts and is salvaged into descendants that
+inherit the same impossibility — runs 89-92 lost ten attempts and four rows to
+exactly that. Each row's probe must check the done-condition directly: every
+file ≤250 lines, one index line per part, registry rows present, guards green.
+
 # A. Before any file moves
 
 **A1. Cut first, move second.**
@@ -555,6 +579,26 @@ importance correlate POSITIVELY here — the everyday tool is called often
 because it is cheap, and the lifeboat sits idle until the day it is the only
 thing that matters.
 
+**G2b. What the machine may and may not decide about a skill's visibility.**
+Three levers exist and they are NOT equivalent:
+
+*MAY — the in-file switches.* `disable-model-invocation`, `user-invocable` and
+`context: fork` live in the SKILL.md frontmatter, behind the open `door_skill`.
+Setting them is part of authoring a skill correctly: a process skill belongs in
+a forked context, a checklist belongs behind the owner's slash command. The
+machine decides these while it writes the merged skill.
+
+*MAY NOT — `skillOverrides`.* It lives in settings, and settings are the owner's
+button. Three independent reasons, any one sufficient: there is no RED behind
+"nobody uses this", so the repair spine cannot reach it; the usage counter is
+demonstrably wrong (G1: zero against 34 real reads), so a machine acting on it
+would blind itself; and it does not work on plugin skills anyway (0b.4). The
+machine COUNTS and REPORTS; the owner switches, from the `/skills` menu.
+
+*MAY NOT — retire a skill for disuse.* Same first reason. Rarity and importance
+correlate positively here (G2), so this is the class of decision where the
+machine's evidence is weakest and the cost of being wrong is highest.
+
 **G3. Wire the three signals a skill can raise.**
 - *needs to exist* — `repeated_lookup` (miner, threshold 3 distinct sessions):
   code exists, findings all-time **zero**. Diagnose before building anything on
@@ -604,6 +648,31 @@ and pass for the wrong reason.
 Run this bank BEFORE any merging and record the score per model (Haiku, Sonnet,
 Opus). That number is the phase's baseline; E3 compares against it. A drop is a
 regression even if every file is tidy and every guard is green.
+
+# Sources — every external claim in this brief, with its address
+
+All fetched 2026-08-18. A later session that doubts a quote should re-read the
+page rather than trust this file: these are living documents and the versions
+they describe move.
+
+| Used for | Source |
+|---|---|
+| §0.1-0.5 · A3 · A4 · D1 · D2 · E1-E3 — skill authoring, 500-line guidance, one-level references, tables of contents, description rules, evaluation-first, the router pattern, "you don't need a writing-skills skill" | Anthropic, *Skill authoring best practices* — https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices |
+| §0b.1-0b.4 · 0c.1-0c.5 · F3 — load locations and precedence, symlinks, cloud/routine sessions, `skillOverrides` states, recurring token cost, compaction truncation, `context: fork`, frontmatter switches | Anthropic, *Extend Claude with skills* (Claude Code) — https://code.claude.com/docs/en/skills |
+| A1 · F1 · F2b · F4 — why an atomic large change shrinks with scale, sharding into independently testable pieces, forwarding shims, the cleanup phase | Winters/Manshreck/Wright, *Software Engineering at Google*, ch. 22 "Large-Scale Changes" — https://abseil.io/resources/swe-book/html/ch22.html |
+| B3 · G2 — owner references, cascading deletion, the orphan option, finalizers as a hard block | Kubernetes, *Garbage Collection* — https://kubernetes.io/docs/concepts/architecture/garbage-collection/ |
+| B2 — an attestation names its `subject`; one attestation may cover several artifacts if it says which | SLSA v1.0, *Provenance* — https://slsa.dev/spec/v1.0/provenance |
+| C1 — why identifiers break: status words, ordinals, format markers, subject classification | W3C / Berners-Lee, *Cool URIs don't change* — https://www.w3.org/Provider/Style/URI |
+| C3 — what a link guard must cover: not_found, anchors, absolute, unrecognized; strict mode halting the build | MkDocs, *Configuration* (validation tree) — https://www.mkdocs.org/user-guide/configuration/ |
+| D1 — organise by TYPE, not only by topic; mixing types serves no reader | *Diátaxis* — https://diataxis.fr/ |
+| G1 — a signal never used for its purpose is a candidate for removal | Google, *SRE Book*, "Monitoring Distributed Systems" — https://sre.google/sre-book/monitoring-distributed-systems/ |
+
+Measured on this estate rather than read anywhere (commands, not citations):
+line counts and head sizes · 191 unregistered part files · reference counts per
+skill name (5-16 files) · invocation counter vs real `Read` calls (0 vs 32/34/27
+/22) · plugin invocation counts (superpowers 75, claude-mem 4) ·
+`skillOverrides` behaviour on a plugin skill (tested, does not apply) ·
+`owner_pinned` used 0 of 382 rows · `repeated_lookup` findings all-time zero.
 
 # Definition of done
 
