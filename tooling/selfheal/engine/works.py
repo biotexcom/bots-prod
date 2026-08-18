@@ -20,12 +20,18 @@ import structlog
 
 from tooling.selfheal.engine.claude_proc import run_claude
 from tooling.selfheal.engine.launchers import (
+    Launch,
+    RefusedItem,
     build_checkup_launch,
     build_mock_sync_launch,
+    build_reask_launch,
     build_retro_launch,
     parse_json_result,
 )
-from tooling.selfheal.engine.repair_queue import fetch_artifact_registry
+from tooling.selfheal.engine.repair_queue import (
+    fetch_artifact_registry,
+    probe_is_hermetic,
+)
 from tooling.selfheal.journal_meta import PROMOTION_HITS
 from tooling.selfheal.model import CloseLabel, FoundBy, RepairStatus
 from tooling.selfheal.store import RepairSeed, SelfhealStore
@@ -389,6 +395,51 @@ def _as_text(payload: dict[str, object], key: str) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
+#: The verbs whose payload carries a probe. A verb without one has nothing
+#: here to screen, and must pass through untouched: an author cannot correct
+#: an objection that was never raised.
+_PROBE_VERBS = frozenset({"equip", "cluster", "split"})
+
+
+def screen_items(
+    items: list[dict[str, object]],
+) -> tuple[list[dict[str, object]], list[RefusedItem]]:
+    """Split proposed items into (acceptable, refused-with-a-reason).
+
+    Screens ONE thing — whether the probe can ever pass. A probe that walks
+    into the shared checkout judges a tree the fix was never written to, so
+    the row is unwinnable the moment it is written: runs 89-92 spent ten
+    attempts proving that, and the queue's own gate now refuses such rows.
+    Refusing here instead is what makes the refusal CORRECTABLE — the author
+    is still in the loop and can rewrite it, which it does reliably when told
+    the reason (3 of 3 in a live probe, 2026-08-18).
+
+    Everything else — malformed shapes, unknown verbs, missing fields — is
+    deliberately NOT screened: `ingest_retro` already handles those, and
+    re-asking about an objection the screen never raised would be noise.
+    """
+    kept: list[dict[str, object]] = []
+    refused: list[RefusedItem] = []
+    for item in items:
+        probe = _probe_of(item)
+        if probe is not None and not probe_is_hermetic(probe):
+            refused.append(RefusedItem(item=item, reason="probe_not_hermetic"))
+            continue
+        kept.append(item)
+    return kept, refused
+
+
+def _probe_of(item: dict[str, object]) -> str | None:
+    """The probe a proposed item carries, or None when it carries none."""
+    if not isinstance(item, dict) or len(item) != 1:
+        return None
+    ((verb, payload),) = item.items()
+    if verb not in _PROBE_VERBS or not isinstance(payload, dict):
+        return None
+    probe = payload.get("probe")
+    return probe if isinstance(probe, str) else None
+
+
 async def ingest_mock_sync(
     store: SelfhealStore, items: list[dict[str, object]], run_id: int
 ) -> int:
@@ -433,6 +484,80 @@ async def ingest_checkup(
             },
         )
     return len(items)
+
+
+async def run_one_work(
+    *,
+    name: str,
+    launch: Launch,
+    ingest: Callable[..., Awaitable[int]],
+    store: SelfhealStore,
+    config: ConductorConfig,
+    run_id: int,
+    tally: _Tally,
+    store_meta: SelfhealStore | None = None,
+) -> int:
+    """Run one work, ingest what the queue accepts, re-ask ONCE for the rest.
+
+    A refused item used to be a dead end: the gate caught an unwinnable order
+    and it sat in the queue until a person rewrote it — runs 89-92 lost ten
+    attempts and four rows to exactly that. The author is still available at
+    this point and, handed the reason verbatim, fixes its own probe reliably
+    (3 of 3 in a live probe, 2026-08-18). So the refusal goes back with its
+    reason, once; whatever is still refused after that is a shelf, not a
+    conversation.
+
+    Returns how many rows were written across both rounds.
+    """
+    outcome = await run_claude(launch, claude_bin=config.claude_bin)
+    # Works spend is recorded ON TOP of the repair budget (split accounting):
+    # it is visible, but it never eats Saturday's capacity. Both rounds pay
+    # into it, so a re-ask can never be an unmetered turn.
+    tally.works_cost_usd += outcome.cost_usd
+    tally.works_tokens += outcome.tokens
+    if outcome.session_id is not None and store_meta is not None:
+        try:
+            # Persistence, not auto-resume: the owner can `claude -p -r <id>`
+            # — a FAILED work's session most of all, so this write stays
+            # ahead of the ok-check.
+            await store_meta.merge_run_meta(
+                run_id, {f"{name}_session_id": outcome.session_id}
+            )
+        except asyncpg.PostgresError:
+            logger.exception("work_meta_failed", work=name)
+    if not outcome.ok:
+        logger.warning("work_failed", work=name, error=outcome.error)
+        return 0
+    kept, refused = screen_items(parse_json_result(outcome.result_text))
+    written = await ingest(store, kept, run_id)
+    if not refused:
+        return written
+    logger.info(
+        "work_items_refused",
+        work=name,
+        count=len(refused),
+        reasons=sorted({item.reason for item in refused}),
+    )
+    retry = await run_claude(
+        build_reask_launch(
+            tuple(refused), repo_root=config.repo_root, limits=config.limits
+        ),
+        claude_bin=config.claude_bin,
+    )
+    tally.works_cost_usd += retry.cost_usd
+    tally.works_tokens += retry.tokens
+    if not retry.ok:
+        logger.warning("work_reask_failed", work=name, error=retry.error)
+        return written
+    # The corrected batch is screened too — a correction that still walks into
+    # the checkout is shelved, never ingested on the author's word for it.
+    corrected, still_refused = screen_items(parse_json_result(retry.result_text))
+    written += await ingest(store, corrected, run_id)
+    if still_refused:
+        logger.warning(
+            "work_items_shelved_after_reask", work=name, count=len(still_refused)
+        )
+    return written
 
 
 async def run_works(
@@ -480,27 +605,17 @@ async def run_works(
             logger.info("work_skipped_by_config", work=name)
             continue
         logger.info("work_started", work=name)
-        outcome = await run_claude(launch, claude_bin=config.claude_bin)
-        # Works spend is recorded ON TOP of the repair budget (split
-        # accounting): it is visible, but it never eats Saturday's capacity.
-        tally.works_cost_usd += outcome.cost_usd
-        tally.works_tokens += outcome.tokens
-        if outcome.session_id is not None:
-            try:
-                # Persistence, not auto-resume: the owner can `claude -p -r
-                # <id>` — a FAILED work's session most of all, so this write
-                # stays ahead of the ok-check.
-                await store.merge_run_meta(
-                    run_id, {f"{name}_session_id": outcome.session_id}
-                )
-            except asyncpg.PostgresError:
-                logger.exception("work_meta_failed", work=name)
-        if not outcome.ok:
-            logger.warning("work_failed", work=name, error=outcome.error)
-            continue
+        before = tally.works_cost_usd
         try:
-            written = await ingest(
-                store, parse_json_result(outcome.result_text), run_id
+            written = await run_one_work(
+                name=name,
+                launch=launch,
+                ingest=ingest,
+                store=store,
+                config=config,
+                run_id=run_id,
+                tally=tally,
+                store_meta=store,
             )
         except asyncpg.PostgresError:
             # A DB hiccup degrades ONE leg, with its name on it — never the
@@ -511,5 +626,5 @@ async def run_works(
             "work_completed",
             work=name,
             written=written,
-            cost_usd=outcome.cost_usd,
+            cost_usd=tally.works_cost_usd - before,
         )

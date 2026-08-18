@@ -17,6 +17,7 @@ from tooling.selfheal.engine.launchers import (
     REJECTION_REASON_MAX,
     FixerLane,
     PrescriptionFacts,
+    RefusedItem,
     build_already_satisfied_launch,
     build_checkup_launch,
     build_fixer_launch,
@@ -24,6 +25,7 @@ from tooling.selfheal.engine.launchers import (
     build_mock_sync_launch,
     build_passport_audit_launch,
     build_preflight_launch,
+    build_reask_launch,
     build_retro_launch,
     build_verifier_launch,
     deny_rules_for,
@@ -992,3 +994,36 @@ def test_the_already_satisfied_precheck_has_room_to_read_the_tree() -> None:
 
     turns = int(launch.argv[launch.argv.index("--max-turns") + 1])
     assert turns >= 12, "a tree read needs more than a handful of tool calls"
+
+
+def test_the_reask_launch_hands_back_the_item_and_the_named_reason() -> None:
+    """Re-asking works only if the author is shown WHAT was refused and WHY.
+
+    The pattern is the one structured-output libraries settled on: append the
+    validation error to the conversation — "Please correct the function call;
+    errors encountered: {e}" — so the error message IS the instruction. A
+    bare "rejected, try again" teaches nothing; a live probe on 2026-08-18
+    corrected 3 of 3 non-hermetic probes when handed the reason verbatim.
+    """
+    refused = (
+        RefusedItem(
+            item={
+                "equip": {
+                    "id": 42,
+                    "action": "widen the scan",
+                    "probe": "cmd: cd /root/clinic-bot && pytest -q",
+                }
+            },
+            reason="probe_not_hermetic",
+        ),
+    )
+
+    launch = build_reask_launch(refused, repo_root=Path("/tmp"), limits=FROZEN_LIMITS)
+    prompt = launch.argv[launch.argv.index("-p") + 1]
+
+    assert "probe_not_hermetic" in prompt
+    assert "cd /root/clinic-bot" in prompt, "the author must see its own item"
+    # ...and the reason has to EXPLAIN, not just name itself.
+    assert "worktree" in prompt
+    # One correction round, never a conversation: a second refusal is a shelf.
+    assert "ONE" in prompt or "one" in prompt

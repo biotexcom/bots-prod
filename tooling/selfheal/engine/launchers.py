@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -1309,6 +1310,87 @@ def build_mock_sync_launch(*, repo_root: Path, limits: EngineLimits) -> Launch:
         env_extra={},
         cwd=repo_root,
         timeout_s=limits.retro_timeout_s,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class RefusedItem:
+    """One proposed item the screen would not accept, and WHY.
+
+    The reason is the machine-readable skip name the queue itself would have
+    used, so the author is told exactly what the gate objects to — the
+    re-ask shape structured-output libraries settle on ("Please correct the
+    function call; errors encountered: {e}"), where the validation error IS
+    the correction instruction.
+    """
+
+    item: dict[str, object]
+    reason: str
+
+
+#: What each screen reason MEANS, in the words the author needs to act on.
+#: A bare code teaches nothing; the explanation IS the correction instruction.
+_REASK_REASONS = {
+    "probe_not_hermetic": (
+        "the probe walks into the shared checkout at /root/clinic-bot. A fixer "
+        "works in its own git worktree and the conductor reruns the probe "
+        "THERE, so a probe that cd's to the main checkout judges a tree the fix "
+        "was never written to and reports 'not done' about work that was done. "
+        "Write it to run wherever it is put: repo-relative paths, no absolute "
+        "path into the checkout."
+    ),
+}
+
+_REASK_PROMPT = """\
+You proposed these items for the estate queue and the queue REFUSED them.
+
+{refusals}
+
+Correct each one. A corrected probe must still attest EVERYTHING the original
+attested — do not weaken it to get past the objection, and do not change the
+action.
+
+This is ONE correction round. Anything still refused is shelved for a human,
+so send back only items you have actually fixed.
+
+Your FINAL message must be ONLY a JSON array of corrected items, in the same
+shape you sent them:
+   [{{"equip": {{"id": 42, "action": "...", "probe": "cmd: ..."}}}}]
+An empty array is a valid, honest answer.
+"""
+
+
+def build_reask_launch(
+    refused: Sequence[RefusedItem], *, repo_root: Path, limits: EngineLimits
+) -> Launch:
+    """Hand a work's refused items back to it, with the reason, ONCE.
+
+    The queue's gate already refuses an unwinnable order — but a refusal that
+    goes nowhere is a dead end: the row waits until a human rewrites it. Every
+    structured-output library that solved this feeds the validation error back
+    to the author ("Please correct the function call; errors encountered:
+    {{e}}"), and the error text is what makes the correction possible rather
+    than a guess. Measured here before it was built: handed the reason
+    verbatim, the author corrected 3 of 3 non-hermetic probes (2026-08-18).
+
+    ONE round only. A second refusal means the author cannot fix it, and
+    another turn is spend without evidence it buys anything.
+    """
+    blocks = "\n\n".join(
+        f"REFUSED — {item.reason}\n"
+        f"  why: {_REASK_REASONS.get(item.reason, 'the queue would not accept it')}\n"
+        f"  your item: {json.dumps(item.item, ensure_ascii=False)}"
+        for item in refused
+    )
+    return Launch(
+        argv=_works_argv(
+            _REASK_PROMPT.format(refusals=blocks),
+            model=WORKS_MODEL,
+            budget_usd=limits.mock_sync_budget_usd,
+        ),
+        env_extra={},
+        cwd=repo_root,
+        timeout_s=limits.verifier_timeout_s,
     )
 
 

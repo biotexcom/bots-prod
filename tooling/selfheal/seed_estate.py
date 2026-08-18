@@ -217,6 +217,78 @@ def enumerate_estate(repo_root: Path, home: Path) -> tuple[ArtifactSeed, ...]:
     return tuple(seeds)
 
 
+#: Kinds whose existence is NOT a file on disk. A `package:` row records an
+#: installed plugin and a `memory` row lives behind a door the machine may not
+#: open — neither can be looked up by walking the estate, so neither is ever
+#: swept. Measured before this was written: the naive filesystem check called
+#: 13 package rows dead against 4 real ghosts.
+_UNSWEEPABLE_KINDS = ("package", "memory")
+
+#: How many CONSECUTIVE scans must miss an artifact before it is retired. The
+#: registry is walked while sessions branch, stage and move files, so one
+#: absence is not proof of anything — the container-registry GC docs warn in
+#: their own words that sweeping while the world writes "leads to a corrupted
+#: image". Two in a row is evidence.
+_MISSES_BEFORE_RETIRING = 2
+
+
+async def sweep_vanished(pool: asyncpg.Pool, *, present: set[str]) -> int:
+    """The SWEEP half of mark-and-sweep; returns how many rows were retired.
+
+    `seed_estate` is the MARK phase — it walks the estate and upserts what it
+    finds — and until now nothing ever swept what it did not. The registry
+    could only grow: three skills deleted on 2026-07-21 (`9f33d6381`) were
+    still registered, rot-checked and warned about a month later.
+
+    Nothing is DELETED. A first miss stamps `meta.missing_since`; a second
+    consecutive miss sets `invalid_at`, the column every live query already
+    filters on, so the row stops being work while its history stays readable
+    — Kubernetes' shape, where a doomed object keeps its `deletionTimestamp`
+    and "remains visible through the API until the deletion process is
+    complete". An artifact that reappears has its strike cleared.
+    """
+    rows = await pool.fetch(
+        "SELECT id, path, meta FROM artifacts "
+        "WHERE invalid_at IS NULL AND kind <> ALL($1::text[])",
+        list(_UNSWEEPABLE_KINDS),
+    )
+    retired: list[str] = []
+    for row in rows:
+        if row["path"] in present:
+            # Forgiven: a strike only counts while the absence is unbroken.
+            if (row["meta"] or {}).get("missing_since"):
+                await pool.execute(
+                    "UPDATE artifacts SET meta = meta - 'missing_since' "
+                    "- 'missing_strikes' WHERE id = $1",
+                    row["id"],
+                )
+            continue
+        misses = int((row["meta"] or {}).get("missing_strikes") or 0) + 1
+        if misses < _MISSES_BEFORE_RETIRING:
+            await pool.execute(
+                "UPDATE artifacts SET meta = meta || jsonb_build_object("
+                "  'missing_since', now()::text, 'missing_strikes', $2::int) "
+                "WHERE id = $1",
+                row["id"],
+                misses,
+            )
+            logger.info("estate_artifact_missing", path=row["path"], strikes=misses)
+            continue
+        await pool.execute(
+            "UPDATE artifacts SET invalid_at = now(), "
+            "meta = meta || jsonb_build_object('missing_strikes', $2::int) "
+            "WHERE id = $1",
+            row["id"],
+            misses,
+        )
+        retired.append(row["path"])
+    if retired:
+        # Named, never a count: the owner reads the chat and cannot open the
+        # DB, so "3 artifacts retired" tells him nothing he can act on.
+        logger.warning("estate_artifacts_retired", paths=retired, count=len(retired))
+    return len(retired)
+
+
 async def seed_estate(
     pool: asyncpg.Pool, *, repo_root: Path, home: Path, close_doors: bool = True
 ) -> int:
@@ -233,6 +305,9 @@ async def seed_estate(
     seeds = enumerate_estate(repo_root, home)
     for seed in seeds:
         await store.upsert_artifact(seed)
+    # SWEEP, right after the MARK it depends on: `seeds` IS the mark set, so
+    # the two phases can never read a different tree.
+    await sweep_vanished(pool, present={seed.path for seed in seeds})
     if close_doors:
         await store.set_state(
             "doors",

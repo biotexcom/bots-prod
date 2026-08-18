@@ -719,7 +719,7 @@ async def _defer_run(
     if not may_schedule_retry(await store.get_state(RETRY_SCHEDULED_AT_KEY), now):
         logger.info("retry_already_armed", reason=reason)
         return
-    when = next_retry_at(now)
+    when = next_retry_at(now, reason=reason)
     if await asyncio.to_thread(schedule_retry, run_id, when):
         await store.set_state(
             RETRY_SCHEDULED_AT_KEY,

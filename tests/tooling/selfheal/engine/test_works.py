@@ -3,14 +3,20 @@
 from __future__ import annotations
 
 import asyncio
+import json
+from pathlib import Path
+from types import SimpleNamespace
 
 import asyncpg
+import pytest
 import structlog
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from tooling.selfheal.db.migrate import run_selfheal_migrations
+from tooling.selfheal.engine import conductor as conductor_mod
 from tooling.selfheal.engine import works as works_mod
+from tooling.selfheal.engine.limits import FROZEN_LIMITS
 from tooling.selfheal.model import CloseLabel
 from tooling.selfheal.store import RepairSeed, SelfhealStore
 
@@ -473,3 +479,104 @@ async def test_an_independent_part_breaks_the_chain() -> None:
     # An opted-out part is no link either: the third waits on the FIRST, the
     # last part that actually has to land before it.
     assert third.meta["after"] == 101
+
+
+def test_a_non_hermetic_probe_is_screened_out_with_a_correctable_reason() -> None:
+    """The gate already refuses such a row at the queue; screening it HERE is
+    what makes the refusal correctable.
+
+    Runs 89-92 burned ten attempts on orders whose probe began
+    `cd /root/clinic-bot` — it judges the shared checkout, never the worktree
+    the fix was written to. The queue catches them, but a caught row is a dead
+    end: it sits until a human rewrites it. Catching it at the moment of
+    writing means the author is still there to be asked.
+    """
+    items = [
+        {
+            "equip": {
+                "id": 42,
+                "action": "do X",
+                "probe": "cmd: cd /root/clinic-bot && pytest -q",
+            }
+        },
+        {"equip": {"id": 43, "action": "do Y", "probe": "cmd: pytest -q"}},
+    ]
+
+    kept, refused = works_mod.screen_items(items)  # type: ignore[arg-type]
+
+    assert kept == [items[1]], "the hermetic one goes straight through"
+    assert [r.reason for r in refused] == ["probe_not_hermetic"]
+    assert refused[0].item is items[0]
+
+
+def test_screening_leaves_alone_what_it_has_no_opinion_on() -> None:
+    """Only the probe is screened here. A malformed verb, an unknown verb or a
+    missing field is `ingest_retro`'s business and must not be re-asked — the
+    author cannot fix what the screen never complained about."""
+    items = [
+        {"reject": {"id": 7, "reason": "not a defect"}},
+        {"bot_task": {"id": 8, "reason": "apps/ code"}},
+        {"nonsense": {}},
+    ]
+
+    kept, refused = works_mod.screen_items(items)  # type: ignore[arg-type]
+
+    assert kept == items
+    assert refused == []
+
+
+async def test_a_refused_item_goes_back_to_its_author_once(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The loop, end to end: refuse -> re-ask -> ingest the correction.
+
+    Before this, a refused item was a dead end — the queue's gate caught it
+    and a human rewrote it by hand. The author is right there and fixes it
+    reliably when told why (3 of 3, live, 2026-08-18), so asking costs one
+    cheap turn and saves a person.
+
+    ONE round: the corrected batch is ingested as-is. A second refusal is a
+    shelf, not another conversation.
+    """
+    bad = {
+        "equip": {
+            "id": 42,
+            "action": "widen the scan",
+            "probe": "cmd: cd /root/clinic-bot && pytest -q",
+        }
+    }
+    good = {"equip": {"id": 42, "action": "widen the scan", "probe": "cmd: pytest -q"}}
+    answers = iter([json.dumps([bad]), json.dumps([good])])
+    asked: list[str] = []
+
+    async def _run(launch: object, *, claude_bin: str) -> object:
+        prompt = launch.argv[launch.argv.index("-p") + 1]  # type: ignore[attr-defined]
+        asked.append(prompt)
+        return SimpleNamespace(
+            ok=True,
+            result_text=next(answers),
+            cost_usd=0.1,
+            tokens=10,
+            session_id=None,
+            error=None,
+        )
+
+    store = _RecordingStore()
+    monkeypatch.setattr(works_mod, "run_claude", _run)
+
+    written = await works_mod.run_one_work(
+        name="retro",
+        launch=SimpleNamespace(argv=("claude", "-p", "the retro prompt")),  # type: ignore[arg-type]
+        ingest=works_mod.ingest_retro,
+        store=store,  # type: ignore[arg-type]
+        config=SimpleNamespace(  # type: ignore[arg-type]
+            claude_bin="claude", repo_root=tmp_path, limits=FROZEN_LIMITS
+        ),
+        run_id=1,
+        tally=conductor_mod._Tally(),
+    )
+
+    assert written == 1, "the corrected item lands"
+    assert store.equipped == [(42, "widen the scan", "cmd: pytest -q")]
+    assert len(asked) == 2, "asked once, then re-asked exactly once"
+    assert "probe_not_hermetic" in asked[1]

@@ -131,12 +131,31 @@ RETRY_WINDOW_HOURS = 48
 RETRY_MIN_LEAD_HOURS = 2
 #: Deep night in Kyiv, the same hour the weekly timer fires (timezone.md).
 RETRY_HOUR_KYIV = 3
+#: Deferrals that clear on their own, in minutes. The checkout lock is held
+#: by another live session and released when that session moves on; nothing
+#: about it improves by waiting until morning.
+_MINUTES_NOT_NIGHT = frozenset({"owner_claim_live"})
+
+#: Long enough that a session finishing a commit is not raced, short enough
+#: that the run still happens today.
+_TRANSIENT_RETRY_MINUTES = 15
+
 _RETRY_SERVICE = "selfheal-saturday.service"
 _SYSTEMD_RUN_TIMEOUT_S = 30
 
 
-def next_retry_at(now: datetime) -> datetime:
-    """The next 03:00 Europe/Kyiv at least `RETRY_MIN_LEAD_HOURS` ahead."""
+def next_retry_at(now: datetime, *, reason: str = "") -> datetime:
+    """When to try again — the delay follows the CAUSE, not one fixed hour.
+
+    Two of the three deferral reasons genuinely want deep night: a dead
+    environment needs a person, and a rate limit needs its window to refresh.
+    The third does not. `owner_claim_live` means another session is holding
+    the checkout and will let go in minutes; sending that to 03:00 costs a day
+    for a lock measured in minutes (live, 2026-08-18 — only a watching human
+    kept the work from sliding to the next night).
+    """
+    if reason in _MINUTES_NOT_NIGHT:
+        return now + timedelta(minutes=_TRANSIENT_RETRY_MINUTES)
     local = now.astimezone(KYIV)
     lead = local + timedelta(hours=RETRY_MIN_LEAD_HOURS)
     day = local.date()

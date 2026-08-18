@@ -8,6 +8,7 @@ from pathlib import Path
 import asyncpg
 import pytest
 import pytest_asyncio
+import structlog
 
 from tooling.selfheal import packages
 from tooling.selfheal.db.migrate import run_selfheal_migrations
@@ -825,3 +826,36 @@ async def test_propose_uses_the_installed_sha_against_the_clone_tip(
     assert "is 1 commit(s) behind" in row["red_evidence"]
     assert row["meta"]["seed_key"] == "pkg-skill-creator@claude-plugins-official"
     assert row["meta"]["measured_by"] == "installed_sha"
+
+
+def test_a_marketplace_that_is_not_its_own_checkout_is_named_as_such(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`claude-plugins-official` is not a clone at all — it is a plain
+    directory inside the owner's own `~/.claude` repo (no `.git`, a `.gcs-sha`
+    beside it). Every run therefore ran `git fetch origin` against the OWNER'S
+    repo, got "'origin' does not appear to be a git repository", and filed it
+    as a broken clone.
+
+    The two are different facts and only one of them is ours to act on: a
+    clone with a dead remote is a repair, a directory that was never a clone
+    is a fact about how it was installed. Saying so plainly is the whole fix —
+    the machine must not offer to repair the owner's personal repo.
+    """
+    not_a_clone = tmp_path / "marketplaces" / "installed-by-tarball"
+    not_a_clone.mkdir(parents=True)
+    calls: list[list[str]] = []
+
+    def _spy(argv: list[str], **_: object) -> object:
+        calls.append(argv)
+        raise AssertionError("no git command may run against a non-checkout")
+
+    monkeypatch.setattr(packages, "_run", _spy)
+
+    with structlog.testing.capture_logs() as logs:
+        assert packages.marketplace_drift(not_a_clone) is None
+
+    assert calls == []
+    events = [entry["event"] for entry in logs]
+    assert "marketplace_not_a_checkout" in events
+    assert "marketplace_fetch_failed" not in events

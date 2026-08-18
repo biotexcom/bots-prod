@@ -14,6 +14,7 @@ from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.engine.interlocks import (
     DEFAULT_DOORS,
     DOOR_KEYS,
+    RETRY_HOUR_KYIV,
     RunLockHeldError,
     door_key_for,
     doors_open,
@@ -208,3 +209,26 @@ def test_a_missing_systemd_run_never_kills_the_run(
     monkeypatch.setattr(_SUBPROCESS_RUN, _missing)
 
     assert schedule_retry(42, datetime(2026, 8, 12, 3, tzinfo=KYIV)) is False
+
+
+def test_a_busy_checkout_retries_in_minutes_not_at_the_next_deep_night() -> None:
+    """A transient lock must not cost a day.
+
+    Every deferral used to be sent to the same 03:00 Kyiv slot, which is right
+    for the two that need it — a dead environment needs a person, and a rate
+    limit needs its window to refresh. `owner_claim_live` is neither: another
+    session is holding the checkout and lets go in minutes. On 2026-08-18 that
+    sent a run to the following night, and only a watching human noticed.
+    Retry timing follows the CAUSE, the way any retry policy that survives
+    contact with production does.
+    """
+    now = datetime(2026, 8, 18, 14, 6, tzinfo=UTC)
+
+    busy = next_retry_at(now, reason="owner_claim_live")
+    dead = next_retry_at(now, reason="preflight_dead")
+    limited = next_retry_at(now, reason="preflight_rate_limited")
+
+    assert timedelta(minutes=10) <= busy - now <= timedelta(minutes=30)
+    for deep_night in (dead, limited):
+        assert deep_night.astimezone(KYIV).hour == RETRY_HOUR_KYIV
+        assert deep_night - now > timedelta(hours=2)

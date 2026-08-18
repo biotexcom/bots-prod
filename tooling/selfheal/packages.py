@@ -186,7 +186,19 @@ def marketplace_drift(clone: Path) -> int | None:
     Probed reality: the clones are NOT uniform — `claude-plugins-official`
     has no upstream at all. Per-clone fail-soft (Clarify 9): an unknowable
     clone logs a warning and never fails the run.
+
+    And one of them is not a clone in the first place: it is a plain directory
+    inside the owner's own `~/.claude` repo (no `.git`, a `.gcs-sha` beside
+    it). Asking git about it walks UP to that repo, so `git fetch origin`
+    reported the owner's personal repo as a broken remote at every run. The
+    two facts are different and only one is ours: a dead remote is a repair, a
+    directory installed some other way is a fact about the install. This
+    checks before it asks, so the machine never offers to repair the owner's
+    own estate.
     """
+    if not (clone / ".git").exists():
+        logger.info("marketplace_not_a_checkout", clone=str(clone))
+        return None
     try:
         fetched = _run(["git", "fetch", "origin"], cwd=clone)
         if fetched.returncode != 0:
