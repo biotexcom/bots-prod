@@ -935,3 +935,27 @@ async def test_an_unpassported_home_knowledge_skill_is_still_queued(
     )
 
     assert findings == 1
+
+
+def test_a_head_scans_only_its_own_skill_md(tmp_path: Path) -> None:
+    """A3.2 precedence: the part row wins; the head covers SKILL.md alone.
+
+    CONTROL — no production change ships with it. Without the pin, a later
+    "helpful" edit that makes a head read its whole subtree would double-report
+    every part's stale citation and fire the head's clock for content that
+    moved out of it.
+    """
+    # The head's OWN citation must RESOLVE, or the head reports its own drift
+    # and the test passes for the wrong reason (caught while writing it).
+    _write(tmp_path, "libs/here.py", "x = 1\n")
+    _write(tmp_path, ".claude/skills/x/SKILL.md", "see libs/here.py\n")
+    _write(tmp_path, ".claude/skills/x/part.md", "see libs/gone/away.py\n")
+
+    head = scan_artifact(_row(".claude/skills/x"), tmp_path, TODAY)
+    part = scan_artifact(
+        _row(".claude/skills/x/part.md", artifact_id=2), tmp_path, TODAY
+    )
+
+    assert head == (), "the head must not answer for a part's citation"
+    assert [f.reason for f in part] == ["symbol_drift"]
+    assert "libs/gone/away.py" in part[0].detail
