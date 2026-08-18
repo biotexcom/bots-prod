@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 
-from tests.boundary_helpers import iter_repo_files
+from tests.boundary_helpers import _REPO_ROOT, iter_repo_files
 
 # Owner 2026-07-18: hard cap 250 (was 500) — smaller loads, split earlier;
 # soft review threshold 200 lives in harden-skill §6 prose.
@@ -24,6 +24,13 @@ _RULE_CAP_LINES = 100
 
 
 def test_skill_and_command_files_within_house_cap() -> None:
+    """The cap covers the REPO only, by construction: `iter_repo_files` is
+    git's file list, and `~/.claude/skills` is not in this repo (A4.1).
+
+    That is why f7b SPLITS before it moves. 18 of the 27 home heads are over
+    this cap today, so a move-then-split order would switch the guard on over
+    ~37,000 unchecked lines and land the phase red on arrival.
+    """
     offenders = [
         f"{p}: {n} lines"
         for under in (".claude/skills", ".claude/commands")
@@ -98,3 +105,25 @@ def test_skill_parts_carry_no_frontmatter() -> None:
         "reference part carries frontmatter — parts are plain markdown, only SKILL.md "
         "has the header:\n" + "\n".join(offenders)
     )
+
+
+def test_the_size_walk_reaches_nested_parts() -> None:
+    """Positive control: the cap is repo-wide, PARTS included.
+
+    f7b lands ~37,000 lines of skill content as nested parts; a walk that only
+    saw `*/SKILL.md` would go green over every one of them while the tree
+    looked perfect. Nothing else asserts the enumeration descends, so a future
+    narrowing would pass silently.
+
+    The count is of NON-SKILL.md files on purpose: "the path contains a slash"
+    is true of `dry/SKILL.md` too and would pass on a heads-only walk.
+    """
+    walked = {
+        p.relative_to(_REPO_ROOT).as_posix()
+        for p in iter_repo_files(suffix=".md", under=".claude/skills")
+    }
+    parts = {p for p in walked if not p.endswith("/SKILL.md")}
+
+    assert ".claude/skills/dry/cards-libs.md" in parts
+    assert ".claude/skills/harden-skill/spec-template.md" in parts
+    assert len(parts) >= 27, "the walk stopped seeing parts"
