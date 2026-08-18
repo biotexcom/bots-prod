@@ -1,0 +1,209 @@
+# selfheal-f7a — custody tooling
+
+**Phase 1 of 2.** This phase writes CODE and touches no skill content. Its
+sibling `2026-08-18-selfheal-f7b-skills-move-design.md` performs the move and
+must not start until this one is done.
+
+Why the split: the machine cannot watch a shape it has no tooling for, and a
+move made before the tooling exists silently drops 27 artifacts out of the
+freshness regime (§A1). Building the watch first is also cheap insurance — if
+it proves harder than it looks, we learn that before touching any skill.
+
+**Neither phase is machine-executed.** One-artifact-per-row, minimal-delta, two
+attempts and twelve rows per run are the wrong instrument for a restructure
+carrying cross-cutting judgment; the machine's role is to inherit the
+maintenance afterwards.
+
+**Reuse verdict: extend** — no new component. Every item widens wired
+machinery: `checker.py` (select by category, not by address),
+`seed_estate.enumerate_estate` (widen the glob), the `artifacts` table
+(`verified_at`, `rot_ttl_days`, `owner_pinned`, `invalid_at` all present),
+`miner.mine_window`, `tests/test_skill_size_drift.py`. Ladder rung 1.
+
+## New components/concepts
+
+- **Trigger probe bank + its runner.** Sixty questions already exist (§A2);
+  no runner on this estate can execute them, so one must be built or bent.
+- **`artifacts.parent_id`** — one new column, part → head.
+- **A run-probe regime for commands** — commands have no freshness check at all
+  today (§A5); knowledge rots from outside, tools rot from inside, so they need
+  different checks.
+
+Reuse-probe report (`tooling/dry/probe/reuse_probe.py "skills registry parts
+passport probe bank runner"`), 2026-08-18 — the same run as the sibling design:
+
+```
+SOURCES: symbols ok · registry ok · live_code ok · features ok · glossary 4 rows
+== similar symbols ==
+  `AssistantTool` — a thin tool wrapper · libs/llm/mcp/registry.py:202
+  `StagingStore` — parks a validated but uncommitted action · registry.py:106
+  showing 7 of 126 raw matches
+== duplicate families in your area ==
+  repo-wide duplicate families: 22 (all in apps/potential render + flows)
+```
+
+The MCP tool registry is a different registry — runtime tools, no overlap in
+storage, lifecycle or readers. No extraction moment is triggered.
+
+---
+
+# A1. Custody transfer — the reason this phase exists
+
+Verified in code, 2026-08-18:
+
+```
+checker.py:270   a passport is queued ONLY  if is_home_skill(...)
+checker.py:278   TTL rot is computed ONLY   if verified_at is not None
+seed_estate.py   _project_skill_category() returns "utility" for any
+                 repo skill that is not a process skill
+```
+
+Consequence: move a skill into the repo and it arrives with `verified_at=NULL`
+in the wrong category, so it is never TTL-checked and never audit-queued again.
+**25 of our 27 home skills carry a passport** — the whole ф6 investment — and a
+naive move discards every one of them while the tree looks perfect: files
+present, tests green, links intact.
+
+- **A1.1 Select by TRUTH, not by address.** Replace the audit branch's
+  `is_home_skill(...)` selection with `kind='skill' AND category='knowledge'`.
+- **A1.2 Give repo skills a knowledge category.** `_project_skill_category`
+  needs a knowledge branch; today anything not a process skill is `utility`.
+- **A1.3 Run the fact-sheet audit for repo knowledge skills** in the Saturday
+  works, with the conductor stamping passports as the home lane does. Structural,
+  not cosmetic: a git-lane fixer has no DB rights (the C2 split), so a repo-skill
+  TTL row is un-completable without the conductor-stamps-the-passport mechanic
+  that branch owns.
+- **A1.4 A passport migration script**, ready to run during f7b: map each
+  absolute-path row to its target part(s), carry `verified_version`,
+  `verified_at`, `rot_speed`, and set `invalid_at` on the old row **at move
+  time** — waiting for two mark-and-sweep Saturdays leaves a fortnight in which
+  TTL clocks fire audits against deleted directories. Re-point live rows: repair
+  1202 (`skill_content_stale` on `postgres-patterns`) is one. Where a merge is
+  many-to-one, the part inherits its dominant source's stamp; the group head
+  gets none.
+
+*Failure mode:* the audit cadence was sized for 27 directories at 4 per run.
+Per-part grain raises the population — either raise the cap (an owner number) or
+accept a longer round. The plan must say which.
+
+# A2. The probe bank — harvest, do not invent
+
+**Sixty probes already exist.** Three `trigger-eval.json` files, 20 questions
+each, shaped exactly as needed (question + `should_trigger`), sitting inside the
+`*-workspace` directories D11 slates for deletion. They were written when
+someone last measured skill triggering. Copy them out before anything is
+deleted.
+
+- **A2.1 Harvest** the three banks into a permanent location.
+- **A2.2 Extend** to cover all four target groups and every retired skill name.
+- **A2.3 Build the runner.** There is none: the selfheal probe runner executes
+  `cmd:`/`text:` strings per repair row, and skill-creator's `run_eval.py` tests
+  one description in isolation rather than "which skill does a session open among
+  ~83". Build or bend — the plan must say which.
+- **A2.4 Make the majority MECHANICAL**: the group description contains the
+  retired skill's trigger phrases · the index lists the part · the part exists ·
+  ≤250 lines. Keep only a thin model-routing slice, run once per phase — routing
+  evals are flaky and cost tokens.
+- **A2.5 Baseline against today's 27**, per model (Haiku, Sonnet, Opus), and
+  record it. Without the baseline "no worse than before" has no meaning, and f7b
+  has no acceptance test.
+
+# A3. Registry grain
+
+- **A3.1 Register every file**, not just `SKILL.md`. The checker reads only a
+  directory's `SKILL.md`, so the 191 part files on disk are invisible to rot and
+  symbol drift.
+- **A3.2 `parent_id`, part → head.** Without it nothing can answer "what state
+  is this skill in as a whole", and retiring a head orphans its parts. Follow
+  Kubernetes owner references: cascade on delete, with an explicit orphan option
+  for a head that is superseded rather than retired. Precedence: **the part row
+  wins**; the head row covers only `SKILL.md`.
+- **A3.3 A clock per part.** `running-infra/docker.md` rots when Docker ships,
+  `postgres.md` when Postgres does. One date per group is a lie about both.
+- **A3.4 Prefer content that cannot rot.** Before clocking anything, convert
+  version numbers and vendor defaults into pointers to their live source — our
+  own ruler's rule, and the vendor's ("avoid time-sensitive information").
+
+# A4. Three guards
+
+- **A4.1 Size-cap scope.** `tests/test_skill_size_drift.py` covers the repo only
+  and says so. It switches on over ~37,000 unchecked lines the moment they land,
+  and 18 of 27 heads are already over the cap. This is why f7b splits before it
+  moves.
+- **A4.2 Link guard with ANCHORS.** Not merely "the file exists". MkDocs'
+  validation tree is the checklist: `not_found`, **`anchors`**,
+  `absolute_links`, `unrecognized_links`, strict mode halting the build. Anchors
+  matter most — splitting a 2,756-line file renames headings wholesale, and a
+  link to a section that no longer exists is exactly what this catches.
+- **A4.3 Description-union guard.** Every retired skill name and its key trigger
+  phrases must appear in some group's description. Silent trigger loss is the
+  failure mode nothing else detects.
+
+# A5. Commands have NO freshness regime — decide it here
+
+Measured, live rows: `skill` 70 with 25 passports; **`command` 10 with 0
+passports and 0 clocks.** A command is registered and repairable but never
+checked for rot.
+
+That matters because f7b moves four doing-skills into `commands/`. Moving them
+naively repeats A1's defect in a second place.
+
+The right answer is not to copy the skill regime across. **Knowledge rots from
+outside; tools rot from inside.** `postgres-patterns` goes stale when Postgres
+ships. `try-except` breaks when WE rename a flag or move a file. Comparing a
+tool against vendor documentation proves nothing.
+
+So commands need their own check: **run the procedure and see whether it still
+works.** Decide the shape here — a `cmd:` probe per command, run on a cadence —
+and build it, or record explicitly that commands stay unchecked and why.
+
+# A6. One collision to settle before f7b can start
+
+`test_skill_size_drift.py::test_no_model_invocation_flags` has an **empty**
+allowlist and refuses `disable-model-invocation: true` anywhere under
+`.claude/skills`, noting "a deliberate user-only skill gets an entry WITH an
+owner note". The sibling design's decision 5 (doing-skills become commands)
+sidesteps it, but the plan must state that rather than leave the collision
+standing for whoever meets it next.
+
+Also here, cheap and independent: **`skill-eval.sh` echoes 20,241 measured
+characters into EVERY user prompt** — over a 40-turn session that exceeds every
+SKILL.md combined. It dies naturally when `~/.claude/skills` empties (its glob
+matches nothing), but edit it cleanly in-phase (door_hook, battery green). Its
+`settings.json` registration is the owner's button — propose removal, never
+touch.
+
+# Definition of done
+
+1. A repo knowledge skill gets a passport and a TTL clock — proven by a test
+   that seeds one and watches the checker queue its audit.
+2. Every part file is registered, carries `parent_id` and its own clock; part
+   rows take precedence over the head row.
+3. The probe bank exists, has a runner, and its baseline is recorded per model.
+4. Three guards green: size (repo-wide), links (including anchors),
+   description-union.
+5. A5 is settled — commands either have a run-probe regime or a written reason
+   why they do not.
+6. A6 is settled — the guard and the plan agree.
+7. The passport migration script (A1.4) exists and is tested against a copy of
+   the live registry, ready for f7b to run.
+
+# Sources
+
+All fetched 2026-08-18; re-read rather than trust — these are living documents.
+The full table lives in the sibling design
+(`2026-08-18-selfheal-f7b-skills-move-design.md` §Sources). The ones this phase
+leans on:
+
+- Kubernetes garbage collection (owner references, cascade, orphan, finalizers)
+  — https://kubernetes.io/docs/concepts/architecture/garbage-collection/
+- SLSA provenance (an attestation names its subject)
+  — https://slsa.dev/spec/v1.0/provenance
+- MkDocs configuration (what a link guard must cover)
+  — https://www.mkdocs.org/user-guide/configuration/
+- Anthropic skill authoring (evaluations before documentation)
+  — https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices
+
+Measured on this estate by command, not read anywhere: the three code sites in
+A1, the passport counts in A1 and A5, the 191 part files in A3.1, the 18
+over-cap heads in A4.1, the 20,241-character hook echo in A6.
