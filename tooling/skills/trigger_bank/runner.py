@@ -27,6 +27,7 @@ import sys
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TypedDict
 
 import structlog
 
@@ -39,6 +40,22 @@ DEFAULT_TIMEOUT_S = 300
 #: Concurrency, deliberately small: the draw is on the SHARED rate limit that
 #: the bot's own Claude surfaces use, not on a private pool.
 DEFAULT_WORKERS = 4
+
+
+class AnswerRow(TypedDict):
+    """One JSONL line — the CROSS-PHASE contract, not a private detail.
+
+    f7b re-runs this bank on the same three models and compares against the
+    baseline these rows make up, so the key set is part of the deliverable.
+    """
+
+    query: str
+    target: str
+    should_trigger: bool
+    opened: list[str]
+    model: str
+    correct: bool
+    error: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,7 +88,7 @@ class Answer:
         hit = self.question.target in self.opened
         return hit is self.question.should_trigger
 
-    def as_row(self) -> dict[str, object]:
+    def as_row(self) -> AnswerRow:
         return {
             "query": self.question.query,
             "target": self.question.target,
@@ -98,7 +115,10 @@ def skills_opened(stream: Iterable[str]) -> tuple[str, ...]:
     for line in stream:
         try:
             event = json.loads(line)
-        except (json.JSONDecodeError, TypeError):
+        except json.JSONDecodeError:
+            # json.loads IS the validator; TypeError is NOT caught, because
+            # `stream` is typed Iterable[str] and a non-string reaching here
+            # is a bug that should surface, not a line to skip.
             continue
         if not isinstance(event, dict) or event.get("type") != "assistant":
             continue
@@ -169,6 +189,9 @@ async def ask(
 ) -> Answer:
     """Put ONE question to a session in the harness and read what it opened."""
     argv = _argv(question.query, model=model, max_turns=max_turns)
+    # Two blocks, not one nested pair: an OSError out of `communicate()` is a
+    # broken pipe, not a failed LAUNCH, and a single wide try would label it
+    # "launch:" and hide which half actually failed.
     try:
         proc = await asyncio.create_subprocess_exec(
             claude_bin,
@@ -181,18 +204,19 @@ async def ask(
             # session forked — the engine's own contract (claude_proc.py).
             start_new_session=True,
         )
-        try:
-            async with asyncio.timeout(timeout_s):
-                stdout, _ = await proc.communicate()
-        except TimeoutError:
-            proc.kill()
-            await proc.wait()
-            return Answer(question, (), model, error="timeout")
     except OSError as exc:
         # The binary is missing or unexecutable — every later question will
         # fail the same way, so it is logged where it happens and recorded.
         logger.exception("trigger_bank_launch_failed", query=question.query)
         return Answer(question, (), model, error=f"launch: {exc}")
+
+    try:
+        async with asyncio.timeout(timeout_s):
+            stdout, _ = await proc.communicate()
+    except TimeoutError:
+        proc.kill()
+        await proc.wait()
+        return Answer(question, (), model, error="timeout")
 
     if proc.returncode != 0:
         return Answer(question, (), model, error=f"exit {proc.returncode}")
@@ -208,9 +232,16 @@ def _already_asked(out: Path) -> set[str]:
     done: set[str] = set()
     for line in out.read_text(encoding="utf-8").splitlines():
         try:
-            done.add(json.loads(line)["query"])
-        except (json.JSONDecodeError, KeyError):
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            # A half-written last line after a kill — the rows before it are
+            # still good, which is the whole point of append-only output.
             continue
+        # A membership check, not `except KeyError`: that would also swallow a
+        # KeyError raised anywhere else and read as "line not done yet".
+        query = row.get("query") if isinstance(row, dict) else None
+        if isinstance(query, str):
+            done.add(query)
     return done
 
 

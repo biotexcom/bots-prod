@@ -65,6 +65,16 @@ class MigrationReport:
     repairs_needing_text_review: tuple[int, ...]
 
 
+class UnknownArtifact(ValueError):
+    """A mapping named a path no live registry row owns.
+
+    Its own type, not a bare ValueError: the CLI catches this to exit 1, and a
+    bare `except ValueError` there would also swallow one raised deep inside
+    asyncpg and report it as a bad mapping. Subclasses ValueError so existing
+    callers (and `pytest.raises(ValueError)`) keep working.
+    """
+
+
 _LIVE_ID = """\
 SELECT id FROM artifacts WHERE path = $1 AND invalid_at IS NULL
 """
@@ -102,7 +112,7 @@ async def _resolve(pool: asyncpg.Pool, path: str) -> int:
     """
     artifact_id: int | None = await pool.fetchval(_LIVE_ID, path)
     if artifact_id is None:
-        raise ValueError(f"no live artifact at {path!r}")
+        raise UnknownArtifact(f"no live artifact at {path!r}")
     return artifact_id
 
 
@@ -139,7 +149,7 @@ async def migrate_passports(
         carried = [target_ids[p] for p in move.new_paths if owner[p] is move]
         passport = await pool.fetchrow(_PASSPORT, old_id)
         if passport is None:  # pragma: no cover — _resolve already proved it
-            raise ValueError(f"no live artifact at {move.old_path!r}")
+            raise UnknownArtifact(f"no live artifact at {move.old_path!r}")
         first_target = next(iter(target_ids.values()))
 
         live_repairs = await pool.fetch(_OPEN_REPAIR_TEXT, old_id)
@@ -214,7 +224,7 @@ async def _main(argv: Sequence[str] | None = None) -> int:
     async with open_selfheal_pool() as pool:
         try:
             report = await migrate_passports(pool, moves, dry_run=not args.apply)
-        except ValueError:
+        except UnknownArtifact:
             # Logged where it is handled; the CLI is the handling site.
             logger.exception("passport_migration_failed", mapping=str(args.mapping))
             return 1
