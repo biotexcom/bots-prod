@@ -25,9 +25,10 @@ machinery: `checker.py` (select by category, not by address),
 - **Trigger probe bank + its runner.** Sixty questions already exist (§A2);
   no runner on this estate can execute them, so one must be built or bent.
 - **`artifacts.parent_id`** — one new column, part → head.
-- **A run-probe regime for commands** — commands have no freshness check at all
-  today (§A5); knowledge rots from outside, tools rot from inside, so they need
-  different checks.
+- **A passport record for commands** — commands carry no `verified_at` and no
+  clock today (§A5). This phase adds the RECORD; the check that fills it is
+  `selfheal-f10`, because knowledge rots from outside while a tool rots from
+  inside and the two need different probes.
 
 Reuse-probe report (`tooling/dry/probe/reuse_probe.py "skills registry parts
 passport probe bank runner"`), 2026-08-18 — the same run as the sibling design:
@@ -82,9 +83,19 @@ present, tests green, links intact.
   many-to-one, the part inherits its dominant source's stamp; the group head
   gets none.
 
-*Failure mode:* the audit cadence was sized for 27 directories at 4 per run.
-Per-part grain raises the population — either raise the cap (an owner number) or
-accept a longer round. The plan must say which.
+**Cadence — owner's number, 2026-08-18: raise the cap from 4 to 8 per run, and
+re-measure in f7b.** At 4, the 27 home directories take about seven weeks for a
+full round. Per-part grain would push that past six months, which is the
+appearance of supervision rather than supervision.
+
+Eight is a working number, not a final one, because **the population to audit is
+not the part count**. A3.4 converts every version number and vendor default into
+a pointer to its live source, and a part built that way never rots and never
+needs an audit. Only parts that still restate a volatile fact do. So f7b, once
+the split and the pointer conversion are done, COUNTS those parts and tunes the
+cap so a full round fits inside **eight weeks** — chosen because our fastest rot
+tier is 30 days and the slowest 180, so a two-month round catches the fast tier
+with margin without grinding over the slow one.
 
 # A2. The probe bank — harvest, do not invent
 
@@ -153,9 +164,25 @@ outside; tools rot from inside.** `postgres-patterns` goes stale when Postgres
 ships. `try-except` breaks when WE rename a flag or move a file. Comparing a
 tool against vendor documentation proves nothing.
 
-So commands need their own check: **run the procedure and see whether it still
-works.** Decide the shape here — a `cmd:` probe per command, run on a cadence —
-and build it, or record explicitly that commands stay unchecked and why.
+**Settled by the owner, 2026-08-18 — the work splits in two and only the first
+half is in this phase:**
+
+- **HERE: the record.** Give a command row a `verified_at` and a `rot_speed`,
+  the same way a home skill gets one. It is the neighbouring branch of the code
+  A1 already rewrites, so it is nearly free — and it means f7b's three migrated
+  tools keep the passports they carry today (stamped 2026-08-04) instead of
+  losing them at the move. This phase writes the place to record a check; it
+  does not perform one.
+- **LATER, `selfheal-f10 — estate lifecycle`: the check itself.** Deciding a
+  command is broken means running what it depends on, and that needs a probe
+  authored per command — thirteen of them, each with different supports
+  (`/lint` leans on two CLI tools, `/e2e` on a test suite and a mock server,
+  `/db-audit` on a live database) — plus a policy for the ones that cannot be
+  probed cheaply. Its own design, not a bullet here.
+
+Nothing regresses by waiting: **commands have never been checked**, all ten of
+them, for the whole life of the machine. f7b does not create that hole, it
+inherits it — and A5's record-keeping is what stops it deepening.
 
 # A6. One collision to settle before f7b can start
 
@@ -182,8 +209,9 @@ touch.
 3. The probe bank exists, has a runner, and its baseline is recorded per model.
 4. Three guards green: size (repo-wide), links (including anchors),
    description-union.
-5. A5 is settled — commands either have a run-probe regime or a written reason
-   why they do not.
+5. A command row can carry `verified_at` and a `rot_speed`, so f7b's three
+   migrated tools keep the passports they hold today. The CHECK that fills them
+   belongs to `selfheal-f10` and is explicitly out of scope here.
 6. A6 is settled — the guard and the plan agree.
 7. The passport migration script (A1.4) exists and is tested against a copy of
    the live registry, ready for f7b to run.
