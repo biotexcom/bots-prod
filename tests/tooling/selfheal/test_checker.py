@@ -237,7 +237,13 @@ async def test_run_checker_counts_unpassported_artifacts(
 async def _home_skill(
     store: SelfhealStore, tmp_path: Path, name: str, *, passported: bool = False
 ) -> str:
-    """A registered home skill at an ABSOLUTE path, as seed_estate seeds it."""
+    """A registered home skill at an ABSOLUTE path, as seed_estate seeds it.
+
+    `category` and `rot_speed` are part of "as seed_estate seeds it" — the
+    home loop has always set both (`_ROT.get(name, SLOW)`). They were missing
+    here while the passport queue selected on the PATH and never read them;
+    T6 selects on the truth instead, so the fixture has to tell it.
+    """
     skill = tmp_path / "home" / "skills" / name
     skill.mkdir(parents=True, exist_ok=True)
     (skill / "SKILL.md").write_text("a skill\n", encoding="utf-8")
@@ -246,6 +252,8 @@ async def _home_skill(
             path=str(skill),
             world=World.DEV,
             kind=Kind.SKILL,
+            category="knowledge",
+            rot_speed=RotSpeed.SLOW,
             verified_version="checked once" if passported else None,
             verified_at=datetime(2026, 7, 20, tzinfo=UTC) if passported else None,
         )
@@ -770,3 +778,160 @@ async def test_the_finding_resolves_itself_when_the_debt_is_paid(
     assert row is not None
     assert row["status"] == "closed"
     assert row["close_label"] == "obsolete"
+
+
+async def _queue_for(
+    store: SelfhealStore,
+    selfheal_pool: asyncpg.Pool,
+    tmp_path: Path,
+    seed: ArtifactSeed,
+) -> int:
+    """Run the checker over ONE seeded artifact; return how many rows it filed."""
+    await store.upsert_artifact(seed)
+    await _age_artifacts(selfheal_pool)
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+    summary = await run_checker(
+        selfheal_pool, store, repo_root=tmp_path, run_id=run_id, today=TODAY
+    )
+    return summary.findings
+
+
+async def test_a_repo_knowledge_skill_is_queued_for_a_passport(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    """A1.1: select by TRUTH, not by address.
+
+    `is_home_skill` asked "does this path start with a slash", which stops
+    being the question the moment a knowledge skill lives in the repo (f7b).
+    """
+    _write(tmp_path, ".claude/skills/writing-python/SKILL.md", "clean")
+
+    findings = await _queue_for(
+        store,
+        selfheal_pool,
+        tmp_path,
+        ArtifactSeed(
+            path=".claude/skills/writing-python",
+            world=World.DEV,
+            kind=Kind.SKILL,
+            category="knowledge",
+            rot_speed=RotSpeed.SLOW,
+        ),
+    )
+
+    assert findings == 1
+    assert (
+        await selfheal_pool.fetchval(
+            "SELECT repair_class FROM repairs ORDER BY id DESC LIMIT 1"
+        )
+        == "passport_missing"
+    )
+
+
+async def test_a_clockless_part_is_never_queued(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    """C3, the phase's load-bearing rule: no clock => off the whole freshness
+    regime. Without it, 139 fresh part rows would flood the audit queue the
+    week f7a lands and burn eight paid audits on files f7b moves days later."""
+    _write(tmp_path, ".claude/skills/writing-python/SKILL.md", "clean")
+    _write(tmp_path, ".claude/skills/writing-python/testing.md", "clean")
+    await store.upsert_artifact(
+        ArtifactSeed(
+            path=".claude/skills/writing-python",
+            world=World.DEV,
+            kind=Kind.SKILL,
+            category="knowledge",
+            rot_speed=RotSpeed.SLOW,
+            verified_at=datetime(2026, 7, 1, tzinfo=UTC),
+        )
+    )
+
+    findings = await _queue_for(
+        store,
+        selfheal_pool,
+        tmp_path,
+        ArtifactSeed(
+            path=".claude/skills/writing-python/testing.md",
+            world=World.DEV,
+            kind=Kind.SKILL,
+            category="knowledge",
+            rot_speed=None,
+            parent_path=".claude/skills/writing-python",
+        ),
+    )
+
+    assert findings == 0
+
+
+async def test_a_command_row_with_a_passport_is_never_ttl_checked(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    """A5: the RECORD lives here, the CHECK belongs to selfheal-f10.
+
+    A clockless command carries its stamp without the checker acting on it,
+    so A5 needs no kind-specific special case.
+    """
+    _write(tmp_path, ".claude/commands/audit.md", "clean")
+
+    findings = await _queue_for(
+        store,
+        selfheal_pool,
+        tmp_path,
+        ArtifactSeed(
+            path=".claude/commands/audit.md",
+            world=World.DEV,
+            kind=Kind.COMMAND,
+            verified_at=datetime(2026, 1, 1, tzinfo=UTC),
+            rot_speed=None,
+        ),
+    )
+
+    assert findings == 0
+
+
+async def test_a_utility_skill_is_not_queued(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    """The three doing-skills: their regime is A5 + f10, not the fact sheet.
+
+    Comparing a tool against vendor documentation proves nothing — knowledge
+    rots from outside, a tool rots from inside.
+    """
+    _write(tmp_path, ".claude/skills/webapp-lint/SKILL.md", "clean")
+
+    findings = await _queue_for(
+        store,
+        selfheal_pool,
+        tmp_path,
+        ArtifactSeed(
+            path=".claude/skills/webapp-lint",
+            world=World.DEV,
+            kind=Kind.SKILL,
+            category="utility",
+            rot_speed=RotSpeed.SLOW,
+        ),
+    )
+
+    assert findings == 0
+
+
+async def test_an_unpassported_home_knowledge_skill_is_still_queued(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    """No regression: docker-patterns / docker-networking-images are exactly
+    this shape today (2 of the 24 knowledge rows carry no passport)."""
+    findings = await _queue_for(
+        store,
+        selfheal_pool,
+        tmp_path,
+        ArtifactSeed(
+            path=str(tmp_path / "skills/docker-patterns"),
+            world=World.DEV,
+            kind=Kind.SKILL,
+            category="knowledge",
+            rot_speed=RotSpeed.FAST,
+        ),
+    )
+
+    assert findings == 1

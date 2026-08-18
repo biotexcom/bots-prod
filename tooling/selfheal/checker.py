@@ -24,7 +24,6 @@ import asyncpg
 import structlog
 
 from tooling.selfheal.engine.home_estate import passport_audit_seed
-from tooling.selfheal.engine.repair_queue import is_home_skill
 from tooling.selfheal.model import CloseLabel, FoundBy, RepairStatus
 from tooling.selfheal.store import RepairSeed, SelfhealStore
 
@@ -57,7 +56,7 @@ _CITATION = re.compile(
 )
 
 _LIVE_ARTIFACTS = """\
-SELECT id, path, kind, rot_speed, rot_ttl_days, verified_at, valid_from
+SELECT id, path, kind, category, rot_speed, rot_ttl_days, verified_at, valid_from
 FROM artifacts
 WHERE invalid_at IS NULL AND kind NOT IN ('package', 'memory')
 ORDER BY id
@@ -84,9 +83,10 @@ class ArtifactRow:
     rot_ttl_days: int | None
     verified_at: datetime | None
     valid_from: datetime
-    #: Needed to tell a HOME skill (absolute path, vendor-doc truth) from a
-    #: repo one, whose truth is our own transcripts.
     kind: str | None = None
+    #: What the artifact IS. The passport queue selects on this, never on the
+    #: path — see `wants_passport_audit`.
+    category: str | None = None
 
 
 def _passport_seed(path: str, *, today: date) -> RepairSeed:
@@ -161,6 +161,26 @@ def _ttl_days(row: ArtifactRow) -> int | None:
     if row.rot_speed is None:
         return None
     return DEFAULT_TTL_DAYS[row.rot_speed]
+
+
+def wants_passport_audit(row: ArtifactRow) -> bool:
+    """Does this artifact owe us the audit that would give it a passport?
+
+    A1.1 — select by TRUTH, not by address. The old predicate asked "does this
+    path start with a slash", which stops being the question the moment a
+    knowledge skill lives in the repo (f7b moves 27 of them).
+
+    C3 — and a row with NO clock is off the freshness regime entirely: parts
+    arrive clockless until f7b sets each one's clock deliberately, and a
+    command carries a passport whose CHECK belongs to selfheal-f10. Without
+    this clause, registering 139 parts would file 139 audit rows the same week.
+    """
+    return (
+        row.verified_at is None
+        and row.kind == "skill"
+        and row.category == "knowledge"
+        and _ttl_days(row) is not None
+    )
 
 
 def scan_artifact(
@@ -255,6 +275,7 @@ async def run_checker(
             verified_at=record["verified_at"],
             valid_from=record["valid_from"],
             kind=record["kind"],
+            category=record["category"],
         )
         if row.verified_at is None:
             passport_missing += 1
@@ -262,14 +283,12 @@ async def run_checker(
             skipped_leased += 1
             continue
 
-        # An unpassported artifact is never TTL-checked, so a home skill
+        # An unpassported artifact is never TTL-checked, so a knowledge skill
         # without one is invisible to this checker FOREVER. Queue the audit
         # that gives it a passport (or finds out why it cannot have one). The
         # lease skip above is what stops it recurring while that work is open.
-        if (
-            row.verified_at is None
-            and is_home_skill(row.kind, row.path)
-            and await store.insert_repair_seed(_passport_seed(row.path, today=today))
+        if wants_passport_audit(row) and await store.insert_repair_seed(
+            _passport_seed(row.path, today=today)
         ):
             findings += 1
             logger.info("passport_audit_queued", run_id=run_id, path=row.path)
