@@ -61,8 +61,15 @@ def test_rule_files_within_owner_cap() -> None:
 def test_no_model_invocation_flags() -> None:
     """Owner policy: Claude invokes every skill/command itself — an invocation
     flag silently makes an artifact human-only and it stops running forever.
-    Empty allowlist; a deliberate user-only skill gets an entry WITH an owner
-    note."""
+
+    The allowlist is empty BY DECISION, not by oversight (A6, settled at
+    selfheal-f7a). Its old note invited "a deliberate user-only skill gets an
+    entry WITH an owner note", which read as an open question to everyone who
+    met it. f7b decision 5 closes it: every doing-skill becomes a COMMAND, and
+    a command is invoked BY NAME, so no skill will ever need the flag. If that
+    ever stops being true, the entry still comes with an owner note — but
+    nobody has to re-derive the collision first.
+    """
     allowlist: frozenset[str] = frozenset()
     flag = re.compile(r"^disable-model-invocation: true", re.MULTILINE)
     offenders = [
