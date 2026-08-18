@@ -1,0 +1,231 @@
+"""Carry a passport from a retired registry row onto the part that inherits it.
+
+25 of 27 home skills carry a passport — the whole ф6 investment — and moving a
+skill into the repo without this discards every one of them while the tree
+looks perfect: files present, tests green, links intact (A1.4).
+
+The MAPPING is f7b-time DATA, never f7a-time code: the part layout does not
+exist until f7b splits the files, so a mapping hardcoded here would be a guess
+tested against its own guess (grill finding 2). It arrives as an input file.
+
+Run (dry-run is the DEFAULT — `--apply` is required to write):
+
+    uv run python -m tooling.selfheal.migrate_passports --mapping moves.json
+    uv run python -m tooling.selfheal.migrate_passports --mapping moves.json --apply
+
+`moves.json` is a list of objects:
+
+    [{"old_path": "/root/.claude/skills/postgres-patterns",
+      "new_paths": [".claude/skills/writing-python/postgres.md"],
+      "dominant": true}]
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import sys
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+import asyncpg
+import structlog
+
+from libs.core.logging_config import setup_logging
+from tooling.selfheal.db.pool import open_selfheal_pool
+
+logger = structlog.get_logger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class Move:
+    """One old registry row and the part(s) that inherit it (f7b-time DATA)."""
+
+    old_path: str
+    new_paths: tuple[str, ...]
+    #: With several sources feeding ONE part, the stamp follows the source
+    #: flagged here. Averaging two passports would assert a check that never
+    #: happened, so exactly one source may claim a target.
+    dominant: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class MigrationReport:
+    """What the run did — or, in a dry run, what it would have done."""
+
+    stamped: int
+    invalidated: int
+    repairs_repointed: int
+    #: Non-terminal repairs whose prescription TEXT still names the old path —
+    #: reported, never rewritten: that wording is f7b's data, not this
+    #: script's, and a regex over a prescription is how a fixer gets a
+    #: mangled work order.
+    repairs_needing_text_review: tuple[int, ...]
+
+
+_LIVE_ID = """\
+SELECT id FROM artifacts WHERE path = $1 AND invalid_at IS NULL
+"""
+
+_PASSPORT = """\
+SELECT verified_version, verified_at, rot_speed FROM artifacts WHERE id = $1
+"""
+
+#: The stamp is written whole — a part inheriting a date without its clock
+#: would be off the freshness regime entirely (C3).
+_CARRY = """\
+UPDATE artifacts SET verified_version = $2, verified_at = $3, rot_speed = $4
+WHERE id = $1
+"""
+
+#: Only NON-terminal rows follow the artifact: closed history keeps pointing
+#: at the artifact it was actually about.
+_REPOINT = """\
+UPDATE repairs SET artifact_id = $2
+WHERE artifact_id = $1 AND status <> 'closed'
+RETURNING id, action, red_evidence
+"""
+
+_OPEN_REPAIR_TEXT = """\
+SELECT id, action, red_evidence FROM repairs
+WHERE artifact_id = $1 AND status <> 'closed'
+"""
+
+
+async def _resolve(pool: asyncpg.Pool, path: str) -> int:
+    """The live artifact id for `path`, or a loud failure.
+
+    A silent skip is how a passport disappears without anyone noticing — the
+    one failure mode this whole script exists to prevent.
+    """
+    artifact_id: int | None = await pool.fetchval(_LIVE_ID, path)
+    if artifact_id is None:
+        raise ValueError(f"no live artifact at {path!r}")
+    return artifact_id
+
+
+def _claims(moves: Sequence[Move]) -> dict[str, Move]:
+    """Which move owns each target — the dominant one when several compete."""
+    owner: dict[str, Move] = {}
+    for move in moves:
+        for target in move.new_paths:
+            current = owner.get(target)
+            if current is None or (move.dominant and not current.dominant):
+                owner[target] = move
+    return owner
+
+
+async def migrate_passports(
+    pool: asyncpg.Pool, moves: Sequence[Move], *, dry_run: bool = True
+) -> MigrationReport:
+    """Carry every mapped passport, retire every old row, re-point live work.
+
+    Each move runs in ONE transaction, so a failure halfway through leaves
+    that move untouched rather than half-applied.
+    """
+    owner = _claims(moves)
+    stamped = 0
+    invalidated = 0
+    repointed = 0
+    needs_review: list[int] = []
+
+    for move in moves:
+        old_id = await _resolve(pool, move.old_path)
+        # Every target is resolved (so a typo in ANY of them fails loudly),
+        # but only the ones this move OWNS receive the stamp.
+        target_ids = {path: await _resolve(pool, path) for path in move.new_paths}
+        carried = [target_ids[p] for p in move.new_paths if owner[p] is move]
+        passport = await pool.fetchrow(_PASSPORT, old_id)
+        if passport is None:  # pragma: no cover — _resolve already proved it
+            raise ValueError(f"no live artifact at {move.old_path!r}")
+        first_target = next(iter(target_ids.values()))
+
+        live_repairs = await pool.fetch(_OPEN_REPAIR_TEXT, old_id)
+        for row in live_repairs:
+            text = f"{row['action'] or ''}\n{row['red_evidence'] or ''}"
+            if move.old_path in text:
+                needs_review.append(row["id"])
+
+        if dry_run:
+            stamped += len(carried)
+            invalidated += 1
+            repointed += len(live_repairs)
+            continue
+
+        async with pool.acquire() as conn, conn.transaction():
+            for target_id in carried:
+                await conn.execute(
+                    _CARRY,
+                    target_id,
+                    passport["verified_version"],
+                    passport["verified_at"],
+                    passport["rot_speed"],
+                )
+                stamped += 1
+            moved = await conn.fetch(_REPOINT, old_id, first_target)
+            repointed += len(moved)
+            await conn.execute(
+                "UPDATE artifacts SET invalid_at = now() WHERE id = $1", old_id
+            )
+            invalidated += 1
+
+    logger.info(
+        "passport_migration_repointed",
+        rows=repointed,
+        moves=len(moves),
+        stamped=stamped,
+        dry_run=dry_run,
+    )
+    return MigrationReport(
+        stamped=stamped,
+        invalidated=invalidated,
+        repairs_repointed=repointed,
+        repairs_needing_text_review=tuple(sorted(set(needs_review))),
+    )
+
+
+def load_moves(path: Path) -> tuple[Move, ...]:
+    """Read f7b's mapping file — the script never invents one."""
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    return tuple(
+        Move(
+            old_path=row["old_path"],
+            new_paths=tuple(row["new_paths"]),
+            dominant=bool(row.get("dominant", False)),
+        )
+        for row in rows
+    )
+
+
+async def _main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Carry passports through f7b's move")
+    parser.add_argument("--mapping", type=Path, required=True)
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="actually write; without it the run is a dry run",
+    )
+    args = parser.parse_args(argv)
+
+    setup_logging(json_logs=False)
+    moves = load_moves(args.mapping)
+    async with open_selfheal_pool() as pool:
+        try:
+            report = await migrate_passports(pool, moves, dry_run=not args.apply)
+        except ValueError:
+            # Logged where it is handled; the CLI is the handling site.
+            logger.exception("passport_migration_failed", mapping=str(args.mapping))
+            return 1
+    mode = "APPLIED" if args.apply else "DRY RUN (pass --apply to write)"
+    print(
+        f"{mode}: stamped={report.stamped} invalidated={report.invalidated} "
+        f"repairs_repointed={report.repairs_repointed} "
+        f"repairs_needing_text_review={report.repairs_needing_text_review}"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(_main()))
