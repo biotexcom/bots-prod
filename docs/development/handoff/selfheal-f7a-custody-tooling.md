@@ -69,11 +69,10 @@ Execute stage: work the plan's twenty tasks in graph order, one commit each,
 TDD throughout. The zone is `tooling/selfheal/**` (checker · seed_estate · store ·
 engine/{repair_queue,launchers,limits} · a new `migrate_passports.py` · migration
 `009_artifact_parts.sql`), a NEW `tooling/skills/trigger_bank/**` tree,
-`tests/tooling/{selfheal,skills}/**`, `tests/test_skill_size_drift.py`, and — under
-the door contract, its own commit — `.claude/hooks/skill-eval.sh` +
-`tooling/selfheal/batteries/battery-info.sh` + `.claude/approved-config.sha256`.
-Three tasks carry a live action rather than only code: T13 spends real model calls
-(the baseline), T17 edits a hook, T18 rehearses against a DB copy.
+`tests/tooling/{selfheal,skills}/**` and `tests/test_skill_size_drift.py`. No hook
+and no `settings.json` work remains — A6's hook half already shipped (below).
+Two tasks carry a live action rather than only code: T13 spends real model calls
+(the baseline) and T18 rehearses against a copy of the live registry.
 
 ## READ-FIRST
 1. The PLAN in full — it is the executable document; the design is its source.
@@ -105,12 +104,18 @@ Three tasks carry a live action rather than only code: T13 spends real model cal
 - **`tooling/selfheal/**` is EXCLUDED from the artifact registry** (the machine
   never repairs its own engine) — but this is CYCLE work, which the breaker does
   not gate (`selfheal.md` §Circuit breaker SCOPE); ship through the normal contract.
-- **A6's `skill-eval.sh` edit REDS its own battery.** `battery-info.sh` scenarios 3
-  and 4 assert the hook prints `GLOBAL SKILLS` and a `Path:` line — exactly what
-  the edit removes. The battery is that hook's judge and moves with it; record BOTH
-  directions (old battery red against the new hook, new battery green). Re-stamp
-  `.claude/approved-config.sha256`. Its `settings.json` registration is the OWNER's
-  button: propose removal in chat, never touch the file.
+- **A6's hook half is ALREADY DONE — do not redo it.** The owner ordered
+  `skill-eval.sh` removed outright during the Plan session (it printed 20,241
+  characters of skill catalogue into every prompt, duplicating what the harness
+  hands over natively) and authorised the `settings.json` edit himself. Commit
+  `08e164188`: registration, script, `battery-info.sh`, its manifest row and the
+  spec's battery row all gone; `battery-c.sh` scenario 13f repointed at
+  `battery-gates.sh`; `.claude/approved-config.sha256` re-stamped (31 files,
+  `sha256sum -c` clean); `battery-c: ALL PASS`; `uv run pytest tests/` → 9979
+  passed, 7 skipped, 1 xfailed. Journaled as repair 1210. **T17 now covers only
+  the `disable-model-invocation` docstring**, and it opens with the one-command
+  check that the removal really landed. `settings.json` stays the owner's button —
+  that single edit was his call, not a precedent.
 - **Two of the three guards have no live data** (zero anchored `.md#` links, zero
   retired skill names exist today), so each MUST ship a red-fixture positive
   control or it goes vacuously green forever.
@@ -147,12 +152,20 @@ Three tasks carry a live action rather than only code: T13 spends real model cal
   repair queue (1002/1200/1202) in parallel with f7a, or defer. Unchanged.
 - `home_skill_budget_usd` ($8) vs the raised cap (8 audits) — NOT resolved here; it
   is an owner number and rides to chat as a 🟡 row.
-- Selfheal observations journaled this session: **0** — the Plan stage tripped over
-  nothing broken; the three findings it produced (the design's 191-vs-139 count,
-  the budget/cap interaction, `has_probe_bank`'s missing writer) are journaled by
-  T20 at Execute, where they belong to a landed change.
+- Selfheal observations journaled this session: **1** — repair 1210
+  (`owner-correction`), the `skill-eval.sh` removal and everything it took with
+  it. The three findings that have no landed change yet (the design's 191-vs-139
+  count, the budget/cap interaction, `has_probe_bank`'s missing writer) are still
+  T20's at Execute.
 
 ## Self-review (mandatory)
+- **Scope moved mid-stage, and the plan had to follow it.** A6's hook half was a
+  planned Execute task until the owner said "delete it entirely" in chat; it
+  shipped in `08e164188` and T17, §C10, §1's battery row, the coverage map and
+  four self-verify lines were all re-pointed in the same sitting. Lesson worth
+  keeping: when a finding gets an owner decision DURING a stage, the artifacts of
+  that stage are edited immediately — a plan that still schedules finished work
+  is how an executor redoes it.
 - **MISS caught in-stage:** the self-verify gate found `test_migrate.py`'s
   `_MIGRATION_FILES = 8` only because BLAST-GREP was RUN rather than reasoned
   about — the first draft asserted "the migration count is not pinned anywhere".

@@ -79,7 +79,7 @@ tests/test_skill_size_drift.py   the repo-wide skill/command file guards
 | `artifacts` columns present | `verified_at`, `verified_version`, `rot_speed`, `rot_ttl_days`, `owner_pinned`, `invalid_at`, `has_probe_bank` — all but `parent_id` | `001_init.sql` DDL |
 | live repairs to re-point | 1202 `skill_content_stale` on `/root/.claude/skills/postgres-patterns` (also open: 1002, 1200; shadowing: 457, 776, 999, 1000, 1001) | `psql -d selfheal -c "SELECT … WHERE status IN ('open','waiting','shadowing')"` |
 | doors | `doors=open`; `door_skill/command/hook/tool/rule/claude_md=open`; `door_brain/memory=closed` | `psql -d selfheal -c "SELECT key,value FROM state"` |
-| hooks with a battery | 23 / 23; `skill-eval.sh` → `battery-info.sh`, 5 scenarios | `tooling/selfheal/batteries/manifest.json` |
+| hooks with a battery | **22 / 22, 0 uncovered** (23/23 before `skill-eval.sh` was removed on the owner's word — commit `08e164188`) | `tooling/selfheal/batteries/manifest.json` |
 | anchored `](x.md#y)` links in ANY skill | **0** | `grep -rhoE "\]\([^)]+\.md#[^)]+\)" .claude/skills ~/.claude/skills` |
 | session-visible skills inside this repo | **90** (`system/init` event's `skills` array) | the live probe in §Clarify C9 |
 
@@ -193,8 +193,9 @@ docs/system/dry-symbols/libs.md` → 0 hits), so no name collides with a libs sy
 - The COMMAND freshness CHECK (a probe per command) — `selfheal-f10`'s (A5).
 - Deleting the `*-workspace` dirs or the broken `supabase-postgres-best-practices`
   symlink — f7b B6's (this phase only COPIES their banks out).
-- `.claude/settings.json` — the owner's button, forever. `skill-eval.sh`'s
-  registration is proposed in chat, never edited.
+- `.claude/settings.json` — the owner's button, forever. It was edited ONCE, in
+  `08e164188`, on his explicit word in chat and for that one change only (§C10);
+  no task in this plan opens it again.
 - Setting `artifacts.has_probe_bank` for the four banked skills — noted, not
   done: nothing reads that column yet, and inventing a writer is scope the
   design does not ask for.
@@ -233,7 +234,8 @@ docs/system/dry-symbols/libs.md` → 0 hits), so no name collides with a libs sy
      time) and never overwrites a per-kind door.
   4. A row with NO clock is off the freshness regime entirely: no TTL finding
      (already true) and, from T6, no passport-audit row either.
-  5. `.claude/settings.json` is not opened by any task.
+  5. `.claude/settings.json` is not opened by any task (its one edit was the
+     owner's own call and already landed — §C10).
   6. Every hook edit re-stamps `.claude/approved-config.sha256` and runs its
      manifest battery green IN THE SAME COMMIT.
 
@@ -354,15 +356,19 @@ numbers are comparable by construction. `--bare` and `--safe-mode` were both
 checked and are unusable: `--bare` requires `ANTHROPIC_API_KEY` (we have none by
 policy — `claude-budget.md`) and `--safe-mode` disables skills themselves.
 
-**C10 · A6's hook edit reds its own battery.** `battery-info.sh` scenarios 3 and
-4 assert the hook prints `GLOBAL SKILLS` and at least one `Path:` line — exactly
-what the edit removes. The battery is that hook's judge and its contract changes
-with it: T17 rewrites those two scenarios to the NEW contract (exits 0, prints
-the context7 reminder, prints NO skill enumeration, stays under 1 KB) and records
-BOTH directions — old battery RED against the new hook (proof the contract
-really moved), new battery GREEN. The edit is justified by measurement, not
-taste: the harness already lists every skill natively (`system/init` → 90), so
-the hook's 20,241 characters per prompt are duplication.
+**C10 · A6's hook half — SETTLED AND SHIPPED at Plan time, not at Execute.**
+The plan originally scheduled a content edit whose own battery (`battery-info.sh`
+scenarios 3–4, asserting the hook prints `GLOBAL SKILLS` and a `Path:` line)
+would have gone red with it. Shown the measurement in chat, the owner ordered the
+hook REMOVED outright and authorised the `settings.json` edit himself — so it
+landed in commit `08e164188` rather than waiting: registration, script,
+`battery-info.sh`, the manifest row, the spec's battery row; `battery-c.sh`
+scenario 13f repointed at `battery-gates.sh`; `.claude/approved-config.sha256`
+re-stamped (31 files, `sha256sum -c` clean); `battery-c: ALL PASS`;
+`uv run pytest tests/` → 9979 passed. Journaled as repair 1210. **T17 therefore
+keeps only its second half** (§C12). Both printed halves were duplicates: the
+catalogue is handed over natively (`system/init` → 90 skills) and the
+"use context7, not memory" line is already a law in `dev-plan` §2.
 
 **C11 · Two of the three guards have no live data.** Zero anchored `.md#` links
 and zero retired skill names exist today, so a naive implementation ships two
@@ -1611,51 +1617,42 @@ the FIXTURE, never as a hardcoded list the guard trusts.
 
 ---
 
-## T17 — A6: settle the flag collision, slim the hook (door_hook)
+## T17 — A6: settle the flag collision (the hook half already shipped)
 
-**Files:** `.claude/hooks/skill-eval.sh` ·
-`tooling/selfheal/batteries/battery-info.sh` ·
-`.claude/approved-config.sha256` · `tests/test_skill_size_drift.py` (docstring).
+**Files:** `tests/test_skill_size_drift.py` (a docstring only).
 
-This is a DOOR-CONTRACT change (`selfheal.md`: hooks are OPEN, battery-gated).
-It ships in its OWN commit with: the battery green in the same change, the
-config sha re-stamped, and a selfheal journal row.
+**The hook half of A6 is DONE — do not redo it.** The owner ordered
+`skill-eval.sh` removed outright during the Plan session and authorised the
+`settings.json` edit himself; it landed in commit `08e164188` with the script,
+`battery-info.sh`, the manifest row and the spec's battery row gone,
+`battery-c.sh` scenario 13f repointed, the config manifest re-stamped
+(`sha256sum -c` clean, 31 files), `battery-c: ALL PASS` and
+`uv run pytest tests/` → 9979 passed. Journaled as repair 1210. §C10 carries the
+reasoning. **Verify before starting** (one command, five seconds):
+`test ! -e .claude/hooks/skill-eval.sh && grep -c UserPromptSubmit
+.claude/settings.json` → the file is absent and the count is 0.
+
+**What is left:** the OTHER half of A6 — the `disable-model-invocation` collision
+(§C12). `test_no_model_invocation_flags` has an empty allowlist and refuses the
+flag anywhere under `.claude/skills`, while its own comment invites "a deliberate
+user-only skill gets an entry WITH an owner note". f7b's decision 5 dissolves the
+collision — every doing-skill becomes a COMMAND, and a command is invoked by
+name, so no skill will ever need the flag. The plan's job is to record that
+answer where the next reader meets the question.
 
 **Steps**
-1. Record the RED: `printf '%s' '{"prompt":"x"}' | bash .claude/hooks/skill-eval.sh
-   | wc -c` → ~20,241 characters, on EVERY user prompt. Then the counter-fact:
-   the harness already lists every skill natively — `system/init` reports
-   `skills: 90` in this repo (T12's probe evidence). The hook is duplication.
-2. Edit the hook down to its non-duplicated half (the context7 reminder), keeping
-   `exit 0` and the JSON-on-stdin contract. Add a comment naming the measurement
-   and the date.
-3. Run the OLD battery → it goes RED on scenarios 3 and 4 (the contract really
-   changed — record the output).
-4. Rewrite those two scenarios to the new contract: exits 0 · emits a non-empty
-   block · names context7 · does NOT enumerate skills · under 1 KB. Keep the
-   `bash -n` parse scenario. Run → `battery-info: ALL PASS`.
-5. Re-stamp: recompute the sha256 line for `skill-eval.sh` in
-   `.claude/approved-config.sha256`.
-6. Settle C12 in `test_no_model_invocation_flags`' docstring: the allowlist stays
-   empty because f7b turns every doing-skill into a COMMAND, and a command is
-   invoked by name — no skill will ever need the flag.
-7. `uv run pytest tests/` → green.
-8. Journal: `uv run python -m tooling.selfheal.journal --trigger rule-gap
-   --artifact .claude/hooks/skill-eval.sh --class hook_content_bloat --evidence
-   "skill-eval.sh echoed 20,241 chars of skill descriptions into every user
-   prompt; the harness already lists all 90 skills natively. Slimmed in
-   selfheal-f7a T17; its settings.json registration is the owner's button and
-   removal is proposed in chat."`
-9. Commit: `"selfheal-f7a T17: skill-eval.sh stops re-listing what the harness
-   already lists (door_hook, battery green)"`
+1. Extend `test_no_model_invocation_flags`' docstring with the settled answer and
+   its source (f7b decision 5), so the allowlist's emptiness reads as a decision
+   rather than an oversight.
+2. `uv run pytest tests/test_skill_size_drift.py` → green (nothing behavioural
+   changed; this is documentation inside a live guard).
+3. Commit: `"selfheal-f7a T17: the invocation-flag allowlist stays empty — the
+   settled reason, in the guard itself"`
 
-**DoD:** hook output under 1 KB; `battery-info: ALL PASS`; the sha file matches
-(`sha256sum -c` on that line); the journal row exists; **the Execute session
-raises a 🟡 findings row proposing the `settings.json` de-registration** — the
-file itself is never touched.
+**DoD:** the docstring names f7b decision 5 and the allowlist is still
+`frozenset()`; the verification command above confirms the hook half is gone.
 
-**Risk:** a UserPromptSubmit hook affects every session. The battery is the
-judge; the change is subtractive; rollback is `git revert` plus re-stamping.
+**Risk:** none — a docstring inside a passing guard. Rollback is `git revert`.
 
 ---
 
@@ -1845,7 +1842,8 @@ repairs ORDER BY id DESC LIMIT 3"`).
 | A4.2 link guard with anchors | T15 |
 | A4.3 description-union guard | T16 |
 | A5 a command row may carry a passport (the CHECK is f10's) | T10 · T6 |
-| A6 the flag collision + the hook echo | T17 |
+| A6 the hook echo | DONE at Plan, commit `08e164188` (owner's word — §C10) |
+| A6 the flag collision | T17 |
 | A7.6 part-precedence guard (deferred to Plan) | T7 |
 | A7.7 retired names from one source of truth | T11 · T16 |
 | DoD 1 repo knowledge skill gets a passport + clock, checker queues it | T5 · T6 |
@@ -1853,7 +1851,7 @@ repairs ORDER BY id DESC LIMIT 3"`).
 | DoD 3 bank + runner + baseline | T11 · T12 · T13 |
 | DoD 4 three guards green | T14 · T15 · T16 |
 | DoD 5 command passport recorded | T10 |
-| DoD 6 A6 settled | T17 |
+| DoD 6 A6 settled | `08e164188` (hook) + T17 (flag) |
 | DoD 7 migration script tested against a registry copy | T18 |
 | (process) knowledge-sync | T19 |
 | (process) journal + full suite | T20 |
@@ -1874,8 +1872,10 @@ No orphan requirement; no orphan task.
   never-DELETE → T4's `invalid_at` cascade; refresh-never-touches-doors → the
   existing `test_refresh_can_leave_the_breaker_alone`, which T3's fixture-count
   change must keep green (named in T3 step 4); no-clock-⇒-off-the-regime → T6's
-  `wants_passport_audit`; `settings.json` untouched → T17 step 9's DoD;
-  hook edits re-stamp → T17 step 5. (b) The one snippet that iterates a tracked
+  `wants_passport_audit`; `settings.json` opened once on the owner's word and
+  never by a task → §C10 + T17's verification command; a hook change re-stamps
+  the config manifest → done in `08e164188` (`sha256sum -c` clean). (b) The one
+  snippet that iterates a tracked
   SET is `_part_seeds`' call sites, and the full set is THREE skill loops, not
   the two the first draft assumed — the prod loop was found by re-reading
   `enumerate_estate` against itself and is now an explicit exclusion with its
@@ -1908,7 +1908,7 @@ No orphan requirement; no orphan task.
   additive nullable column — no rename, no drop).
 - [x] TESTABILITY: PASS — every task names its test file, the exact `uv run
   pytest` invocation, the expected failure text and an observable DoD with
-  concrete values (139 seeds, 80 lines, `battery-info: ALL PASS`,
+  concrete values (139 seeds, 80 lines,
   `stamped=2 invalidated=2 repairs_repointed=1`). Each test pins the
   REQUIREMENT, not the implementation: T7 asserts what a head may report, not
   how `_artifact_text` finds it.
@@ -1923,8 +1923,9 @@ No orphan requirement; no orphan task.
 - [x] FRESH-EXECUTOR: PASS — §1 gives the architecture, the eight read-first
   files, the measured baseline and the skill audit; every task carries exact
   paths, signatures, test bodies and commands. The two facts an executor could
-  not derive (the `Skill` tool-call key; whether `battery-info` reds) are handled
-  as an explicit probe step (T12 step 1) and an expected-red step (T17 step 3).
+  not derive is handled as an explicit probe step: the `Skill` tool-call key
+  (T12 step 1). A6's hook half is no longer a task at all — it shipped during
+  Plan on the owner's word, and T17 opens with the command that verifies it.
 - [x] SAFETY: PASS — rollbacks stated per task: T1 `DROP COLUMN` + the tracking
   row; T2–T10 plain `git revert` (no data written outside tests); T13 delete the
   JSONL and re-run; T17 `git revert` + re-stamp the config sha; T18 is the one
@@ -1964,7 +1965,8 @@ No orphan requirement; no orphan task.
   `checker.py::run_checker`'s passport branch and `_ttl_days` (:157–163),
   `store.py:181`'s bare `rot_speed = EXCLUDED.rot_speed`,
   `repair_queue.py:136`'s `_HOME_SKILL_SQL`, `launchers.py:961`'s
-  `cwd=Path(artifact_path)`, `battery-info.sh:38–44`'s two content scenarios,
+  `cwd=Path(artifact_path)`, `battery-info.sh:38-44`'s two content scenarios
+  (read before that battery was deleted in `08e164188`),
   `test_home_estate_audit.py:400`'s `== 4`. The ONE deferral carries its
   unverifiable-at-Plan flag with the probe that resolves it (§4 last paragraph,
   T12 step 1). No LOCKED external limit is restated without a source.
@@ -1982,8 +1984,8 @@ No orphan requirement; no orphan task.
   **`utility`**; T6 `is_home_skill("skill", ".claude/skills/writing-python")` →
   **False** (so the row is not queued today); T10 `store.py:181` overwrites
   `rot_speed` unconditionally; T15 the current regex on `[x](part.md#gone)` →
-  **`[]`** (anchored links are invisible to it); T17 the hook emits **20,241**
-  bytes per prompt. Exempt as trivially red: T12/T16/T18 (new module →
+  **`[]`** (anchored links are invisible to it); A6's hook emitted **20,241**
+  bytes per prompt — the measurement that ended it (`08e164188`). Exempt as trivially red: T12/T16/T18 (new module →
   ImportError). Explicitly NOT claimed red and marked as controls, with an
   inverted run required in the commit body: T7, T14, T5's live drift-lock, T3's
   prod-exclusion test.
