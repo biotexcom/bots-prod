@@ -798,3 +798,93 @@ async def test_a_shadowing_sweep_finding_still_counts_as_live(
     )
 
     assert await store.has_live_sweep_finding("b-x.sh") is True
+
+
+async def test_upsert_resolves_the_parent_path_to_an_id(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    """A3.2: the seeder names its head by PATH; the upsert resolves the id.
+
+    The estate walk knows paths and nothing else — making it carry ids would
+    force a read-back per part on every weekly refresh.
+    """
+    head_id = await store.upsert_artifact(
+        ArtifactSeed(path=".claude/skills/x", world=World.DEV, kind=Kind.SKILL)
+    )
+
+    part_id = await store.upsert_artifact(
+        ArtifactSeed(
+            path=".claude/skills/x/part.md",
+            world=World.DEV,
+            kind=Kind.SKILL,
+            parent_path=".claude/skills/x",
+        )
+    )
+
+    assert (
+        await selfheal_pool.fetchval(
+            "SELECT parent_id FROM artifacts WHERE id = $1", part_id
+        )
+        == head_id
+    )
+
+
+async def test_a_seed_without_a_parent_path_keeps_parent_id_null(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    """Every row that is not a part — the overwhelming majority — is unowned."""
+    head_id = await store.upsert_artifact(
+        ArtifactSeed(path=".claude/rules/a.md", world=World.DEV, kind=Kind.RULE)
+    )
+
+    assert (
+        await selfheal_pool.fetchval(
+            "SELECT parent_id FROM artifacts WHERE id = $1", head_id
+        )
+        is None
+    )
+
+
+async def test_a_part_seeded_before_its_head_resolves_on_the_next_refresh(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    """CONTROL over the DO UPDATE branch, which the weekly refresh always takes.
+
+    Out-of-order seeding leaves `parent_id` NULL rather than crashing (T3
+    orders heads before parts, so the real walk never does this) — and the
+    NEXT refresh repairs it, because the upsert resolves the path on every
+    pass, not only at insert.
+    """
+    part_id = await store.upsert_artifact(
+        ArtifactSeed(
+            path=".claude/skills/y/part.md",
+            world=World.DEV,
+            kind=Kind.SKILL,
+            parent_path=".claude/skills/y",
+        )
+    )
+    assert (
+        await selfheal_pool.fetchval(
+            "SELECT parent_id FROM artifacts WHERE id = $1", part_id
+        )
+        is None
+    )
+
+    head_id = await store.upsert_artifact(
+        ArtifactSeed(path=".claude/skills/y", world=World.DEV, kind=Kind.SKILL)
+    )
+    await store.upsert_artifact(
+        ArtifactSeed(
+            path=".claude/skills/y/part.md",
+            world=World.DEV,
+            kind=Kind.SKILL,
+            parent_path=".claude/skills/y",
+        )
+    )
+
+    assert (
+        await selfheal_pool.fetchval(
+            "SELECT parent_id FROM artifacts WHERE id = $1", part_id
+        )
+        == head_id
+    )

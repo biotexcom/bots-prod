@@ -50,6 +50,9 @@ class ArtifactSeed:
     has_battery: bool = False
     importance: Importance = Importance.NORMAL
     meta: dict[str, object] = field(default_factory=dict)
+    #: The HEAD this row is a part of, as a registry path. Resolved to
+    #: `parent_id` inside the upsert, so the seeder never needs an id.
+    parent_path: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -171,8 +174,11 @@ def _clean_meta(meta: dict[str, object]) -> dict[str, object]:
 _UPSERT_ARTIFACT = """\
 INSERT INTO artifacts (
     path, world, kind, category, subject, rot_speed, verified_version,
-    verified_at, has_guard, has_battery, importance, meta
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+    verified_at, has_guard, has_battery, importance, meta, parent_id
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
+    -- The seeder walks the FILESYSTEM and knows paths, not ids; resolving the
+    -- head here keeps the walk from reading the registry back per part.
+    (SELECT id FROM artifacts WHERE path = $13 AND invalid_at IS NULL))
 ON CONFLICT (path) WHERE invalid_at IS NULL DO UPDATE SET
     world = EXCLUDED.world,
     kind = EXCLUDED.kind,
@@ -192,7 +198,11 @@ ON CONFLICT (path) WHERE invalid_at IS NULL DO UPDATE SET
     has_guard = EXCLUDED.has_guard,
     has_battery = EXCLUDED.has_battery,
     importance = EXCLUDED.importance,
-    meta = EXCLUDED.meta
+    meta = EXCLUDED.meta,
+    -- EXCLUDED carries the value the VALUES subquery already resolved, so a
+    -- part seeded before its head (or re-parented later) is repaired by the
+    -- NEXT refresh instead of keeping a stale owner forever.
+    parent_id = EXCLUDED.parent_id
 RETURNING id
 """
 
@@ -281,6 +291,7 @@ class SelfhealStore:
             seed.has_battery,
             seed.importance.value,
             _clean_meta(seed.meta),
+            _clean(seed.parent_path),
         )
         return artifact_id
 
