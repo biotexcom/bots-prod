@@ -123,6 +123,16 @@ _RESPONSE_SCHEMA: dict[str, Any] = {
                 "the final decision — never invent it"
             ),
         },
+        "verdict_pronounced": {
+            "type": "boolean",
+            "description": (
+                "true ONLY when the rights holder himself expressed THIS kind "
+                "in words (fits / does not fit / treat-and-decide-after). A "
+                "kind YOU inferred — e.g. an admission derived from a bare "
+                "prescription — is false, and the code will tell you to ask "
+                "the fixed question instead"
+            ),
+        },
     },
     "required": [
         "kind",
@@ -131,6 +141,7 @@ _RESPONSE_SCHEMA: dict[str, Any] = {
         "evidence_file_nos",
         "plan",
         "authorized_by_message_id",
+        "verdict_pronounced",
     ],
 }
 
@@ -273,6 +284,19 @@ def _check_substance(
         return _refuse(
             "bad kind", f"error: kind must be one of {', '.join(_KINDS)}", ctx
         )
+    # The pronouncement attestation (owner 2026-08-18): every kind is the
+    # rights holder's OWN expressed decision, never the brain's inference —
+    # an admission derived from a bare prescription was the live case that
+    # bought this cell. The fixed question is the road back.
+    if not bool(args.get("verdict_pronounced")):
+        return _refuse(
+            "kind not pronounced",
+            "refused: this kind was not pronounced by the rights holder — you "
+            "inferred it. Ask the fixed question first: does she fit already "
+            "now (treatment alongside), or treat first and decide after, or "
+            "does she not fit?",
+            ctx,
+        )
     # Policy B (f7, owner Q3): motivation + evidence are mandatory ONLY on
     # `rejected`; other kinds record as voiced (provided values still validate).
     rejected = str(args.get("kind", "")) == DoctorVerdictKind.REJECTED.value
@@ -334,6 +358,18 @@ def _plan_refusal(
             "bad plan step",
             f"error: every plan step's `step` must be one of {', '.join(_STEPS)} — "
             "it decides which flow the manager runs for that step",
+            ctx,
+        )
+    if kind is DoctorVerdictKind.REJECTED and plan:
+        # Owner 2026-08-18 (the consistency matrix): a rejection never carries
+        # a plan — «does not fit, but treat her» is a contradiction; the plan
+        # belongs to an approved/cure_first kind, so one of the two halves is
+        # mis-read. Re-read the words or ask.
+        return _refuse(
+            "rejected with a plan",
+            "refused: a rejected verdict cannot carry plan steps — she is not "
+            "in the program to run them. Either the kind or the plan is "
+            "mis-read: re-read the words, or ask the fixed question.",
             ctx,
         )
     if kind is DoctorVerdictKind.CURE_FIRST and not any(s.closing for s in plan):

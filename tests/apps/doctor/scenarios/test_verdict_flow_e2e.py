@@ -471,6 +471,7 @@ async def test_two_writers_one_dialog_citation_double_lock_and_fold_close(
                     "evidence_file_nos": [file_no],
                     "plan": _plan(),
                     "authorized_by_message_id": doctor_mid_box[0],
+                    "verdict_pronounced": True,
                 },
                 kwargs["tool_context"],
             )
@@ -662,6 +663,7 @@ async def test_a_tool_refusal_writes_nothing(
                     "evidence_file_nos": [],
                     "plan": [],
                     "authorized_by_message_id": 100,
+                    "verdict_pronounced": True,
                 },
                 kwargs["tool_context"],
             )

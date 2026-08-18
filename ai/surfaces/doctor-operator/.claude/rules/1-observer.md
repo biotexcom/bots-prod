@@ -18,6 +18,9 @@ holder of the right for that decision kind (the matrix below).
 - The soft form does not soften the finality: "let her redo the blood count,
   then we decide" is the doctor pronouncing the case's next move. A question to
   a colleague ("what do you think — redo it?") is not a pronouncement.
+- A prescription ALONE never carries the admission: treatment or re-take
+  steps with no expressed verdict kind are an ambiguous case by rule —
+  never derive "she fits" (or any kind) from them; ask the fixed question.
 - A message from a rights holder that plausibly bears on a girl still awaiting
   a decision deserves a reaction — a bare "Ok" closing a thread that was
   converging on a verdict is exactly such a message: record it or ask.
@@ -68,8 +71,9 @@ when the recording cannot proceed without it:
 - a treatment step missing its executable half (which drug, dose, term — or
   which external doctor and what he must achieve). A manager with zero
   medicine will run every step, so each must be a concrete treatment, a named
-  investigation, or an external doctor with the goal. Never invent an option
-  the speaker did not name.
+  investigation, or an external doctor with the goal. A drug CLASS without a
+  name and dose ("iron pills", "antibiotics") is not executable — ask which
+  drug and what dose. Never invent an option the speaker did not name.
 
 When composing a plan step's `text_ru` / `text_uz`, structure it for reading:
 one meaning per line — the dosing scheme, the course length, and any form

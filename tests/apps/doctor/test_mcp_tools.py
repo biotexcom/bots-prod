@@ -193,6 +193,7 @@ def _args(**over: Any) -> dict[str, Any]:
             },
         ],
         "authorized_by_message_id": _MID,
+        "verdict_pronounced": True,
     }
     args.update(over)
     return args
@@ -665,3 +666,80 @@ async def test_composed_uz_is_latinized_before_commit() -> None:
     record = sink.doctor_verdict.await_args.args[0]
     assert not contains_cyrillic(record.composed_uz)
     assert record.composed_ru == "Подходит."  # RU untouched
+
+
+async def test_an_unpronounced_kind_is_refused_with_the_fixed_question() -> None:
+    # Owner 2026-08-18: every kind is the rights holder's OWN expressed
+    # decision — an inferred kind (the live bare-prescription case) is sent
+    # back to the fixed question.
+    sink, _repo, _reg, container = _stubs()
+    result = await _tool().run(
+        _args(kind="approved", plan=[], verdict_pronounced=False), _ctx(container)
+    )
+    assert result.get("is_error") is True
+    assert "fixed question" in _refused(result)
+    sink.doctor_verdict.assert_not_awaited()
+
+
+async def test_a_rejected_verdict_with_a_plan_is_refused() -> None:
+    # The consistency matrix: «does not fit, but treat her» is a contradiction.
+    sink, _repo, _reg, container = _stubs()
+    result = await _tool().run(
+        _args(kind="rejected", motivation="анемия", evidence_file_nos=[3]),
+        _ctx(container),
+    )
+    assert result.get("is_error") is True
+    assert "cannot carry plan steps" in _refused(result)
+    sink.doctor_verdict.assert_not_awaited()
+
+
+async def test_every_pronounced_combination_commits() -> None:
+    """Owner 2026-08-18 — the 100% outcome matrix: every legal kind+plan
+    combination records once pronounced; the sink sees exactly the steps."""
+    treatment = {
+        "order": 1,
+        "step": "treatment",
+        "text_ru": "Полижинакс 1 свеча на ночь, 10 дней",
+        "text_uz": "Polijinaks 1 sham kechasi, 10 kun",
+        "closing": False,
+    }
+    retake = {
+        "order": 2,
+        "step": "analyses",
+        "text_ru": "ОАК повторно после курса",
+        "text_uz": "Kursdan keyin UQT qayta",
+        "closing": True,
+    }
+    combos: list[dict[str, Any]] = [
+        # подходит (bare — needs the composed summary)
+        {
+            "kind": "approved",
+            "plan": [],
+            "composed_ru": "Всё в норме, подходит.",
+            "composed_uz": "Hammasi normada, to'g'ri keladi.",
+        },
+        # подходит и лечение
+        {"kind": "approved", "plan": [treatment]},
+        # подходит и доп. анализы
+        {"kind": "approved", "plan": [retake]},
+        # подходит, лечение и доп. анализы
+        {"kind": "approved", "plan": [treatment, retake]},
+        # сначала лечение (закрывающий шаг обязателен)
+        {"kind": "cure_first", "plan": [treatment, retake]},
+        # сначала только досдать анализы
+        {"kind": "cure_first", "plan": [retake]},
+        # не подходит (причина + доказательства, БЕЗ плана)
+        {
+            "kind": "rejected",
+            "plan": [],
+            "motivation": "анемия",
+            "evidence_file_nos": [3],
+        },
+    ]
+    for combo in combos:
+        sink, _repo, _reg, container = _stubs()
+        result = await _tool().run(_args(**combo), _ctx(container))
+        assert result.get("is_error") is not True, (combo["kind"], result)
+        record = sink.doctor_verdict.await_args.args[0]
+        assert record.kind.value == combo["kind"]
+        assert len(record.plan) == len(combo["plan"])

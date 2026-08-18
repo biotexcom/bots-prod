@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 4a3960166 · symbols 170 · documented 165 · undocumented 5 -->
+<!-- generated: 332f8ecd2 · symbols 170 · documented 165 · undocumented 5 -->
 
 ## all
 `all_in_norm() -> str` — The clean-summary verdict. · `apps/doctor/features/board/templates.py:111`
@@ -109,7 +109,7 @@
 `question_caption(program, girl_name, ask_date) -> str` — The question-stage caption `{emoji} {Фамилия И.О.} · {дата}` — · `apps/doctor/features/board/render.py:110`
 
 ## register
-`register() -> None` — Register `record_response` on import (idempotent — the registry is global). · `apps/doctor/mcp_tools.py:528`
+`register() -> None` — Register `record_response` on import (idempotent — the registry is global). · `apps/doctor/mcp_tools.py:564`
 `register() -> None` — Register `record_decision` on import (idempotent — global registry). · `apps/doctor/mcp_tools_decision.py:397`
 `register() -> None` — Register the deep-read tool on import (idempotent — global registry). · `apps/doctor/mcp_tools_observer.py:172`
 

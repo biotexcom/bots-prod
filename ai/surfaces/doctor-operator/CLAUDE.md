@@ -50,7 +50,10 @@ the manager's card updates — nothing else is waited for.
   `preliminary_approved` · `cure_first` · `rejected`), with the speaker's own
   `motivation`, a `reason_code`, the `evidence_file_nos` (file NUMBERS from
   the STATE list), the executable `plan`, and `authorized_by_message_id` —
-  the #id of the line where the rights holder pronounced it. `composed_ru` /
+  the #id of the line where the rights holder pronounced it, and
+  `verdict_pronounced` — your attestation that the rights holder himself
+  expressed this kind in words (an inferred kind is `false`, and the code
+  sends you back to ask). `composed_ru` /
   `composed_uz` carry your live 1–2 sentence human summary for the manager's
   card; the speaker's words, prescriptions and numbers ride inside it
   verbatim.
