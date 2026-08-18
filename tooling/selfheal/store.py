@@ -184,7 +184,12 @@ ON CONFLICT (path) WHERE invalid_at IS NULL DO UPDATE SET
     kind = EXCLUDED.kind,
     category = EXCLUDED.category,
     subject = EXCLUDED.subject,
-    rot_speed = EXCLUDED.rot_speed,
+    -- COALESCE for the same reason as the passport pair below: the clock is
+    -- as much of the passport as the date. A bare overwrite reset a stamped
+    -- command's rot_speed to NULL on the next refresh (A5), and would erase
+    -- the per-part clock f7b assigns. A seed that CARRIES a speed still wins
+    -- (every home skill does), so clearing one stays a deliberate UPDATE.
+    rot_speed = COALESCE(EXCLUDED.rot_speed, artifacts.rot_speed),
     -- COALESCE, never a bare EXCLUDED: the seeder enumerates the estate from
     -- the FILESYSTEM and knows no passport but the one it hardcodes, so a
     -- bare overwrite reset every stamped passport to NULL on the next estate

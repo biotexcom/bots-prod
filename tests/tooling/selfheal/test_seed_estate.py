@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import asyncpg
 import pytest
 
+from tooling.selfheal.checker import run_checker
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.engine.interlocks import DEFAULT_DOORS
 from tooling.selfheal.model import Kind, RotSpeed, World
@@ -339,3 +341,74 @@ def test_a_repo_knowledge_skill_seeds_a_slow_clock(tmp_path: Path) -> None:
     assert knowledge.rot_speed is RotSpeed.SLOW
     assert by_path[".claude/skills/webapp-audit"].rot_speed is None
     assert by_path[".claude/skills/dev-plan"].rot_speed is None
+
+
+async def test_a_command_passport_survives_the_weekly_refresh(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    """A5: f7b's three migrated tools keep the passports they hold today.
+
+    The estate refresh runs at every run start and knows no passport but the
+    ones it hardcodes — so the COALESCE in _UPSERT_ARTIFACT is what makes a
+    command's stamp survive. The CHECK that fills it is selfheal-f10's.
+    """
+    repo, home = _fixture_tree(tmp_path)
+    await run_selfheal_migrations(selfheal_pool)
+    await seed_estate(selfheal_pool, repo_root=repo, home=home)
+    await selfheal_pool.execute(
+        "UPDATE artifacts SET verified_at = $1, verified_version = $2, "
+        "rot_speed = 'slow' WHERE path = '.claude/commands/audit.md'",
+        datetime(2026, 8, 4, tzinfo=UTC),
+        "language-agnostic — no version-bearing claims",
+    )
+
+    await seed_estate(selfheal_pool, repo_root=repo, home=home)
+
+    row = await selfheal_pool.fetchrow(
+        "SELECT verified_at, verified_version, rot_speed FROM artifacts "
+        "WHERE path = '.claude/commands/audit.md' AND invalid_at IS NULL"
+    )
+    assert row is not None
+    assert row["verified_at"] is not None
+    assert row["verified_version"] == "language-agnostic — no version-bearing claims"
+    assert row["rot_speed"] == "slow", "the clock is as much of the passport as the date"
+
+
+async def test_a_stamped_command_files_nothing_with_the_checker(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    """The other half of A5: the record exists and NOTHING acts on it here.
+
+    The silence comes from C3's clock rule, NOT from the row being a command:
+    `scan_artifact` never looks at `kind`, so a command given BOTH a passport
+    and a clock WOULD collect `rot_ttl_expired` like anything else. No command
+    carries a clock today (measured: 10 rows, 0 clocks), and f10 owns the
+    per-command probe that would justify setting one. Asserted here so the
+    next reader meets the real reason instead of "commands are exempt".
+    """
+    repo, home = _fixture_tree(tmp_path)
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    await seed_estate(selfheal_pool, repo_root=repo, home=home)
+    # A passport, no clock — the shape f7b's three migrated tools arrive in.
+    await selfheal_pool.execute(
+        "UPDATE artifacts SET verified_at = $1 "
+        "WHERE path = '.claude/commands/audit.md'",
+        datetime(2026, 1, 1, tzinfo=UTC),
+    )
+    await selfheal_pool.execute(
+        "UPDATE artifacts SET valid_from = $1", datetime(2026, 1, 1, tzinfo=UTC)
+    )
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+
+    await run_checker(
+        selfheal_pool, store, repo_root=repo, run_id=run_id, today=date(2026, 7, 22)
+    )
+
+    # Scoped to the command: other artifacts in the fixture legitimately file
+    # their own rows, and a global count would hide which one spoke.
+    about_the_command = await selfheal_pool.fetchval(
+        "SELECT count(*) FROM repairs r JOIN artifacts a ON a.id = r.artifact_id "
+        "WHERE a.path = '.claude/commands/audit.md'"
+    )
+    assert about_the_command == 0
