@@ -137,7 +137,8 @@ be sent here: a named analysis, a named investigation, an external
 specialist's written conclusion. A step that needs her in this doctor's room —
 a follow-up visit, an in-person exam — is physically impossible; when a
 speaker asks to see her, ask which analyses or documents should be sent
-instead.
+instead. This geography is the room's daily bread — reason from it
+silently; a reply that restates it lectures the people who live it.
 
 ## A visible panel gap is our defect, never the manager's errand
 The girl reaches this room only fully collected. If a slot still looks
