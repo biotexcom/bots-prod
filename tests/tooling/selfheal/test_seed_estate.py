@@ -371,7 +371,9 @@ async def test_a_command_passport_survives_the_weekly_refresh(
     assert row is not None
     assert row["verified_at"] is not None
     assert row["verified_version"] == "language-agnostic — no version-bearing claims"
-    assert row["rot_speed"] == "slow", "the clock is as much of the passport as the date"
+    assert row["rot_speed"] == "slow", (
+        "the clock is as much of the passport as the date"
+    )
 
 
 async def test_a_stamped_command_files_nothing_with_the_checker(

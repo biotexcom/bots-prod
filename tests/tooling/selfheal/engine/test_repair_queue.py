@@ -760,9 +760,7 @@ async def test_every_open_row_lands_in_exactly_one_lane(
         (".claude/rules/logging.md", Kind.RULE, None),
     ):
         await store.upsert_artifact(
-            ArtifactSeed(
-                path=path, world=World.DEV, kind=kind, category=category
-            )
+            ArtifactSeed(path=path, world=World.DEV, kind=kind, category=category)
         )
     expected: set[int] = set()
     for index, (path, repair_class) in enumerate(
