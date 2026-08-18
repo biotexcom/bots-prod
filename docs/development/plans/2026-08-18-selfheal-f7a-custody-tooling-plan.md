@@ -1149,7 +1149,14 @@ from the same constant, as today.
 home_skill_repairs_per_run: int = 8
 ```
 
-3. Update `test_home_estate_audit.py:400`'s `== 4` to `== 8`.
+3. `test_home_estate_audit.py:400` — **AMENDED at Execute (this step as
+   written was wrong).** Flipping `== 4` to `== 8` alone DEFANGS the test: it
+   seeds a hardcoded 5 rows to prove "cap 4 bites, the 5th is not planned",
+   and 5 rows cannot demonstrate a cap of 8 — `planned` is 5, so the bare
+   flip goes red, and forcing it green would leave a test that proves
+   nothing. DERIVE the row count from the cap instead
+   (`for n in range(cap + 1)`, `planned == cap == 8`, `done == cap`), which
+   keeps the promise and survives the next cap change.
 4. `uv run pytest tests/tooling/selfheal/engine/` → green.
 5. Commit: `"selfheal-f7a T9: audit cap 4 -> 8 (owner 2026-08-18)"`
 

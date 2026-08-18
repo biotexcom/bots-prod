@@ -386,10 +386,15 @@ async def test_the_lane_takes_at_most_the_frozen_row_cap(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # 5 open home rows, cap 4: the 5th is not even planned this run. The cap
-    # is enforced by the QUEUE READ's limit, and this pins it behaviorally —
-    # the bare-number drift-lock in test_limits.py cannot see a broken read.
-    for n in range(5):
+    # cap+1 open home rows: the last is not even planned this run. The cap is
+    # enforced by the QUEUE READ's limit, and this pins it behaviorally — the
+    # bare-number drift-lock in test_limits.py cannot see a broken read.
+    #
+    # The row count is DERIVED from the cap, not typed: at a fixed 5 rows this
+    # test stopped demonstrating anything the moment the owner raised the cap
+    # to 8 (selfheal-f7a T9), and would have gone green while proving nothing.
+    cap = FROZEN_LIMITS.home_skill_repairs_per_run
+    for n in range(cap + 1):
         await _seed_home_skill(selfheal_pool, _live_skill(tmp_path, f"cap-{n}"))
     monkeypatch.setenv("CLAUDE_SHIM_AUDIT_RESULT", _answer())
     monkeypatch.setattr(home_estate_mod, "build_fact_sheet", _CannedSheet)
@@ -397,12 +402,12 @@ async def test_the_lane_takes_at_most_the_frozen_row_cap(
 
     summary = await run_home_skill_repairs(context)
 
-    assert summary.planned == FROZEN_LIMITS.home_skill_repairs_per_run == 4
-    assert summary.done == 4
+    assert summary.planned == cap == 8
+    assert summary.done == cap
     open_left = await selfheal_pool.fetchval(
         "SELECT count(*) FROM repairs WHERE status = 'open'"
     )
-    assert open_left == 1  # the 5th row waits for the next run
+    assert open_left == 1  # the last row waits for the next run
 
 
 async def test_the_budget_cap_stops_the_lane_mid_queue(

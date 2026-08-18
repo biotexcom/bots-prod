@@ -29,13 +29,18 @@ class EngineLimits:
     max_turns_per_session: int = 150
     # owner 2026-08-05 (selfheal-f6-passport-leg): the HOME lane's own two
     # caps — his numbers, not engineering defaults. 4 was picked over 8 and 2:
-    # 27 home skills at 4 per Saturday is a full re-check round in ~7 weeks
-    # with a small nightly draw on the shared rate limit. $8 is the crash
-    # barrier, not the working limit (4 audits at ~$1.5 ≈ $6, so the COUNT is
-    # what normally binds). Both meter the HOME lane only — `run_budget_usd`
-    # still meters the repair loop alone, so a passport sweep can never
-    # starve Saturday's repo repairs.
-    home_skill_repairs_per_run: int = 4
+    # owner 2026-08-05: 4 (27 home dirs ≈ a 7-week round). owner 2026-08-18
+    # (selfheal-f7a): 4 -> 8 — per-part grain would push a full round past six
+    # months, which is the appearance of supervision. f7b re-counts the parts
+    # that still restate a volatile fact and tunes this to an eight-week round.
+    #
+    # The $8 stays as it is — owner 2026-08-18, «оставь как есть 8 долларов
+    # сейчас» — so the MONEY now binds before the count: at ~$1.5 an audit
+    # about five run per Saturday and the rest are honestly counted `skipped`
+    # with `home_lane_budget_stop`. That is the intended shape, not a defect.
+    # Both meter the HOME lane only — `run_budget_usd` still meters the repair
+    # loop alone, so a passport sweep can never starve Saturday's repo repairs.
+    home_skill_repairs_per_run: int = 8
     home_skill_budget_usd: float = 8.0
     # --- engineering defaults (ф3) ---
     fixer_timeout_s: int = 45 * 60

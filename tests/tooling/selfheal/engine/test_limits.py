@@ -27,7 +27,7 @@ def test_owner_set_home_lane_caps() -> None:
     # draw on the shared rate limit — and approved $8 ("agreed") as the crash
     # barrier, not the working limit (4 audits at ~$1.5 ≈ $6, so the COUNT is
     # what normally binds). Changing either needs his word.
-    assert FROZEN_LIMITS.home_skill_repairs_per_run == 4
+    assert FROZEN_LIMITS.home_skill_repairs_per_run == 8
     assert FROZEN_LIMITS.home_skill_budget_usd == 8.0
 
 
