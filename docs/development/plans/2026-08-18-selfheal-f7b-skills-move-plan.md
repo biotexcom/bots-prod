@@ -122,7 +122,19 @@ new artifact (design §5) — never fixed by hand.
 3. **Contents list insertion.** Every part over 100 lines gains, immediately
    after its H1, a `## Contents` list of ITS OWN H2 headings (C7). It is
    GENERATED from the file's own headings, never authored — so it lists no
-   other part and cannot drift into routing.
+   other part and cannot drift into routing. A pre-existing `## Table of
+   Contents` in a CUT source is REPLACED by the regenerated one: after the cut
+   it lists sections that left for another part, which is the same dead end C7
+   exists to prevent. Anchor links are safe to generate — the link guard's
+   `_MD_LINK` requires a `.md` target, so a same-file `#anchor` is outside it —
+   and they are generated with GitHub's slug rule, the one
+   `test_skill_size_drift.py::_heading_slugs` implements.
+   **Amended at Execute 2026-08-19 — a TAIL part gains an H1 too.** §6 says the
+   source's H1 rides the FIRST part, so every LATER part starts mid-document
+   with no title, and N3.3 above has no H1 to insert after. Each tail part
+   therefore opens with one authored H1 line naming what that part covers. It
+   is the only authored line in a moved part; `/prove-pure-move` sees it as a
+   `>` line and it is classified as N3.3.
 
 **N4 — pointer conversion is the ONE further change, and its test is narrow.**
 Convert a claim that asserts **what is current/latest/default TODAY**
