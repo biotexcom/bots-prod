@@ -134,10 +134,17 @@ Two levels. `state.doors` is the master BREAKER: while it is `closed` the machin
 observes, queues and proposes (`conductor.py::_run_workload`), and it also gates the package
 auto-apply lane.
 
-The breaker closes ITSELF on two legs, both computed in the run's close-out and both
-guarded so a failure there can never mask the run's own outcome:
-- **Leg A — a passed decoy.** A verifier that green-lit a deliberately empty repair proves
-  the controller is broken (`decoys.py::evaluate_decoys`).
+The breaker closes ITSELF on ONE leg, computed in the run's close-out and guarded so a
+failure there can never mask the run's own outcome. It is still called `leg_b` in the code —
+a name kept from when a `leg_a` stood beside it:
+- **RETIRED 2026-08-17 — Leg A, the planted decoy.** A deliberately empty repair, meant to
+  catch a verifier that green-lights nothing. It never caught one in 8 runs, while four of
+  its "fake" defects turned out to be REAL — mutation testing's equivalent-mutant problem
+  from the other side. `engine/decoys.py` is DELETED and nothing calls `evaluate_decoys`;
+  `status='decoy'` survives only as a readable historic status (migration `005`). The judge
+  canary was retired in the same ruling, for the same reason. Do not rebuild either without
+  the owner's word (`.claude/rules/selfheal.md` §Circuit breaker; guard:
+  `tests/test_selfheal_guards.py::test_the_breaker_has_exactly_one_leg`).
 - **Leg B — quality failures.** `retro.py::breaker_leg_b` counts rows `reverted` OR stamped
   `recurred` in the trailing 7 days; at `BREAKER_QUALITY_FAILURES_7D` (3) the doors close with
   the counted repair ids in the reason. Recurrences of `skill_content_stale` / `rot_ttl_expired`
@@ -168,10 +175,10 @@ open ∧ (kind='hook' ⇒ `has_battery`). Every skip carries a NAMED reason — 
 `unparseable_probe` · `door_closed` · `no_battery` — logged one line each and counted into
 run meta.
 
-The machine **closes the doors on itself** when a decoy passes: a deliberately empty
-"repair" that a verifier accepts proves the verifier is rubber-stamping, so the controller
-itself is broken (`conductor.py` close-out → `decoys.py::evaluate_decoys`, D27.1). Decoy
-evaluation runs on EVERY exit path, including a timeout or a crash.
+The machine **closes the doors on itself** on the quality leg above — three quality
+failures inside the trailing 7 days (`conductor.py::_evaluate_breaker_leg_b`), evaluated on
+every exit path including a timeout or a crash. The decoy leg that used to share this
+paragraph was retired 2026-08-17 and its module is deleted.
 
 **Reopening is the OWNER's alone** — no code path opens the doors.
 
@@ -215,8 +222,8 @@ by `tests/tooling/selfheal/engine/test_limits.py`:
 | `home_skill_repairs_per_run` | 8 (owner 2026-08-18 — was 4; per-part grain would push a full round past six months, which is the appearance of supervision) |
 | `home_skill_budget_usd` | $8 (owner 2026-08-05, re-confirmed 2026-08-18 «оставь как есть») — now the FIRST ceiling to bind: at ~$1.5 an audit about five of the eight run per Saturday and the rest are counted `skipped` with `home_lane_budget_stop`. That is the intended shape, not a defect. |
 
-Engineering defaults below that line are NOT owner-pinned: decoys per run, the fixer/verifier
-timeouts, and the per-work caps (retro $8 · mock-sync $3 · checkup $2).
+Engineering defaults below that line are NOT owner-pinned: the fixer/verifier timeouts and
+the per-work caps (retro $8 · mock-sync $3 · checkup $2).
 
 ## Split accounting
 `run_budget_usd` ($70) meters the **repair loop only**. The Saturday works spend and the
@@ -264,7 +271,7 @@ therefore never halves Saturday's repair capacity.
 8b. **The home-skill lane** — the out-of-repo estate, after the repair loop and inside the
    same gates, metered by its own cap (`home_estate.py::run_home_skill_repairs`). Skipped
    without a single network call when its queue is empty.
-9. **Close-out (after the run row is closed)** — the decoy leg, breaker leg B, the trial
+9. **Close-out (after the run row is closed)** — breaker leg B, the trial
    close, then archive the transcripts of unfinished repairs, dump the DB, prune to the newest
    8 dumps. Each guarded on its own: a backup failure can never rewrite an honest run row.
 
@@ -281,11 +288,19 @@ repair loop clears that key. A MANUAL run never schedules anything: the operator
 keyboard and the CLI prints the reason.
 
 ## The home lane — the estate that lives outside the repo
-The 27 global skills under `~/.claude/skills` are registered artifacts, but `seed_estate.py`
-registers each under the ABSOLUTE path of its live directory. Nothing about the git conveyor
-works for such a row: there is no branch to land, no diff to scope, nothing to `git reset`.
-Before this lane they were fetched by the git queue anyway, handed a worktree they could not
-use, and burned both attempts on `repair_fixer_made_no_commit`.
+**Its queue is EMPTY as of selfheal-f7b (2026-08-19): `~/.claude/skills` holds no skills any
+more.** All 27 moved into this repo — 23 knowledge skills became parts of four groups under
+`.claude/skills/`, three doing-tools became `.claude/commands/`, and `test-quality` split
+between the two. The lane's CODE stays (`home_estate.py` · `repair_queue.py` ·
+`worktrees.py` · `home_files.py` · `migrate_passports.py`) and still runs, skipping without a
+network call on an empty queue; it becomes a DEAD candidate only once two Saturdays prove
+that queue empty. Everything below describes how it works when it has rows.
+
+Historically: the 27 global skills under `~/.claude/skills` were registered artifacts, but
+`seed_estate.py` registers each under the ABSOLUTE path of its live directory. Nothing about
+the git conveyor works for such a row: there is no branch to land, no diff to scope, nothing
+to `git reset`. Before this lane they were fetched by the git queue anyway, handed a worktree
+they could not use, and burned both attempts on `repair_fixer_made_no_commit`.
 
 **Which rows — by TRUTH, not by address (selfheal-f7a).** The lane is no longer "is the path
 absolute". `repair_queue.py::_HOME_SKILL_SQL` reads:

@@ -3,9 +3,9 @@
 Loaded from harden-skill when the TARGET is a skill. MAP, not territory — re-verify every
 mechanic against the §0 fetch (`skills.md` on code.claude.com) before relying on it.
 Scope: PROJECT skills, both worlds (dev process/knowledge/utility skills here, user-behavior
-skills at `ai/surfaces/qa-assistant/<proj>/skills/`). A GLOBAL skill (`~/.claude/skills/*`) →
-this file's own «Global skills» section, ON TOP of the rest. Plugin skills stay READ-ONLY —
-propose upstream.
+skills at `ai/surfaces/qa-assistant/<proj>/skills/`). GLOBAL skills (`~/.claude/skills/*`) no
+longer exist — selfheal-f7b moved all 27 into this repo (see the «Global skills» section
+below). Plugin skills stay READ-ONLY — propose upstream.
 
 ## Categories — the D12 gradations table
 
@@ -85,30 +85,17 @@ these five names:
 7. The guards cover the newborn automatically (size, flags, part hygiene); pathspec commit,
    journal.
 
-## Global skills (`~/.claude/skills/*`) — no git there
+## Global skills (`~/.claude/skills/*`) — EXTINCT since selfheal-f7b (2026-08-19)
 
-Scope difference that drives everything below: no git lives there — no revert, no history, no
-blame, and the repo's drift-locks cannot see these files. Every repair is therefore OWNER-GATED
-per case AND leaves its own paper trail, because the filesystem keeps none.
-- **Passport = the `artifacts` registry row** (live since ф1 — the interim fenced-block form is
-  RETIRED): `verified_version` · `verified_at` · primary sources · rot_speed/ttl, one SELECT
-  away; no file-edit ceremony for an unchanged skill.
-- **Staleness** = registry `verified_at` vs the subject's own speed (fast-moving SDK/API —
-  aiogram, Bot API, Claude API — ~90 days; slow-moving idioms/patterns — ~1 year) OR the
-  consuming project's installed version being NEWER than `verified_version` (the real clock).
-- **Repair recipe, no-git, in THIS order:** (1) OWNER GO first, per case — without git the
-  owner's go is the undo mechanism; (2) §0 marker + live fetch, unchanged; (3) BACKUP before
-  edit — copy the current SKILL.md (+ parts) to `others/harden/backup-<skill>-<date>/` (the
-  poor man's git; a global repair without a backup is unrecoverable); (4) reality audit against
-  the passport's verify-recipe; (5) update the registry row in the SAME edit (new
-  `verified_version` + today's `verified_at` — an edit that skips this is half a repair);
-  (6) GREEN by a separate fresh agent: executability probe + a spot-check of 2–3 corrected
-  claims; (7) close — show the full diff to the owner (no commit to review, the diff IS the
-  review), journal the repair, delete the backup only after owner acknowledgement.
-- RED set, cold/trigger-happy, and triggering mechanics are UNCHANGED from the project-skill
-  recipe above — only the no-git/passport/backup mechanics differ.
-- The version-control question (put `~/.claude/skills` under git) stays an open owner decision;
-  until then this recipe stands unabridged.
+There are no global skills any more, so there is no second recipe to choose between: every
+skill this repo can repair is a PROJECT skill and the recipe above is the only one. All 27
+moved in — 23 knowledge skills became parts of the four groups under `.claude/skills/`, three
+doing-tools became `.claude/commands/`, `test-quality` split across both — so each now has
+git, history, revert and the repo's drift-locks, which is exactly what the old no-git recipe
+existed to work around. Passports live where they always did, in the `artifacts` registry row.
+
+If a global skill is ever created again, do NOT reconstruct the recipe from memory: read it in
+`git log` (this section, before 2026-08-19) and re-check it against the estate of that day.
 
 ## Routing reminders
 - Repairing harden-skill itself → finish with [self-check.md](self-check.md).

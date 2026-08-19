@@ -35,8 +35,8 @@ Create one todo per spine step; show every diff (Guardrails).
 
 ## Guardrails
 - Apply edits, then SHOW the diff — never silently.
-- Global `~/.claude/skills/*` (owner decision): no autonomous repairs — per-case owner go only
-  (no git there: no revert, no history; repo guards cannot reach it). Plugin skills are
+- Global `~/.claude/skills/*` is EXTINCT since selfheal-f7b (2026-08-19) — all 27 moved into
+  this repo, so every skill has git, history and the drift-locks. Plugin skills are
   READ-ONLY — propose upstream.
 - `.claude/settings.json`: APPEND to existing hook arrays, never clobber.
 - Scope to the target. `.claude/settings.json` stays the owner's button. `.claude/hooks/*` are

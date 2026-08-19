@@ -217,7 +217,13 @@ _DEAD_CLAUDE_ANCHORS = (
     "CLAUDE.md «Propose improvements»",
     "CLAUDE.md «Agent model tiers»",
     "until the ф5 rewrite",
-    "During development",
+    # Was the bare phrase "During development" until 2026-08-19. That is
+    # ordinary English, not a citation: f7b moved a Lua example whose comment
+    # reads `-- During development: return debug info alongside result`, and
+    # the guard fired on it. A false-firing gate is a defective gate
+    # (`selfheal.md` ruler §7), and the anchor now carries the same citation
+    # shape as the four above, which is what the list's own comment promises.
+    "CLAUDE.md «During development»",
     "door revisited at the ф5",
 )
 

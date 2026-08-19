@@ -92,6 +92,18 @@
 - Fact check (2026-07-20): skills under `ai/` exist ONLY at `ai/surfaces/qa-assistant/<proj>/skills/` (qa · potential · call · lab · ad_telegram · webapp, ~32); the other surfaces are brains (CLAUDE.md + rules), no skills.
 
 ### D11. Skills consolidation — the target tree (similar skills MERGE into one named skill-folder)
+
+**SUPERSEDED IN PART by selfheal-f7b (2026-08-19), which SHIPPED this consolidation.** Three
+of the names and one whole row below did not survive contact with the vendor's own rules:
+the four groups are GERUND-named — `writing-python`, `building-telegram-bots`,
+`building-webapps`, `running-infra` — because `python`/`infra` are the class the vendor's
+avoid-list names (`documents`/`data`/`files`) and the name is what feeds selection; and the
+`dev/` row was CUT, because merging the five process skills would rewire `process.md`'s stage
+table and every commit gate for about four description slots, while those five are already in
+the repo, already guarded and already under the cap. The `webapp/` row also split in two: the
+Mini App SDK lives with the bot (`building-telegram-bots`), the front-end with the webapp
+(`building-webapps`). Read the shipped tree in `docs/system/tooling/selfheal.md` and
+`.claude/skills/`; the block below is the 2026-07-20 intent, kept for its reasoning.
 ```
 .claude/skills/                  ← the ONE skills home (git)
 ├── python/    SKILL.md index + parts: idioms · patterns · architecture · performance
