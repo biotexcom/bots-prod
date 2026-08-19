@@ -7,10 +7,10 @@ self-repair machine…)» → "selfheal-f7b — skills move".
 **Plan:** — not written yet.
 
 ## Checklist
-- [ ] Design · commit `cf33fe736` (authored in the ф7 split session; settled
-  through f7a's design reviews; precondition header updated at f7a Post-work
-  close — this seed ticks no stage, the Plan session ticks Design after
-  reading the doc)
+- [x] Design · commits `cf33fe736` (authored in the ф7 split session) +
+  `1311d2ea0` (2026-08-19: the owner ordered a dedicated Design session over
+  it — every measurement re-derived, membership table §3, relocation map §5a,
+  grill §6a/§6b; owner approved in chat)
 - [ ] Plan · commit `<hash>`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
@@ -59,14 +59,20 @@ From f7a's close (new — each verified at seed time, 2026-08-19):
 Plan stage: turn design §5's six commits (B1 tools move · B2–B5 one commit
 per group · B6 cleanup) into a zero-context TDD plan. The plan must decide
 per-part clocks (f7a registered 139 parts CLOCKLESS; f7b sets each
-deliberately), author the four group index `SKILL.md` files (the only new
-writing), write the `moves.json` passport mapping, and run skill-creator's
-eval over each new group description (fed from the bank questions) at
-authoring time — NO post-move trigger-bank re-run (cut, see LOCKED).
+deliberately — the design's B2-B5 clock bullet gives the default: inherit the
+head's rot class; clockless only for pointer-converted parts), author the
+four group index `SKILL.md` files (the only new writing; §3's membership
+table is explicit now; §6's 1,536-char listing cap binds each description),
+write the `moves.json` passport mapping, task every repoint from the §5a
+relocation map (re-grep at Plan), and run skill-creator's eval over each new
+group description at authoring time — harvested questions cover only
+running-infra + writing-python; telegram-bots + webapps eval questions are
+authored NEW (DoD 3). NO post-move trigger-bank re-run (cut, see LOCKED).
 
 ## READ-FIRST
-1. The design, in full — §4 (`test-quality` split) and §5 (six commits) drive
-   the task graph.
+1. The design, in full — §4 (`test-quality` split), §5 (six commits), §5a
+   (relocation map → the repoint tasks) and §3's membership table drive the
+   task graph.
 2. `tooling/skills/trigger_bank/baseline/README.md` — the FINAL baseline
    state and exactly what f7b may compare against.
 3. `docs/system/tooling/selfheal.md` §«The home lane» + §`artifacts` — the
@@ -100,24 +106,37 @@ authoring time — NO post-move trigger-bank re-run (cut, see LOCKED).
 - **`tests/` mypy sits AT its ceiling** (guard `_TESTS_MYPY_CEILING`, ceiling
   and count both 24 at f7a close — re-derive with `uv run mypy tests/`); any
   new error must be fixed, not absorbed.
-- The design's «18 of 27 heads over the cap» and line-count table are
-  design-time measurements (2026-08-18) — re-derive at Plan, do not quote.
+- The design's «18 of 27 heads over the cap» and line totals were re-measured
+  2026-08-19 (the Design session; §3's membership table is their witness) —
+  still re-derive at Plan before cutting parts; the estate moves under you.
 - DB tests need the test-PG container (`docker compose -f
   deployment/dev/compose.test.yaml up -d`) or every selfheal DB test SKIPS.
 
 ## NOT DONE / residual (mandatory)
-- Nothing of f7b has started — this is the Post-work seed of 2026-08-19.
+- No Execute work has started — the Design stage only verified and amended
+  the doc (`1311d2ea0`); the skills estate itself is untouched.
+- Design §1's session-list counts (82 bare · ~101 in-repo · ~83 after) were
+  NOT re-derived 2026-08-19 — they need a live-session count, too costly for
+  a verification pass; they stay design-time measurements (2026-08-18) and
+  nothing downstream binds on them.
 - The pre-move baseline stays partial forever (haiku full · sonnet 37 · opus
   none) and the comparison it existed for is CUT — both by the owner's word,
   2026-08-19. If anyone proposes restoring the re-run, that is HIS decision
   to reopen, not the Plan session's.
+- Selfheal observations journaled this session: 0 (honest zero — both
+  candidate findings were design-doc defects, fixed IN the doc this stage).
 
 ## Self-review (mandatory)
-- clean pass — seeded from the design + backlog row only; every carried
-  claim above was re-verified at seed time (restore point `2101ccd` via
-  `git -C ~/.claude log`, workspace dirs via `ls`, baseline numbers via `jq`
-  over the committed JSONL, `ConflictingClaim` via its green tests) or
-  explicitly tagged as a design-time measurement to re-derive at Plan.
+- Design-session pass (2026-08-19): costliest miss found — the ф7 split
+  session encoded group membership ONLY in line totals, and this session had
+  to reconstruct it by matching subset sums; fixed with §3's explicit table.
+  Habit to keep: wherever a design states counts, enumerate the members in
+  the same breath. Time leak: none material (zero agents; two vendor fetches
+  + greps, minutes each).
+- (seed-time pass, kept for the record): every carried claim was re-verified
+  at seed time — restore point `2101ccd` via `git -C ~/.claude log`,
+  workspace dirs via `ls`, baseline numbers via `jq` over the committed
+  JSONL, `ConflictingClaim` via its green tests.
 
 ## NEXT
 Plan — invoke `dev-plan` (fresh `/clear`'d session; session model per
