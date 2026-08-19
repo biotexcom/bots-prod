@@ -44,7 +44,7 @@ Write the zero-context TDD plan for design §3 changes **1–9 + partial 10 (eng
 2. `apps/qa/features/qa_assistant/handlers/handler.py` + `apps/qa/providers/qa_provider.py` — the closest working template (Telegram msg → Claude session → rendered answer; placeholder animation via `libs/llm/engine/claude_runner.py::run_once`).
 3. `libs/llm/engine/claude_process_manager.py` (esp. `_build_options`, `send()`, DI rule §15) + `libs/llm/engine/redis_session_store.py` (K1 adds a `"console"` surface Literal; pointer must key by CONSOLE SESSION id, not telegram_id — one owner, many sessions!).
 4. `libs/topics/topic_service.py` + `apps/lab/features/dialog/` — topic machinery + topic-scoped routing patterns (`message_thread_id`, `FSMStrategy.CHAT_TOPIC` — the global strategy since ф5а).
-5. `~/.claude/skills/telegram-features/references/forum-topics.md` (private-chat topics 9.3/9.4 specifics, General methods) + `keyboards.md` (button `style` colors 9.4).
+5. `.claude/skills/building-telegram-bots/bot-forum-topics.md` (private-chat topics 9.3/9.4 specifics, General methods) + `bot-keyboards.md` (button `style` colors 9.4).
 6. `libs/telegram/llm_message.py::send_llm_text` (final-answer rendering, HTML + 4096 split) and `libs/templates/claude_banners.py` (error banners).
 7. Memory file `/root/.claude/projects/-root-clinic-bot/memory/project_owner_bridge_concept.md` — full owner-decision trail if any wording needs re-checking.
 

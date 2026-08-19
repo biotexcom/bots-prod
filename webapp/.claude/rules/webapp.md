@@ -7,7 +7,7 @@ Before writing webapp code, read the relevant skills:
 - `~/.claude/skills/webapp-architecture/SKILL.md` — folder structure, component pattern, state, router
 - `~/.claude/skills/webapp-styles/SKILL.md` — Telegram theme CSS vars, safe areas, viewport height
 - `~/.claude/skills/vanilla-js-modern/SKILL.md` — ES2020-2025 patterns, async, ESM modules
-- `~/.claude/skills/telegram-webapp/SKILL.md` — SDK lifecycle, initData auth, MainButton, CloudStorage
+- `.claude/skills/building-telegram-bots/miniapp.md` — SDK lifecycle, initData auth, MainButton, CloudStorage
 - `~/.claude/skills/mobile-form-ux/SKILL.md` — inputmode, touch targets 44px, keyboard scroll, validation
 - `~/.claude/skills/js-performance/SKILL.md` — layout thrashing, event delegation, composite animations
 - `~/.claude/skills/webapp-testing/SKILL.md` — DevTools setup, Eruda, manual testing checklist

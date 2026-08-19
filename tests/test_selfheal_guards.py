@@ -5,12 +5,43 @@ from __future__ import annotations
 
 import json
 import subprocess
+import unicodedata
 from collections.abc import Iterator
 from pathlib import Path
 
 from tests.boundary_helpers import _REPO_ROOT, iter_repo_files
 from tooling.selfheal.engine.batteries import load_manifest, load_uncovered
-from tooling.selfheal.sanitize import find_invisible
+from tooling.selfheal.sanitize import InvisibleHit, find_invisible
+
+#: U+FE0F, which may sit between an emoji and its joiner.
+_VARIATION_SELECTOR = "️"
+
+
+def _joins_two_emoji(text: str, hit: InvisibleHit) -> bool:
+    """Is this U+200D the glue INSIDE one emoji, rather than hidden text?
+
+    Owner sign-off 2026-08-19, as the guard's own failure message requires.
+    f7b moved Telegram's official reaction list into the estate, and four of
+    those emoji are ZWJ sequences — ❤‍🔥, 👨‍💻, 🤷‍♂, 🤷‍♀. Stripping the joiner
+    would silently corrupt the data (❤‍🔥 becomes two separate emoji, 🤷‍♂ loses
+    its gender), so the list would stop matching what Telegram actually
+    accepts.
+
+    The carve-out is narrow BY CONSTRUCTION and cannot re-open the hole this
+    guard exists for: a payload is TEXT, and text cannot hide between two
+    pictographs. Only U+200D qualifies, only with an emoji on BOTH sides
+    (category So, skipping a variation selector). `hello‍world` is still
+    caught — proven by the control in the test below. The DB-write sanitizer
+    (`strip_invisible`) is deliberately NOT touched: it still removes every
+    invisible codepoint on the way into the database.
+    """
+    if hit.codepoint != "U+200D":
+        return False
+    before = text[: hit.offset].rstrip(_VARIATION_SELECTOR)
+    after = text[hit.offset + 1 :].lstrip(_VARIATION_SELECTOR)
+    if not before or not after:
+        return False
+    return all(unicodedata.category(ch) == "So" for ch in (before[-1], after[0]))
 
 
 def test_compact_snapshots_dir_is_gitignored_and_untracked() -> None:
@@ -34,6 +65,14 @@ def test_estate_has_no_invisible_unicode(tmp_path: Path) -> None:
     poisoned.write_text("hello​world", encoding="utf-8")
     assert find_invisible(poisoned.read_text(encoding="utf-8"))
 
+    # CONTROL for the emoji carve-out below: a joiner between two LETTERS is
+    # still a finding, a joiner inside one emoji is not. Without this pair the
+    # carve-out could quietly widen into "ignore U+200D everywhere".
+    hidden = "hello‍world"
+    assert not _joins_two_emoji(hidden, find_invisible(hidden)[0])
+    inside = "❤‍🔥"
+    assert _joins_two_emoji(inside, find_invisible(inside)[0])
+
     # Root CLAUDE.md is a registered BRAIN artifact (seed_estate) yet lives
     # outside the walked areas — scan it explicitly.
     estate_files = [_REPO_ROOT / "CLAUDE.md"]
@@ -46,7 +85,7 @@ def test_estate_has_no_invisible_unicode(tmp_path: Path) -> None:
             text = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             continue  # binary or unreadable — not an instruction file
-        hits = find_invisible(text)
+        hits = [h for h in find_invisible(text) if not _joins_two_emoji(text, h)]
         if hits:
             offenders.append(f"{path}: {sorted({h.codepoint for h in hits})}")
     assert offenders == [], (

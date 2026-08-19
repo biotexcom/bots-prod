@@ -10,7 +10,7 @@ Read each skill ONE BY ONE before writing plan or code:
 1. `~/.claude/skills/webapp-architecture/SKILL.md` — folder structure, component pattern, state, router
 2. `~/.claude/skills/webapp-styles/SKILL.md` — TG theme CSS vars, safe areas, viewport height
 3. `~/.claude/skills/vanilla-js-modern/SKILL.md` — ES2020-2025 patterns, async, ESM
-4. `~/.claude/skills/telegram-webapp/SKILL.md` — SDK lifecycle, initData auth, MainButton
+4. `.claude/skills/building-telegram-bots/miniapp.md` — SDK lifecycle, initData auth, MainButton
 5. `~/.claude/skills/mobile-form-ux/SKILL.md` — inputmode, touch targets, keyboard, validation
 6. `~/.claude/skills/js-performance/SKILL.md` — layout thrashing, event delegation, animations
 7. `~/.claude/skills/webapp-testing/SKILL.md` — DevTools, Eruda, testing checklist

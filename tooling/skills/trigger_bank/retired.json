@@ -19,6 +19,12 @@
     {"name": "structured-logging", "group": "writing-python",
      "triggers": ["structlog", "context propagation", "testing logs"]},
     {"name": "test-quality", "group": "writing-python",
-     "triggers": ["Hypothesis", "mutmut", "mutation testing"]}
+     "triggers": ["Hypothesis", "mutmut", "mutation testing"]},
+    {"name": "telegram-features", "group": "building-telegram-bots",
+     "triggers": ["handlers", "middleware", "filters", "FSM", "keyboards", "forum topics", "webhooks", "Stars payments"]},
+    {"name": "telegram-webapp", "group": "building-telegram-bots",
+     "triggers": ["Mini App", "MainButton", "BackButton", "CloudStorage", "HapticFeedback", "initData"]},
+    {"name": "mock-telegram-server", "group": "building-telegram-bots",
+     "triggers": ["MockTelegramBot", "FakeTelegramServer", "UpdateBuilder", "ChatState"]}
   ]
 }
