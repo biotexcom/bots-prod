@@ -1,77 +1,70 @@
-# Pre-move trigger baseline — PARTIAL, and it says so
+# Pre-move trigger baseline — haiku COMPLETE · sonnet PARTIAL · opus ABSENT
 
 What this measures: given a real question, does a session open the skill that
 should answer it? f7b's DoD 3 compares its post-move re-run against these
 numbers, on the same harness, so "no worse than before" has a meaning.
 
-**Estate measured:** today's 27 home skills at `~/.claude/skills`, before any
-f7b move. **Harness commit:** `552fafd92` (`tooling/skills/trigger_bank/`),
-with the resume fix `f0a862a28`. **Date:** 2026-08-18, 22:49–23:15 UTC.
+**Estate measured:** the 27 home skills at `~/.claude/skills`, before any f7b
+move. **Harness commit:** `552fafd92` (`tooling/skills/trigger_bank/`), resume
+fix `f0a862a28`; the Post-work top-up also carries the runner's fail-loud
+fixes (group kill on timeout, stderr tail on the error field, `96347e130`).
+**Windows:** 2026-08-18 22:49–23:15 UTC (Execute, stopped on the failure
+rate) and 2026-08-18 23:29 – 2026-08-19 00:45 UTC (Post-work top-up).
+
+## Status — CLOSED by the owner, 2026-08-19
+
+The Execute run was stopped part-way on a transient-failure rate growing with
+the tier (haiku 20 %, sonnet 66 % `error_during_execution`; a standalone
+retry succeeds — shared Max 20x load, `.claude/rules/claude-budget.md`). The
+owner assigned the top-up to Post-work (2026-08-18: «пусть это сделает пост
+ворк … не боится за токены»). Post-work filled haiku to a FULL 80 and pushed
+sonnet 14 → 37 across repeated append-only passes, each pass re-losing most
+retries to the same transient failures; ~80 minutes in, the owner CLOSED the
+remaining work (2026-08-19, in chat: «давай удалим вообще эту работу и
+закончим пост ворк») — this supersedes the 2026-08-18 assignment. Opus was
+never started (one model at a time; sonnet never finished).
 
 ## The numbers
 
-| Model | Asked | Scored | Errored | Correct | Accuracy (scored only) |
-|---|---|---|---|---|---|
-| haiku | 80 | 64 | 16 | 38 | **59.4 %** |
-| sonnet | 41 | 14 | 27 | 12 | 85.7 % — **NOT a baseline, see below** |
-| claude-opus-5 | 0 | 0 | — | — | **NOT RUN** |
+| Model | Scored (of 80) | Correct | Accuracy (scored only) |
+|---|---|---|---|
+| haiku | 80 | 48 | **60.0 %** — the full baseline |
+| sonnet | 37 | 33 | 89.2 % — a PARTIAL subset, see below |
+| claude-opus-5 | 0 | — | **NOT RUN** |
 
-Reproducible from the JSONL, not from this table:
+Per bank (correct / scored):
 
-```bash
-jq -s 'map(select(.error == null)) | length' baseline/haiku.jsonl          # 64
-jq -s 'map(select(.error == null and .correct)) | length' baseline/haiku.jsonl  # 38
-```
+| Bank | haiku | sonnet |
+|---|---|---|
+| docker-patterns | 13/20 | 13/13 |
+| dry | 10/20 | 6/10 |
+| python-layered-architecture | 13/20 | 12/12 |
+| redis-patterns | 12/20 | 2/2 |
 
-Per bank, haiku (correct / scored): docker-patterns 12/19 · dry 5/12 ·
-python-layered-architecture 13/20 · redis-patterns 8/13.
+**Every miss on BOTH models is the same kind:** a question whose skill SHOULD
+have opened and did not — zero false fires anywhere. Under-triggering, not
+over-triggering, is what f7b has to avoid making worse.
 
-**Every haiku mistake is the same kind:** 26 misses where the skill SHOULD
-have opened, and **zero** false fires. Under-triggering, not over-triggering,
-is what f7b has to avoid making worse.
-
-## Why it is partial — read this before trusting any row
-
-The run was stopped deliberately, part-way through sonnet, and opus was never
-started. The failures are `error_during_execution` from the CLI, and they grew
-with the tier: haiku 16/80 (20 %), sonnet 27/41 (66 %). A standalone retry of
-a failed haiku question succeeds, so the failures are transient load, not bad
-questions.
-
-This work draws on the **shared Max 20x rate limit** — the same allowance the
-bot's production Claude surfaces use (`.claude/rules/claude-budget.md`:
-"heavy automated work can crowd out live work"; exhaustion shows managers
-«Лимит запросов»). At a two-thirds failure rate on sonnet, continuing into
-opus — the most expensive tier — would have spent the most and risked live
-work for the least trustworthy data. The design anticipated exactly this
-(grill 8) and the plan's own T13 risk line prescribes the answer: *"if a run
-trips a limit — stop, record what was collected, and note the gap in the
-README rather than re-running blindly. A partial baseline that says so is
-worth more than a complete one nobody can trust."*
-
-**What each row is worth:**
-
-- **haiku — usable**, with its gap named. 64 of 80 questions scored; the 16
-  unanswered are identifiable (`jq -s 'map(select(.error != null) | .query)'`)
-  and f7b must compare against the SAME 64, not against 80.
-- **sonnet — not usable.** 14 scored questions out of 80, and they are the
-  ones that happened to survive, which is a selection bias, not a sample. The
-  file is kept because it is real data about the failure mode, not because
-  85.7 % means anything.
-- **opus — absent.** No number to compare against at all.
-
-## How f7b completes it
-
-Re-run off-peak, one model at a time, `--workers 2`. The runner is
-append-only and, since `f0a862a28`, an errored row does NOT count as asked —
-so re-running the same command fills only the holes:
+Reproducible from the JSONL, not from this table (a query may carry earlier
+errored rows from stalled passes — count error-free rows only):
 
 ```bash
-uv run python -m tooling.skills.trigger_bank.runner \
-    --skills-dir ~/.claude/skills --model haiku \
-    --out tooling/skills/trigger_bank/baseline/haiku.jsonl --workers 2
+jq -s '[.[] | select(.error == null)] | length' baseline/haiku.jsonl            # 80
+jq -s '[.[] | select(.error == null and .correct)] | length' baseline/haiku.jsonl  # 48
 ```
 
-Do that for haiku, sonnet and `claude-opus-5` BEFORE the move, or f7b has
-nothing to compare its own re-run against. Re-running after the move measures
-a different estate and answers nothing.
+## What each row is worth to f7b
+
+- **haiku — the real baseline.** All 80 questions scored; compare the
+  post-move re-run against the same 80.
+- **sonnet — usable as a fixed SUBSET.** Compare against the SAME 37 queries
+  only (`jq -s '[.[] | select(.error == null) | .query]' baseline/sonnet.jsonl`).
+  The survivors of transient load are close to a random subset (the failures
+  were load-shaped, not question-shaped), but they are not a designed sample —
+  treat a small delta on 37 as noise.
+- **opus — no basis.** f7b's "no worse than before" cannot bind on opus.
+
+Re-running these banks AFTER the move measures a DIFFERENT estate and answers
+nothing about it — the pre-move numbers above are final. Reopening the
+sonnet/opus top-up would need the owner's word and only makes sense BEFORE
+f7b's first commit moves a skill.
