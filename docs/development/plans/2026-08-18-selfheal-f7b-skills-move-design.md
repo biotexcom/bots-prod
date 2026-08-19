@@ -172,6 +172,18 @@ empty `~/.claude/skills` · correct D11 where this file supersedes it · update
 `docs/system/tooling/selfheal.md`, which still documents decoys and the judge
 canary as live although both were retired 2026-08-17.
 
+**Delete the trigger-bank material too — owner 2026-08-19 («удалил лишнее и
+оставил» retired.json), ONLY AFTER the group-description evals (DoD 3's
+forward check) have run — that is the material's last use.** Goes:
+`tooling/skills/trigger_bank/banks/` · `runner.py` · `baseline/` (README +
+both JSONL) · the folder's `README.md` · the `__init__.py` shims · the three
+runner/bank test files (`tests/tooling/skills/test_trigger_runner.py`,
+`test_trigger_runner_ask.py`, `test_trigger_bank_data.py`). STAYS:
+`tooling/skills/trigger_bank/retired.json` in place — the description-union
+guard (`tests/test_skill_descriptions.py`) reads it there and both survive;
+the `tooling/skills` registry row stays live with the surviving file (nothing
+to retire by hand — `sweep_vanished` handles any path that does vanish).
+
 **The home lane engine code is NOT deleted here.** It becomes a DEAD candidate
 only once two Saturdays prove its queue empty — journal it as a repair row.
 
@@ -246,7 +258,10 @@ in f7a §A1.
    fed from the harvested bank questions. The banks and the runner STAY on
    disk as that material — the WORK is cut, not the corpus.
 4. `~/.claude/skills` is empty; the workspace probe banks were harvested before
-   deletion; the broken symlink is gone.
+   deletion; the broken symlink is gone; the trigger-bank material (banks ·
+   runner · baseline · their tests) is deleted AFTER the DoD-3 evals ran,
+   with `retired.json` + the description-union guard kept alive (owner
+   2026-08-19).
 5. Every migrated artifact carries its passport and clock — spot-checked against
    the pre-move registry dump.
 6. **The next two Saturday runs are the real verifier**: old rows invalid, new

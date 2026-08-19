@@ -38,7 +38,11 @@ From f7a's close (new — each verified at seed time, 2026-08-19):
   absent — `tooling/skills/trigger_bank/baseline/README.md`), and design
   DoD 3 now prescribes the FORWARD substitute: evaluate each NEW group
   description at authoring time with skill-creator's own eval, fed from the
-  harvested bank questions. Banks + runner STAY on disk as that material.
+  harvested bank questions. Banks + runner stay UNTIL those evals ran, then
+  B6 DELETES the whole trigger-bank material (banks · runner · baseline ·
+  their three test files) — owner 2026-08-19; ONLY `retired.json` stays in
+  place, because the description-union guard
+  (`tests/test_skill_descriptions.py`) reads it there.
 - **`migrate_passports.py` validates the mapping loudly** (f7a Post-work):
   empty `new_paths` and a shared target without EXACTLY ONE dominant claimant
   raise (`ConflictingClaim`); a path repeated inside one move's list is
@@ -80,7 +84,9 @@ authoring time — NO post-move trigger-bank re-run (cut, see LOCKED).
   them EARLIER orphans the verification.
 - **No trigger-bank re-run at all** — the comparison was cut by the owner
   (LOCKED above); do not resurrect it at Plan out of habit. The banks feed
-  skill-creator's per-description eval instead.
+  skill-creator's per-description eval and are then DELETED in B6 (design's
+  B6 list names exactly what goes and the one file that stays) — sequence
+  matters: evals FIRST, deletion after.
 - **`artifacts.has_probe_bank` has no writer** (repair 1213) — deliberately
   out of f7a's scope; if f7b wants the flag truthful for the four banks it
   must add the writer or journal again.
