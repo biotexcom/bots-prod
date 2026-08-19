@@ -1,0 +1,124 @@
+# Hand-off — selfheal-f7b — skills move
+
+**Backlog row:** `docs/development/backlog.md` → section «selfheal (autonomous
+self-repair machine…)» → "selfheal-f7b — skills move".
+**Design:** `docs/development/plans/2026-08-18-selfheal-f7b-skills-move-design.md`
+(READ FIRST — the full spec; §2 owner decisions are settled, do not reopen).
+**Plan:** — not written yet.
+
+## Checklist
+- [ ] Design · commit `cf33fe736` (authored in the ф7 split session; settled
+  through f7a's design reviews; precondition header updated at f7a Post-work
+  close — this seed ticks no stage, the Plan session ticks Design after
+  reading the doc)
+- [ ] Plan · commit `<hash>`
+- [ ] Execute · commit `<hash>`
+- [ ] Post-work · commit `<hash>`
+
+## WHAT this phase is
+Phase 2 of 2 of the skills restructure — the CONTENT move, no engine code. 27
+home skills at `~/.claude/skills` → 4 gerund-named group folders of ≤250-line
+flat parts under `.claude/skills/` (`writing-python` ·
+`building-telegram-bots` · `building-webapps` · `running-infra`); 3
+doing-tools (`pre-mortem`, `tighten-types`, `try-except`) → `.claude/commands/`;
+the `test-quality` name collision resolved by the split in design §4. Six
+independently revertable commits (design §5). Verbatim moves with exactly ONE
+permitted change: pointer conversion of volatile facts. Verified by the next
+two Saturday runs, not by a clean diff (design §9 DoD).
+
+## LOCKED decisions
+Design §2 (owner, settled): 250-line cap · everything moves into this repo ·
+gerund names · the `dev/` group is CUT · doing-skills become commands,
+telling-skills become parts · verbatim moves + pointer conversion only.
+From f7a's close (new — each verified at seed time, 2026-08-19):
+- **The pre-move baseline is FINAL and partial — owner CLOSED the top-up
+  2026-08-19** («давай удалим вообще эту работу и закончим пост ворк»),
+  superseding his 2026-08-18 «пусть это сделает пост ворк». haiku 80/80
+  scored (48 correct, 60.0 %) · sonnet a FIXED 37-query subset (33 correct) ·
+  opus ABSENT. DoD 3's "no worse than before" binds on haiku in full, on
+  sonnet only against the same 37 queries, and CANNOT bind on opus. The
+  authority is `tooling/skills/trigger_bank/baseline/README.md` — read it
+  before quoting any number.
+- **`migrate_passports.py` validates the mapping loudly** (f7a Post-work):
+  empty `new_paths` and a shared target without EXACTLY ONE dominant claimant
+  raise (`ConflictingClaim`); a path repeated inside one move's list is
+  deduped. The f7b mapping must name one dominant per shared target.
+- **The old-row → part mapping is f7b-time INPUT DATA** — authored here,
+  fed as `moves.json`; dry-run is the default, `--apply` writes.
+- **`retired.json` is read by the description-union guard ONLY** (the runner
+  never reads it — a stale comment claiming otherwise was fixed at Post-work).
+- Restore point: `~/.claude` commit `2101ccd` («snapshot(skills): restore
+  point for all 27 global skills before the phase-7 merge») — verified
+  present 2026-08-19.
+
+## SCOPE of next step
+Plan stage: turn design §5's six commits (B1 tools move · B2–B5 one commit
+per group · B6 cleanup) into a zero-context TDD plan. The plan must decide
+per-part clocks (f7a registered 139 parts CLOCKLESS; f7b sets each
+deliberately), author the four group index `SKILL.md` files (the only new
+writing), write the `moves.json` passport mapping, and schedule the
+post-move trigger-bank re-run against the baseline above.
+
+## READ-FIRST
+1. The design, in full — §4 (`test-quality` split) and §5 (six commits) drive
+   the task graph.
+2. `tooling/skills/trigger_bank/baseline/README.md` — the FINAL baseline
+   state and exactly what f7b may compare against.
+3. `docs/system/tooling/selfheal.md` §«The home lane» + §`artifacts` — the
+   shipped custody mechanics this move rides on (parts, `parent_id`, cascade,
+   clockless rule).
+4. `tooling/selfheal/migrate_passports.py` module docstring — the mapping
+   format and its loud-failure contract.
+5. `.claude/rules/selfheal.md` §Doors — `door_skill` is OPEN; hooks and
+   `settings.json` are NOT touched by this phase.
+
+## GOTCHAS
+- **The four bank SOURCES still exist** under `~/.claude/skills/*-workspace/`
+  (13 workspace dirs verified 2026-08-19) and `others/dry-skill-workspace/`
+  — the harvest stays verifiable against them until B6 deletes them; deleting
+  them EARLIER orphans the verification.
+- **Re-running the trigger bank after ANY move measures the NEW estate** — a
+  mid-move re-run answers nothing. Re-run only at the design's checkpoint
+  (post-move, same harness).
+- **`artifacts.has_probe_bank` has no writer** (repair 1213) — deliberately
+  out of f7a's scope; if f7b wants the flag truthful for the four banks it
+  must add the writer or journal again.
+- **The size guard walks parts repo-wide** (`tests/test_skill_size_drift.py`),
+  the link guard checks ANCHORS, and the description-union guard reads
+  `retired.json` — all three go red on a careless move; they are the phase's
+  own DoD 4, not obstacles.
+- **Free migration number is a CHECK, not a number:** `ls
+  tooling/selfheal/db/migrations/`; `tests/tooling/selfheal/test_migrate.py::
+  _MIGRATION_FILES` must be bumped in the SAME task as any new file.
+- **`tests/` mypy sits AT its ceiling** (guard `_TESTS_MYPY_CEILING`, ceiling
+  and count both 24 at f7a close — re-derive with `uv run mypy tests/`); any
+  new error must be fixed, not absorbed.
+- The design's «18 of 27 heads over the cap» and line-count table are
+  design-time measurements (2026-08-18) — re-derive at Plan, do not quote.
+- DB tests need the test-PG container (`docker compose -f
+  deployment/dev/compose.test.yaml up -d`) or every selfheal DB test SKIPS.
+
+## NOT DONE / residual (mandatory)
+- Nothing of f7b has started — this is the Post-work seed of 2026-08-19.
+- The sonnet/opus baseline gap is PERMANENT for this estate (owner's
+  2026-08-19 close; see LOCKED) — DoD 3 must be read down accordingly at
+  Plan, not silently restored to "all three models".
+
+## Self-review (mandatory)
+- clean pass — seeded from the design + backlog row only; every carried
+  claim above was re-verified at seed time (restore point `2101ccd` via
+  `git -C ~/.claude log`, workspace dirs via `ls`, baseline numbers via `jq`
+  over the committed JSONL, `ConflictingClaim` via its green tests) or
+  explicitly tagged as a design-time measurement to re-derive at Plan.
+
+## NEXT
+Plan — invoke `dev-plan` (fresh `/clear`'d session; session model per
+`.claude/rules/agent-models.md` = Opus 5 + xhigh) →
+`docs/development/plans/2026-08-18-selfheal-f7b-skills-move-plan.md`.
+
+## OUT of scope
+- Engine code (`tooling/selfheal/**`) — f7a built it; f7b only feeds it data.
+- The COMMAND freshness CHECK — `selfheal-f10`'s.
+- `.claude/settings.json` — owner's button, forever.
+- Prod brains (`ai/**`) — `door_brain` closed; no prod skill gets parts.
+- The usage-counter fix and retirement pass — `selfheal-f10`'s.

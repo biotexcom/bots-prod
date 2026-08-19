@@ -1,9 +1,11 @@
 # selfheal-f7b — skills move
 
-**Phase 2 of 2.** This phase moves CONTENT and writes no engine code. It must
-not start before `2026-08-18-selfheal-f7a-custody-tooling-design.md` is done —
-without f7a's tooling the move silently drops every skill out of the freshness
-regime while looking perfectly green.
+**Phase 2 of 2.** This phase moves CONTENT and writes no engine code. Its
+precondition is DONE: selfheal-f7a's custody tooling closed at Post-work
+2026-08-19 (26 Execute commits from `876952b52` to `c2de69208`, post-work
+fixes through `a190c9749`; the f7a design/plan are deleted per lifecycle —
+`git log` is the archive). Without f7a's tooling the move would silently drop
+every skill out of the freshness regime while looking perfectly green.
 
 Six commits, each independently revertable — matching the owner's veto channel
 (`git revert`) and the machine's own one-at-a-time landing law.
