@@ -298,12 +298,20 @@ def test_repo_skill_categories(name: str, expected: str) -> None:
 
 
 def test_the_live_repo_skills_keep_their_categories() -> None:
-    """CONTROL, green before AND after: today's ten heads must not move.
+    """CONTROL: the ten pre-f7b heads must not move, and f7b's groups land
+    as knowledge.
 
     Measured 2026-08-18: 7 process + 3 utility, 0 knowledge — the same set the
     old default produced, which is why this test cannot be the RED one. A new
     repo skill lands as knowledge on purpose (that is what f7b's four groups
     need); a new DOING skill adds its name to _UTILITY_REPO_SKILLS.
+
+    The last assertion USED to read `"knowledge" not in by_category` ("no repo
+    knowledge skill until f7b"). f7b arrived: its group heads are exactly the
+    knowledge skills this repo is meant to have, so the promise is now that
+    every knowledge head IS one of the four groups — which stays true from B2
+    (one group) through B5 (all four), and still fails on an accidental
+    knowledge skill anywhere else.
     """
     seeds = {
         s.path: s
@@ -325,7 +333,14 @@ def test_the_live_repo_skills_keep_their_categories() -> None:
         "harden-skill",
     }
     assert by_category["utility"] == {"webapp-audit", "webapp-lint", "webapp-test"}
-    assert "knowledge" not in by_category, "no repo knowledge skill until f7b"
+    knowledge = by_category.get("knowledge", set())
+    assert knowledge, "f7b's group heads must register as knowledge"
+    assert knowledge <= {
+        "writing-python",
+        "building-telegram-bots",
+        "building-webapps",
+        "running-infra",
+    }, f"repo knowledge skill outside f7b's four groups: {sorted(knowledge)}"
 
 
 def test_a_repo_knowledge_skill_seeds_a_slow_clock(tmp_path: Path) -> None:

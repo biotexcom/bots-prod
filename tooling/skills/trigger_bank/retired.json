@@ -1,5 +1,24 @@
 {
   "version": 1,
   "comment": "f7b fills `retired`: one row per skill that stops existing as its own directory. Read by the description-union guard — never copied.",
-  "retired": []
+  "retired": [
+    {"name": "async-python-patterns", "group": "writing-python",
+     "triggers": ["asyncio", "TaskGroup", "cancellation", "timeouts"]},
+    {"name": "error-handling-patterns", "group": "writing-python",
+     "triggers": ["exception hierarchies", "stamina retry", "ExceptionGroup", "except*"]},
+    {"name": "python-design-patterns", "group": "writing-python",
+     "triggers": ["Strategy", "State", "Observer", "Factory", "SOLID"]},
+    {"name": "python-idioms", "group": "writing-python",
+     "triggers": ["truthiness", "walrus", "EAFP", "comprehensions"]},
+    {"name": "python-layered-architecture", "group": "writing-python",
+     "triggers": ["layers", "Hexagonal", "DDD", "repositories"]},
+    {"name": "python-performance", "group": "writing-python",
+     "triggers": ["hot paths", "caching", "orjson"]},
+    {"name": "python-testing-strategies", "group": "writing-python",
+     "triggers": ["pytest-asyncio", "fixtures", "mocking async", "testing pyramid"]},
+    {"name": "structured-logging", "group": "writing-python",
+     "triggers": ["structlog", "context propagation", "testing logs"]},
+    {"name": "test-quality", "group": "writing-python",
+     "triggers": ["Hypothesis", "mutmut", "mutation testing"]}
+  ]
 }

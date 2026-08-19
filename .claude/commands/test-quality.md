@@ -9,10 +9,10 @@ If no argument — check files changed in current session (`git diff --name-only
 
 ### 1. Hypothesis: Property-Based Tests
 
-Read skill `~/.claude/skills/test-quality/SKILL.md`.
+Read `.claude/skills/writing-python/test-quality.md`.
 
 For each service in scope:
-1. Check if `tests/strategies.py` exists — create if not, following examples from `~/.claude/skills/test-quality/references/examples.md`
+1. Check if `tests/strategies.py` exists — create if not, following examples from `.claude/skills/writing-python/test-quality-examples.md`
 2. Identify properties to test:
    - **Roundtrip:** serialize/deserialize cycles for Pydantic models
    - **Invariants:** business rules that must hold for ALL valid inputs

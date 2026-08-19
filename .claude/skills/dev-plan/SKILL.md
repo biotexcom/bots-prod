@@ -41,7 +41,7 @@ default. The §6 GROUND-TRUTH gate enforces this.
   proof the topic is absent): the topic -> skill table lives in `file-map.md` NEXT TO THIS
   SKILL — read it now, then every matching skill — and ANY other relevant skill.
 - `context7` — trigger: whenever a task NAMES a library / external API → verify its CURRENT API (§3).
-- `/tighten-types` and `try-except` are EXECUTE-time audit tools (they edit + verify code) —
+- `/tighten-types` and `/try-except` are EXECUTE-time audit COMMANDS (they edit + verify code) —
   run on the code you write (see `dev-execute`), NOT plan-reading skills.
 - If a skill / rule description seems unclear or stale, NOTE it for the owner in the plan doc
   ("suggested skill/rule improvements") — do NOT edit it (rules are read-only; the global skills

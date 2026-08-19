@@ -8,7 +8,7 @@ If no argument — scan all production Python files (`apps/**/*.py`), excluding 
 
 ## Preparation
 
-Read skill `~/.claude/skills/python-performance/SKILL.md` and all `references/` files as the checklist for this audit.
+Read `.claude/skills/writing-python/perf.md` and every `perf-*` part beside it as the checklist for this audit.
 
 ## Steps
 

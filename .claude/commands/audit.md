@@ -58,7 +58,7 @@ Read `.claude/commands/tighten-types.md` and apply its checklist to the file:
 
 ### 5. Try/Except Audit
 
-Read skill `~/.claude/skills/try-except/SKILL.md` and apply its checklist to the file:
+Read `.claude/skills/writing-python/try-except-checklist.md` and apply its checklist to the file:
 - try block too wide → narrow to single operation
 - Broad except (`Exception`, bare `except`) → specific exceptions
 - `KeyError`/`AttributeError`/`TypeError` as flow control → `if`/`in`/`hasattr`
@@ -67,7 +67,7 @@ Read skill `~/.claude/skills/try-except/SKILL.md` and apply its checklist to the
 
 ### 6. Pre-Mortem
 
-Read skill `~/.claude/skills/pre-mortem/SKILL.md` and apply to the file:
+Read `.claude/skills/writing-python/pre-mortem-fragility-catalogue.md` and apply to the file:
 - Fragile spots: what breaks on future changes?
 - Implicit assumptions (call order, state, types)
 - Likely failure scenarios

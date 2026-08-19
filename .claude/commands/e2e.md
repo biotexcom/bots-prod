@@ -6,7 +6,7 @@ $ARGUMENTS — one `<project>/<feature>` (e.g. `call_bot/trainee`, `lab/board`).
 
 ## Preparation
 
-Read skill `~/.claude/skills/python-testing-strategies/SKILL.md` and the testing rule `.claude/rules/testing.md`.
+Read `.claude/skills/writing-python/testing.md` (plus the `testing-*` parts beside it) and the testing rule `.claude/rules/testing.md`.
 
 ## Steps
 

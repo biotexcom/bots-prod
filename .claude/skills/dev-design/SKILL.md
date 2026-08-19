@@ -138,7 +138,7 @@ option 1-5, multiply, sum, sensitivity-check the top weights. For a 2-option or 
 criterion call, skip the matrix — just state the reason.
 
 ## 8. Grill — pressure-test the CHOSEN option (before writing the doc)
-Invoke `pre-mortem` in design-grill mode — the subject is THIS design doc, not production code:
+Invoke `/pre-mortem` in design-grill mode — the subject is THIS design doc, not production code:
 use its fragility catalogue + its "it is 3 months later and this failed — why?" framing
 (≥5 causes); findings land in design §5. SKIP its own I/O ritual — the AskUserQuestion
 scope/output steps and the PRE-MORTEM.md file (two phases adapted it ad-hoc; dry-3 Design
