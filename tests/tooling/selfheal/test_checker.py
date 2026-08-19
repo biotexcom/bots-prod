@@ -18,6 +18,7 @@ from tooling.selfheal.checker import (
     find_unreported_runs,
     run_checker,
     scan_artifact,
+    wants_passport_audit,
 )
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.model import FoundBy, Kind, RepairStatus, RotSpeed, World
@@ -935,6 +936,31 @@ async def test_an_unpassported_home_knowledge_skill_is_still_queued(
     )
 
     assert findings == 1
+
+
+def test_wants_passport_audit_requires_kind_skill() -> None:
+    """A1.1's OTHER clause: category='knowledge' alone is not enough.
+
+    Only a `kind='skill'` row is a skill artifact at all — `category` is a
+    free-text column no schema CHECK ties to `kind`, so a rule or brain row
+    that somehow carries category='knowledge' must still be rejected. No
+    existing test seeds a non-skill row with category='knowledge': every
+    `wants_passport_audit`/checker test fixes kind and category together, so
+    dropping this clause alone leaves the whole suite green (verified by
+    removing it locally: 41/41 tests in this file still pass).
+    """
+    row = ArtifactRow(
+        artifact_id=1,
+        path=".claude/rules/x.md",
+        rot_speed="slow",
+        rot_ttl_days=None,
+        verified_at=None,
+        valid_from=datetime(2026, 1, 1, tzinfo=UTC),
+        kind="rule",
+        category="knowledge",
+    )
+
+    assert wants_passport_audit(row) is False
 
 
 def test_a_head_scans_only_its_own_skill_md(tmp_path: Path) -> None:

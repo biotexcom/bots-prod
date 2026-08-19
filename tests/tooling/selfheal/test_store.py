@@ -888,3 +888,62 @@ async def test_a_part_seeded_before_its_head_resolves_on_the_next_refresh(
         )
         == head_id
     )
+
+
+async def test_a_part_whose_old_head_is_gone_is_detached_not_left_stale(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    """`parent_id = EXCLUDED.parent_id` is a BARE overwrite on purpose (the
+    comment right above it in `_UPSERT_ARTIFACT`): when a part's `parent_path`
+    no longer resolves to a LIVE row — its old head was retired or renamed —
+    the next refresh must clear `parent_id` to NULL, never keep pointing at
+    the stale id. A `COALESCE(EXCLUDED.parent_id, artifacts.parent_id)` would
+    silently preserve the dangling reference instead, and no test in this
+    file (or in test_seed_estate.py/test_estate_sweep.py) seeds a part whose
+    head becomes invalid between two upserts (verified locally: with that
+    COALESCE mutation applied, all 35 tests in this file plus 83 more across
+    test_seed_estate/test_estate_sweep/test_migrate_passports/
+    test_repair_queue still pass).
+    """
+    head_id = await store.upsert_artifact(
+        ArtifactSeed(path=".claude/skills/z", world=World.DEV, kind=Kind.SKILL)
+    )
+    part_id = await store.upsert_artifact(
+        ArtifactSeed(
+            path=".claude/skills/z/part.md",
+            world=World.DEV,
+            kind=Kind.SKILL,
+            parent_path=".claude/skills/z",
+        )
+    )
+    assert (
+        await selfheal_pool.fetchval(
+            "SELECT parent_id FROM artifacts WHERE id = $1", part_id
+        )
+        == head_id
+    )
+    # The old head is retired (e.g. the sweep's cascade, or a manual move) —
+    # its path no longer resolves to a LIVE row.
+    await selfheal_pool.execute(
+        "UPDATE artifacts SET invalid_at = now() WHERE id = $1", head_id
+    )
+
+    # Re-seeded with the SAME parent_path (the file did not move on disk;
+    # only its former head stopped being live) — the resolution subquery in
+    # `_UPSERT_ARTIFACT` now finds no live row at that path, so it resolves
+    # to NULL.
+    await store.upsert_artifact(
+        ArtifactSeed(
+            path=".claude/skills/z/part.md",
+            world=World.DEV,
+            kind=Kind.SKILL,
+            parent_path=".claude/skills/z",
+        )
+    )
+
+    assert (
+        await selfheal_pool.fetchval(
+            "SELECT parent_id FROM artifacts WHERE id = $1", part_id
+        )
+        is None
+    ), "a stale parent_id is a dangling reference the next reader trusts"
