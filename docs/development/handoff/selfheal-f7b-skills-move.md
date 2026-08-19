@@ -5,222 +5,186 @@ self-repair machine…)» → "selfheal-f7b — skills move".
 **Design:** `docs/development/plans/2026-08-18-selfheal-f7b-skills-move-design.md`
 (READ FIRST — the full spec; §2 owner decisions are settled, do not reopen).
 **Plan:** `docs/development/plans/2026-08-18-selfheal-f7b-skills-move-plan.md`
-(1,118 lines — READ IN FULL; it carries the move map, not a description of it).
+(1,195 lines — carries four Execute-time amendments, each marked in place).
 
 ## Checklist
-- [x] Design · commits `cf33fe736` (authored in the ф7 split session) +
-  `1311d2ea0` (2026-08-19: the owner ordered a dedicated Design session over
-  it — every measurement re-derived, membership table §3, relocation map §5a,
-  grill §6a/§6b; owner approved in chat)
+- [x] Design · commits `cf33fe736` + `1311d2ea0`
 - [x] Plan · commit `61dbe24e8`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commits `f0e40993e` (B1) · `137759ba5` (B2) · `8b1d1d0ff` (B3) ·
+  `f70d924d8` (B4) · `2c9d9e145` (B5) · `83b7dadd9` (B6), plus `abfb8c83c`
+  (owner-found frontmatter fix) and four plan amendments (`a6f5802a3`,
+  `0110d6722`, `83aa1e6dc`, `0fec01080`)
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
-Phase 2 of 2 of the skills restructure — the CONTENT move, no engine code. 27
-home skills at `~/.claude/skills` → 4 gerund-named group folders of ≤250-line
-flat parts under `.claude/skills/` (`writing-python` ·
-`building-telegram-bots` · `building-webapps` · `running-infra`); 3
-doing-tools (`pre-mortem`, `tighten-types`, `try-except`) → `.claude/commands/`;
-the `test-quality` name collision resolved by the split in design §4. Six
-independently revertable commits (design §5). Verbatim moves apart from three
-enumerated permitted changes (plan N3) plus pointer conversion (N4). Verified
-by the next two Saturday runs, not by a clean diff (design §9 DoD 6).
+Phase 2 of 2 of the skills restructure — the CONTENT move. DONE: 27 home skills
+left `~/.claude/skills`, which is now EMPTY. 23 knowledge skills became **251
+flat parts** across four gerund-named groups under `.claude/skills/`
+(`writing-python` 61 · `building-telegram-bots` 51 · `building-webapps` 56 ·
+`running-infra` 83), each with an index `SKILL.md`; three doing-tools became
+`.claude/commands/`; `test-quality` split. Every part is ≤250 lines and carries
+a Contents list when over 100.
 
 ## LOCKED decisions
 Design §2 (owner, settled): 250-line cap · everything moves into this repo ·
 gerund names · the `dev/` group is CUT · doing-skills become commands,
 telling-skills become parts · verbatim moves + pointer conversion only.
-From f7a's close (each verified at seed time, 2026-08-19):
-- **The post-move comparison re-run is CUT — owner 2026-08-19** («давай
-  удалим чтобы 7b не делал это тоже … это бесполезная работа»), after he had
-  already closed the pre-move top-up the same day. The baseline stands as
-  HISTORY (haiku 80/80, 48 correct · sonnet a fixed 37-query subset · opus
-  absent — `tooling/skills/trigger_bank/baseline/README.md`), and design
-  DoD 3 prescribes the FORWARD substitute: evaluate each NEW group
-  description at authoring time with skill-creator's own eval, fed from the
-  harvested bank questions. Banks + runner stay UNTIL those evals ran, then
-  B6 DELETES the whole trigger-bank material — owner 2026-08-19; ONLY
-  `retired.json` stays in place, because the description-union guard
-  (`tests/test_skill_descriptions.py`) reads it there.
-- **`migrate_passports.py` validates the mapping loudly** (f7a Post-work):
-  empty `new_paths` and a shared target without EXACTLY ONE dominant claimant
-  raise (`ConflictingClaim`); a path repeated inside one move's list is
-  deduped. Re-verified at Plan by reading the module: the f7b mapping needs
-  NO `dominant` flag anywhere, because plan §6 gives every target exactly one
-  source.
-- **The old-row → part mapping is f7b-time INPUT DATA** — authored in the
-  plan's §6, fed as `moves.json`; dry-run is the default, `--apply` writes.
-- Restore point: `~/.claude` commit `2101ccd` («snapshot(skills): restore
-  point for all 27 global skills before the phase-7 merge») — re-verified
-  reachable 2026-08-19 at Plan (`git -C ~/.claude log --oneline -1 2101ccd`).
-
-New at Plan (each closed in the plan's §3 Clarify log; the owner may veto any
-of the three GAP resolutions before Execute starts):
-- **`pre-mortem` and `try-except` do NOT fit `.claude/commands/`** — the house
-  cap guard covers `.claude/commands/**` as well as `.claude/skills/**`
-  (`tests/test_skill_size_drift.py:36-45`, read this session), and they are
-  293 and 349 lines. Both split procedure/knowledge and ride **B2**, exactly
-  as design §4 does for `test-quality`. B1 therefore moves `tighten-types`
-  (245 lines) alone.
-- **`retired.json` is an f7b deliverable the design never tasked** — each
-  group task fills its own rows so the guard goes green inside the same
-  commit that retires the names.
-- **B1 needs its own registry migration too**, or the three tools' passports
-  die silently.
-- **The binding description limit is 1,024 chars**, not the 1,536 listing cap
-  (design §6 has the comparison backwards; harmless, the plan uses 1,024).
-  Source: platform.claude.com/…/agent-skills/best-practices, fetched
-  2026-08-19.
-- **`description:` must be ONE physical line** — `test_skill_descriptions.py`
-  matches `^description:\s*(.+)$`, so a YAML folded scalar (`description: >`,
-  which `python-idioms` uses today) captures `">"` and makes every retired
-  trigger report missing.
+- **The post-move comparison re-run is CUT — owner 2026-08-19.** Its forward
+  substitute (per-group description evals) RAN; results below.
+- **The emoji ZWJ carve-out is owner-approved (2026-08-19, in chat: «разрешаю
+  делай»)** — the invisible-Unicode guard ignores U+200D only between two
+  emoji. The DB-write sanitizer `strip_invisible` was NOT touched.
+- Restore point: `~/.claude` commit `2101ccd` — re-verified reachable this
+  session (`git -C /root/.claude log --oneline -1 2101ccd`). It is a SNAPSHOT
+  older than the state that moved: the home skills were edited after it, so a
+  diff against it shows those edits plus this phase's own enumerated rewrites.
+- **Four plan amendments, each committed BEFORE the code it governs** — N2
+  (carve by line-range, never retype) · N3.3 (a tail part gains an authored H1;
+  a stale TOC is replaced in place) · Q8 (the eval runs on `sonnet`, and an
+  all-zero sweep is an INSTRUMENT verdict, never a description verdict) · N11
+  (the Contents headroom binds 1:1 rows too).
 
 ## SCOPE of next step
-Execute stage: work the plan's 12 tasks in order, landing the design's six
-commits B1-B6. T1 writes the harden marker and captures the baseline; T2 adds
-`tests/test_skill_parts_shape.py`; T3 lands B1; T4-T11 land one group per
-commit (parts → index → `retired.json` rows → seeder → `migrate_passports` →
-skill-creator eval); T12 lands B6 (empty the home estate, delete the
-trigger-bank material, sync `docs/system/tooling/selfheal.md` +
-`harden-skill`, journal the four selfheal rows). Every task's DoD names its
-command and its expected output; nothing is left to invent.
+Post-work: invoke `dev-post-work` and run its gate over commits
+`a6f5802a3..HEAD`. Note what this phase is NOT: there is no application code in
+the diff (`git diff --name-only a6f5802a3 HEAD -- 'apps/*' 'libs/*'` is EMPTY),
+so the code-shaped audits have almost no surface. The real review surface is
+(a) the four Python files under `tests/`, (b) the four index `SKILL.md` files
+and their descriptions, (c) the wording edits in `harden-skill`,
+`docs/system/tooling/selfheal.md` and the two `webapp/.claude/rules/` files.
+Post-work must also decide the two owner-facing 🟡 items in NOT DONE below.
 
 ## READ-FIRST
-1. **The plan, in full** — §6 (the move map) and §2 (the norms) are the
-   working documents; §3 (Clarify log) explains every decision that is not in
-   the design.
-2. The design, in full — §4 (`test-quality` split), §5 (six commits), §5a
-   (relocation map) and §3's membership table.
-3. `tooling/selfheal/migrate_passports.py` module docstring — the mapping
-   format and its loud-failure contract.
-4. `docs/system/tooling/selfheal.md` §«The home lane» + §`artifacts` — the
-   shipped custody mechanics this move rides on.
-5. `.claude/rules/selfheal.md` §Doors — `door_skill` is OPEN; hooks and
-   `settings.json` are NOT touched by this phase.
+1. `docs/development/ledger.md` — this session's step ledger, written against
+   the `dev-execute` step list; it records what was verified and how.
+2. The plan's §2 Norms — the four amendments are inline and explain why the
+   mechanics differ from the plan's original letter.
+3. `others/f7b/` (gitignored scratch, still on disk): `verify.py` (the verbatim
+   proof), `carve.py` (the Contents generator), `trigger_eval.py` (the working
+   description eval), the four `spec-*.json` move maps, the eval sets and
+   results. Post-work should read `trigger_eval.py`'s docstring before trusting
+   any future description measurement.
+4. `.claude/rules/selfheal.md` §Doors — `door_skill` OPEN; `settings.json`
+   untouched (its two `~/.claude/skills` entries are now vacuous, by design).
 
 ## GOTCHAS
-- **The harden gate blocks ~230 of this phase's writes.**
-  `.claude/hooks/require-harden-marker.sh` blocks every `Edit`/`Write` into
-  `.claude/{skills,commands,rules,hooks}/` unless `others/harden/marker.md`
-  carries BOTH a `docs-fetch:` and a `form:` line. Write it FIRST (plan T1) —
-  otherwise the very first part write is refused.
-- **`migrate_passports` needs the parts to EXIST as registry rows first.**
-  `_resolve` raises `UnknownArtifact` unless the old path AND every new path
-  are live rows, so the order inside every group task is: create parts → run
-  `seed_estate` → dry-run the migration → `--apply`. Reversing it fails loud,
-  which is the good case; skipping the seeder entirely is what loses passports.
-- **A Contents list costs lines.** Cut every part to ≤230 lines BEFORE
-  inserting its `## Contents` (plan N11). Six parts were re-cut at Plan for
-  exactly this reason; the trap is real, not theoretical.
-- **`/prove-pure-move` will NOT print `IDENTICAL`** — frontmatter strips show
-  as `<`, Contents lists as `>`, path rewrites as pairs. Eyeball each against
-  plan N3/N4; anything else is a real violation.
-- **`run_eval.py` writes into the live repo.** It creates
-  `.claude/commands/<name>-skill-<uuid8>.md` per query and unlinks it in a
-  `finally`. Probed at Plan: no orphan remained. Still `ls .claude/commands/`
-  and `git status --short` after every eval, and never run one concurrently
-  with `pytest`. A subprocess exception is counted as a NON-trigger, so
-  re-run any FAILING POSITIVE alone before believing it.
-- **Anchored links exist in two webapp parts.** `webapp-styles`'
-  `component-patterns.md` and `webview-gotchas.md` carry explicit `{#anchor}`
-  ids; the link guard checks anchors, so re-point every hit after the cut
-  (plan §6 carries the grep).
-- **The four bank SOURCES still exist** under `~/.claude/skills/*-workspace/`
-  (13 workspace dirs, re-counted 2026-08-19) and `others/dry-skill-workspace/`
-  — the harvest stays verifiable against them until B6 deletes them; deleting
-  them EARLIER orphans the verification.
-- **No trigger-bank re-run at all** — the comparison was cut by the owner
-  (LOCKED above); do not resurrect it at Execute out of habit. Evals FIRST,
-  deletion after.
-- **`artifacts.has_probe_bank` has no writer** (repair 1213) — out of scope;
-  journal again in B6 rather than fixing.
-- **The size guard walks parts repo-wide**, the link guard checks ANCHORS,
-  and the description-union guard reads `retired.json` — all three go red on
-  a careless move; they are the phase's own DoD 4, not obstacles.
+- **skill-creator's `run_eval.py` CANNOT measure a skill that already exists.**
+  It installs the description as a temp command named `<skill>-skill-<uuid8>`
+  and counts a trigger only when the model invokes THAT name (`run_eval.py:52`,
+  `:147`, `:164`). Once the real skill exists the model invokes the real name and
+  every query scores 0.00 — measured on both haiku and sonnet. It is a
+  PRE-creation tool. Use `others/f7b/trigger_eval.py`, which asks the real
+  question: did the session invoke the group Skill or read one of its parts.
+- **`--model haiku` makes ZERO tool calls** in a one-shot `claude -p` here, so
+  it can never observe a trigger at all. The Plan-time probe's "1/2 passed" was
+  already this failure (a positive failing, a negative passing vacuously).
+- **An eval session ACTS on the query.** These prompts are real tasks ("create
+  the CSS file…"), so sessions were writing files and opening git worktrees;
+  five strays accumulated under `.claude/worktrees/` and one eval ran over an
+  hour. `trigger_eval.py` now stops the session (killing the process GROUP —
+  killing only the direct child leaves grandchildren holding the pipe) as soon
+  as the group is reached. Five worktrees were removed this session; check
+  `git worktree list` after any future eval.
+- **An eval subprocess edits the owner's memory files.** It inherits the global
+  `CLAUDE.md`, and a probe modified `~/.claude/english-vocab.md`. Memory is
+  `door_memory` = CLOSED: back the file up before an eval run and restore after.
+- **`~/.claude` is left with 27 uncommitted deletions** — deliberately. I did
+  not commit in the owner's own repo. The restore point `2101ccd` is what makes
+  that safe; if the owner wants the deletion recorded, that is his commit to
+  make. (Its `english-practice.md` also shows as modified — that predates this
+  session; the added sections are dated 2026-08-17.)
+- **The house cap bites 1:1 moves too** (N11, amended). Five files crossed 250
+  only AFTER their Contents list went in — `mock-telegram-server/SKILL.md`,
+  `commands-bot-info.md`, and postgres `docker.md` / `jsonb-fts.md` /
+  `testing.md`. A source with an EXISTING TOC does not grow (the block is
+  replaced in place); one without grows by 3+N lines.
+- **A part with ZERO or ONE H2** needs its Contents built from H3s — four
+  container-image parts had no H2 at all and the C7 guard caught the skip.
+- **`retired.json` is split across the B4 and B5 commits by hand** so each
+  group commit stays independently revertable. If a group is ever reverted, its
+  rows must go with it or the description-union guard reds.
 - **Free migration number is a CHECK, not a number:**
-  `ls tooling/selfheal/db/migrations/`; `tests/tooling/selfheal/test_migrate.py::_MIGRATION_FILES`
-  must be bumped in the SAME task as any new file. This phase expects to add
-  none (no schema change) — verify rather than assume.
-- **`tests/` mypy sits AT its ceiling** — re-derive with
-  `uv run mypy tests/ | grep -c '^tests/.*: error:'` and compare against
-  `_TESTS_MYPY_CEILING` in `tests/test_rule_guards_drift.py`; any new error is
-  this phase's and must be fixed, not absorbed. Measured 24 at f7a close.
+  `ls tooling/selfheal/db/migrations/`. This phase added none — verified, not
+  assumed.
+- **`tests/` mypy ceiling is a CHECK:**
+  `uv run mypy tests/ | grep -c '^tests/.*: error:'` against `_TESTS_MYPY_CEILING`
+  in `tests/test_rule_guards_drift.py`. It read 24 at the baseline and 24 at
+  every checkpoint — this phase moved it nowhere.
 - **DB tests need the test-PG container** (`docker compose -f
   deployment/dev/compose.test.yaml up -d`) or every selfheal DB test SKIPS.
-- **The estate moves under you** — every measurement in the plan was
-  re-derived 2026-08-19, but re-derive again before cutting: the plan's own
-  §6 line ranges are 1-indexed against the sources AS THEY WERE that day.
 
 ## NOT DONE / residual (mandatory)
-- No Execute work has started — the skills estate itself is untouched. This
-  stage produced documents only (`git status` clean apart from them).
-- Design §1's session-list counts (82 bare · ~101 in-repo · ~83 after) were
-  NOT re-derived (they need a live-session count, too costly for a planning
-  pass). They stay design-time measurements (2026-08-18); nothing downstream
-  binds on them.
-- The 73 one-to-one part names are given as a RULE plus four worked examples,
-  not as 73 enumerated rows. The rule is mechanical (`<slug>-<stem minus any
-  word already in the slug>.md`) and the plan tells Execute to regenerate the
-  full list and paste it into the commit message — but the list itself was
-  not written out at Plan.
-- The four group INDEX files are specified by shape, description text and
-  routing rule; their 244 individual "open when…" lines are Execute's
-  writing, not the plan's.
-- The eval question sets are specified by source, size and balance (5 positive
-  + 3 negative per group) but were not assembled — the harvest happens in the
-  group's own task.
-- **Two of the three GAP resolutions above change the shape of B1/B2** versus
-  the design's letter. They are reported to the owner as 🟡 findings; if he
-  vetoes, Execute must stop and return to Design rather than improvise.
-- The pre-move baseline stays partial forever (haiku full · sonnet 37 · opus
-  none) and the comparison it existed for is CUT — both by the owner's word,
-  2026-08-19. Restoring the re-run is HIS decision, not Execute's.
-- Selfheal observations journaled this session: **1** — the pre-existing
-  part-shape violations found by running the new guards unscoped
-  (`dev-plan/self-verify-items.md` and
-  `harden-skill/{brain-template,rules,self-check,skills}.md` over 100 lines
-  with no Contents list; ~20 part→part links in `harden-skill` + `dry`). It is
-  recorded in the plan as a T12 journal item rather than filed today, because
-  the artifact it belongs against (the four group dirs' guard) does not exist
-  until B1 lands. The two rows the Design session filed — repair 1219
-  (dev-design §9 must require enumerating members whenever a count is stated)
-  and repair 1220 (process.md must name the FORM of a session-end improvement
-  proposal) — are unchanged and still open.
+- **🟡 The mandatory zero-context wording reader was NOT dispatched** for the
+  three rule-file edits (`webapp/.claude/rules/webapp.md`,
+  `webapp-dev-plan.md`). The doors table makes it MANDATORY for every rule edit;
+  this session's own instructions forbid calling the Agent tool. I did the
+  ambiguity read inline and recorded its one finding (a transient mix of one
+  repo-relative path among eight `~/` ones in B3, closed by B4). The owner
+  decides whether that satisfies the door or whether a reader must still run.
+- **🟡 The three GAP resolutions the Plan flagged for possible veto were
+  EXECUTED** (`pre-mortem`/`try-except` split and riding B2 · `retired.json`
+  authored per group · B1 given its own registry migration). Nothing was
+  vetoed, because the owner was not asked again; if he disagrees, B1/B2 are
+  revertable independently.
+- **DoD 3 evals are 26/32 across the four groups, not 32/32** — writing-python
+  5/8, building-telegram-bots 8/8, building-webapps 6/8, running-infra 6/8.
+  Every failure was read and none is a description gap: one lost to
+  `fastapi-patterns` before B5 retired it, two READ the right part without
+  calling `Skill` first, and the rest are questions phrased as code tasks where
+  the session opened the code first. Every negative in all four runs stayed
+  silent AND landed in the correct sibling group. The metric was widened after
+  writing-python's run, so its 5/8 is measured on the STRICTER rule and is not
+  comparable to the other three.
+- **The writing-python eval was not re-run after B5** — `fastapi-patterns`, the
+  skill that beat it on one query, no longer exists as a competitor, so its
+  score would likely rise. Re-running it is 8 sessions of ~45 s each.
+- **`/prove-pure-move` was run for B1+B2 only**, not per group. For a
+  cross-repo move it reports every moved line as an addition by construction,
+  so its informative half is the `<` side; the stronger per-group proof is
+  `others/f7b/verify.py` (61/61, 51/51, 56/56, 83/83, zero violations), run at
+  carve time against the live sources.
+- Selfheal observations journaled this session: **7** (repairs 1221-1227) — the
+  home lane as a DEAD candidate after two empty Saturdays · `seed_estate.py`'s
+  dead home-skill name lists · `artifacts.has_probe_bank` still writer-less ·
+  the pre-existing part-shape violations in `harden-skill`/`dry`/`dev-plan`
+  (inherited RED — proven pre-existing at Plan, which is why the new guards are
+  scoped to the four groups) · `run_eval.py`'s blindness to an existing skill ·
+  eval subprocesses opening worktrees and editing memory files · the
+  "During development" guard false-positive (fixed in B6).
+- Repairs 1219 and 1220, filed by the Design session, are unchanged and open.
 
 ## Self-review (mandatory)
-- **What I missed until late:** I wrote the guard test into the plan and
-  nearly shipped it unrun. Extracting and running it turned up three lint
-  findings AND the fact that both live assertions are red on pre-existing
-  parts — which changed the guards' scope. Habit to keep: any code snippet a
-  plan hands an executor is RUN at Plan, not forecast.
-- **What I did twice:** the cut arithmetic. I set the section ranges from the
-  heading inventory, then had to re-check all 63 rows against the 250 cap once
-  I realised the Contents insertion adds lines. Doing the headroom rule (N11)
-  first would have made it one pass.
-- **What could be simpler:** the 1:1 naming rule is stated with examples
-  instead of enumerated. It is mechanical, but it is the one place Execute has
-  to compute rather than read — a generated list pasted into the plan would
-  have removed the last computation.
-- **Where time leaked:** deliberating part NAMES for the cut files. The W3C
-  "no ordinals, no status words" constraint made several boundaries a naming
-  problem rather than a cutting problem; two rows still ended up with an
-  explicit rename instruction because the source sections are literally called
-  CRITICAL/HIGH/MEDIUM.
+- **What I missed:** the group descriptions were unquoted YAML containing `: `,
+  so the frontmatter did not parse. Claude Code's reader is lenient enough that
+  the skill listed perfectly; the owner caught it in his editor. Every guard
+  here read the description with the same lenient regex, so nothing could see
+  it. Now guarded
+  (`test_skill_descriptions.py::test_every_skill_frontmatter_is_valid_yaml`).
+  The lesson is bigger than YAML: this estate had no STRICT reader of its own
+  artifacts, only its own tolerant ones.
+- **What I did twice:** carved two groups twice. `building-telegram-bots`
+  because N11's headroom rule had not yet been extended to 1:1 rows, and
+  `writing-python` because my own Contents generator ate an intro paragraph
+  when replacing an existing TOC. Both re-carves were cheap only because the
+  carve is mechanical and idempotent — had I hand-written parts, either would
+  have been unrecoverable.
+- **What could be simpler:** the eval. Three separate harness rewrites (metric,
+  early stop, process-group kill) before it measured anything in reasonable
+  time. Reading `run_eval.py`'s detection logic FIRST — instead of trusting the
+  Plan's probe summary — would have saved roughly two hours of wall clock.
+- **Where time leaked:** waiting on evals that were doing the task instead of
+  answering it. Over an hour of the session was one eval run that should have
+  taken six minutes.
 
 ## NEXT
-Execute — invoke `dev-execute` (fresh `/clear`'d session; session model per
-`.claude/rules/agent-models.md` = Opus 5 + xhigh) → the six commits B1-B6 on
-`master`.
+Post-work — invoke `dev-post-work` (fresh `/clear`'d session; session model per
+`.claude/rules/agent-models.md` = Fable + ultracode, writer ≠ reviewer).
 
 ## OUT of scope
-- Engine code (`tooling/selfheal/**`) — f7a built it; f7b only feeds it data
-  and RUNS it.
-- The COMMAND freshness CHECK — `selfheal-f10`'s.
-- `.claude/settings.json` — owner's button, forever (its two
-  `~/.claude/skills` entries stay untouched and go harmlessly vacuous).
-- Prod brains (`ai/**`) — `door_brain` closed; no prod skill gets parts.
-- The usage-counter fix and retirement pass — `selfheal-f10`'s.
+- Engine code (`tooling/selfheal/**`) — f7a built it; f7b only fed it data.
+- The COMMAND freshness CHECK and the usage-counter fix — `selfheal-f10`'s.
+- `.claude/settings.json` — owner's button, untouched.
+- Prod brains (`ai/**`) — `door_brain` closed.
 - Fixing the pre-existing part-shape violations in `harden-skill` / `dry` /
   `dev-plan` — inherited RED, journalled, not this phase's.
+- Deleting the home-lane engine — it needs two empty Saturdays first.

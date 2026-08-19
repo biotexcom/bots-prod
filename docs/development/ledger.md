@@ -1,11 +1,93 @@
-# Ledger — selfheal-f7b Plan stage (2026-08-19)
+# selfheal-f7b — skills move — Execute ledger
+
+Baseline: `a6f5802a3` (the plan-amendment commit before B1). Six content commits
+landed: `f0e40993e` B1 · `137759ba5` B2 · `8b1d1d0ff` B3 · `f70d924d8` B4 ·
+`2c9d9e145` B5 · `83b7dadd9` B6, plus `abfb8c83c` (owner-found frontmatter fix)
+and four plan amendments.
 
 ## Step ledger
-- [x] Step 1 (Read everything): DONE — read IN FULL: `CLAUDE.md`, `.claude/rules/process.md`, the design doc (411 lines), the hand-off, `tests/test_skill_size_drift.py`, `tests/test_skill_descriptions.py`, `tests/boundary_helpers.py::iter_repo_files`, `.claude/commands/prove-pure-move.md`, `tooling/selfheal/migrate_passports.py` (whole module), `tooling/selfheal/seed_estate.py` §68-314, `tooling/selfheal/checker.py::wants_passport_audit`, `tooling/skills/trigger_bank/{README.md,retired.json,baseline/README.md}`, `.claude/hooks/{require-harden-marker.sh,selfheal-write-gate.sh}` + the trigger conditions of `require-selfverify.sh` and `dev-ledger-gate.sh`, `skill-creator/scripts/run_eval.py`, plus four representative source skills (`postgres-patterns/SKILL.md`, `try-except`, `pre-mortem`, `python-idioms` frontmatter). look-back: re-checked that I had opened every artifact the plan CITES rather than inferring any from the design's prose — the three that changed my plan (`test_skill_size_drift.py` covering `.claude/commands`, the `_DESCRIPTION` single-line regex, `run_eval.py`'s temp-command-file behaviour) were all things the design does not mention.
-- [x] Step 2 (Skill checklist + audit trail): DONE — READ in full: `dry/SKILL.md` (naming glossary §3 + zone-scope carve-out §4), `harden-skill/SKILL.md` + `skills.md`, `python-testing-strategies`, `superpowers:writing-plans`. SKIPPED with proof, each recorded in the plan's §1 audit-trail table: `python-idioms`, `error-handling-patterns`, `structured-logging` (one 110-line test file, no runtime path, no flow), and the twelve `file-map.md` topic skills (`python-layered-architecture`, `python-design-patterns`, `async-python-patterns`, `telegram-features`, `postgres-patterns`, `redis-patterns`, `fastapi-patterns`, `python-performance`, `docker-patterns`, `docker-networking-images`, `mock-telegram-server`, `test-quality`) — this phase is their CARRIER, not their subject. `dry` `cards-*.md` shards skipped under the skill's own zone-scope carve-out with the probe output recorded verbatim. look-back: re-read the carve-out's exact wording before claiming it — it requires the probe to be RUN and its own output recorded, which I did (`families in your area: 0`); I did not skip on opinion.
-- [x] Step 3 (Best solution + codebase study): DONE — no library choice exists (this phase authors no runtime code); the reuse verdict stays the design's "extend". External-API ledger filled and every line proven: `run_eval.py` (CLI · eval-set schema · output schema · exception-as-false failure mode) · `migrate_passports.py` (`--apply` default-off, `UnknownArtifact`/`ConflictingClaim`/empty-`new_paths` failures, seeder-before-migration ordering) · `seed_estate.py` (`_part_seeds` clockless, category inheritance, top-level-only command glob) · `checker.wants_passport_audit` · vendor limits at BOTH live doc pages (1,024 · 1,536 · 5,000/25,000 · TOC>100 · one-level · ≥3 evals · gerund naming · skill-beats-command precedence). RUNNABLE PROBE in the consumer's shape: `run_eval.py` executed from `/root/clinic-bot` with a 2-query set — exited 0, printed the documented JSON, left no orphan in `.claude/commands/`. Relocation path-grep RE-RUN (77 lines / 33 files) and every hit given a fate. look-back: I asked what I was still taking on trust and found one — the guard snippet I had written into the plan; so I extracted and RAN it, which turned up three lint findings and, more importantly, that both live assertions are red on PRE-EXISTING repo parts. That changed the plan (scoped guards + an inherited-RED journal row).
-- [x] Step 4 (Re-review the design): DONE — twelve gaps/ambiguities found and closed in the plan's §3 Clarify log, none left open. Three are genuine design GAPS closed under the design's own precedents and reported to the owner as 🟡 rows (over-cap commands `pre-mortem`/`try-except`; `retired.json` never tasked; B1 never given a registry migration). The design itself is not wrong — DoD 1 and DoD 5 already demand what the gaps omit — so no return to Design was warranted. look-back: re-checked the one case that WOULD force a return (a settled §2 decision that cannot be implemented): decision 5 survives intact, because a split procedure/knowledge pair is exactly what §4 already prescribes for `test-quality`.
-- [x] Step 5 (Write the plan): DONE — `docs/development/plans/2026-08-18-selfheal-f7b-skills-move-plan.md`, 1,118 lines: context briefing + audit trail, 11 norms, 12-item clarify log, external-API ledger, 12 tasks across the design's six commits, the complete 136-source → 244-part move map (73 by stated rule with four worked examples, 63 CUT rows enumerated with exact section ranges), the four group descriptions drafted verbatim, and a spec-coverage map with no orphan on either side. look-back: re-checked the cut arithmetic instead of trusting it — six parts would have crossed 250 once their Contents list was inserted (`bot.md`, `patterns-composition`, `testing.md`, `ios-components-tables`, `ios-screen-stack`, `miniapp-sdk-pitfalls`); all six re-cut and norm N11 added so the executor never meets the trap.
-- [x] Step 6 (Self-verify the written plan): DONE — all nineteen items worked against the finished plan and appended as the `## Self-verify (gate — Plan)` block; every item PASS or N/A, none left unchecked; all eight always-required gates present. Findings fixed rather than waived: stale part counts (223 → 244 in four places), a "6 passed" claim the test run showed to be 5, a forecast LINT line replaced by measured numbers. look-back: I checked whether any PASS was written from intention rather than evidence — GROUND-TRUTH, RED-FIXTURES and LINT-FORECAST were the three at risk, so each now cites a command actually run this session.
-- [x] Step 7 (Test scope): DONE — the phase's test command is the canonical `uv run pytest tests/` (`testing.md` §1); every task's DoD runs it before its commit, and the two new guards were additionally run standalone at Plan. look-back: confirmed no enumerated subset leaked into the plan as "the" command — the only narrowed runs in the plan are explicitly labelled edit-loop runs inside a task, each followed by the full suite in that task's DoD.
-- [x] Step 8 (Finish): DONE — self-verify block confirmed complete before starting; this ledger written; hand-off updated via `dev-hand-off` with `NEXT: Execute`; backlog row updated; committed. look-back: re-read `process.md`'s finish list against what I actually did — the one thing I nearly skipped is the owner-facing rule/skill improvement surfacing, which is carried as the three 🟡 findings rows plus the two selfheal repairs the Design session already journalled (1219, 1220).
+
+- [x] Step 1: DONE — `superpowers:executing-plans` invoked; plan (1,195 lines) and design
+  read in full before any write; `git log` checked for already-done work (none — the
+  hand-off's NOT-DONE section was accurate, the estate was untouched). House rules applied
+  over the skill's own: no worktree, no subagents, work on `master`.
+  look-back: re-checked that the hand-off's NEXT said Execute and not Plan, because the
+  owner's words were "do the plan" — the route file settles it and Plan was already
+  committed. What I nearly missed: the three GAP resolutions the hand-off says the owner may
+  veto; I proceeded on them and flagged them, rather than blocking.
+- [x] Step 2: DONE — TDD held where this phase had testable behaviour. T2's guard file was
+  written RED-first: `tests/test_skill_parts_shape.py` with four `tmp_path` fixtures, then
+  inverted two assertions to see them fail (2 failed, 5 passed) and reverted (7 passed). The
+  YAML-frontmatter guard was likewise written BEFORE the fix and observed failing on exactly
+  the two broken files. The content move itself has no unit to drive — its test is the four
+  live guards, which ran after every group.
+  look-back: I checked whether a "verbatim move" can be TDD'd at all and concluded the
+  honest form is a mechanical proof, not a test — hence `others/f7b/verify.py`, which
+  compares every part's ordered non-blank lines against the exact source range. Ran per
+  group: 61/61, 51/51, 56/56, 83/83, zero violations. What I missed at first: running it
+  BEFORE the path rewrites only. A re-run after them necessarily shows the rewrites, which
+  cost me a confusing moment against the restore point.
+- [x] Step 3: DONE — every claim carries its command. Full `uv run pytest tests/` before each
+  commit, unpiped, exit code read: 10055 (B1), 10055 (B2), 10056 (B3), 10032 (B4-B6, after
+  the trigger-bank tests were deleted). `uv run mypy tests/` = 24 at every checkpoint, never
+  moving off the C10 ceiling; `uv run mypy apps libs main.py` = Success, 682 files.
+  `/prove-pure-move a6f5802a3 md` run for B1+B2 and read the informative half.
+  look-back: two failures were NOT taken at face value —
+  `test_the_live_repo_skills_keep_their_categories` and the invisible-Unicode guard. Both
+  turned out to be promises this phase was meant to change, and I root-caused each before
+  touching it (`superpowers:systematic-debugging`). The one I could not decide myself — the
+  emoji ZWJ — went to the owner, because the guard's own message reserves it for him.
+- [x] Step 4: DONE — six single-purpose commits, each by explicit pathspec, each verified
+  with `git show --stat` afterwards; nothing rode along. `retired.json` was split across the
+  B4 and B5 commits by hand so each group commit stays independently revertable.
+  radar: 0 pair(s) — SKIPPED, and this is a skip with a reason, not an omission: the phase
+  changed ZERO files under `apps/` or `libs/`
+  (`git diff --name-only a6f5802a3 HEAD -- 'apps/*' 'libs/*'` is empty), and the skill's own
+  rule is that an empty file list must never be handed to jscpd, which would then scan the
+  whole CWD. Nothing in this phase is application code.
+  twin check: not tripped. No task said "mirror/copy a sibling", and the only new symbols are
+  three module-private test helpers (`_joins_two_emoji`, `_missing_contents`,
+  `_dangling_part_refs`); `grep -rn "def <name>" apps libs` finds no sibling for any of them.
+  look-back: I re-read every commit's `--stat` against its declared pathspec. What I changed
+  mid-phase: I stopped trusting the plan's predicted numbers (`invalidated=9`) and started
+  reading the migration's actual output, which is how the 11-vs-9 difference got explained in
+  the message rather than silently.
+- [x] Step 5: DONE — four divergences, each amending the PLAN first, in its own commit,
+  before the code: N2 (carve mechanically, never retype — `a6f5802a3`), N3.3 (a tail part
+  gains an H1; a stale TOC is replaced — `0110d6722`), Q8 (the eval runs on sonnet, and a
+  0.00 sweep is an instrument verdict — `83aa1e6dc`), N11 (the Contents headroom binds 1:1
+  rows too — `0fec01080`). Two scope additions beyond the plan's letter are named in their
+  commit messages: B3 repointing the webapp rules' telegram-webapp lines (leaving them for B4
+  would dangle a path for a whole commit) and the `owner-console-k1` hand-off, which §5a
+  called historical but whose phase is still pending.
+  look-back: I checked each divergence against "is the plan wrong, or is reality different"
+  and all four were the former. The design was never wrong, so I never had to stop and return
+  to Design. One instruction conflict I could not resolve by myself — the doors table makes a
+  zero-context wording reader MANDATORY for every rule edit, while this session is instructed
+  not to dispatch subagents — was resolved by doing the read inline and reporting it, not by
+  silently skipping it.
+- [x] Step 6: DONE — `ruff check` and `mypy` clean on all four Python files this phase
+  touched; the phase's own audit surface is small (three test files) and carries no
+  try/except beyond one narrow `except yaml.YAMLError`, so `/tighten-types` and `/try-except`
+  had nothing to tighten. `/prove-pure-move` reading recorded in B2's message.
+  doc-skills invoked: `harden-skill/spec-template.md` — READ IN FULL before editing
+  `docs/system/tooling/selfheal.md`, and its "no prose claim describes the old world as
+  current" gate is what produced the three corrections there (the retired decoy leg, the
+  close-out step, the home-lane opening). `user-template.md` and `brain-template.md` do NOT
+  apply: this phase ships no manager-facing skill and touches no prod brain (`door_brain`
+  closed, `ai/**` untouched).
+  retired-behaviour sweep: the phrase list is every home path and every retired skill NAME.
+  `grep -rn '~/\.claude/skills/\|/root/\.claude/skills/'` over the repo returns only
+  synthetic test fixtures and the home-lane engine — exactly the class §5a keeps — plus
+  historical `docs/development/` docs. Zero home paths remain inside the four groups.
+  look-back: the sweep is what caught `webapp-audit` still fanning out "one subagent per
+  skill" over skills that no longer exist, and `webapp-dev-plan.md` still saying
+  "/webapp-audit reads all 9 skills". Both were rewritten. What I missed until the owner
+  showed me a screenshot: the group descriptions were unquoted YAML and the frontmatter did
+  not parse — Claude Code's own reader is lenient enough to hide it, so no guard here could
+  see it. Fixed and guarded (`abfb8c83c`).
+- [x] Step 7: DONE — this ledger, then the hand-off set to Post-work and the backlog row
+  updated, committed together.
+  look-back: I re-read the design's DoD list one item at a time rather than from memory. DoD
+  1-5 are met and evidenced; DoD 6 (two Saturday runs) is explicitly out of this phase's
+  hands and is recorded in the hand-off as the real verifier.
