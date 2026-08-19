@@ -233,8 +233,18 @@ in f7a §A1.
    contents; three tools moved to `commands/`; `test-quality` split per §4.
 2. `/prove-pure-move` green per group; `uv run pytest tests/` green including
    f7a's three guards.
-3. The probe bank scores **no worse than its f7a baseline**, on all three
-   models it was baselined against.
+3. CUT — owner 2026-08-19, in chat («давай удалим чтобы 7b не делал это
+   тоже … я считаю что это бесполезная работа»): the post-move comparison
+   re-run is DROPPED from this phase. Grounds: the pre-move baseline ended
+   PARTIAL (haiku 80/80 · sonnet a 37-query subset · opus never run —
+   `tooling/skills/trigger_bank/baseline/README.md`), so the comparison could
+   not bind on the tier live sessions actually use; and the move rewrites the
+   descriptions anyway (skill-creator), so the re-run would measure two
+   effects at once at the cost of ~240 more sessions against the same
+   transient-failure wall. INSTEAD, a FORWARD check: each new group
+   description is evaluated at authoring time with skill-creator's own eval,
+   fed from the harvested bank questions. The banks and the runner STAY on
+   disk as that material — the WORK is cut, not the corpus.
 4. `~/.claude/skills` is empty; the workspace probe banks were harvested before
    deletion; the broken symlink is gone.
 5. Every migrated artifact carries its passport and clock — spot-checked against

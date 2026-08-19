@@ -1,8 +1,10 @@
 # Pre-move trigger baseline — haiku COMPLETE · sonnet PARTIAL · opus ABSENT
 
 What this measures: given a real question, does a session open the skill that
-should answer it? f7b's DoD 3 compares its post-move re-run against these
-numbers, on the same harness, so "no worse than before" has a meaning.
+should answer it? These numbers were taken as f7b's comparison basis; the
+comparison itself was later CUT (see Status) — they stand as the historical
+record of the pre-move estate, and the bank questions remain live material
+for skill-creator's per-description evals.
 
 **Estate measured:** the 27 home skills at `~/.claude/skills`, before any f7b
 move. **Harness commit:** `552fafd92` (`tooling/skills/trigger_bank/`), resume
@@ -23,6 +25,12 @@ retries to the same transient failures; ~80 minutes in, the owner CLOSED the
 remaining work (2026-08-19, in chat: «давай удалим вообще эту работу и
 закончим пост ворк») — this supersedes the 2026-08-18 assignment. Opus was
 never started (one model at a time; sonnet never finished).
+
+Later the same day the owner ALSO CUT f7b's post-move comparison re-run
+(«давай удалим чтобы 7b не делал это тоже … это бесполезная работа»): the
+move rewrites descriptions anyway (skill-creator), so each NEW group
+description is evaluated FORWARD at authoring time with skill-creator's own
+eval, fed from these bank questions — no 240-session re-run.
 
 ## The numbers
 
@@ -53,18 +61,16 @@ jq -s '[.[] | select(.error == null)] | length' baseline/haiku.jsonl            
 jq -s '[.[] | select(.error == null and .correct)] | length' baseline/haiku.jsonl  # 48
 ```
 
-## What each row is worth to f7b
+## What each row is worth now
 
-- **haiku — the real baseline.** All 80 questions scored; compare the
-  post-move re-run against the same 80.
-- **sonnet — usable as a fixed SUBSET.** Compare against the SAME 37 queries
-  only (`jq -s '[.[] | select(.error == null) | .query]' baseline/sonnet.jsonl`).
-  The survivors of transient load are close to a random subset (the failures
-  were load-shaped, not question-shaped), but they are not a designed sample —
-  treat a small delta on 37 as noise.
-- **opus — no basis.** f7b's "no worse than before" cannot bind on opus.
+- **haiku — the complete pre-move record.** All 80 questions scored; 60.0 %
+  with every miss an under-trigger.
+- **sonnet — a fixed 37-query subset** (`jq -s '[.[] | select(.error == null)
+  | .query]' baseline/sonnet.jsonl`). Survivors of transient load — close to
+  random, not a designed sample.
+- **opus — absent.**
 
-Re-running these banks AFTER the move measures a DIFFERENT estate and answers
-nothing about it — the pre-move numbers above are final. Reopening the
-sonnet/opus top-up would need the owner's word and only makes sense BEFORE
-f7b's first commit moves a skill.
+No comparison consumes these numbers (the f7b re-run is cut, owner
+2026-08-19); they are the historical answer to "how well did the OLD estate
+route" if that question ever returns. Re-running the banks after the move
+measures a different estate; reopening ANY of this is the owner's word alone.

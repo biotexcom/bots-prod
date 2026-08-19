@@ -31,14 +31,14 @@ Design §2 (owner, settled): 250-line cap · everything moves into this repo ·
 gerund names · the `dev/` group is CUT · doing-skills become commands,
 telling-skills become parts · verbatim moves + pointer conversion only.
 From f7a's close (new — each verified at seed time, 2026-08-19):
-- **The pre-move baseline is FINAL and partial — owner CLOSED the top-up
-  2026-08-19** («давай удалим вообще эту работу и закончим пост ворк»),
-  superseding his 2026-08-18 «пусть это сделает пост ворк». haiku 80/80
-  scored (48 correct, 60.0 %) · sonnet a FIXED 37-query subset (33 correct) ·
-  opus ABSENT. DoD 3's "no worse than before" binds on haiku in full, on
-  sonnet only against the same 37 queries, and CANNOT bind on opus. The
-  authority is `tooling/skills/trigger_bank/baseline/README.md` — read it
-  before quoting any number.
+- **The post-move comparison re-run is CUT — owner 2026-08-19** («давай
+  удалим чтобы 7b не делал это тоже … это бесполезная работа»), after he had
+  already closed the pre-move top-up the same day. The baseline stands as
+  HISTORY (haiku 80/80, 48 correct · sonnet a fixed 37-query subset · opus
+  absent — `tooling/skills/trigger_bank/baseline/README.md`), and design
+  DoD 3 now prescribes the FORWARD substitute: evaluate each NEW group
+  description at authoring time with skill-creator's own eval, fed from the
+  harvested bank questions. Banks + runner STAY on disk as that material.
 - **`migrate_passports.py` validates the mapping loudly** (f7a Post-work):
   empty `new_paths` and a shared target without EXACTLY ONE dominant claimant
   raise (`ConflictingClaim`); a path repeated inside one move's list is
@@ -56,8 +56,9 @@ Plan stage: turn design §5's six commits (B1 tools move · B2–B5 one commit
 per group · B6 cleanup) into a zero-context TDD plan. The plan must decide
 per-part clocks (f7a registered 139 parts CLOCKLESS; f7b sets each
 deliberately), author the four group index `SKILL.md` files (the only new
-writing), write the `moves.json` passport mapping, and schedule the
-post-move trigger-bank re-run against the baseline above.
+writing), write the `moves.json` passport mapping, and run skill-creator's
+eval over each new group description (fed from the bank questions) at
+authoring time — NO post-move trigger-bank re-run (cut, see LOCKED).
 
 ## READ-FIRST
 1. The design, in full — §4 (`test-quality` split) and §5 (six commits) drive
@@ -77,9 +78,9 @@ post-move trigger-bank re-run against the baseline above.
   (13 workspace dirs verified 2026-08-19) and `others/dry-skill-workspace/`
   — the harvest stays verifiable against them until B6 deletes them; deleting
   them EARLIER orphans the verification.
-- **Re-running the trigger bank after ANY move measures the NEW estate** — a
-  mid-move re-run answers nothing. Re-run only at the design's checkpoint
-  (post-move, same harness).
+- **No trigger-bank re-run at all** — the comparison was cut by the owner
+  (LOCKED above); do not resurrect it at Plan out of habit. The banks feed
+  skill-creator's per-description eval instead.
 - **`artifacts.has_probe_bank` has no writer** (repair 1213) — deliberately
   out of f7a's scope; if f7b wants the flag truthful for the four banks it
   must add the writer or journal again.
@@ -100,9 +101,10 @@ post-move trigger-bank re-run against the baseline above.
 
 ## NOT DONE / residual (mandatory)
 - Nothing of f7b has started — this is the Post-work seed of 2026-08-19.
-- The sonnet/opus baseline gap is PERMANENT for this estate (owner's
-  2026-08-19 close; see LOCKED) — DoD 3 must be read down accordingly at
-  Plan, not silently restored to "all three models".
+- The pre-move baseline stays partial forever (haiku full · sonnet 37 · opus
+  none) and the comparison it existed for is CUT — both by the owner's word,
+  2026-08-19. If anyone proposes restoring the re-run, that is HIS decision
+  to reopen, not the Plan session's.
 
 ## Self-review (mandatory)
 - clean pass — seeded from the design + backlog row only; every carried
