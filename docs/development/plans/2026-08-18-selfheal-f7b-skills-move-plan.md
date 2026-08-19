@@ -89,11 +89,23 @@ exists AND contains a `docs-fetch:` line AND a `form:` line. Carve-outs are
 this phase's writes are gated. T1 writes the marker; each group task re-points
 its `target:` line.
 
-**N2 — `git mv` then edit.** Every moved file starts as `git mv` (Bash, so
-history follows the content) and is edited in place afterwards. A file that is
-CUT is `git mv`-ed to its first part's name, then the tail is carved out with
-`Write`. Never `Write` a fresh copy over a source — that loses the rename in
-`git log --follow`.
+**N2 — `git mv` then edit; carve MECHANICALLY, never by retyping.** Every moved
+file starts as `git mv` (Bash, so history follows the content) and is edited in
+place afterwards. A file that is CUT is `git mv`-ed to its first part's name,
+then the tail is carved out by a LINE-RANGE extraction (`sed -n 'A,Bp'` /
+`head -n`), never by retyping the content through `Write`. Never `Write` a fresh
+copy over a source — that loses the rename in `git log --follow`.
+**Amended at Execute 2026-08-19** (this norm previously said the tail is carved
+"with `Write`"): the `Write` tool re-types the content through the model, which
+is precisely the re-wrap / transcription risk N3 and N8 exist to forbid — over
+37,584 moved lines it is also the phase's largest error surface. A line-range
+extraction is verbatim BY CONSTRUCTION, so `/prove-pure-move` can only ever see
+N3.1/N3.2/N3.3/N4 differences. The harden gate is unaffected: it is an
+accountability artifact (`others/harden/marker.md`, written in T1 BEFORE any
+estate write) and the gate's own header names the Edit/Write-tool scope, so a
+shell-side carve after the marker exists circumvents nothing. `Write`/`Edit`
+stay the tools for AUTHORED content — the four index `SKILL.md` files,
+`retired.json`, the guards — and for surgical repoints.
 
 **N3 — the THREE permitted content changes. Nothing else.**
 Anything else noticed while packing is JOURNALLED as a selfheal row against the
