@@ -130,6 +130,10 @@ def grant_roots(
 #: `home_estate.is_passport_audit` stays the in-memory ask.
 PASSPORT_CLASSES: frozenset[str] = frozenset({"rot_ttl_expired", "passport_missing"})
 
+#: `$2` for both lane fetches below — sorted once, not recomputed per call, so
+#: the same list backs both queries.
+_PASSPORT_CLASSES_SORTED = sorted(PASSPORT_CLASSES)
+
 #: The estate that lives OUTSIDE the repository: `seed_estate.py` registers a
 #: global skill under the ABSOLUTE path of its live directory, so no
 #: repo-relative lease, diff-scope check or cherry-pick can carry it. Such a
@@ -316,7 +320,7 @@ async def fetch_open_repairs(
     pool: asyncpg.Pool, *, limit: int
 ) -> tuple[QueuedRepair, ...]:
     """Read the open GIT-lane queue in D22 order (urgent, quick, then age)."""
-    rows = await pool.fetch(_FETCH_OPEN, limit, sorted(PASSPORT_CLASSES))
+    rows = await pool.fetch(_FETCH_OPEN, limit, _PASSPORT_CLASSES_SORTED)
     return tuple(_row_to_repair(row) for row in rows)
 
 
@@ -324,7 +328,7 @@ async def fetch_home_skill_repairs(
     pool: asyncpg.Pool, *, limit: int
 ) -> tuple[QueuedRepair, ...]:
     """Read the open AUDIT-lane queue — the same order, the other side."""
-    rows = await pool.fetch(_FETCH_HOME, limit, sorted(PASSPORT_CLASSES))
+    rows = await pool.fetch(_FETCH_HOME, limit, _PASSPORT_CLASSES_SORTED)
     return tuple(_row_to_repair(row) for row in rows)
 
 
