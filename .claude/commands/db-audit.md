@@ -14,7 +14,7 @@ $ARGUMENTS — optional focus area (e.g., "indexes", "queries", "types"). If no 
 ## Preparation
 
 Read TWO checklists first:
-- Skill `~/.claude/skills/postgres-patterns/SKILL.md` + its key `references/` (`schema-design.md`, `performance.md`, `queries.md`, `asyncpg-api.md`, `jsonb-fts.md`) — the project's async-Postgres skill (local Postgres + asyncpg Pool — NOT Supabase).
+- `.claude/skills/running-infra/postgres.md` + its key parts (`postgres-schema-design.md`, `postgres-performance.md`, `postgres-queries.md`, `postgres-asyncpg-api.md`, `postgres-jsonb-fts.md`) — the project's async-Postgres knowledge (local Postgres + asyncpg Pool — NOT Supabase).
 - Project rule `.claude/rules/database.md` — the project-SPECIFIC schema facts and conventions (`contact_phones` max-5 trigger, `candidate_events` append-only store, `pipeline_added_at` partial index, RPC call style, the `_ALLOWED_COLUMNS` dynamic-column whitelist, migration rules #18-20). Findings must respect these — they are the source of truth for "is this intentional?".
 
 ## Steps

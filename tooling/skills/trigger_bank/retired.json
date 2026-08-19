@@ -192,6 +192,64 @@
     "DevTools",
     "test checklist"
    ]
+  },
+  {
+   "name": "docker-patterns",
+   "group": "running-infra",
+   "triggers": [
+    "Dockerfiles",
+    "compose.yaml",
+    "container lifecycle",
+    "volumes",
+    "log rotation"
+   ]
+  },
+  {
+   "name": "docker-networking-images",
+   "group": "running-infra",
+   "triggers": [
+    "network driver",
+    "nginx",
+    "caddy",
+    "traefik",
+    "prometheus",
+    "grafana"
+   ]
+  },
+  {
+   "name": "postgres-patterns",
+   "group": "running-infra",
+   "triggers": [
+    "repositories",
+    "SQL",
+    "migrations",
+    "indexes",
+    "JSONB",
+    "asyncpg pools"
+   ]
+  },
+  {
+   "name": "redis-patterns",
+   "group": "running-infra",
+   "triggers": [
+    "Redis data structures",
+    "caching",
+    "TTL",
+    "streams",
+    "pub/sub",
+    "Lua scripting",
+    "fakeredis"
+   ]
+  },
+  {
+   "name": "fastapi-patterns",
+   "group": "running-infra",
+   "triggers": [
+    "FastAPI routes",
+    "Dishka DI",
+    "response_model",
+    "webhook endpoints"
+   ]
   }
  ]
 }
