@@ -1,30 +1,197 @@
 {
-  "version": 1,
-  "comment": "f7b fills `retired`: one row per skill that stops existing as its own directory. Read by the description-union guard — never copied.",
-  "retired": [
-    {"name": "async-python-patterns", "group": "writing-python",
-     "triggers": ["asyncio", "TaskGroup", "cancellation", "timeouts"]},
-    {"name": "error-handling-patterns", "group": "writing-python",
-     "triggers": ["exception hierarchies", "stamina retry", "ExceptionGroup", "except*"]},
-    {"name": "python-design-patterns", "group": "writing-python",
-     "triggers": ["Strategy", "State", "Observer", "Factory", "SOLID"]},
-    {"name": "python-idioms", "group": "writing-python",
-     "triggers": ["truthiness", "walrus", "EAFP", "comprehensions"]},
-    {"name": "python-layered-architecture", "group": "writing-python",
-     "triggers": ["layers", "Hexagonal", "DDD", "repositories"]},
-    {"name": "python-performance", "group": "writing-python",
-     "triggers": ["hot paths", "caching", "orjson"]},
-    {"name": "python-testing-strategies", "group": "writing-python",
-     "triggers": ["pytest-asyncio", "fixtures", "mocking async", "testing pyramid"]},
-    {"name": "structured-logging", "group": "writing-python",
-     "triggers": ["structlog", "context propagation", "testing logs"]},
-    {"name": "test-quality", "group": "writing-python",
-     "triggers": ["Hypothesis", "mutmut", "mutation testing"]},
-    {"name": "telegram-features", "group": "building-telegram-bots",
-     "triggers": ["handlers", "middleware", "filters", "FSM", "keyboards", "forum topics", "webhooks", "Stars payments"]},
-    {"name": "telegram-webapp", "group": "building-telegram-bots",
-     "triggers": ["Mini App", "MainButton", "BackButton", "CloudStorage", "HapticFeedback", "initData"]},
-    {"name": "mock-telegram-server", "group": "building-telegram-bots",
-     "triggers": ["MockTelegramBot", "FakeTelegramServer", "UpdateBuilder", "ChatState"]}
-  ]
+ "version": 1,
+ "comment": "One row per skill that stopped existing as its own directory when selfheal-f7b (2026-08-19) merged all 27 home skills into this repo. Row shape: {name: the retired skill's directory name, group: the .claude/skills/<group> that absorbed it, triggers: phrases a question would really use}. Every name AND every trigger must appear, case-insensitively, inside that group's SKILL.md description — otherwise the knowledge is unreachable by any question. Its ONE reader is tests/test_skill_descriptions.py::test_every_retired_skill_is_still_reachable_by_description; nothing else in the repo reads this file, and the rest of the trigger-bank material (banks, runner, baseline) was deleted with f7b's B6. Never copy these rows anywhere — a second copy goes stale-green.",
+ "retired": [
+  {
+   "name": "async-python-patterns",
+   "group": "writing-python",
+   "triggers": [
+    "asyncio",
+    "TaskGroup",
+    "cancellation",
+    "timeouts"
+   ]
+  },
+  {
+   "name": "error-handling-patterns",
+   "group": "writing-python",
+   "triggers": [
+    "exception hierarchies",
+    "stamina retry",
+    "ExceptionGroup",
+    "except*"
+   ]
+  },
+  {
+   "name": "python-design-patterns",
+   "group": "writing-python",
+   "triggers": [
+    "Strategy",
+    "State",
+    "Observer",
+    "Factory",
+    "SOLID"
+   ]
+  },
+  {
+   "name": "python-idioms",
+   "group": "writing-python",
+   "triggers": [
+    "truthiness",
+    "walrus",
+    "EAFP",
+    "comprehensions"
+   ]
+  },
+  {
+   "name": "python-layered-architecture",
+   "group": "writing-python",
+   "triggers": [
+    "layers",
+    "Hexagonal",
+    "DDD",
+    "repositories"
+   ]
+  },
+  {
+   "name": "python-performance",
+   "group": "writing-python",
+   "triggers": [
+    "hot paths",
+    "caching",
+    "orjson"
+   ]
+  },
+  {
+   "name": "python-testing-strategies",
+   "group": "writing-python",
+   "triggers": [
+    "pytest-asyncio",
+    "fixtures",
+    "mocking async",
+    "testing pyramid"
+   ]
+  },
+  {
+   "name": "structured-logging",
+   "group": "writing-python",
+   "triggers": [
+    "structlog",
+    "context propagation",
+    "testing logs"
+   ]
+  },
+  {
+   "name": "test-quality",
+   "group": "writing-python",
+   "triggers": [
+    "Hypothesis",
+    "mutmut",
+    "mutation testing"
+   ]
+  },
+  {
+   "name": "telegram-features",
+   "group": "building-telegram-bots",
+   "triggers": [
+    "handlers",
+    "middleware",
+    "filters",
+    "FSM",
+    "keyboards",
+    "forum topics",
+    "webhooks",
+    "Stars payments"
+   ]
+  },
+  {
+   "name": "telegram-webapp",
+   "group": "building-telegram-bots",
+   "triggers": [
+    "Mini App",
+    "MainButton",
+    "BackButton",
+    "CloudStorage",
+    "HapticFeedback",
+    "initData"
+   ]
+  },
+  {
+   "name": "mock-telegram-server",
+   "group": "building-telegram-bots",
+   "triggers": [
+    "MockTelegramBot",
+    "FakeTelegramServer",
+    "UpdateBuilder",
+    "ChatState"
+   ]
+  },
+  {
+   "name": "ios-telegram-style",
+   "group": "building-webapps",
+   "triggers": [
+    "grouped tables",
+    "drill-down pickers",
+    "bottom sheets",
+    "toggles"
+   ]
+  },
+  {
+   "name": "js-performance",
+   "group": "building-webapps",
+   "triggers": [
+    "layout thrashing",
+    "event delegation",
+    "virtual scroll",
+    "memory leaks"
+   ]
+  },
+  {
+   "name": "mobile-form-ux",
+   "group": "building-webapps",
+   "triggers": [
+    "inputmode",
+    "touch targets",
+    "Constraint Validation API"
+   ]
+  },
+  {
+   "name": "vanilla-js-modern",
+   "group": "building-webapps",
+   "triggers": [
+    "ESM",
+    "fetch",
+    "AbortController",
+    "WeakRef"
+   ]
+  },
+  {
+   "name": "webapp-architecture",
+   "group": "building-webapps",
+   "triggers": [
+    "folder structure",
+    "state store",
+    "API layer",
+    "hash routing"
+   ]
+  },
+  {
+   "name": "webapp-styles",
+   "group": "building-webapps",
+   "triggers": [
+    "design tokens",
+    "safe-area insets",
+    "100vh",
+    "theme variables"
+   ]
+  },
+  {
+   "name": "webapp-testing",
+   "group": "building-webapps",
+   "triggers": [
+    "DevTools",
+    "test checklist"
+   ]
+  }
+ ]
 }

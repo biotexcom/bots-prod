@@ -131,7 +131,7 @@ tg.onEvent("viewportChanged", ({ isStateStable }) => {
 
 Android WebView uses the system Chrome, which may be 1-2 versions behind the latest stable Chrome. Features that work in Chrome DevTools may not work on Android.
 
-**Safe baseline:** ES2022 syntax, ES2020 APIs. Check `references/compatibility-table.md` in `vanilla-js-modern` skill.
+**Safe baseline:** ES2022 syntax, ES2020 APIs. Check `.claude/skills/building-webapps/js-compatibility-table.md`.
 
 ### `setBottomBarColor` affects system navigation bar
 

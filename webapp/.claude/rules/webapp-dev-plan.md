@@ -5,19 +5,19 @@ paths:
 # Webapp Development Plan
 All content in this file MUST be in English.
 ## 1. Plan writing
-### 1.1 Skill checklist BEFORE writing plan
-Read each skill ONE BY ONE before writing plan or code:
-1. `~/.claude/skills/webapp-architecture/SKILL.md` — folder structure, component pattern, state, router
-2. `~/.claude/skills/webapp-styles/SKILL.md` — TG theme CSS vars, safe areas, viewport height
-3. `~/.claude/skills/vanilla-js-modern/SKILL.md` — ES2020-2025 patterns, async, ESM
+### 1.1 Reading checklist BEFORE writing plan
+Read each part ONE BY ONE before writing plan or code:
+1. `.claude/skills/building-webapps/architecture.md` — folder structure, component pattern, state, router
+2. `.claude/skills/building-webapps/styles.md` — TG theme CSS vars, safe areas, viewport height
+3. `.claude/skills/building-webapps/js.md` — ES2020-2025 patterns, async, ESM
 4. `.claude/skills/building-telegram-bots/miniapp.md` — SDK lifecycle, initData auth, MainButton
-5. `~/.claude/skills/mobile-form-ux/SKILL.md` — inputmode, touch targets, keyboard, validation
-6. `~/.claude/skills/js-performance/SKILL.md` — layout thrashing, event delegation, animations
-7. `~/.claude/skills/webapp-testing/SKILL.md` — DevTools, Eruda, testing checklist
+5. `.claude/skills/building-webapps/forms.md` — inputmode, touch targets, keyboard, validation
+6. `.claude/skills/building-webapps/js-perf.md` — layout thrashing, event delegation, animations
+7. `.claude/skills/building-webapps/webapp-testing.md` — DevTools, Eruda, testing checklist
 8. `frontend-design` plugin skill — production-grade UI design, polished components
-9. `~/.claude/skills/ios-telegram-style/SKILL.md` — iOS native design system: grouped tables, cells, toggles, drill-down pickers, transitions, gestures, haptics
+9. `.claude/skills/building-webapps/ios.md` — iOS native design system: grouped tables, cells, toggles, drill-down pickers, transitions, gestures, haptics
 ### 1.2 Plan review AFTER writing, BEFORE implementation
-Run `/webapp-audit` on the plan — it reads all 9 skills and checks against each.
+Run `/webapp-audit` on the plan — it reads all 7 dimensions' parts and checks against each.
 ## 2. Development workflow
 ### 2.1 Development cycle (MANDATORY)
 1. **Brainstorm** — `superpowers:brainstorming` when task is unclear
@@ -40,7 +40,7 @@ These rules apply to ALL webapp projects (call-bot, visa-bot, future apps). Keep
 ### 2.4 Post-work sequence (webapp-specific — never skip, never reorder)
 1. `/webapp-lint` — Biome lint + format
 2. `/webapp-test` — write and run unit tests (node:test)
-3. `/webapp-audit` — check code against all 7 webapp skills + testing checklist
+3. `/webapp-audit` — check code against all 7 webapp dimensions + testing checklist
 4. `/commit` — commit the result
 5. `/progress` — update `webapp/PROGRESS.md`
 ## 3. Tools

@@ -1,23 +1,23 @@
 ---
 name: webapp-audit
-description: Audit webapp code against all 7 webapp skills using parallel subagents. Check architecture, styles, forms, performance, SDK usage, and testing checklist.
+description: Audit webapp code across all 7 webapp dimensions using parallel subagents. Check architecture, styles, forms, performance, SDK usage, and testing checklist.
 ---
-Audit webapp code by launching 7 parallel subagents — one per skill. Each subagent reads its skill + references, reads all webapp/ code, and reports violations.
+Audit webapp code by launching 7 parallel subagents — one per dimension. Each subagent reads that dimension's parts of the `building-webapps` group, reads all webapp/ code, and reports violations.
 
 ## Steps
 
 1. **Launch 7 subagents in parallel** (one Agent call per skill, all in background):
 
-   For each skill, spawn an Agent with this prompt template:
+   For each dimension, spawn an Agent with this prompt template:
    ```
-   You are auditing webapp/ code against the [SKILL_NAME] skill.
+   You are auditing webapp/ code against the [DIMENSION] rules.
 
-   1. Read the skill: ~/.claude/skills/[SKILL_NAME]/SKILL.md and ALL files in its references/ directory
+   1. Read [PARTS] — every part named for this dimension below
    2. Read all .js, .css, .html files in webapp/ and webapp/src/
-   3. Check every file against the skill's rules
+   3. Check every file against those rules
    4. Report in this format:
 
-   ## [SKILL_NAME] Audit
+   ## [DIMENSION] Audit
    **Issues found: N**
 
    | # | File:Line | Issue | Severity | Fix |
@@ -27,14 +27,15 @@ Audit webapp code by launching 7 parallel subagents — one per skill. Each suba
    If no issues: "No violations found."
    ```
 
-   Skills to audit:
-   - `webapp-architecture` — folder structure, API→State→UI, component pattern, destroy()
-   - `webapp-styles` — TG theme vars, safe areas, viewport height, touch targets
-   - `vanilla-js-modern` — ESM patterns, async, AbortController, no deprecated APIs
-   - `telegram-webapp` — SDK lifecycle (ready/expand), MainButton, initData auth, version checks
-   - `mobile-form-ux` — inputmode, 44px targets, 16px font, validation, keyboard scroll
-   - `js-performance` — layout thrashing, event delegation, passive listeners, composite animations
-   - `webapp-testing` — static checklist verification (ready() exists, destroy() exists, novalidate, etc.)
+   Dimensions to audit — each names the parts its subagent reads. All paths are
+   under `.claude/skills/building-webapps/` unless stated otherwise:
+   - `architecture` — every `architecture*.md` part — folder structure, API→State→UI, component pattern, destroy()
+   - `styles` — every `styles*.md` part — TG theme vars, safe areas, viewport height, touch targets
+   - `vanilla JS` — every `js.md` / `js-*.md` part EXCEPT `js-perf*` — ESM patterns, async, AbortController, no deprecated APIs
+   - `Mini App SDK` — every `miniapp*.md` part under `.claude/skills/building-telegram-bots/` — SDK lifecycle (ready/expand), MainButton, initData auth, version checks
+   - `forms` — every `forms*.md` part — inputmode, 44px targets, 16px font, validation, keyboard scroll
+   - `performance` — every `js-perf*.md` part — layout thrashing, event delegation, passive listeners, composite animations
+   - `testing` — every `webapp-testing*.md` part — static checklist verification (ready() exists, destroy() exists, novalidate, etc.)
 
 2. **Wait for all subagents to complete**
 

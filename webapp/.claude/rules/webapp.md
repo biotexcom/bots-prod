@@ -3,16 +3,16 @@ paths:
   - "webapp/**"
 ---
 # Webapp (Telegram Mini App)
-Before writing webapp code, read the relevant skills:
-- `~/.claude/skills/webapp-architecture/SKILL.md` — folder structure, component pattern, state, router
-- `~/.claude/skills/webapp-styles/SKILL.md` — Telegram theme CSS vars, safe areas, viewport height
-- `~/.claude/skills/vanilla-js-modern/SKILL.md` — ES2020-2025 patterns, async, ESM modules
+Before writing webapp code, read the relevant parts:
+- `.claude/skills/building-webapps/architecture.md` — folder structure, component pattern, state, router
+- `.claude/skills/building-webapps/styles.md` — Telegram theme CSS vars, safe areas, viewport height
+- `.claude/skills/building-webapps/js.md` — ES2020-2025 patterns, async, ESM modules
 - `.claude/skills/building-telegram-bots/miniapp.md` — SDK lifecycle, initData auth, MainButton, CloudStorage
-- `~/.claude/skills/mobile-form-ux/SKILL.md` — inputmode, touch targets 44px, keyboard scroll, validation
-- `~/.claude/skills/js-performance/SKILL.md` — layout thrashing, event delegation, composite animations
-- `~/.claude/skills/webapp-testing/SKILL.md` — DevTools setup, Eruda, manual testing checklist
+- `.claude/skills/building-webapps/forms.md` — inputmode, touch targets 44px, keyboard scroll, validation
+- `.claude/skills/building-webapps/js-perf.md` — layout thrashing, event delegation, composite animations
+- `.claude/skills/building-webapps/webapp-testing.md` — DevTools setup, Eruda, manual testing checklist
 - `frontend-design` plugin — production-grade UI design, polished components
-- `~/.claude/skills/ios-telegram-style/SKILL.md` — iOS native design system: grouped tables, cells, toggles, pickers, transitions
+- `.claude/skills/building-webapps/ios.md` — iOS native design system: grouped tables, cells, toggles, pickers, transitions
 ## CRITICAL
 1. **No frameworks** — vanilla JS + ESM modules. No React, Vue, Svelte, jQuery, lodash
 2. **No build tools** — no webpack, vite, esbuild. Pure ESM served directly by Caddy
