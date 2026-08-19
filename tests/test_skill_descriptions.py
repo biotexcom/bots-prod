@@ -19,7 +19,9 @@ import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from tests.boundary_helpers import _REPO_ROOT
+import yaml
+
+from tests.boundary_helpers import _REPO_ROOT, iter_repo_files
 
 #: The ONE source of retired names (grill finding 7). A guard that hardcodes
 #: them goes stale-green the first time a name changes and nobody updates the
@@ -27,6 +29,40 @@ from tests.boundary_helpers import _REPO_ROOT
 _RETIRED = _REPO_ROOT / "tooling/skills/trigger_bank/retired.json"
 
 _DESCRIPTION = re.compile(r"^description:\s*(.+)$", re.MULTILINE)
+
+
+def test_every_skill_frontmatter_is_valid_yaml() -> None:
+    """A description is DATA, and unquoted YAML data breaks on a colon.
+
+    f7b's group descriptions read "…reviewing Python: asyncio TaskGroup…".
+    Unquoted, YAML reads that inner `: ` as a nested mapping and the whole
+    frontmatter fails to parse — the editor showed "Nested mappings are not
+    allowed in compact mappings" while Claude Code's own lenient reader still
+    listed the skill, so the breakage was INVISIBLE from inside the harness.
+    Nothing checked that frontmatter parses at all; every other guard here
+    reads the description with a regex, which is exactly as lenient.
+
+    Caught by the owner reading the file in his editor (2026-08-19), which is
+    the one reader this estate had no test for.
+    """
+    offenders: list[str] = []
+    for skill in sorted(iter_repo_files(suffix="SKILL.md", under=".claude/skills")):
+        text = skill.read_text(encoding="utf-8")
+        if not text.startswith("---\n"):
+            offenders.append(f"{skill}: no frontmatter block")
+            continue
+        try:
+            parsed = yaml.safe_load(text.split("---\n", 2)[1])
+        except yaml.YAMLError as exc:
+            offenders.append(f"{skill}: {str(exc).splitlines()[0]}")
+            continue
+        if not isinstance(parsed, dict) or "description" not in parsed:
+            offenders.append(f"{skill}: frontmatter has no `description` key")
+
+    assert offenders == [], (
+        "SKILL.md frontmatter does not parse as YAML — quote the value if it "
+        "contains a colon:\n" + "\n".join(offenders)
+    )
 
 
 def _group_description(group_dir: Path) -> str:
