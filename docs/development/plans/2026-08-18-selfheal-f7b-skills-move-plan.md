@@ -300,9 +300,27 @@ reintroduce it.
 **Resolution:** **8 queries per group (5 positive + 3 negative) ×
 `--runs-per-query 3` = 24 `claude -p` sessions per group, 96 total**, run
 INSIDE that group's own task so the load is spread across four commits, with
-`--model haiku --num-workers 4`. Vendor asks "at least three evaluations"; 8 is
-2.6×. haiku is chosen because it is the tier whose pre-move baseline is
-COMPLETE (80/80). Instrument caveat, from `run_eval.py:221-225`: a subprocess
+`--model sonnet --num-workers 4`. Vendor asks "at least three evaluations"; 8 is
+2.6×.
+**Amended at Execute 2026-08-19 — the model is `sonnet`, not `haiku`.** haiku
+was chosen because its pre-move baseline was the complete one (80/80), but the
+instrument cannot see anything on it: `run_eval.py` counts a run as triggered
+only if the session actually CALLS `Skill`/`Read` (and returns False the moment
+any other tool comes first, `run_eval.py:140-141`), and a one-shot
+`claude -p --model haiku` in this repo makes ZERO tool calls — it just answers.
+Measured: the whole writing-python set scored `trigger_rate=0.00` on every
+query, positives and negatives alike, with an empty stderr (so not the Q8
+transient-failure mode); a bare probe of one positive confirmed 0 tool calls.
+The SAME query on `--model sonnet` calls `Skill(writing-python)` FIRST and then
+reads `testing-pytest-async.md` — the description and the index both work. The
+Plan-time probe's "1/2 passed" was this failure already: the positive failing
+and the negative passing vacuously. A 0.00 across an entire set is therefore
+read as INSTRUMENT, never as description — the description is only revised when
+positives and negatives separate.
+**Side effect to contain:** an eval subprocess inherits the user's global
+`CLAUDE.md`, and one probe session edited `~/.claude/english-vocab.md`. The
+owner's memory files are `door_memory` = CLOSED, so the file is backed up to
+`others/f7b/english-vocab.backup.md` before the eval runs and restored after. Instrument caveat, from `run_eval.py:221-225`: a subprocess
 exception is counted as a NON-trigger, so a transient failure looks like a
 failed positive — **re-run any failing positive query on its own before
 treating it as a real miss** (the baseline measured 20 % transient failure at
