@@ -123,8 +123,10 @@ authored NEW (DoD 3). NO post-move trigger-bank re-run (cut, see LOCKED).
   none) and the comparison it existed for is CUT — both by the owner's word,
   2026-08-19. If anyone proposes restoring the re-run, that is HIS decision
   to reopen, not the Plan session's.
-- Selfheal observations journaled this session: 0 (honest zero — both
-  candidate findings were design-doc defects, fixed IN the doc this stage).
+- Selfheal observations journaled this session: 1 — repair 1219 (open,
+  launchable, owner-ordered in chat 2026-08-19): dev-design §9 must require
+  enumerating members whenever a count is stated. The other candidate
+  findings were design-doc defects, fixed IN the doc this stage.
 
 ## Self-review (mandatory)
 - Design-session pass (2026-08-19): costliest miss found — the ф7 split
