@@ -155,6 +155,26 @@ N3.1/N3.2/N3.3/N4 — anything else is a real violation, STOP.
 after every eval run, `ls .claude/commands/` and `git status --short` before
 committing. Never run an eval concurrently with `pytest`.
 
+**N12 — a repoint follows what the CALLER wants, not where the file went.**
+The three tools each end up as TWO artifacts (a command + a knowledge part), so
+every existing reference must be re-aimed at the half it actually needs. Two
+directions, never mixed:
+- **Caller wants the WORK done → point at the COMMAND** (`/tighten-types`,
+  `/try-except`, `/pre-mortem`). Sites: `dev-execute:17,117`,
+  `dev-post-work:78-79`, `dev-design:141`, `dev-plan:44`.
+- **Caller wants the CHECKLIST to apply inline → point at the PART.**
+  `.claude/commands/audit.md` says "Read skill … and apply its **checklist**"
+  — the checklist is precisely the half that becomes a part. So:
+  `audit.md:51` → `.claude/commands/tighten-types.md` (not split, its checklist
+  stays in the command); `audit.md:61` →
+  `.claude/skills/writing-python/try-except-checklist.md`; `audit.md:70` →
+  `.claude/skills/writing-python/pre-mortem-fragility-catalogue.md`.
+- **The COMMAND points at its own part**, one line, one level — the shape
+  `.claude/commands/test-quality.md:12,15` already ships today.
+- **Nothing points the other way.** A part never links to a command, never
+  links to another part (C8); its only permitted upward link is its group's
+  `SKILL.md`. Parts are terminal.
+
 **N11 — headroom: the Contents list COSTS lines.** N3.3 adds one line per H2
 plus a heading and a blank line — 6-14 lines on a typical part. Every CUT part
 must therefore measure **≤230 lines BEFORE insertion**. §6's ranges are already
@@ -599,9 +619,11 @@ tool-knowledge parts = 61.**
 7. Delete the home original directory.
 
 **Also in this task (Q1):** author `.claude/commands/try-except.md` and
-`.claude/commands/pre-mortem.md` from their split halves, repoint
-`audit.md:61,70`, `dev-execute:17,117`, `dev-post-work:78-79`,
-`dev-design:141`, `dev-plan:44` for those two names, and delete both home dirs.
+`.claude/commands/pre-mortem.md` from their split halves, give each ONE line
+reading its own part (the `test-quality.md:12,15` shape), repoint every caller
+per **N12** — `audit.md:61,70` at the PARTS, `dev-execute:17,117`,
+`dev-post-work:78-79`, `dev-design:141`, `dev-plan:44` at the COMMANDS — and
+delete both home dirs.
 
 **DoD**
 - `find .claude/skills/writing-python -name '*.md' | xargs wc -l | sort -n | tail -1` ≤ 250.
