@@ -205,7 +205,16 @@ plus a heading and a blank line — 6-14 lines on a typical part. Every CUT part
 must therefore measure **≤230 lines BEFORE insertion**. §6's ranges are already
 set to that budget; if an insertion still crosses 250, move the part's LAST
 section into the following part and record the adjustment in the commit
-message. Verify per group with
+message.
+**Amended at Execute 2026-08-19 — the budget binds 1:1 ROWS TOO.** N11 was
+written for CUT rows, but a 1:1 source over ~235 lines breaks the cap the same
+way the moment its Contents list is inserted, and §6 derives 1:1 rows by NAME
+only, so nothing sized them. Measured in B3: `mock-telegram-server/SKILL.md`
+(250) landed at 256 and `commands-bot-info.md` (246) at 260. Rule: a 1:1 source
+that would cross 250 after insertion becomes a CUT row like any other, split at
+its nearest section boundary, and the split is recorded in the commit message.
+The carve tool flags every over-cap part by name, so this is caught mechanically
+per group rather than at the suite. Verify per group with
 `find .claude/skills/<group> -name '*.md' | xargs wc -l | sort -n | tail -3`.
 
 **N10 — inherited RED.** Baseline for this phase = the commit before T1.
