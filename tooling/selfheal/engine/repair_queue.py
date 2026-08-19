@@ -124,26 +124,26 @@ def grant_roots(
     return tuple(grants)
 
 
-#: The estate that lives OUTSIDE the repository: `seed_estate.py` registers a
-#: global skill under the ABSOLUTE path of its live directory, so no
-#: repo-relative lease, diff-scope check or cherry-pick can carry it. Such a
-#: row belongs to the home lane (file backups + a DB stamp), never to the git
-#: one, which burned both attempts on `repair_fixer_made_no_commit`.
-#: ONE fragment spliced into BOTH reads, so the two can never drift apart; a
-#: module constant, never user input, so there is no interpolation surface.
-#: COALESCE keeps an artifact-less row (LEFT JOIN → NULL kind) in the git
-#: lane, where its `no_artifact` skip is still counted.
 #: The repair classes a passport AUDIT completes — read-only work whose
 #: success is a DB stamp the CONDUCTOR writes. Owned here, next to the lane
 #: predicate that reads it, so ONE module holds the vocabulary;
 #: `home_estate.is_passport_audit` stays the in-memory ask.
 PASSPORT_CLASSES: frozenset[str] = frozenset({"rot_ttl_expired", "passport_missing"})
 
-#: A1.3/C7 — the audit lane is no longer address-based. A home skill rides it
+#: The estate that lives OUTSIDE the repository: `seed_estate.py` registers a
+#: global skill under the ABSOLUTE path of its live directory, so no
+#: repo-relative lease, diff-scope check or cherry-pick can carry it. Such a
+#: row belongs to the home lane (file backups + a DB stamp), never to the git
+#: one, which burned both attempts on `repair_fixer_made_no_commit`.
+#: The lane is no longer address-based (selfheal-f7a): a home skill rides it
 #: whole (absolute path); a REPO knowledge skill rides it for its PASSPORT
 #: rows only. Its CONTENT fixes are commits, which the git lane does well —
-#: while a git-lane fixer has no DB rights (the C2 split), so a passport row
-#: would be un-completable there. `$2` is the passport-class array.
+#: while a git-lane fixer has no DB rights, so a passport row would be
+#: un-completable there. `$2` is the passport-class array.
+#: ONE fragment spliced into BOTH reads, so the two can never drift apart; a
+#: module constant, never user input, so there is no interpolation surface.
+#: COALESCE keeps an artifact-less row (LEFT JOIN → NULL kind) in the git
+#: lane, where its `no_artifact` skip is still counted.
 _HOME_SKILL_SQL = (
     "COALESCE(a.kind = 'skill' AND (a.path LIKE '/%' OR "
     "(a.category = 'knowledge' AND r.repair_class = ANY($2::text[]))), FALSE)"
@@ -162,16 +162,6 @@ LIMIT $1
 
 _FETCH_OPEN = _SELECT_QUEUE.format(predicate=f"NOT {_HOME_SKILL_SQL}")
 _FETCH_HOME = _SELECT_QUEUE.format(predicate=_HOME_SKILL_SQL)
-
-
-def is_home_skill(kind: str | None, path: str | None) -> bool:
-    """True for a skill whose registry path is absolute — the home estate.
-
-    The in-memory twin of `_HOME_SKILL_SQL` (the checker and the lane ask it
-    here, the two queue reads ask it in SQL). Memory files are absolute too,
-    but `kind='memory'` keeps them out — and `door_memory` is closed anyway.
-    """
-    return kind == "skill" and path is not None and path.startswith("/")
 
 
 @dataclass(frozen=True, slots=True)

@@ -4,7 +4,7 @@ The selfheal probe runner executes `cmd:`/`text:` strings per repair row, and
 skill-creator's `run_eval.py` asks "did MY description trigger" about one
 description in isolation. Neither answers "which skill does a session open
 among eighty", which is the only question a restructure can be judged by — so
-this is built rather than bent (plan §C8).
+this is built rather than bent.
 
 Run:
     uv run python -m tooling.skills.trigger_bank.runner \
@@ -20,8 +20,10 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -81,6 +83,12 @@ class Answer:
     #: still WRITTEN and still scores wrong: dropping it would inflate the
     #: accuracy of whatever survived.
     error: str | None = None
+
+    def __post_init__(self) -> None:
+        # The scoring rule reads "errored ⇒ opened nothing"; enforced here so
+        # no future call site can record a half-answer that scores by accident.
+        if self.error is not None and self.opened:
+            raise ValueError("an errored answer cannot carry opened skills")
 
     @property
     def correct(self) -> bool:
@@ -213,14 +221,40 @@ async def ask(
 
     try:
         async with asyncio.timeout(timeout_s):
-            stdout, _ = await proc.communicate()
+            stdout, stderr = await proc.communicate()
     except TimeoutError:
-        proc.kill()
+        # The GROUP, not the parent: a session's forked tool subprocesses hold
+        # the inherited pipes, so `proc.kill()` + `wait()` blocks until THEY
+        # die (measured here: ~30 s in a 1 s-timeout path) and the orphans
+        # keep drawing on the shared rate limit meanwhile. Second copy of
+        # `claude_proc.py::_kill_process_group` — extract at the third.
+        # suppress: exited between the timeout firing and the kill.
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
         await proc.wait()
+        logger.warning(
+            "trigger_bank_timeout", query=question.query, timeout_s=timeout_s
+        )
         return Answer(question, (), model, error="timeout")
 
     if proc.returncode != 0:
-        return Answer(question, (), model, error=f"exit {proc.returncode}")
+        # The cause rides ON the error field, not only in a log: a bare
+        # "exit 1" cannot tell a rate limit from a dead auth, which is what
+        # made the first 16 haiku failures undiagnosable. stdout is read too —
+        # the CLI lands API errors there with an EMPTY stderr
+        # (claude_proc.py's run-10 lesson).
+        err = stderr.decode("utf-8", "replace")[:300]
+        out = stdout.decode("utf-8", "replace")[:300]
+        logger.warning(
+            "trigger_bank_nonzero_exit",
+            query=question.query,
+            returncode=proc.returncode,
+            stderr=err,
+            stdout=out,
+        )
+        return Answer(
+            question, (), model, error=f"exit {proc.returncode}: {err} {out}".strip()
+        )
     return Answer(
         question, skills_opened(stdout.decode("utf-8", "replace").splitlines()), model
     )
@@ -317,7 +351,7 @@ async def _main(argv: Sequence[str] | None = None) -> int:
 
     # OUTSIDE the repo by default. It used to default to `out.parent/.harness`,
     # which put a machine-specific absolute symlink into the committed baseline
-    # directory (caught by `git show --stat` on the T13 commit). The harness is
+    # directory (caught by `git show --stat`; fixed in 451ad267e). The harness is
     # throwaway by definition, so it belongs in the system temp dir.
     workdir = args.workdir or Path(tempfile.gettempdir()) / "trigger-bank-harness"
     project = build_harness(args.skills_dir, workdir)

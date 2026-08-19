@@ -1,15 +1,22 @@
-"""The trigger runner's pure half — parsing and harness construction.
+"""The trigger runner — parsing, harness construction, subprocess contract.
 
-Nothing here spawns `claude`: the parser is tested against stream lines
-CAPTURED from a live run (selfheal-f7a T12 step 1, 2026-08-18), so the tests
-stay fast and honest at the same time.
+Nothing here spawns the real `claude`: the parser is tested against stream
+lines CAPTURED from a live run (selfheal-f7a T12 step 1, 2026-08-18), and the
+subprocess branches (timeout kill, non-zero exit) run against a fake bin, so
+the tests stay fast and honest at the same time.
 """
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import json
+import os
+import signal
+import time
 from pathlib import Path
 
+import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
@@ -17,6 +24,7 @@ from tooling.skills.trigger_bank.runner import (
     Answer,
     BankQuestion,
     _already_asked,
+    ask,
     build_harness,
     load_bank,
     skills_opened,
@@ -171,6 +179,78 @@ def test_resume_set_is_exactly_the_error_free_queries(
     )
 
     assert _already_asked(out) == {q for q, e in rows if e is None}
+
+
+def test_an_error_never_carries_opened_skills() -> None:
+    """The scoring docstrings assume an errored row opened nothing; the type
+    now says so instead of hoping every call site keeps the discipline."""
+    question = BankQuestion("q", should_trigger=True, target="dry")
+
+    with pytest.raises(ValueError, match="error"):
+        Answer(question, ("dry",), "haiku", error="timeout")
+
+
+async def test_a_timeout_kills_the_whole_process_group(tmp_path: Path) -> None:
+    """`proc.kill()` reaps only the parent: the forked child keeps the
+    inherited stdout pipe open and `proc.wait()` blocks until the CHILD dies —
+    proven right here, where the unfixed code sat ~30 s in the 1 s-timeout
+    path while `sleep 30` ran out. The contract is the GROUP dies at once
+    (`claude_proc.py::_kill_process_group`)."""
+    pid_file = tmp_path / "child.pid"
+    fake = tmp_path / "fake-claude"
+    fake.write_text(
+        f"#!/bin/bash\nsleep 30 &\necho $! > {pid_file}\nwait\n",
+        encoding="utf-8",
+    )
+    fake.chmod(0o755)
+
+    started = time.monotonic()
+    answer = await ask(
+        BankQuestion("q", should_trigger=True, target="x"),
+        project=tmp_path,
+        model="haiku",
+        claude_bin=str(fake),
+        timeout_s=1,
+    )
+    elapsed = time.monotonic() - started
+
+    child_pid = int(pid_file.read_text(encoding="utf-8").strip())
+    try:
+        assert answer.error == "timeout"
+        # The generous bound is the point: group-kill returns in ~1 s, while
+        # parent-only kill waits out the child's full 30 s sleep.
+        assert elapsed < 10, f"timeout path hung {elapsed:.1f}s on a live child"
+        for _ in range(40):
+            try:
+                os.kill(child_pid, 0)
+            except ProcessLookupError:
+                break
+            await asyncio.sleep(0.05)
+        else:
+            raise AssertionError("the forked child outlived the timeout kill")
+    finally:
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(child_pid, signal.SIGKILL)
+
+
+async def test_a_nonzero_exit_carries_the_stderr_tail(tmp_path: Path) -> None:
+    """16 of 80 haiku failures recorded a bare `exit 1` and the CAUSE (rate
+    limit vs auth vs bad flag) was lost for good. The envelope rides ON the
+    error field — `claude_proc.py`'s own convention (its run-10 lesson)."""
+    fake = tmp_path / "fake-claude"
+    fake.write_text("#!/bin/bash\necho boom >&2\nexit 3\n", encoding="utf-8")
+    fake.chmod(0o755)
+
+    answer = await ask(
+        BankQuestion("q", should_trigger=True, target="x"),
+        project=tmp_path,
+        model="haiku",
+        claude_bin=str(fake),
+    )
+
+    assert answer.error is not None
+    assert answer.error.startswith("exit 3")
+    assert "boom" in answer.error
 
 
 def test_load_bank_names_its_target_from_the_filename(tmp_path: Path) -> None:

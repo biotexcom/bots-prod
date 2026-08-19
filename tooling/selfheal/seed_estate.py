@@ -77,7 +77,7 @@ _UTILITY_GLOBAL_SKILLS = frozenset({"pre-mortem", "tighten-types", "try-except"}
 
 #: The repo twin of `_UTILITY_GLOBAL_SKILLS`: a repo skill that DOES something
 #: to a target rather than answering a question. Knowledge is the DEFAULT, so
-#: f7b's four group folders arrive audited with no edit here (A1.2) — an
+#: f7b's four group folders arrive audited with no edit here (selfheal-f7a) — an
 #: explicit knowledge list would hardcode f7b's names in a second place.
 _UTILITY_REPO_SKILLS = frozenset({"webapp-audit", "webapp-lint", "webapp-test"})
 
@@ -116,7 +116,7 @@ def _part_seeds(
 ) -> list[ArtifactSeed]:
     """Every markdown part hanging off one skill head, clockless by default.
 
-    A3.1/A3.4: the checker only ever read a directory's SKILL.md, so the parts
+    The checker only ever read a directory's SKILL.md, so the parts
     were invisible to rot and symbol drift. They are registered with NO clock —
     a part whose volatile facts are pointers cannot rot, and f7b sets a clock
     per part deliberately (f7a only makes the clock recordable).
@@ -218,10 +218,10 @@ def enumerate_estate(repo_root: Path, home: Path) -> tuple[ArtifactSeed, ...]:
                 world=World.DEV,
                 kind=Kind.SKILL,
                 category=category,
-                # C2: a repo knowledge skill needs a clock, or A1.1's
-                # selection switch would queue nothing (T6 makes a clock the
-                # passport queue's precondition). Process and utility repo
-                # skills stay clockless, as they are today.
+                # A repo knowledge skill needs a clock, or the checker's
+                # truth-based selection would queue nothing (a clock is the
+                # passport queue's precondition — wants_passport_audit).
+                # Process and utility repo skills stay clockless, as today.
                 rot_speed=RotSpeed.SLOW if category == "knowledge" else None,
             )
         )
@@ -373,11 +373,11 @@ async def sweep_vanished(pool: asyncpg.Pool, *, present: set[str]) -> int:
             row["id"],
             misses,
         )
-        # The cascade (A3.2), in the same pass as the retirement it follows:
+        # The cascade, in the same pass as the retirement it follows:
         # a live part under a retired head would keep its rot clock and its
         # budget share for an artifact that no longer exists. It is NOT an
         # ON DELETE CASCADE FK because no registry row is ever DELETEd —
-        # that FK would read as done and never fire (grill A7.3).
+        # that FK would read as done and never fire (selfheal-f7a grill).
         await pool.execute(
             "UPDATE artifacts SET invalid_at = now() "
             "WHERE parent_id = $1 AND invalid_at IS NULL",

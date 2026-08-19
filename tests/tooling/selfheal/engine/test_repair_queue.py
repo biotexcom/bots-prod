@@ -18,7 +18,6 @@ from tooling.selfheal.engine.repair_queue import (
     fetch_home_skill_repairs,
     fetch_open_repairs,
     grant_roots,
-    is_home_skill,
     overlaps,
     parse_probe,
     paths_report,
@@ -337,21 +336,6 @@ def test_an_unknown_door_reads_as_closed() -> None:
 
     assert ready == ()
     assert [s.reason for s in skipped] == ["door_closed"]
-
-
-@pytest.mark.parametrize(
-    ("kind", "path", "want"),
-    [
-        ("skill", "/root/.claude/skills/x", True),
-        ("skill", ".claude/skills/dry", False),
-        ("memory", "/root/.claude/projects/p/memory/m.md", False),
-        ("rule", ".claude/rules/x.md", False),
-        ("package", "package:claude-code-cli", False),
-        (None, None, False),
-    ],
-)
-def test_is_home_skill_totality(kind: str | None, path: str | None, want: bool) -> None:
-    assert is_home_skill(kind, path) is want
 
 
 async def test_the_git_lane_no_longer_fetches_home_skill_rows(

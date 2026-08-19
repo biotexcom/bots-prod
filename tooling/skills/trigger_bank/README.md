@@ -4,7 +4,7 @@ Does a session open the right skill when a real question arrives? These banks
 are the only written answer this estate has, and they were about to be thrown
 away.
 
-## Provenance (harvested 2026-08-18, selfheal-f7a T11)
+## Provenance (harvested 2026-08-18, selfheal-f7a)
 
 Copied VERBATIM — the questions are the asset, so nothing was rewritten. Each
 copy was proved identical to its source with
@@ -34,11 +34,11 @@ session asked this should open it, false means it must not.
 
 ## `retired.json` — one source of truth for retired names
 
-The description-union guard (A4.3) asks: after a skill stops existing as its
+The description-union guard asks: after a skill stops existing as its
 own directory, do its trigger phrases still appear in some group's
 description? A guard that hardcodes the names goes stale-green the first time
-one changes and nobody updates the copy (grill finding 7), so the names live
-here and both the guard and the runner read them.
+one changes and nobody updates the copy, so the names live here and the
+guard reads them.
 
 Row shape:
 

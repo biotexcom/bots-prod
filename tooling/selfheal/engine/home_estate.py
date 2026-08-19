@@ -24,8 +24,8 @@ repo lane uses).
 
 Deliberately NOT wired into `_attempt_repair`: honouring "no commit" there
 would add five special-case branches to the machine's most safety-critical
-function. The queue split (`is_home_skill`) keeps a home row out of it
-entirely.
+function. The queue split (`repair_queue._HOME_SKILL_SQL`) keeps a home row
+out of it entirely.
 """
 
 from __future__ import annotations
@@ -94,9 +94,9 @@ logger = structlog.get_logger(__name__)
 
 #: Classes the AUDIT branch owns; everything else in the lane is a content
 #: fix. Both mean "this skill's passport is not trustworthy right now".
-#: Re-exported: the vocabulary moved to `repair_queue` at selfheal-f7a T8, so
-#: the LANE predicate and this in-memory ask read one definition. Every caller
-#: keeps importing it from here.
+#: Re-exported: the vocabulary moved to `repair_queue` at selfheal-f7a, so
+#: the LANE predicate and this in-memory ask read one definition; this alias
+#: keeps the name importable from the module that owns the audit branch.
 PASSPORT_CLASSES = _PASSPORT_CLASSES
 
 

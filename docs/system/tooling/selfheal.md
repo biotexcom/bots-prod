@@ -310,9 +310,8 @@ un-completable there. `build_passport_audit_launch` therefore takes `repo_root` 
 repo-relative artifact path to it — an absolute cwd for both worlds. Memory files are absolute
 too but are `kind='memory'`, whose door is closed.
 
-`repair_queue.py::is_home_skill(kind, path) := kind == "skill" and path.startswith("/")`
-still exists for its other callers; the CHECKER no longer uses it (it asks
-`wants_passport_audit` instead).
+The old address-based Python twin (`is_home_skill`) is GONE — its last caller fell in this
+phase: the CHECKER asks `wants_passport_audit`, and both queue reads ask `_HOME_SKILL_SQL`.
 
 **Two branches**, by repair class (`home_estate.py::PASSPORT_CLASSES`):
 
@@ -666,7 +665,7 @@ uv run python -m tooling.selfheal.engine.conductor --run-type manual --skip-work
   `migrate_passports.py` (f7b's passport carry: mapping-as-input, dry-run by default)
 - Skills tooling: `tooling/skills/trigger_bank/` — `banks/` (four harvested banks, 80
   written questions) · `retired.json` (the ONE source of retired names, read by the
-  description-union guard and the runner) · `runner.py` (the isolated harness + the scorer) ·
+  description-union guard) · `runner.py` (the isolated harness + the scorer) ·
   `baseline/` (the pre-move per-model numbers)
 - Schema: `tooling/selfheal/db/migrations/` — `001_init.sql` · `002_f5a_expand.sql` ·
   `003_f5a_contract.sql` · `004_f5a_null_holes.sql` · `005_decoy_status.sql` ·

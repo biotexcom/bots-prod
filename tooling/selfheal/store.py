@@ -186,7 +186,7 @@ ON CONFLICT (path) WHERE invalid_at IS NULL DO UPDATE SET
     subject = EXCLUDED.subject,
     -- COALESCE for the same reason as the passport pair below: the clock is
     -- as much of the passport as the date. A bare overwrite reset a stamped
-    -- command's rot_speed to NULL on the next refresh (A5), and would erase
+    -- command's rot_speed to NULL on the next refresh (selfheal-f7a), and would erase
     -- the per-part clock f7b assigns. A seed that CARRIES a speed still wins
     -- (every home skill does), so clearing one stays a deliberate UPDATE.
     rot_speed = COALESCE(EXCLUDED.rot_speed, artifacts.rot_speed),

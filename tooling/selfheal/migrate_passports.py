@@ -2,11 +2,12 @@
 
 25 of 27 home skills carry a passport — the whole ф6 investment — and moving a
 skill into the repo without this discards every one of them while the tree
-looks perfect: files present, tests green, links intact (A1.4).
+looks perfect: files present, tests green, links intact (selfheal-f7a).
 
 The MAPPING is f7b-time DATA, never f7a-time code: the part layout does not
 exist until f7b splits the files, so a mapping hardcoded here would be a guess
-tested against its own guess (grill finding 2). It arrives as an input file.
+tested against its own guess (settled at the f7a design grill; rehearsal
+evidence in commit b98922f80). It arrives as an input file.
 
 Run (dry-run is the DEFAULT — `--apply` is required to write):
 
@@ -49,6 +50,13 @@ class Move:
     #: flagged here. Averaging two passports would assert a check that never
     #: happened, so exactly one source may claim a target.
     dominant: bool = False
+
+    def __post_init__(self) -> None:
+        # A target-less move used to survive until `next(iter(...))` deep in
+        # the per-move transaction loop and die as a bare StopIteration — a
+        # malformed mapping fails at load instead, like every other bad input.
+        if not self.new_paths:
+            raise ValueError(f"move for {self.old_path!r} has empty new_paths")
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,7 +102,7 @@ SELECT verified_version, verified_at, rot_speed FROM artifacts WHERE id = $1
 """
 
 #: The stamp is written whole — a part inheriting a date without its clock
-#: would be off the freshness regime entirely (C3).
+#: would be off the freshness regime entirely (the selfheal-f7a no-clock rule).
 _CARRY = """\
 UPDATE artifacts SET verified_version = $2, verified_at = $3, rot_speed = $4
 WHERE id = $1
@@ -131,7 +139,12 @@ def _claims(moves: Sequence[Move]) -> dict[str, Move]:
     claimants: dict[str, list[Move]] = {}
     for move in moves:
         for target in move.new_paths:
-            claimants.setdefault(target, []).append(move)
+            movers = claimants.setdefault(target, [])
+            # A path repeated inside ONE move's own list is a mapping typo,
+            # not a second competing source — deduped so it cannot read as a
+            # dominant-claim conflict.
+            if move not in movers:
+                movers.append(move)
     owner: dict[str, Move] = {}
     for target, movers in claimants.items():
         if len(movers) == 1:

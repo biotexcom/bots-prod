@@ -231,6 +231,22 @@ async def test_an_unknown_old_path_raises_instead_of_silently_skipping(
         )
 
 
+def test_an_empty_new_paths_is_rejected_at_construction() -> None:
+    """A move with no targets used to survive until `next(iter(...))` deep
+    inside the per-move transaction loop and die as a bare StopIteration —
+    a malformed f7b mapping must fail at load, loudly."""
+    with pytest.raises(ValueError, match="new_paths"):
+        Move("/home/a", ())
+
+
+def test_a_duplicated_target_inside_one_move_is_one_claim() -> None:
+    """A path repeated in ONE move's own list is a mapping typo, not two
+    competing sources — it must not read as a dominant-claim conflict."""
+    owner = _claims([Move("/home/a", (".claude/skills/g/m.md",) * 2)])
+
+    assert owner[".claude/skills/g/m.md"].old_path == "/home/a"
+
+
 def test_two_dominant_claims_for_one_target_raise() -> None:
     """`Move.dominant`'s contract — exactly one source may claim a target —
     is ENFORCED, not hoped: last-dominant-wins would silently pick which

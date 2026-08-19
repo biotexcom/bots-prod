@@ -932,7 +932,7 @@ def build_passport_audit_launch(
     natively without a lease.
 
     A HOME skill's registry path is absolute; a REPO one is repo-relative
-    (T8), and a relative cwd would resolve against whatever directory the
+    (selfheal-f7a), and a relative cwd would resolve against whatever directory the
     Saturday run happened to start in — so it is anchored to `repo_root`.
     """
     prompt = _AUDIT_PROMPT.format(

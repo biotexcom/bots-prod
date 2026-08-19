@@ -4,7 +4,7 @@ Two ways an artifact rots, both detected without reading its meaning:
 - SYMBOL DRIFT: it cites a repo path that no longer exists (a LIE, principle 1);
 - TTL EXPIRY: its passport is older than its rot clock.
 
-Every finding carries the probe that will re-prove it (C3): drift gets a
+Every finding carries the probe that will re-prove it: drift gets a
 `cmd:` fact probe, TTL a `text:` model-opinion probe. Newborn artifacts get a
 14-day grace, and an artifact somebody is already repairing is left alone
 (the M2 lease). Reads query the pool directly; writes go through the store.
@@ -166,11 +166,11 @@ def _ttl_days(row: ArtifactRow) -> int | None:
 def wants_passport_audit(row: ArtifactRow) -> bool:
     """Does this artifact owe us the audit that would give it a passport?
 
-    A1.1 — select by TRUTH, not by address. The old predicate asked "does this
+    Select by TRUTH, not by address (selfheal-f7a). The old predicate asked "does this
     path start with a slash", which stops being the question the moment a
     knowledge skill lives in the repo (f7b moves 27 of them).
 
-    C3 — and a row with NO clock is off the freshness regime entirely: parts
+    And a row with NO clock is off the freshness regime entirely: parts
     arrive clockless until f7b sets each one's clock deliberately, and a
     command carries a passport whose CHECK belongs to selfheal-f10. Without
     this clause, registering 139 parts would file 139 audit rows the same week.

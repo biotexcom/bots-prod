@@ -1,5 +1,5 @@
 {
   "version": 1,
-  "comment": "f7b fills `retired`: one row per skill that stops existing as its own directory. Read by the guard AND the runner — never copied.",
+  "comment": "f7b fills `retired`: one row per skill that stops existing as its own directory. Read by the description-union guard — never copied.",
   "retired": []
 }
