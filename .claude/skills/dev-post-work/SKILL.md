@@ -75,7 +75,7 @@ hypothesis property tests + manual mutation analysis on the changed services. A 
 is fixed in PRODUCTION code, never by weakening the test.
 
 ## 5. `/audit` — BLOCKING on high-confidence findings
-complexity + dead code + bandit + `pip-audit` (dependency CVEs) + secret-scan + `tighten-types` +
+complexity + dead code + bandit + `pip-audit` (dependency CVEs) + secret-scan + `/tighten-types` +
 `try-except` + pre-mortem. BLOCK on high-confidence reachable issues (hardcoded secret, SQLi,
 critical CVE); complexity / dead-code / advisory CVEs → fix or record WITH a reason.
 

@@ -14,7 +14,7 @@ the relevant skill — never model memory.
 fires per the steps, never WHETHER): `superpowers:executing-plans` (once — §1) ·
 `superpowers:test-driven-development` (every task — §2) · `superpowers:verification-before-completion`
 (every completion gate — §3) · `superpowers:systematic-debugging` (every failure/surprise — §3) ·
-`tighten-types` + `try-except` (end self-audit — §6) ·
+`/tighten-types` + `try-except` (end self-audit — §6) ·
 `context7` (any unfamiliar library / API — §2). Plus the domain skill for each file touched (the plan's skill list).
 
 ## 1. Start — `superpowers:executing-plans`
@@ -114,7 +114,7 @@ half is §2's grep trigger, not this radar (the 14-line `on_arrive`/`on_no_show`
   scope with the owner.
 
 ## 6. Pre-hand-off self-audit (once, on the whole diff)
-Run the per-file audit skills over everything you changed: `tighten-types`, then `try-except`.
+Run the per-file audit tools over everything you changed: `/tighten-types`, then `try-except`.
 Re-run the suite → green; commit the cleanups. This is the shift-left pass so Post-work's
 `/lint` → `/test-quality` → `/audit` CONFIRM rather than repair.
 Bug-hunting review of the whole diff is NOT an Execute step — Post-work's reviewer fan-out

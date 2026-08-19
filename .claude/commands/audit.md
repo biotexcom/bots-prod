@@ -48,7 +48,7 @@ Checks for:
 
 ### 4. Tighten Types
 
-Read skill `~/.claude/skills/tighten-types/SKILL.md` and apply its checklist to the file:
+Read `.claude/commands/tighten-types.md` and apply its checklist to the file:
 - Missing class attribute annotations
 - `Any`, bare `dict`/`list` → concrete types
 - `Optional[X]` → `X | None`
