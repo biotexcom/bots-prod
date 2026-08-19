@@ -59,6 +59,7 @@ or a vendor limit verified this session)
 | C6 | The skills LISTING truncates each entry's combined text at **1,536 characters** (`skillListingMaxDescChars`) | vendor, verified 2026-08-19 at code.claude.com/docs/en/skills |
 | C7 | **Table of contents in every file over 100 lines** | vendor best-practices; guarded by the NEW `test_a_part_over_100_lines_carries_a_contents_list` (T2) |
 | C8 | References stay **one level deep** — a part never links to another part | vendor best-practices; guarded by the NEW `test_parts_do_not_link_to_other_parts` (T2) |
+| C11 | A path a command names under `.claude/skills/**` resolves — the split tool's two halves cannot drift apart | the NEW `test_every_command_part_pointer_resolves` (T2); the link guard cannot see it, because a command names its part in prose backticks, not as a markdown link |
 | C9 | `description:` must be on **ONE physical line** | `tests/test_skill_descriptions.py::_DESCRIPTION` is `^description:\s*(.+)$` — a YAML folded scalar (`description: >`) captures `">"` and makes C4 report every trigger missing. `python-idioms` uses `>` today; the group files must NOT. |
 | C10 | `tests/` mypy ceiling **24** (`_TESTS_MYPY_CEILING`) — at the ceiling now | `tests/test_rule_guards_drift.py::test_tests_dir_mypy_errors_do_not_grow` |
 
@@ -69,7 +70,7 @@ or a vendor limit verified this session)
 | `dry` (`SKILL.md`) | **READ in full** | §3 naming glossary governs the 244 part names; §4 zone-scope carve-out governs the shard read (below) |
 | `dry` `cards-*.md` shards | **SKIPPED — licensed** | `dry` §4 zone-scope carve-out: this phase's whole zone is `.claude/skills`, `.claude/commands`, `tooling/skills`, `tests`, `docs/system` — outside the registry's `SCAN_ROOTS = ('apps','libs')`. Probe run as the carve-out demands; its own output: `families in your area: 0 (repo total: 22)` (`uv run python -m tooling.dry.probe.reuse_probe "skills group index part router table of contents description triggers" --area .claude/skills`) |
 | `harden-skill` | **READ (`SKILL.md` + `skills.md`)** | B6 edits both; `skills.md` §Global skills is the extinct-class wording |
-| `python-idioms` | **SKIPPED** | proof: the phase authors exactly one Python file (`tests/test_skill_parts_shape.py`, T2) — its idioms are covered by mirroring the neighbouring `test_skill_size_drift.py`, which this session read in full |
+| `python-idioms` | **SKIPPED** | proof: the phase authors exactly one Python file (`tests/test_skill_parts_shape.py`, T2, 162 lines) — its idioms are covered by mirroring the neighbouring `test_skill_size_drift.py`, which this session read in full |
 | `error-handling-patterns` | **SKIPPED** | proof: zero runtime code paths authored; the only Python is two pure-function guards with no I/O and no exception surface |
 | `structured-logging` | **SKIPPED** | proof: `logging.md` §4 binds *flows*; this phase adds no flow, no handler, no service. The scripts it RUNS (`seed_estate`, `migrate_passports`) already log (`estate_parts_registered`, `passport_migration_repointed`) and are not edited |
 | `python-testing-strategies` | **READ in full** | T2 authors two guards with RED fixtures; the phase's DoD is a green `uv run pytest tests/` |
@@ -429,7 +430,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
-from tests.boundary_helpers import iter_repo_files
+from tests.boundary_helpers import _REPO_ROOT, iter_repo_files
 
 if TYPE_CHECKING:
     import pathlib
@@ -478,6 +479,32 @@ def _missing_contents(parts: tuple[pathlib.Path, ...]) -> list[str]:
     return missing
 
 
+#: A repo-relative part path named inside a command. The lookbehind skips
+#: `~/.claude/skills/...` — a HOME path is outside this repo and unresolvable
+#: here by construction, which is also why this guard is vacuous until f7b
+#: repoints the eight existing pointers.
+_PART_REF = re.compile(r"(?<![~\w/])\.claude/skills/[A-Za-z0-9._/-]+\.md")
+
+
+def _dangling_part_refs(
+    root: pathlib.Path, commands: tuple[pathlib.Path, ...]
+) -> list[str]:
+    """Command→part pointers that no longer resolve.
+
+    The command half of a split tool reads its knowledge half by PATH, in
+    prose backticks — not as a markdown link — so the link guard in
+    `test_skill_size_drift.py` cannot see it. Renaming a part would leave the
+    command reading nothing, silently. f7b creates three such pointers on top
+    of the two `test-quality.md` already ships.
+    """
+    dangling: list[str] = []
+    for command in sorted(commands):
+        for ref in _PART_REF.findall(command.read_text(encoding="utf-8")):
+            if not (root / ref).is_file():
+                dangling.append(f"{command.name}: {ref}")
+    return dangling
+
+
 def _cross_links(parts: tuple[pathlib.Path, ...]) -> list[str]:
     offenders = []
     for part in parts:
@@ -509,6 +536,21 @@ def test_a_part_linking_another_part_is_caught(tmp_path: pathlib.Path) -> None:
     assert _cross_links((tmp_path / "a.md",)) == [f"{tmp_path / 'a.md'}: b.md"]
 
 
+def test_a_command_pointing_at_a_missing_part_is_caught(tmp_path: pathlib.Path) -> None:
+    """RED FIXTURE — zero REPO-relative command→part pointers exist today
+    (measured 2026-08-19: all eight are still `~/`-prefixed home paths, which
+    the lookbehind skips by construction)."""
+    (tmp_path / "c.md").write_text(
+        "read `.claude/skills/writing-python/gone.md` "
+        "and `~/.claude/skills/x/SKILL.md`\n",
+        encoding="utf-8",
+    )
+
+    assert _dangling_part_refs(tmp_path, (tmp_path / "c.md",)) == [
+        "c.md: .claude/skills/writing-python/gone.md"
+    ]
+
+
 def test_every_long_group_part_carries_a_contents_list() -> None:
     missing = _missing_contents(_group_parts())
 
@@ -526,20 +568,31 @@ def test_group_parts_do_not_link_to_other_parts() -> None:
         "SKILL.md (vendor best-practices; design B2-B5 'flat'):\n"
         + "\n".join(offenders)
     )
+
+
+def test_every_command_part_pointer_resolves() -> None:
+    dangling = _dangling_part_refs(
+        _REPO_ROOT, iter_repo_files(suffix=".md", under=".claude/commands")
+    )
+
+    assert dangling == [], (
+        "command points at a part that is not there — the split tool's two "
+        "halves drifted apart (plan N12):\n" + "\n".join(dangling)
+    )
 ```
 
-2. Run `uv run pytest tests/test_skill_parts_shape.py -q` → expect **5 passed**
-   (VERIFIED at Plan by extracting this exact block and running it: 5 passed,
+2. Run `uv run pytest tests/test_skill_parts_shape.py -q` → expect **7 passed**
+   (VERIFIED at Plan by extracting this exact block and running it: 7 passed,
    `ruff check --select F,E,W,I,UP,B,C4,SIM,RET,PTH,TC,ANN` clean, `mypy`
-   clean, 110 lines, max column 85). The two live assertions are vacuous until
-   B2 creates the first group — the three fixtures are what prove the
+   clean, 162 lines, max column 88). All three live assertions are vacuous
+   until B2 creates the first group — the four fixtures are what prove the
    predicates fire, exactly as `test_skill_descriptions.py` documents for its
    own empty-`retired` case.
 3. Prove the fixtures are not vacuous: temporarily invert one assertion, see it
    red, revert. Record the observation in the commit message.
 4. `uv run mypy tests/test_skill_parts_shape.py` → 0 new errors (C10).
 
-**DoD:** 5 tests pass; `uv run mypy tests/ | grep -c '^tests/.*: error:'` is
+**DoD:** 7 tests pass; `uv run mypy tests/ | grep -c '^tests/.*: error:'` is
 still **24**; `uv run pytest tests/` fully green.
 **Risk:** `_cross_links` allows links to `SKILL.md` (the index) — that is the
 one legal upward link. Rollback: `git revert` the B1 commit; nothing else
@@ -1105,6 +1158,7 @@ pick triggers FROM these words, never invent a phrase and hope.
 | §5 B6 cleanup | T12 |
 | §5a relocation map, every site | T3 (audit.md, dev-*), T4 (e2e.md, perf.md, test-quality.md), T8 (webapp rules, webapp-audit), T10 (db-audit.md), T12 (harden-skill, selfheal.md) |
 | §6 vendor rules (one level, TOC, descriptions, listing cap, skill-creator) | C5-C8, T2 guards, §7 descriptions, T5/T7/T9/T11 evals |
+| §5 B1-B2 repoints keep the split tools' halves reachable | N12 + C11's guard |
 | §6a grill mitigations 1-8 | 1→Q8 evals; 2→N7 same-commit repoints; 3→T3+Q7; 4→T4 (`test-quality-examples` split); 5→N5 clocks; 6→T5 index rule (routing only); 7→N8 enumerated conversions; 8→already fixed in the design |
 | §9 DoD 1 | §6 map + C1/C2/C7/C8 |
 | §9 DoD 2 | every task's DoD + N8 |
@@ -1123,17 +1177,17 @@ No orphan requirement; no orphan task.
 - [x] COMPLETENESS: PASS — all 136 source files are accounted for (73 by the 1:1 rule, 63 by the CUT tables); all 27 home skills have a fate (23 grouped + 3 commands + test-quality split).
 - [x] ZERO-CONTEXT: PASS — every task names exact paths, exact commands, exact expected output; the two ambiguities an executor would hit (over-cap commands, empty `retired.json`) are closed in §3.
 - [x] NO-PLACEHOLDERS: PASS — no "TBD"/"etc."; the only derived-not-listed set is the 73 1:1 names, and §6 gives the rule plus four worked examples.
-- [x] TDD: PASS — T2 writes both guards with RED fixtures before any part lands, and the block was EXTRACTED FROM THIS PLAN AND RUN at Plan (5 passed, ruff clean, mypy clean); every group task re-runs the full suite before its commit.
+- [x] TDD: PASS — T2 writes both guards with RED fixtures before any part lands, and the block was EXTRACTED FROM THIS PLAN AND RUN at Plan (7 passed, ruff clean, mypy clean); every group task re-runs the full suite before its commit.
 - [x] TYPING: PASS — the one new Python file uses `pathlib.Path`, `tuple[...]`, `list[str]`, no `Any`, no bare generics; helpers are module-private pure functions.
 - [x] OBSERVABILITY: PASS — the scripts this phase runs already emit `estate_parts_registered` and `passport_migration_repointed`; each task's DoD reads a `psql` count as its own observation. No new runtime path exists to instrument.
 - [x] ERROR-SURFACING: PASS — `migrate_passports` fails LOUDLY (`UnknownArtifact`, `ConflictingClaim`, `ValueError` on empty `new_paths`) and the plan orders seeder-before-migration so the loud failure cannot be provoked by ordering; `run_eval`'s silent-false failure mode is named in Q8 with its re-run rule.
 - [x] GROUND-TRUTH: PASS — §4's ledger; every vendor number re-fetched 2026-08-19 (1,024 · 1,536 · 5,000/25,000 · TOC>100 · one level · ≥3 evals · skill-beats-command precedence); `run_eval.py` PROBED in the consumer's shape from `/root/clinic-bot`; every estate measurement re-derived this session, not copied from the design.
 - [x] CROSS-REFS: PASS — every rule/guard cited by file and symbol (`test_skill_size_drift.py::test_skill_and_command_files_within_house_cap`, `test_skill_descriptions.py::_DESCRIPTION`, `checker.wants_passport_audit`, `seed_estate._part_seeds`, `migrate_passports._claims`); each was opened and read this session.
-- [x] RED-FIXTURES: PASS — T2's three `tmp_path` fixtures exist precisely because both live assertions are VACUOUS until B2 creates the first group, and step 3 requires proving one goes red by inversion. Running the guards UNSCOPED at Plan turned them red on 5 existing parts with no Contents list and ~20 pre-existing part→part links in `harden-skill`/`dry` — inherited RED, which is why the live assertions are scoped to the four new groups and the pre-existing violations are journalled in T12.
+- [x] RED-FIXTURES: PASS — T2's four `tmp_path` fixtures exist precisely because all three live assertions are VACUOUS until B2 creates the first group, and step 3 requires proving one goes red by inversion. Running the guards UNSCOPED at Plan turned them red on 5 existing parts with no Contents list and ~20 pre-existing part→part links in `harden-skill`/`dry` — inherited RED, which is why the live assertions are scoped to the four new groups and the pre-existing violations are journalled in T12.
 - [x] PATH-PIN: PASS — `docs/development/plans/2026-08-18-selfheal-f7b-skills-move-plan.md`, the slug the hand-off's NEXT names; the design and hand-off share the `selfheal-f7b-skills-move` slug.
 - [x] BLAST-GREP: PASS — the relocation grep was RE-RUN this session (77 lines / 33 files vs the design's 74/32; the delta is the design doc and hand-off themselves). Every hit has a fate in §5/§8, and Q7 adds the one site the design missed (`dev-plan/SKILL.md:44`).
 - [x] REUSE-CATALOG: PASS — catalog checked: `dry/SKILL.md` read in full; `cards-*.md` shards SKIPPED under §4's zone-scope carve-out (zone is `.claude/**` + `tooling/skills` + `tests`, outside `SCAN_ROOTS = ('apps','libs')`); probe output recorded verbatim: `families in your area: 0 (repo total: 22)`. Symbol shards not grepped — this phase authors no runtime symbol; the only new symbols are two test functions and three module-private helpers.
-- [x] LINT-FORECAST: PASS — MEASURED, not forecast: 110 lines, max column 85, `ruff check --select F,E,W,I,UP,B,C4,SIM,RET,PTH,TC,ANN` returns "All checks passed!" and `mypy` returns Success. Three findings were fixed at Plan rather than left for Execute: an unused `_REPO_ROOT` import (F401), an 89-column regex line (E501) and an annotation-only `pathlib` import outside `TYPE_CHECKING` (TC003).
+- [x] LINT-FORECAST: PASS — MEASURED, not forecast: 162 lines, max column 88, `ruff check --select F,E,W,I,UP,B,C4,SIM,RET,PTH,TC,ANN` returns "All checks passed!" and `mypy` returns Success. Three findings were fixed at Plan rather than left for Execute: an unused `_REPO_ROOT` import (F401), an 89-column regex line (E501) and an annotation-only `pathlib` import outside `TYPE_CHECKING` (TC003).
 - [x] MIGRATIONS: N/A — no schema change; `ls tooling/selfheal/db/migrations/` shows 009 as the last file and this phase adds none, so `_MIGRATION_FILES` needs no bump.
 - [x] SECURITY: N/A — no input handling, no SQL built from strings (every `psql` call in the plan is a fixed literal), no secret touched.
 - [x] PERFORMANCE: N/A — no runtime path. The only cost budget is the eval's 96 `claude -p` sessions, sized and justified in Q8 against the shared rate limit.
