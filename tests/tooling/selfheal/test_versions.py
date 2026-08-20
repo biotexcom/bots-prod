@@ -16,6 +16,7 @@ import pytest
 
 from tooling.selfheal.versions import (
     SUBJECTS,
+    CachedHttpFetcher,
     FactSheet,
     SubjectReading,
     VersionSubject,
@@ -171,3 +172,104 @@ def test_a_changelog_without_a_bot_api_heading_degrades() -> None:
     (reading,) = sheet.readings
     assert reading.version is None
     assert reading.note is not None
+
+
+def _transport(handler):  # type: ignore[no-untyped-def]
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+def test_cached_fetcher_revalidates_with_etag_and_serves_304(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """Repair 1317: a weekly re-read of an unchanged subject must be a 304
+    served from the cache — with a token that round-trip costs ZERO GitHub
+    quota (docs: conditional requests, verified live 2026-08-20)."""
+    calls: list[str | None] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.headers.get("If-None-Match"))
+        if request.headers.get("If-None-Match") == 'W/"abc"':
+            return httpx.Response(304)
+        return httpx.Response(200, json={"tag_name": "v9"}, headers={"ETag": 'W/"abc"'})
+
+    cache_path = tmp_path / "cache.json"
+    url = "https://api.github.com/repos/x/y/releases/latest"
+    with _transport(handler) as client:
+        fetch = CachedHttpFetcher(client, cache_path=cache_path)
+        first = fetch(url)
+        fetch.save()
+        fetch2 = CachedHttpFetcher(client, cache_path=cache_path)
+        second = fetch2(url)
+
+    assert first == second == {"tag_name": "v9"}
+    assert calls == [None, 'W/"abc"']
+
+
+def test_rate_limited_github_serves_the_last_known_answer(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """The nvchecker/renovate convention: a periodic checker degrades to the
+    cached answer on 403/429, it never fails the whole sheet."""
+    state = {"limited": False}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if state["limited"]:
+            return httpx.Response(403)
+        return httpx.Response(200, json={"tag_name": "v9"}, headers={"ETag": "e1"})
+
+    url = "https://api.github.com/repos/x/y/releases/latest"
+    with _transport(handler) as client:
+        fetch = CachedHttpFetcher(client, cache_path=tmp_path / "c.json")
+        assert fetch(url) == {"tag_name": "v9"}
+        state["limited"] = True
+        assert fetch(url) == {"tag_name": "v9"}
+
+
+def test_rate_limited_without_cache_still_degrades_to_unknown(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(403)
+
+    with _transport(handler) as client:
+        fetch = CachedHttpFetcher(client, cache_path=tmp_path / "c.json")
+        with pytest.raises(httpx.HTTPStatusError):
+            fetch("https://api.github.com/repos/x/y/releases/latest")
+
+
+def test_the_token_is_sent_to_github_only(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """The token must never leak to pypi/npm/endoflife hosts."""
+    seen: dict[str, str | None] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen[request.url.host] = request.headers.get("Authorization")
+        return httpx.Response(200, json={"tag_name": "v9", "info": {"version": "1"}})
+
+    with _transport(handler) as client:
+        fetch = CachedHttpFetcher(
+            client, cache_path=tmp_path / "c.json", github_token="tok"
+        )
+        fetch("https://api.github.com/repos/x/y/releases/latest")
+        fetch("https://pypi.org/pypi/aiogram/json")
+
+    assert seen["api.github.com"] == "Bearer tok"
+    assert seen["pypi.org"] is None
+
+
+def test_an_exhausted_quota_stops_further_github_requests(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """x-ratelimit-remaining: 0 -> stop firing at GitHub this run; cached
+    subjects still answer, uncached ones degrade — no request storm."""
+    hits: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        hits.append(str(request.url))
+        return httpx.Response(
+            200,
+            json={"tag_name": "v9"},
+            headers={"ETag": "e1", "x-ratelimit-remaining": "0"},
+        )
+
+    a = "https://api.github.com/repos/x/a/releases/latest"
+    b = "https://api.github.com/repos/x/b/releases/latest"
+    with _transport(handler) as client:
+        fetch = CachedHttpFetcher(client, cache_path=tmp_path / "c.json")
+        assert fetch(a) == {"tag_name": "v9"}  # this response says: quota gone
+        assert fetch(a) == {"tag_name": "v9"}  # cached -> served, no request
+        with pytest.raises(ValueError, match="rate limit"):
+            fetch(b)  # uncached -> degrade, no request
+
+    assert hits == [a]

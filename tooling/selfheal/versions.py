@@ -15,10 +15,13 @@ never raises, and it never silently disappears.
 
 from __future__ import annotations
 
+import json
+import os
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Literal
 
 import httpx
@@ -243,19 +246,111 @@ SUBJECTS: tuple[VersionSubject, ...] = (
 Fetcher = Callable[[str], object]
 
 
-@stamina.retry(on=httpx.TransportError, attempts=3)
-def _get(client: httpx.Client, url: str) -> object:
-    """One GET, retried on TRANSPORT failures only.
+#: Where the fetcher remembers ETags and last-known payloads between weekly
+#: runs. `tooling/selfheal/backups/` is gitignored and already survives runs
+#: (the DB dumps live there).
+_FACT_CACHE_PATH = Path(__file__).parent / "backups" / "fact-sheet-cache.json"
 
-    A 4xx/5xx is `HTTPStatusError`, not a transport failure: retrying a 403
-    from a rate-limited GitHub would just spend the next hour's budget too.
+
+class CachedHttpFetcher:
+    """ETag-revalidating fetcher with a last-known-good fallback (repair 1317).
+
+    Run 96 lost 15/42 subjects to anonymous GitHub 403s. The convergent
+    checker architecture (nvchecker / renovate / updatecli + the official
+    REST best-practices doc): authenticate from the environment
+    (`GITHUB_TOKEN`, 5,000 req/h vs 60 anonymous — a fine-grained PAT with
+    ZERO permissions already reads public repos), revalidate with
+    `If-None-Match` (an authenticated 304 costs no quota — verified live:
+    an ANONYMOUS 304 still costs, so the token is what makes the refresh
+    free), read `x-ratelimit-remaining` off every response and stop firing
+    at GitHub once it hits 0, and on 403/429 serve the cached last-known
+    payload instead of failing the subject. The token is sent to
+    api.github.com ONLY — never to pypi/npm/endoflife hosts.
     """
-    response = client.get(url)
-    response.raise_for_status()
+
+    def __init__(
+        self,
+        client: httpx.Client,
+        *,
+        cache_path: Path = _FACT_CACHE_PATH,
+        github_token: str | None = None,
+    ) -> None:
+        self._client = client
+        self._cache_path = cache_path
+        self._token = github_token
+        self._github_exhausted = False
+        try:
+            self._cache: dict[str, dict[str, object]] = json.loads(
+                cache_path.read_text(encoding="utf-8")
+            )
+        except (OSError, ValueError):
+            self._cache = {}
+
+    def __call__(self, url: str) -> object:
+        entry = self._cache.get(url)
+        is_github = url.startswith("https://api.github.com/")
+        if is_github and self._github_exhausted:
+            if entry is not None:
+                logger.info("fact_sheet_served_from_cache", url=url)
+                return entry["payload"]
+            raise ValueError("GitHub rate limit exhausted and no cached answer")
+        headers: dict[str, str] = {}
+        if entry is not None and isinstance(entry.get("etag"), str):
+            headers["If-None-Match"] = str(entry["etag"])
+        if is_github and self._token:
+            headers["Authorization"] = f"Bearer {self._token}"
+        try:
+            response = _get(self._client, url, headers=headers)
+        except httpx.HTTPStatusError as exc:
+            if entry is not None and exc.response.status_code in (403, 429):
+                logger.warning(
+                    "fact_sheet_served_last_known",
+                    url=url,
+                    reason=_why(exc),
+                )
+                return entry["payload"]
+            raise
+        if is_github and response.headers.get("x-ratelimit-remaining") == "0":
+            self._github_exhausted = True
+            logger.warning("fact_sheet_github_quota_exhausted", url=url)
+        if response.status_code == 304 and entry is not None:
+            return entry["payload"]
+        payload = _payload_of(response)
+        etag = response.headers.get("ETag")
+        if etag:
+            self._cache[url] = {"etag": etag, "payload": payload}
+        return payload
+
+    def save(self) -> None:
+        """Persist the cache; a write failure degrades, never kills the sheet."""
+        try:
+            self._cache_path.parent.mkdir(parents=True, exist_ok=True)
+            self._cache_path.write_text(json.dumps(self._cache), encoding="utf-8")
+        except OSError:
+            logger.warning("fact_sheet_cache_not_saved", path=str(self._cache_path))
+
+
+def _payload_of(response: httpx.Response) -> object:
     try:
         return response.json()
     except ValueError:
         return response.text
+
+
+@stamina.retry(on=httpx.TransportError, attempts=3)
+def _get(
+    client: httpx.Client, url: str, *, headers: dict[str, str] | None = None
+) -> httpx.Response:
+    """One GET, retried on TRANSPORT failures only.
+
+    A 4xx/5xx is `HTTPStatusError`, not a transport failure: retrying a 403
+    from a rate-limited GitHub would just spend the next hour's budget too.
+    A 304 is SUCCESS here (the caller revalidated with If-None-Match).
+    """
+    response = client.get(url, headers=headers)
+    if response.status_code != 304:
+        response.raise_for_status()
+    return response
 
 
 def _why(exc: Exception) -> str:
@@ -314,7 +409,13 @@ def build_fact_sheet(
             headers=_HEADERS,
             follow_redirects=True,
         ) as client:
-            readings = _read_all(lambda url: _get(client, url), subjects)
+            cached_fetch = CachedHttpFetcher(
+                client,
+                github_token=os.environ.get("GITHUB_TOKEN")
+                or os.environ.get("SELFHEAL_GITHUB_TOKEN"),
+            )
+            readings = _read_all(cached_fetch, subjects)
+            cached_fetch.save()
     else:
         readings = _read_all(fetch, subjects)
     known = sum(1 for r in readings if r.version is not None)
