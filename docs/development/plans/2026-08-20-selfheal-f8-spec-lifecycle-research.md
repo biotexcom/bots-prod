@@ -6,6 +6,9 @@ retirement. Owner requirements this serves (backlog row, 2026-08-20): specs
 move into a `specs/` skill; `docs/system/` is deleted after; selfheal SENSES
 the spec lifecycle — missing (write), drifted (edit), dead (delete). This file
 dies at ф8's Post-work; the design absorbs what it needs.
+UPDATE (owner, 2026-08-20, same day): the §6 adversarial verdict is ACCEPTED
+IN FULL — its overturns and amendments are SETTLED decisions, folded into the
+body below (marked «SETTLED, §6»); §6 itself stays as the evidence record.
 
 ## 1. Coverage — "which code units lack a spec"
 
@@ -20,6 +23,11 @@ Rubrics / Google g3doc; also interrogate/rustdoc at symbol grain):
    `.claude/**` (instructions have their own registry lifecycle), NOT `ai/**`
    (zero code there; brain texts are registry artifacts, kind=brain; their
    CODE harness is covered as apps/libs), NOT generated output (dry-symbols).)
+   **AMENDED (SETTLED, §6): this grain UNDER-COUNTS** — `services/` · `api/`
+   · `providers/` · `common/` live outside `features/`; `libs/<pkg>` at top
+   grain is coarse; spec↔unit is many-to-many (one spec can cover an app
+   plus `libs/flows`). The denominator IS the census design decision —
+   Design settles it FIRST.
 2. **A registry row per unit** — pointer to its spec, scope tag, freshness
    stamp. We already have the table: `artifacts` + `seed_estate.py` (which
    already auto-seeds `tooling/*` per door_tool). Extend the same sweep to
@@ -40,6 +48,14 @@ Rubrics / Google g3doc; also interrogate/rustdoc at symbol grain):
 - Discovery hole ("new code, no spec"): strongest closure is scaffold-time
   (the spec born WITH the feature — our knowledge-sync gate already demands
   this at phase level); the census is the backstop, not the primary.
+- **Layered specs (SETTLED, §6):** each spec splits into a GENERATED
+  mechanical layer (symbols, events, DI wiring — regenerated, never
+  verified) and a HAND-AUTHORED decision layer (owner rulings, rejected
+  alternatives, external contracts like the Kyiv-time rule — small,
+  slow-moving, the ONLY layer the lifecycle machinery watches). Shrinks the
+  drift surface by most of its volume, does much of the 250-line carving
+  structurally, and is the honest defense of hand-maintained specs against
+  DeepWiki-style full regeneration.
 
 ## 2. Drift — "the spec no longer tells the truth"
 
@@ -47,32 +63,42 @@ Rubrics / Google g3doc; also interrogate/rustdoc at symbol grain):
   (rustdoc `broken_intra_doc_links` via the compiler symbol table, Javadoc
   doclint, Sphinx literalinclude markers, mdBook named ANCHOR comments over
   line numbers) works because the citation is a STRUCTURED machine-resolvable
-  token. Our specs already write `file.py::symbol` — one AST/tree-sitter
-  lookup from the same guarantee. (We already build a symbols index —
-  `tooling/dry` shards — a candidate source for the lookup.)
+  token. 47/96 of our specs already write `file.py::symbol` (577 citations;
+  the other 49 carry NO symbol anchors and 11 cite no `.py` at all — §6):
+  one AST/tree-sitter lookup from the same guarantee for the anchored half,
+  and Design prices the backfill for the rest (the carving pass is the
+  natural moment). (We already build a symbols index — `tooling/dry`
+  shards — a candidate source for the lookup, with the §4 re-homing
+  PREREQUISITE.)
 - **Cheap tier (every sweep, no LLM):** (a) cited file exists (checker does
   this today) → (b) cited SYMBOL exists (new; missing symbol = unambiguous
-  RED, near-zero false positives) → (c) content-hash of the symbol's
-  body/cited files vs the hash stored at last verification (mypy/Bazel/Nx
-  incremental pattern; CORRECTED by the adversarial pass, §6: the halves ARE
-  shipped — LangChain RecordManager / LlamaIndex IngestionPipeline persist
-  content hashes to gate the LLM-adjacent step, Swimm Auto-Sync is a
-  mechanical snippet-comparison gate for docs; only the exact two-stage
-  hash-then-LLM-judge shape for docs-freshness is unshipped — assemble
-  shipped halves, don't invent. §6 also amends: git is already the
-  content-hash store — record the verification-time commit sha and ask
-  `git diff <sha>..HEAD -- <path>`, instead of a per-citation hash table).
-  Unchanged hashes → skip everything else. Safety valve: a pathological diff
-  (huge/odd) falls through to FULL re-verify, never silent under-checking
-  (the GitHub Actions `paths:`-filter failure-mode lesson).
-- **Expensive tier (LLM sub-session, budget-capped): only on hash-moved
-  candidates.** Input = the spec's specific claim + the CURRENT cited file(s)
-  + a structured summary of changes since last-verified — NOT diff-only
-  (support: 2512.19883, SANER 2026 — structured code-diff input beats raw
-  diff for inconsistency detection. Two citations that originally stood
-  here were REFUTED at §6: "SWE-PRBench 15-31%" measures AI code-review vs
-  human PR feedback, not doc-drift, and no doc-drift "Taming the Drift"
-  paper exists). Narrow
+  RED, near-zero false positives) → (c) changed-since-verification via GIT,
+  not a hash table (SETTLED, §6): record the verification-time commit sha
+  (in `artifacts.meta`) and ask `git diff <sha>..HEAD -- <path>` /
+  `git log -L` for the cited symbol — content-addressed git blobs already
+  ARE the hash store; re-verification = bump the sha. (Prior-art framing
+  corrected by §6: the halves ARE shipped — LangChain RecordManager /
+  LlamaIndex IngestionPipeline persist content hashes to gate the
+  LLM-adjacent step, Swimm Auto-Sync is the mechanical docs gate; only the
+  exact two-stage hash-then-LLM-judge shape for docs-freshness is
+  unshipped — assemble shipped halves, don't invent.) No change since the
+  sha → skip everything else. Safety valve: a pathological diff (huge/odd)
+  falls through to FULL re-verify, never silent under-checking (the GitHub
+  Actions `paths:`-filter failure-mode lesson).
+- **Expensive tier (LLM drift judge) — DEFERRED OUT OF ф8 (SETTLED, §6).**
+  ф8 ships the mechanical tiers plus a COUNTER of moved candidates only.
+  Measured baseline (§6): specs citing ≥1 changed `.py` file = 18–37/89 per
+  week, ~25–40% of the corpus — and in-cycle changes are already synced by
+  the phase-end knowledge-sync gate, so most weekly candidates would be
+  re-confirmations of fresh syncs. A LATER phase builds the judge ONLY if
+  the counter shows residual out-of-cycle drift (prod ports, hotfixes)
+  worth its draw on the shared Max 20x rate limit. WHEN built: input = the
+  spec's specific claim + the CURRENT cited file(s) + a structured summary
+  of changes since last-verified — NOT diff-only (support: 2512.19883,
+  SANER 2026 — structured code-diff input beats raw diff for inconsistency
+  detection. Two citations that originally stood here were REFUTED at §6:
+  "SWE-PRBench 15-31%" measures AI code-review vs human PR feedback, not
+  doc-drift, and no doc-drift "Taming the Drift" paper exists). Narrow
   question ("does this change contradict this claim"), never open review.
 - **Verdict discipline:** where the claim is executable, run the guard/probe
   instead of trusting a second LLM read (CASCADE's generate-and-cross-check;
@@ -94,9 +120,11 @@ Rubrics / Google g3doc; also interrogate/rustdoc at symbol grain):
 Convergent lifecycle everywhere (Backstage orphan flag, GitLab deprecations,
 Cortex auto-archive, Confluence, K8s finalizers, cloud soft-delete,
 actions/stale 60+7d):
-**detect mechanically (riding an existing pass) → MARK, never delete → grace
-window → human signs off the irreversible step → tombstone over hard-delete
-when it USED TO BE TRUE.**
+**detect mechanically (riding an existing pass) → MARK first → grace
+window → human signs off the irreversible step.** (§6 corrections: the
+convergence is not universal — Backstage's DEFAULT auto-removes orphans,
+keeping them is the opt-out; and the tombstone step is DROPPED for us —
+the settled policy below.)
 - Two grace mechanics to choose from at Design: condition-gated (K8s
   finalizers) vs calendar-gated with activity-reset (actions/stale; the unit
   REAPPEARING resets the clock). Our two-strike vanish sweep is already the
@@ -109,14 +137,16 @@ when it USED TO BE TRUE.**
   irreversible step (Cortex: "auto-archive does not equal deletion";
   Confluence: purge needs a higher permission tier). For us: the machine
   proposes (🔵 row), the owner's word deletes — matches door discipline.
-- **Tombstone policy — a flagged tension with house rules**: GitLab keeps a
-  3-month stub («(removed)», pointer to replacement) because a doc's PATH is
-  a lookup key others reference; Stripe/Microsoft keep URL alive, kill search
-  visibility. This CAUTIONS our «git log is the archive, no files kept»
-  convention — for SPECS (referenced by path from rules/skills/tests) a
-  short-lived tombstone part may be safer than instant deletion. GitLab's
-  reusable fork: instant hard-delete ONLY for never-was-true content;
-  tombstone+grace for used-to-be-true. Design decides.
+- **Tombstone policy — SETTLED (§6): NO tombstones.** Every referrer of a
+  spec is in-repo and greppable (~19 md + 12 test files), so the DELETING
+  commit rewrites them all in the same change — the external-referrer
+  rationale behind GitLab/Stripe stubs (URLs you cannot rewrite) does not
+  apply; the migration rewrites every spec path once anyway; and a
+  tombstone part would itself be DEAD by ruler §4 — the machine would flag
+  its own policy's output. Hard-delete + same-commit referrer sweep; git
+  log archives. (The originally flagged «house-rule tension» was partly
+  manufactured — «git log is the archive» governs EPHEMERAL cycle
+  deliverables, never feature specs.)
 
 ## 4. Map onto existing machinery (build almost nothing new)
 
@@ -126,28 +156,47 @@ when it USED TO BE TRUE.**
 | Freshness stamp | passport `verified_at` + rot clocks (ruler §8) |
 | Existence guard | new drift-lock test (style of `test_content_filter_drift.py`) |
 | Cited-path check | `checker.py::scan_artifact` (already live; EPHEMERAL_CYCLE_PATHS precedent) |
-| Symbol lookup | dry symbols shards / tree-sitter |
-| Verified-hash store | `artifacts.meta` (per-citation hashes) |
+| Symbol lookup | dry symbols shards / tree-sitter — PREREQUISITE (SETTLED, §6): re-home the generated dry output FIRST — `tooling/dry` WRITES its shards into `docs/system`, which ф8 deletes; six dry tools + `tooling/selfheal/engine/repair_queue.py` reference it |
+| Changed-since check | verification-time commit sha in `artifacts.meta` → `git diff <sha>..HEAD -- <path>` (SETTLED, §6 — git IS the hash store; no per-citation hash table) |
 | Two-strike death | `sweep_vanished` pattern |
-| LLM tier plumbing | home-lane style budgeted sub-sessions + `gates_cmd` discipline (1314) |
+| LLM tier plumbing (DEFERRED out of ф8 — counter first, §2) | home-lane style budgeted sub-sessions + `gates_cmd` discipline (1314), when a later judge phase is justified |
 | Owner loop | owner-report 🔵 rows + weekly aggregate line |
 
 ## 5. Open questions for Design
+Status after the owner accepted §6 (2026-08-20): #2/#4/#5/#6 closed below;
+#1/#3 stay open; #7–#11 are §6's additions.
 1. Boundary with selfheal-f10 (its senses for skills/commands vs ф8's for
-   specs — one census or two?).
-2. Tombstone-vs-git-log for deleted specs (house-rule tension above).
-3. Grace windows (two-strike only, or +calendar like 60+7?).
-4. Hash grain: per cited file vs per cited symbol body (normalized AST?).
-5. Where the LLM drift verdict lands: proposal row vs waiting row.
-6. Does the existence guard fire per-phase (test) AND per-Saturday (census),
-   or census only?
+   specs — one census or two?). OPEN.
+2. Tombstone-vs-git-log for deleted specs — CLOSED: no tombstones (settled
+   policy, §3).
+3. Grace windows (two-strike only, or +calendar like 60+7?). OPEN.
+4. Hash grain — MOOT: git-sha-at-verification replaced the hash store (§2).
+5. Where the LLM drift verdict lands — DEFERRED with the judge itself (§2).
+6. Existence guard per-phase AND per-Saturday — CLOSED: both; §1 already
+   states scaffold-time is primary and the census the backstop.
+7. DIRECTION of repair (the biggest, §6): a drift verdict means the spec is
+   stale OR the code regressed — specs are the consult-first behaviour
+   truth, so who arbitrates which side is wrong? «Edit the spec» as the
+   default launders regressions into documentation. OPEN.
+8. Who re-stamps verification state when the phase-end knowledge-sync edits
+   a spec (else every synced spec re-flags the next Saturday)? OPEN.
+9. Prod coupling: `main` is the pre-apps-move tree and prod-assistant
+   skills are GENERATED from docs paths — does deleting `docs/system` on
+   master break the generator at the next big-bang merge; who owns that
+   check? OPEN.
+10. Breaker interaction: do spec-repair reverts/`recurred` stamps need a
+    leg-B carve-out like `skill_content_stale`? OPEN.
+11. Quantified LLM budget — DEFERRED with the judge; ф8's counter draws no
+    LLM budget at all.
 
 ## 6. Adversarial verdict — clean-context Fable critic (2026-08-20)
 
 A zero-context Fable 5 agent with web access read ONLY this doc + the ф8
 backlog row, verified claims against primary sources (arXiv export API,
 vendor docs) and against the live tree, and tried hardest to refute the
-absence claim. Where §§1–5 and this section clash, THIS SECTION WINS.
+absence claim. OWNER-ACCEPTED IN FULL (2026-08-20, same day): the overturns
+and amendments below are SETTLED and folded into §§1–5 (marked «SETTLED,
+§6»); this section remains as the evidence record behind them.
 
 ### Confirmed (survived attack, sources checked)
 - g3doc freshness block verbatim + ~3-month reminders (abseil.io swe-book
@@ -239,7 +288,7 @@ absence claim. Where §§1–5 and this section clash, THIS SECTION WINS.
   machinery). Shrinks the judge surface by most of its volume and is the
   honest defense of hand-maintained specs vs DeepWiki-style regeneration.
 
-### Missing open questions (append to §5)
+### Missing open questions (folded into §5 as #7–#11)
 7. DIRECTION of repair: a drift verdict means the spec is stale OR the
    code regressed — specs are the consult-first behaviour truth, so who
    arbitrates? "Edit the spec" as default launders regressions into
