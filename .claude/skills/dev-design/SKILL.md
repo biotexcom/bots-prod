@@ -180,7 +180,9 @@ Design only proposes; the structure is created later (Execute) per the approved 
 **Number everything** — all sections AND the §3 changes list (1, 2, 3 …). §3 is the completeness
 gate: present that numbered overview to the OWNER FIRST ("anything missing?") before writing the
 §4 detail, so nothing is dropped — then the owner reviews the full doc (§11) and can request a
-change by section / item number.
+change by section / item number. **Counts need names** — a section stating a COUNT of members
+(groups, files, parts) must enumerate them BY NAME in that same section; a total is never a
+substitute for the member list.
 **Relocation completeness — when the design MOVES / renames files:** the change set is NOT just the
 moved files. `grep -rn` each OLD path repo-wide and count EVERY reference site — tests + drift-locks
 + fixtures + `.gitignore` / `.dockerignore` / Dockerfile + config templates (`.env.example`,
