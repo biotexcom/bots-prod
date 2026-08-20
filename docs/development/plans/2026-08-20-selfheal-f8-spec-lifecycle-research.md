@@ -172,7 +172,13 @@ the settled policy below.)
 Status after the owner accepted §6 (2026-08-20): #2/#4/#5/#6 closed below;
 #1/#3 stay open; #7–#11 are §6's additions.
 1. Boundary with selfheal-f10 (its senses for skills/commands vs ф8's for
-   specs — one census or two?). OPEN.
+   specs — one census or two?). DIRECTION SETTLED (owner 2026-08-20
+   «давай»): ф8's code-correspondence sensors — cited-symbol existence +
+   git-sha changed-since — EXTEND to ALL registry skills, not only specs.
+   Design settles only the remaining mechanics: one census or two, and
+   which sense belongs to ф8 vs f10 (f10's usage/probe senses are
+   COMPLEMENTARY — they detect dead/unused; ф8's detect stale-vs-code —
+   no duplication). OPEN only in that narrower form.
 2. Tombstone-vs-git-log for deleted specs — CLOSED: no tombstones (settled
    policy, §3).
 3. Grace windows (two-strike only, or +calendar like 60+7?). OPEN.

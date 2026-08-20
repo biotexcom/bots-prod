@@ -56,6 +56,13 @@ place, then create this hand-off's real content and set NEXT: Plan.
    the exact symbol names; the seed's list is a claim, not a fact).
 
 ## GOTCHAS
+- **Boundary with selfheal-ф8 (owner 2026-08-20 «давай»):** ф8's
+  code-correspondence sensors — cited-symbol existence + git-sha
+  changed-since — will cover ALL registry skills, not only specs. f10 must
+  NOT build a duplicate staleness sense: f10 owns dead/unused detection
+  (usage counter, support probes, checkup_unused), ф8 owns stale-vs-code.
+  The census split (one or two) is settled at ф8's Design — read its
+  research doc §5 Q1 (`docs/development/plans/2026-08-20-selfheal-f8-spec-lifecycle-research.md`).
 - **The five engine proposals this seed originally parked for f10 are DONE**
   — owner-ordered hand-fix session 2026-08-20, each research-grounded,
   experiment-proven RED-first, own commit, row closed: 1239 seeder can no
