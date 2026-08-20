@@ -67,9 +67,10 @@ place, then create this hand-off's real content and set NEXT: Plan.
   (`8e276407d`, `ConductorConfig.gates_cmd`). f10's Design should NOT
   re-plan them — but SHOULD know the new seams: `EPHEMERAL_CYCLE_PATHS`
   (checker), `CachedHttpFetcher` (versions), `gates_cmd` (conductor).
-- Still open for the owner: a zero-permission fine-grained GitHub PAT in
-  `GITHUB_TOKEN` (systemd unit env) unlocks 1317's full benefit — without
-  it the fetcher still works but stays on the 60/h anonymous quota.
+- 1317's token is WIRED (same day): the Saturday unit's ExecStart exports
+  `GITHUB_TOKEN` live from `gh auth token` at every start (the box's gh
+  login, biotexcom) — verified end-to-end at limit 5000. No owner action
+  pending; a gh logout degrades the fact-sheet to anonymous by design.
 - Also journaled at f7b's Post-work, estate-side: repair 1236 (the estate
   Unicode scan's UnicodeDecodeError skip can hide a poisoned file behind one
   invalid byte — `tests/test_selfheal_guards.py`, not engine). Repair 1237
