@@ -1,6 +1,6 @@
 ---
 name: ad_telegram-ad-intake
-description: Use when the manager asks about the public advertisement form — what a woman who answered the Telegram ad sees in the bot: the welcome screen, the three questions (name, age, phone), the validation rules, the check-and-confirm screen, corrections, cancelling, the 24-hour limit, every possible reply after sending, and how her application reaches a manager's call list.
+description: "Use when the manager asks about the public advertisement form — what a woman who answered the Telegram ad sees in the bot: the welcome screen, the three questions (name, age, phone), the validation rules, the check-and-confirm screen, corrections, cancelling, the 24-hour limit, every possible reply after sending, and how her application reaches a manager's call list."
 ---
 
 # Ad Intake — Public Lead Form (Telegram)
