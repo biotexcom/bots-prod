@@ -1,11 +1,14 @@
 # selfheal-ф8 — spec lifecycle research (2026-08-20, pre-Design archive)
 
-Input for ф8's Design session. Three research agents (12 search forks) surveyed
+Input for the ф8a (MOVE) + ф8b (LIFECYCLE senses) Design — the owner split
+ф8 in exactly two 2026-08-20 («раздели на ровно два»): ф8a moves the specs,
+ф8b builds the senses AFTER the move lands; one design doc may serve both. Three research agents (12 search forks) surveyed
 how the industry does doc coverage, doc↔code drift detection, and dead-doc
 retirement. Owner requirements this serves (backlog row, 2026-08-20): specs
 move into a `specs/` skill; `docs/system/` is deleted after; selfheal SENSES
 the spec lifecycle — missing (write), drifted (edit), dead (delete). This file
-dies at ф8's Post-work; the design absorbs what it needs.
+dies at ф8b's Post-work (the pair's last phase); the design absorbs what it
+needs.
 UPDATE (owner, 2026-08-20, same day): the §6 adversarial verdict is ACCEPTED
 IN FULL — its overturns and amendments are SETTLED decisions, folded into the
 body below (marked «SETTLED, §6»); §6 itself stays as the evidence record.
