@@ -64,8 +64,12 @@ and four plan amendments.
   and all four were the former. The design was never wrong, so I never had to stop and return
   to Design. One instruction conflict I could not resolve by myself — the doors table makes a
   zero-context wording reader MANDATORY for every rule edit, while this session is instructed
-  not to dispatch subagents — was resolved by doing the read inline and reporting it, not by
-  silently skipping it.
+  not to dispatch subagents — was taken to the owner rather than decided; he authorized the
+  subagent (2026-08-20) and the reader RAN. It is the sharpest evidence in this phase that the
+  door is not ceremony: reading my own edits I found ONE ambiguity, the fresh reader found
+  TEN, and the one that would actually have sent a session into a nonexistent directory was
+  mine (unanchored paths in a nested rule file). Two findings fixed in `0dab9cfc4`, eight
+  journalled as pre-existing (repairs 1228-1231).
 - [x] Step 6: DONE — `ruff check` and `mypy` clean on all four Python files this phase
   touched; the phase's own audit surface is small (three test files) and carries no
   try/except beyond one narrow `except yaml.YAMLError`, so `/tighten-types` and `/try-except`
@@ -87,7 +91,10 @@ and four plan amendments.
   not parse — Claude Code's own reader is lenient enough to hide it, so no guard here could
   see it. Fixed and guarded (`abfb8c83c`).
 - [x] Step 7: DONE — this ledger, then the hand-off set to Post-work and the backlog row
-  updated, committed together.
+  updated, committed together. Two residuals were closed AFTER that commit rather than left
+  for Post-work: the wording reader ran (`0dab9cfc4`), and the writing-python eval was re-run
+  on the final estate — 7/8, up from the mid-phase 5/8 measured while `fastapi-patterns` still
+  competed and under the stricter metric.
   look-back: I re-read the design's DoD list one item at a time rather than from memory. DoD
   1-5 are met and evidenced; DoD 6 (two Saturday runs) is explicitly out of this phase's
   hands and is recorded in the hand-off as the real verifier.

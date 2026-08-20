@@ -114,36 +114,50 @@ Post-work must also decide the two owner-facing 🟡 items in NOT DONE below.
   deployment/dev/compose.test.yaml up -d`) or every selfheal DB test SKIPS.
 
 ## NOT DONE / residual (mandatory)
-- **🟡 The mandatory zero-context wording reader was NOT dispatched** for the
-  three rule-file edits (`webapp/.claude/rules/webapp.md`,
-  `webapp-dev-plan.md`). The doors table makes it MANDATORY for every rule edit;
-  this session's own instructions forbid calling the Agent tool. I did the
-  ambiguity read inline and recorded its one finding (a transient mix of one
-  repo-relative path among eight `~/` ones in B3, closed by B4). The owner
-  decides whether that satisfies the door or whether a reader must still run.
+- **The zero-context wording reader RAN** (owner authorized the subagent,
+  2026-08-20: «конечно надо»). It covers the TWO rule files this phase edited —
+  `webapp/.claude/rules/webapp.md` and `webapp-dev-plan.md`, six edits between
+  them. The B3 and B4 commit messages say "three rule files"; that count is
+  wrong and this line is the correction — three EDITS in B3, two files overall.
+  Before the reader, the ambiguity read had been done inline by the author of
+  the edits, which is exactly what the door exists to prevent: the inline read
+  found ONE thing, the fresh reader found TEN. Two were this phase's and are
+  fixed in `0dab9cfc4` — unanchored paths (the lists read as repo-root-relative
+  but the rule file is nested under `webapp/`, so naive resolution lands in a
+  directory that does not exist), and a §1.2 instruction to run `/webapp-audit`
+  on a PLAN when that command only reads `.js`/`.css`/`.html`. The other eight
+  are pre-existing defects of those two files and are journalled (repairs
+  1228-1231), not folded into a skills-move diff.
 - **🟡 The three GAP resolutions the Plan flagged for possible veto were
   EXECUTED** (`pre-mortem`/`try-except` split and riding B2 · `retired.json`
   authored per group · B1 given its own registry migration). Nothing was
   vetoed, because the owner was not asked again; if he disagrees, B1/B2 are
   revertable independently.
-- **DoD 3 evals are 26/32 across the four groups, not 32/32** — writing-python
-  5/8, building-telegram-bots 8/8, building-webapps 6/8, running-infra 6/8.
-  Every failure was read and none is a description gap: one lost to
-  `fastapi-patterns` before B5 retired it, two READ the right part without
-  calling `Skill` first, and the rest are questions phrased as code tasks where
-  the session opened the code first. Every negative in all four runs stayed
-  silent AND landed in the correct sibling group. The metric was widened after
-  writing-python's run, so its 5/8 is measured on the STRICTER rule and is not
-  comparable to the other three.
-- **The writing-python eval was not re-run after B5** — `fastapi-patterns`, the
-  skill that beat it on one query, no longer exists as a competitor, so its
-  score would likely rise. Re-running it is 8 sessions of ~45 s each.
+- **DoD 3 evals are 27/32 across the four groups, not 32/32** — writing-python
+  **7/8** (re-run on the final estate, 2026-08-20; it scored 5/8 mid-phase, when
+  `fastapi-patterns` still existed to beat it on one query and the metric was
+  stricter), building-telegram-bots 8/8, building-webapps 6/8, running-infra
+  6/8. Every failure was read and none is a description gap: the misses are
+  questions phrased as code tasks, where the session opens the code before any
+  knowledge. Every negative in all four runs stayed silent AND landed in the
+  correct sibling group — the discrimination the four descriptions were written
+  for. Raw results: `others/f7b/evals/*-result.json` and `*-run.txt`.
 - **`/prove-pure-move` was run for B1+B2 only**, not per group. For a
   cross-repo move it reports every moved line as an addition by construction,
   so its informative half is the `<` side; the stronger per-group proof is
   `others/f7b/verify.py` (61/61, 51/51, 56/56, 83/83, zero violations), run at
   carve time against the live sources.
-- Selfheal observations journaled this session: **7** (repairs 1221-1227) — the
+- Selfheal observations journaled this session: **11** (repairs 1221-1231).
+  Four came from the wording reader and are pre-existing defects of the two
+  webapp rule files: an `API → State → UI` CRITICAL rule against a `src/state/`
+  the project's own PROGRESS.md records as removed · a webapp development cycle
+  and post-work sequence that never state their relationship to the
+  always-loaded `process.md` route · `docs/webapp/` and `docs/plans/` cited six
+  times between them though neither exists (real homes:
+  `docs/system/apps/webapp/`, `docs/development/plans/`) · a cluster of stale
+  facts (Biome 2.4.10 vs an installed 2.5.6, a project tree missing three real
+  entries, a sibling project that does not exist, and a component contract that
+  read literally forbids what every component does). The other seven — the
   home lane as a DEAD candidate after two empty Saturdays · `seed_estate.py`'s
   dead home-skill name lists · `artifacts.has_probe_bank` still writer-less ·
   the pre-existing part-shape violations in `harden-skill`/`dry`/`dev-plan`
