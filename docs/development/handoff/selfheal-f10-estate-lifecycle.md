@@ -3,7 +3,7 @@
 **Backlog row:** `docs/development/backlog.md` → section «selfheal (autonomous
 self-repair machine…)» → "selfheal-f10 — estate lifecycle".
 **Design:** `docs/development/plans/2026-08-18-selfheal-f10-estate-lifecycle-design.md`
-— a SEED, written 2026-08-18 (`3ec34cfc7`), not a completed Design stage: no
+— a SEED, written 2026-08-18 (`b1aec6f0d`), not a completed Design stage: no
 Design session pressure-tested it and this file is the phase's FIRST hand-off.
 The Design stage confirms/extends that seed, then writes the real one-liner
 here.
@@ -67,12 +67,12 @@ place, then create this hand-off's real content and set NEXT: Plan.
 - **The five engine proposals this seed originally parked for f10 are DONE**
   — owner-ordered hand-fix session 2026-08-20, each research-grounded,
   experiment-proven RED-first, own commit, row closed: 1239 seeder can no
-  longer touch `state.doors`' value (`be8f1a673`) · 1315 parse ladder +
-  rejected-equipment stash (`e75b42858`, new dep `json-repair`) · 1308
+  longer touch `state.doors`' value (`82939417a`) · 1315 parse ladder +
+  rejected-equipment stash (`236b4ad04`, new dep `json-repair`) · 1308
   checker exempts ephemeral cycle paths with a self-auditing license test
-  (`b3ee29e47`) · 1317 fact-sheet auth + ETag cache + last-known fallback
-  (`262fd62e4`) · 1314 mechanical gates before the verifier
-  (`8e276407d`, `ConductorConfig.gates_cmd`). f10's Design should NOT
+  (`f6db75dbe`) · 1317 fact-sheet auth + ETag cache + last-known fallback
+  (`d5d99cd96`) · 1314 mechanical gates before the verifier
+  (`cfb77f67b`, `ConductorConfig.gates_cmd`). f10's Design should NOT
   re-plan them — but SHOULD know the new seams: `EPHEMERAL_CYCLE_PATHS`
   (checker), `CachedHttpFetcher` (versions), `gates_cmd` (conductor).
 - 1317's token is WIRED (same day): the Saturday unit's ExecStart exports
@@ -82,7 +82,7 @@ place, then create this hand-off's real content and set NEXT: Plan.
 - Also journaled at f7b's Post-work, estate-side: repair 1236 (the estate
   Unicode scan's UnicodeDecodeError skip can hide a poisoned file behind one
   invalid byte — `tests/test_selfheal_guards.py`, not engine). Repair 1237
-  (prod-brain YAML) is CLOSED — owner-authorized hand fix `1d52b7635`.
+  (prod-brain YAML) is CLOSED — owner-authorized hand fix `51d61affe`.
 - The home-lane engine (`home_estate.py` etc.) becomes a DEAD candidate only
   after TWO empty Saturdays (journaled at f7b as repair-row context); f10's
   dead-artifact senses must not race that clock.
@@ -99,7 +99,7 @@ place, then create this hand-off's real content and set NEXT: Plan.
 
 ## Self-review (mandatory)
 - Seeded by f7b's Post-work (2026-08-20). Fresh-eyes check of the seed itself:
-  the design file is thorough but was committed as a SEED (`3ec34cfc7` — the
+  the design file is thorough but was committed as a SEED (`b1aec6f0d` — the
   commit message's own word) with no Design-stage pressure test, so NEXT is
   Design, not Plan — the cheaper error would have been to trust the doc's
   completeness and skip the stage.

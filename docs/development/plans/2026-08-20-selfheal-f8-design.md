@@ -158,7 +158,7 @@ families in your area: 0 (repo total: 22)
 ```
 
 Reuse verdict: compose existing components — the move rides `git mv` +
-`/prove-pure-move` (md mode) + f7b norms N2/N3 (git history `350b367d9..9453c7711`);
+`/prove-pure-move` (md mode) + f7b norms N2/N3 (git history `244d25453..124aa6425`);
 the re-home extends the existing generators `tooling/dry/registry/build_registry.py`
 · `tooling/dry/symbols/build_symbols.py` · `tooling/dry/features/build_feature_index.py`
 (output-path constants only); registry rows come from the existing
@@ -216,8 +216,8 @@ full new path (`.claude/skills/specs/…`) — same rule as f7b N3.2.
 
 ### 4.2 Verbatim mechanics and permitted changes (changes 3, 8)
 
-f7b norms adopted verbatim from git history (`3b0199e2b`, `263ae7254`,
-`9453c7711` — the plan file itself is deleted; git log is the archive):
+f7b norms adopted verbatim from git history (`8d8c30842`, `c7f87d7bf`,
+`124aa6425` — the plan file itself is deleted; git log is the archive):
 - **N2**: `git mv` first (history follows), then carve TAILS by line-range
   extraction (`sed -n 'A,Bp'`), never by retyping through Write. Write/Edit stay
   the tools for AUTHORED content only: the router, the guards, surgical repoints.

@@ -6,7 +6,7 @@
 Naming note: the design stem is `selfheal-f8` (one doc serves f8a+f8b per the owner's 2026-08-20 split); this hand-off is per-PHASE, hence the different stem — deliberate, not drift.
 
 ## Checklist
-- [x] Design · commit `ba25aa53e` (owner approved in chat 2026-08-20, «i approve»)
+- [x] Design · commit `e3dfd3191` (owner approved in chat 2026-08-20, «i approve»)
 - [ ] Plan · commit ``
 - [ ] Execute · commit ``
 - [ ] Post-work · commit ``
@@ -18,7 +18,7 @@ Move the 87 hand-authored technical specs out of `docs/system/` into ONE nested 
 - One nested `specs` skill, tree preserved (design §2.1 matrix, A=470) — every referrer rewrite is the literal prefix substitution `docs/system/` → `.claude/skills/specs/`; owner approved 2026-08-20.
 - dry generated output → `tooling/dry/generated/{dry-registry.md, FEATURES.md, dry-symbols/}`, basenames unchanged, as a PRECEDING own commit (design §2.2). Generated files must NEVER land under `.claude/skills/` — the seeder rglob would register them.
 - The move itself is ONE atomic commit (mv + carve + router + all referrer rewrites + deletion + guards) — the owner's verbatim no-tombstone requirement "same change" (design §2.3); the doors-table "own commit" convention bends to it; wording reader still runs before that commit.
-- Verbatim mechanics = f7b norms N2/N3 (git history `3b0199e2b` · `263ae7254` · `9453c7711`): `git mv` first, tails carved by line-range extraction, the CLOSED permitted-change list (path rewrite · Contents insertion >100-line parts · tail H1). N4 pointer conversion deliberately NOT adopted (design §4.2).
+- Verbatim mechanics = f7b norms N2/N3 (git history `8d8c30842` · `c7f87d7bf` · `124aa6425`): `git mv` first, tails carved by line-range extraction, the CLOSED permitted-change list (path rewrite · Contents insertion >100-line parts · tail H1). N4 pointer conversion deliberately NOT adopted (design §4.2).
 - Proof = `/prove-pure-move <pre-phase-sha> md`, remainder diffed against an expectation list GENERATED from the split maps — never an eyeball (design §4.2/§5.3).
 - Registry: `category="spec"` (keeps ~130 rows out of `wants_passport_audit` — verified knowledge-only, `checker.py`), head+parts `RotSpeed.SLOW`, one-time baseline `verified_at` = move date with meta "migration baseline, not an LLM verification" (design §4.7); upsert COALESCE preserves stamps (`store.py::_UPSERT_ARTIFACT`, read at source).
 - Prod coupling is a NON-issue — closed with evidence (design §1): generator only on `main`'s old tree; `.dockerignore` excludes `docs`/`scripts`/`.claude`; big-bang merge replaces the tree.
@@ -34,7 +34,7 @@ Plan writes the zero-context TDD plan for the design's 10 numbered changes (§3)
 ## READ-FIRST
 1. `docs/development/plans/2026-08-20-selfheal-f8-design.md` — the whole Part I; §3/§4 are the task source.
 2. `docs/development/plans/2026-08-20-selfheal-f8-spec-lifecycle-research.md` — background + the settled §6 verdict (do not re-litigate).
-3. f7b plan norms in git: `git show 3b0199e2b`, `git show 263ae7254`, `git show 9453c7711` (N2/N3.3/N11 texts) — the carve method to copy.
+3. f7b plan norms in git: `git show 8d8c30842`, `git show c7f87d7bf`, `git show 124aa6425` (N2/N3.3/N11 texts) — the carve method to copy.
 4. `.claude/commands/prove-pure-move.md` — md-mode semantics and blind spots (multiset, trims indentation).
 5. `tooling/selfheal/seed_estate.py` (`_part_seeds`, `_project_skill_category`) + `tooling/selfheal/checker.py` (`wants_passport_audit`, `scan_artifact`, `GRACE_DAYS`) — before writing change-9 tasks.
 
