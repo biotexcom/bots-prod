@@ -34,19 +34,31 @@ Skip that skill's worktree / subagent / merge sub-steps — house rules.
 - TWIN CHECK — the 2nd copy, extracted BEFORE the task's commit. The bullet above catches the
   3rd duplicate; a twin BORN INSIDE this phase never reaches it, and the Design/Plan reuse probe
   cannot catch it either — BY CONSTRUCTION that probe searched only the code that EXISTED when it
-  ran, so a sibling written by a LATER task of the SAME phase is invisible to it. Two triggers,
-  either one alone fires the check: (a) the task's steps say «mirror / copy / same as» a sibling's
-  block — the plan is telling you to duplicate; (b) `grep -rn "def <name>\|class <name>" apps libs`
-  for each symbol the task writes hits a SIBLING module — run it for private `_names` too: the
-  symbols index is public-only and the live case was private. Then extract the shared part into its
-  common home (in-project `common/`, cross-project `libs/`) and have BOTH sites call it, in the
-  task's OWN commit — NEVER commit the twin «to be cleaned at Post-work». Genuinely divergent
-  beyond their shape → keep both and say so in the ledger (`twin check: <name> vs <sibling> —
-  divergent because …`). Live cases: byte-identical `_is_direct_address` written into two conductor
+  ran, so a sibling written by a LATER task of the SAME phase is invisible to it. TRIGGER —
+  UNCONDITIONAL: ANY task that writes a new private helper (`def _name` / `class _Name`) runs
+  this check, right then, before that task's commit — never gated on the plan's wording saying
+  «mirror / copy / same as», and never deferred to phase end. A twin is only VISIBLE once two
+  tasks exist, so a check scoped to «this task's own diff» sees only its own half and passes
+  clean: `_sha256` and `_sha256_of` (selfheal-hook-shadow) sat across FOUR separate commits before
+  extraction because each task's own diff held only one of them. CHECK — compare against the
+  PHASE'S ACCUMULATED symbols, not the task's own diff: `$base` = the pre-phase commit (the same
+  anchor §4's checkpoint radar uses), then for the helper just written run
+  `grep -rn "def <name>\|class <name>" $(git diff --name-only --diff-filter=d "$base" -- 'apps/*' 'libs/*')`
+  — `git diff "$base"` with no second ref diffs the base against the WORKING TREE, so the file
+  list already spans every earlier task's checkpoint commit of this phase AND this task's own
+  not-yet-committed files, in one range — never only the files this task itself touched. A hit
+  outside the file this task itself just wrote is a SIBLING. Run it for private `_names` too —
+  not only public ones: the Design/Plan reuse probe's symbols index is public-only, so a private
+  twin gets no earlier-stage check at all. Then extract the shared part into its common home
+  (in-project `common/`, cross-project `libs/`) and have BOTH sites call it, in the task's OWN
+  commit — NEVER commit the twin «to be cleaned at Post-work». Genuinely divergent beyond their
+  shape → keep both and say so in the ledger (`twin check: <name> vs <sibling> — divergent
+  because …`). Live cases: byte-identical `_is_direct_address` written into two conductor
   adapters by tasks T6 and T10 of ONE phase (`5fe5534c2` + `b3cfa1291`) · a lab feature-setup wiring
   block copied across three tasks · `on_arrive`/`on_no_show` grown into 14-line twins by a
   post-merge mirror (since extracted to `_offer_confirm_row` — the shape this check reaches on the
-  spot instead of two phases later).
+  spot instead of two phases later) · `_sha256`/`_sha256_of` (selfheal-hook-shadow) — the case
+  that forced this trigger to stop being scoped to one task's diff.
 - New public symbol → its name encodes the concept, checked against the `dry` skill's naming
   glossary (record `name checked against glossary` in the ledger evidence) + a one-line EN
   docstring in the SAME commit (the W4 ratchet reds the suite/gate otherwise).
