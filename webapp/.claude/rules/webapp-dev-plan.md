@@ -6,7 +6,9 @@ paths:
 All content in this file MUST be in English.
 ## 1. Plan writing
 ### 1.1 Reading checklist BEFORE writing plan
-Read each part ONE BY ONE before writing plan or code:
+Read each part ONE BY ONE before writing plan or code. Every path below is
+REPO-ROOT-relative (`/root/clinic-bot/.claude/skills/…`), not relative to this
+rule file — resolving them against `webapp/` gives a directory that does not exist:
 1. `.claude/skills/building-webapps/architecture.md` — folder structure, component pattern, state, router
 2. `.claude/skills/building-webapps/styles.md` — TG theme CSS vars, safe areas, viewport height
 3. `.claude/skills/building-webapps/js.md` — ES2020-2025 patterns, async, ESM
@@ -17,7 +19,10 @@ Read each part ONE BY ONE before writing plan or code:
 8. `frontend-design` plugin skill — production-grade UI design, polished components
 9. `.claude/skills/building-webapps/ios.md` — iOS native design system: grouped tables, cells, toggles, drill-down pickers, transitions, gestures, haptics
 ### 1.2 Plan review AFTER writing, BEFORE implementation
-Run `/webapp-audit` on the plan — it reads all 7 dimensions' parts and checks against each.
+Read the 7 dimensions' parts listed in §1.1 and check the PLAN against each yourself.
+Do NOT run `/webapp-audit` here: it reads `.js`/`.css`/`.html` under `webapp/` and has no
+way to read a plan document, so pointing it at one returns nothing. It belongs in §2.4,
+after the code exists.
 ## 2. Development workflow
 ### 2.1 Development cycle (MANDATORY)
 1. **Brainstorm** — `superpowers:brainstorming` when task is unclear

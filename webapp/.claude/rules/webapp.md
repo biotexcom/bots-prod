@@ -3,7 +3,9 @@ paths:
   - "webapp/**"
 ---
 # Webapp (Telegram Mini App)
-Before writing webapp code, read the relevant parts:
+Before writing webapp code, read the relevant parts. Every path below is
+REPO-ROOT-relative (`/root/clinic-bot/.claude/skills/…`), not relative to this
+rule file — resolving them against `webapp/` gives a directory that does not exist:
 - `.claude/skills/building-webapps/architecture.md` — folder structure, component pattern, state, router
 - `.claude/skills/building-webapps/styles.md` — Telegram theme CSS vars, safe areas, viewport height
 - `.claude/skills/building-webapps/js.md` — ES2020-2025 patterns, async, ESM modules
