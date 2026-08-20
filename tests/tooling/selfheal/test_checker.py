@@ -12,6 +12,7 @@ from hypothesis import strategies as st
 from tests.boundary_helpers import _REPO_ROOT, iter_repo_files
 from tooling.selfheal.checker import (
     _CITATION,
+    EPHEMERAL_CYCLE_PATHS,
     ArtifactRow,
     RotSpeedName,
     cited_paths,
@@ -101,6 +102,49 @@ def test_scan_flags_missing_citation_with_fact_probe(tmp_path: Path) -> None:
     assert findings[0].probe.startswith("cmd: test -e")
     assert "tooling/gone/nope.py" in findings[0].probe
     assert findings[0].seed_key.startswith("checker-drift-")
+
+
+def test_scan_ignores_ephemeral_cycle_paths(tmp_path: Path) -> None:
+    """Run 96 filed three false rot rows for citations of the ledger (1308).
+
+    The dev cycle's plan / hand-off / ledger are DELETED at Post-work BY
+    DESIGN (process.md §Where things live), so an instruction file citing
+    them legitimately points at nothing between phases — never rot. The
+    genuinely dead citation beside them must still be flagged (the control
+    that keeps the exemption from widening).
+    """
+    _write(
+        tmp_path,
+        ".claude/rules/a.md",
+        "at Execute keep docs/development/ledger.md current; the plan is "
+        "docs/development/plans/2026-01-01-x-plan.md and the hand-off is "
+        "docs/development/handoff/x.md; also see tooling/gone/nope.py",
+    )
+
+    findings = scan_artifact(_row(".claude/rules/a.md"), tmp_path, TODAY)
+
+    assert [f.reason for f in findings] == ["symbol_drift"]
+    assert "tooling/gone/nope.py" in findings[0].detail
+
+
+def test_every_ephemeral_exemption_is_still_licensed_by_process_md() -> None:
+    """The self-audit the link-checker world lacks (research 2026-08-20).
+
+    A central ignore list rots silently once nobody remembers WHY an entry
+    is there — so each exemption must still be justified by the process
+    rule that licenses it: process.md must keep calling these artifacts
+    EPHEMERAL and keep naming each one. If this fails, either the lifecycle
+    changed (drop the exemption — it now hides real rot) or the rule lost
+    its lifecycle language (restore it)."""
+    process = (_REPO_ROOT / ".claude/rules/process.md").read_text(encoding="utf-8")
+
+    assert "EPHEMERAL" in process
+    for entry in EPHEMERAL_CYCLE_PATHS:
+        token = entry.rstrip("/").rsplit("/", 1)[-1]
+        assert token in process, (
+            f"process.md no longer names {token!r} — the {entry!r} exemption "
+            "in the checker lost its license"
+        )
 
 
 def test_scan_is_silent_when_every_citation_exists(tmp_path: Path) -> None:

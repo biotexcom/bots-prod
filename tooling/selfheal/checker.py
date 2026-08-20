@@ -183,6 +183,33 @@ def wants_passport_audit(row: ArtifactRow) -> bool:
     )
 
 
+#: Citation targets ABSENT BY DESIGN between phases — the dev cycle's
+#: ephemeral artifacts. `process.md` §Where things live calls the plan,
+#: hand-off and ledger EPHEMERAL: a phase's plan + hand-off die at its
+#: Post-work, the ledger in its own commit right after — so an instruction
+#: file citing them legitimately points at nothing while no phase is
+#: active, and that absence is LIFECYCLE, never rot. Run 96 filed three
+#: false rot_symbol_drift rows against the dev-* skills for exactly this
+#: (repair 1308). No mainstream checker models the class (research
+#: 2026-08-20: lychee/Sphinx/htmltest ship static ignore lists and their
+#: maintainers refused inline markers), so the list is ours — and
+#: SELF-AUDITED: `test_every_ephemeral_exemption_is_still_licensed_by_process_md`
+#: fails loud the moment process.md stops licensing an entry, which is the
+#: staleness failure a bare central list cannot see.
+EPHEMERAL_CYCLE_PATHS: tuple[str, ...] = (
+    "docs/development/ledger.md",
+    "docs/development/plans/",
+    "docs/development/handoff/",
+)
+
+
+def _is_ephemeral_cycle_path(cited: str) -> bool:
+    return any(
+        cited == entry.rstrip("/") or cited.startswith(entry)
+        for entry in EPHEMERAL_CYCLE_PATHS
+    )
+
+
 def scan_artifact(
     row: ArtifactRow, repo_root: Path, today: date
 ) -> tuple[RotFinding, ...]:
@@ -194,7 +221,7 @@ def scan_artifact(
     text = None if row.path.startswith("/") else _artifact_text(row.path, repo_root)
     if text is not None:
         for cited in cited_paths(text):
-            if (repo_root / cited).exists():
+            if (repo_root / cited).exists() or _is_ephemeral_cycle_path(cited):
                 continue
             digest = sha1(cited.encode(), usedforsecurity=False).hexdigest()[:8]
             findings.append(
