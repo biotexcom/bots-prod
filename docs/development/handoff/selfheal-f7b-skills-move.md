@@ -67,13 +67,48 @@ descriptions were written by hand from the plan's §7 drafts and never passed
 through the vendor's own authoring tool — `skill-creator` owns structure and the
 description per design §6, and this phase used only its eval script.
 Do it in this order, and read the trap first:
-1. **The trap — do NOT use `skill-creator`'s `run_eval.py` to measure.** It
-   cannot see an existing skill: it installs the description as a temp command
-   named `<skill>-skill-<uuid8>` and counts a trigger only when the model
-   invokes THAT name (`run_eval.py:52,147,164`). Our skills exist, so the model
-   invokes the real name and every query scores 0.00 whatever the description
-   says — measured on both haiku and sonnet, and it cost this session about an
-   hour. Journalled as repair 1225.
+1. **The trap — `skill-creator`'s OWN optimisation loop is unusable here, and
+   running it anyway is WORSE than doing nothing.** `run_eval.py` cannot see an
+   existing skill: it installs the description as a temp command named
+   `<skill>-skill-<uuid8>` and counts a trigger only when the model invokes THAT
+   name (`run_eval.py:52,147,164`). Our skills exist, so the model invokes the
+   real name and every query scores 0.00 whatever the description says —
+   measured on both haiku and sonnet, and it cost this session about an hour
+   (repair 1225). **`run_loop.py` inherits it**: it imports `run_eval` at
+   line 20 and calls it at line 89, so all 5 iterations would score 0.00, and
+   the loop would then pick `best_description` by a meaningless test score —
+   replacing hand-written descriptions that MEASURABLY work with ones chosen by
+   noise. Do not run `python -m scripts.run_loop` against a live group.
+   **Use skill-creator's BRAIN, not its broken measurement:**
+   - Take its §"Description Optimization" Step 1 guidance verbatim — it is the
+     genuinely valuable part. 20 queries per group, 8-10 positive and 8-10
+     negative, and the negatives must be NEAR-MISSES ("queries that share
+     keywords or concepts with the skill but actually need something
+     different"), not obvious non-matches. Realistic phrasing: file paths, real
+     column names, typos, casual speech. This is strictly better than the eval
+     sets this phase used, which were harvested from banks written for the OLD
+     skills and are therefore friendly to the very text they measure.
+   - Measure with `others/f7b/trigger_eval.py` (below), which reads whether the
+     session invoked the group Skill or opened one of its parts.
+   - Feed the measured results to `scripts/improve_description.py`, which is
+     independent of the broken detector — it takes eval RESULTS plus the current
+     description and calls Claude for a better one. Its input shape is
+     `run_eval`'s output (`{skill_name, description, results:[{query,
+     should_trigger, trigger_rate, triggers, runs, pass}], summary}`);
+     `trigger_eval.py` emits the same fields except `hits` instead of
+     `triggers`, so a few-line adapter is all that stands between them.
+   - Iterate by hand 2-3 times and keep the description whose HELD-OUT score is
+     best, not the one that scores best on the queries it was tuned on.
+   **Also read its §"How skill triggering works" before judging any score:**
+   "Claude only consults skills for tasks it can't easily handle on its own —
+   simple, one-step queries may not trigger a skill even if the description
+   matches perfectly." That is the documented explanation for this phase's two
+   6/8 groups: their misses were questions phrased as concrete code tasks, where
+   the session went to the project's own code. Those are measurement artifacts,
+   NOT description defects — do not "fix" a description to chase them.
+   **Step 2 of that section does not work on this box:** it wants the eval set
+   reviewed in a browser (`open /tmp/…html`, export to `~/Downloads`). This is a
+   headless server — review the queries with the owner in chat instead.
 2. **Measure BEFORE** with `others/f7b/trigger_eval.py`, which works:
    `uv run python others/f7b/trigger_eval.py <group> others/f7b/evals/<group>.json 3`.
    Current scores to beat: writing-python 7/8 · building-telegram-bots 8/8 ·
