@@ -92,7 +92,13 @@ Rubrics / Google g3doc; also interrogate/rustdoc at symbol grain):
   the phase-end knowledge-sync gate, so most weekly candidates would be
   re-confirmations of fresh syncs. A LATER phase builds the judge ONLY if
   the counter shows residual out-of-cycle drift (prod ports, hotfixes)
-  worth its draw on the shared Max 20x rate limit. WHEN built: input = the
+  worth its draw on the shared Max 20x rate limit. SCOPE of the deferral
+  (owner, 2026-08-20, «верни судью… как и на других скилах»): it covers
+  ONLY this weekly diff-driven judge. Spec parts DO get the STANDARD
+  registry-artifact treatment from day one — passport + rot clock + LLM
+  re-verification when the clock expires, spread across Saturdays exactly
+  like every other artifact's rot-expiry re-check (§1's freshness mapping
+  made explicit, not a new mechanism). WHEN built: input = the
   spec's specific claim + the CURRENT cited file(s) + a structured summary
   of changes since last-verified — NOT diff-only (support: 2512.19883,
   SANER 2026 — structured code-diff input beats raw diff for inconsistency
