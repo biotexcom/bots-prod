@@ -140,24 +140,24 @@ async def test_seed_estate_idempotent_and_seeds_doors(
     assert await SelfhealStore(selfheal_pool).get_state("doors") == "closed"
 
 
-async def test_refresh_can_leave_the_breaker_alone(
+async def test_a_reseed_never_touches_an_existing_doors_value(
     selfheal_pool: asyncpg.Pool, tmp_path: Path
 ) -> None:
-    # The conductor refreshes the registry at EVERY run start (f3 T9 step 3a).
-    # Closing the doors there would shut them immediately before the repair
-    # loop reads them, and would erase an owner's reopen — reopening is the
-    # owner's alone.
+    # Runs 89-94 repaired with owner-open doors; f7b's B6 close then re-ran
+    # the seeder with DEFAULTS and silently shut them (repair 1239). The
+    # refresh owns only the ROW's existence, never its VALUE (the K8s
+    # field-ownership / ON CONFLICT DO NOTHING shape): closing is the
+    # breaker's, reopening is the owner's alone — the seeder is neither.
     repo, home = _fixture_tree(tmp_path)
     await run_selfheal_migrations(selfheal_pool)
     store = SelfhealStore(selfheal_pool)
     await store.set_state("doors", "open", reason="owner", changed_by="owner")
 
-    await seed_estate(selfheal_pool, repo_root=repo, home=home, close_doors=False)
-    assert await store.get_state("doors") == "open"
-
-    # ф1 provisioning still closes them (unchanged default)
     await seed_estate(selfheal_pool, repo_root=repo, home=home)
-    assert await store.get_state("doors") == "closed"
+
+    assert await store.get_state("doors") == "open"
+    who = await selfheal_pool.fetchval("SELECT changed_by FROM state WHERE key='doors'")
+    assert who == "owner", "the seeder must not even RE-STAMP an existing row"
 
 
 def test_enumeration_covers_every_installed_hook_and_rule(tmp_path: Path) -> None:

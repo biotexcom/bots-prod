@@ -3,7 +3,8 @@
 The estate is AUTO-ENUMERATED from the filesystem — the 2026-07-18 audit is the
 source of the small hand-transcribed overrides below (rot tiers §1, battery
 flags §5), not a runtime input. Rerunning is safe: every row upserts on its
-live path, and `state.doors` is (re)set to the honest construction value.
+live path, and `state.doors` is written only when ABSENT — a refresh never
+touches the breaker's value (repair 1239).
 
 Run: uv run python -m tooling.selfheal.seed_estate
 """
@@ -391,16 +392,16 @@ async def sweep_vanished(pool: asyncpg.Pool, *, present: set[str]) -> int:
     return len(retired)
 
 
-async def seed_estate(
-    pool: asyncpg.Pool, *, repo_root: Path, home: Path, close_doors: bool = True
-) -> int:
+async def seed_estate(pool: asyncpg.Pool, *, repo_root: Path, home: Path) -> int:
     """Upsert every enumerated artifact; return how many rows were written.
 
-    `close_doors` is ф1 PROVISIONING behaviour, not per-run behaviour: the
-    conductor refreshes the registry at every run start and must NOT touch
-    the breaker — that would shut the doors immediately before the repair
-    loop reads them, and would silently erase an owner's reopen (reopening
-    is the owner's alone).
+    The seeder owns only the EXISTENCE of the `doors` row, never its VALUE
+    (repair 1239: a routine re-seed at f7b's close carried the old
+    `close_doors=True` provisioning default and silently shut doors the
+    owner had opened — the exact clobber the K8s field-ownership /
+    `ON CONFLICT DO NOTHING` seeding shape exists to prevent). Closing is
+    the breaker's job, reopening is the owner's alone; a fresh estate gets
+    its one-time `doors='closed'` row from `_seed_missing_doors` below.
     """
     logger.info("estate_seed_started", run_label="f1-provision", repo=str(repo_root))
     store = SelfhealStore(pool)
@@ -410,14 +411,6 @@ async def seed_estate(
     # SWEEP, right after the MARK it depends on: `seeds` IS the mark set, so
     # the two phases can never read a different tree.
     await sweep_vanished(pool, present={seed.path for seed in seeds})
-    if close_doors:
-        await store.set_state(
-            "doors",
-            "closed",
-            reason="construction — machine not yet built (D27.2: reopen = owner "
-            "after trial)",
-            changed_by="f1-seed",
-        )
     await _seed_missing_doors(store)
     logger.info(
         "estate_parts_registered",
@@ -428,12 +421,20 @@ async def seed_estate(
 
 
 async def _seed_missing_doors(store: SelfhealStore) -> None:
-    """Write each per-kind door ONCE; never overwrite an existing value.
+    """Write the breaker row and each per-kind door ONCE; never overwrite.
 
-    Same reasoning that keeps the estate refresh off the global `doors`
-    breaker: the conductor re-seeds at every run start, and overwriting would
-    silently erase a door the owner had shut.
+    Insert-if-absent is the seeder's ONLY door verb (repair 1239): the
+    conductor re-seeds at every run start, and overwriting would silently
+    erase the owner's reopen or a door he had shut.
     """
+    if await store.get_state("doors") is None:
+        await store.set_state(
+            "doors",
+            "closed",
+            reason="f1 provisioning default — a fresh estate starts closed "
+            "(D27.2: reopen = owner)",
+            changed_by="f1-seed",
+        )
     for key, value in DEFAULT_DOORS.items():
         if await store.get_state(key) is None:
             await store.set_state(

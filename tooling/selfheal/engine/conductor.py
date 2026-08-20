@@ -755,12 +755,12 @@ async def _run_workload(
             await _defer_run(config, store, run_id, tally, *gate)
             return
     if not config.skip_estate_refresh:
-        # close_doors=False: the refresh must never touch the breaker.
+        # The refresh never touches the breaker's VALUE — seed_estate owns
+        # only the row's existence (repair 1239).
         await seed_estate(
             pool,
             repo_root=config.repo_root,
             home=config.home_dir,
-            close_doors=False,
         )
 
     # Deterministic legs ALWAYS run — they cost nothing but time, and their
