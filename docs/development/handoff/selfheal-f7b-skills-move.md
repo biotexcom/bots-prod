@@ -59,14 +59,34 @@ telling-skills become parts · verbatim moves + pointer conversion only.
   (the Contents headroom binds 1:1 rows too).
 
 ## SCOPE of next step
-**MANDATORY, owner's order 2026-08-20 («я хочу чтобы пост ворк погонял скилы на
-скил креатор для описания лучшего это обязательно»): run `skill-creator` over
-the four group descriptions and improve them.** It is not optional and not
-conditional on the audits finding anything. What the owner is buying: the
-descriptions were written by hand from the plan's §7 drafts and never passed
-through the vendor's own authoring tool — `skill-creator` owns structure and the
-description per design §6, and this phase used only its eval script.
-Do it in this order, and read the trap first:
+**The owner's mandatory skill-creator order is ALREADY DONE — `5e12936cb`.** He
+ordered it for Post-work 2026-08-20, then asked this session to do it instead
+(«ты сам проверишь вместо пост ворк?»), so it ran here. Post-work VERIFIES, it
+does not redo. What landed: skill-creator invoked as a skill, its authoring
+guidance applied — its own diagnosis is our exact symptom ("Claude has a
+tendency to UNDERTRIGGER skills… make the descriptions a little bit 'pushy'") —
+and each of the four descriptions gained one clause telling the reader to open
+it even when the request looks too small or names none of its topics. Measured
+on the same eval sets, before -> after: writing-python 7/8 -> 8/8 ·
+building-telegram-bots 8/8 -> 8/8 · building-webapps 6/8 -> 7/8 ·
+running-infra 6/8 -> 6/8; total 27/32 -> 29/32.
+**Read that as weak evidence, not a win.** The first pass put telegram at 7/8
+and the drop did not reproduce (the failing query re-ran 3/3), so ±1 per group
+is inside this instrument's noise at two runs per query. The solid part is the
+risk that mattered: all 12 negatives stayed silent in both passes and each
+landed in the correct sibling group, so pushiness did not become "I belong
+everywhere". If Post-work wants a firmer number, re-run at
+`--runs-per-query 3` or better; the eval sets and the harness are in
+`others/f7b/`.
+**What is left undone and why:** `running-infra` did not move. Its two misses
+are concrete code tasks ("write a repository class that stores sessions in
+Redis"), which is the shape skill-creator's own §"How skill triggering works"
+says will not trigger a skill however good the description — Claude handles it
+directly. Do NOT rewrite that description to chase them; that trades a working
+description for a measurement artifact.
+
+Should Post-work want to go further than this pass, the original instructions
+follow — including the trap that makes the vendor's automated loop unusable:
 1. **The trap — `skill-creator`'s OWN optimisation loop is unusable here, and
    running it anyway is WORSE than doing nothing.** `run_eval.py` cannot see an
    existing skill: it installs the description as a temp command named
