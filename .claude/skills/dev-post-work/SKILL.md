@@ -73,6 +73,13 @@ Then, from the gate's output:
 ## 4. `/test-quality` — BLOCKING
 hypothesis property tests + manual mutation analysis on the changed services. A failing example
 is fixed in PRODUCTION code, never by weakening the test.
+**Applying a throwaway mutation to a file — the order is fixed, never the reverse.** FIRST commit
+or `git stash` EVERY uncommitted change in the files you are about to mutate, THEN apply the
+mutation, THEN run the test, THEN restore with `git checkout -- <files>`. That restore is the
+reason: it reverts the WHOLE file to its committed state, not just the mutation, so any
+uncommitted work of yours living in that file is destroyed with it (live: a selfheal-hook-shadow
+Post-work mutation probe wiped that session's own uncommitted fixes to the mutated files, which
+had to be re-applied by hand from context).
 
 ## 5. `/audit` — BLOCKING on high-confidence findings
 complexity + dead code + bandit + `pip-audit` (dependency CVEs) + secret-scan + `/tighten-types` +
