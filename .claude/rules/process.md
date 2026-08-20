@@ -36,6 +36,10 @@ instead — then commit (pre-authorized — never ask) and `/clear`. For the exa
 delete + integrity rules, invoke `dev-hand-off`.
 Also surface to the owner any rule/skill improvement you noticed this stage (unused / stale /
 contradictory / would-help-adherence) — PROPOSE it, never apply (the doors table: `.claude/rules/selfheal.md`).
+The proposal's FORM: a selfheal journal row (`tooling/selfheal/journal.py`) plus its matching
+🔵 saturday-category line in the session's chat findings table (`owner-report.md`) — a chat-only
+decision row is reserved for choices only the owner himself can make, never for an improvement
+the machine's own queue can already carry.
 - **Knowledge-sync gate (before hand-off).** If this session created or changed a feature's
   behaviour, sync its docs to the shipped code before the hand-off — sync via the
   harden-skill templates: `spec-template.md` · `user-template.md` · `brain-template.md`
