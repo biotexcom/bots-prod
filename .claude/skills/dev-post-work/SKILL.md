@@ -107,6 +107,20 @@ Dispatch rules (retro-P13):
   benchmarks at 40–60% less; diff review is terminal-workflow-shaped work where Sonnet leads).
   REVERT criterion: a Post-work whose step-6 finding yield collapses vs the scoreboard baseline
   (dry-3-fix: ~20 fixes from 6 agents) puts the bug-hunters back on the session model.
+- **STALLED-REVIEWER branch.** Every dispatched reviewer carries an 18-minute deadline measured
+  from its dispatch time — a hung reviewer is a silent coverage gap, not a slower one (repair
+  214: the T20 self-check subagent ran 25 min before anyone noticed; the f7b step-6
+  comment-analyzer sat at a 116-byte transcript with zero writes for 20 minutes and surfaced
+  only because the owner asked, not because the stage caught it). CHECK, at the 18-minute mark,
+  every reviewer still running: take the output-file path the dispatch returned (a symlink to
+  the reviewer's own transcript) and `stat -c %Y <path>` — unchanged since dispatch (or since
+  the previous check) = stalled. ACTION on a stall: `TaskStop` that reviewer's task id, then
+  re-dispatch the SAME brief once; a second stall on the retry means drop it and continue with
+  the reviewers that did report — never wait out a second full deadline. RECORD, in step 6's own
+  summary (the ledger's Step 6 `look-back:` line, §9): name the killed reviewer and its
+  unreviewed dimension (e.g. "type-design-analyzer stalled twice, dropped — type-design
+  dimension not reviewed this phase") — a coverage gap must be visible there, never silently
+  folded into "step 6 done".
 - When a test failure is reported FROM a worktree run and the failing test reads git state
   (`tests/test_rule_guards_drift.py` and kin), re-run that exact test in the MAIN checkout
   before treating it as real: only the main-checkout result is a verdict (proven 2026-07-20 —
