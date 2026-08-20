@@ -57,11 +57,19 @@ class RepairStatus(StrEnum):
 
 
 class CloseLabel(StrEnum):
-    """Why a repair row is terminal — DB-CHECKed from migration 003."""
+    """Why a repair row is terminal — DB-CHECKed from migration 003.
+
+    OUTCOME axis only — the actor lives in `repairs.resolved_by` (010):
+    no tracker anywhere multiplies outcome values by actor type.
+    """
 
     BECAME_TASK = "became_task"
     REJECTED = "rejected"
     OBSOLETE = "obsolete"
+    #: A commit really landed, by a HUMAN session, outside the machine's own
+    #: launch->verify pipeline — the only honest close for engine code the
+    #: machine is forbidden to repair itself (migration 010).
+    FIXED_BY_HAND = "fixed_by_hand"
 
 
 class Provenance(StrEnum):

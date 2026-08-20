@@ -42,7 +42,8 @@ Database `selfheal` (separate from the bot's). Schema: `tooling/selfheal/db/migr
 `003_f5a_contract.sql` (the three CHECK laws below), `004_f5a_null_holes.sql` (re-binds
 the open/closed laws with explicit NOT NULL arms — a bare CHECK passes on NULL),
 `005_decoy_status.sql` (the `decoy` terminal status), `006_tool_kind.sql` (the `tool`
-artifact kind) and `009_artifact_parts.sql` (`artifacts.parent_id`, the part → head owner
+artifact kind), `010_resolution_taxonomy.sql` (the `fixed_by_hand` close label + the
+`resolved_by` actor column) and `009_artifact_parts.sql` (`artifacts.parent_id`, the part → head owner
 reference).
 Time is **UTC end-to-end** (D25); only the systemd trigger is 03:00 Europe/Kyiv.
 
@@ -87,8 +88,14 @@ what to do about it, written when the row is QUEUED and never overwritten) · `r
 (the fixer's after-the-fact summary; it used to overwrite `action` and destroy the
 prescription) · `commit_sha`/`edits` · `attempts` · `verifier_model`/`verdict`/`green_tier`
 (`fact`/`model_opinion`) · `provisional_until_uses` · `status` (`open` · `fixed` · `reverted` ·
-`waiting` · `proposal` · `closed` · `decoy`) · `close_label` (`became_task`/`rejected`/`obsolete`) +
-`close_reason` (free text, MANDATORY) · `outcome` (`holding`/`recurred`) ·
+`waiting` · `proposal` · `closed` · `decoy`) · `close_label` (`became_task`/`rejected`/`obsolete`/
+`fixed_by_hand` — the last means a commit really landed, by a HUMAN, outside the machine's own
+pipeline: the only honest close for engine code the machine never repairs itself, migration `010`) +
+`close_reason` (free text, MANDATORY) · `resolved_by` (`machine`/`human`/NULL — the ACTOR axis,
+kept SEPARATE from the outcome per every mature tracker: Jira status-vs-resolution, GitHub
+`state_reason`-vs-`actor`, PagerDuty's nullable `resolved_by`; written by the repair spine and
+the package auto-update as `machine`, by a hand-fix close as `human`, never backfilled by
+guessing) · `outcome` (`holding`/`recurred`) ·
 `tokens`/`cost_usd`/`run_id` · `meta`. **`meta.seed_key` is uniquely indexed**
 (`idx_repairs_seed_key`) — that is what makes every seeding, migration and detection
 rerunnable without duplicates.

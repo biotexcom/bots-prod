@@ -21,7 +21,7 @@ _TABLES = (
 #: How many migration files ship today — a hardcoded inventory, bumped by the
 #: phase that adds a file (008: the hook-shadow `shadowing` status;
 #: 009: artifacts.parent_id).
-_MIGRATION_FILES = 9
+_MIGRATION_FILES = 10
 
 
 async def test_fresh_migrate_creates_six_tables(

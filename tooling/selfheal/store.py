@@ -395,7 +395,8 @@ class SelfhealStore:
         lingering as a stale proposal.
         """
         row_id: int | None = await self._pool.fetchval(
-            "UPDATE repairs SET status = 'fixed', action = $2, updated_at = now() "
+            "UPDATE repairs SET status = 'fixed', action = $2, "
+            "resolved_by = 'machine', updated_at = now() "
             "WHERE meta ->> 'seed_key' = $1 AND status = 'proposal' RETURNING id",
             seed_key,
             sanitize_for_db(action),
@@ -527,7 +528,12 @@ class SelfhealStore:
             "UPDATE repairs SET attempts = $2, status = $3, verdict = $4, "
             "verifier_model = $5, green_tier = $6, commit_sha = $7, "
             "result_summary = $8, tokens = $9, cost_usd = $10, run_id = $11, "
-            "provisional_until_uses = $12, updated_at = now() WHERE id = $1",
+            "provisional_until_uses = $12, "
+            # The ACTOR axis (010): a landed fix through this path is the
+            # machine's own; any other status claims no actor.
+            "resolved_by = CASE WHEN $3 = 'fixed' THEN 'machine' "
+            "ELSE resolved_by END, "
+            "updated_at = now() WHERE id = $1",
             repair_id,
             result.attempts,
             sanitize_for_db(result.status),
@@ -543,20 +549,29 @@ class SelfhealStore:
         )
 
     async def close_repair(
-        self, repair_id: int, *, label: CloseLabel, reason: str
+        self,
+        repair_id: int,
+        *,
+        label: CloseLabel,
+        reason: str,
+        resolved_by: str | None = None,
     ) -> None:
         """Retire a row TERMINALLY, with the why on the row itself.
 
         Both the label and a non-empty reason are mandatory (migration 003
         CHECKs them): a bare label repeats the `owner_reviewed` graveyard in
         miniature — these rows have no browsing UI, so the row IS the record.
+        `resolved_by` is the ACTOR axis (010) — 'human' for a hand fix,
+        None when nobody fixed anything (became_task / rejected / obsolete).
         """
         await self._pool.execute(
             "UPDATE repairs SET status = 'closed', close_label = $2, "
-            "close_reason = $3, updated_at = now() WHERE id = $1",
+            "close_reason = $3, resolved_by = $4, updated_at = now() "
+            "WHERE id = $1",
             repair_id,
             label.value,
             sanitize_for_db(reason),
+            resolved_by,
         )
 
     async def park_repair(self, repair_id: int) -> None:

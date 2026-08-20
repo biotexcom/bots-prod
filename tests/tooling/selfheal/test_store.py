@@ -458,6 +458,87 @@ def test_an_unlaunchable_open_seed_is_refused_at_construction() -> None:
         )
 
 
+async def test_a_hand_fix_closes_as_fixed_by_hand_with_the_actor(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    """Resolution taxonomy (migration 010): outcome and actor are two axes.
+
+    Jira/Bugzilla/GitHub all split them — no tracker has a 'fixed-by-bot'
+    enum member. Before 010 a hand-fixed engine row could only lie as
+    'obsolete' (the five 2026-08-20 rows); now the outcome says FIXED and
+    `resolved_by` says by WHOM.
+    """
+    repair_id = await store.insert_repair_seed(_repair("hand-fix-1"))
+    assert repair_id is not None
+
+    await store.close_repair(
+        repair_id,
+        label=CloseLabel.FIXED_BY_HAND,
+        reason="owner-ordered hand fix, commit abc123",
+        resolved_by="human",
+    )
+
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, close_label, resolved_by FROM repairs WHERE id = $1",
+        repair_id,
+    )
+    assert row is not None
+    assert row["status"] == "closed"
+    assert row["close_label"] == "fixed_by_hand"
+    assert row["resolved_by"] == "human"
+
+
+async def test_a_machine_fix_records_the_machine_as_the_actor(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    repair_id = await store.insert_repair_seed(_repair("machine-fix-1"))
+    assert repair_id is not None
+    run_id = await store.insert_run(run_type="test", triggered_by="test")
+
+    await store.record_attempt_result(
+        repair_id,
+        AttemptResult(
+            attempts=1,
+            status="fixed",
+            run_id=run_id,
+            tokens=10,
+            cost_usd=0.1,
+            verdict="green",
+        ),
+    )
+
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, resolved_by FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None
+    assert row["status"] == "fixed" and row["resolved_by"] == "machine"
+
+
+async def test_a_demotion_does_not_claim_an_actor(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    repair_id = await store.insert_repair_seed(_repair("demoted-1"))
+    assert repair_id is not None
+    run_id = await store.insert_run(run_type="test", triggered_by="test")
+
+    await store.record_attempt_result(
+        repair_id,
+        AttemptResult(
+            attempts=2,
+            status="waiting",
+            run_id=run_id,
+            tokens=0,
+            cost_usd=0.0,
+            verdict="red",
+        ),
+    )
+
+    row = await selfheal_pool.fetchrow(
+        "SELECT resolved_by FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None and row["resolved_by"] is None
+
+
 async def test_close_repair_requires_label_and_reason(
     store: SelfhealStore, selfheal_pool: asyncpg.Pool
 ) -> None:
