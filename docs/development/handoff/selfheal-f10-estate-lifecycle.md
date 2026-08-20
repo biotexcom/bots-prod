@@ -56,11 +56,21 @@ place, then create this hand-off's real content and set NEXT: Plan.
    the exact symbol names; the seed's list is a claim, not a fact).
 
 ## GOTCHAS
-- f7b's Post-work journaled two rows a Design session here may meet as
-  neighbours: repair 1236 (the estate Unicode scan's UnicodeDecodeError skip
-  can hide a poisoned file behind one invalid byte) and repair 1237 (two
-  prod-brain SKILL.md files carry unquoted-YAML frontmatter behind the closed
-  `door_brain`). Neither is f10 scope; do not absorb them silently.
+- **Five ENGINE proposals sit in the DB that only a human phase can take**
+  (the machine never repairs `tooling/selfheal/**`), and every one is about
+  the machine's SENSES or JUDGES — natural f10 candidates; the Design session
+  here decides which to absorb, none silently: 1239 (seed_estate's
+  `close_doors=True` default silently shut the live doors at f7b's close),
+  1308 (the citation-rot probe false-fires on ephemeral cycle paths — ledger,
+  plans/, handoff/), 1314 (the repair verifier judges meaning only and never
+  runs the mechanical size/shape gates — run 96 landed two cap-breaking
+  repairs on master), 1315 (retro drops a malformed cluster payload instead
+  of repairing it), 1317 (the fact-sheet's anonymous GitHub calls die on 403
+  rate limits — 15/42 subjects unknown in run 96).
+- Also journaled at f7b's Post-work, estate-side: repair 1236 (the estate
+  Unicode scan's UnicodeDecodeError skip can hide a poisoned file behind one
+  invalid byte — `tests/test_selfheal_guards.py`, not engine). Repair 1237
+  (prod-brain YAML) is CLOSED — owner-authorized hand fix `5536802e3`.
 - The home-lane engine (`home_estate.py` etc.) becomes a DEAD candidate only
   after TWO empty Saturdays (journaled at f7b as repair-row context); f10's
   dead-artifact senses must not race that clock.
