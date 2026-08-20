@@ -159,6 +159,7 @@ async def test_a_rejected_cluster_stashes_its_full_equipment() -> None:
     assert written == 0 and store.seeds == []
     ((repair_id, meta),) = store.meta_merges
     stash = meta["retro_rejected_equipment"]
+    assert isinstance(stash, dict)
     assert repair_id == 1239
     assert stash["missing"] == ["probe"]
     assert stash["payload"] == payload
@@ -174,8 +175,10 @@ async def test_a_rejected_equip_names_its_missing_fields() -> None:
 
     assert written == 0
     ((repair_id, meta),) = store.meta_merges
+    stash = meta["retro_rejected_equipment"]
+    assert isinstance(stash, dict)
     assert repair_id == 42
-    assert meta["retro_rejected_equipment"]["missing"] == ["action"]
+    assert stash["missing"] == ["action"]
 
 
 async def test_reject_verb_closes_with_the_reason() -> None:

@@ -91,6 +91,9 @@ def _config(
         "home_dir": tmp_path / "home",
         "projects_dir": tmp_path / "projects",
         "plugins_dir": tmp_path / "plugins",
+        # The sandbox repo has no test suite of its own; gate tests inject
+        # their stub command explicitly.
+        "gates_cmd": None,
     }
     return ConductorConfig(**(defaults | over))  # type: ignore[arg-type]
 
@@ -237,6 +240,104 @@ async def test_green_fact_repair_is_verified_and_merged(
     assert row["commit_sha"] is not None
     assert row["commit_sha"] == _git(sandbox, "rev-parse", "HEAD")
     assert (sandbox / "tests/marker-added-by-shim").exists()  # landed on master
+
+
+async def test_a_gate_red_rejects_without_paying_the_verifier(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Repair 1314: deterministic gates are the acceptor's floor.
+
+    Run 96 landed two cap-breaking edits because the judge read the diff
+    for MEANING and never ran the mechanical guards. A red gate now ends
+    the round BEFORE the verifier is launched — structurally, an LLM-green
+    can never override a gate-red (the judge is not even consulted) — and
+    the gate's own output is the refusal the next attempt reads.
+    """
+    repair_id = await _seed_repair(selfheal_pool, probe=_MARKER_PROBE)
+    await _open_doors(selfheal_pool)
+    monkeypatch.setenv("CLAUDE_SHIM_COMMIT", "1")
+    gate = tmp_path / "gate.sh"
+    gate.write_text(
+        "#!/bin/bash\necho 'FAILED tests/x.py::cap — 251/250 lines'\nexit 1\n",
+        encoding="utf-8",
+    )
+    gate.chmod(0o755)
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, gates_cmd=(str(gate),)),
+        pool=selfheal_pool,
+    )
+
+    assert summary.done == 0
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, meta ->> 'verdict_reason' AS verdict_reason "
+        "FROM repairs WHERE id = $1",
+        repair_id,
+    )
+    assert row is not None
+    assert row["status"] == "waiting"  # demoted after the attempts, not fixed
+    assert "mechanical gates red" in (row["verdict_reason"] or "")
+    assert "251/250" in (row["verdict_reason"] or "")
+
+
+async def test_a_green_gate_lets_the_round_reach_the_verifier(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repair_id = await _seed_repair(selfheal_pool, probe=_MARKER_PROBE)
+    await _open_doors(selfheal_pool)
+    monkeypatch.setenv("CLAUDE_SHIM_COMMIT", "1")
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, gates_cmd=("true",)),
+        pool=selfheal_pool,
+    )
+
+    assert summary.done == 1
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, verdict FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None and row["status"] == "fixed" and row["verdict"] == "green"
+
+
+async def test_a_gate_flake_is_absorbed_by_one_rerun(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """SWE-bench's cross-check spirit: one re-run filters a transient red;
+    a second red is real and rejects."""
+    repair_id = await _seed_repair(selfheal_pool, probe=_MARKER_PROBE)
+    await _open_doors(selfheal_pool)
+    monkeypatch.setenv("CLAUDE_SHIM_COMMIT", "1")
+    flag = tmp_path / "flaked-once"
+    gate = tmp_path / "gate.sh"
+    gate.write_text(
+        f"#!/bin/bash\nif [ ! -e {flag} ]; then touch {flag}; "
+        "echo transient; exit 1; fi\nexit 0\n",
+        encoding="utf-8",
+    )
+    gate.chmod(0o755)
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, gates_cmd=(str(gate),)),
+        pool=selfheal_pool,
+    )
+
+    assert summary.done == 1
+    row = await selfheal_pool.fetchrow(
+        "SELECT status FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None and row["status"] == "fixed"
 
 
 async def test_budget_stop_leaves_an_honest_remainder(

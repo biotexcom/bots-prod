@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -191,6 +192,21 @@ class ConductorConfig:
     works_legs: tuple[str, ...] = ("retro", "mock_sync", "checkup")
     skip_estate_refresh: bool = False
     backups_dir: Path = _REPO_ROOT / "tooling/selfheal/backups"
+    #: Mechanical gates, run in the fixer's worktree AFTER the battery and
+    #: BEFORE the verifier (repair 1314): the deterministic suite is the
+    #: acceptor's floor — every APR system with an executable oracle makes
+    #: tests the final acceptor and confines the LLM judge to what no test
+    #: can see (SWE-bench / Aider / AutoCodeRover / Agentless; research
+    #: 2026-08-20). A red here auto-rejects without paying the judge, and
+    #: its tail is the retry's feedback. None disables (test sandboxes).
+    gates_cmd: tuple[str, ...] | None = (
+        "uv",
+        "run",
+        "pytest",
+        "tests/",
+        "-q",
+        "--no-header",
+    )
     #: The out-of-repo estate: what the seeder registers and what the home
     #: lane's witness hashes. ONE value, so those two can never disagree
     #: about which tree they are talking about.
@@ -1291,6 +1307,83 @@ def _budget_exhausted(context: _RunContext) -> bool:
     return context.tally.cost_usd >= context.config.limits.run_budget_usd
 
 
+_GATE_TIMEOUT_S = 900
+_GATE_TAIL_CHARS = 2_000
+
+
+async def run_mechanical_gates(
+    cmd: tuple[str, ...], worktree: Path, *, worker_n: int
+) -> tuple[str, str]:
+    """Run the deterministic suite in the candidate worktree.
+
+    Returns (status, tail): "green" | "red" (suite failures — pytest exit 1)
+    | "infra" (could not produce a verdict: bad usage, timeout, no tests).
+    `PG_TEST_NS` namespaces the per-worker test databases so a gate run can
+    never clobber a suite running elsewhere (`tests/conftest.py`).
+    """
+    env = os.environ | {"PG_TEST_NS": f"selfheal-gate-w{worker_n}"}
+    proc = await asyncio.create_subprocess_exec(
+        *cmd,
+        cwd=worktree,
+        env=env,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.STDOUT,
+    )
+    try:
+        out, _ = await asyncio.wait_for(proc.communicate(), _GATE_TIMEOUT_S)
+    except TimeoutError:
+        proc.kill()
+        await proc.wait()
+        return "infra", f"gate suite timed out after {_GATE_TIMEOUT_S}s"
+    tail = out.decode(errors="replace")[-_GATE_TAIL_CHARS:]
+    if proc.returncode == 0:
+        return "green", ""
+    if proc.returncode == 1:
+        return "red", tail
+    return "infra", tail
+
+
+async def _gates_outcome(
+    context: _RunContext, repair: QueuedRepair, attempt: int, worktree: Path
+) -> AttemptOutcome | None:
+    """None = green, proceed to the verifier; an outcome ends the round.
+
+    One re-run filters a transient red (the SWE-bench cross-check spirit);
+    a second red is real. The refusal carries the gate's own tail — the
+    exact violated constraint is what lets attempt 2 converge (the Aider /
+    AutoCodeRover feedback shape), where run 96's judge-only round shipped
+    two cap-breaking edits blind.
+    """
+    cmd = context.config.gates_cmd
+    if cmd is None:
+        return None
+    status, tail = await run_mechanical_gates(cmd, worktree, worker_n=attempt)
+    if status == "red":
+        status, tail = await run_mechanical_gates(cmd, worktree, worker_n=attempt)
+        if status == "green":
+            logger.warning("repair_gate_flake_absorbed", repair_id=repair.repair_id)
+    if status == "green":
+        return None
+    if status == "red":
+        logger.warning(
+            "repair_gates_red",
+            repair_id=repair.repair_id,
+            attempt=attempt,
+        )
+        refusal = (
+            f"mechanical gates red in the candidate worktree ({' '.join(cmd)}): {tail}"
+        )
+        # Same persistence contract as the verifier (1662) and the battery
+        # (hook_repair): the refusal reaches the ROW, not just this run's
+        # in-memory attempt loop.
+        await context.store.merge_repair_meta(
+            repair.repair_id, {"verdict_reason": refusal}
+        )
+        return AttemptOutcome(kind="failed", verdict_reason=refusal)
+    logger.warning("repair_gates_infra", repair_id=repair.repair_id, detail=tail[:200])
+    return AttemptOutcome(kind="infra")
+
+
 async def _attempt_repair(
     context: _RunContext,
     repair: QueuedRepair,
@@ -1416,6 +1509,9 @@ async def _attempt_repair(
         refusal = await battery_refusal(context, repair, attempt, worktree)
         if refusal is not None:
             return AttemptOutcome(kind="failed", verdict_reason=refusal)
+        gates = await _gates_outcome(context, repair, attempt, worktree)
+        if gates is not None:
+            return gates
         return await _verify_and_land(
             context,
             repair,
