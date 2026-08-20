@@ -32,6 +32,7 @@ dependencies = [
     "pillow>=12.3.0",
     "pyrotgfork==2.2.24",
     "mcp>=1.28",
+    "json-repair>=0.63.3",
 ]
 
 [dependency-groups]

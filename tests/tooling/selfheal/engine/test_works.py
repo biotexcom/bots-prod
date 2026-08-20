@@ -142,6 +142,42 @@ async def test_cluster_verb_opens_one_row_and_closes_members() -> None:
     assert all("clustered into repair 101" in c[2] for c in store.closed)
 
 
+async def test_a_rejected_cluster_stashes_its_full_equipment() -> None:
+    # Run 96: the cluster equipping repair 1239 was rejected with a 200-char
+    # log line naming no field, and the equipment was simply gone (repair
+    # 1315). The named row must carry the full payload + the field diagnosis.
+    store = _RecordingStore()
+    payload = {
+        "ids": [1239],
+        "action": "Write the seeder's door-reset trap into the rule",
+        "probe": "test -e something",  # not cmd:/text: shaped -> rejected
+        "artifact": "tooling/selfheal/seed_estate.py",
+    }
+
+    written = await works_mod.ingest_retro(store, [{"cluster": payload}], run_id=96)
+
+    assert written == 0 and store.seeds == []
+    ((repair_id, meta),) = store.meta_merges
+    stash = meta["retro_rejected_equipment"]
+    assert repair_id == 1239
+    assert stash["missing"] == ["probe"]
+    assert stash["payload"] == payload
+    assert stash["run_id"] == 96
+
+
+async def test_a_rejected_equip_names_its_missing_fields() -> None:
+    store = _RecordingStore()
+
+    written = await works_mod.ingest_retro(
+        store, [{"equip": {"id": 42, "probe": "cmd: true"}}], run_id=7
+    )
+
+    assert written == 0
+    ((repair_id, meta),) = store.meta_merges
+    assert repair_id == 42
+    assert meta["retro_rejected_equipment"]["missing"] == ["action"]
+
+
 async def test_reject_verb_closes_with_the_reason() -> None:
     store = _RecordingStore()
 

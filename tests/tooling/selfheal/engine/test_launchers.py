@@ -370,6 +370,21 @@ def test_parse_json_result_is_fail_closed() -> None:
     assert parse_json_result("") == []
 
 
+def test_parse_json_result_repairs_almost_json() -> None:
+    """Run 96's retro spoke python-repr; a paid answer must survive it.
+
+    Strict-JSON-or-drop lost a whole work result to a stray bracket once
+    (run 90) and would lose python-repr wholesale; the deterministic repair
+    rung (repair 1315; the langchain #32109 precedent) recovers it. Content
+    stays untrusted -- the shape gates and verb validators still decide.
+    """
+    almost = "[{'ids': [1239], 'action': 'x', 'probe': 'cmd: true', 'ok': True}]"
+
+    assert parse_json_result(almost) == [
+        {"ids": [1239], "action": "x", "probe": "cmd: true", "ok": True}
+    ]
+
+
 def test_parse_json_result_survives_prose_around_the_array() -> None:
     assert parse_json_result('Here you go:\n[{"title":"x"}]\nDone.') == [{"title": "x"}]
 

@@ -13,12 +13,14 @@ closed post-hoc by the config-change-watchman + the owner-sha drift-lock
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+import json_repair
 import structlog
 
 from tooling.selfheal.engine.limits import EngineLimits
@@ -1421,6 +1423,32 @@ def build_checkup_launch(*, repo_root: Path, limits: EngineLimits) -> Launch:
 _JSON_FENCE = re.compile(r"```(?:json)?\s*\n(.*?)```", re.DOTALL)
 
 
+def _repair_almost_json(span: str) -> list[object] | None:
+    """One deterministic rung between strict JSON and dropping a paid answer.
+
+    Run 90 lost a whole work result to a stray bracket; run 96's retro spoke
+    python-repr (repair 1315). `json_repair` fixes single quotes, python
+    literals, fences and truncation; `ast.literal_eval` is the narrow stdlib
+    net behind it (the ladder langchain merged for the same bug, PR #32109).
+    Content stays UNTRUSTED either way — the shape gates in the caller and
+    the verb validators still decide what becomes a row.
+    """
+    try:
+        repaired = json_repair.loads(span)
+    except (ValueError, TypeError, RecursionError):
+        repaired = None
+    if isinstance(repaired, list):
+        return repaired
+    if len(span) < 100_000:
+        try:
+            evaluated = ast.literal_eval(span)
+        except (ValueError, TypeError, SyntaxError, MemoryError):
+            return None
+        if isinstance(evaluated, (list, tuple)):
+            return list(evaluated)
+    return None
+
+
 def parse_json_result(result_text: str) -> list[dict[str, object]]:
     """Read a work's JSON array FAIL-CLOSED: anything odd yields no rows.
 
@@ -1443,11 +1471,15 @@ def parse_json_result(result_text: str) -> list[dict[str, object]]:
     if start == -1 or end <= start:
         _warn_unparseable("no_array", text)
         return []
+    span = text[start : end + 1]
     try:
-        raw = json.loads(text[start : end + 1])
+        raw = json.loads(span)
     except json.JSONDecodeError:
-        _warn_unparseable("bad_json", text)
-        return []
+        raw = _repair_almost_json(span)
+        if raw is None:
+            _warn_unparseable("bad_json", text)
+            return []
+        logger.info("work_json_repaired", chars=len(span))
     if not isinstance(raw, list):
         _warn_unparseable("not_a_list", text)
         return []

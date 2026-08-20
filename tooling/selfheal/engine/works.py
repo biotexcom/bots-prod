@@ -184,14 +184,57 @@ async def ingest_retro(
     return written
 
 
+async def _reject_equipment(
+    store: RetroStore,
+    event: str,
+    payload: dict[str, object],
+    *,
+    missing: list[str],
+    target_ids: list[int],
+    run_id: int,
+) -> bool:
+    """Name WHICH fields failed and stash the FULL payload on the named row.
+
+    Run 96 rejected the cluster equipping repair 1239 with a 200-char log
+    line naming no field — the equipment was simply gone (repair 1315). The
+    log now carries the diagnosis, and the first named row carries the whole
+    rejected payload in its meta, so the next retro (or a human) recovers it
+    instead of re-mining the week.
+    """
+    logger.warning(event, missing=missing, payload=str(payload)[:200])
+    if target_ids:
+        await store.merge_repair_meta(
+            target_ids[0],
+            {
+                "retro_rejected_equipment": {
+                    "run_id": run_id,
+                    "missing": missing,
+                    "payload": payload,
+                }
+            },
+        )
+    return False
+
+
 async def _verb_equip(
     store: RetroStore, payload: dict[str, object], run_id: int
 ) -> bool:
     ids = _as_ids(payload.get("id"))
     action, probe = _as_text(payload, "action"), _as_text(payload, "probe")
-    if len(ids) != 1 or not action or not _probe_shaped(probe):
-        logger.warning("retro_equip_malformed", payload=str(payload)[:200])
-        return False
+    missing = [
+        *([] if len(ids) == 1 else ["id"]),
+        *([] if action else ["action"]),
+        *([] if _probe_shaped(probe) else ["probe"]),
+    ]
+    if missing:
+        return await _reject_equipment(
+            store,
+            "retro_equip_malformed",
+            payload,
+            missing=missing,
+            target_ids=ids,
+            run_id=run_id,
+        )
     return await store.equip_repair(ids[0], action=action, probe=probe)
 
 
@@ -201,11 +244,23 @@ async def _verb_cluster(
     ids = _as_ids(payload.get("ids"))
     action, probe = _as_text(payload, "action"), _as_text(payload, "probe")
     artifact = _as_text(payload, "artifact")
-    if not ids or not action or not _probe_shaped(probe) or not artifact:
+    missing = [
+        *([] if ids else ["ids"]),
+        *([] if action else ["action"]),
+        *([] if _probe_shaped(probe) else ["probe"]),
         # `artifact` is as mandatory as the rest: the cluster births an OPEN
         # row, and the DB law refuses an open row with no artifact link.
-        logger.warning("retro_cluster_malformed", payload=str(payload)[:200])
-        return False
+        *([] if artifact else ["artifact"]),
+    ]
+    if missing:
+        return await _reject_equipment(
+            store,
+            "retro_cluster_malformed",
+            payload,
+            missing=missing,
+            target_ids=ids,
+            run_id=run_id,
+        )
     new_id = await store.insert_repair_seed(
         RepairSeed(
             seed_key=f"retro-cluster-{run_id}-{ids[0]}",
@@ -275,9 +330,20 @@ async def _verb_split(
             return False
         action, probe = _as_text(raw, "action"), _as_text(raw, "probe")
         artifact = _as_text(raw, "artifact")
-        if not action or not _probe_shaped(probe) or not artifact:
-            logger.warning("retro_split_part_malformed", payload=str(raw)[:200])
-            return False
+        part_missing = [
+            *([] if action else ["action"]),
+            *([] if _probe_shaped(probe) else ["probe"]),
+            *([] if artifact else ["artifact"]),
+        ]
+        if part_missing:
+            return await _reject_equipment(
+                store,
+                "retro_split_part_malformed",
+                dict(raw),
+                missing=part_missing,
+                target_ids=[parent],
+                run_id=run_id,
+            )
         seeds.append(
             (
                 RepairSeed(
