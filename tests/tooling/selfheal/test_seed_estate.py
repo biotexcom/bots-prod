@@ -285,6 +285,8 @@ def test_a_prod_skill_gets_no_parts(tmp_path: Path) -> None:
         ("webapp-audit", "utility"),
         ("webapp-lint", "utility"),
         ("writing-python", "knowledge"),
+        ("building-telegram-bots", "knowledge"),
+        ("building-webapps", "knowledge"),
         ("running-infra", "knowledge"),
     ],
 )
@@ -307,11 +309,12 @@ def test_the_live_repo_skills_keep_their_categories() -> None:
     need); a new DOING skill adds its name to _UTILITY_REPO_SKILLS.
 
     The last assertion USED to read `"knowledge" not in by_category` ("no repo
-    knowledge skill until f7b"). f7b arrived: its group heads are exactly the
-    knowledge skills this repo is meant to have, so the promise is now that
-    every knowledge head IS one of the four groups — which stays true from B2
-    (one group) through B5 (all four), and still fails on an accidental
-    knowledge skill anywhere else.
+    knowledge skill until f7b"). f7b arrived (groups staged in by commits
+    `137759ba5`..`2c9d9e145`): its group heads are exactly the knowledge
+    skills this repo is meant to have, so the promise is now EQUALITY — an
+    accidental knowledge skill anywhere else fails it, and so does one of the
+    four groups silently dropping out of the category (a subset check let
+    that pass; Post-work silent-failure review).
     """
     seeds = {
         s.path: s
@@ -334,13 +337,12 @@ def test_the_live_repo_skills_keep_their_categories() -> None:
     }
     assert by_category["utility"] == {"webapp-audit", "webapp-lint", "webapp-test"}
     knowledge = by_category.get("knowledge", set())
-    assert knowledge, "f7b's group heads must register as knowledge"
-    assert knowledge <= {
+    assert knowledge == {
         "writing-python",
         "building-telegram-bots",
         "building-webapps",
         "running-infra",
-    }, f"repo knowledge skill outside f7b's four groups: {sorted(knowledge)}"
+    }, f"knowledge heads must be EXACTLY f7b's four groups, got: {sorted(knowledge)}"
 
 
 def test_a_repo_knowledge_skill_seeds_a_slow_clock(tmp_path: Path) -> None:

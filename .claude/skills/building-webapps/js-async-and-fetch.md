@@ -118,7 +118,7 @@ ctrl.destroy();
 ### Combining signals (timeout + user abort)
 
 `AbortSignal.any()` combines multiple signals (Chrome 124+, Safari 17.4+).
-For older WebViews, use the polyfill from `compatibility-table.md`:
+For older WebViews, use the polyfill from `js-compatibility-table.md`:
 
 ```javascript
 // Modern (Chrome 124+)

@@ -213,7 +213,7 @@ for stream_name, messages in results:
         await r.xack("events", "workers", msg_id)
 ```
 
-→ `streams-pubsub.md` for consumer groups, XCLAIM recovery, and full patterns
+→ `redis-streams-pubsub.md` for consumer groups, XCLAIM recovery, and full patterns
 
 ## HyperLogLog
 

@@ -31,6 +31,49 @@ _RETIRED = _REPO_ROOT / "tooling/skills/trigger_bank/retired.json"
 _DESCRIPTION = re.compile(r"^description:\s*(.+)$", re.MULTILINE)
 
 
+#: The vendor's description cap the plan pinned as C5.
+_DESCRIPTION_CAP = 1024
+
+
+def _frontmatter_offenders(skills: Sequence[Path]) -> list[str]:
+    """SKILL.md files whose frontmatter is broken as DATA.
+
+    Parses (never regex-reads) each frontmatter and checks the description is
+    a real one-line string under the vendor cap — the properties every
+    consumer of the value assumes and, before the Post-work review, nothing
+    re-verified after authoring time (plan C5/C9 were run-once checklist
+    items).
+    """
+    offenders: list[str] = []
+    for skill in skills:
+        text = skill.read_text(encoding="utf-8")
+        if not text.startswith("---\n"):
+            offenders.append(f"{skill}: no frontmatter block")
+            continue
+        try:
+            parsed = yaml.safe_load(text.split("---\n", 2)[1])
+        except yaml.YAMLError as exc:
+            offenders.append(f"{skill}: {str(exc).splitlines()[0]}")
+            continue
+        if not isinstance(parsed, dict) or "description" not in parsed:
+            offenders.append(f"{skill}: frontmatter has no `description` key")
+            continue
+        description = parsed["description"]
+        if not isinstance(description, str):
+            offenders.append(
+                f"{skill}: `description` is {type(description).__name__}, not a string"
+            )
+            continue
+        if "\n" in description:
+            offenders.append(f"{skill}: `description` spans multiple lines")
+        if len(description) > _DESCRIPTION_CAP:
+            offenders.append(
+                f"{skill}: `description` is {len(description)} chars — the "
+                f"vendor cap is {_DESCRIPTION_CAP} (C5)"
+            )
+    return offenders
+
+
 def test_every_skill_frontmatter_is_valid_yaml() -> None:
     """A description is DATA, and unquoted YAML data breaks on a colon.
 
@@ -45,24 +88,36 @@ def test_every_skill_frontmatter_is_valid_yaml() -> None:
     Caught by the owner reading the file in his editor (2026-08-19), which is
     the one reader this estate had no test for.
     """
-    offenders: list[str] = []
-    for skill in sorted(iter_repo_files(suffix="SKILL.md", under=".claude/skills")):
-        text = skill.read_text(encoding="utf-8")
-        if not text.startswith("---\n"):
-            offenders.append(f"{skill}: no frontmatter block")
-            continue
-        try:
-            parsed = yaml.safe_load(text.split("---\n", 2)[1])
-        except yaml.YAMLError as exc:
-            offenders.append(f"{skill}: {str(exc).splitlines()[0]}")
-            continue
-        if not isinstance(parsed, dict) or "description" not in parsed:
-            offenders.append(f"{skill}: frontmatter has no `description` key")
+    offenders = _frontmatter_offenders(
+        sorted(iter_repo_files(suffix="SKILL.md", under=".claude/skills"))
+    )
 
     assert offenders == [], (
         "SKILL.md frontmatter does not parse as YAML — quote the value if it "
         "contains a colon:\n" + "\n".join(offenders)
     )
+
+
+def test_a_broken_frontmatter_is_caught(tmp_path: Path) -> None:
+    """RED FIXTURE — one file per failure class the offender walk knows."""
+    cases = {
+        "unquoted-colon": "---\nname: x\ndescription: bad: colon\n---\n",
+        "not-a-string": "---\nname: x\ndescription: {a: b}\n---\n",
+        "multiline": "---\nname: x\ndescription: |\n  two\n  lines\n---\n",
+        "over-cap": f'---\nname: x\ndescription: "{"y" * 1025}"\n---\n',
+        "clean": '---\nname: x\ndescription: "fine"\n---\n',
+    }
+    files = {}
+    for stem, body in cases.items():
+        files[stem] = tmp_path / stem / "SKILL.md"
+        files[stem].parent.mkdir()
+        files[stem].write_text(body, encoding="utf-8")
+
+    offenders = "\n".join(_frontmatter_offenders(sorted(files.values())))
+
+    assert str(files["clean"]) not in offenders
+    for stem in ("unquoted-colon", "not-a-string", "multiline", "over-cap"):
+        assert str(files[stem]) in offenders, f"{stem} not caught"
 
 
 def _group_description(group_dir: Path) -> str:
@@ -89,9 +144,12 @@ def _missing_triggers(
         name = str(row["name"])
         description = _group_description(skills / group)
         triggers = row["triggers"]
-        phrases = [name]
-        if isinstance(triggers, list):
-            phrases += [str(trigger) for trigger in triggers]
+        assert isinstance(triggers, list), (
+            f"retired.json row {name!r}: `triggers` must be a list, got "
+            f"{type(triggers).__name__} — a bare string would silently narrow "
+            "this guard to the name alone"
+        )
+        phrases = [name, *(str(trigger) for trigger in triggers)]
         absent = [phrase for phrase in phrases if phrase.lower() not in description]
         if absent:
             missing.append(
@@ -102,9 +160,9 @@ def _missing_triggers(
 
 
 def test_a_retired_skill_whose_phrases_vanished_is_caught(tmp_path: Path) -> None:
-    """RED FIXTURE (C11) — `retired` is EMPTY until f7b, so the live assertion
-    below is vacuous by construction and this control is what proves the guard
-    can fail at all."""
+    """RED FIXTURE (C11) — `retired` was empty until f7b's B4/B5 populated it,
+    so this control is what proved the guard could fail at all before the
+    live assertion had data."""
     group = tmp_path / "writing-python"
     group.mkdir()
     (group / "SKILL.md").write_text(
@@ -159,9 +217,9 @@ def test_a_retirement_pointing_at_a_missing_group_is_caught(tmp_path: Path) -> N
 
 
 def test_every_retired_skill_is_still_reachable_by_description() -> None:
-    """The live guard. Vacuous today (`retired` is empty) and load-bearing the
-    moment f7b files its first retirement — which is why the fixtures above
-    carry the proof."""
+    """The live guard — load-bearing since f7b's B4/B5 filed the 24
+    retirements (`f70d924d8` + `2c9d9e145`); the fixtures above are the
+    RED/GREEN proof pair."""
     retired = json.loads(_RETIRED.read_text(encoding="utf-8"))["retired"]
 
     assert _missing_triggers(retired, _REPO_ROOT / ".claude/skills") == []

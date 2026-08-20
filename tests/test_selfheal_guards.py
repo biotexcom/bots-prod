@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import json
 import subprocess
-import unicodedata
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -19,9 +18,18 @@ from tooling.selfheal.sanitize import InvisibleHit, find_invisible
 #: U+FE0F, which may sit between an emoji and its joiner.
 _VARIATION_SELECTOR = "️"
 
+#: The owner-approved ZWJ sequences (2026-08-19), as (left, right) codepoint
+#: pairs around the joiner. Deliberately NOT a Unicode-category test: `So`
+#: also covers ™, ℗, ° and every other miscellaneous symbol, so a category
+#: check would silently exempt a joiner between ANY two symbols (found by the
+#: Post-work silent-failure review: `℗‍™` slipped through). A new legit emoji
+#: sequence extends this set — with owner sign-off, as the guard's failure
+#: message says.
+_APPROVED_ZWJ_PAIRS = frozenset({("❤", "🔥"), ("👨", "💻"), ("🤷", "♂"), ("🤷", "♀")})
+
 
 def _joins_two_emoji(text: str, hit: InvisibleHit) -> bool:
-    """Is this U+200D the glue INSIDE one emoji, rather than hidden text?
+    """Is this U+200D the glue INSIDE one approved emoji, not hidden text?
 
     Owner sign-off 2026-08-19, as the guard's own failure message requires.
     f7b moved Telegram's official reaction list into the estate, and four of
@@ -31,12 +39,11 @@ def _joins_two_emoji(text: str, hit: InvisibleHit) -> bool:
     accepts.
 
     The carve-out is narrow BY CONSTRUCTION and cannot re-open the hole this
-    guard exists for: a payload is TEXT, and text cannot hide between two
-    pictographs. Only U+200D qualifies, only with an emoji on BOTH sides
-    (category So, skipping a variation selector). `hello‍world` is still
-    caught — proven by the control in the test below. The DB-write sanitizer
-    (`strip_invisible`) is deliberately NOT touched: it still removes every
-    invisible codepoint on the way into the database.
+    guard exists for: only U+200D qualifies, only when the characters flanking
+    it (skipping a variation selector) are one of the approved pairs above.
+    `hello‍world` is still caught — proven by the control in the test below.
+    The DB-write sanitizer (`strip_invisible`) is deliberately NOT touched: it
+    still removes every invisible codepoint on the way into the database.
     """
     if hit.codepoint != "U+200D":
         return False
@@ -44,7 +51,7 @@ def _joins_two_emoji(text: str, hit: InvisibleHit) -> bool:
     after = text[hit.offset + 1 :].lstrip(_VARIATION_SELECTOR)
     if not before or not after:
         return False
-    return all(unicodedata.category(ch) == "So" for ch in (before[-1], after[0]))
+    return (before[-1], after[0]) in _APPROVED_ZWJ_PAIRS
 
 
 def test_compact_snapshots_dir_is_gitignored_and_untracked() -> None:
@@ -75,15 +82,20 @@ def test_estate_has_no_invisible_unicode(tmp_path: Path) -> None:
     assert not _joins_two_emoji(hidden, find_invisible(hidden)[0])
     inside = "❤‍🔥"
     assert _joins_two_emoji(inside, find_invisible(inside)[0])
-    # Mutation controls (Post-work): BOTH sides must be emoji, not just one;
-    # a joiner at the text's edge has no "inside"; a variation selector
-    # between the emoji and its joiner (❤️‍🔥) is skipped, not disqualifying.
+    # Mutation controls (Post-work): BOTH sides must form an approved pair,
+    # not just one; a joiner at the text's edge has no "inside"; a variation
+    # selector between the emoji and its joiner (❤️‍🔥) is skipped, not
+    # disqualifying; and two symbols OUTSIDE the approved pairs (℗‍™ — both
+    # category So) are still a finding, so the allowlist cannot silently
+    # relax back into a category check.
     one_sided = "a‍🔥"
     assert not _joins_two_emoji(one_sided, find_invisible(one_sided)[0])
     edge = "‍🔥"
     assert not _joins_two_emoji(edge, find_invisible(edge)[0])
     styled = "❤️‍🔥"
     assert _joins_two_emoji(styled, find_invisible(styled)[0])
+    foreign_symbols = "℗‍™"
+    assert not _joins_two_emoji(foreign_symbols, find_invisible(foreign_symbols)[0])
 
     # Root CLAUDE.md is a registered BRAIN artifact (seed_estate) yet lives
     # outside the walked areas — scan it explicitly.
@@ -119,12 +131,13 @@ _NON_EMOJI_TEXT = st.text(
 def test_a_joiner_not_between_two_emoji_is_never_carved_out(
     before: str, after: str
 ) -> None:
-    """PROPERTY: the carve-out needs an emoji (So) on BOTH sides of U+200D.
+    """PROPERTY: the carve-out needs an APPROVED emoji pair around U+200D.
 
     Whatever non-emoji text surrounds the joiner — letters, digits,
     punctuation, marks, or nothing at all — the hit stays a finding. This is
     the safety half of the owner's 2026-08-19 sign-off: the carve-out may
-    never widen into "ignore U+200D near anything".
+    never widen into "ignore U+200D near anything". (The other half — two
+    symbols outside the approved pairs — is the `℗‍™` control above.)
     """
     text = before + "‍" + after
     zwj_hits = [h for h in find_invisible(text) if h.codepoint == "U+200D"]

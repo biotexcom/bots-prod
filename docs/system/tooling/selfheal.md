@@ -663,7 +663,7 @@ uv run python -m tooling.selfheal.engine.conductor --run-type manual --skip-work
 
 ## Files
 - Engine: `tooling/selfheal/engine/` — `conductor.py` · `launchers.py` · `limits.py` ·
-  `claude_proc.py` · `repair_queue.py` · `decoys.py` · `interlocks.py` · `worktrees.py` ·
+  `claude_proc.py` · `repair_queue.py` · `interlocks.py` · `worktrees.py` ·
   `works.py` (the Saturday LLM legs + the retro verbs) · `batteries.py` (the manifest, the
   runner, the judge, the sweep) · `hook_repair.py` (the two hook belts) · `trial.py` ·
   `home_estate.py` (the out-of-repo lane: audit + content fix + its CLI) ·
