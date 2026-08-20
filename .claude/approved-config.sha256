@@ -21,9 +21,6 @@ e68ab07ffa17c8988eb0f707617484ec7d08cdb5f72416cc04ea3c207edbad49  .claude/hooks/
 f7b9525cff669cbb08702b6e0464a003b4f65fd47cabd2119385162d2a625f19  .claude/hooks/session-start.sh
 9b21480001f694de2572d040b28b23931f3fa8642d02aca231b2328d92eb4785  .claude/hooks/session_start_compact_restore.sh
 ddc5fb8f42344632cb371552564979ff1c67ec47ac504f3b28175c0753d0ea48  .claude/hooks/shadows/block-git-push/block-git-push.sh
-8fecf25639e3c11d5127bcab54ed5a750d7a67723ab72733981774c748c02cb7  .claude/hooks/shadows/checkout-claim-guard/checkout-claim-guard.sh
-f2a40615c777b50af32ec8e76340acffa29ae1da9deebba4edededf00b50961c  .claude/hooks/shadows/checkout-claim-guard/lib-checkout-claim.sh
-7b1d0df2a7e709fd2019581257f5f0f312c7cfc2be53b885aa2ff6edfa08b76b  .claude/hooks/shadows/checkout-claim-guard/lib-git-classify.sh
 ec678e2a48a0a350df003b2d2560782410815c271189be9f5de1430207f69952  .claude/hooks/shadows/dev-ledger-gate/dev-ledger-gate.sh
 7b1d0df2a7e709fd2019581257f5f0f312c7cfc2be53b885aa2ff6edfa08b76b  .claude/hooks/shadows/dev-ledger-gate/lib-git-classify.sh
 4299368b5c116c1cb74d50e50c9951994200cf08645793118d15ab66d23c3e57  .claude/hooks/shadows/require-harden-marker/require-harden-marker.sh
