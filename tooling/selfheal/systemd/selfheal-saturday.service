@@ -10,5 +10,10 @@ User=root
 WorkingDirectory=/root/clinic-bot
 Environment=HOME=/root
 Environment=PATH=/root/.local/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=/root/.local/bin/uv run python -m tooling.selfheal.engine.conductor --run-type saturday
+# GITHUB_TOKEN is read LIVE from the gh CLI's stored login at every start
+# (repair 1317): no second copy of the secret exists, and a gh re-login
+# rotates it here automatically. gh logged out -> empty var -> the
+# fact-sheet degrades to anonymous, by design. Never hardcode a token
+# here (security.md: secrets never in git).
+ExecStart=/bin/bash -c 'export GITHUB_TOKEN="$(/usr/local/bin/gh auth token 2>/dev/null || true)"; exec /root/.local/bin/uv run python -m tooling.selfheal.engine.conductor --run-type saturday'
 TimeoutStartSec=12600
