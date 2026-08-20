@@ -107,14 +107,15 @@ def test_estate_has_no_invisible_unicode(tmp_path: Path) -> None:
     )
 
 
-@given(
-    before=st.text(
-        alphabet=st.characters(exclude_categories=("So", "Cf", "Cs")), max_size=5
-    ),
-    after=st.text(
-        alphabet=st.characters(exclude_categories=("So", "Cf", "Cs")), max_size=5
-    ),
+#: Any text that is neither an emoji (So excluded) nor an invisible codepoint
+#: itself (Cf, Cs excluded) — the property below must stay a finding no
+#: matter what such text is.
+_NON_EMOJI_TEXT = st.text(
+    alphabet=st.characters(exclude_categories=("So", "Cf", "Cs")), max_size=5
 )
+
+
+@given(before=_NON_EMOJI_TEXT, after=_NON_EMOJI_TEXT)
 def test_a_joiner_not_between_two_emoji_is_never_carved_out(
     before: str, after: str
 ) -> None:
