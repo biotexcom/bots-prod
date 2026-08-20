@@ -1,5 +1,5 @@
 {
-  "stage": "shadow",
+  "stage": "warn",
   "repair_id": 457,
   "expected_divergences": [
     {
@@ -9,5 +9,5 @@
   ],
   "old_sha": "2a253690a30d9292d1454f975b7a49a5edc07c2df1dad68b4df8efeff043d613",
   "installed_at": "2026-08-12T22:16:55.287021+00:00",
-  "stage_since": "2026-08-12T22:16:55.287021+00:00"
+  "stage_since": "2026-08-20T11:10:25.239648+00:00"
 }
