@@ -56,17 +56,20 @@ place, then create this hand-off's real content and set NEXT: Plan.
    the exact symbol names; the seed's list is a claim, not a fact).
 
 ## GOTCHAS
-- **Five ENGINE proposals sit in the DB that only a human phase can take**
-  (the machine never repairs `tooling/selfheal/**`), and every one is about
-  the machine's SENSES or JUDGES — natural f10 candidates; the Design session
-  here decides which to absorb, none silently: 1239 (seed_estate's
-  `close_doors=True` default silently shut the live doors at f7b's close),
-  1308 (the citation-rot probe false-fires on ephemeral cycle paths — ledger,
-  plans/, handoff/), 1314 (the repair verifier judges meaning only and never
-  runs the mechanical size/shape gates — run 96 landed two cap-breaking
-  repairs on master), 1315 (retro drops a malformed cluster payload instead
-  of repairing it), 1317 (the fact-sheet's anonymous GitHub calls die on 403
-  rate limits — 15/42 subjects unknown in run 96).
+- **The five engine proposals this seed originally parked for f10 are DONE**
+  — owner-ordered hand-fix session 2026-08-20, each research-grounded,
+  experiment-proven RED-first, own commit, row closed: 1239 seeder can no
+  longer touch `state.doors`' value (`0e4fea992`) · 1315 parse ladder +
+  rejected-equipment stash (`7e631a215`, new dep `json-repair`) · 1308
+  checker exempts ephemeral cycle paths with a self-auditing license test
+  (`f05271780`) · 1317 fact-sheet auth + ETag cache + last-known fallback
+  (`ca0b06820`) · 1314 mechanical gates before the verifier
+  (`eb6079149`, `ConductorConfig.gates_cmd`). f10's Design should NOT
+  re-plan them — but SHOULD know the new seams: `EPHEMERAL_CYCLE_PATHS`
+  (checker), `CachedHttpFetcher` (versions), `gates_cmd` (conductor).
+- Still open for the owner: a zero-permission fine-grained GitHub PAT in
+  `GITHUB_TOKEN` (systemd unit env) unlocks 1317's full benefit — without
+  it the fetcher still works but stays on the 60/h anonymous quota.
 - Also journaled at f7b's Post-work, estate-side: repair 1236 (the estate
   Unicode scan's UnicodeDecodeError skip can hide a poisoned file behind one
   invalid byte — `tests/test_selfheal_guards.py`, not engine). Repair 1237
