@@ -36,15 +36,13 @@ instead — then commit (pre-authorized — never ask) and `/clear`. For the exa
 delete + integrity rules, invoke `dev-hand-off`.
 Also surface to the owner any rule/skill improvement you noticed this stage (unused / stale /
 contradictory / would-help-adherence) — PROPOSE it, never apply (the doors table: `.claude/rules/selfheal.md`).
-The proposal's FORM: a selfheal journal row (`tooling/selfheal/journal.py`) plus its matching
-🔵 saturday-category line in the session's chat findings table (`owner-report.md`) — a chat-only
-decision row is reserved for choices only the owner himself can make, never for an improvement
-the machine's own queue can already carry.
+The proposal's FORM: a selfheal journal row (`tooling/selfheal/journal.py`) + its 🔵 saturday line in
+the chat findings table (`owner-report.md`) — never a bare 🟡 decision-by-word row: that chat-only form
+is solely for choices only the owner can make, not for an improvement the machine's queue can carry.
 - **Knowledge-sync gate (before hand-off).** If this session created or changed a feature's
   behaviour, sync its docs to the shipped code before the hand-off — sync via the
   harden-skill templates: `spec-template.md` · `user-template.md` · `brain-template.md`
-  (Read in full + run its self-review gate). Draft @Design · re-review @Plan · finalize
-  @Execute.
+  (Read in full + run its self-review gate). Draft @Design · re-review @Plan · finalize @Execute.
 
 ## Where things live
 - Backlog (pending work ONLY): `docs/development/backlog.md`
@@ -85,20 +83,18 @@ Before `git merge master → main`, run code-quality audits via the slash comman
   binds the self-repair machine, never a cycle stage's own approved deliverable
   (`selfheal.md` §Circuit breaker → SCOPE). Corrected 2026-07-24 after fix-1 Execute stopped
   on a permitted one-line edit and cost an owner hour (`repair 146`).
-- Every cycle DELIVERABLE — what the next session reads: designs, plans, hand-offs, the
-  backlog row, the ledger — lives in `docs/development/**` (pre-authorized). Throwaway
-  scratch that dies with this session lives in `others/**` (gitignored, `CLAUDE.md`);
-  this bullet does not narrow that.
+- Every cycle DELIVERABLE — what the next session reads: designs, plans, hand-offs, the backlog
+  row, the ledger — lives in `docs/development/**` (pre-authorized). Throwaway scratch that dies
+  with this session lives in `others/**` (gitignored, `CLAUDE.md`); this bullet does not narrow that.
 - Subagents FORBIDDEN for the WORK of Design / Plan / Execute (they summarize + lose detail) —
   author and self-review in main context. A PROCESS NORM, not hook-gated: no mechanical signal
   can tell stage work from a sanctioned dispatch, so enforcement IS the EXCEPTIONS list below —
   fixed, enumerated; a dispatch not named there is forbidden by omission — and the wording
   reader below is named WIDE on purpose, so a skill or command edit's wording read is never
-  forbidden by omission. EXCEPTIONS: read-only RESEARCH agents at Design (`dev-design §3`
-  Discover) · `/pr-review-toolkit:review-pr` at Post-work · the zero-context WORDING READER,
-  dispatchable for ANY estate-text edit — a `.claude/rules/*` rule, root `CLAUDE.md`, a skill
-  or a command file — and MANDATORY exactly where the doors table in `.claude/rules/selfheal.md`
-  says so (rules + root `CLAUDE.md`, the typo-class edit included); for a skill or command file
-  it is PERMITTED, never required (door contract: `.claude/rules/selfheal.md`); the reader only
-  asks «что двусмысленно?» and never edits. Guard:
-  `tests/test_selfheal_guards.py::test_the_wording_reader_exception_covers_skill_and_command_edits`.
+  forbidden by omission. EXCEPTIONS: read-only RESEARCH agents at Design (`dev-design §3` Discover) ·
+  `/pr-review-toolkit:review-pr` at Post-work · the zero-context WORDING READER, dispatchable for ANY
+  estate-text edit — a `.claude/rules/*` rule, root `CLAUDE.md`, a skill or a command file — and
+  MANDATORY exactly where the doors table in `.claude/rules/selfheal.md` says so (rules + root
+  `CLAUDE.md`, the typo-class edit included); for a skill or command file it is PERMITTED, never
+  required (door contract: `.claude/rules/selfheal.md`); the reader only asks «что двусмысленно?»
+  and never edits. Guard: `tests/test_selfheal_guards.py::test_the_wording_reader_exception_covers_skill_and_command_edits`.
