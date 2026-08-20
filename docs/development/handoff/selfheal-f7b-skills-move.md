@@ -38,6 +38,20 @@ telling-skills become parts · verbatim moves + pointer conversion only.
   session (`git -C /root/.claude log --oneline -1 2101ccd`). It is a SNAPSHOT
   older than the state that moved: the home skills were edited after it, so a
   diff against it shows those edits plus this phase's own enumerated rewrites.
+- **The command/knowledge split STAYS — owner 2026-08-20 («конечно
+  оставляем»), decided WITH the contrary evidence in hand.** The vendor has
+  merged commands and skills: code.claude.com/docs/en/skills, fetched
+  2026-08-20, says a file at `.claude/commands/deploy.md` and a skill at
+  `.claude/skills/deploy/SKILL.md` "both create `/deploy` and work the same
+  way", and a skill FOLDER may hold its own supporting files and control who
+  invokes it (`disable-model-invocation` / `user-invocable`). So design §2.5's
+  "doing-skills become commands, telling-skills become parts" now rests on a
+  distinction the vendor removed, and the native shape for `try-except` would
+  have been its own skill folder rather than a command pointing across the
+  estate. The owner was shown both trees and chose to keep what is built.
+  Journalled as repair 1232 — do NOT re-open it as an Execute-level fix; it
+  reaches the doors table, `harden-skill`'s routing and
+  `test_no_model_invocation_flags`, so it is design-level work if ever taken up.
 - **Four plan amendments, each committed BEFORE the code it governs** — N2
   (carve by line-range, never retype) · N3.3 (a tail part gains an authored H1;
   a stale TOC is replaced in place) · Q8 (the eval runs on `sonnet`, and an
@@ -45,7 +59,38 @@ telling-skills become parts · verbatim moves + pointer conversion only.
   (the Contents headroom binds 1:1 rows too).
 
 ## SCOPE of next step
-Post-work: invoke `dev-post-work` and run its gate over commits
+**MANDATORY, owner's order 2026-08-20 («я хочу чтобы пост ворк погонял скилы на
+скил креатор для описания лучшего это обязательно»): run `skill-creator` over
+the four group descriptions and improve them.** It is not optional and not
+conditional on the audits finding anything. What the owner is buying: the
+descriptions were written by hand from the plan's §7 drafts and never passed
+through the vendor's own authoring tool — `skill-creator` owns structure and the
+description per design §6, and this phase used only its eval script.
+Do it in this order, and read the trap first:
+1. **The trap — do NOT use `skill-creator`'s `run_eval.py` to measure.** It
+   cannot see an existing skill: it installs the description as a temp command
+   named `<skill>-skill-<uuid8>` and counts a trigger only when the model
+   invokes THAT name (`run_eval.py:52,147,164`). Our skills exist, so the model
+   invokes the real name and every query scores 0.00 whatever the description
+   says — measured on both haiku and sonnet, and it cost this session about an
+   hour. Journalled as repair 1225.
+2. **Measure BEFORE** with `others/f7b/trigger_eval.py`, which works:
+   `uv run python others/f7b/trigger_eval.py <group> others/f7b/evals/<group>.json 3`.
+   Current scores to beat: writing-python 7/8 · building-telegram-bots 8/8 ·
+   building-webapps 6/8 · running-infra 6/8. The two weak ones are the target.
+3. Run `skill-creator` on each group's `SKILL.md` description. Keep the hard
+   constraints: ONE physical line (C9 — a folded scalar `>` breaks the
+   description-union guard), ≤1,024 chars (C5), and every name + trigger in
+   `retired.json` must stay a case-insensitive substring of it (C4, guarded).
+   Quote the value — an unquoted YAML scalar containing `: ` does not parse
+   (`abfb8c83c`).
+4. **Measure AFTER** with the same command and the same eval sets, and record
+   both numbers in the Post-work report. If a description gets worse, revert it:
+   the point is a measured improvement, not a rewrite.
+5. Back up `~/.claude/english-vocab.md` before any eval run and restore after —
+   eval subprocesses inherit the global `CLAUDE.md` and edit it.
+
+Then invoke `dev-post-work` and run its gate over commits
 `a6f5802a3..HEAD`. Note what this phase is NOT: there is no application code in
 the diff (`git diff --name-only a6f5802a3 HEAD -- 'apps/*' 'libs/*'` is EMPTY),
 so the code-shaped audits have almost no surface. The real review surface is
@@ -128,11 +173,10 @@ Post-work must also decide the two owner-facing 🟡 items in NOT DONE below.
   on a PLAN when that command only reads `.js`/`.css`/`.html`. The other eight
   are pre-existing defects of those two files and are journalled (repairs
   1228-1231), not folded into a skills-move diff.
-- **🟡 The three GAP resolutions the Plan flagged for possible veto were
-  EXECUTED** (`pre-mortem`/`try-except` split and riding B2 · `retired.json`
-  authored per group · B1 given its own registry migration). Nothing was
-  vetoed, because the owner was not asked again; if he disagrees, B1/B2 are
-  revertable independently.
+- The three GAP resolutions the Plan flagged for possible veto were EXECUTED and
+  are now **ACCEPTED by the owner** (2026-08-20, in chat: «конечно оставляем»),
+  after he was shown the built shape file-by-file and the vendor finding below.
+  Nothing here is open any more.
 - **DoD 3 evals are 27/32 across the four groups, not 32/32** — writing-python
   **7/8** (re-run on the final estate, 2026-08-20; it scored 5/8 mid-phase, when
   `fastapi-patterns` still existed to beat it on one query and the metric was
